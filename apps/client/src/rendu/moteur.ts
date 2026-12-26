@@ -108,6 +108,7 @@ export class Moteur {
   /** Une image dessinée sur n : les vérifications automatiques, sans carte graphique, en ont besoin. */
   cadence = 1;
   private rang = 0;
+  private ombre = false;
 
   image(dt: number, brut = dt): void {
     const t = this.tableau;
@@ -128,6 +129,8 @@ export class Moteur {
     if (this.cadence > 1 && ++this.rang % this.cadence) return;
     /* mesurer d'abord : changer de résolution vide le canevas, il faut redessiner aussitôt */
     this.mesurer(brut);
+    /* sur téléphone et petite carte graphique, les ombres se refont une image sur deux : l'œil n'y voit rien, la moitié du travail part */
+    this.rendu.shadowMap.autoUpdate = this.qualite.ombres > 1536 || (this.ombre = !this.ombre);
     this.rendu.info.reset();
     this.post.rendre(t.scene, t.camera, this.temps);
   }
