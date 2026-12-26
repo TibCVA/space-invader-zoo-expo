@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { charger, RELIEF, type Modele } from './modeles.js';
-import { communs, habiller } from './communs.js';
+import { communs, habiller, vue } from './communs.js';
 
 export type Allure = 'bipede' | 'robe' | 'quadrupede' | 'cavalier' | 'aile' | 'rapace' | 'serpent' | 'colosse';
 
@@ -205,7 +205,15 @@ export class Figurine {
   /** Tourne la figurine ; un dessin peint, lui, reste face au spectateur et se retourne. */
   orienter(cap: number): void {
     if (!this.peint) this.groupe.rotation.y = cap;
-    else if (Math.abs(Math.sin(cap)) > 0.15) this.mesh.scale.x = this.k * (Math.sin(cap) > 0 ? 1 : -1);
+    else {
+      const s = Math.sin(cap - vue.azimut);
+      if (Math.abs(s) > 0.2) this.mesh.scale.x = this.k * (s > 0 ? 1 : -1);
+    }
+  }
+
+  /** Regard au repos, quand le cap ne dit ni droite ni gauche. */
+  regarder(aDroite: boolean): void {
+    if (this.peint) this.mesh.scale.x = this.k * (aDroite ? 1 : -1);
   }
 
   allonger(v: number): void {
@@ -234,6 +242,7 @@ export class Figurine {
   }
 
   animer(dt: number): void {
+    if (this.peint) this.groupe.rotation.set(-vue.dresse, vue.azimut, 0, 'YXZ');
     const u = this.u;
     const amortir = (x: THREE.IUniform<number>, cible: number, v: number): void => {
       x.value += (cible - x.value) * Math.min(1, dt * v);

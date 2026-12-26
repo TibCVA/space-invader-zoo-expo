@@ -1,5 +1,6 @@
 /** Caméra de stratégie : on tire le pays sous le doigt, on s'approche, on tourne, tout s'amortit. */
 import * as THREE from 'three';
+import { vue } from '../rendu/communs.js';
 
 export interface Bornes {
   x0: number;
@@ -99,6 +100,8 @@ export class CameraStrategie {
     this.azimutVoulu = THREE.MathUtils.clamp(this.azimutVoulu + a, this.base - Math.PI, this.base + Math.PI);
   }
 
+  /** redressement des dessins (combat vu de haut, en portrait) */
+  dresse = 0;
   private base = 0;
   /** Orientation de repos (portrait : le champ se lit de bas en haut). */
   azimutBase(a: number): void {
@@ -173,6 +176,8 @@ export class CameraStrategie {
   poser(temps = 0): void {
     const k = THREE.MathUtils.clamp((this.recul - this.min) / (this.max - this.min), 0, 1);
     const p = this.incl[0] + (this.incl[1] - this.incl[0]) * Math.pow(k, 0.55);
+    vue.azimut = this.azimut;
+    vue.dresse = this.dresse;
     const c = this.camera;
     const h = Math.cos(p) * this.recul;
     c.position.set(this.cible.x + Math.sin(this.azimut) * h, this.cible.y + Math.sin(p) * this.recul, this.cible.z + Math.cos(this.azimut) * h);

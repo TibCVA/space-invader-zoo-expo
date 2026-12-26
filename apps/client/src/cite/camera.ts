@@ -4,6 +4,7 @@
  * déplace vraiment l'œil, si bien que les plans coulissent les uns sur les autres.
  */
 import * as THREE from 'three';
+import { vue } from '../rendu/communs.js';
 
 export const PLONGEE = 0.35;
 export const CHAMP = 40;
@@ -141,6 +142,7 @@ export class CameraDiorama {
 
   poser(): void {
     const c = this.camera;
+    vue.azimut = vue.dresse = 0;
     const z = this.pivot;
     const q = 0.22 * (1 - 1 / this.s);
     const px = (this.x / (T * this.peinture)) * 1.5;

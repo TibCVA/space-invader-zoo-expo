@@ -27,6 +27,20 @@ export const communs = {
   uVent: { value: 1 },
 };
 
+/** D'où l'on regarde : les dessins peints pivotent pour rester face au spectateur. */
+export const vue = {
+  azimut: 0,
+  /** redressement supplémentaire quand on regarde de haut */
+  dresse: 0,
+};
+
+/** Tourne vers le spectateur tous les dessins posés d'une scène. */
+export function faireFace(scene: THREE.Object3D): void {
+  scene.traverse((o) => {
+    if (o.userData['peint']) o.rotation.y = vue.azimut;
+  });
+}
+
 export const GLSL_BRUIT = /* glsl */ `
 float hachage(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float bruit(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hachage(i),hachage(i+vec2(1.,0.)),f.x),mix(hachage(i+vec2(0.,1.)),hachage(i+vec2(1.,1.)),f.x),f.y); }

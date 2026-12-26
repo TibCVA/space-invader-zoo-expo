@@ -8,7 +8,7 @@ import { construireRelief, type Relief } from './relief.js';
 import { chargerSols, construireEau, construireNuages, Terrain } from './terrain.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { morphologie } from '../rendu/bestiaire.js';
-import { communs, habiller } from '../rendu/communs.js';
+import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
 import { Figurine } from '../rendu/figurine.js';
 import { charger, exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
@@ -77,6 +77,8 @@ export class SceneAventure implements Tableau {
   /** vitesse de marche : secondes par case */
   cadence = 0.36;
 
+  private tournee = 0;
+  private battement = 0;
   private readonly poses = new Map<ObjectUid, Pose>();
   private readonly jetons = new Map<HeroUid, Jeton>();
   private readonly parCase = new Map<number, ObjectUid>();
@@ -748,6 +750,11 @@ export class SceneAventure implements Tableau {
   animer(dt: number, temps: number): void {
     for (const f of [...this.marches.values()]) f(dt);
     this.cam.animer(dt, temps);
+    /* la boussole tourne : les dessins nous suivent du regard */
+    if (Math.abs(vue.azimut - this.tournee) > 0.002 || (vue.azimut !== 0 && ++this.battement % 30 === 0)) {
+      this.tournee = vue.azimut;
+      faireFace(this.scene);
+    }
     this.animerBrume(dt);
     const a = this.ambiance;
     if (Math.abs(a.heure - this.heureVoulue) > 0.0005) {

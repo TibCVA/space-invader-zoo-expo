@@ -244,7 +244,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   return (
     <div className="hud combat">
       <Ordre c={c} actif={u?.uid ?? null} survoler={(x) => setVers(x ? (findUnit(c, x)?.at ?? null) : null)} montrer={setFiche} />
-      <div className="outils" style={{ top: 'calc(12px + var(--ht))' }}>
+      <div className="outils outils-c">
         <Icone nom="pas" titre={rapide ? 'Allure rapide' : 'Allure posée'} aide="Change la vitesse des animations de combat." presse={rapide} onClick={() => { const v = rapide ? 1 : 2; regie().vitesse = v; if (regie().combat) regie().combat!.vitesse = v; setRapide(!rapide); }} />
         <Icone nom="oeil" titre="Zone de danger" touche="V" aide="Montre toutes les cases que l’ennemi peut frapper à son prochain tour." presse={danger} onClick={() => setDanger(!danger)} />
         <Icone nom="banniere" titre="Se rendre" aide="Votre armée est perdue, mais votre héros reviendra à la taverne." onClick={() => setRendre(true)} />

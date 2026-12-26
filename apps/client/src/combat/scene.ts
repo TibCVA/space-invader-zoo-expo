@@ -10,7 +10,7 @@ import { chargerSols, construireEau, Terrain } from '../carte/terrain.js';
 import { SceneAventure } from '../carte/aventure.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { morphologie } from '../rendu/bestiaire.js';
-import { communs } from '../rendu/communs.js';
+import { communs, faireFace } from '../rendu/communs.js';
 import { Figurine } from '../rendu/figurine.js';
 import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
@@ -69,6 +69,8 @@ export class SceneCombat implements Tableau {
   private activeUid: string | null = null;
   private debranche: () => void;
   private portrait = false;
+  private tournee = 0;
+  private battement = 0;
   private libere = false;
   private readonly heros: Figurine[] = [];
   private readonly y0: number;
@@ -354,6 +356,7 @@ export class SceneCombat implements Tableau {
     if (f && !this.libere && this.piles.get(u.uid) === p) {
       p.fig = f;
       p.h = f.hauteur;
+      f.regarder(u.side === 0);
       f.orienter(cap);
       groupe.add(f.groupe);
     }
@@ -792,9 +795,10 @@ export class SceneCombat implements Tableau {
   async ouverture(): Promise<void> {
     const r = this.cadrage();
     this.cam.placer(CX - 2.4, CZ + 0.4, 4.6);
+    const repos = this.cam.incl[0];
     this.cam.incl[0] = 0.3;
     await this.cam.voler(CX + 2.2, CZ + 0.4, 4.8, 1.5);
-    this.cam.incl[0] = 0.52;
+    this.cam.incl[0] = repos;
     await this.cam.voler(CX, CZ + (this.portrait ? 0 : 0.25), r, 1.1);
   }
 
@@ -818,7 +822,13 @@ export class SceneCombat implements Tableau {
     if (portrait !== this.portrait) {
       this.portrait = portrait;
       this.cam.azimutBase(portrait ? -Math.PI / 2 : 0);
+      this.cam.incl = portrait ? [0.62, 1.02] : [0.52, 0.86];
+      this.cam.dresse = portrait ? 0.3 : 0;
+      for (const p of this.piles.values()) p.fig?.regarder(p.camp === 0);
     }
+    /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
+    if (portrait) this.camera.setViewOffset(l, h, 0, h * 0.05, l, h);
+    else this.camera.clearViewOffset();
     this.cam.max = this.cadrage() * 1.15;
     this.recadrer();
   }
@@ -831,6 +841,10 @@ export class SceneCombat implements Tableau {
     }
     for (const t of [...this.taches]) if (!t(dt)) this.taches.delete(t);
     this.cam.animer(dt0, temps);
+    if (this.cam.azimut !== this.tournee || ++this.battement % 30 === 0) {
+      this.tournee = this.cam.azimut;
+      faireFace(this.scene);
+    }
     const e = this.moteur.post.etalonnage;
     e.exposition = this.ambiance.exposition * 0.9;
     e.foyer = this.cam.recul;
