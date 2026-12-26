@@ -224,15 +224,6 @@ export class SceneAventure implements Tableau {
       if (o.kind === 'village' || o.kind === 'maison_tresor') return [{ col: c.x, row: c.z, r: 1.35 }];
       return o.kind === 'ressource' || o.kind === 'garde' ? [] : [{ col: c.x, row: c.z, r: 0.6 }];
     });
-    const relief = construireRelief(monde, socles);
-    avance(0.35);
-    const [sols, feuilles] = await Promise.all([
-      chargerSols(moteur.qualite),
-      chargerFeuillage(moteur.qualite),
-      /* la carte ancienne s'écrit avec les polices du jeu : sans elles, elle serait en Times */
-      ...['700 40px Cinzel', '900 40px Cinzel', "italic 600 40px 'EB Garamond'"].map((p) => document.fonts.load(p).catch(() => [])),
-    ]);
-    avance(0.6);
     const libres = new Set<number>();
     for (const o of monde.objects) {
       if (o.kind === 'obstacle') continue;
@@ -247,6 +238,15 @@ export class SceneAventure implements Tableau {
             if (c >= 0 && l >= 0 && c < monde.cols && l < monde.rows) libres.add(l * monde.cols + c);
           }
     }
+    const relief = construireRelief(monde, socles, libres);
+    avance(0.35);
+    const [sols, feuilles] = await Promise.all([
+      chargerSols(moteur.qualite),
+      chargerFeuillage(moteur.qualite),
+      /* la carte ancienne s'écrit avec les polices du jeu : sans elles, elle serait en Times */
+      ...['700 40px Cinzel', '900 40px Cinzel', "italic 600 40px 'EB Garamond'"].map((p) => document.fonts.load(p).catch(() => [])),
+    ]);
+    avance(0.6);
     const foret = new Vegetation(monde, relief, moteur.qualite, feuilles, libres);
     avance(0.75);
     const s = new SceneAventure(moteur, monde, relief, new Terrain(relief, sols), foret);
@@ -762,6 +762,26 @@ export class SceneAventure implements Tableau {
     if (cases) {
       d.fill(0);
       for (const i of cases) d[i] = 255;
+      /* un seul liseré, dehors : les rochers et les mares pris dedans n'ont pas à être cerclés un par un */
+      const { cols, rows } = this.monde;
+      const dehors = new Uint8Array(d.length);
+      const file: number[] = [];
+      const voir = (i: number): void => {
+        if (dehors[i] || d[i]) return;
+        dehors[i] = 1;
+        file.push(i);
+      };
+      for (let c = 0; c < cols; c++) (voir(c), voir((rows - 1) * cols + c));
+      for (let r = 0; r < rows; r++) (voir(r * cols), voir(r * cols + cols - 1));
+      while (file.length) {
+        const i = file.pop()!;
+        const c = i % cols;
+        if (c > 0) voir(i - 1);
+        if (c < cols - 1) voir(i + 1);
+        if (i >= cols) voir(i - cols);
+        if (i < d.length - cols) voir(i + cols);
+      }
+      for (let i = 0; i < d.length; i++) if (!dehors[i]) d[i] = 255;
       this.porteeTex.needsUpdate = true;
     }
     this.porteeVoulue = cases ? 1 : 0;

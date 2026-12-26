@@ -107,12 +107,16 @@ export class Terrain {
         if(ma.r>.02){ float br=smoothstep(.42,.72,bruits(xz*2.6)); sol.c=mix(sol.c,mix(vec3(.20,.21,.09),vec3(.27,.13,.20),br*.8),smoothstep(.3,.8,ma.r)*.6); }
         couche(sol,1.,xz,.45,pe.a*.96,.95,.7);
         couche(sol,6.,xz,.4,smoothstep(.2,.8,ma.b)*.9,.6,.6);
+        /* un marais : de la mousse, et des flaques qui prennent le ciel */
+        float marais=smoothstep(.25,.75,ma.b)*(1.-smoothstep(.1,.5,max(pe.r,pe.g))); float flaque=smoothstep(.54,.6,bruits(xz*.95+7.))*marais*step(pente,.12);
+        sol.c=mix(sol.c,mix(vec3(.10,.15,.045),vec3(.23,.25,.08),moyen)*(.6+1.3*dot(sol.c,vec3(.3,.6,.1))/.12*.5),marais*.72);
         couche(sol,2.,xz,.34,max(smoothstep(.3,.8,ma.g+(moyen-.5)*.5),smoothstep(.16,.3,pente)*.9),.85,1.);
         float fal=max(smoothstep(.27,.42,pente),smoothstep(.45,.9,ma.a)*smoothstep(.08,.2,pente));
         if(fal>.01){ vec2 u=abs(nMonde.x)>abs(nMonde.z)?vMonde.zy:vMonde.xy; gdx=dFdx(u); gdy=dFdy(u); couche(sol,3.,u,.36,fal,.8,1.1); gdx=dFdx(xz); gdy=dFdy(xz); }
         couche(sol,4.,xz,.62,max(pe.g*.98,smoothstep(.78,.5,dEau)*.95),.9,.8);
         couche(sol,5.,xz,.9,pe.r,.72,.9);
-        float mouille=clamp(smoothstep(.72,.42,dEau)+uMouille*.55+ma.b*.35,0.,1.); sol.c*=mix(1.,.5,mouille); sol.r=mix(sol.r,.32,mouille*.8);
+        float mouille=clamp(smoothstep(.72,.42,dEau)+uMouille*.55+ma.b*.15,0.,1.); sol.c*=mix(1.,.5,mouille); sol.r=mix(sol.r,.32,mouille*.8);
+        sol.c=mix(sol.c,vec3(.035,.06,.05),flaque*.9); sol.r=mix(sol.r,.06,flaque); sol.n*=1.-flaque;
         sol.c*=mix(1.,.62,pe.a); sol.c*=.9+.2*grand;
         if(uPorteeForce>.001){ vec2 pu=xz/uCarteTaille; float po=texture2D(uPortee,pu).r; float fp=fwidth(po)+.0006; float bord=(1.-smoothstep(.6,1.7,abs(po-.5)/fp))*smoothstep(.0,.03,fp)*smoothstep(.5,.95,texture2D(uCarteBrume,pu).r); sol.c=mix(sol.c,sol.c*1.16+vec3(.03,.027,.012),smoothstep(.5,.62,po)*uPorteeForce); sol.c=mix(sol.c,vec3(.95,.74,.3),bord*.7*uPorteeForce); }
         diffuseColor.rgb=sol.c;`,

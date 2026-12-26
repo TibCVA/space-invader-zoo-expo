@@ -158,7 +158,7 @@ function distances(segs: Reseau['segments'], w: number, h: number, res: number, 
   return d;
 }
 
-export function construireRelief(monde: WorldMap, socles: readonly { col: number; row: number; r: number }[] = []): Relief {
+export function construireRelief(monde: WorldMap, socles: readonly { col: number; row: number; r: number }[] = [], clairieres: ReadonlySet<number> = new Set()): Relief {
   const { cols, rows, terrain, elevation, flags } = monde;
   const n = cols * rows;
   const est = (t: Terrain) => (i: number) => terrain[i] === IDX[t];
@@ -188,11 +188,17 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
   const pw = cols * PEINTURE;
   const ph = rows * PEINTURE;
   const dEau = distances(eau.segments, pw, ph, PEINTURE, 2, 0.55);
+  /* une rive n'est jamais tirée au cordeau : anses, langues de terre, largeur qui varie */
+  for (let y = 0; y < ph; y++)
+    for (let x = 0; x < pw; x++) {
+      const i = y * pw + x;
+      if (dEau[i]! < 2) dEau[i] = Math.min(2, Math.max(0, dEau[i]! + (bruit2((x / PEINTURE) * 0.62 + 31, (y / PEINTURE) * 0.62 + 7) - 0.5) * 0.5 + (bruit2((x / PEINTURE) * 2.1, (y / PEINTURE) * 2.1 + 60) - 0.5) * 0.22));
+    }
   const dRoute = distances(route.segments, pw, ph, PEINTURE, 0.9, 0.16);
   const dChemin = distances(chemin.segments, pw, ph, PEINTURE, 0.8, 0.26);
 
   const foret = new Float32Array(n);
-  for (let i = 0; i < n; i++) foret[i] = est('foret')(i) ? 1 : 0;
+  for (let i = 0; i < n; i++) foret[i] = est('foret')(i) ? (clairieres.has(i) ? 0.12 : 1) : 0;
   const foretD = flou(foret, cols, rows, 0.7);
 
   const bi = (g: Float32Array, w: number, h: number, x: number, y: number): number => {
