@@ -160,6 +160,13 @@ export interface StrategyWeights {
   replanEveryTurn: boolean;
   /** le profil conteste activement une proclamation adverse */
   contestClaim: boolean;
+  /**
+   * Semaine à partir de laquelle ce profil s'en prend à un joueur HUMAIN : à sa capitale, et à ses héros
+   * croisés loin des terres du profil. Entre ordinateurs, aucune politesse. Le propriétaire l'a demandé :
+   * « surtout pas trop dur, surtout au début ». Perdre sa seule cité au bout de trois semaines, sans avoir
+   * compris pourquoi, c'est fermer l'onglet.
+   */
+  clemence: { capitale: number; heros: number };
 }
 
 /** Profil complet. Le champ `id` et `name` sont le contrat public. */
@@ -268,6 +275,7 @@ const PRUDENT: BotProfile = {
     },
     sealFromWeek: 5,
     switchMargin: 2400,
+    clemence: { capitale: 6, heros: 4 },
     replanEveryTurn: false,
     contestClaim: true,
   },
@@ -338,6 +346,7 @@ const EQUILIBRE: BotProfile = {
     },
     sealFromWeek: 3,
     switchMargin: 1600,
+    clemence: { capitale: 4, heros: 3 },
     replanEveryTurn: false,
     contestClaim: true,
   },
@@ -408,6 +417,7 @@ const AGRESSIF: BotProfile = {
     },
     sealFromWeek: 2,
     switchMargin: 900,
+    clemence: { capitale: 3, heros: 2 },
     replanEveryTurn: true,
     contestClaim: true,
   },
@@ -479,6 +489,7 @@ const EXPERT: BotProfile = {
     },
     sealFromWeek: 2,
     switchMargin: 700,
+    clemence: { capitale: 2, heros: 1 },
     replanEveryTurn: true,
     contestClaim: true,
   },

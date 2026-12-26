@@ -34,7 +34,9 @@ import {
   nextBotCommand,
   perceive,
   planTurn,
+  rankTargets,
   resetBotMemory,
+  runBotTurn,
 } from './index.js';
 
 bootstrapEngine();
@@ -401,4 +403,61 @@ describe('loyauté : l’IA ne lit que son brouillard', () => {
     expect(tainted).toEqual(honest);
     expect(honest.length).toBeGreaterThan(0);
   }, 90_000);
+});
+
+/* ── 5. Des châteaux pleins ne gèlent pas la maison ──────────────────────── */
+
+describe('une maison riche aux garnisons pleines', () => {
+  it('continue de faire marcher ses héros et finit son tour, sans ordre refusé au château', () => {
+    const { state, world } = freshGame(2);
+    const moi = state.activePlayer;
+    state.turn = 60;
+    const p = state.players[moi]!;
+    for (const k of Object.keys(p.resources) as (keyof typeof p.resources)[]) p.resources[k] = k === 'ecus' ? 40_000 : 200;
+    for (const uid of Object.keys(state.towns)) {
+      const t = state.towns[uid]!;
+      if (t.owner !== null && t.owner !== moi) continue;
+      if (t.owner === null && p.towns.length >= 5) continue;
+      if (t.owner === null) {
+        t.owner = moi;
+        p.towns.push(uid);
+      }
+      const b = t.faction;
+      t.built = [...new Set([...t.built, ...[1, 2, 3, 4, 5, 6, 7].flatMap((n) => [`${b}_demeure_${n}`, `${b}_amelioration_${n}`])])];
+      t.garrison = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ creature: `${b}_t${n}`, count: 40 }));
+      for (const n of [1, 2, 3, 4, 5, 6, 7]) t.available[`${n % 2 ? 'granit' : 'ermitage'}_t${n}_up`] = 6;
+    }
+    const plan = runBotTurn(state, world, moi);
+    expect(plan.commands.filter((c) => c.type === 'MoveHero').length).toBeGreaterThan(0);
+    expect(plan.commands[plan.commands.length - 1]?.type).toBe('EndTurn');
+    expect(plan.refused.filter((r) => ['UpgradeCreatures', 'RecruitCreatures'].includes(r.command.type))).toEqual([]);
+  }, 60_000);
+});
+
+/* ── 6. Le débutant a le temps de s'installer ────────────────────────────── */
+
+describe('la clémence envers un joueur humain', () => {
+  const viser = (profil: 'prudent' | 'equilibre' | 'agressif' | 'expert', semaine: number, humain: boolean): boolean => {
+    const { state, world } = freshGame(2);
+    const moi = state.activePlayer;
+    const lui = Object.keys(state.players).find((p) => p !== moi) as PlayerId;
+    state.players[lui]!.kind = humain ? 'humain' : 'ia';
+    state.turn = semaine * 7 - 5;
+    const place = Object.values(state.towns).find((t) => t.owner === lui)!;
+    place.garrison = place.garrison.map(() => null);
+    const h = state.heroes[state.players[moi]!.heroes[0]!]!;
+    h.army = h.army.map((_, i) => ({ creature: `granit_t${i + 1}`, count: 200 }));
+    state.players[moi]!.fog.fill(2);
+    const b = BOT_PROFILES[profil];
+    return rankTargets(state, world, perceive(state, world, moi), b, h, { objective: 'conquete', maxWeeks: 26, claimed: new Set() }).some((c) => c.town === place.uid);
+  };
+  it('chaque profil attend sa semaine avant de marcher sur la capitale d’un humain, jamais sur celle d’un ordinateur', () => {
+    for (const p of ['prudent', 'equilibre', 'agressif', 'expert'] as const) {
+      const s = BOT_PROFILES[p].strategy.clemence.capitale;
+      expect(viser(p, s - 1, true), `${p} semaine ${s - 1}`).toBe(false);
+      expect(viser(p, s, true), `${p} semaine ${s}`).toBe(true);
+      if (s > 3) expect(viser(p, s - 1, false), `${p} contre un ordinateur`).toBe(true);
+    }
+    expect(BOT_PROFILES.prudent.strategy.clemence.capitale).toBeGreaterThan(BOT_PROFILES.equilibre.strategy.clemence.capitale);
+  }, 60_000);
 });

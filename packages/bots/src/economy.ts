@@ -18,7 +18,9 @@ import {
   RESOURCE_VALUE,
   canBuild,
   canRecruit,
+  armySlotsFree,
   canUpgrade,
+  countInTown,
   buildCost,
   marketBp,
   recruitCost,
@@ -33,6 +35,7 @@ import {
   type ResourceKey,
   type Resources,
   type TownState,
+  type ArmyStack,
 } from '@auvergne/engine';
 
 import { armyPowerOf, topTier } from './army.js';
@@ -361,6 +364,20 @@ export function planRecruits(
   );
   let ecusLeft = spendable;
 
+  /* La place se compte avant l'achat : une armée pleine renvoie ses recrues en garnison, une garnison pleine attend. */
+  const place = (armee: readonly (ArmyStack | null)[] | undefined): { libres: number; rangs: Set<string> } => ({
+    libres: (armee ?? []).filter((s) => !s).length,
+    rangs: new Set((armee ?? []).flatMap((s) => (s ? [s.creature] : []))),
+  });
+  const chez = { heros: place(destination ? state.heroes[destination]?.army : undefined), garnison: place(town.garrison) };
+  const loger = (p: { libres: number; rangs: Set<string> }, id: string): boolean => {
+    if (p.rangs.has(id)) return true;
+    if (p.libres <= 0) return false;
+    p.libres--;
+    p.rangs.add(id);
+    return true;
+  };
+
   const offered = Object.keys(town.available).sort();
   offered.sort((a, b) => {
     const da = CREATURES[a];
@@ -391,15 +408,34 @@ export function planRecruits(
     const cost = recruitCost(id, count);
     const verdict = canRecruit(state, town, id, count);
     if (!verdict.ok) continue;
+    const chezLeHeros = destination !== null && loger(chez.heros, id);
+    if (!chezLeHeros && !loger(chez.garnison, id)) continue;
 
     for (const key of RESOURCE_KEYS) {
       const amount = cost[key];
       if (amount) purse[key] = (purse[key] | 0) - amount;
     }
     ecusLeft -= cost.ecus ?? 0;
-    plans.push({ town, creature: id, count, toHero: destination });
+    plans.push({ town, creature: id, count, toHero: chezLeHeros ? destination : null });
   }
   return plans;
+}
+
+/** Une amélioration partielle ouvre une pile de plus : reste-t-il où la mettre ? */
+function tientEnPlace(state: GameState, town: TownState, from: string, to: string, count: number): boolean {
+  let reste = count;
+  const visiteur = town.visitingHero ? state.heroes[town.visitingHero] : undefined;
+  for (const armee of [town.garrison, visiteur?.army ?? []]) {
+    let place = armySlotsFree(armee, to);
+    for (const s of armee) {
+      if (!s || s.creature !== from || reste <= 0) continue;
+      const pris = Math.min(reste, s.count);
+      if (pris < s.count && !place) continue;
+      reste -= pris;
+      place = true;
+    }
+  }
+  return reste <= 0;
 }
 
 /** Amélioration de créatures, quand la filière est ouverte et le trésor large. */
@@ -422,10 +458,10 @@ export function planUpgrade(
   });
 
   for (const from of entries) {
-    // On améliore par paquets pour ne pas vider le trésor d'un coup.
-    for (const size of [64, 32, 16, 8, 4, 2, 1]) {
+    // La pile entière d'abord : elle garde sa place. Sinon par paquets, pour ne pas vider le trésor d'un coup.
+    for (const size of [countInTown(state, town, from), 64, 32, 16, 8, 4, 2, 1]) {
       const verdict = canUpgrade(state, town, from, size);
-      if (!verdict.ok || !verdict.cost) continue;
+      if (!verdict.ok || !verdict.cost || !verdict.to || !tientEnPlace(state, town, from, verdict.to, size)) continue;
       const remaining = (view.self.resources.ecus | 0) - (verdict.cost.ecus ?? 0);
       if (remaining < profile.economy.reserveEcus) continue;
       return { type: 'UpgradeCreatures', town: town.uid, from, count: size };

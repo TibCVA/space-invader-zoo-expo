@@ -110,7 +110,7 @@ const BUDGET = {
   paths: 44,
   /** commandes émises au maximum dans un tour (hors fin de tour) */
   commands: 120,
-  /** commandes refusées tolérées avant d'abandonner une piste */
+  /** commandes refusées tolérées, par phase, avant d'abandonner une piste */
   refusals: 10,
   /** arrêts d'un même héros dans la journée */
   arrets: 12,
@@ -133,6 +133,8 @@ interface Planner {
   plan: StrategyPlan;
   paths: number;
   refusals: number;
+  /** refus depuis le début de la phase : les châteaux ne mangent pas la patience des héros */
+  refusDePhase: number;
   battles: number;
   claimed: Set<string>;
   /** buts manqués une fois en chemin, auxquels on a déjà redonné une chance */
@@ -165,12 +167,14 @@ function isOver(planner: Planner): boolean {
  * l'accepte : c'est la garantie « aucune commande invalide » du brief.
  */
 function emit(planner: Planner, command: Command): boolean {
-  if (planner.commands.length >= BUDGET.commands) return false;
-  if (planner.refusals >= BUDGET.refusals) return false;
+  /* Finir son tour n'est jamais hors budget : sans cela, dix refus au château gelaient toute la maison. */
+  const fin = command.type === 'EndTurn';
+  if (!fin && (planner.commands.length >= BUDGET.commands || planner.refusDePhase >= BUDGET.refusals)) return false;
   const before = planner.state.hash;
   const result = isOver(planner) ? null : applySafely(planner, command);
   if (!result || !result.ok) {
     planner.refusals++;
+    planner.refusDePhase++;
     if (planner.refused.length < 24) {
       const error =
         result && 'error' in result && typeof result.error === 'string'
@@ -465,6 +469,7 @@ export function runBotTurn(state: GameState, world: WorldMap, player: PlayerId):
     plan: planStrategy(sim, world, view, profile),
     paths: 0,
     refusals: 0,
+    refusDePhase: 0,
     battles: 0,
     claimed: new Set<string>(),
     repris: new Set<string>(),
@@ -494,7 +499,9 @@ export function runBotTurn(state: GameState, world: WorldMap, player: PlayerId):
     // Les rôles sont recalculés une fois les recrues versées : le héros de
     // tête n'est pas forcément celui du matin.
     planner.plan = planStrategy(planner.state, world, planner.view, profile);
+    planner.refusDePhase = 0;
     phaseMovement(planner);
+    planner.refusDePhase = 0;
     // Dernier passage d'intendance : les combats ont pu donner des niveaux.
     phaseHeroes(planner);
     if (!isOver(planner)) emit(planner, { type: 'EndTurn' });

@@ -317,9 +317,10 @@ export function rankTargets(
     );
   }
 
+  const humain = (p: TownState['owner']): boolean => p !== null && state.players[p]?.kind === 'humain';
   const treve = state.turn <= treveJusquau(state);
   for (const { town, fresh } of view.enemyTowns) {
-    if (town.isCapital && treve) continue;
+    if (town.isCapital && (treve || (humain(town.owner) && semaine < profile.strategy.clemence.capitale))) continue;
     const capitaine = capitaineDe(state, town);
     const garde = fresh ? [...town.garrison, ...(capitaine ? capitaine.army : [])] : null;
     /* La dernière cité adverse vaut la partie : la curée grossit à mesure qu'elles tombent. */
@@ -336,6 +337,8 @@ export function rankTargets(
   for (const ennemi of view.enemyHeroes) {
     /* Un héros logé en cité se bat derrière ses murs : c'est la cité qu'on vise. */
     if (ennemi.inTown) continue;
+    /* On laisse un débutant apprendre à marcher, sauf s'il vient rôder sous nos murs. */
+    if (humain(ennemi.owner) && semaine < profile.strategy.clemence.heros && !view.towns.some((t) => cells(t.at, ennemi.at) <= 12)) continue;
     noter({ kind: 'heros', at: ennemi.at, object: null, town: null, enemyHero: ennemi.uid, gain: (armyPowerOf(ennemi.army) > 400 ? 2500 : 500) + ennemi.level * 200 + Math.trunc(armyPowerOf(ennemi.army) / 3) }, ennemi.army, 'duel');
   }
 
