@@ -22,6 +22,16 @@ const debord = (sol: [number, number][], p: Place, w: number, dessin: string): n
 
 const ouvrages = (f: FactionId) => Object.values(BUILDINGS).filter((b) => b.faction === 'commun' || b.faction === f);
 
+it('donne à chaque ouvrage son propre dessin : une amélioration se voit', () => {
+  const vus = new Map<string, string>();
+  for (const b of Object.values(BUILDINGS)) {
+    const m = modeleDe(b.id);
+    expect(emprises, `${b.id} n'a pas de dessin`).toHaveProperty(m);
+    expect(vus.get(m), `${b.id} a le dessin d'un autre`).toBeUndefined();
+    vus.set(m, b.id);
+  }
+});
+
 describe.each([
   ['granit', false],
   ['granit', true],
@@ -47,7 +57,7 @@ describe.each([
       /* quatre pixels de peinture : l'épaisseur du trait d'un muret */
       if (d > 4) trop.push(`${b.id} dépasse de ${d.toFixed(0)} px`);
     }
-    expect(trop).toEqual([]);
+    expect(trop.join(', ')).toBe('');
   });
 
   it('ne cache aucun ouvrage derrière un autre', () => {

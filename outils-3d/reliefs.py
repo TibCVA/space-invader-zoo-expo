@@ -4,7 +4,7 @@
 
 Pour chaque dessin détouré, écrit `relief/<nom>.webp` à côté : rouge = profondeur
 normalisée dans la silhouette (1 = vers le spectateur), vert = épaisseur (distance
-adoucie au contour). Aucune image ne quitte la machine.
+adoucie au contour). Les reliefs déjà là sont gardés, sauf avec `--tout`. Aucune image ne quitte la machine.
 """
 import sys, os, glob, time
 import numpy as np, torch
@@ -16,13 +16,16 @@ NOM = 'depth-anything/Depth-Anything-V2-Small-hf'
 torch.set_num_threads(4)
 proc = AutoImageProcessor.from_pretrained(NOM)
 mod = AutoModelForDepthEstimation.from_pretrained(NOM).eval()
-racine, *dossiers = sys.argv[1:]
+racine, *dossiers = [x for x in sys.argv[1:] if x != '--tout']
 T = 256
 
 for d in dossiers:
     os.makedirs(f'{racine}/{d}/relief', exist_ok=True)
     for f in sorted(glob.glob(f'{racine}/{d}/*.webp')):
         t0 = time.time()
+        r = f'{racine}/{d}/relief/{os.path.basename(f)}'
+        if os.path.exists(r) and '--tout' not in sys.argv:
+            continue  # déjà estimé
         im = Image.open(f).convert('RGBA')
         w, h = im.size
         a = np.asarray(im)[..., 3].astype(np.float32) / 255

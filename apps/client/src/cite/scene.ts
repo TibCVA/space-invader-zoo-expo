@@ -61,6 +61,7 @@ export class SceneCite implements Tableau {
   private clefSoldats = '';
   private passants: Passant[] = [];
   private fantome: Ouvrage | null = null;
+  private enChantier = false;
   private fantomeVoulu: BuildingId | null = null;
   private survole: string | null = null;
   private libere = false;
@@ -222,7 +223,6 @@ export class SceneCite implements Tableau {
         const o = await this.dresser(v.id, v.dessin, v.p).catch(() => null);
         if (!o) return;
         if (this.libere || this.diorama !== d || this.ouvrages.get(clef)?.id === v.id) return o.liberer();
-        if (/_amelioration_/.test(v.id)) o.pavoiser(this.couleur, pixel(this.etageDe(v.p), d.plan.h));
         this.ouvrages.get(clef)?.liberer();
         this.scene.add(o.groupe);
         o.groupe.updateMatrixWorld(true);
@@ -339,7 +339,9 @@ export class SceneCite implements Tableau {
   async batir(id: BuildingId, g: GameState): Promise<void> {
     const t = g.towns[this.ville.uid];
     if (!t || this.libere) return;
+    this.enChantier = true;
     this.previsualiser(null);
+    this.enChantier = false;
     await this.synchroniser(t);
     const neufs = [...this.ouvrages.values()].filter((x) => x.id === id);
     if (!neufs.length) return;
@@ -359,6 +361,12 @@ export class SceneCite implements Tableau {
       await new Promise((r) => setTimeout(r, (DUREE_CHANTIER * 1000) / 9));
     }
     for (const x of neufs) this.particules.emettre({ grain: 'eclat', en: x.groupe.position.clone().add(new V(0, l * 0.45, l * 0.1)), nombre: 34, couleur: 0xffd27a, couleur2: 0xfff2cc, rayon: l * 0.42, vitesse: l * 0.14, gravite: -0.2, duree: 1.3, taille: l * 0.07 });
+    /* le temps d'admirer, puis la vue reprend de la hauteur */
+    setTimeout(() => this.reculer(), 900);
+  }
+
+  private reculer(): void {
+    if (!this.libere && this.fantomeVoulu === null) this.cam.viser(0.5, 0.5, 1, 1.1);
   }
 
   /** Amène un ouvrage au centre de l'image s'il en est loin. */
@@ -375,7 +383,10 @@ export class SceneCite implements Tableau {
     this.fantomeVoulu = id;
     this.fantome?.liberer();
     this.fantome = null;
-    if (!id) return;
+    if (!id) {
+      if (!this.enChantier) this.reculer();
+      return;
+    }
     const clef = placeDe(id);
     const n = DEFENSES.indexOf(id);
     const mur = this.diorama.plan.murs.find((m) => m.des === n);
@@ -437,7 +448,7 @@ export class SceneCite implements Tableau {
   chantier(id: BuildingId): { x: number; y: number } | null {
     const n = DEFENSES.indexOf(id);
     const { plan } = this.diorama;
-    const p = plan.places[placeDe(id) ?? ''] ?? (n >= 0 ? plan.murs.find((m) => m.des <= n)?.p : null);
+    const p = plan.places[placeDe(id) ?? ''] ?? (n >= 0 ? (plan.murs.find((m) => m.des <= n) ?? plan.murs[0])?.p : null);
     if (!p) return null;
     const occupe = this.ouvrages.has(placeDe(id) ?? '');
     const q = this.diorama.point(p.x, p.y - p.w * (occupe ? 0.62 : 0.24), this.etage(p.y)).p.project(this.camera);

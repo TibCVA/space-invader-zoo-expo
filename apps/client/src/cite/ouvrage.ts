@@ -160,31 +160,6 @@ export class Ouvrage {
     return m;
   }
 
-  /** Deux fanions aux couleurs du joueur : l'ouvrage a été agrandi. */
-  pavoiser(couleur: THREE.ColorRepresentation, px: number): void {
-    const t = Math.min(this.large, 210 * px);
-    const h = t * 0.26;
-    const g = new THREE.PlaneGeometry(1, 1, 10, 2).translate(0.5, 0, 0);
-    const c = new THREE.Color(couleur);
-    for (const x of [this.forme.gauche + 0.05, this.forme.droite - 0.05]) {
-      const hampe = new THREE.Mesh(new THREE.CylinderGeometry(t * 0.006, t * 0.008, h, 5), new THREE.ShaderMaterial({ uniforms: { uTeinte: this.u['uTeinte']! }, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 uTeinte; void main(){ gl_FragColor=vec4(uTeinte*vec3(.09,.055,.03),1.); }' }));
-      const drap = new THREE.Mesh(
-        g,
-        new THREE.ShaderMaterial({
-          side: THREE.DoubleSide,
-          uniforms: { uT: communs.uT, uTeinte: this.u['uTeinte']!, uC: { value: c }, uG: { value: x * 9 } },
-          vertexShader: 'varying vec2 vUv; varying float vO; uniform float uT,uG; void main(){ vUv=uv; vec3 p=position; float o=sin(uT*4.2-p.x*7.+uG); p.y=p.y*(1.-p.x*.55)+o*.13*p.x-p.x*.16; p.z+=o*.2*p.x; vO=cos(uT*4.2-p.x*7.+uG); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
-          fragmentShader: 'varying vec2 vUv; varying float vO; uniform vec3 uC,uTeinte; void main(){ vec3 c=uC*(.62+.3*vO*vUv.x); c=mix(c,vec3(.75,.55,.22),step(.86,abs(vUv.y*2.-1.))*.8); gl_FragColor=vec4(c*uTeinte,1.); }',
-        }),
-      );
-      const px = (x - 0.5) * this.large;
-      hampe.position.set(px, h * 0.5 + this.large * 0.06, this.large * 0.14);
-      drap.position.set(px, h * 0.88 + this.large * 0.06, this.large * 0.14);
-      drap.scale.set(t * 0.1, t * 0.055, t * 0.08);
-      this.groupe.add(hampe, drap);
-    }
-  }
-
   set bati(k: number) {
     this.u['uBati']!.value = k;
   }

@@ -1,24 +1,24 @@
 /** La cité : on y bâtit, on y lève des troupes, on y boit un coup et on y marchande. */
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { BUILDINGS, CREATURES, HEROES, SPELLS } from '@auvergne/content';
 import { townIncome, weeklyGrowth } from '@auvergne/engine';
-import type { BuildingId, GameState, ResourceKey, TownState } from '@auvergne/engine';
+import type { BuildingId, GameState, ResourceKey, Resources, TownState } from '@auvergne/engine';
 import { modeleDe } from '../cite/plan.js';
 import { navigate } from '../router.js';
-import { apercuEchange, destinataireRecrues, marcheOuvert, minimumUtile, offresAmelioration, offresBatiments, offresRecrues, ongletDe, taverneDe, type OffreBatiment } from '../screens/cite-offres.js';
+import { apercuEchange, conseilDeChantier, destinataireRecrues, lignees, marcheOuvert, minimumUtile, offresAmelioration, offresBatiments, offresRecrues, ongletDe, panierRecrues, taverneDe, type Lignee, type OffreBatiment } from '../screens/cite-offres.js';
 import { nombre } from '../screens/format.js';
 import { specialiteDe } from '../logique/specialites.js';
 import { rangeesDArmee, type RangeeDArmee } from '../screens/heros-actions.js';
 import { CHARTES, charteOffrable, commandeDeCharte } from '../screens/politiques.js';
 import { dispatch, selectionner, useApp } from '../state/store.js';
-import { Bouton, bulle, couleurDe, Cout, Creature, Curseur, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, sonner } from '../ui/bases.js';
+import { Bouton, bulle, cacherBulle, couleurDe, Cout, Creature, Curseur, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, sonner } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { Tete } from './aventure.js';
 import { FicheHeros, Niveau } from './heros.js';
 import { regie } from './regie.js';
 import { Troupes } from './troupes.js';
 
-type Panneau = 'batir' | 'recruter' | 'taverne' | 'marche' | 'guilde' | 'charte' | 'heros' | null;
+type Panneau = 'batir' | 'ouvrage' | 'recruter' | 'taverne' | 'marche' | 'guilde' | 'charte' | 'heros' | null;
 export const imgBatiment = (id: BuildingId): string => `/img/batiments/${modeleDe(id)}.webp`;
 
 export function EcranCite(): ReactElement | null {
@@ -57,9 +57,9 @@ function Cite({ g, moi, t }: { g: GameState; moi: NonNullable<GameState['activeP
     c.evenements.clic = (id) => {
       if (!id || fenetreOuverte()) return;
       sonner('clic');
-      const d = BUILDINGS[id];
       setAccent(id);
-      ouvrir(d?.grants.some((x) => x.kind === 'mage_guild') ? 'guilde' : ongletDe(id));
+      const o = ongletDe(id);
+      ouvrir(BUILDINGS[id]?.grants.some((x) => x.kind === 'mage_guild') ? 'guilde' : /^hotel_ville/.test(id) ? 'batir' : o === 'batir' ? 'ouvrage' : o);
     };
     return () => {
       c.evenements.survol = undefined;
@@ -79,6 +79,8 @@ function Cite({ g, moi, t }: { g: GameState; moi: NonNullable<GameState['activeP
       else if (x === 'b') ouvrir('batir');
       else if (x === 'r') ouvrir('recruter');
       else if (x === 'm' && marcheOuvert(t)) ouvrir('marche');
+      else if (x === 't' && taverneDe(g, t).ouverte) ouvrir('taverne');
+      else if (x === 'g' && t.spells.length) ouvrir('guilde');
       else if (x === 'arrowright' || x === 'arrowleft') voisine(x === 'arrowright' ? 1 : -1);
     };
     addEventListener('keydown', k);
@@ -112,17 +114,20 @@ function Cite({ g, moi, t }: { g: GameState; moi: NonNullable<GameState['activeP
         {survol && !p ? (
           <div className="bat-nom" style={{ left: survol.x, top: survol.y }}>
             {BUILDINGS[survol.id]?.name}
+            <small>{apport(survol.id)}</small>
           </div>
         ) : null}
+        {main && !t.builtThisTurn && !p ? <Reperes g={g} t={t} ouvrir={(id) => { setAccent(id); setSurvol(null); ouvrir('ouvrage'); }} /> : null}
         <div className="outils">
           <Icone id="cite-batir" nom="marteau" titre="Bâtir" touche="B" aide={t.builtThisTurn ? 'Un ouvrage par jour, et celui d’aujourd’hui est fait.' : chantiers ? `${chantiers} ouvrages à votre portée.` : 'Rien d’abordable pour l’instant.'} point={!t.builtThisTurn && chantiers ? chantiers : null} onClick={() => { setAccent(null); ouvrir('batir'); }} />
           <Icone id="cite-recruter" nom="epee" titre="Recruter" touche="R" aide="Lever les troupes disponibles dans vos demeures." point={recrues || null} onClick={() => { setAccent(null); ouvrir('recruter'); }} />
-          <Icone nom="coeur" titre="Taverne" aide="On y embauche des héros. On y boit, aussi." inactif={!taverneDe(g, t).ouverte} onClick={() => ouvrir('taverne')} />
-          <Icone nom="coffre" titre="Marché" touche="M" aide={marcheOuvert(t) ? 'Échanger une ressource contre une autre.' : 'Il faut d’abord bâtir le marché.'} inactif={!marcheOuvert(t)} onClick={() => ouvrir('marche')} />
-          <Icone nom="livre" titre="Guilde" aide={t.spells.length ? 'Les sorts enseignés ici.' : 'Aucune guilde pour l’instant.'} inactif={!t.spells.length} onClick={() => ouvrir('guilde')} />
+          <Icone nom="coeur" image="/img/batiments/taverne.webp" titre="Taverne" touche="T" aide="On y embauche des héros. On y boit, aussi." inactif={!taverneDe(g, t).ouverte} onClick={() => ouvrir('taverne')} />
+          <Icone nom="coffre" image="/img/batiments/marche.webp" titre="Marché" touche="M" aide={marcheOuvert(t) ? 'Échanger une ressource contre une autre.' : 'Bâtissez d’abord la halle du marché.'} inactif={!marcheOuvert(t)} onClick={() => ouvrir('marche')} />
+          <Icone nom="livre" image="/img/batiments/guilde-3.webp" titre="Guilde" touche="G" aide={t.spells.length ? 'Les sorts enseignés ici.' : 'Aucune guilde pour l’instant.'} inactif={!t.spells.length} onClick={() => ouvrir('guilde')} />
           {charteOffrable(t) ? <Icone nom="parchemin" titre="Accorder une charte" aide="Un choix définitif, qui donne son caractère à la cité." point="!" onClick={() => ouvrir('charte')} /> : null}
         </div>
         <div className="cite-bas">
+          <Attente g={g} t={t} main={main} ouvrir={(id) => { setAccent(id); ouvrir('recruter'); }} />
           <div className="tuile garnisons">
             <Troupes g={g} rangees={rangees} verrou={!main} tetes={[<span key="g" className="portrait" style={{ width: 50, height: 50, display: 'grid', placeItems: 'center' }} {...bulle('La garnison tient les murs quand vous n’y êtes pas.')}><Icon name="tour" size={32} /></span>, ...(visiteur && visiteur.owner === moi ? [<Portrait key="v" heros={visiteur.def} niveau={visiteur.level} taille={50} couleur={couleurDe(visiteur.owner)} onClick={() => ouvrir('heros')} aide={`${HEROES[visiteur.def]?.name}, en visite`} />] : [])]} />
           </div>
@@ -134,7 +139,8 @@ function Cite({ g, moi, t }: { g: GameState; moi: NonNullable<GameState['activeP
           </div>
         </div>
       </div>
-      {p === 'batir' ? <Batir g={g} t={t} main={main} accent={accent} fermer={() => ouvrir(null)} /> : null}
+      {p === 'batir' ? <Batir g={g} t={t} main={main} fermer={() => ouvrir(null)} /> : null}
+      {p === 'ouvrage' && accent ? <Ouvrage g={g} t={t} id={accent} main={main} fermer={() => ouvrir(null)} /> : null}
       {p === 'recruter' ? <Recruter g={g} t={t} main={main} accent={accent} fermer={() => ouvrir(null)} batir={() => ouvrir('batir')} /> : null}
       {p === 'taverne' ? <Taverne g={g} t={t} main={main} fermer={() => ouvrir(null)} /> : null}
       {p === 'marche' ? <Marche g={g} moi={moi} main={main} fermer={() => ouvrir(null)} /> : null}
@@ -156,13 +162,6 @@ function familleDe(id: BuildingId): 'cite' | 'troupes' | 'defense' | 'savoir' {
   if (d.grants.some((x) => x.kind === 'mage_guild' || x.kind === 'mana')) return 'savoir';
   return 'cite';
 }
-const FAMILLES = [
-  ['troupes', 'Demeures des troupes'],
-  ['cite', 'Commerce et gouvernement'],
-  ['savoir', 'Savoir'],
-  ['defense', 'Défense'],
-] as const;
-
 /** Ce que rapporte un ouvrage, dit en une ligne. */
 export function apport(id: BuildingId): string {
   const d = BUILDINGS[id];
@@ -200,86 +199,149 @@ export function apport(id: BuildingId): string {
     .join(' · ');
 }
 
-function Batir({ g, t, main, accent, fermer }: { g: GameState; t: TownState; main: boolean; accent: string | null; fermer: () => void }): ReactElement {
-  const l = offresBatiments(g, t);
-  const [vu, voir] = useState<OffreBatiment | null>(null);
-  const avoir = t.owner ? g.players[t.owner]!.resources : undefined;
-  const faits = [...t.built].filter((b) => BUILDINGS[b]);
-  const batir = (o: OffreBatiment): void => {
-    fermer();
-    dispatch({ type: 'BuildInTown', town: t.uid, building: o.id });
-  };
-  const d = vu ? BUILDINGS[vu.id] : accent ? BUILDINGS[accent] : null;
-  /* l'ouvrage choisi se dresse en transparence à sa place, dans la cité */
-  useEffect(() => {
-    const c = regie().cite;
-    c?.previsualiser(vu?.id ?? null);
-    return () => c?.previsualiser(null);
-  }, [vu]);
-  if (vu && d)
-    return (
-      <Fenetre key="apercu" basse titre={vu.nom} onFermer={() => voir(null)} large={620} pied={<><Bouton onClick={() => voir(null)}>Voir autre chose</Bouton><Bouton id="confirmer-batir" genre="or" icone="marteau" inactif={!main ? true : vu.possible ? false : (vu.refus ?? true)} son="construction" onClick={() => batir(vu)}>Bâtir</Bouton></>}>
-        <div className="apercu">
-          <img src={imgBatiment(vu.id)} alt="" />
-          <div>
-            <p className="conte petit">{d.description}</p>
-            <p className="ton-vert" style={{ margin: '5px 0' }}>{apport(vu.id)}</p>
-            <Cout cout={vu.cout} avoir={avoir} />
-            {vu.refus ? <p className="petit ton-rouge" style={{ marginTop: 5 }}>{vu.refus}</p> : null}
-          </div>
-        </div>
-      </Fenetre>
-    );
+const RANG_FAMILLE = { troupes: 0, cite: 1, savoir: 2, defense: 3 } as const;
+
+/** Une case par emplacement : l'ouvrage à venir, son prix, et ce qui est déjà fait. */
+function Case({ l, choisi, avoir, montrerRefus, choisir, batir }: { l: Lignee; choisi: boolean; avoir: Resources | undefined; montrerRefus: boolean; choisir: () => void; batir: () => void }): ReactElement {
+  const id = (l.suite?.id ?? l.debout)!;
   return (
-    <Fenetre key="liste" titre={`Bâtir à ${t.name}`} icone={<Icon name="marteau" size={34} />} onFermer={fermer} large={1000}>
-      <p className="petit doux" style={{ marginBottom: 10 }}>
-        {t.builtThisTurn ? 'Les compagnons ont fini leur journée : un seul ouvrage par jour. Revenez demain.' : 'Un ouvrage par jour. Choisissez bien, les compagnons détestent les hésitants.'}
-      </p>
-      {accent && d ? (
-        <div className="tuile ecu fait" style={{ marginBottom: 14, cursor: 'default' }}>
-          <img src={imgBatiment(accent)} alt="" />
-          <div>
-            <h4>{d.name}</h4>
-            <p className="conte petit">{d.description}</p>
-            <div className="petit ton-vert">{apport(accent)}</div>
-          </div>
+    <button type="button" className={`tuile lot${l.suite ? (l.suite.possible ? ' pret' : ' non') : ' fait'}`} aria-pressed={choisi} data-batiment={id} onClick={choisir} onDoubleClick={batir}>
+      <img src={imgBatiment(id)} alt="" loading="lazy" />
+      <b>{BUILDINGS[id]?.name}</b>
+      {l.suite ? <Cout cout={l.suite.cout} avoir={avoir} /> : <span className="petit ton-vert">Achevé</span>}
+      {l.suite?.refus && montrerRefus && !manque(l.suite, avoir) ? <span className="refus">{l.suite.refus}</span> : null}
+      {l.total > 1 ? <span className="crans" aria-label={`${l.faits} sur ${l.total}`}>{Array.from({ length: l.total }, (_, k) => <i key={k} className={k < l.faits ? 'plein' : ''} />)}</span> : null}
+    </button>
+  );
+}
+const manque = (o: OffreBatiment, avoir: Resources | undefined): boolean => Object.entries(o.cout).some(([c, v]) => (v ?? 0) > (avoir?.[c as ResourceKey] ?? 0));
+
+/** L'ouvrage choisi, sa raison d'être, et le bouton qui le lève. */
+function Devis({ id, offre, avoir, main, batir }: { id: BuildingId; offre: OffreBatiment | null; avoir: Resources | undefined; main: boolean; batir: (o: OffreBatiment) => void }): ReactElement {
+  const d = BUILDINGS[id];
+  return (
+    <div className="devis">
+      <img src={imgBatiment(id)} alt="" />
+      <div className="dit">
+        <h3>{d?.name}</h3>
+        <p className="ton-vert">{apport(id)}</p>
+        <p className="conte petit">{d?.description.replace(/ (Recrutement hebdomadaire|Permet d'élever) .*$/, '')}</p>
+        {offre?.refus ? <p className="petit ton-rouge">{offre.refus}</p> : null}
+      </div>
+      {offre ? (
+        <div className="payer">
+          <Cout cout={offre.cout} avoir={avoir} />
+          <Bouton id="confirmer-batir" genre="or" icone="marteau" inactif={!main ? true : offre.possible ? false : (offre.refus ?? true)} son="construction" onClick={() => batir(offre)}>
+            Bâtir
+          </Bouton>
         </div>
       ) : null}
-      {FAMILLES.map(([f, nom]) => {
-        const m = l.filter((o) => familleDe(o.id) === f).sort((a, b) => Number(b.possible) - Number(a.possible));
-        return m.length ? (
-          <div className="section" key={f}>
-            <h3>{nom}</h3>
-            <div className="choix" style={{ '--m': '290px' } as never}>
-              {m.map((o) => (
-                <button key={o.id} type="button" className={`tuile ecu${o.possible ? '' : ' non'}`} data-batiment={o.id} onClick={() => { sonner('clic'); voir(o); }}>
-                  <img src={imgBatiment(o.id)} alt="" loading="lazy" />
-                  <div style={{ minWidth: 0 }}>
-                    <h4>{o.nom}</h4>
-                    <div className="petit">{apport(o.id)}</div>
-                    <Cout cout={o.cout} avoir={avoir} />
-                    {o.refus && !t.builtThisTurn ? <div className="petit ton-rouge">{o.refus}</div> : null}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null;
-      })}
-      {l.length === 0 ? <p className="conte">Tout est bâti. On peut enfin repeindre les volets.</p> : null}
-      <details>
-        <summary className="ton-or" style={{ cursor: 'pointer', padding: '6px 0' }}>Déjà debout ({faits.length})</summary>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-          {faits.map((b) => (
-            <span key={b} className="tuile" style={{ padding: 5 }} {...bulle(<><strong>{BUILDINGS[b]?.name}</strong><div className="petit">{apport(b)}</div></>)}>
-              <img src={imgBatiment(b)} alt={BUILDINGS[b]?.name} style={{ width: 62, height: 54, objectFit: 'contain' }} />
-            </span>
-          ))}
-        </div>
-      </details>
+    </div>
+  );
+}
+
+const leverOuvrage = (t: TownState, o: OffreBatiment): void => {
+  dispatch({ type: 'BuildInTown', town: t.uid, building: o.id });
+};
+
+function Batir({ g, t, main, fermer }: { g: GameState; t: TownState; main: boolean; fermer: () => void }): ReactElement {
+  const l = useMemo(() => lignees(g, t).sort((a, b) => RANG_FAMILLE[familleDe((a.suite?.id ?? a.debout)!)] - RANG_FAMILLE[familleDe((b.suite?.id ?? b.debout)!)] || a.clef.localeCompare(b.clef)), [g, t]);
+  const conseil = conseilDeChantier(l);
+  const [clef, choisir] = useState<string>(() => l.find((x) => x.suite && x.suite.id === conseil?.id)?.clef ?? l.find((x) => x.suite)?.clef ?? l[0]!.clef);
+  const vu = l.find((x) => x.clef === clef)!;
+  const avoir = t.owner ? g.players[t.owner]!.resources : undefined;
+  const batir = (o: OffreBatiment | null): void => {
+    if (!o?.possible || !main) return;
+    fermer();
+    leverOuvrage(t, o);
+  };
+  return (
+    <Fenetre titre={`Bâtir à ${t.name}`} icone={<Icon name="marteau" size={34} />} onFermer={fermer} large={1060} pied={<Devis id={(vu.suite?.id ?? vu.debout)!} offre={vu.suite} avoir={avoir} main={main} batir={batir} />}>
+      <p className="petit doux" style={{ marginBottom: 8 }}>
+        {t.builtThisTurn ? 'Les compagnons ont fini leur journée : un seul ouvrage par jour. Revenez demain.' : conseil ? 'Un ouvrage par jour. Les cases dorées sont à votre portée.' : 'Un ouvrage par jour, et rien d’abordable aujourd’hui. Les caisses font grise mine.'}
+      </p>
+      <div className="lots">
+        {l.map((x) => (
+          <Case key={x.clef} l={x} choisi={x.clef === clef} avoir={avoir} montrerRefus={!t.builtThisTurn} batir={() => batir(x.suite)} choisir={() => { sonner('clic'); choisir(x.clef); }} />
+        ))}
+      </div>
     </Fenetre>
   );
 }
+
+/** Touché depuis la cité : l'ouvrage debout ou à venir, la scène restant visible. */
+function Ouvrage({ g, t, id, main, fermer }: { g: GameState; t: TownState; id: BuildingId; main: boolean; fermer: () => void }): ReactElement {
+  const suite = useMemo(() => lignees(g, t).find((x) => x.suite?.id === id || x.debout === id)?.suite ?? null, [g, t, id]);
+  const vu = t.built.includes(id) ? id : (suite?.id ?? id);
+  const aVenir = suite && suite.id === vu ? suite : null;
+  useEffect(() => {
+    const c = regie().cite;
+    if (aVenir) c?.previsualiser(vu);
+    return () => c?.previsualiser(null);
+  }, [vu, aVenir]);
+  return (
+    <Fenetre basse titre={BUILDINGS[vu]?.name ?? ''} onFermer={fermer} large={720}>
+      <Devis id={vu} offre={aVenir} avoir={t.owner ? g.players[t.owner]!.resources : undefined} main={main} batir={(o) => { fermer(); leverOuvrage(t, o); }} />
+    </Fenetre>
+  );
+}
+
+/** Les panneaux de chantier plantés dans la cité, là où l'on peut bâtir aujourd'hui. */
+function Reperes({ g, t, ouvrir }: { g: GameState; t: TownState; ouvrir: (id: BuildingId) => void }): ReactElement {
+  const l = useMemo(() => lignees(g, t).flatMap((x) => (x.suite?.possible ? [x.suite] : [])), [g, t]);
+  const conseil = useMemo(() => conseilDeChantier(lignees(g, t))?.id, [g, t]);
+  const boite = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const c = regie().cite;
+    if (!c) return;
+    c.evenements.image = () => {
+      for (const b of boite.current?.children ?? []) {
+        const e = b as HTMLElement;
+        const a = c.chantier(e.dataset.chantier!);
+        e.style.transform = a ? `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)` : 'scale(0)';
+      }
+    };
+    return () => {
+      c.evenements.image = undefined;
+    };
+  }, [t.uid]);
+  return (
+    <div className="reperes" ref={boite}>
+      {l.map((o) => (
+        <button key={o.id} type="button" className={`repere${o.id === conseil ? ' conseil' : ''}`} data-chantier={o.id} aria-label={`Bâtir ${o.nom}`} onClick={() => { cacherBulle(); sonner('clic'); ouvrir(o.id); }} {...bulle(<><strong>{o.nom}</strong><div className="petit ton-vert">{apport(o.id)}</div><Cout cout={o.cout} /></>)}>
+          <Icon name="marteau" size={20} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Les recrues qui attendent, toujours sous les yeux : un clic les lève toutes. */
+function Attente({ g, t, main, ouvrir }: { g: GameState; t: TownState; main: boolean; ouvrir: (id: string | null) => void }): ReactElement | null {
+  const l = offresRecrues(g, t).filter((o) => o.disponibles > 0);
+  const panier = panierRecrues(g, t);
+  if (!l.length) return null;
+  return (
+    <div className="tuile renfort">
+      <span className="petit doux">À recruter</span>
+      <div className="armee">
+        {l.map((o) => <Creature key={o.id} pile={{ creature: o.id, count: o.disponibles }} onClick={() => ouvrir(o.id)} aide={<FicheCreature id={o.id} compte={o.disponibles} />} />)}
+      </div>
+      <Bouton id="tout-lever" genre="or" taille="mini" icone="epee" inactif={!main ? true : panier.leves.length ? false : 'La bourse est trop légère.'} onClick={() => leverTout(t)}>
+        Tout recruter
+      </Bouton>
+      <Cout cout={panier.cout} />
+    </div>
+  );
+}
+
+const leverTout = (t: TownState): void => {
+  const g = regie().jeu();
+  const ville = g?.towns[t.uid];
+  if (!g || !ville) return;
+  const vers = destinataireRecrues(ville);
+  for (const x of panierRecrues(g, ville).leves) dispatch({ type: 'RecruitCreatures', town: t.uid, creature: x.id, count: x.compte, ...(vers ? { toHero: vers } : {}) });
+};
 
 /* ───────────────── Recruter ───────────────── */
 
@@ -290,23 +352,14 @@ function Recruter({ g, t, main, accent, fermer, batir }: { g: GameState; t: Town
   const vers = destinataireRecrues(t);
   const avoir = t.owner ? g.players[t.owner]!.resources : undefined;
   const vedette = accent ? BUILDINGS[accent]?.grants.find((x) => x.kind === 'dwelling' || x.kind === 'upgrade') : undefined;
-  const cle = vedette?.kind === 'dwelling' ? vedette.creature : vedette?.kind === 'upgrade' ? vedette.to : null;
+  const cle = vedette?.kind === 'dwelling' ? vedette.creature : vedette?.kind === 'upgrade' ? vedette.to : accent && CREATURES[accent] ? accent : null;
   const lever = (id: string, k: number): void => {
     if (k > 0) dispatch({ type: 'RecruitCreatures', town: t.uid, creature: id, count: k, ...(vers ? { toHero: vers } : {}) });
   };
-  const tout = (): void => {
-    for (const o of [...l].sort((a, b) => b.rang - a.rang)) {
-      const g2 = regie().jeu();
-      const t2 = g2?.towns[t.uid];
-      const o2 = g2 && t2 ? offresRecrues(g2, t2).find((x) => x.id === o.id) : null;
-      const k = o2 ? Math.min(o2.disponibles, o2.abordables) : 0;
-      if (k > 0) lever(o.id, k);
-    }
-  };
   const croissance = weeklyGrowth(t, 10000);
-  const total = l.reduce((a, o) => a + Math.min(o.disponibles, o.abordables), 0);
+  const panier = panierRecrues(g, t);
   return (
-    <Fenetre titre={`Lever des troupes à ${t.name}`} icone={<Icon name="epee" size={34} />} onFermer={fermer} large={1000} pied={l.length ? <><span className="petit doux" style={{ marginRight: 'auto' }}>{vers ? `Elles rejoindront ${HEROES[g.heroes[vers]?.def ?? '']?.name}.` : 'Elles rejoindront la garnison.'}</span><Bouton id="tout-recruter" genre="or" icone="epee" inactif={!main || total === 0} onClick={tout}>Tout recruter</Bouton></> : undefined}>
+    <Fenetre titre={`Lever des troupes à ${t.name}`} icone={<Icon name="epee" size={34} />} onFermer={fermer} large={1000} pied={l.length ? <><span className="petit doux" style={{ marginRight: 'auto' }}>{vers ? `Elles rejoindront ${HEROES[g.heroes[vers]?.def ?? '']?.name}.` : 'Elles rejoindront la garnison.'}</span><Cout cout={panier.cout} /><Bouton id="tout-recruter" genre="or" icone="epee" inactif={!main || !panier.leves.length} onClick={() => leverTout(t)}>Tout recruter</Bouton></> : undefined}>
       {l.length ? (
         <div className="choix" style={{ '--m': '300px' } as never}>
           {[...l].sort((a, b) => Number(b.id === cle) - Number(a.id === cle) || a.rang - b.rang).map((o) => {

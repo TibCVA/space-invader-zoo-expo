@@ -243,7 +243,7 @@ export function Fenetre(p: { titre: ReactNode; children: ReactNode; pied?: React
       }
       /* Entrée vaut pour le bouton doré, tant qu'on n'est pas sur un autre bouton */
       if (e.key === 'Enter' && boite.current && !(document.activeElement instanceof HTMLButtonElement) && !(document.activeElement instanceof HTMLTextAreaElement)) {
-        const b = boite.current.querySelector<HTMLButtonElement>('footer .btn.or:not(:disabled)');
+        const b = boite.current.querySelector<HTMLButtonElement>('footer .btn.or:not(:disabled),.devis .btn.or:not(:disabled)');
         if (b) {
           e.preventDefault();
           e.stopImmediatePropagation();

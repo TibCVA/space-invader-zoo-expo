@@ -269,6 +269,28 @@ export function offresRecrues(game: GameState, town: TownState): OffreRecrue[] {
 }
 
 /**
+ * Ce que lève « Tout recruter », avec la note à payer : du rang le plus haut
+ * au plus bas, autant que la bourse suit. Les recrues qui manquent d'argent
+ * attendent, les autres partent tout de suite.
+ */
+export function panierRecrues(game: GameState, town: TownState): { leves: { id: CreatureId; compte: number }[]; cout: Partial<Resources> } {
+  const reste: Partial<Resources> = { ...(town.owner ? game.players[town.owner]?.resources : {}) };
+  const leves: { id: CreatureId; compte: number }[] = [];
+  const cout: Partial<Resources> = {};
+  for (const o of [...offresRecrues(game, town)].sort((a, b) => b.rang - a.rang)) {
+    const prix = Object.entries(o.coutUnitaire).filter(([, v]) => v) as [keyof Resources, number][];
+    const compte = Math.min(o.abordables, ...prix.map(([c, v]) => Math.floor((reste[c] ?? 0) / v)));
+    if (compte <= 0) continue;
+    leves.push({ id: o.id, compte });
+    for (const [c, v] of prix) {
+      reste[c] = (reste[c] ?? 0) - v * compte;
+      cout[c] = (cout[c] ?? 0) + v * compte;
+    }
+  }
+  return { leves, cout };
+}
+
+/**
  * Où vont les recrues : au héros présent, sinon à la garnison.
  *
  * Le geste de HMM3, et le seul qui évite au joueur un aller-retour : on

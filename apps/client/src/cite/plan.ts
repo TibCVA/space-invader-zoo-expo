@@ -264,10 +264,10 @@ export function carrure(id: BuildingId): number {
   const n = Number(id.match(/^(?:hotel_ville|guilde)_(\d)$/)?.[1] ?? 0);
   if (id.startsWith('hotel_ville')) return [0, 0.62, 0.74, 0.84][n] ?? 1;
   if (id.startsWith('guilde')) return 0.62 + n * 0.076;
-  return /_amelioration_/.test(id) ? 1.07 : 1;
+  return 1;
 }
 
 /** Dessin d'un bâtiment. */
 export function modeleDe(id: BuildingId): string {
-  return id.replace(/_amelioration_/, '_demeure_').replace(/^(citadelle|chateau)$/, 'tours').replace(/_/g, '-');
+  return id.replace(/_/g, '-');
 }
