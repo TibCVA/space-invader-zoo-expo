@@ -110,7 +110,7 @@ export const VILLAGES: readonly VillageDef[] = [
     identity: 'Marché et relais.',
     description:
       "Grand relais marchand sur la route la plus rapide entre le nord et l'ouest, avec sa foire, ses changeurs et sa cour de poste où l'on relaie six fois par jour. C'est aussi le point le plus exposé du comté : tout le monde y passe, y compris ceux qu'on n'attendait pas.",
-    production: { ecus: 250, sel: 1 },
+    production: { ecus: 600, sel: 1 },
     suggestedCharter: 'marchande',
   },
   {
@@ -121,7 +121,7 @@ export const VILLAGES: readonly VillageDef[] = [
     identity: 'Caravanes de Sel.',
     description:
       "Hameau de quelques feux — le nom désigne le lieu-dit, pas une étendue d'eau — posé sur le passage des caravanes de sel qui montent vers la Maison du Trésor. Chemins étroits, lisières et cols : on y contrôle un trafic bien plus important que la taille du hameau ne le laisse croire.",
-    production: { sel: 3 },
+    production: { ecus: 300, sel: 3 },
     suggestedCharter: 'marchande',
   },
   {

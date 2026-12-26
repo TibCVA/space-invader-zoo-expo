@@ -1,5 +1,6 @@
 /** La carte d'aventure : le pays, ses lieux, ses héros, et ce qui s'y passe. */
 import * as THREE from 'three';
+import { estGrandeQuete } from '@auvergne/engine';
 import type { GameState, HeroInstance, HeroUid, MapCoord, MapObject, ObjectUid, PlayerId, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from './camera.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
@@ -47,6 +48,8 @@ interface Jeton {
 }
 
 const HAUT = new THREE.Vector3(0, 1, 0);
+/** Ce qu'on ramasse en passant : une case libre suffit. */
+const MENUS: ReadonlySet<MapObject['kind']> = new Set(['ressource', 'garde', 'coffre', 'artefact', 'caravane']);
 
 /** Drap d'étendard : ondule sous le vent, teinté à la couleur de la maison. */
 function matiereDrap(): THREE.MeshStandardMaterial {
@@ -221,8 +224,17 @@ export class SceneAventure implements Tableau {
     avance(0.6);
     const libres = new Set<number>();
     for (const o of monde.objects) {
-      const r = o.kind === 'ville' ? 1 : 0;
-      for (const f of [...o.footprint, o.entrance]) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) libres.add((f.row + a) * monde.cols + f.col + b);
+      if (o.kind === 'obstacle') continue;
+      /* Un lieu se voit de loin ou n'existe pas : les plus grands ont leur clairière, tous ont une
+         rangée libre du côté de la caméra, là où un sapin les cacherait. */
+      const r = o.kind === 'ville' || estGrandeQuete(o) ? 2 : MENUS.has(o.kind) ? 0 : 1;
+      const devant = r + (o.kind === 'garde' || o.kind === 'ressource' ? 0 : 1);
+      for (const f of [...o.footprint, o.entrance])
+        for (let a = -r; a <= devant; a++)
+          for (let b = -r; b <= r; b++) {
+            const [c, l] = [f.col + b, f.row + a];
+            if (c >= 0 && l >= 0 && c < monde.cols && l < monde.rows) libres.add(l * monde.cols + c);
+          }
     }
     const foret = new Vegetation(monde, relief, moteur.qualite, feuilles, libres);
     avance(0.75);
@@ -416,7 +428,7 @@ export class SceneAventure implements Tableau {
 
   private poserObjet(g: GameState, o: MapObject): void {
     const ville = o.kind === 'ville' || o.kind === 'village' ? g.towns[String(o.data['townUid'])] : null;
-    const garde = o.kind === 'garde' ? [...(o.guard ?? [])].sort((a, b) => Number(b.creature.match(/t(\d)/)?.[1] ?? 0) - Number(a.creature.match(/t(\d)/)?.[1] ?? 0))[0]?.creature : null;
+    const garde = !ville ? [...(o.guard ?? [])].sort((a, b) => Number(b.creature.match(/t(\d)/)?.[1] ?? 0) - Number(a.creature.match(/t(\d)/)?.[1] ?? 0))[0]?.creature : null;
     const clef = `${o.kind}|${ville?.faction ?? ''}|${garde ?? ''}`;
     const deja = this.poses.get(o.uid);
     if (deja && deja.clef === clef) {
@@ -447,7 +459,8 @@ export class SceneAventure implements Tableau {
         .catch(() => undefined);
     if (garde) {
       const mo = morphologie(garde);
-      void Figurine.creer(garde, { ...mo, hauteur: 0.62 + mo.hauteur * 0.3 })
+      const seul = o.kind === 'garde';
+      void Figurine.creer(garde, { ...mo, hauteur: (0.62 + mo.hauteur * 0.3) * (seul ? 1 : 0.8) })
         .then((f) => {
           if (this.poses.get(o.uid) !== pose) {
             f.liberer();
@@ -455,6 +468,11 @@ export class SceneAventure implements Tableau {
           }
           f.orienter(tour * 1.2);
           pose.figurine = f;
+          if (!seul) {
+            /* il se tient devant ce qu'il garde, un peu de côté : on voit les deux */
+            const [x, z] = [taille * 0.5 + 0.28, taille * 0.3 + 0.32];
+            f.groupe.position.set(x, this.relief.hauteur(c.x + x, c.z + z) - groupe.position.y, z);
+          }
           groupe.add(f.groupe);
         })
         .catch(() => undefined);

@@ -1,9 +1,9 @@
 /**
- * Les cinquante-trois artefacts du Forez. Clefs d'atlas imposées par
+ * Les cinquante-cinq artefacts du Forez. Clefs d'atlas imposées par
  * `packages/content` : `artefact_<id>`.
  *
  * ── Règle de composition (documentée, car assumée) ────────────────────────
- * Dessiner cinquante-trois objets rigoureusement sans parenté produirait un
+ * Dessiner cinquante-cinq objets rigoureusement sans parenté produirait un
  * jeu d'icônes illisible en 20 px. La famille est donc construite ainsi :
  *
  *  1. **La forme dit la nature de l'objet.** Quarante glyphes dessinés à la
@@ -19,7 +19,7 @@
  *     propre, prise dans la palette : c'est ce qui distingue l'Anneau de cuivre
  *     de l'Anneau des sources sans les rendre méconnaissables.
  *
- * Les cinquante-trois icônes sont donc bien **distinctes deux à deux**, tout en
+ * Les cinquante-cinq icônes sont donc bien **distinctes deux à deux**, tout en
  * restant une famille.
  */
 
@@ -572,6 +572,20 @@ const G: Readonly<Record<string, Glyph>> = {
       </>
     ),
   },
+  cassette: {
+    mats: ['fer', 'or', 'grenat'],
+    radial: ['grenat'],
+    draw: (id) => (
+      <>
+        <path d="M4.4 15 Q4.4 6.4 12 6.4 L20 6.4 Q27.6 6.4 27.6 15 Z" fill={mat(id, 'fer')} {...contour('fer', 1.1)} />
+        <path d="M4.4 15 L27.6 15 L27.6 26.6 L4.4 26.6 Z" fill={mat(id, 'fer')} {...contour('fer', 1.1)} />
+        <path d="M8 6.9 L11 6.4 L11 26.6 L8 26.6 Z M21 6.4 L24 6.9 L24 26.6 L21 26.6 Z M4.4 13.6 L27.6 13.6 L27.6 16.4 L4.4 16.4 Z" fill={mat(id, 'or')} {...contour('or', 0.8)} />
+        {keyLight('M6 13 Q6.4 8.4 12 7.8', 0.5, 1.2)}
+        <path d="M13 12.4 L19 12.4 L19 17.6 Q19 20.4 16 21.6 Q13 20.4 13 17.6 Z" fill={mat(id, 'or')} {...contour('or', 0.9)} />
+        <path d="M16 14.6 a1.6 1.6 0 1 0 0.1 0 Z" fill={matR(id, 'grenat')} />
+      </>
+    ),
+  },
   serre: {
     mats: ['os', 'acier'],
     draw: (id) => (
@@ -620,7 +634,7 @@ const G: Readonly<Record<string, Glyph>> = {
   },
 };
 
-/* ─────────────────── Table des cinquante-trois artefacts ────────────────── */
+/* ─────────────────── Table des cinquante-cinq artefacts ────────────────── */
 
 interface Row {
   glyph: keyof typeof G;
@@ -681,7 +695,9 @@ const ROWS: Readonly<Record<string, Row>> = {
   collier_des_serments: { glyph: 'collier', rarity: 'majeur', gem: '#C9A227' },
   anneau_du_grand_livre: { glyph: 'anneau', rarity: 'majeur', gem: '#E8DCC0' },
 
-  /* Reliques (8) */
+  /* Reliques (10) */
+  couronne_des_trois_rochers: { glyph: 'couronne', rarity: 'relique', gem: '#8FA6B8' },
+  cassette_de_cervieres: { glyph: 'cassette', rarity: 'relique', gem: '#C9A227' },
   escarboucle_de_vouivre: { glyph: 'escarboucle', rarity: 'relique', gem: '#8C2230' },
   sceptre_des_comtes: { glyph: 'sceptre', rarity: 'relique', gem: '#C9A227' },
   ramure_du_cerf_miraculeux: { glyph: 'ramure', rarity: 'relique', gem: '#4A6138' },
@@ -702,7 +718,7 @@ function buildArtifactIcons(): Record<string, IconComponent> {
   return out;
 }
 
-/** Registre des cinquante-trois artefacts, clef `artefact_<id>`. */
+/** Registre des cinquante-cinq artefacts, clef `artefact_<id>`. */
 export const ARTIFACT_ICONS: Readonly<Record<string, IconComponent>> = buildArtifactIcons();
 
 /** Rareté de chaque artefact, pour colorer les libellés de la galerie. */

@@ -10,7 +10,7 @@ import {
 import { anchorCell } from './anchors.js';
 import { buildWorld } from './build.js';
 import { COLS, ROWS, idx } from './grid.js';
-import { objectValue } from './objects.js';
+import { TIER_POWER, objectValue } from './objects.js';
 import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS } from './starts.js';
 
 const world = buildWorld(20260817);
@@ -21,17 +21,8 @@ function byKind(kind: MapObjectKind): MapObject[] {
 }
 
 function power(o: MapObject): number {
-  const tiers: Record<string, number> = {
-    '1': 10,
-    '2': 32,
-    '3': 85,
-    '4': 190,
-    '5': 420,
-    '6': 900,
-    '7': 2100,
-  };
   let total = 0;
-  for (const s of o.guard ?? []) total += (tiers[s.creature.slice(-1)] ?? 100) * s.count;
+  for (const s of o.guard ?? []) total += (TIER_POWER[Number(s.creature.slice(-1))] ?? 100) * s.count;
   return total;
 }
 

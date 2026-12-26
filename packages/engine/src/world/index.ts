@@ -198,6 +198,9 @@ export {
 } from './artifacts.js';
 export type { EquipVerdict, SetProgress, WornArtifact } from './artifacts.js';
 
+export { MORCEAUX_REQUIS, estGrandeQuete, grandesQuetes, morceauxLus } from './grandes-quetes.js';
+export type { GrandeQuete } from './grandes-quetes.js';
+
 /* ── Lieux de la carte et bornes armoriées ──────────────────────────────── */
 
 export {

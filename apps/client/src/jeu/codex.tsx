@@ -1,6 +1,6 @@
 /** Le codex du Forez : tout ce qu'on peut croiser, recruter, porter ou subir. */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { ARTIFACT_LIST, BUILDING_LIST, CREATURE_LIST, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
+import { ANECDOTES, ANECDOTE_TREVE, ARTIFACT_LIST, BUILDING_LIST, CREATURE_LIST, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
 import { effetTexte } from '../logique/effets.js';
 import { RANGS } from '../screens/format.js';
 import { Cout, Fenetre, FicheCreature, Icon, Onglets, sonner } from '../ui/bases.js';
@@ -10,9 +10,10 @@ import { Page } from './menus.js';
 
 const NOMS_RARETE: Record<string, string> = { commun: 'Commun', rare: 'Rare', majeur: 'Majeur', relique: 'Relique' };
 
-type Rayon = 'regles' | 'creatures' | 'heros' | 'batiments' | 'sorts' | 'artefacts' | 'talents' | 'exploits';
+type Rayon = 'regles' | 'histoire' | 'creatures' | 'heros' | 'batiments' | 'sorts' | 'artefacts' | 'talents' | 'exploits';
 const RAYONS: readonly { id: Rayon; nom: string }[] = [
   { id: 'regles', nom: 'Comment jouer' },
+  { id: 'histoire', nom: 'Le vrai Forez' },
   { id: 'creatures', nom: 'Bestiaire' },
   { id: 'heros', nom: 'Héros' },
   { id: 'batiments', nom: 'Bâtiments' },
@@ -80,6 +81,18 @@ export function Codex(): ReactElement {
                 <h3 className="ton-or">{t}</h3>
                 <p>{d}</p>
               </div>
+            </div>
+          ))}
+        </div>
+      ) : r === 'histoire' ? (
+        <div className="choix" style={{ '--m': '320px' } as never}>
+          {[...ANECDOTES, ANECDOTE_TREVE].map((a) => (
+            <div key={a.titre} className="tuile" style={{ padding: 16 }}>
+              <h3 className="ton-or">{a.titre}</h3>
+              <p>{a.texte}</p>
+              <p className="petit doux">
+                {a.invente ? 'Inventé pour le jeu. ' : ''}Source : {a.url ? <a href={a.url} target="_blank" rel="noreferrer">{a.source}</a> : a.source}
+              </p>
             </div>
           ))}
         </div>

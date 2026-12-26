@@ -1,5 +1,5 @@
 /**
- * Les artefacts du Forez : cinquante-trois pièces réparties en quatre raretés
+ * Les artefacts du Forez : cinquante-cinq pièces réparties en quatre raretés
  * et dix emplacements, dont trois ensembles complets.
  *
  * Rien de « générique » : ce sont des objets de pays — brodequins ferrés,
@@ -535,6 +535,30 @@ const RELIQUES: readonly Row[] = [
     ],
     primary: { savoir: 2, garde: 1 },
     lore: "Une clef de fer à double panneton, longue comme l'avant-bras, dont on ignore laquelle des trois serrures elle ouvre. Elle a servi aux gabelous à marquer la limite entre pays de gabelle et pays franc. Celui qui la porte perçoit sur les deux.",
+  },
+  {
+    id: 'couronne_des_trois_rochers',
+    name: 'Couronne des Trois Rochers',
+    slot: 'tete',
+    rarity: 'relique',
+    effects: [
+      { kind: 'morale', value: 1 },
+      { kind: 'fortune', value: 1 },
+    ],
+    primary: { vaillance: 2, garde: 2, mystique: 2, savoir: 2 },
+    lore: "Trois éclats de granit sertis dans un cercle de genêt tressé. Elle est lourde, elle gratte, et le premier rocher tient à préciser que c'était son idée. Les armées qui la voient passer se redressent sans savoir pourquoi.",
+  },
+  {
+    id: 'cassette_de_cervieres',
+    name: 'Cassette de Cervières',
+    slot: 'relique',
+    rarity: 'relique',
+    effects: [
+      { kind: 'income_bp', bp: 13000 },
+      { kind: 'fortune', value: 2 },
+    ],
+    primary: { savoir: 1 },
+    lore: "Une cassette de fer aux armes du Forez, cachée par Guy II, qui se méfiait de l'Auvergne, de l'archevêque et de son frère, dans cet ordre. Elle se remplit toute seule. On préfère ne pas demander comment.",
   },
   {
     id: 'serre_du_griffon_couronne',

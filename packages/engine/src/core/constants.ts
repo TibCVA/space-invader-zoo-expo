@@ -25,6 +25,12 @@ export const DURATION_WEEKS: Record<'eclair' | 'standard' | 'saga', number> = {
   saga: 16,
 };
 
+/**
+ * Trêve de Dieu : tant qu'elle court, aucune capitale tenue par un joueur ne peut être prise.
+ * Elle a existé (XIe siècle) ; ici elle laisse à chacun le temps de bâtir avant le premier siège.
+ */
+export const TREVE_JOURS: Record<'eclair' | 'standard' | 'saga', number> = { eclair: 5, standard: 8, saga: 12 };
+
 /** Bonus de déplacement du mode éclair, en BP. */
 export const ECLAIR_MOVEMENT_BP = 11500;
 
@@ -128,12 +134,12 @@ export const UPKEEP_POWER_PER_ECU = 120;
 /** Valeur d'échange de référence de chaque ressource, en écus. */
 export const RESOURCE_VALUE: Record<ResourceKey, number> = {
   ecus: 1,
-  bois: 6,
-  granit: 6,
-  fer: 9,
-  sel: 9,
-  essence: 14,
-  filDor: 14,
+  bois: 100,
+  granit: 100,
+  fer: 150,
+  sel: 150,
+  essence: 200,
+  filDor: 200,
 };
 
 /** Rendement du marché sans bâtiment, en BP. */

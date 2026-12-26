@@ -216,8 +216,8 @@ const PRUDENT: BotProfile = {
     tightTier: 2,
     defenseTrigger: 27,
     upgradeFromWeek: 6,
-    useMarket: false,
-    marketMinBp: 8000,
+    useMarket: true,
+    marketMinBp: 6000,
   },
   military: {
     /*
@@ -305,7 +305,7 @@ const EQUILIBRE: BotProfile = {
     defenseTrigger: 15,
     upgradeFromWeek: 4,
     useMarket: true,
-    marketMinBp: 6800,
+    marketMinBp: 6000,
   },
   military: {
     engageRatioBp: 14500,
@@ -375,7 +375,7 @@ const AGRESSIF: BotProfile = {
     defenseTrigger: 6,
     upgradeFromWeek: 2,
     useMarket: true,
-    marketMinBp: 5600,
+    marketMinBp: 5000,
   },
   military: {
     engageRatioBp: 11500,
@@ -446,7 +446,7 @@ const EXPERT: BotProfile = {
     defenseTrigger: 12,
     upgradeFromWeek: 3,
     useMarket: true,
-    marketMinBp: 5200,
+    marketMinBp: 4000,
   },
   military: {
     engageRatioBp: 13000,

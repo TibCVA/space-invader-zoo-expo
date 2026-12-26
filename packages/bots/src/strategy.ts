@@ -260,8 +260,8 @@ export function assignRoles(
 ): Record<string, HeroRole> {
   const roles: Record<string, HeroRole> = {};
   const heroes = view.allHeroes.slice().sort((a, b) => {
-    const pa = armyPowerOf(a.army) + a.level * 40;
-    const pb = armyPowerOf(b.army) + b.level * 40;
+    const pa = armyPowerOf(a.army) + a.level * 700;
+    const pb = armyPowerOf(b.army) + b.level * 700;
     if (pa !== pb) return pb - pa;
     return a.uid < b.uid ? -1 : 1;
   });

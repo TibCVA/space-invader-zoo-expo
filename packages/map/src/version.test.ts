@@ -61,16 +61,14 @@ function signature(graine: number): string {
 describe('la version de la carte verrouille le monde semé', () => {
   it("porte un MAJEUR qui change dès que le semeur change", () => {
     /*
-     * Empreintes relevées le jour du plancher toutes-natures : 95 paires
-     * d'objets adjacents sur la graine de démonstration, toutes inter-clefs,
-     * que `assezLoin` ne voyait pas. Le semis entier bouge — majeur monté de
-     * 2 à 3, protocole respecté. Trois graines, parce qu'un semeur peut très
-     * bien ne bouger que sur certaines.
+     * Empreintes relevées le jour des Trois Rochers, du Trésor de Cervières et des petites
+     * compagnies de départ : majeur monté de 3 à 4, protocole respecté. Trois graines, parce
+     * qu'un semeur peut très bien ne bouger que sur certaines.
      */
-    expect(MAP_VERSION).toBe('3.0.0-forez');
-    expect(empreinte(signature(20250816)), 'graine 20250816').toBe('78c389cd');
-    expect(empreinte(signature(7)), 'graine 7').toBe('4b0bd824');
-    expect(empreinte(signature(42)), 'graine 42').toBe('0665316a');
+    expect(MAP_VERSION).toBe('4.0.0-forez');
+    expect(empreinte(signature(20250816)), 'graine 20250816').toBe('9ea0918a');
+    expect(empreinte(signature(7)), 'graine 7').toBe('2d51353a');
+    expect(empreinte(signature(42)), 'graine 42').toBe('e81219a3');
   });
 
   it('rend deux fois le même monde pour la même graine', () => {

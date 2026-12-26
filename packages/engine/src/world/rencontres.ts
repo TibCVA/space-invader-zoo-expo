@@ -29,7 +29,26 @@ function defs(): readonly RencontreDef[] {
   return content().RENCONTRES ?? [];
 }
 
+/** L'expérience qu'on gagne à distribuer un coffre plutôt qu'à l'empocher. */
+export const savoirDuCoffre = (ecus: number): number => Math.max(500, ecus - 500);
+
+/** Le coffre a un choix à proposer, comme une rencontre : `coffre:<écus>`. */
+function choixDuCoffre(ecus: number): RencontreDef {
+  return {
+    id: `coffre:${ecus}`,
+    titre: 'Un coffre sous les fougères',
+    texte: 'Cerclé de fer, lourd, et sans propriétaire à portée de voix. Un paysan vous regarde. Il ne dit rien, mais il le dit fort.',
+    image: '/img/carte/coffre.webp',
+    choix: [
+      { texte: `Garder l'or : ${ecus} écus.`, issues: [{ poids: 1, texte: "L'or est à vous. Le paysan aussi vous a à l'œil.", effet: { ressources: { ecus } } }] },
+      { texte: `Le distribuer au village : ${savoirDuCoffre(ecus)} points d'expérience.`, issues: [{ poids: 1, texte: 'On parlera de vous à la veillée. En bien, pour une fois.', effet: { xp: savoirDuCoffre(ecus) } }] },
+    ],
+  };
+}
+
 export function rencontreDef(id: string): RencontreDef | null {
+  const coffre = /^coffre:(\d+)$/.exec(id);
+  if (coffre) return choixDuCoffre(Number(coffre[1]));
   return defs().find((r) => r.id === id) ?? null;
 }
 
@@ -99,7 +118,7 @@ function appliquer(state: GameState, world: WorldMap, hero: HeroInstance, id: st
   const out: GameEvent[] = [];
   if (e.ressources) {
     /* les bourses grossissent avec la partie : +20 % par semaine écoulée */
-    const k = 100 + 20 * (weekOf(state.turn) - 1);
+    const k = id.startsWith('coffre:') ? 100 : 100 + 20 * (weekOf(state.turn) - 1);
     const delta: Partial<Resources> = {};
     for (const q of RESOURCE_KEYS) {
       const v = e.ressources[q];
@@ -140,6 +159,10 @@ function appliquer(state: GameState, world: WorldMap, hero: HeroInstance, id: st
 export function oublierRencontres(state: GameState): void {
   for (const u of state.players[state.activePlayer]?.heroes ?? []) {
     const h = state.heroes[u];
-    if (h?.rencontre) delete h.rencontre;
+    if (!h?.rencontre) continue;
+    const coffre = /^coffre:(\d+)$/.exec(h.rencontre);
+    /* Un coffre resté ouvert n'est pas perdu : faute de réponse, on a gardé l'or. */
+    if (coffre) giveResources(state, h.owner, { ecus: Number(coffre[1]) }, 'coffre');
+    delete h.rencontre;
   }
 }

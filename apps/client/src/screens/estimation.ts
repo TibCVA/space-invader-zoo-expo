@@ -441,6 +441,9 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
   if (piles.length === 0 && pavoisableSansGarde(objet)) {
     notes.push('Aucune compagnie ne le garde : il suffit d’y entrer.');
   }
+  if (typeof objet.data?.rocher === 'number') notes.push(aVu(objet, regard.moi) ? 'Vous l’avez déjà touché.' : 'Un des Trois Rochers. Touchez les trois : le premier clan emporte leur Couronne.');
+  if (objet.data?.tresor === true) notes.push(typeof objet.data.vide === 'string' ? 'Le trou est vide. Il est très bien creusé.' : 'Quelque chose est enterré là. Sans la carte des montjoies, on creuse au hasard.');
+  if (objet.kind === 'obelisque') notes.push(aVu(objet, regard.moi) ? 'Vous avez déjà relevé son morceau de carte.' : 'Un morceau de la carte du Trésor de Cervières dort dessous.');
   const lore = objet.data?.lore as string | undefined;
   if (lore) notes.push(lore);
 
@@ -456,6 +459,9 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
     at: objet.at,
   };
 }
+
+/** Ce clan a-t-il déjà touché ce rocher, ou lu ce montjoie ? */
+const aVu = (o: MapObject, moi: PlayerId | null | undefined): boolean => moi != null && (o.data?.lecteurs as Record<string, unknown> | undefined)?.[moi] === true;
 
 /** Un lieu qu'on peut prendre et que personne ne garde mérite qu'on le dise. */
 function pavoisableSansGarde(objet: MapObject): boolean {

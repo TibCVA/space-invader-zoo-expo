@@ -57,6 +57,7 @@ import {
   REGION_LABELS,
   ROWS,
   START_POSITIONS,
+  TIER_POWER,
   cleEspacement,
   startEconomy,
   integriteDesMurs,
@@ -935,13 +936,10 @@ function forceDeGarde(obj: { guard?: readonly { creature: string; count: number 
   let total = 0;
   for (const s of obj.guard) {
     const tier = Number(s.creature.slice(-1));
-    total += (TIER_POWER_LOCAL[tier] ?? 100) * s.count;
+    total += (TIER_POWER[tier] ?? 100) * s.count;
   }
   return total;
 }
-
-/** Le barème du semeur, recopié pour que la mesure parle sa langue. */
-const TIER_POWER_LOCAL: readonly number[] = [0, 10, 32, 85, 190, 420, 900, 2100];
 
 /*
  * L'écart minimal voulu entre deux lieux qui se ressemblent vient de

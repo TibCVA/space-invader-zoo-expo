@@ -119,16 +119,16 @@ export function computePower(input: {
 const TIER_COST: Record<number, Record<FactionId, Partial<Resources>>> = {
   1: { granit: { ecus: 55 }, ermitage: { ecus: 55 } },
   2: { granit: { ecus: 120 }, ermitage: { ecus: 115 } },
-  3: { granit: { ecus: 230, fer: 1 }, ermitage: { ecus: 235, essence: 1 } },
-  4: { granit: { ecus: 420, fer: 2, filDor: 1 }, ermitage: { ecus: 430, essence: 2 } },
-  5: { granit: { ecus: 780, fer: 4 }, ermitage: { ecus: 800, essence: 3, sel: 1 } },
+  3: { granit: { ecus: 230 }, ermitage: { ecus: 235 } },
+  4: { granit: { ecus: 420 }, ermitage: { ecus: 430 } },
+  5: { granit: { ecus: 780 }, ermitage: { ecus: 800 } },
   6: {
-    granit: { ecus: 1450, fer: 6, filDor: 2 },
-    ermitage: { ecus: 1480, essence: 6, granit: 2 },
+    granit: { ecus: 1450, fer: 1 },
+    ermitage: { ecus: 1480, essence: 1 },
   },
   7: {
-    granit: { ecus: 2900, fer: 9, filDor: 4 },
-    ermitage: { ecus: 2950, essence: 10, sel: 3 },
+    granit: { ecus: 2900, fer: 2, filDor: 1 },
+    ermitage: { ecus: 2950, essence: 2, sel: 1 },
   },
 };
 

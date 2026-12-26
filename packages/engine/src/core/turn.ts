@@ -12,6 +12,7 @@ import {
   weekOf,
   type GameEvent,
   type GameState,
+  type HeroInstance,
   type PlayerId,
   type Resources,
   type WorldMap,
@@ -26,11 +27,11 @@ import {
 } from './constants.js';
 import { gameConfig } from './config.js';
 import { content, worldModule } from './registry.js';
-import { canBuild, playerIncomeOf, stablesBonus, upkeepOf, weeklyGrowth } from './economy.js';
+import { addToArmy, canBuild, playerIncomeOf, stablesBonus, upkeepOf, weeklyGrowth } from './economy.js';
 import { applyBuildingGrants } from './economy.js';
 import { recomputeVisibility, revealFog } from './fog.js';
 import { weekEventGrowthBp } from './fallback-world.js';
-import { applyBp, mergeDelta, RESOURCE_LABELS } from './util.js';
+import { applyBp, isPassable, mergeDelta, RESOURCE_LABELS } from './util.js';
 import { RESOURCE_KEYS } from '../types.js';
 
 /* ── Journal ────────────────────────────────────────────────────────────── */
@@ -282,7 +283,7 @@ function refreshTaverns(state: GameState): void {
   for (const id of state.turnOrder) {
     const p = state.players[id];
     if (!p || !p.alive) continue;
-    p.tavernOffers = [];
+    p.tavernOffers = worldModule().drawTavernOffers(state, id);
   }
 }
 
@@ -357,6 +358,45 @@ function maisonTresorHolder(state: GameState): PlayerId | null {
   return null;
 }
 
+/**
+ * Un héros vaincu revient chez lui — la capitale d'abord — avec l'escorte de ses débuts. Le
+ * laisser sans un homme là où il est tombé offrait à l'ennemi de le rebattre tous les deux jours.
+ * Rend le nom de la cité, ou `null` si la bannière n'en a plus.
+ */
+function rentrerAuBercail(state: GameState, world: WorldMap, hero: HeroInstance): string | null {
+  if (hero.army.every((s) => !s || s.count <= 0)) {
+    for (const s of content().hero(hero.def).start.army) addToArmy(hero.army, s.creature, s.count);
+  }
+  const cites = (state.players[hero.owner]?.towns ?? [])
+    .map((uid) => state.towns[uid])
+    .filter((t) => t !== undefined)
+    .sort((a, b) => Number(b.isCapital) - Number(a.isCapital) || (a.uid < b.uid ? -1 : 1));
+  const libre = cites.find((t) => !t.visitingHero || t.visitingHero === hero.uid);
+  if (libre) {
+    libre.visitingHero = hero.uid;
+    hero.inTown = libre.uid;
+    hero.at = { col: libre.at.col, row: libre.at.row };
+    return libre.name;
+  }
+  const cite = cites[0];
+  if (!cite) return null;
+  /* Toutes les chambres sont prises : il attend devant la porte, sur la première case libre. */
+  const pris = new Set(Object.values(state.heroes).map((h) => `${h.at.col},${h.at.row}`));
+  for (const o of Object.values(state.objects)) if (!o.spent) pris.add(`${o.entrance.col},${o.entrance.row}`);
+  for (let r = 1; r <= 6; r++) {
+    for (let dr = -r; dr <= r; dr++) {
+      for (let dc = -r; dc <= r; dc++) {
+        const col = cite.at.col + dc;
+        const row = cite.at.row + dr;
+        if (Math.max(Math.abs(dc), Math.abs(dr)) !== r || !isPassable(world, col, row) || pris.has(`${col},${row}`)) continue;
+        hero.at = { col, row };
+        return cite.name;
+      }
+    }
+  }
+  return cite.name;
+}
+
 /** Points de marche, mana, drapeaux de construction et retours de héros. */
 function resetDaily(state: GameState, world: WorldMap, events: GameEvent[]): void {
   for (const uid of Object.keys(state.towns).sort()) {
@@ -377,10 +417,11 @@ function resetDaily(state: GameState, world: WorldMap, events: GameEvent[]): voi
     }
     if (hero.downUntilTurn === state.turn) {
       hero.downUntilTurn = 0;
+      const cite = rentrerAuBercail(state, world, hero);
       events.push({
         type: 'Notice',
         player: hero.owner,
-        text: `${content().HEROES[hero.def]?.name ?? uid} reprend du service.`,
+        text: `${content().HEROES[hero.def]?.name ?? uid} reprend du service${cite ? ` à ${cite}` : ''}, avec une petite escorte.`,
         severity: 'info',
       });
     }

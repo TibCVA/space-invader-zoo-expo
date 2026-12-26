@@ -100,6 +100,7 @@ export {
   ecartVoulu,
   fixedPlots,
   objectValue,
+  TIER_POWER,
 } from './objects.js';
 export type { ObjectBuild, ObjectContext, Plot } from './objects.js';
 

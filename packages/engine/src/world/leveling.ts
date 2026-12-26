@@ -39,28 +39,19 @@ import {
 /* ── Réglages ───────────────────────────────────────────────────────────── */
 
 /**
- * Réglages de la progression. Toute la courbe tient dans les trois premiers
- * nombres : l'incrément d'expérience entre deux niveaux vaut
- *
- *     inc(k) = base + lineaire × (k − 2) + quadratique × (k − 2)²
- *
- * et `xpForLevel(n)` est la somme des incréments de 2 à n. Avec les valeurs
- * ci-dessous, le niveau 10 demande 23 100 points, le niveau 20 en demande
- * 114 475 et le niveau 30 exactement 323 350 : une courbe lente en début de
- * partie, franchement exigeante ensuite, qui rend une capitale de rang 30
- * exceptionnelle sur douze semaines.
+ * Réglages de la progression. Les premiers niveaux tombent vite — on doit en gagner quatre ou
+ * cinq dès la première semaine, un coffre bien choisi en vaut un —, puis chaque marche coûte
+ * quinze pour cent de plus que la précédente.
  */
 export const LEVELING_TUNING = {
   /** Niveau maximal (document maître §11.2). */
   maxLevel: MAX_LEVEL,
   /** Compétences secondaires simultanées (document maître §11.2). */
   maxSkills: MAX_SKILLS,
-  /** Incrément d'expérience du niveau 2. */
-  xpBase: 1000,
-  /** Part linéaire de l'incrément. */
-  xpLinear: 250,
-  /** Part quadratique de l'incrément. */
-  xpQuadratic: 25,
+  /** Expérience à gagner pour chacun des niveaux 2 à 12. */
+  xpMarches: [1000, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500, 2800, 3100],
+  /** Au-delà, croissance d'une marche à la suivante, en BP. */
+  xpCroissanceBp: 11500,
   /** Poids de base d'une caractéristique primaire au tirage de montée. */
   primaryBaseWeight: 20,
   /** Poids ajouté par point de caractéristique de départ du héros. */
@@ -91,12 +82,11 @@ export const LEVELING_TUNING = {
 /** Incrément d'expérience à franchir pour atteindre le niveau `level`. */
 export function xpStep(level: number): number {
   if (level <= 1) return 0;
-  const j = level - 2;
-  return (
-    LEVELING_TUNING.xpBase +
-    LEVELING_TUNING.xpLinear * j +
-    LEVELING_TUNING.xpQuadratic * j * j
-  );
+  const { xpMarches, xpCroissanceBp } = LEVELING_TUNING;
+  if (level - 2 < xpMarches.length) return xpMarches[level - 2];
+  let marche: number = xpMarches[xpMarches.length - 1];
+  for (let k = xpMarches.length; k <= level - 2; k++) marche = Math.trunc((marche * xpCroissanceBp) / 10000);
+  return marche;
 }
 
 /** Table close des seuils d'expérience, du niveau 1 au niveau 30. */

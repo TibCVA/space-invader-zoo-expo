@@ -24,6 +24,7 @@ import {
 } from '../types.js';
 import { townFortification } from './economy.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, WEATHER_FALLBACK, WEATHER_TERRAIN_PENALTY } from './constants.js';
+import { treveJusquau } from './config.js';
 import { combatModule, worldModule } from './registry.js';
 import { revealFog } from './fog.js';
 import {
@@ -274,6 +275,12 @@ export function executeMove(
       break;
     }
 
+    const place = townAtCell(state, next);
+    if (place?.isCapital && place.owner && place.owner !== hero.owner && state.turn <= treveJusquau(state)) {
+      stopped = `La Trêve de Dieu protège ${place.name} jusqu’au soir du jour ${treveJusquau(state)}. Le curé a été très clair.`;
+      break;
+    }
+
     // Le pas est payé, quelle que soit la suite.
     hero.movement -= cost;
     costSpent += cost;
@@ -370,6 +377,10 @@ export function executeMove(
         i++;
         break;
       }
+      /* En chemin, on ne s'arrête que pour du neuf : un camp vidé, une doléance déjà lue ou un
+         lieu à soi se longent sans cérémonie. Qui veut y retourner y va exprès. */
+      const connu = obj.spent || obj.owner === hero.owner || (obj.visitedBy ?? []).includes(hero.owner);
+      if (connu && i < path.length - 1) continue;
       const visitEvents = worldModule().visitObject(state, world, hero, obj);
       events.push(...visitEvents);
       if (obj.kind !== 'ressource' && obj.kind !== 'borne' && obj.kind !== 'source') {

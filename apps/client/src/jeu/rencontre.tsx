@@ -1,6 +1,6 @@
 /** Une rencontre sur la route : un visage, un embarras, et vos bonnes manières. */
 import { useState, type ReactElement } from 'react';
-import { RENCONTRES } from '@auvergne/content';
+import { rencontreDef } from '@auvergne/engine';
 import type { HeroUid, RencontreEffet, Resources } from '@auvergne/engine';
 import { nombre, signe } from '../screens/format.js';
 import { dispatch, poserNotice, useApp } from '../state/store.js';
@@ -28,7 +28,7 @@ export function Rencontre({ uid }: { uid: HeroUid | null }): ReactElement | null
       </Cadre>
     );
   const h = uid ? g.heroes[uid] : null;
-  const d = h?.rencontre ? RENCONTRES.find((r) => r.id === h.rencontre) : null;
+  const d = h?.rencontre ? rencontreDef(h.rencontre) : null;
   if (!h || !d) return null;
   const avoir = g.players[moi]!.resources;
   const repondre = (i: number): void => {
@@ -39,6 +39,8 @@ export function Rencontre({ uid }: { uid: HeroUid | null }): ReactElement | null
     const delta: Partial<Resources> = {};
     for (const x of r.events) if (x.type === 'ResourcesChanged' && x.player === moi) for (const [k, v] of Object.entries(x.delta)) delta[k as keyof Resources] = (delta[k as keyof Resources] ?? 0) + (v ?? 0);
     sonner(e.effect.moral && e.effect.moral < 0 ? 'alerte' : 'piece');
+    /* Un coffre n'a pas de suite à lire : on a choisi, on repart. */
+    if (d.id.startsWith('coffre:')) return regie().caler();
     setSuite({ titre: d.titre, image: d.image, texte: e.text, effet: e.effect, delta });
   };
   return (

@@ -145,6 +145,20 @@ export function revealFog(
   return changed;
 }
 
+/** Combien de cases inconnues ce joueur découvrirait-il en se postant là ? Le relief compte. */
+export function aDecouvrir(world: WorldMap, fog: ArrayLike<number>, at: MapCoord, radius: number): number {
+  const portee = Math.max(1, radius + reliefVisionBonus(world, at));
+  const eyeH = (world.elevation[at.row * world.cols + at.col] | 0) + EYE_HEIGHT;
+  let n = 0;
+  for (let row = Math.max(0, at.row - portee); row <= Math.min(world.rows - 1, at.row + portee); row++) {
+    for (let col = Math.max(0, at.col - portee); col <= Math.min(world.cols - 1, at.col + portee); col++) {
+      if ((col - at.col) ** 2 + (row - at.row) ** 2 > portee * portee || fog[row * world.cols + col] !== FOG_UNKNOWN) continue;
+      if (hasLineOfSight(world, at.col, at.row, eyeH, col, row)) n++;
+    }
+  }
+  return n;
+}
+
 /** Rabat toutes les cases visibles d'un joueur à l'état « exploré ». */
 export function dimVisible(state: GameState, player: PlayerId): void {
   const p = state.players[player];

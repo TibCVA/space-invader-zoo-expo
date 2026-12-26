@@ -83,6 +83,8 @@ import {
 import { attemptParley, parleyChance, stackNames } from './diplomacy.js';
 import { heroStats, refreshDerived, skillRank } from './hero-stats.js';
 import { grantXp } from './leveling.js';
+import { savoirDuCoffre } from './rencontres.js';
+import { estGrandeQuete, lireMorceau, visiterGrandeQuete } from './grandes-quetes.js';
 import { startClaim } from './victory.js';
 
 /* ── Réglages ───────────────────────────────────────────────────────────── */
@@ -151,8 +153,6 @@ export const OBJECT_TUNING = {
   ecolePrix: 1000,
   /** Durée d'une bénédiction d'oratoire, en jours. */
   oratoireJours: 7,
-  /** Expérience d'un coffre quand il porte du savoir plutôt que des écus. */
-  coffreXpParEcu: { num: 2, den: 3 } as const,
   /** Expérience accordée pour une banque vidée. */
   xpBanque: 600,
   /** Portée révélée par un montjoie autour de la Maison du Trésor. */
@@ -551,6 +551,9 @@ export interface QuestTerms {
   rewardResource: ResourceKey;
   rewardAmount: number;
   grandBook: boolean;
+  /** la demande et le merci, quand le lieu a son histoire à lui */
+  texte: string | null;
+  merci: string | null;
 }
 
 /**
@@ -572,6 +575,8 @@ export function questTermsIfKnown(obj: MapObject): QuestTerms | null {
     rewardResource: (resourceOf(obj, 'reward') ?? 'ecus') as ResourceKey,
     rewardAmount: dataInt(obj, 'amount', 300),
     grandBook: objectName(obj, '') === OBJECT_TUNING.grandBookName,
+    texte: dataString(obj, 'texte'),
+    merci: dataString(obj, 'merci'),
   };
 }
 
@@ -584,6 +589,12 @@ export function questTerms(state: GameState, obj: MapObject): QuestTerms {
   if (known) return known;
 
   const bag = dataBag(obj, 'quete');
+  /* Une doléance écrite a ses propres termes : rien à tirer au sort. */
+  const ecrite = obj.data.doleance as { kind: QuestKind; resource?: ResourceKey; need?: number; level?: number } | undefined;
+  if (ecrite) {
+    Object.assign(bag, { need: 0, level: 0, seals: 0 }, ecrite);
+    return questTermsIfKnown(obj) as QuestTerms;
+  }
   const grandBook = objectName(obj, '') === OBJECT_TUNING.grandBookName;
 
   const kind = grandBook
@@ -624,11 +635,14 @@ export function questTerms(state: GameState, obj: MapObject): QuestTerms {
     rewardResource: (resourceOf(obj, 'reward') ?? 'ecus') as ResourceKey,
     rewardAmount: dataInt(obj, 'amount', 300),
     grandBook,
+    texte: dataString(obj, 'texte'),
+    merci: dataString(obj, 'merci'),
   };
 }
 
 /** Énoncé de la doléance, en français. */
 export function questSentence(terms: QuestTerms): string {
+  if (terms.texte) return terms.texte;
   switch (terms.kind) {
     case 'peage':
       return `On demande ${resourceWords(terms.resource ?? 'bois', terms.need)} pour refaire le pont et le péage.`;
@@ -1331,6 +1345,7 @@ export function charterLabel(charter: Charter): string {
 /* — Doléances — */
 
 function visitQuest(state: GameState, hero: HeroInstance, obj: MapObject): GameEvent[] {
+  if (estGrandeQuete(obj)) return visiterGrandeQuete(state, hero, obj);
   const terms = questTerms(state, obj);
   const bag = dataBag(obj, 'quete');
   const honoured = Array.isArray(bag.honore) ? (bag.honore as string[]) : [];
@@ -1352,7 +1367,7 @@ function visitQuest(state: GameState, hero: HeroInstance, obj: MapObject): GameE
         hero.owner,
         known
           ? `${objectName(obj, 'La doléance')} tient toujours. ${questSentence(terms)}`
-          : `${objectName(obj, 'On vous arrête sur le pas d’une porte')}. ${questSentence(terms)} ` +
+          : `${terms.texte ? '' : `${objectName(obj, 'On vous arrête sur le pas d’une porte')}. `}${questSentence(terms)} ` +
               `Revenez quand vous pourrez y répondre.`,
         'info',
       ),
@@ -1394,7 +1409,7 @@ function visitQuest(state: GameState, hero: HeroInstance, obj: MapObject): GameE
     events.push(
       notice(
         hero.owner,
-        `${objectName(obj, 'La doléance')} est honorée. On vous remet ${describeDelta(reward)} ` +
+        `${terms.merci ?? `${objectName(obj, 'La doléance')} est honorée.`} On vous remet ${describeDelta(reward)} ` +
           `et l’on promet de s’en souvenir aux prochaines levées.`,
         'info',
       ),
@@ -1415,6 +1430,17 @@ function visitGuard(state: GameState, hero: HeroInstance, obj: MapObject): GameE
     if (obj.spent) return [];
     obj.spent = true;
     markVisited(obj, hero.owner);
+    const butin = obj.data.butin as { ecus?: number; resource?: ResourceKey; amount?: number } | undefined;
+    if (butin) {
+      const delta: Partial<Resources> = {};
+      if (butin.ecus) delta.ecus = butin.ecus;
+      if (butin.resource && butin.amount) delta[butin.resource] = (delta[butin.resource] ?? 0) + butin.amount;
+      return [
+        ...giveResources(state, hero.owner, delta, 'butin de compagnie'),
+        notice(hero.owner, `Leur chariot est resté sur place, avec ce qu’ils avaient pris aux autres : ${describeDelta(delta)}.`, 'info'),
+        visited(hero, obj, 'butin_de_compagnie'),
+      ];
+    }
     return [
       notice(
         hero.owner,
@@ -1455,22 +1481,14 @@ function visitCoffre(state: GameState, hero: HeroInstance, obj: MapObject): Game
   obj.spent = true;
   markVisited(obj, hero.owner);
   const ecus = dataInt(obj, 'ecus', 1000);
-  /* Le choix or-ou-savoir de HMM3 est tranché à la graine (`data.savoir`), le
-     temps qu'un vrai dialogue de choix existe côté client : un tiers des
-     coffres portent du savoir. La conversion suit HMM3 — l'expérience vaut
-     les deux tiers des écus. */
-  if (dataInt(obj, 'savoir', 0) === 1) {
-    const xp = Math.trunc((ecus * OBJECT_TUNING.coffreXpParEcu.num) / OBJECT_TUNING.coffreXpParEcu.den);
-    return [
-      notice(
-        hero.owner,
-        `Un coffre cerclé de fer sous les fougères. Dedans, ni or ni argent : des lettres, des cartes, ` +
-          `un carnet de comptes qui en dit long. ${heroName(hero)} y passe la soirée.`,
-        'info',
-      ),
-      ...grantXp(state, hero, xp),
-      visited(hero, obj, 'coffre_savoir'),
-    ];
+  const p = state.players[hero.owner];
+  if (p?.kind === 'humain' && !hero.rencontre) {
+    hero.rencontre = `coffre:${ecus}`;
+    return [{ type: 'EncounterMet', hero: hero.uid, encounter: hero.rencontre }, visited(hero, obj, 'coffre_choix')];
+  }
+  /* L'IA tranche seule : le premier de ses capitaines prend le savoir quand la caisse est pleine. */
+  if (p?.kind === 'ia' && p.resources.ecus >= 4000 && p.heroes.every((u) => (state.heroes[u]?.level ?? 0) <= hero.level)) {
+    return [...grantXp(state, hero, savoirDuCoffre(ecus)), visited(hero, obj, 'coffre_savoir')];
   }
   return [
     ...giveResources(state, hero.owner, { ecus }, 'coffre'),
@@ -1780,21 +1798,7 @@ function visitObelisque(
   }
   lecteurs[hero.owner] = true;
   markVisited(obj, hero.owner);
-  const tresor = allObjects(state).find((o) => o.kind === 'maison_tresor');
-  if (tresor) {
-    revealFog(state, world, hero.owner, tresor.at, OBJECT_TUNING.obelisqueReveal);
-  }
-  const tous = allObjects(state).filter((o) => o.kind === 'obelisque');
-  const lus = tous.filter((o) => dataBag(o, 'lecteurs')[hero.owner] === true).length;
-  return [
-    notice(
-      hero.owner,
-      `Les marques du montjoie s'assemblent : ${String(lus)} sur ${String(tous.length)} relevées. ` +
-        `Chacune éclaire un peu mieux les alentours de la Maison du Trésor.`,
-      'info',
-    ),
-    visited(hero, obj, 'montjoie'),
-  ];
+  return [...lireMorceau(state, world, hero), visited(hero, obj, 'montjoie')];
 }
 
 /* — Bureaux des passes et postes de péage — */

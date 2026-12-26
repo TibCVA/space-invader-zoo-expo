@@ -650,6 +650,64 @@ function computePathUncached(
 }
 
 /**
+ * Coût de marche depuis le héros vers toutes les cases joignables, en une seule passe.
+ * Les cases gardées et les autres héros s'atteignent mais ne se traversent pas, comme dans
+ * `computePath`. `brouillard`, s'il est donné, efface ce que le joueur ignore : une garde
+ * cachée ne bloque rien, un héros hors de vue non plus. Une case hors d'atteinte vaut -1.
+ */
+export function champDeMarche(
+  world: WorldMap,
+  state: GameState,
+  hero: HeroInstance,
+  max = 0x3fffffff,
+  brouillard?: Uint8Array,
+): Int32Array {
+  const cache = cacheOf(state, world);
+  const costs = costTableFor(state, world, cache, safeEffects(state, hero));
+  const { cols, rows } = world;
+  const dist = new Int32Array(cols * rows).fill(-1);
+  const terme = new Uint8Array(cols * rows);
+  for (const uid of Object.keys(state.heroes)) {
+    const autre = state.heroes[uid];
+    if (uid === hero.uid || autre.downUntilTurn > state.turn) continue;
+    const i = autre.at.row * cols + autre.at.col;
+    if (!brouillard || autre.owner === hero.owner || brouillard[i] === 2) terme[i] = 1;
+  }
+  for (const modele of world.objects) {
+    const o = state.objects[modele.uid] ?? modele;
+    const i = o.entrance.row * cols + o.entrance.col;
+    if (o.guard && o.guard.length > 0 && (!brouillard || brouillard[i] > 0)) terme[i] = 1;
+  }
+  const depart = hero.at.row * cols + hero.at.col;
+  const tas = new Heap(cache);
+  dist[depart] = 0;
+  tas.push(depart, 0);
+  const fini = new Uint8Array(cols * rows);
+  while (tas.size > 0) {
+    const cur = tas.pop();
+    if (fini[cur]) continue;
+    fini[cur] = 1;
+    if (terme[cur] && cur !== depart) continue;
+    const col = cur % cols;
+    const row = (cur - col) / cols;
+    for (let d = 0; d < 8; d++) {
+      const { dc, dr } = DIRECTIONS[d];
+      const nc = col + dc;
+      const nr = row + dr;
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const j = nr * cols + nc;
+      const base = costs[j];
+      if (base === 0 || fini[j] || cache.staticBlocked[j] === 1) continue;
+      const c = dist[cur] + (dc !== 0 && dr !== 0 ? Math.trunc((base * DIAGONAL_NUM) / DIAGONAL_DEN) : base);
+      if (c > max || (dist[j] >= 0 && dist[j] <= c)) continue;
+      dist[j] = c;
+      tas.push(j, c);
+    }
+  }
+  return dist;
+}
+
+/**
  * Effets actifs du héros. Le module monde peut ne pas être branché pendant les
  * tests unitaires du noyau : dans ce cas, aucun modificateur de terrain.
  */

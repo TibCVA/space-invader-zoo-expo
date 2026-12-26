@@ -9,6 +9,7 @@ import { navigate } from '../router.js';
 import { dispatch, quitterPartie, selectionner, useApp, viderSauvegarde } from '../state/store.js';
 import { Armee, Bouton, couleurDe, Cout, Fanion, Fenetre, Icon, Onglets, Portrait } from '../ui/bases.js';
 import { Exploits } from './exploits.js';
+import { Quetes } from './quetes.js';
 import { regie } from './regie.js';
 
 export function Royaume({ fermer }: { fermer: () => void }): ReactElement | null {
@@ -126,20 +127,24 @@ export function Royaume({ fermer }: { fermer: () => void }): ReactElement | null
 
 export function Journal({ fermer }: { fermer: () => void }): ReactElement | null {
   const g = useApp((s) => s.game);
+  const monde = useApp((s) => s.world);
   const moi = useApp((s) => s.localPlayer);
-  if (!g || !moi) return null;
+  const [o, setO] = useState<'quetes' | 'passe'>('quetes');
+  if (!g || !moi || !monde) return null;
   const w = weekSummary(g);
   const l = [...g.journal].filter((e) => e.player === moi || e.player === null || e.portee === 'publique').reverse().slice(0, 90);
   let jour = -1;
   return (
     <Fenetre titre="Journal de campagne" onFermer={fermer} large={680} icone={<Icon name="parchemin" size={34} />}>
-      {w.name ? (
+      <Onglets liste={[{ id: 'quetes', nom: 'Quêtes' }, { id: 'passe', nom: 'Ce qui s’est passé' }]} actif={o} onChange={setO} />
+      {o === 'quetes' ? <Quetes g={g} monde={monde} moi={moi} fermer={fermer} /> : null}
+      {o === 'passe' && w.name ? (
         <div className="tuile" style={{ padding: 12, marginBottom: 12 }}>
           <h4 className="ton-or">{w.name}</h4>
           <p className="conte">{w.text}</p>
         </div>
       ) : null}
-      {l.length ? (
+      {o !== 'passe' ? null : l.length ? (
         l.map((e, i) => {
           const neuf = e.turn !== jour;
           jour = e.turn;

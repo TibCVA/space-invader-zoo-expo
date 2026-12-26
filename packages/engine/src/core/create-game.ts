@@ -22,7 +22,6 @@ import {
   type SealId,
   type TownState,
   type TownUid,
-  type WeatherKind,
   type WorldMap,
 } from '../types.js';
 import { createRng, shuffle } from '../rng.js';
@@ -371,9 +370,9 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
   }
 
   // 5. Météo : le jour courant et deux jours de prévision.
-  const first: WeatherKind = drawWeather(state);
+  /* Le premier matin est beau : on découvre le pays avant de découvrir la pluie. */
   state.weather = {
-    current: first,
+    current: 'eclaircie',
     forecast: [drawWeather(state), drawWeather(state)],
     delayedBy: null,
   };
@@ -385,7 +384,9 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
   journal(state, null, 'Le dernier comte est mort. Cinq bannières se lèvent sur le Forez.', 'info');
   for (const id of order) {
     const p = players[id];
-    if (p) journal(state, id, `${p.name} prend la tête de sa maison.`, 'info');
+    if (!p) continue;
+    journal(state, id, `${p.name} prend la tête de sa maison.`, 'info');
+    p.tavernOffers = worldModule().drawTavernOffers(state, id);
   }
 
   state.hash = hashState(state as unknown as Record<string, unknown>);

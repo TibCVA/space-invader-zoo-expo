@@ -32,12 +32,14 @@ export function imageDuLieu(o: MapObject): string {
     const r = donnee(o, 'resource');
     return `/img/carte/${r ? `ressource-${r}` : 'ressource'}.webp`;
   }
+  if (typeof o.data['rocher'] === 'number') return `/img/decor/${['aiguille-2', 'rocher-3', 'aiguille-4'][o.data['rocher'] - 1] ?? 'rocher-3'}.webp`;
+  if (o.data['tresor'] === true) return typeof o.data['vide'] === 'string' ? '/img/decor/hetre-2.webp' : '/img/carte/coffre.webp';
   return `/img/carte/${IMAGES[o.kind] ?? 'quete'}.webp`;
 }
 
 const COULEURS: Record<string, number> = { ecus: 0xffc23a, bois: 0xb98550, granit: 0xb8bfc8, fer: 0x9fb2c4, sel: 0xfaf4e4, essence: 0x6fdc9a, filDor: 0xffa93a };
 
-const SONS: Record<string, CleEffet> = { ressource_ramassee: 'piece', coffre_ecus: 'piece', coffre_savoir: 'page', mine_prise: 'construction', borne_decouverte: 'borne', monolithe: 'borne', sceau_pris: 'victoire', artefact_trouve: 'niveau', moulin: 'piece', caravane: 'piece', oratoire: 'sort', fontaine: 'sort', source: 'sort', benediction: 'niveau', ecole_lecon: 'niveau', demeure_enrolement: 'recrutement', village_pris: 'construction', auberge: 'clic_lourd' };
+const SONS: Record<string, CleEffet> = { ressource_ramassee: 'piece', coffre_ecus: 'piece', coffre_savoir: 'page', mine_prise: 'construction', borne_decouverte: 'borne', monolithe: 'borne', sceau_pris: 'victoire', artefact_trouve: 'niveau', moulin: 'piece', caravane: 'piece', oratoire: 'sort', fontaine: 'sort', source: 'sort', benediction: 'niveau', ecole_lecon: 'niveau', demeure_enrolement: 'recrutement', village_pris: 'construction', auberge: 'clic_lourd', butin_de_compagnie: 'piece', montjoie: 'page', rocher: 'niveau', rocher_couronne: 'victoire', tresor_trouve: 'victoire', tresor_sabot: 'clic_lourd' };
 
 /** Clins d'œil ajoutés de temps à autre à la phrase du moteur. */
 const CLINS: Record<string, readonly string[]> = {
@@ -64,7 +66,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     case 'ObjectVisited': {
       const h = g.heroes[e.hero];
       const o = g.objects[e.object];
-      if (!h || h.owner !== moi || !o) return null;
+      if (!h || h.owner !== moi || !o || e.result === 'coffre_choix') return null;
       const textes: string[] = [];
       const delta: Partial<Resources> = {};
       const lire = (x: GameEvent): boolean => {

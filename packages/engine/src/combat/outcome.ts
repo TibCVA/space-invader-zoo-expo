@@ -169,10 +169,13 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
     loserHero.movement = 0;
     loserHero.path = null;
     loserHero.downUntilTurn = state.turn + HERO_DOWN_DAYS;
+    const gite = loserHero.inTown ? state.towns[loserHero.inTown] : null;
+    if (gite?.visitingHero === loserHero.uid) gite.visitingHero = null;
+    loserHero.inTown = null;
     events.push({
       type: 'Notice',
       player: loserPlayer,
-      text: `Le héros est vaincu : son armée est dispersée et il restera indisponible ${HERO_DOWN_DAYS} jours.`,
+      text: `Votre héros est vaincu et son armée dispersée. Il rentre à pied : on l'attend au château dans ${HERO_DOWN_DAYS} jours, vexé mais entier.`,
       severity: 'danger',
     });
   }

@@ -803,3 +803,5 @@ export type {
   SpellId,
   WeekEventDef,
 };
+
+export { ANECDOTES, ANECDOTE_TREVE, anecdoteDe, type Anecdote } from './anecdotes.js';

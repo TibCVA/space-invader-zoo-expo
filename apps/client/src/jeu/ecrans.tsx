@@ -1,6 +1,6 @@
 /** Ce qui flotte au-dessus de tout : vignettes, nouveau jour, passage de l'appareil, attente, fin de partie. */
 import { useEffect, type ReactElement } from 'react';
-import { HEROES } from '@auvergne/content';
+import { ANECDOTES, HEROES } from '@auvergne/content';
 import { standings, weekOf } from '@auvergne/engine';
 import { nombre, pluriel } from '../screens/format.js';
 import { effacerLocal } from '../state/persistence.js';
@@ -68,6 +68,7 @@ const ASTUCES = [
   'Les bornes pèlerines vous emmènent loin, contre quelques écus.',
   'Le marché rend mieux quand vous en tenez plusieurs.',
   'Ne discutez jamais avec un meunier.',
+  ...ANECDOTES.filter((a) => !a.invente).map((a) => a.texte),
 ];
 let astuce = Math.floor(Math.random() * ASTUCES.length);
 

@@ -1,6 +1,6 @@
 /** L'écran de campagne : ressources, héros, mini-carte, fiches, fin de tour. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { BUILDINGS, HEROES } from '@auvergne/content';
+import { anecdoteDe, BUILDINGS, HEROES } from '@auvergne/content';
 import { canBuild, dayOf, heroStats, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
 import type { GameState, HeroInstance, HeroUid, MapObject, PlayerId, TownState, WorldMap } from '@auvergne/engine';
 import type { Cible } from '../carte/aventure.js';
@@ -16,6 +16,7 @@ import type { Selection } from '../state/types.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
 import { MiniCarte } from './minicarte.js';
 import { Rencontre } from './rencontre.js';
+import { SuiviQuetes } from './quetes.js';
 import { regie } from './regie.js';
 import { imageDuLieu, nomDuLieu } from './recits.js';
 import { Journal, MenuPartie, Royaume } from './royaume.js';
@@ -139,11 +140,12 @@ export function EcranAventure(): ReactElement | null {
         <div className="outils">
           <Icone nom="menu" titre="Menu" aide="Sauvegarder, options, retour à l’accueil." onClick={() => setVolet('menu')} />
           <Icone nom="banniere" titre="Royaume" touche="R" aide="Vos cités, vos héros, vos revenus et vos rivaux." onClick={() => setVolet('royaume')} />
-          <Icone nom="parchemin" titre="Journal" touche="J" aide="Tout ce qui s’est passé, et ce qui reste à faire." onClick={() => setVolet('journal')} />
+          <Icone nom="parchemin" titre="Quêtes et journal" touche="J" aide="Les Trois Rochers, le Trésor de Cervières, et tout ce qui s’est passé." onClick={() => setVolet('journal')} />
           <Icone nom="loupe" titre="Vue d’ensemble" aide="Prendre de la hauteur, puis revenir." onClick={() => vueLarge()} />
         </div>
         <aside className="flanc">
           <MiniCarte g={g} monde={monde} moi={moi} />
+          <SuiviQuetes g={g} monde={monde} moi={moi} ouvrir={() => setVolet('journal')} />
           <div className="tuile rang" aria-label="Vos héros">
             {joueur.heroes.map((u) => {
               const x = g.heroes[u];
@@ -496,6 +498,7 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
   const bornes = objet?.kind === 'borne' ? reseauDepuisLaBorne(g, h, objet) : null;
   const revient = objet && h && g.activePlayer === moi ? revisiteDe(g, h, objet).possible : false;
   const cite = objet && (objet.kind === 'ville' || objet.kind === 'village') ? g.towns[String(objet.data['townUid'])] : null;
+  const vrai = objet ? anecdoteDe(f.titre) : null;
   return (
     <div className="tuile fiche">
       <button type="button" className="fermer" aria-label="Fermer" onClick={fermer}>
@@ -533,6 +536,15 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
           {n}
         </p>
       ))}
+      {vrai ? (
+        <details className="anecdote">
+          <summary>{vrai.invente ? 'Vrai lieu, fausse histoire' : 'Le saviez-vous ?'}</summary>
+          <p>
+            <b>{vrai.titre}.</b> {vrai.texte}
+          </p>
+          <small>Source : {vrai.url ? <a href={vrai.url} target="_blank" rel="noreferrer">{vrai.source}</a> : vrai.source}</small>
+        </details>
+      ) : null}
       {bornes?.surLaBorne && bornes.offres.length ? (
         <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
           <strong className="ton-or">Voyager vers</strong>

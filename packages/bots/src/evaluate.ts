@@ -15,13 +15,15 @@
 import {
   RESOURCE_KEYS,
   playerIncomeOf,
+  treveJusquau,
   weekOf,
   type GameState,
   type PlayerId,
+  type TownState,
   type WorldMap,
 } from '@auvergne/engine';
 
-import { armyPowerOf, profileArmy } from './army.js';
+import { armyPowerOf, garrisonTarget, profileArmy } from './army.js';
 import { bp, cells, perceive, worthOf, type Perception } from './common.js';
 import type { BotProfile } from './profiles.js';
 
@@ -242,4 +244,13 @@ export function strongestVisibleEnemy(perception: Perception): number {
     if (profile.power > best) best = profile.power;
   }
   return best;
+}
+
+/** Puissance à laisser dans une cité : rien tant que la Trêve de Dieu la garde pour nous. */
+export function plancherDeGarnison(state: GameState, view: Perception, profile: BotProfile, town: TownState): number {
+  if (town.isCapital && state.turn < treveJusquau(state) - 1) return 0;
+  let total = 0;
+  for (const h of view.allHeroes) total += armyPowerOf(h.army);
+  for (const t of view.towns) total += armyPowerOf(t.garrison);
+  return garrisonTarget(profile, town, total, threatOnTown(view, town, profile.economy.defenseTrigger), view.towns.length);
 }

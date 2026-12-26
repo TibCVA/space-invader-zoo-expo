@@ -25,7 +25,7 @@
 export { ENGINE_VERSION } from './constants.js';
 export { createGame, validateSetup } from './create-game.js';
 export { applyCommand } from './apply.js';
-export { computePath, pathDays } from './pathfinding.js';
+export { champDeMarche, computePath, pathDays } from './pathfinding.js';
 export { revealFog } from './fog.js';
 export { townIncome, playerIncome, canBuild } from './economy.js';
 export { terrainCost } from './movement.js';
@@ -75,8 +75,9 @@ export {
   cloneCoord,
   cloneCoords,
 } from './clone.js';
-export { gameConfig, encodeGameId } from './config.js';
+export { gameConfig, encodeGameId, treveJusquau } from './config.js';
 export {
+  aDecouvrir,
   dimVisible,
   recomputeVisibility,
   reliefVisionBonus,

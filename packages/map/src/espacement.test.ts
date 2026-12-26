@@ -166,9 +166,9 @@ describe('espacement des lieux', () => {
 
   /*
    * Les paires écrites qui contreviennent à l'écart sont un choix d'auteur, pas
-   * un défaut — mais un choix qu'on veut voir compté. Trois aujourd'hui : deux
-   * sanctuaires, deux sources, deux sceaux. La borne haute est là pour qu'une
-   * dérive se remarque.
+   * un défaut — mais un choix qu'on veut voir compté : deux sanctuaires, deux
+   * sources, deux sceaux, et les Trois Rochers, qui se voient l'un l'autre. La
+   * borne haute est là pour qu'une dérive se remarque.
    */
   it('ne compte qu’une poignée de voisinages écrits à la main', () => {
     const w = buildWorld(GRAINES[0]);
@@ -189,7 +189,7 @@ describe('espacement des lieux', () => {
         }
       }
     }
-    expect(paires).toBeLessThanOrEqual(4);
+    expect(paires).toBeLessThanOrEqual(7);
   });
 
   /*

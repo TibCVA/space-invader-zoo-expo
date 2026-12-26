@@ -332,17 +332,68 @@ const FIXED_ARTIFACTS: readonly {
 ];
 
 /** Sites du Chemin du Trésor et bornes-témoins, purement narratifs. */
-const QUEST_SITES: readonly SiteSpec[] = [
-  { key: 'quete_chabreloche', kind: 'quete', at: c(39, 24), label: 'Doléance de Chabreloche', clear: 1 },
-  { key: 'quete_lac', kind: 'quete', at: c(50, 41), label: 'Doléance du Lac', clear: 1 },
-  { key: 'quete_vollore', kind: 'quete', at: c(23, 119), label: 'Doléance de Vollore', clear: 1 },
-  { key: 'quete_hermitage', kind: 'quete', at: c(56, 112), label: "Doléance de l'Hermitage", clear: 1 },
-  { key: 'quete_cervieres', kind: 'quete', at: c(95, 55), label: 'Doléance de Cervières', clear: 1 },
-  { key: 'quete_noiretable', kind: 'quete', at: c(90, 86), label: 'Doléance de Noirétable', clear: 1 },
-  { key: 'quete_viscomtat', kind: 'quete', at: c(24, 75), label: 'Doléance de Viscomtat', clear: 1 },
-  { key: 'quete_renaudie', kind: 'quete', at: c(57, 169), label: 'Doléance de la Marche', clear: 1 },
-  { key: 'quete_arconsat', kind: 'quete', at: c(53, 13), label: "Doléance d'Arconsat", clear: 1 },
+interface Doleance {
+  /** Ce que la porte demande, avec ses mots. */
+  texte: string;
+  merci: string;
+  /** `peage` : une denrée ; `renom` : un niveau de héros ; `escorte` : des écus ; `sceaux` : des sceaux. */
+  terme: { kind: 'peage' | 'renom' | 'escorte' | 'sceaux'; resource?: ResourceKey; need?: number; level?: number; seals?: number };
+  reward: ResourceKey;
+  amount: number;
+}
+
+/**
+ * Les doléances sont écrites, pas tirées au sort : chaque pays demande ce qui lui manque
+ * vraiment. Plusieurs s'appuient sur un fait local — la broderie au fil d'or de Cervières, le
+ * relais de poste de Noirétable, les vingt-quatre heures du tir à l'arc de Viscomtat, les
+ * couteaux d'Arconsat, les pèlerins du 15 août à l'Hermitage, les mégalithes de La Renaudie.
+ */
+const QUEST_SITES: readonly (SiteSpec & { doleance?: Doleance })[] = [
+  { key: 'quete_chabreloche', kind: 'quete', at: c(39, 24), label: 'Doléance de Chabreloche', clear: 1, doleance: {
+    texte: "La foire de Chabreloche ouvre dimanche et les jambons n'ont plus de sel. Il en faut huit mesures. Le charcutier pleure, et c'est mauvais pour la viande.",
+    merci: "Les jambons sont sauvés. On vous appellera « Monseigneur » jusqu'à dimanche soir.",
+    terme: { kind: 'peage', resource: 'sel', need: 8 }, reward: 'ecus', amount: 3500 } },
+  { key: 'quete_lac', kind: 'quete', at: c(50, 41), label: 'Doléance du Lac', clear: 1, doleance: {
+    texte: "Les caravanes de sel refusent de passer le Lac sans un vrai capitaine. Il faut un héros de niveau 4. La barbe seule ne suffit pas : on a essayé.",
+    merci: "Les muletiers vous ont regardé, puis ont regardé leurs mules, et tout le monde est reparti.",
+    terme: { kind: 'renom', level: 4 }, reward: 'sel', amount: 16 } },
+  { key: 'quete_vollore', kind: 'quete', at: c(23, 119), label: 'Doléance de Vollore', clear: 1, doleance: {
+    texte: "Le clocher de Vollore penche. Le curé dit que c'est de l'humilité, le maçon dit dix blocs de granit.",
+    merci: "Le clocher est droit. Du coup, c'est l'église qui a l'air de pencher.",
+    terme: { kind: 'peage', resource: 'granit', need: 10 }, reward: 'filDor', amount: 14 } },
+  { key: 'quete_hermitage', kind: 'quete', at: c(56, 112), label: "Doléance de l'Hermitage", clear: 1, doleance: {
+    texte: "Les pèlerins du 15 août montent à l'Hermitage. Ils demandent une escorte, de la soupe, et mille cinq cents écus d'avance pour la soupe.",
+    merci: "Tout le monde est arrivé, y compris un pèlerin de trop dont personne ne sait rien.",
+    terme: { kind: 'escorte', need: 1500 }, reward: 'essence', amount: 16 } },
+  { key: 'quete_cervieres', kind: 'quete', at: c(95, 55), label: 'Doléance de Cervières', clear: 1, doleance: {
+    texte: "Les brodeuses de Cervières n'ont plus de fil d'or : la bannière du curé s'arrête au genou. Six bobines, et le saint retrouvera ses pieds.",
+    merci: "Le saint a des pieds. Il a même des chaussures, elles se sont laissé emporter.",
+    terme: { kind: 'peage', resource: 'filDor', need: 6 }, reward: 'ecus', amount: 4000 } },
+  { key: 'quete_noiretable', kind: 'quete', at: c(90, 86), label: 'Doléance de Noirétable', clear: 1, doleance: {
+    texte: "Il faut annoncer au maître de poste de Noirétable que son meilleur cheval est mort. Personne n'ose en dessous du niveau 6.",
+    merci: "Il l'a bien pris. Il a seulement demandé lequel, puis il vous a payé pour ne plus en parler.",
+    terme: { kind: 'renom', level: 6 }, reward: 'ecus', amount: 4000 } },
+  { key: 'quete_viscomtat', kind: 'quete', at: c(24, 75), label: 'Doléance de Viscomtat', clear: 1, doleance: {
+    texte: "Viscomtat tire à l'arc vingt-quatre heures durant, et à la vingtième il ne reste plus une cible. Douze stères de bois, vite, ils commencent à regarder les vaches.",
+    merci: "Les vaches vous remercient. Les archers aussi, mais avec moins de sincérité.",
+    terme: { kind: 'peage', resource: 'bois', need: 12 }, reward: 'essence', amount: 14 } },
+  { key: 'quete_renaudie', kind: 'quete', at: c(57, 169), label: 'Doléance de la Marche', clear: 1, doleance: {
+    texte: "Les vieilles pierres de La Chomette ont encore changé de place cette nuit. On paie le héros de niveau 3 qui osera dormir à côté.",
+    merci: "Vous avez dormi comme une pierre. Au matin, elles aussi. On vous paie, soulagé.",
+    terme: { kind: 'renom', level: 3 }, reward: 'granit', amount: 25 } },
+  { key: 'quete_arconsat', kind: 'quete', at: c(53, 13), label: "Doléance d'Arconsat", clear: 1, doleance: {
+    texte: "Le coutelier d'Arconsat a promis un couteau à chaque habitant, bébés compris. Il lui manque huit barres de fer et un peu de recul.",
+    merci: "Chacun a son couteau. Le vôtre est offert, avec votre nom dessus, presque sans faute.",
+    terme: { kind: 'peage', resource: 'fer', need: 8 }, reward: 'ecus', amount: 3500 } },
   { key: 'quete_tresor', kind: 'quete', at: c(62, 48), label: 'Le Grand Livre', clear: 1 },
+];
+
+/** Les Trois Rochers, au sud du Lac, et le chêne du Trésor, au bout du chemin de Cervières. */
+const GRANDES_QUETES: readonly { key: string; at: MapCoord; label: string; data: Record<string, unknown>; poids: number }[] = [
+  { key: 'rocher_1', at: c(49, 57), label: 'Le Rocher qui Penche', data: { rocher: 1 }, poids: 1200 },
+  { key: 'rocher_2', at: c(54, 62), label: 'Le Rocher qui Parle', data: { rocher: 2 }, poids: 2000 },
+  { key: 'rocher_3', at: c(47, 64), label: 'Le Rocher qui Brille', data: { rocher: 3 }, poids: 2800 },
+  { key: 'tresor_cervieres', at: c(77, 61), label: 'Le Vieux Chêne de Cervières', data: { tresor: true }, poids: 0 },
 ];
 
 /**
@@ -360,28 +411,32 @@ export function fixedPlots(): Plot[] {
   }
   for (const m of MINE_SITES) plots.push({ at: m.at, radius: 1 });
   for (const a of FIXED_ARTIFACTS) plots.push({ at: a.at, radius: 1 });
+  for (const q of GRANDES_QUETES) plots.push({ at: q.at, radius: 2 });
   return plots;
 }
 
 /* ── Gardes neutres ─────────────────────────────────────────────────────── */
 
 /**
- * Puissance indicative d'une créature par rang, servant à calibrer les gardes.
- * Elle n'engage pas les valeurs finales de `@auvergne/content` : elle ne sert
- * qu'à répartir les effectifs entre anneaux de difficulté. Exportée pour que
- * les tests mesurent la force des gardes avec LE barème du semeur, jamais une
- * copie.
+ * Puissance d'une créature par rang : la moyenne des deux maisons, telle que la calcule
+ * `@auvergne/content` (`power`). C'est l'unité de tout le jeu, et surtout celle des armées
+ * des joueurs. L'ancien barème valait trois à quatre fois moins : une garde « à mille »
+ * pesait en vérité quatre mille face à une armée de départ de deux mille, et aucun combat
+ * n'était gagnable la première semaine. `packages/game` vérifie l'accord avec le contenu.
  */
-export const TIER_POWER: readonly number[] = [0, 10, 32, 85, 190, 420, 900, 2100];
+export const TIER_POWER: readonly number[] = [0, 40, 135, 283, 552, 1113, 2362, 6641];
 
-/** Rangs autorisés et fourchette de puissance, par anneau (document §20.2). */
-const RING_TABLE: Readonly<
-  Record<1 | 2 | 3 | 4, { tiers: number[]; powerMin: number; powerMax: number }>
-> = {
-  1: { tiers: [1, 2, 3], powerMin: 380, powerMax: 1200 },
-  2: { tiers: [3, 4, 5], powerMin: 1500, powerMax: 3600 },
-  3: { tiers: [5, 6, 7], powerMin: 4200, powerMax: 9000 },
-  4: { tiers: [6, 7], powerMin: 15000, powerMax: 19000 },
+/**
+ * Fourchette de puissance par anneau, dans l'unité des armées. Une armée de départ pèse
+ * environ 1 900, une bonne armée 4 000 à la fin de la première semaine, 8 000 à la deuxième,
+ * 15 000 à la troisième. L'anneau 1 se vide donc dès le premier jour, l'anneau 2 occupe les
+ * semaines 1 à 2, l'anneau 3 les semaines 3 et suivantes.
+ */
+const RING_TABLE: Readonly<Record<1 | 2 | 3 | 4, { powerMin: number; powerMax: number }>> = {
+  1: { powerMin: 320, powerMax: 1500 },
+  2: { powerMin: 1700, powerMax: 5600 },
+  3: { powerMin: 6200, powerMax: 15000 },
+  4: { powerMin: 19000, powerMax: 30000 },
 };
 
 type Faction = 'granit' | 'ermitage';
@@ -402,7 +457,7 @@ type Faction = 'granit' | 'ermitage';
  * Le poids retient donc un mois de production pour un gisement, la valeur de
  * pillage pour un butin, et un forfait d'objectif pour ce qui décide la partie.
  */
-const JOURS_DE_GARDE = 30;
+const JOURS_DE_GARDE = 9;
 
 /** Poids à partir duquel une garde occupe le haut de sa fourchette d'anneau. */
 const POIDS_PLEIN = 3000;
@@ -474,61 +529,122 @@ function poidsDeGarde(kind: string, data: Record<string, unknown>): number {
   }
 }
 
+/** Effectif minimal et maximal de la troupe principale, par rang : ni trois manants, ni quarante griffons. */
+const EFFECTIF: readonly (readonly [number, number])[] = [
+  [0, 0], [6, 60], [4, 34], [3, 26], [2, 20], [2, 16], [2, 14], [2, 9],
+];
+
+/** Terrains où l'on croise les bêtes et les pèlerins de l'Ermitage plutôt que les gens du Granit. */
+const TERRES_SAUVAGES: ReadonlySet<string> = new Set(['foret', 'humide', 'lande']);
+/** Ce qu'on garde désigne qui le garde : les gabelous tiennent le sel, les loups tiennent l'essence. */
+const MAISON_DU_BUTIN: Readonly<Record<string, Faction>> = {
+  sel: 'granit', fer: 'granit', filDor: 'granit', ecus: 'granit', essence: 'ermitage', bois: 'ermitage',
+};
+
+function maisonDe(b: Builder, at: MapCoord, data: Record<string, unknown>): Faction {
+  const r = data.resource as string | undefined;
+  if (r && MAISON_DU_BUTIN[r]) return MAISON_DU_BUTIN[r];
+  const c = data.creature as string | undefined;
+  if (c) return c.startsWith('ermitage') ? 'ermitage' : 'granit';
+  return TERRES_SAUVAGES.has(TERRAINS[b.ctx.terrain[idx(at.col, at.row)]] ?? '') ? 'ermitage' : 'granit';
+}
+
 /**
- * La garde d'un lieu : l'anneau donne la fourchette, le poids donne la place
- * dans la fourchette.
+ * La garde d'un lieu : l'anneau donne la fourchette de force, le poids du butin donne la
+ * place dans la fourchette, et le poids donne aussi le RANG de la bête.
  *
- * C'est la traduction des deux axes que le propriétaire demande dans la même
- * phrase : « que la difficulté des ennemis sur la carte soit bien dosée en
- * fonction des évènements qu'ils gardent et du niveau du joueur ou proximité
- * avec le point de départ du héros ». L'anneau EST la proximité du départ, et
- * la fourchette d'anneau est calée sur la courbe de puissance d'un héros —
- * quatre cents à mille deux cents la première semaine, quatre à neuf mille au
- * troisième anneau. Le poids est ce qu'on garde. Avant, seul l'anneau comptait :
- * dans le même anneau, une scierie et un repaire de sept mille écus recevaient
- * la même garde tirée au sort, et la moitié de la phrase n'était pas honorée.
- *
- * Le tirage reste présent mais réduit — un huitième de la fourchette — pour que
- * deux lieux de même poids ne portent pas exactement la même garde.
+ * C'est la règle de lecture de HMM3 : on voit un chevalier, on sait que ce qu'il garde vaut
+ * le coup ; on voit six manants, on sait qu'on passe. Une seule créature mène donc la
+ * troupe, à un rang qui dit la valeur du lieu, et une escorte plus humble de la même maison
+ * l'accompagne quand la troupe est assez forte pour en avoir une.
  */
 function guardFor(
   rng: RngState,
   ring: 1 | 2 | 3 | 4,
   stacks: number,
   poids: number = POIDS_PLEIN,
+  maison?: Faction,
 ): ArmyStack[] {
   const table = RING_TABLE[ring];
   const etendue = table.powerMax - table.powerMin;
   const part = Math.min(10000, Math.max(0, Math.trunc((poids * 10000) / POIDS_PLEIN)));
-  const jeu = Math.trunc(etendue / 8);
+  const jeu = Math.trunc(etendue / 10);
   const target = Math.min(
     table.powerMax,
-    Math.max(
-      table.powerMin,
-      table.powerMin + Math.trunc((etendue * part) / 10000) + nextInt(rng, -jeu, jeu),
-    ),
+    Math.max(table.powerMin, table.powerMin + Math.trunc((etendue * part) / 10000) + nextInt(rng, -jeu, jeu)),
   );
-  const count = Math.max(1, Math.min(stacks, table.tiers.length + 1));
-  const share = Math.trunc(target / count);
+  const faction: Faction = maison ?? (nextInt(rng, 0, 1) === 0 ? 'granit' : 'ermitage');
+  /* L'escorte ne vient qu'à partir d'une vraie troupe : six manants n'ont pas de suite. */
+  const suite = target >= 900 && stacks > 1;
+  const chef = suite ? Math.trunc((target * 65) / 100) : target;
+  const rangs: number[] = [];
+  for (let t = 1; t <= 7; t++) {
+    const n = Math.round(chef / TIER_POWER[t]);
+    if (n >= EFFECTIF[t][0] && n <= EFFECTIF[t][1]) rangs.push(t);
+  }
+  const rang = rangs.length ? rangs[Math.min(rangs.length - 1, Math.trunc((part * rangs.length) / 10001))] : ring === 1 ? 1 : 7;
+  const total = Math.max(2, Math.round(chef / TIER_POWER[rang]));
   const out: ArmyStack[] = [];
-  for (let k = 0; k < count; k++) {
-    const tier = table.tiers[nextInt(rng, 0, table.tiers.length - 1)];
-    const faction: Faction = nextInt(rng, 0, 1) === 0 ? 'granit' : 'ermitage';
-    const n = Math.max(2, Math.trunc(share / TIER_POWER[tier]));
-    out.push({ creature: `${faction}_t${tier}`, count: Math.min(999, n) });
+  const poser = (tier: number, n: number): void => {
+    if (n > 0) out.push({ creature: `${faction}_t${tier}`, count: Math.min(999, n) });
+  };
+  /* Une grosse troupe se présente en deux piles, comme dans HMM3 : la bataille y gagne des choix. */
+  if (stacks >= 3 && total >= 8 && ring >= 2) {
+    poser(rang, Math.ceil(total / 2));
+    poser(rang, Math.floor(total / 2));
+  } else poser(rang, total);
+  if (suite) {
+    const second = Math.max(1, rang - 1 - nextInt(rng, 0, 1));
+    poser(second, Math.max(2, Math.round((target - chef) / TIER_POWER[second])));
   }
   return out;
+}
+
+/** Nom d'une compagnie croisée sur la carte : elle dit qui est là, et un peu dans quel état. */
+const NOMS_COMPAGNIES: Readonly<Record<string, readonly string[]>> = {
+  granit_t1: ['Manants en colère', 'Corvée en grève', 'Pique-nique hostile'],
+  granit_t2: ['Contrôle des gabelous', 'Gabelous en embuscade', 'Péage improvisé'],
+  granit_t3: ['Arbalétriers des Farges', 'Concours de tir (vous êtes la cible)'],
+  granit_t4: ['Grenadières en bivouac', 'Atelier de broderie armé'],
+  granit_t5: ['Harde cuirassée', 'Sangliers mal réveillés'],
+  granit_t6: ['Chevaliers sans emploi', 'Chevauchée du Forez'],
+  granit_t7: ['Nid de griffons', 'Les griffons de Pamole'],
+  ermitage_t1: ['Pèlerins égarés', 'Procession peu commode'],
+  ermitage_t2: ['Assemblée de hulottes', 'Chouettes insomniaques'],
+  ermitage_t3: ['Meute des Bois Noirs', 'Loups à jeun'],
+  ermitage_t4: ['Veneurs en maraude', 'Chasse gardée'],
+  ermitage_t5: ['Harde sacrée', 'Cerfs très susceptibles'],
+  ermitage_t6: ['Colosses assoupis', 'Des rochers qui respirent'],
+  ermitage_t7: ['Vouivre de la Durolle', 'Bain de vouivres'],
+};
+function nomDeCompagnie(rng: RngState, garde: readonly ArmyStack[]): string {
+  const noms = NOMS_COMPAGNIES[garde[0]?.creature ?? ''] ?? ['Compagnie errante'];
+  return noms[nextInt(rng, 0, noms.length - 1)];
+}
+
+/** Le bagage d'une compagnie errante : elle vit de ce qu'elle a pris, on lui reprend. */
+function bagageDe(rng: RngState, ring: 1 | 2 | 3): { ecus: number; resource: ResourceKey; amount: number } {
+  let resource = pickWeighted(rng, PILE_TABLE);
+  if (resource === 'ecus') resource = 'sel';
+  return { ecus: (ring * 4 + nextInt(rng, 0, 4)) * 100, resource, amount: 2 + ring * 2 + nextInt(rng, 0, 2) };
+}
+
+/** Ce qu'on vous remet pour un service rendu : deux à trois mille écus, en argent ou en nature. */
+function recompenseDeDoleance(rng: RngState): { reward: ResourceKey; amount: number } {
+  const reward = pickWeighted(rng, PILE_TABLE);
+  const valeur = 2000 + nextInt(rng, 0, 4) * 250;
+  return { reward, amount: Math.max(1, Math.trunc(valeur / (RESOURCE_VALUE[reward] ?? 1))) };
 }
 
 /** Garde unique et mixte de la Maison du Trésor (document maître §20.2). */
 function treasureGuard(rng: RngState): ArmyStack[] {
   return [
-    { creature: 'granit_t7', count: 3 + nextInt(rng, 0, 2) },
-    { creature: 'ermitage_t7', count: 3 + nextInt(rng, 0, 2) },
-    { creature: 'granit_t6', count: 8 + nextInt(rng, 0, 4) },
-    { creature: 'ermitage_t6', count: 8 + nextInt(rng, 0, 4) },
-    { creature: 'granit_t5', count: 14 + nextInt(rng, 0, 6) },
-    { creature: 'ermitage_t5', count: 14 + nextInt(rng, 0, 6) },
+    { creature: 'granit_t7', count: 1 + nextInt(rng, 0, 1) },
+    { creature: 'ermitage_t7', count: 2 },
+    { creature: 'granit_t6', count: 4 + nextInt(rng, 0, 2) },
+    { creature: 'ermitage_t6', count: 4 + nextInt(rng, 0, 2) },
+    { creature: 'granit_t5', count: 7 + nextInt(rng, 0, 3) },
+    { creature: 'ermitage_t5', count: 7 + nextInt(rng, 0, 3) },
   ];
 }
 
@@ -1299,8 +1415,6 @@ export function costFieldFrom(ctx: ObjectContext, from: MapCoord, budget: number
 /** Horizon d'un gisement : combien de jours de production on met dans sa valeur. */
 const JOURS_DE_GISEMENT = 8;
 
-/** Ce que vaut un point de savoir dans un coffre, en écus. */
-const VALEUR_DU_SAVOIR = 250;
 
 /** Valeur d'un artefact selon sa rareté, en écus. */
 const VALEUR_ARTEFACT: Readonly<Record<string, number>> = {
@@ -1362,8 +1476,7 @@ export function valeurBrute(kind: string, data: Record<string, unknown>): number
     }
     case 'coffre': {
       const ecus = (data.ecus as number | undefined) ?? 0;
-      const savoir = (data.savoir as number | undefined) ?? 0;
-      return ecus + savoir * VALEUR_DU_SAVOIR;
+      return ecus;
     }
     case 'banque': {
       /* Un repaire rend des écus ET une ressource, et il se repeuple : la
@@ -1456,7 +1569,7 @@ export function accessibleValue(
     if (cost >= budget) continue;
     const reach = Math.trunc(((budget - cost) * 10000) / budget);
     const power = guardPower(obj.guard);
-    const risk = Math.max(2000, 10000 - Math.trunc(power / 2));
+    const risk = Math.max(2000, 10000 - Math.trunc(power / 3));
     total += Math.trunc((raw * reach * risk) / 100000000);
   }
   return total;
@@ -1511,7 +1624,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
       { townUid: n.townUid, name: n.name, capital: false, region: n.region, vocation: n.vocation },
       {
         footprint: townFootprint(at, ctx),
-        guard: guardFor(rng, 2, 3, poidsDeGarde('village', {})),
+        guard: guardFor(rng, 2, 3, poidsDeGarde('village', {}), maisonDe(b, at, {})),
         fixe: true,
       },
     );
@@ -1534,7 +1647,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
   for (const s of SEAL_SITES) {
     const at = snap(b, s.at, 4) ?? s.at;
     place(b, 'sceau', at, { seal: s.seal, name: s.label, lore: s.lore }, {
-      guard: guardFor(rng, 3, 4, poidsDeGarde('sceau', {})),
+      guard: guardFor(rng, 3, 4, poidsDeGarde('sceau', {}), maisonDe(b, at, {})),
       fixe: true,
     });
   }
@@ -1561,19 +1674,17 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
   }
   for (const s of QUEST_SITES) {
     const at = snap(b, s.at, 4);
-    if (at) {
-      place(
-        b,
-        'quete',
-        at,
-        {
-          name: s.label,
-          reward: pickWeighted(rng, PILE_TABLE),
-          amount: 300 + nextInt(rng, 0, 6) * 100,
-        },
-        { fixe: true },
-      );
-    }
+    if (!at) continue;
+    const d = s.doleance;
+    place(b, 'quete', at, d
+      ? { name: s.label, texte: d.texte, merci: d.merci, doleance: d.terme, reward: d.reward, amount: d.amount }
+      : { name: s.label, ...recompenseDeDoleance(rng) }, { fixe: true });
+  }
+  for (const q of GRANDES_QUETES) {
+    const at = snap(b, q.at, 4);
+    if (!at) continue;
+    const troupe = q.poids > 0 ? guardFor(rng, 2, 3, q.poids, maisonDe(b, at, {})) : undefined;
+    place(b, 'quete', at, { name: q.label, ...q.data }, { fixe: true, ...(troupe ? { guard: troupe } : {}) });
   }
 
   /* 5 bis — Les lieux nommés demandés par le propriétaire (plan AAA, lot
@@ -1703,7 +1814,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
       at,
       { artifact: a.artifact, rarity: a.rarity, name: a.label, fixed: true },
       {
-        guard: guardFor(rng, 3, 4, poidsDeGarde('artefact', { rarity: a.rarity })),
+        guard: guardFor(rng, 3, 4, poidsDeGarde('artefact', { rarity: a.rarity }), maisonDe(b, at, {})),
         fixe: true,
       },
     );
@@ -1735,6 +1846,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
               m.ring,
               m.ring === 1 ? 2 : 3,
               poidsDeGarde('mine', { resource: m.resource, amount: m.amount }),
+              maisonDe(b, at, { resource: m.resource }),
             ),
             fixe: true,
           },
@@ -1996,7 +2108,7 @@ function seedArtifacts(b: Builder, rng: RngState, caches: Record<1 | 2 | 3, numb
        * puissance, ce qui est une escarmouche de première semaine et non un
        * mur.
        */
-      const garde = guardFor(rng, entry.ring, 2, poidsDeGarde('artefact', { rarity }));
+      const garde = guardFor(rng, entry.ring, 2, poidsDeGarde('artefact', { rarity }), maisonDe(b, at, {}));
       crediter(b, at, valeurBrute('artefact', { rarity }), garde);
       place(b, 'artefact', at, { artifact, rarity }, { guard: garde });
     }
@@ -2138,13 +2250,14 @@ function seedGuards(
       }
     }
     const flancs = flancsDe(b, ctx, col, row);
+    const troupe = guardFor(rng, ring, 3, poidsDeGarde('garde', {}), maisonDe(b, { col, row }, {}));
     const obj = place(
       b,
       'garde',
       { col, row },
-      { ring, poste: true },
+      { ring, poste: true, name: nomDeCompagnie(rng, troupe) },
       {
-        guard: guardFor(rng, ring, 3),
+        guard: troupe,
         footprint: [{ col, row }, ...flancs],
       },
     );
@@ -2154,15 +2267,36 @@ function seedGuards(
     }
   }
 
-  /* — Les errantes : le complément à 54, sur les lisières — */
+  /* — Trois petites compagnies à une journée de chaque capitale : de quoi se battre dès le
+       premier jour sans y laisser son armée. — */
   let placed = 0;
+  for (const champ of b.repartiteur.champs) {
+    const proches: number[] = [];
+    for (let i = 0; i < CELLS; i++) {
+      if (champ[i] >= 350 && champ[i] <= 1100 && passable(ctx, i) && TERRAINS[ctx.terrain[i]] !== 'eau' && (ctx.flags[i] & CELL_ROAD) === 0) proches.push(i);
+    }
+    for (let k = 0, essais = 0; k < 3 && essais < 400 && proches.length > 0; essais++) {
+      const i = proches[nextInt(rng, 0, proches.length - 1)];
+      const at = { col: i % COLS, row: (i / COLS) | 0 };
+      if (b.occupied[i] === 1 || !assezLoin(b, 'garde', {}, at.col, at.row, essais < 250 ? 10000 : 6000)) continue;
+      const troupe = guardFor(rng, 1, 2, k * 800, maisonDe(b, at, {}));
+      if (!place(b, 'garde', at, { ring: 1, butin: bagageDe(rng, 1), name: nomDeCompagnie(rng, troupe) }, { guard: troupe })) continue;
+      placed++;
+      k++;
+    }
+  }
+
+  /* — Les errantes : le complément à 54, sur les lisières — */
   for (const i of lisieres) {
     if (posts + placed >= 54) break;
     const col = i % COLS;
     const row = (i / COLS) | 0;
     if (!assezLoin(b, 'garde', {}, col, row)) continue;
     const ring = ringAt(startDist, col, row);
-    const obj = place(b, 'garde', { col, row }, { ring }, { guard: guardFor(rng, ring, 3) });
+    /* Une errante ne garde pas un passage : elle garde son butin. */
+    const butin = bagageDe(rng, ring);
+    const troupe = guardFor(rng, ring, 3, poidsDeGarde('garde', {}), maisonDe(b, { col, row }, {}));
+    const obj = place(b, 'garde', { col, row }, { ring, butin, name: nomDeCompagnie(rng, troupe) }, { guard: troupe });
     if (obj) placed++;
   }
 }
@@ -2385,13 +2519,12 @@ function seedDensification(
          coffres, c'est le plus gros pot de la carte, et il se répartissait au
          hasard des couverts. */
       const ecus = (10 + entry.ring * 5 + nextInt(rng, 0, 5)) * 100;
-      const savoir = nextInt(rng, 0, 2) === 0 ? 1 : 0;
       const cible = departLePlusPauvre(b.repartiteur.attribue);
       const i = prendreEspace(b, rng, caches, entry.ring, 'coffre', {}, cible);
       if (i < 0) continue;
       const at = { col: i % COLS, row: (i / COLS) | 0 };
-      crediter(b, at, valeurBrute('coffre', { ecus, savoir }));
-      place(b, 'coffre', at, { ecus, savoir });
+      crediter(b, at, valeurBrute('coffre', { ecus }));
+      place(b, 'coffre', at, { ecus });
     }
   }
 
@@ -2439,7 +2572,7 @@ function seedDensification(
     const faction: Faction = nextInt(rng, 0, 1) === 0 ? 'granit' : 'ermitage';
     const creature = `${faction}_t${tier}`;
     const gardeDemeure =
-      ring >= 2 ? guardFor(rng, ring, 2, poidsDeGarde('demeure', { creature })) : undefined;
+      ring >= 2 ? guardFor(rng, ring, 2, poidsDeGarde('demeure', { creature }), maisonDe(b, at, { creature })) : undefined;
     crediter(b, at, valeurBrute('demeure', { creature }), gardeDemeure);
     place(
       b,
@@ -2485,6 +2618,7 @@ function seedDensification(
       orpaillage ? (ring === 3 ? 4 : 3) : ring,
       3,
       poidsDeGarde('mine', { resource, amount: quantite }),
+      maisonDe(b, at, { resource }),
     );
     crediter(b, at, valeurBrute('mine', { resource, amount: quantite }), gardeMine);
     if (orpaillage) {
@@ -2532,7 +2666,7 @@ function seedDensification(
     if (!at) break;
     const ring = ringAt(startDist, at.col, at.row);
     const quantite = 1 + (ring > 1 ? 1 : 0);
-    const gardeMine = guardFor(rng, ring, 3, poidsDeGarde('mine', { resource: pauvre, amount: quantite }));
+    const gardeMine = guardFor(rng, ring, 3, poidsDeGarde('mine', { resource: pauvre, amount: quantite }), maisonDe(b, at, { resource: pauvre }));
     crediter(b, at, valeurBrute('mine', { resource: pauvre, amount: quantite }), gardeMine);
     place(b, 'mine', at, { resource: pauvre, amount: quantite, name: 'Filon' }, { guard: gardeMine });
   }
@@ -2555,6 +2689,7 @@ function seedDensification(
       ring === 1 ? 2 : ring === 2 ? 3 : 4,
       3,
       poidsDeGarde('banque', butin),
+      maisonDe(b, at, {}),
     );
     crediter(b, at, valeurBrute('banque', butin), garde);
     place(
@@ -2714,7 +2849,7 @@ function seedCouverture(b: Builder, rng: RngState, ctx: ObjectContext): void {
 /** Écart relatif maximal toléré entre positions de départ, en points de base. */
 const BALANCE_TOLERANCE_BP = 300;
 /** Nombre maximal de passes de compensation. */
-const BALANCE_PASSES = 18;
+const BALANCE_PASSES = 24;
 
 function balanceStarts(
   b: Builder,
@@ -2776,7 +2911,6 @@ function balanceStarts(
       const list = candidates.get(key) as number[];
       // Une cache proche vaut presque sa valeur faciale : on vise la moitié du
       // manque à chaque passe, ce qui converge sans jamais dépasser.
-      if (reste[key] <= 0) continue;
       const wanted = Math.max(120, Math.trunc(gap / 2));
       reste[key] -= addCompensation(
         b,
@@ -2836,28 +2970,13 @@ function addCompensation(
   let delivered = 0;
   let piles = 0;
   /*
-   * La compensation espace aussi ses caches.
-   *
-   * C'était la source des grappes que le tableau de bord montrait au ras des
-   * capitales — « ecus (60,163) / ecus (60,162) / ecus (60,165) » à La Renaudie,
-   * « fer (42,16) / fer (41,15) » à Arconsat. La liste de candidats est triée par
-   * coût de marche, donc les cases les moins chères sont voisines par
-   * construction : sans écart, une passe de rééquilibrage pose huit tas en
-   * grappe sur le pas de porte. Le rééquilibrage reste prioritaire — c'est lui
-   * qui rend les cinq départs comparables —, donc l'écart se desserre par
-   * paliers, et les recalés retournent dans la file pour la passe suivante.
+   * Pas de grappe sur le pas de porte. La liste est triée par coût de marche : sans écart, les
+   * cases les moins chères étant voisines, une passe de rééquilibrage posait huit tas côte à
+   * côte. Quand la bourse d'écus est trop près d'une autre, on pose une autre denrée ; quand
+   * rien ne va, la case attend la passe suivante.
    */
-  const paliers = [10000, 5000, 0];
-  let palier = 0;
   const recales: number[] = [];
-  while (delivered < wantedValue && piles < budget) {
-    if (list.length === 0) {
-      if (palier + 1 >= paliers.length || recales.length === 0) break;
-      palier++;
-      for (const r of recales) list.push(r);
-      recales.length = 0;
-      continue;
-    }
+  while (delivered < wantedValue && piles < budget && list.length > 0) {
     const i = list.shift() as number;
     if (b.occupied[i] === 1) continue;
     const col = i % COLS;
@@ -2870,33 +2989,18 @@ function addCompensation(
     // Valeur faciale nécessaire pour apporter le reste après escompte.
     const remaining = wantedValue - delivered;
     const raw = Math.min(COMPENSATION_CAP, Math.trunc((remaining * 10000) / reach));
-
     if (raw < 40) break;
 
-    /*
-     * La bourse plutôt que le tas, quand le manque est gros.
-     *
-     * Un tas de ressource est plafonné à soixante unités — au-delà ce n'est plus
-     * un tas, c'est un entrepôt — donc il ne porte au mieux que trois cent
-     * soixante écus de bois. C'était le vrai goulet de la compensation :
-     * vingt-deux tas ne fermaient pas un écart de dix pour cent, et l'on
-     * croyait manquer de tas quand on manquait de valeur PAR tas. Une bourse
-     * d'écus va jusqu'au plafond de deux mille cinq cents, ce qui est le gros
-     * tas d'or de HMM3, et ferme l'écart avec trois caches au lieu de vingt.
-     */
-    const resource: ResourceKey =
-      remaining > 600 ? 'ecus' : pickWeighted(rng, PILE_TABLE);
-    const unit = RESOURCE_VALUE[resource] ?? 1;
-    let amount: number;
-    if (resource === 'ecus') {
-      amount = Math.max(100, Math.trunc(raw / 50) * 50);
-    } else {
-      amount = Math.max(2, Math.min(60, Math.trunc(raw / unit)));
-    }
-    if (!assezLoin(b, 'ressource', { resource }, col, row, paliers[palier])) {
+    /* Une bourse d'écus ferme un gros écart mieux qu'un tas de bois ; elle passe donc d'abord. */
+    const premier: ResourceKey = remaining > 600 ? 'ecus' : pickWeighted(rng, PILE_TABLE);
+    const essais: ResourceKey[] = [premier, pickWeighted(rng, PILE_TABLE), pickWeighted(rng, PILE_TABLE)];
+    const resource = essais.find((r) => assezLoin(b, 'ressource', { resource: r }, col, row));
+    if (!resource) {
       recales.push(i);
       continue;
     }
+    const unit = RESOURCE_VALUE[resource] ?? 1;
+    const amount = resource === 'ecus' ? Math.max(100, Math.trunc(raw / 50) * 50) : Math.max(2, Math.min(12, Math.trunc(raw / unit)));
     const placed = place(b, 'ressource', { col, row }, { resource, amount, compensation: true });
     if (!placed) continue;
     delivered += Math.trunc((amount * unit * reach) / 10000);
@@ -2904,5 +3008,24 @@ function addCompensation(
   }
   /* Ce qui n'a pas servi retourne dans la file : la passe suivante y revient. */
   for (const r of recales) list.push(r);
+  /* Plus de place ou plus de budget : on garnit les coffres et les bourses déjà posés chez lui. */
+  if (delivered < wantedValue) {
+    const garnis = b.objects
+      .filter((o) => (o.kind === 'coffre' || o.data.compensation === true) && !o.guard && typeof (o.kind === 'coffre' ? o.data.ecus : o.data.amount) === 'number')
+      .filter((o) => o.kind === 'coffre' || o.data.resource === 'ecus')
+      .map((o) => ({ o, cout: field[idx(o.at.col, o.at.row)] }))
+      .filter((x) => x.cout < Math.trunc((BALANCE_BUDGET * 3) / 5))
+      .sort((x, y) => x.cout - y.cout || (x.o.uid < y.o.uid ? -1 : 1));
+    for (const { o, cout } of garnis) {
+      if (delivered >= wantedValue) break;
+      const cle = o.kind === 'coffre' ? 'ecus' : 'amount';
+      const avant = o.data[cle] as number;
+      const reach = Math.trunc(((BALANCE_BUDGET - cout) * 10000) / BALANCE_BUDGET);
+      const ajout = Math.min(3000 - avant, 750, Math.ceil(((wantedValue - delivered) * 10000) / reach / 50) * 50);
+      if (ajout < 50) continue;
+      o.data[cle] = avant + ajout;
+      delivered += Math.trunc((ajout * reach) / 10000);
+    }
+  }
   return piles;
 }

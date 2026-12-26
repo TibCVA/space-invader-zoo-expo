@@ -32,6 +32,14 @@ const MINES: Record<string, Lieu> = {
   ecus: { pieces: [{ m: 'mine', t: 1.2, r: 0.2, z: -0.1 }, { m: 'ressource-ecus', t: 0.5, x: 0.45, z: 0.45 }], haut: 1.2, drapeau: [-0.52, 0, 0.35] },
 };
 
+/** Les Trois Rochers : trois silhouettes qu'on ne confond ni entre elles, ni avec le décor. */
+const ROCHERS: readonly Lieu[] = [
+  { pieces: [{ m: 'aiguille-2', t: 2.1, h: true, z: -0.15 }, { m: 'rocher-1', t: 0.75, x: 0.62, z: 0.35, r: 0.4 }, { m: 'fougere-1', t: 0.45, x: -0.6, z: 0.45 }], haut: 2.3, lueur: 0.9 },
+  { pieces: [{ m: 'rocher-3', t: 1.9, z: -0.15 }, { m: 'croix-1', t: 0.95, h: true, x: 0.72, z: 0.4 }, { m: 'rocher-0', t: 0.6, x: -0.72, z: 0.45, r: 0.5 }], haut: 1.9, lueur: 0.9 },
+  { pieces: [{ m: 'aiguille-4', t: 1.8, h: true, z: -0.2 }, { m: 'ressource-filDor', t: 0.6, x: 0.5, z: 0.5 }, { m: 'ressource-ecus', t: 0.55, x: -0.5, z: 0.5 }], haut: 2, lueur: 1 },
+];
+const VIEUX_CHENE: Lieu = { pieces: [{ m: 'hetre-2', t: 2.3, h: true, z: -0.2 }, { m: 'souche-1', t: 0.6, x: -0.65, z: 0.45 }, { m: 'croix-3', t: 0.7, h: true, x: 0.6, z: 0.5 }], haut: 2.4, lueur: 0.5 };
+
 /** Demeures extérieures : on reprend le bâtiment de recrutement de la créature. */
 function demeure(o: MapObject): Lieu {
   const c = String(o.data['creature'] ?? 'granit_t1').match(/^(granit|ermitage)_t(\d)/);
@@ -86,6 +94,8 @@ export function lieu(o: MapObject, faction: 'granit' | 'ermitage'): Lieu {
     case 'source':
       return seul('source', 1.05, 0.9, { lueur: 0.3 });
     case 'quete':
+      if (typeof o.data['rocher'] === 'number') return ROCHERS[o.data['rocher'] - 1] ?? ROCHERS[0]!;
+      if (o.data['tresor'] === true) return VIEUX_CHENE;
       return seul('quete', 0.95, 1.1, { lueur: 0.5 }, true);
     case 'demeure':
       return demeure(o);

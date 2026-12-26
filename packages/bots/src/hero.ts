@@ -14,7 +14,6 @@ import {
   canEquip,
   freeSlotFor,
   townHasGrant,
-  weekOf,
   type ArmyStack,
   type ArtifactSlot,
   type Command,
@@ -22,12 +21,11 @@ import {
   type HeroInstance,
   type SkillId,
   type TownState,
-  type WorldMap,
 } from '@auvergne/engine';
 
-import { armyPowerOf, garrisonTarget, pourInto, strongestHero } from './army.js';
-import { bp, daysAway, sameCell, type Perception } from './common.js';
-import { threatOnTown } from './evaluate.js';
+import { armyPowerOf, pourInto, strongestHero } from './army.js';
+import { bp, sameCell, type Perception } from './common.js';
+import { plancherDeGarnison } from './evaluate.js';
 import type { BotProfile } from './profiles.js';
 
 /* ── Montées de niveau ───────────────────────────────────────────────────── */
@@ -265,12 +263,7 @@ export function planGarrisonTransfers(
   // moteur refuserait chaque commande.
   if (hero.inTown !== town.uid && !sameCell(hero.at, town.at)) return [];
 
-  let totalPower = 0;
-  for (const h of view.allHeroes) totalPower += armyPowerOf(h.army);
-  for (const t of view.towns) totalPower += armyPowerOf(t.garrison);
-
-  const threat = threatOnTown(view, town, profile.economy.defenseTrigger);
-  const floor = garrisonTarget(profile, town, totalPower, threat, view.towns.length);
+  const floor = plancherDeGarnison(state, view, profile, town);
   const garrisonPower = armyPowerOf(town.garrison);
   const lead = strongestHero(view.heroes);
   const isLead = lead !== null && lead.uid === hero.uid;
@@ -346,66 +339,6 @@ export function planRegroup(
     }
   }
   return commands;
-}
-
-/* ── Ravitaillement ──────────────────────────────────────────────────────── */
-
-/** La garnison doit peser ce multiple du héros pour justifier le retour. */
-const RESUPPLY_RATIO = 2;
-/** Au-delà de ce nombre de journées, le voyage coûte plus qu'il ne rapporte. */
-const RESUPPLY_MAX_DAYS = 3;
-
-/**
- * Cité où le héros devrait rentrer chercher ses renforts, ou `null`.
- *
- * Sans cette règle, une bannière lève des troupes tous les matins, les empile
- * dans sa capitale, et laisse son héros de tête courir la campagne avec
- * l'armée du premier jour : il n'ose plus attaquer la moindre garde, ne gagne
- * plus d'expérience, et la partie s'enlise — c'est très exactement ce que
- * faisaient les quatre profils dans les premières parties simulées.
- *
- * On en fait une décision **franche** plutôt qu'une cible notée : une cible
- * notée réapparaît dès que le héros a fait un pas hors des murs, et le héros
- * passe la partie à faire la navette. Ici, il rentre quand la garnison pèse
- * le double de ce qu'il porte, et il s'arrête pour la journée en arrivant.
- */
-export function resupplyTown(
-  state: GameState,
-  world: WorldMap,
-  view: Perception,
-  hero: HeroInstance,
-): TownState | null {
-  const ours = armyPowerOf(hero.army);
-  let best: TownState | null = null;
-  let bestDays = RESUPPLY_MAX_DAYS + 1;
-  for (const town of view.towns) {
-    if (hero.inTown === town.uid || sameCell(hero.at, town.at)) continue;
-    const waiting = armyPowerOf(town.garrison);
-    if (waiting <= 0) continue;
-    if (waiting < ours * RESUPPLY_RATIO) continue;
-    const days = daysAway(state, world, view.player, hero, town.at);
-    if (days > RESUPPLY_MAX_DAYS) continue;
-    if (days < bestDays || (days === bestDays && best !== null && town.uid < best.uid)) {
-      best = town;
-      bestDays = days;
-    }
-  }
-  return best;
-}
-
-/**
- * Le héros est-il assez fourni pour sortir de sa capitale ?
- * Le seuil monte avec les semaines : sortir avec vingt manants au jour 40
- * revient à offrir de l'expérience à l'adversaire.
- */
-export function readyToSortie(
-  state: GameState,
-  profile: BotProfile,
-  hero: HeroInstance,
-): boolean {
-  const week = weekOf(state.turn);
-  const threshold = profile.military.sortiePower + (week - 1) * 260;
-  return armyPowerOf(hero.army) >= Math.min(threshold, profile.military.sortiePower * 6);
 }
 
 /** Le héros porte-t-il encore quelque chose ? Un héros nu ne doit pas errer. */

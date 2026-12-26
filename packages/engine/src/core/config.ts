@@ -13,7 +13,7 @@
  * `GameState` gagnera un champ `config`.
  */
 import type { GameConfig, GameSetup, GameState } from '../types.js';
-import { DURATION_WEEKS, HERO_LIMIT } from './constants.js';
+import { DURATION_WEEKS, HERO_LIMIT, TREVE_JOURS } from './constants.js';
 
 const DURATIONS: GameConfig['duration'][] = ['eclair', 'standard', 'saga'];
 const VICTORIES: GameConfig['victory'][] = [
@@ -58,4 +58,9 @@ export function gameConfig(state: GameState): GameConfig {
     heroLimit: HERO_LIMIT,
     turnTimerSeconds: TIMERS[duration],
   };
+}
+
+/** Dernier jour de la Trêve de Dieu, pendant laquelle les capitales sont intouchables. */
+export function treveJusquau(state: GameState): number {
+  return TREVE_JOURS[gameConfig(state).duration];
 }

@@ -26,6 +26,7 @@ import {
   FOG_EXPLORED,
   FOG_UNKNOWN,
   FOG_VISIBLE,
+  RESOURCE_VALUE,
   TERRAIN_COST,
   cloneRng,
   createRng,
@@ -465,15 +466,7 @@ export function daysAway(
 /* ── Divers ──────────────────────────────────────────────────────────────── */
 
 /** Somme pondérée d'un enregistrement de ressources, en écus de référence. */
-export const RESOURCE_WORTH: Readonly<Record<string, number>> = Object.freeze({
-  ecus: 1,
-  bois: 6,
-  granit: 6,
-  fer: 9,
-  sel: 9,
-  essence: 14,
-  filDor: 14,
-});
+export const RESOURCE_WORTH: Readonly<Record<string, number>> = RESOURCE_VALUE;
 
 export function worthOf(resources: Partial<Record<string, number>>): number {
   let total = 0;

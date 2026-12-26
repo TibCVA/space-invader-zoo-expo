@@ -60,10 +60,12 @@ describe('courbe d’expérience', () => {
     }
 
     // Ancrages de la courbe : lente au début, exigeante à la fin.
-    expect(xpForLevel(2)).toBe(LEVELING_TUNING.xpBase);
-    expect(xpForLevel(10)).toBe(23_100);
-    expect(xpForLevel(20)).toBe(114_475);
-    expect(xpForLevel(MAX_LEVEL)).toBe(323_350);
+    expect(xpForLevel(2)).toBe(LEVELING_TUNING.xpMarches[0]);
+    expect(xpForLevel(5)).toBe(4_600);
+    expect(xpForLevel(10)).toBe(14_700);
+    expect(xpForLevel(12)).toBe(20_600);
+    expect(xpForLevel(MAX_LEVEL)).toBeGreaterThan(250_000);
+    expect(xpForLevel(MAX_LEVEL)).toBeLessThan(400_000);
 
     // Prolongement monotone au-delà du plafond, sans exception.
     expect(xpForLevel(MAX_LEVEL + 1)).toBeGreaterThan(xpForLevel(MAX_LEVEL));

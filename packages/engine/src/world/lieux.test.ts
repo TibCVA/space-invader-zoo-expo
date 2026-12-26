@@ -23,6 +23,8 @@ import { worldModulePack } from './index.js';
 import { visitObject } from './objects.js';
 import { heroStats } from './hero-stats.js';
 import { ledgerInt } from './common.js';
+import { grandesQuetes } from './grandes-quetes.js';
+import { oublierRencontres, repondreRencontre } from './rencontres.js';
 
 function fixture(seed = 424242): { state: GameState; world: WorldMap } {
   return newGame(seed, 2);
@@ -53,25 +55,27 @@ describe('le catalogue de la densification', () => {
   beforeEach(() => registerWorldModule(worldModulePack()));
   afterEach(() => resetEngineModules());
 
-  it('le coffre paie en écus, ou instruit aux deux tiers du prix', () => {
+  it('le coffre laisse le choix entre l’or et l’expérience', () => {
     const { state, world } = fixture();
-    const hero = state.heroes[state.players.P1.heroes[0]];
-    const avant = state.players.P1.resources.ecus;
-
-    const enEcus = place(state, 'O_t_coffre1', 'coffre', hero.at.col, hero.at.row, { ecus: 1500 });
-    visitObject(state, world, hero, enEcus);
-    expect(state.players.P1.resources.ecus).toBe(avant + 1500);
-    expect(enEcus.spent).toBe(true);
-    expect(visitObject(state, world, hero, enEcus)).toEqual([]);
-
-    const xpAvant = hero.xp;
-    const enSavoir = place(state, 'O_t_coffre2', 'coffre', hero.at.col, hero.at.row, {
-      ecus: 1500,
-      savoir: 1,
-    });
-    visitObject(state, world, hero, enSavoir);
-    expect(hero.xp).toBe(xpAvant + 1000);
-    expect(state.players.P1.resources.ecus).toBe(avant + 1500);
+    const p = state.players.P1;
+    p.kind = 'humain';
+    const hero = state.heroes[p.heroes[0]];
+    const avant = p.resources.ecus;
+    for (const [choix, ecus, xp] of [[0, 1500, 0], [1, 1500, 1000]] as const) {
+      const coffre = place(state, `O_t_coffre${choix}`, 'coffre', hero.at.col, hero.at.row, { ecus: 1500 });
+      visitObject(state, world, hero, coffre);
+      expect(coffre.spent).toBe(true);
+      expect(visitObject(state, world, hero, coffre)).toEqual([]);
+      repondreRencontre(state, world, hero, choix);
+      expect(hero.rencontre).toBeUndefined();
+      expect(p.resources.ecus).toBe(avant + ecus);
+      expect(hero.xp).toBe(xp);
+    }
+    /* Tour fini sans répondre : l'or n'est pas perdu. */
+    visitObject(state, world, hero, place(state, 'O_t_coffre9', 'coffre', hero.at.col, hero.at.row, { ecus: 2000 }));
+    state.activePlayer = 'P1';
+    oublierRencontres(state);
+    expect(p.resources.ecus).toBe(avant + 3500);
   });
 
   it("l'école enseigne une fois par héros, contre mille écus", () => {
@@ -236,16 +240,53 @@ describe('le catalogue de la densification', () => {
     expect(events.some((e) => e.type === 'HeroMoved')).toBe(true);
   });
 
-  it('le montjoie éclaire la Maison du Trésor, une fois par bannière', () => {
+  it('cinq montjoies donnent la carte, et le Vieux Chêne ne paie que le premier clan', () => {
     const { state, world } = fixture();
     const hero = state.heroes[state.players.P1.heroes[0]];
-    const obelisque = place(state, 'O_t_montjoie', 'obelisque', hero.at.col, hero.at.row);
+    const rival = state.heroes[state.players.P2.heroes[0]];
+    const { col, row } = hero.at;
+    for (const o of Object.values(state.objects)) if (o.kind === 'obelisque' || o.data.tresor) delete state.objects[o.uid];
+    const chene = place(state, 'O_t_chene', 'quete', col, row, { tresor: true, name: 'Le Vieux Chêne' });
+    const montjoies = [1, 2, 3, 4, 5].map((k) => place(state, `O_t_montjoie${k}`, 'obelisque', col, row));
 
-    const premiers = visitObject(state, world, hero, obelisque);
-    expect(premiers.some((e) => e.type === 'Notice' && e.text.includes('1 sur 1'))).toBe(true);
+    const avant = state.players.P1.resources.ecus;
+    visitObject(state, world, hero, chene);
+    expect(state.players.P1.resources.ecus, 'sans carte, on ne trouve qu’un sabot').toBe(avant);
 
-    const seconds = visitObject(state, world, hero, obelisque);
-    expect(seconds.some((e) => e.type === 'Notice' && e.text.includes('déjà relevé'))).toBe(true);
+    visitObject(state, world, hero, montjoies[0]);
+    const deja = visitObject(state, world, hero, montjoies[0]);
+    expect(deja.some((e) => e.type === 'Notice' && e.text.includes('déjà relevé'))).toBe(true);
+    expect(grandesQuetes(state, world, 'P1').find((q) => q.id === 'tresor')?.fait).toBe(1);
+    for (const m of montjoies.slice(1)) visitObject(state, world, hero, m);
+    expect(grandesQuetes(state, world, 'P1').find((q) => q.id === 'tresor')?.buts).toEqual([chene.at]);
+
+    visitObject(state, world, hero, chene);
+    expect(state.players.P1.resources.ecus).toBe(avant + 15000);
+    for (const m of montjoies) visitObject(state, world, rival, m);
+    const ecusRival = state.players.P2.resources.ecus;
+    visitObject(state, world, rival, chene);
+    expect(state.players.P2.resources.ecus, 'le trou est vide').toBe(ecusRival);
+  });
+
+  it('les Trois Rochers paient chacun une fois, et la Couronne va au premier clan', () => {
+    const { state, world } = fixture();
+    const hero = state.heroes[state.players.P1.heroes[0]];
+    const rival = state.heroes[state.players.P2.heroes[0]];
+    for (const o of Object.values(state.objects)) if (o.data.rocher) delete state.objects[o.uid];
+    const rochers = [1, 2, 3].map((k) => place(state, `O_t_rocher${k}`, 'quete', hero.at.col, hero.at.row, { rocher: k, name: `Rocher ${k}` }));
+    const { vaillance } = hero;
+    visitObject(state, world, hero, rochers[0]);
+    visitObject(state, world, hero, rochers[0]);
+    expect(hero.vaillance).toBe(vaillance + 1);
+    visitObject(state, world, hero, rochers[1]);
+    expect(hero.xp).toBe(2000);
+    visitObject(state, world, hero, rochers[2]);
+    const porte = (h: typeof hero): boolean => [...Object.values(h.artifacts), ...h.backpack].includes('couronne_des_trois_rochers');
+    expect(porte(hero)).toBe(true);
+    const avant = state.players.P2.resources.ecus;
+    for (const r of rochers) visitObject(state, world, rival, r);
+    expect(porte(rival)).toBe(false);
+    expect(state.players.P2.resources.ecus).toBe(avant + 3000 + 5000);
   });
 
   it('le péage barre le col jusqu’au laissez-passer, puis s’ouvre pour tous', () => {

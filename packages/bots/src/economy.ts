@@ -15,6 +15,7 @@
 import { BUILDINGS, CREATURES } from '@auvergne/content';
 import {
   RESOURCE_KEYS,
+  RESOURCE_VALUE,
   canBuild,
   canRecruit,
   canUpgrade,
@@ -135,15 +136,7 @@ function candidatesOf(town: TownState, line: BuildLine): BuildingDef[] {
   return out;
 }
 
-const WORTH: Readonly<Record<ResourceKey, number>> = {
-  ecus: 1,
-  bois: 6,
-  granit: 6,
-  fer: 9,
-  sel: 9,
-  essence: 14,
-  filDor: 14,
-};
+const WORTH: Readonly<Record<ResourceKey, number>> = RESOURCE_VALUE;
 
 function costWorth(cost: Partial<Resources>): number {
   let total = 0;
@@ -316,49 +309,23 @@ function affordableAfterReserve(
 /* ── Marché ──────────────────────────────────────────────────────────────── */
 
 /**
- * Échange destiné à débloquer une construction. On cède la ressource dont on
- * a le plus au regard de sa valeur, jamais des écus si l'on manque d'écus.
+ * Achats destinés à débloquer une construction : on paie tout ce qui manque en écus, si la
+ * bourse le supporte après le prix du bâtiment et le matelas de recrutement. Rend une liste
+ * vide plutôt qu'un achat à moitié fait.
  */
-export function planTrade(
-  state: GameState,
-  view: Perception,
-  profile: BotProfile,
-  blocked: BlockedBuild | null,
-): Command | null {
-  if (!blocked || !profile.economy.useMarket) return null;
-  if (blocked.missing.length === 0) return null;
+export function planTrade(state: GameState, view: Perception, profile: BotProfile, town: TownState, blocked: BlockedBuild): Command[] {
+  if (!profile.economy.useMarket || blocked.missing.some((m) => m.key === 'ecus')) return [];
   const rate = marketBp(state, view.player);
-  if (rate < profile.economy.marketMinBp) return null;
-
-  const need = blocked.missing[0];
-  const resources = view.self.resources;
-
-  let bestKey: ResourceKey | null = null;
-  let bestSurplus = 0;
-  for (const key of RESOURCE_KEYS) {
-    if (key === need.key) continue;
-    const have = resources[key] | 0;
-    const keep = key === 'ecus' ? profile.economy.reserveEcus + 1500 : 4;
-    const surplus = have - keep;
-    if (surplus <= 0) continue;
-    const worth = surplus * WORTH[key];
-    if (worth > bestSurplus) {
-      bestSurplus = worth;
-      bestKey = key;
-    }
+  if (rate < profile.economy.marketMinBp) return [];
+  let bourse = (view.self.resources.ecus | 0) - profile.economy.reserveEcus - (buildCost(state, town, blocked.building).ecus ?? 0);
+  const out: Command[] = [];
+  for (const { key, amount } of blocked.missing) {
+    const prix = Math.ceil((amount * WORTH[key] * 10000) / rate) + 1;
+    if (prix > bourse || (tradeOutcome(state, view.player, 'ecus', prix, key).taken ?? 0) < amount) return [];
+    bourse -= prix;
+    out.push({ type: 'TradeResources', give: 'ecus', giveAmount: prix, take: key });
   }
-  if (!bestKey) return null;
-
-  // On cède juste ce qu'il faut, arrondi vers le haut, sans descendre en dessous
-  // du matelas. `tradeOutcome` refuse les échanges qui ne rapportent rien.
-  const unit = Math.max(1, Math.trunc((WORTH[need.key] * 10000) / (WORTH[bestKey] * rate)));
-  const wanted = need.amount * unit;
-  const keep = bestKey === 'ecus' ? profile.economy.reserveEcus + 1500 : 4;
-  const give = Math.min(wanted, (resources[bestKey] | 0) - keep);
-  if (give <= 0) return null;
-  const outcome = tradeOutcome(state, view.player, bestKey, give, need.key);
-  if (!outcome.ok || (outcome.taken ?? 0) <= 0) return null;
-  return { type: 'TradeResources', give: bestKey, giveAmount: give, take: need.key };
+  return out;
 }
 
 /* ── Recrutement ─────────────────────────────────────────────────────────── */
@@ -384,12 +351,13 @@ export function planRecruits(
   profile: BotProfile,
   town: TownState,
   destination: string | null,
+  toutPourLaTroupe = false,
 ): RecruitPlan[] {
   const plans: RecruitPlan[] = [];
   const purse: Resources = { ...view.self.resources };
   const spendable = Math.max(
     0,
-    bp(purse.ecus - profile.economy.reserveEcus, profile.economy.recruitShareBp),
+    toutPourLaTroupe ? purse.ecus - 1000 : bp(purse.ecus - profile.economy.reserveEcus, profile.economy.recruitShareBp),
   );
   let ecusLeft = spendable;
 

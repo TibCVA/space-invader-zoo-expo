@@ -111,15 +111,9 @@ describe('la carte nourrit les deux maisons', () => {
 
   it('donne à chaque maison de quoi lever la moitié de ses hauts rangs', () => {
     /*
-     * Le barème : la croissance hebdomadaire des rangs 5, 6 et 7 coûte 31
-     * essences à l'Ermitage et 33 fers au Granit. Un joueur qui ne tiendrait
-     * qu'un cinquième de la carte doit pouvoir en financer au moins la MOITIÉ —
-     * le reste se prend sur l'adversaire, et c'est le jeu. En dessous, les
-     * hauts rangs deviennent décoratifs et la partie se joue en rang 3.
-     *
-     * Mesuré après correction : 22,1 essences et 21,0 fers par joueur et par
-     * semaine, contre 31 et 33 de besoin, soit 71 % et 64 %. Avant : 4,2 % pour
-     * l'essence.
+     * Seuls les rangs 6 et 7 demandent encore une denrée rare, une ou deux unités par recrue :
+     * un joueur qui ne tiendrait qu'un cinquième de la carte doit pouvoir en payer au moins la
+     * moitié. Le reste se prend sur l'adversaire, et c'est le jeu.
      */
     const cas: [string, ResourceKey][] = [
       ['ermitage', 'essence'],
@@ -130,7 +124,7 @@ describe('la carte nourrit les deux maisons', () => {
       for (const [faction, r] of cas) {
         const offre = ((parJour[r] ?? 0) * 7) / JOUEURS;
         const besoin = besoinHebdo(faction, r);
-        expect(besoin, `${faction} ne dépense pas de ${r} : le barème a bougé`).toBeGreaterThan(20);
+        expect(besoin, `${faction} ne dépense pas de ${r} : le barème a bougé`).toBeGreaterThan(0);
         expect(
           offre / besoin,
           `graine ${String(graine)} · ${faction} : ${offre.toFixed(1)} ${r} par semaine et par joueur pour ${String(besoin)} de besoin`,
