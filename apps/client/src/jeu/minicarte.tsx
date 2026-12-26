@@ -31,10 +31,10 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
       const f = fog ? fog[i]! : 2;
       /* l'inconnu : un vieux parchemin, où l'on devine le pays */
       const grain = ((i * 7919) % 13) - 6;
-      im.data[i * 4] = f === 0 ? 92 + grain : 20;
-      im.data[i * 4 + 1] = f === 0 ? 74 + grain : 24;
-      im.data[i * 4 + 2] = f === 0 ? 48 + grain : 32;
-      im.data[i * 4 + 3] = f === 0 ? 206 : f === 1 ? 70 : 0;
+      im.data[i * 4] = f === 0 ? 128 + grain : 20;
+      im.data[i * 4 + 1] = f === 0 ? 104 + grain : 24;
+      im.data[i * 4 + 2] = f === 0 ? 68 + grain : 32;
+      im.data[i * 4 + 3] = f === 0 ? 168 : f === 1 ? 64 : 0;
     }
     vc.putImageData(im, 0, 0);
     c.drawImage(v, 0, 0, cv.width, cv.height);

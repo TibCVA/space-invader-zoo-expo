@@ -1,7 +1,6 @@
 /** Le codex du Forez : tout ce qu'on peut croiser, recruter, porter ou subir. */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ARTIFACT_LIST, BUILDING_LIST, CREATURE_LIST, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
-import { capacite } from '../logique/mots.js';
 import { effetTexte } from '../logique/effets.js';
 import { RANGS } from '../screens/format.js';
 import { Cout, Fenetre, FicheCreature, Icon, Onglets, sonner } from '../ui/bases.js';

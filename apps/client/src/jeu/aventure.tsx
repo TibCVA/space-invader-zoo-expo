@@ -455,7 +455,7 @@ function FinDuTour({ g, moi, occupe, attente }: { g: GameState; moi: PlayerId; o
           Fin du tour
         </button>
       ) : (
-        <div className="tuile" style={{ padding: '12px 18px', textAlign: 'center' }}>
+        <div className="tuile attente">
           <Icon name="sablier" size={26} />
           <div>
             <Fanion de={g.activePlayer} /> {attente ?? g.players[g.activePlayer]?.name} réfléchit…

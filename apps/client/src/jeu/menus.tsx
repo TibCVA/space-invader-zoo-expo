@@ -24,7 +24,7 @@ export function Page({ titre, children, pied, retour }: { titre: string; childre
           <span style={{ display: 'inline-flex', rotate: '180deg' }}>
             <Icon name="chevron" size={20} />
           </span>
-          Retour
+          <span className="mot">Retour</span>
         </Bouton>
         <h2>{titre}</h2>
       </header>

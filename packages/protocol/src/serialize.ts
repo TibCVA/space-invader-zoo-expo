@@ -129,8 +129,7 @@ export function base64ToBytes(text: string): Uint8Array {
 export const TYPED_ARRAY_TAG = '@ta';
 
 /** Codes des tableaux typés reconnus (ceux que `hash.ts` sait distinguer). */
-const TA_CODES = ['u8', 'i8', 'u16', 'i16', 'u32', 'i32'] as const;
-type TaCode = (typeof TA_CODES)[number];
+type TaCode = 'u8' | 'i8' | 'u16' | 'i16' | 'u32' | 'i32';
 
 type IntTypedArray =
   | Uint8Array

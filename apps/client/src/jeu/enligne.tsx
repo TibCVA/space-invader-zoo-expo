@@ -165,12 +165,16 @@ export function Salon({ code }: { code: string }): ReactElement {
           <div>
             {brouillon ? (
               <>
-                <ChoixMaison m={brouillon.m} rang={rang(brouillon.slot)} herosPris={pris(salon, brouillon.slot, 'heros')} departsPris={pris(salon, brouillon.slot, 'depart')} changer={(p) => setBrouillon({ ...brouillon, m: { ...brouillon.m, ...p } })} />
+                <ChoixMaison m={brouillon.m} rang={rang(brouillon.slot)} herosPris={pris(salon, brouillon.slot, 'heros')} departsPris={pris(salon, brouillon.slot, 'depart')} changer={(p) => setBrouillon({ ...brouillon, m: { ...brouillon.m, ...p, ...(p.hero && brouillon.m.nom === HEROES[brouillon.m.hero]?.name ? { nom: HEROES[p.hero]?.name ?? '' } : {}) } })} />
                 <div style={{ display: 'flex', gap: 10 }}>
                   <Bouton id="prendre-banniere" genre="or" inactif={travail ? true : brouillon.m.nom.trim() ? false : 'Donnez un nom à votre bannière.'} onClick={() => void faire(async () => {
                     const r = await rejoindre(code, { slot: brouillon.slot as Slot, nom: brouillon.m.nom.trim(), faction: brouillon.m.faction, heros: brouillon.m.hero, depart: brouillon.m.start });
                     setBrouillon(null);
-                    return r.salon;
+                    session.adopterSalon(r.salon);
+                    /* prendre une bannière, c'est être prêt : un clic de moins, et rien à oublier */
+                    const pret = await modifier(code, { pret: true }).catch(() => r.salon);
+                    document.querySelector('.page>.corps')?.scrollTo({ top: 0 });
+                    return pret;
                   })}>Prendre cette bannière</Bouton>
                   <Bouton onClick={() => setBrouillon(null)}>Annuler</Bouton>
                 </div>
@@ -182,13 +186,14 @@ export function Salon({ code }: { code: string }): ReactElement {
                   {salon.joueurs.map((j) => <Banniere key={j.slot} j={j} salon={salon} libre={!moi} travail={travail} prendre={() => {
                     const f: FactionId = rang(j.slot) % 2 ? 'granit' : 'ermitage';
                     sonner('clic');
-                    setBrouillon({ slot: j.slot, m: { nom: '', faction: f, hero: herosLibre(f, pris(salon, j.slot, 'heros')), start: departLibre(pris(salon, j.slot, 'depart')) } });
+                    const h = herosLibre(f, pris(salon, j.slot, 'heros'));
+                    setBrouillon({ slot: j.slot, m: { nom: HEROES[h]?.name ?? '', faction: f, hero: h, start: departLibre(pris(salon, j.slot, 'depart')) } });
                   }} confier={(p) => void faire(() => (p ? reglerIa(code, { slot: j.slot, action: 'confier', profil: p }) : reglerIa(code, { slot: j.slot, action: 'retirer' })))} />)}
                 </div>
                 {moi ? (
                   <>
-                    <ChoixMaison
-                      verrou={travail || moi.pret}
+                    {moi.pret ? null : <ChoixMaison
+                      verrou={travail}
                       rang={rang(moi.slot)}
                       m={{ nom: nom ?? moi.nom ?? '', faction: moi.faction ?? 'granit', hero: moi.heros ?? '', start: (moi.depart ?? '') as StartKey }}
                       herosPris={pris(salon, moi.slot, 'heros')}
@@ -197,10 +202,10 @@ export function Salon({ code }: { code: string }): ReactElement {
                         if (p.nom !== undefined) return setNom(p.nom);
                         void faire(() => modifier(code, { ...(p.faction ? { faction: p.faction } : {}), ...(p.hero ? { heros: p.hero } : {}), ...(p.start ? { depart: p.start } : {}) }));
                       }}
-                    />
+                    />}
                     {nom !== null && nom !== moi.nom ? <Bouton taille="mini" onClick={() => void faire(async () => { const r = await modifier(code, { nom: nom.trim() || 'Sans nom' }); setNom(null); return r; })}>Garder ce nom</Bouton> : null}
                     <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-                      <Bouton id="pret" genre={moi.pret ? '' : 'or'} inactif={travail} onClick={() => void faire(() => modifier(code, { pret: !moi.pret }))}>{moi.pret ? 'Attendez, je change' : 'Je suis prêt'}</Bouton>
+                      <Bouton id="pret" genre={moi.pret ? '' : 'or'} inactif={travail} onClick={() => void faire(() => modifier(code, { pret: !moi.pret }))}>{moi.pret ? 'Changer de héros' : 'Je suis prêt'}</Bouton>
                       <Bouton genre="nu" inactif={travail} onClick={() => void faire(() => abandonner(code))}>Quitter la partie</Bouton>
                     </div>
                   </>

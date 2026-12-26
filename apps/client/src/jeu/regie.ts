@@ -219,12 +219,20 @@ export class Regie {
     return l.lieu === 'combat' || l.prelude !== null;
   }
 
+  private tourPris = '';
   /** Met la scène à l'heure du moteur : jetons, brume, drapeaux, chemin, portée. */
   caler(): void {
     const { game: g, localPlayer: moi, selection, pathPreview, world } = getState();
     const c = this.carte;
     if (!g || !moi || !c || !world) return;
     c.synchroniser(g, moi);
+    /* la main vient d'arriver, d'où que vienne la nouvelle : un héros est prêt, et on le regarde */
+    if (g.activePlayer !== moi) this.tourPris = '';
+    else if (this.tourPris !== `${moi}:${g.turn}`) {
+      this.tourPris = `${moi}:${g.turn}`;
+      const u = selection?.kind === 'heros' && g.heroes[selection.uid]?.owner === moi ? null : this.premierHeros(g, moi);
+      if (u) return selectionner({ kind: 'heros', uid: u });
+    }
     const h = selection?.kind === 'heros' ? g.heroes[selection.uid] : null;
     c.choisir(h?.uid ?? null);
     if (pathPreview && h && pathPreview.hero === h.uid) {

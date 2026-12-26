@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { BuildingId } from '@auvergne/engine';
 import { communs } from '../rendu/communs.js';
-import { charger, RELIEF } from '../rendu/modeles.js';
+import { charger } from '../rendu/modeles.js';
 import { PLONGEE } from './camera.js';
 import { GLSL_CIEL, type Lumiere } from './diorama.js';
 

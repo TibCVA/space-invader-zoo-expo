@@ -110,7 +110,8 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
 .tete .res{font-size:1.04em}
 .tete .res small{color:#a9d27b;font-weight:600;font-size:.76em}
 .tete .date{display:flex;align-items:center;gap:8px;border-left:1px solid #7a5c2b;padding-left:14px;white-space:nowrap;font-family:var(--titre);font-size:.88em;color:#ffe3a0;background:none;border-top:0;border-right:0;border-bottom:0;cursor:pointer;min-height:36px}
-.flanc{position:absolute;right:calc(10px + var(--hd));top:calc(10px + var(--ht));bottom:calc(10px + var(--hb));width:216px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.flanc{position:absolute;right:calc(10px + var(--hd));top:calc(10px + var(--ht));bottom:calc(10px + var(--hb));width:var(--fl);display:flex;flex-direction:column;gap:10px;pointer-events:none}
+:root{--fl:min(clamp(136px,15vw,216px),27vh)}
 .flanc>*{pointer-events:auto}
 .minicarte{position:relative;padding:7px;width:100%}
 .minicarte canvas{display:block;width:100%;border-radius:6px;cursor:crosshair;touch-action:none}
@@ -249,8 +250,17 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
 .guide .barre{display:flex;gap:8px;margin-top:9px;align-items:center;justify-content:space-between}
 .objectif{position:absolute;left:calc(66px + var(--hg));top:calc(12px + var(--ht));padding:7px 13px;display:flex;gap:9px;align-items:center;cursor:pointer;color:inherit;font:inherit;max-width:300px;text-align:left}
 
+/* ── Petite fenêtre d'ordinateur ── */
+@media (min-width:901px) and (max-width:1300px),(min-width:901px) and (max-height:700px){
+  .barre-heros{--t:44px;gap:10px;padding:8px 12px;max-width:calc(100% - 2*var(--fl) - 44px)}.barre-heros .qui{min-width:92px;max-width:130px}
+  .barre-heros .actions{grid-template-columns:repeat(2,40px)}.barre-heros .actions .icone{width:40px;height:40px}
+  .tete{left:62px;right:calc(var(--fl) + 22px + var(--hd));transform:none;max-width:none;width:max-content;margin:0 auto}
+}
+@media (min-width:901px) and (max-width:1080px){.tete .res small{display:none}.barre-heros{--t:36px;gap:7px}.barre-heros .armee{gap:3px}}
+.attente{padding:12px 14px;text-align:center;max-width:max(var(--fl),150px)}
 /* ── Étroit : téléphone debout ── */
 @media (max-width:900px){
+  .page>header{gap:4px;padding-left:6px}.page>header .mot{display:none}.page>header h2{font-size:1.2em}
   .minicarte{display:none}
   .tete{left:0;right:0;transform:none;max-width:none;border-radius:0;top:0;padding:calc(6px + var(--ht)) 8px 6px;gap:4px;justify-content:space-between;border-width:0 0 1px}
   .tete .res{font-size:.86em;flex-direction:column;gap:0;line-height:1.15}.tete .res svg{width:1.5em;height:1.5em}.tete .res small{display:none}

@@ -25,7 +25,7 @@ import {
   type Resources,
 } from '../types.js';
 import { nextInt } from '../rng.js';
-import { addToArmy, applyBp, armyPower, clampInt, content } from '../core/index.js';
+import { addToArmy, armyPower, clampInt, content } from '../core/index.js';
 import {
   canPay,
   describeDelta,

@@ -26,8 +26,8 @@ const CLEFS: Clef[] = [
   { h: 0.18, hauteur: 34, azimut: -48, soleil: 0xffdcb0, force: 4.4, zenith: 0x4c83c8, horizon: 0xd6e2ec, sol: 0x5e5c3c, ambiante: 0.95, brume: 0xbfcfdc, expo: 1.42, nuit: 0 },
   { h: 0.45, hauteur: 54, azimut: -40, soleil: 0xfff0d8, force: 4.7, zenith: 0x3f7cc8, horizon: 0xcfe2f2, sol: 0x64623f, ambiante: 1, brume: 0xb9cfe2, expo: 1.36, nuit: 0 },
   { h: 0.72, hauteur: 30, azimut: 38, soleil: 0xffc98c, force: 4.4, zenith: 0x4a78b8, horizon: 0xf0d2a8, sol: 0x60543a, ambiante: 0.9, brume: 0xd8c4ac, expo: 1.42, nuit: 0.1 },
-  { h: 0.86, hauteur: 13, azimut: 58, soleil: 0xff8d4a, force: 3.3, zenith: 0x3d4f8a, horizon: 0xf09a68, sol: 0x4a3c36, ambiante: 0.75, brume: 0xc08a7a, expo: 1.51, nuit: 0.65 },
-  { h: 1, hauteur: 42, azimut: 62, soleil: 0x8fb0ea, force: 1.15, zenith: 0x0f1c3e, horizon: 0x2c4270, sol: 0x181c28, ambiante: 0.6, brume: 0x22335a, expo: 1.85, nuit: 1 },
+  { h: 0.86, hauteur: 13, azimut: 58, soleil: 0xffb078, force: 3.9, zenith: 0x6274b4, horizon: 0xf2b48c, sol: 0x5e5250, ambiante: 1.05, brume: 0xc79a90, expo: 1.6, nuit: 0.65 },
+  { h: 1, hauteur: 42, azimut: 62, soleil: 0xa9c4ff, force: 2.5, zenith: 0x2b4482, horizon: 0x5f80bd, sol: 0x343c55, ambiante: 1.1, brume: 0x43598c, expo: 1.95, nuit: 1 },
 ];
 
 const METEO: Record<WeatherKind, { soleil: number; gris: number; brume: number }> = {
@@ -106,9 +106,9 @@ export class Ambiance {
       const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
       return c.lerp(new THREE.Color(l * 0.82, l * 0.86, l * 0.92), w.gris);
     };
-    /* La nuit, le soleil devient la lune : on passe par une lumière nulle. */
-    const lune = h > 0.86 ? Math.abs(t - 0.5) * 2 : 1;
-    const H = (h > 0.86 && t < 0.5 ? a.hauteur : h > 0.86 ? b.hauteur : m(a.hauteur, b.hauteur)) * (Math.PI / 180);
+    /* La nuit, le soleil devient la lune : la lumière baisse un peu, sans jamais s'éteindre. */
+    const lune = h > 0.86 ? 0.62 + Math.abs(t - 0.5) * 0.76 : 1;
+    const H = m(a.hauteur, b.hauteur) * (Math.PI / 180);
     const A = m(a.azimut, b.azimut) * (Math.PI / 180);
     /* la lumière vient toujours du côté du spectateur, de biais : les façades restent lisibles */
     this.dir.set(Math.sin(A) * Math.cos(H), Math.sin(H), Math.cos(A) * Math.cos(H) * 0.62 + 0.12).normalize();

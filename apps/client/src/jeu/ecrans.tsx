@@ -2,7 +2,7 @@
 import { useEffect, type ReactElement } from 'react';
 import { HEROES } from '@auvergne/content';
 import { standings, weekOf } from '@auvergne/engine';
-import { nombre } from '../screens/format.js';
+import { nombre, pluriel } from '../screens/format.js';
 import { effacerLocal } from '../state/persistence.js';
 import { effacerNotice, quitterPartie, useApp } from '../state/store.js';
 import { navigate } from '../router.js';
@@ -136,7 +136,7 @@ export function FinDePartie(): ReactElement | null {
           <b className="nb">{nombre(x.total)}</b>
         </div>
       ))}
-      <p className="petit doux" style={{ marginTop: 8 }}>{weekOf(g.turn)} semaines de campagne.</p>
+      <p className="petit doux" style={{ marginTop: 8 }}>{pluriel(weekOf(g.turn), 'semaine')} de campagne.</p>
     </Fenetre>
   );
 }

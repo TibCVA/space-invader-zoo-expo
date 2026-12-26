@@ -42,7 +42,6 @@ import {
   combineEffectBp,
   hasVisited,
   heroName,
-  joinFr,
   notice,
   numberWord,
   objectName,
