@@ -1,8 +1,9 @@
 /**
- * Effets sonores.
+ * Effets sonores, tous sur le bus « effets ».
  *
- * Tous synthétisés, tous sur le bus « effets ». Chaque effet est construit à
- * partir de trois briques : un choc (bruit court filtré), un corps (oscillateur
+ * Les bruits du monde sont des enregistrements (`prises.ts`) ; l'interface, les
+ * signaux et le temps du chargement sont synthétisés ici. Chaque synthèse part
+ * de trois briques : un choc (bruit court filtré), un corps (oscillateur
  * enveloppé) et une résonance (bande étroite qui traîne). C'est la recette qui
  * distingue un vrai bruit d'objet d'un « bip ».
  *
@@ -18,49 +19,20 @@
 
 import { noiseBuffer, type AudioGraph } from './context.js';
 import { createRng, midiToFreq, type Rng } from './theory.js';
+import { PRISES, chargerPrises, fichiersDe, type ClePrise, type Prise, type Son } from './prises.js';
 import { playCloche, playPsalterion, voiceBus, type VoiceBus } from './instruments.js';
 
-/** Clefs imposées par `docs/02-API.md`. */
-export type SfxKey =
-  | 'clic'
-  | 'clic_lourd'
-  | 'page'
-  | 'piece'
-  | 'construction'
-  | 'recrutement'
-  | 'pas_terre'
-  | 'pas_pierre'
-  | 'epee'
-  | 'arc'
-  | 'impact'
-  | 'mort'
-  | 'sort'
-  | 'victoire'
-  | 'defaite'
-  | 'alerte'
-  | 'borne'
-  | 'niveau';
+/** Clefs imposées par `docs/02-API.md`, puis celles des bruits enregistrés. */
+export type SfxKey = 'clic' | 'clic_lourd' | 'page' | 'recrutement' | 'sort' | 'victoire' | 'defaite' | 'alerte' | 'borne' | 'niveau' | ClePrise;
 
-export const SFX_KEYS: readonly SfxKey[] = Object.freeze([
-  'clic',
-  'clic_lourd',
-  'page',
-  'piece',
-  'construction',
-  'recrutement',
-  'pas_terre',
-  'pas_pierre',
-  'epee',
-  'arc',
-  'impact',
-  'mort',
-  'sort',
-  'victoire',
-  'defaite',
-  'alerte',
-  'borne',
-  'niveau',
-]);
+export interface OptionsEffet {
+  /** Multiplie le niveau ; 1 par défaut. */
+  volume?: number;
+  /** Vitesse de lecture : 0,8 pour un géant, 1,2 pour un lutin. Sans effet sur la synthèse. */
+  hauteur?: number;
+  /** De -1, à gauche, à 1, à droite ; au hasard près du centre par défaut. */
+  pan?: number;
+}
 
 export const SFX_LABELS: Readonly<Record<SfxKey, string>> = Object.freeze({
   clic: 'clic',
@@ -81,15 +53,46 @@ export const SFX_LABELS: Readonly<Record<SfxKey, string>> = Object.freeze({
   alerte: 'alerte',
   borne: 'borne',
   niveau: 'niveau gagné',
+  corde: 'corde d’arc',
+  sifflement: 'flèches en vol',
+  fleche: 'flèche plantée',
+  lancer: 'catapulte',
+  fracas: 'pierre fracassée',
+  lame: 'coup d’épée',
+  griffe: 'coup de griffe',
+  masse: 'coup de masse',
+  flamme: 'boule de feu',
+  explosion: 'explosion',
+  tonnerre: 'tonnerre',
+  vague: 'paquet d’eau',
+  givre: 'givre',
+  ronces: 'ronces',
+  spectre: 'souffle de brume',
+  soin: 'soin',
+  faveur: 'faveur',
+  malefice: 'maléfice',
+  clameur: 'clameur',
+  pas: 'troupe en marche',
+  galop: 'galop',
+  ailes: 'battement d’ailes',
+  porte: 'porte de bois',
+  grille: 'herse',
+  coffre: 'coffre',
+  foyer: 'feu qui crépite',
 });
+
+export const SFX_KEYS: readonly SfxKey[] = Object.freeze(Object.keys(SFX_LABELS) as SfxKey[]);
 
 const MIN_GAIN = 0.0001;
 
 /** Douze voix simultanées, comme exigé par le cahier des charges. */
 const VOICE_BUDGET = 12;
 
-/** Durée pendant laquelle une voix est comptée comme active, par effet. */
-const VOICE_HOLD_MS: Readonly<Record<SfxKey, number>> = Object.freeze({
+/** Porte un enregistrement (-16 LUFS) à hauteur de la musique de combat. */
+const GAIN_PRISES = 5.5;
+
+/** Durée pendant laquelle une voix de synthèse est comptée comme active. */
+const VOICE_HOLD_MS: Readonly<Partial<Record<SfxKey, number>>> = Object.freeze({
   clic: 120,
   clic_lourd: 200,
   page: 320,
@@ -120,7 +123,7 @@ interface Ctxs {
   out: GainNode;
 }
 
-function makeOut(bus: VoiceBus, level: number, pan: number, wet: number): GainNode {
+function makeOut(bus: VoiceBus, level: number, pan: number, wet: number, vieMs = 4000): GainNode {
   const { ctx } = bus;
   const out = ctx.createGain();
   out.gain.value = level;
@@ -140,8 +143,17 @@ function makeOut(bus: VoiceBus, level: number, pan: number, wet: number): GainNo
     } catch {
       /* déjà libéré */
     }
-  }, 4000);
+  }, vieMs);
   return out;
+}
+
+/** Le même bus, décalé vers un côté : pour une synthèse qu'on place à l'écran. */
+function placer(bus: VoiceBus, pan: number): VoiceBus {
+  const dry = bus.ctx.createStereoPanner();
+  dry.pan.value = Math.max(-1, Math.min(1, pan));
+  dry.connect(bus.dry);
+  setTimeout(() => dry.disconnect(), 4000);
+  return { ctx: bus.ctx, dry, wet: bus.wet };
 }
 
 function bq(ctx: AudioContext, type: BiquadFilterType, freq: number, q: number, gainDb = 0): BiquadFilterNode {
@@ -264,6 +276,10 @@ export class SfxPlayer {
   private readonly rng: Rng;
   private active = 0;
   private readonly lastAt = new Map<SfxKey, number>();
+  private readonly parClef = new Map<SfxKey, number>();
+  private readonly sons = new Map<string, Son>();
+  private readonly derniere = new Map<SfxKey, string>();
+  private chargement: Promise<void> | null = null;
 
   constructor(graph: AudioGraph) {
     this.graph = graph;
@@ -276,9 +292,16 @@ export class SfxPlayer {
     return this.active;
   }
 
-  play(key: SfxKey): void {
+  /** Va chercher les enregistrements, une seule fois. Les effets n'attendent pas la fin. */
+  charger(): Promise<void> {
+    return (this.chargement ??= chargerPrises(this.graph.ctx, this.sons));
+  }
+
+  play(key: SfxKey, options: OptionsEffet = {}): void {
     if (!SFX_LABELS[key]) return;
-    if (this.active >= VOICE_BUDGET) return;
+    const prise: Prise | undefined = PRISES[key as ClePrise];
+    if (this.active >= VOICE_BUDGET && !prise?.gros) return;
+    if (prise && (this.parClef.get(key) ?? 0) >= prise.voix) return;
 
     const now = this.graph.now();
     // Anti-empilement : deux appels à moins de 18 ms sont fondus en un seul.
@@ -287,37 +310,67 @@ export class SfxPlayer {
     this.lastAt.set(key, now);
 
     // Plus il y a de voix, plus chacune s'efface : le mixage reste tenu.
-    const crowd = 1 - (this.active / VOICE_BUDGET) * 0.42;
+    const crowd = prise?.gros ? 1 : 1 - (this.active / VOICE_BUDGET) * 0.42;
+    const volume = crowd * (options.volume ?? 1);
+    if (prise?.gros) this.graph.abaisser(1 - 0.5 * Math.min(1, options.volume ?? 1), 0.4);
 
-    this.active += 1;
-    const hold = VOICE_HOLD_MS[key] ?? 400;
-    setTimeout(() => {
-      this.active = Math.max(0, this.active - 1);
-    }, hold);
-
+    let duree = VOICE_HOLD_MS[prise?.repli ?? key] ?? 400;
     try {
-      this.render(key, now + 0.002, crowd);
+      const son = prise && this.tirer(key as ClePrise);
+      if (son) duree = this.lire(son, prise, now + 0.002, volume, options);
+      else this.render(prise?.repli ?? key, now + 0.002, volume, options.pan);
     } catch {
       /* un effet raté ne doit jamais interrompre le jeu. */
     }
+
+    this.active += 1;
+    this.parClef.set(key, (this.parClef.get(key) ?? 0) + 1);
+    setTimeout(() => {
+      this.active -= 1;
+      this.parClef.set(key, (this.parClef.get(key) ?? 1) - 1);
+    }, Math.min(duree, 1000)); // passé une seconde, un bruit n'est plus qu'une queue : il laisse sa place
   }
 
-  private render(key: SfxKey, t: number, crowd: number): void {
+  /** Une variante au hasard, jamais deux fois la même de suite. */
+  private tirer(key: ClePrise): Son | undefined {
+    const la = fichiersDe(key).filter((nom) => this.sons.has(nom));
+    const autres = la.length > 1 ? la.filter((nom) => nom !== this.derniere.get(key)) : la;
+    if (autres.length === 0) return undefined;
+    const nom = this.rng.pick(autres);
+    this.derniere.set(key, nom);
+    return this.sons.get(nom);
+  }
+
+  /** Joue un enregistrement et rend sa durée, en millisecondes. */
+  private lire(son: Son, prise: Prise, t: number, volume: number, options: OptionsEffet): number {
+    const src = this.bus.ctx.createBufferSource();
+    src.buffer = son.tampon;
+    const vitesse = (options.hauteur ?? 1) * this.rng.range(0.95, 1.05);
+    src.playbackRate.value = vitesse;
+    const duree = ((son.tampon.duration - son.debut) / vitesse) * 1000;
+    const pan = options.pan ?? this.rng.range(-0.2, 0.2);
+    src.connect(makeOut(this.bus, GAIN_PRISES * prise.niveau * volume, pan, prise.gros ? 0.03 : 0.012, duree + 200));
+    src.start(t, son.debut);
+    return duree;
+  }
+
+  private render(key: SfxKey, t: number, crowd: number, place?: number): void {
     const rng = this.rng;
-    const { ctx } = this.bus;
+    const bus = place === undefined ? this.bus : placer(this.bus, place);
+    const { ctx } = bus;
 
     switch (key) {
       /* --- Interface ---------------------------------------------------- */
       case 'clic': {
         // Ongle sur bois ciré : un choc bref et une résonance de planche.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.5 * crowd, rng.range(-0.1, 0.1), 0.14) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.5 * crowd, rng.range(-0.1, 0.1), 0.14) };
         burst(c, t, { type: 'bandpass', freq: rng.range(2300, 3100), q: 2.2, peak: 0.5, decay: 0.018, offset: rng.range(0, 2.8) });
         tone(c, t, { type: 'triangle', from: rng.range(780, 900), to: rng.range(560, 660), peak: 0.16, decay: 0.05 });
         break;
       }
       case 'clic_lourd': {
         // Loquet de fer sur pierre.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.55 * crowd, rng.range(-0.08, 0.08), 0.22) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.55 * crowd, rng.range(-0.08, 0.08), 0.22) };
         burst(c, t, { type: 'bandpass', freq: rng.range(900, 1200), q: 1.6, peak: 0.42, decay: 0.05, offset: rng.range(0, 2.8) });
         tone(c, t, { type: 'sine', from: rng.range(190, 230), to: 120, peak: 0.36, decay: 0.11 });
         tone(c, t + 0.004, { type: 'triangle', from: rng.range(1650, 1850), peak: 0.09, decay: 0.09 });
@@ -325,7 +378,7 @@ export class SfxPlayer {
       }
       case 'page': {
         // Parchemin : deux froissements, l'un qui s'ouvre, l'autre qui retombe.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.44 * crowd, rng.range(-0.25, 0.25), 0.2) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.44 * crowd, rng.range(-0.25, 0.25), 0.2) };
         burst(c, t, { type: 'highpass', freq: 1400, q: 0.7, peak: 0.2, attack: 0.02, decay: 0.1, sweepTo: 4200, offset: rng.range(0, 2.8) });
         burst(c, t + rng.range(0.1, 0.15), { type: 'bandpass', freq: 3200, q: 1.1, peak: 0.16, attack: 0.012, decay: 0.09, sweepTo: 1500, offset: rng.range(0, 2.8) });
         break;
@@ -334,7 +387,7 @@ export class SfxPlayer {
       /* --- Ressources et cité ------------------------------------------- */
       case 'piece': {
         // Deniers d'argent : deux partiels inharmoniques et un tintement.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.34 * crowd, rng.range(-0.2, 0.2), 0.42) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.34 * crowd, rng.range(-0.2, 0.2), 0.42) };
         const base = rng.range(2350, 2750);
         tone(c, t, { type: 'sine', from: base, peak: 0.3, decay: 0.26 });
         tone(c, t, { type: 'sine', from: base * 1.61, peak: 0.16, decay: 0.19 });
@@ -344,7 +397,7 @@ export class SfxPlayer {
       }
       case 'construction': {
         // Bloc de granit posé : chute sourde, gravier, puis coup de ciseau.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.6 * crowd, rng.range(-0.12, 0.12), 0.34) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.6 * crowd, rng.range(-0.12, 0.12), 0.34) };
         tone(c, t, { type: 'sine', from: 118, to: 52, glide: 0.09, peak: 0.62, decay: 0.3 });
         burst(c, t, { type: 'bandpass', freq: 640, q: 0.8, peak: 0.34, decay: 0.13, offset: rng.range(0, 2.8) });
         burst(c, t + 0.02, { type: 'highpass', freq: 2600, q: 0.7, peak: 0.14, decay: 0.22, offset: rng.range(0, 2.8) });
@@ -353,7 +406,7 @@ export class SfxPlayer {
       }
       case 'recrutement': {
         // Appel de deux cors à la quinte : bref, la musique reprend derrière.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.3 * crowd, rng.range(-0.14, 0.14), 0.6) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.3 * crowd, rng.range(-0.14, 0.14), 0.6) };
         const root = midiToFreq(57 + rng.int(-1, 1));
         for (const [ratio, delay, level] of [
           [1, 0, 0.34],
@@ -382,7 +435,7 @@ export class SfxPlayer {
       /* --- Déplacement --------------------------------------------------- */
       case 'pas_terre': {
         // Terre battue et herbe : sourd, avec un froissement au relevé.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.4 * crowd, rng.range(-0.3, 0.3), 0.12) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.4 * crowd, rng.range(-0.3, 0.3), 0.12) };
         tone(c, t, { type: 'sine', from: rng.range(88, 108), to: 46, glide: 0.05, peak: 0.4, decay: 0.09 });
         burst(c, t, { type: 'lowpass', freq: rng.range(520, 700), q: 0.7, peak: 0.28, decay: 0.06, offset: rng.range(0, 2.8) });
         burst(c, t + 0.035, { type: 'bandpass', freq: rng.range(2600, 3600), q: 1.2, peak: 0.05, decay: 0.05, offset: rng.range(0, 2.8) });
@@ -390,7 +443,7 @@ export class SfxPlayer {
       }
       case 'pas_pierre': {
         // Semelle cloutée sur dalle : claquement net et petite résonance.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.4 * crowd, rng.range(-0.3, 0.3), 0.34) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.4 * crowd, rng.range(-0.3, 0.3), 0.34) };
         burst(c, t, { type: 'bandpass', freq: rng.range(1500, 2100), q: 1.5, peak: 0.34, decay: 0.035, offset: rng.range(0, 2.8) });
         tone(c, t, { type: 'sine', from: rng.range(150, 185), to: 96, glide: 0.04, peak: 0.26, decay: 0.08 });
         tone(c, t + 0.006, { type: 'triangle', from: rng.range(3100, 3900), peak: 0.06, decay: 0.11 });
@@ -400,7 +453,7 @@ export class SfxPlayer {
       /* --- Combat --------------------------------------------------------- */
       case 'epee': {
         // Lame tirée puis fendant l'air : bande étroite qui balaie vers l'aigu.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.46 * crowd, rng.range(-0.35, 0.35), 0.3) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.46 * crowd, rng.range(-0.35, 0.35), 0.3) };
         burst(c, t, { type: 'bandpass', freq: 900, q: 3.2, peak: 0.3, attack: 0.006, decay: 0.16, sweepTo: rng.range(4200, 5400), offset: rng.range(0, 2.8) });
         tone(c, t + 0.02, { type: 'triangle', from: rng.range(2400, 3000), peak: 0.1, decay: 0.2 });
         tone(c, t + 0.02, { type: 'sine', from: rng.range(4700, 5600), peak: 0.05, decay: 0.16 });
@@ -408,7 +461,7 @@ export class SfxPlayer {
       }
       case 'arc': {
         // Décoche : la corde claque, puis la flèche siffle en s'éloignant.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.44 * crowd, rng.range(-0.3, 0.3), 0.26) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.44 * crowd, rng.range(-0.3, 0.3), 0.26) };
         tone(c, t, { type: 'triangle', from: rng.range(230, 290), to: 140, glide: 0.05, peak: 0.34, decay: 0.09 });
         burst(c, t, { type: 'bandpass', freq: 1800, q: 2.4, peak: 0.22, decay: 0.05, offset: rng.range(0, 2.8) });
         burst(c, t + 0.03, { type: 'bandpass', freq: 3400, q: 4, peak: 0.11, attack: 0.02, decay: 0.24, sweepTo: 1500, offset: rng.range(0, 2.8) });
@@ -416,7 +469,7 @@ export class SfxPlayer {
       }
       case 'impact': {
         // Coup porté : cuir, os, métal — les trois ensemble.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.58 * crowd, rng.range(-0.22, 0.22), 0.28) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.58 * crowd, rng.range(-0.22, 0.22), 0.28) };
         tone(c, t, { type: 'sine', from: rng.range(140, 175), to: 58, glide: 0.06, peak: 0.6, decay: 0.16 });
         burst(c, t, { type: 'bandpass', freq: rng.range(700, 950), q: 0.9, peak: 0.44, decay: 0.075, offset: rng.range(0, 2.8) });
         burst(c, t + 0.008, { type: 'highpass', freq: 3600, q: 0.7, peak: 0.14, decay: 0.06, offset: rng.range(0, 2.8) });
@@ -425,7 +478,7 @@ export class SfxPlayer {
       }
       case 'mort': {
         // Cri qui descend puis s'étouffe, et la chute du corps sur le sol.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.42 * crowd, rng.range(-0.28, 0.28), 0.45) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.42 * crowd, rng.range(-0.28, 0.28), 0.45) };
         cry(c, t, {
           f0: rng.range(180, 260),
           f0End: rng.range(70, 105),
@@ -441,7 +494,7 @@ export class SfxPlayer {
       }
       case 'sort': {
         // Sortilège : un souffle qui monte, un accord inharmonique, du scintillement.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.34 * crowd, rng.range(-0.12, 0.12), 0.85) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.34 * crowd, rng.range(-0.12, 0.12), 0.85) };
         burst(c, t, { type: 'bandpass', freq: 400, q: 1.4, peak: 0.2, attack: 0.12, decay: 0.36, sweepTo: 5200, offset: rng.range(0, 2.8) });
         const base = midiToFreq(72 + rng.int(-2, 3));
         for (const [ratio, level, decay] of [
@@ -458,20 +511,20 @@ export class SfxPlayer {
       /* --- Signaux -------------------------------------------------------- */
       case 'victoire': {
         // Deux cloches à la quinte, brèves : le thème de victoire prend la suite.
-        playCloche(this.bus, { freq: midiToFreq(74), time: t, duration: 0.9, velocity: 0.5 * crowd, pan: -0.22, wet: 0.9, brightness: 0.62, seed: 0x7d1 });
-        playCloche(this.bus, { freq: midiToFreq(79), time: t + 0.16, duration: 1.1, velocity: 0.44 * crowd, pan: 0.24, wet: 0.9, brightness: 0.66, seed: 0x7d2 });
+        playCloche(bus, { freq: midiToFreq(74), time: t, duration: 0.9, velocity: 0.5 * crowd, pan: -0.22, wet: 0.9, brightness: 0.62, seed: 0x7d1 });
+        playCloche(bus, { freq: midiToFreq(79), time: t + 0.16, duration: 1.1, velocity: 0.44 * crowd, pan: 0.24, wet: 0.9, brightness: 0.66, seed: 0x7d2 });
         break;
       }
       case 'defaite': {
         // Une cloche grave, un souffle qui s'éteint.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.4 * crowd, 0, 0.8) };
-        playCloche(this.bus, { freq: midiToFreq(45), time: t, duration: 1.6, velocity: 0.46 * crowd, pan: -0.1, wet: 0.95, brightness: 0.24, seed: 0xdef });
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.4 * crowd, 0, 0.8) };
+        playCloche(bus, { freq: midiToFreq(45), time: t, duration: 1.6, velocity: 0.46 * crowd, pan: -0.1, wet: 0.95, brightness: 0.24, seed: 0xdef });
         tone(c, t + 0.05, { type: 'triangle', from: midiToFreq(45), to: midiToFreq(43), glide: 1.2, peak: 0.14, attack: 0.25, decay: 1.3 });
         break;
       }
       case 'alerte': {
         // Deux coups de corne à la tierce mineure : reconnaissable, jamais strident.
-        const c: Ctxs = { ctx, bus: this.bus, out: makeOut(this.bus, 0.32 * crowd, 0, 0.55) };
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.32 * crowd, 0, 0.55) };
         for (const [midi, delay] of [
           [69, 0],
           [72, 0.22],
@@ -489,14 +542,14 @@ export class SfxPlayer {
       }
       case 'borne': {
         // Petit carillon de borne milliaire : une seule cloche claire.
-        playCloche(this.bus, { freq: midiToFreq(84), time: t, duration: 0.5, velocity: 0.34 * crowd, pan: rng.range(-0.3, 0.3), wet: 0.9, brightness: 0.7, seed: 0xb04 });
+        playCloche(bus, { freq: midiToFreq(84), time: t, duration: 0.5, velocity: 0.34 * crowd, pan: rng.range(-0.3, 0.3), wet: 0.9, brightness: 0.7, seed: 0xb04 });
         break;
       }
       case 'niveau': {
         // Montée de quatre notes au psaltérion, couronnée d'une cloche.
         const degrees = [0, 4, 7, 12];
         for (let i = 0; i < degrees.length; i += 1) {
-          playPsalterion(this.bus, {
+          playPsalterion(bus, {
             freq: midiToFreq(69 + (degrees[i] as number)),
             time: t + i * 0.085,
             duration: 0.6,
@@ -507,7 +560,7 @@ export class SfxPlayer {
             seed: 0x1e0 + i,
           });
         }
-        playCloche(this.bus, { freq: midiToFreq(88), time: t + 0.34, duration: 0.7, velocity: 0.28 * crowd, pan: 0.2, wet: 0.92, brightness: 0.72, seed: 0x1ef });
+        playCloche(bus, { freq: midiToFreq(88), time: t + 0.34, duration: 0.7, velocity: 0.28 * crowd, pan: 0.2, wet: 0.92, brightness: 0.72, seed: 0x1ef });
         break;
       }
       default:

@@ -257,15 +257,22 @@ export function LandingPage(props: {
 ```ts
 export class AudioEngine {
   static get(): AudioEngine;
-  init(): Promise<void>;               // doit être appelé sur un geste utilisateur
+  init(): Promise<void>;               // à rappeler à chaque geste : c'est lui qui ouvre le son
   setBus(bus: 'musique'|'effets'|'ambiance', volume0to100: number): void;
   playTheme(theme: 'accueil'|'aventure'|'cite_granit'|'cite_ermitage'|'combat'|'victoire'|'defaite', region?: RegionId): void;
   stopTheme(fadeMs?: number): void;
-  sfx(key: SfxKey): void;
+  sfx(key: SfxKey, options?: { volume?: number; hauteur?: number; pan?: number }): void;
   ambience(key: 'foret'|'riviere'|'vent'|'foire'|'cloches'|'aucune'): void;
   get ready(): boolean;
 }
-export type SfxKey = 'clic'|'clic_lourd'|'page'|'piece'|'construction'|'recrutement'|'pas_terre'|'pas_pierre'|'epee'|'arc'|'impact'|'mort'|'sort'|'victoire'|'defaite'|'alerte'|'borne'|'niveau';
+export type SfxKey =
+  // interface et signaux, synthétisés
+  | 'clic'|'clic_lourd'|'page'|'recrutement'|'sort'|'victoire'|'defaite'|'alerte'|'borne'|'niveau'
+  // enregistrements de public/son/ (docs/SONS.md) ; synthèse tant qu'ils ne sont pas là
+  | 'pas_terre'|'pas_pierre'|'piece'|'construction'|'epee'|'arc'|'impact'|'mort'
+  | 'corde'|'sifflement'|'fleche'|'lancer'|'fracas'|'lame'|'griffe'|'masse'
+  | 'flamme'|'explosion'|'tonnerre'|'vague'|'givre'|'ronces'|'spectre'|'soin'|'faveur'|'malefice'
+  | 'clameur'|'pas'|'galop'|'ailes'|'porte'|'grille'|'coffre'|'foyer';
 ```
 
 ---

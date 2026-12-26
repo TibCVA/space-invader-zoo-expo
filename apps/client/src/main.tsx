@@ -20,10 +20,9 @@ import { brancherAudio } from './son.js';
 bootstrapEngine();
 brancherAudio();
 applySettings(loadSettings());
-/* le son attend le premier geste : les navigateurs l'exigent, et c'est poli */
-const reveil = (): void => eveillerAudio();
-addEventListener('pointerdown', reveil, { once: true });
-addEventListener('keydown', reveil, { once: true });
+/* le son attend un geste : les navigateurs l'exigent, et c'est poli. Au doigt, seul le lever compte ;
+   on réessaie à chaque fois, car un appel téléphonique peut couper le son en route */
+for (const geste of ['pointerdown', 'pointerup', 'keydown']) addEventListener(geste, eveillerAudio);
 /* un morceau du jeu a disparu du serveur : une nouvelle version est en ligne */
 addEventListener('vite:preloadError', () => void rechargerUneFois());
 

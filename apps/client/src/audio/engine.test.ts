@@ -16,6 +16,8 @@
  * de ces fautes n'est commise.
  */
 
+// @ts-expect-error `node:fs` n'est pas dans les types du client : ce test tourne sous Node.
+import { readdirSync, statSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* ------------------------------------------------------------------ */
@@ -133,6 +135,9 @@ class FakeBuffer {
   constructor(readonly numberOfChannels: number, readonly length: number, readonly sampleRate: number) {
     this.data = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
   }
+  get duration(): number {
+    return this.length / this.sampleRate;
+  }
   getChannelData(i: number): Float32Array {
     const channel = this.data[i];
     if (!channel) throw new Error(`canal ${i} inexistant`);
@@ -154,6 +159,8 @@ class FakeContext {
   state: AudioContextState = 'suspended';
   readonly destination = new FakeNode('destination');
   createdNodes = 0;
+  /** Sources de tampon créées, dans l'ordre. */
+  readonly sources: FakeBufferSource[] = [];
 
   private track<T extends FakeNode>(node: T): T {
     this.createdNodes += 1;
@@ -168,7 +175,9 @@ class FakeContext {
     return this.track(new FakeOscillator('oscillator', () => this.currentTime));
   }
   createBufferSource(): FakeBufferSource {
-    return this.track(new FakeBufferSource('bufferSource', () => this.currentTime));
+    const source = this.track(new FakeBufferSource('bufferSource', () => this.currentTime));
+    this.sources.push(source);
+    return source;
   }
   createBiquadFilter(): FakeBiquad {
     return this.track(new FakeBiquad('biquad'));
@@ -204,6 +213,12 @@ class FakeContext {
   createBuffer(channels: number, length: number, rate: number): FakeBuffer {
     if (length <= 0) fail('tampon vide', `${length}`);
     return new FakeBuffer(channels, length, rate);
+  }
+  /** Une demi-seconde de son, après 25 ms du silence que l'encodage ajoute. */
+  async decodeAudioData(): Promise<FakeBuffer> {
+    const tampon = new FakeBuffer(1, this.sampleRate / 2, this.sampleRate);
+    tampon.getChannelData(0).fill(0.5, 1200);
+    return tampon;
   }
   createPeriodicWave(real: Float32Array, imag: Float32Array): object {
     if (real.length !== imag.length) fail('onde périodique déséquilibrée', `${real.length}`);
@@ -373,7 +388,7 @@ describe('lutherie', () => {
 });
 
 describe('effets', () => {
-  it('rend les dix-huit effets sans faute', async () => {
+  it('rend tous les effets sans faute', async () => {
     const { createAudioGraph, DEFAULT_VOLUMES } = await import('./context.js');
     const { SfxPlayer, SFX_KEYS } = await import('./sfx.js');
     const graph = await createAudioGraph({ ...DEFAULT_VOLUMES });
@@ -423,6 +438,78 @@ describe('effets', () => {
     }
     const perCall = (performance.now() - started) / rounds;
     expect(perCall).toBeLessThan(1);
+    expectClean();
+  });
+});
+
+describe('enregistrements', () => {
+  /** Un lecteur dont les fichiers répondent, sauf ceux que `perdu` désigne. */
+  async function lecteur(perdu = /^$/) {
+    vi.stubGlobal('fetch', async (url: string) => ({ ok: !perdu.test(url), arrayBuffer: async () => new ArrayBuffer(8) }));
+    const { createAudioGraph, DEFAULT_VOLUMES } = await import('./context.js');
+    const { SfxPlayer } = await import('./sfx.js');
+    const graph = (await createAudioGraph({ ...DEFAULT_VOLUMES }))!;
+    const player = new SfxPlayer(graph);
+    await player.charger();
+    return { graph, player };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a tous ses fichiers, sans orphelin, sous 1,6 Mo', async () => {
+    const { PRISES, fichiersDe } = await import('./prises.js');
+    const dossier = new URL('../../public/son/', import.meta.url);
+    const presents = (readdirSync(dossier) as string[]).sort();
+    const attendus = new Set((Object.keys(PRISES) as (keyof typeof PRISES)[]).flatMap(fichiersDe).map((n) => `${n}.mp3`));
+    expect(presents).toEqual([...attendus].sort());
+    expect(presents.reduce((s, f) => s + (statSync(new URL(f, dossier)).size as number), 0)).toBeLessThan(1_600_000);
+  });
+
+  it('part à l’attaque, change de variante à chaque coup et suit la hauteur demandée', async () => {
+    const { player } = await lecteur();
+    let avant: FakeBuffer | null = null;
+    for (let i = 0; i < 30; i += 1) {
+      const debut = vi.spyOn(FakeBufferSource.prototype, 'start');
+      player.play('lame', { hauteur: 0.5 });
+      run(1.5);
+      const source = ctx.sources.at(-1)!;
+      expect(source.buffer).not.toBe(avant);
+      expect(debut.mock.lastCall?.[1]).toBeCloseTo(0.025, 3);
+      expect(source.playbackRate.value).toBeCloseTo(0.5, 1);
+      avant = source.buffer;
+      debut.mockRestore();
+    }
+    expect(ctx.sources).toHaveLength(30);
+    expectClean();
+  });
+
+  it('borne une volée, mais laisse toujours passer un gros coup, qui couvre la musique', async () => {
+    const { graph, player } = await lecteur();
+    const abaisser = vi.spyOn(graph, 'abaisser');
+    for (let i = 0; i < 20; i += 1) {
+      player.play('fleche');
+      run(0.02, 0.02);
+    }
+    expect(player.voices).toBe(4);
+    for (const cle of ['corde', 'impact', 'lame', 'griffe'] as const) for (let i = 0; i < 4; i += 1) {
+      player.play(cle);
+      run(0.02, 0.02);
+    }
+    expect(player.voices).toBe(12);
+    expect(abaisser).not.toHaveBeenCalled();
+    player.play('explosion');
+    expect(player.voices).toBe(13);
+    expect(abaisser).toHaveBeenCalledOnce();
+    run(2);
+    expect(player.voices).toBe(0);
+    expectClean();
+  });
+
+  it('garde la synthèse pour un fichier perdu', async () => {
+    const { player } = await lecteur(/tonnerre/);
+    const avant = ctx.createdNodes;
+    player.play('tonnerre');
+    // Le rendu synthétique empile plusieurs briques ; une prise ne prend que quatre nœuds.
+    expect(ctx.createdNodes - avant).toBeGreaterThan(4);
     expectClean();
   });
 });
@@ -583,6 +670,29 @@ describe('façade AudioEngine', () => {
     expect(engine.ambienceKey).toBe('vent');
     run(6);
     expectClean();
+    await engine.dispose();
+  });
+
+  it('démarre au premier geste même si l’accueil a déjà demandé sa musique', async () => {
+    // Comme Chrome : hors d'un geste, `resume()` reste en suspens jusqu'au prochain appel permis.
+    let geste = false;
+    const attente: (() => void)[] = [];
+    ctx.resume = (): Promise<void> =>
+      new Promise((resoudre) => {
+        attente.push(resoudre);
+        if (!geste) return;
+        ctx.state = 'running';
+        for (const f of attente.splice(0)) f();
+      });
+    vi.resetModules();
+    const { AudioEngine } = await import('./index.js');
+    const engine = AudioEngine.get();
+    await engine.init();
+    engine.playTheme('accueil');
+    expect(engine.theme).toBeNull();
+    geste = true;
+    await engine.init();
+    expect(engine.theme).toBe('accueil');
     await engine.dispose();
   });
 
