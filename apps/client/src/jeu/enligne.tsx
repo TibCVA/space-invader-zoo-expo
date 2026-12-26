@@ -1,7 +1,7 @@
 /** Jouer avec les cousins : ouvrir une partie, partager le lien, choisir sa bannière, attendre son tour. */
 import { useEffect, useState, type ReactElement } from 'react';
 import { HEROES } from '@auvergne/content';
-import type { FactionId } from '@auvergne/engine';
+import type { FactionId, HeroId } from '@auvergne/engine';
 import type { StartKey } from '@auvergne/map';
 import { libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
 import { abandonner, codeValide, copierDansPressePapier, creerPartie, ErreurPartie, jetonDe, lancer, lienDePartage, mesPartiesSilencieuses, modifier, normaliserCode, reglerIa, rejoindre } from '../online/api.js';
@@ -9,9 +9,9 @@ import { ErreurEntree, installerPartieEnLigne } from '../online/partie.js';
 import { autorisationNotifications, demanderNotifications } from '../online/rappels.js';
 import { useSession, useSessionDe } from '../online/session.js';
 import { navigate } from '../router.js';
-import { Bouton, couleurDe, Icon, imgHeros, sonner } from '../ui/bases.js';
-import { ChoixMaison, departLibre, herosLibre, nomDepart, type Maison } from './maison.js';
-import { graine, Page } from './menus.js';
+import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
+import { ChoixCousin, ChoixDepart, departLibre, herosLibre, nomDepart } from './maison.js';
+import { DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
 
 const PANNE = 'Le serveur des parties est injoignable. Réessayez dans un instant : rien n’est perdu.';
@@ -56,51 +56,65 @@ export function EnLigne(): ReactElement {
   return (
     <Page titre="Avec les cousins" retour={() => navigate({ name: 'accueil' })}>
       {erreur ? <p className="tuile ton-rouge" role="alert" style={{ padding: 12, marginBottom: 14 }}>{erreur}</p> : null}
-      <div className="duo">
-        <div>
-          <div className="section">
-            <h3>Mes parties</h3>
-            {mes === undefined ? <p className="doux">On demande au serveur…</p> : mes === null ? <p className="doux">{PANNE}</p> : l.length === 0 ? <p className="conte">Aucune partie. Il suffit d’un cousin et d’un peu de mauvaise foi.</p> : (
-              l.map((p) => (
-                <button key={p.code} type="button" className="tuile carton" style={{ marginBottom: 8, display: 'flex', gap: 14, alignItems: 'center' }} onClick={() => navigate({ name: 'en-ligne-partie', code: p.code })}>
-                  {p.avatar ? <img src={imgHeros(p.avatar)} alt="" style={{ width: 52, height: 62, objectFit: 'cover', objectPosition: '50% 10%', borderRadius: 6, border: `2px solid ${couleurDe(p.monSlot)}` }} /> : <Icon name="banniere" size={40} />}
-                  <div style={{ flex: 1 }}>
-                    <h3>{p.code}</h3>
-                    <div className="petit doux">{p.monNom || 'Bannière à choisir'} · {p.joueurs} maisons</div>
-                  </div>
-                  <span className={`puce ${p.monTour ? 'bon' : ''}`}>{p.statut === 'salon' ? 'au salon' : p.statut === 'terminee' ? 'terminée' : p.monTour ? 'à vous de jouer' : libelleAttente(p.attendu)}</span>
-                </button>
-              ))
-            )}
-            <Prevenir />
+      {mes === null ? <p className="tuile ton-rouge" role="status" style={{ padding: 12, marginBottom: 14 }}>{PANNE}</p> : null}
+      {l.length ? (
+        <div className="section">
+          <h3>Vos parties en cours</h3>
+          <div className="choix" style={{ '--m': '330px' } as never}>
+            {l.map((p) => (
+              <button key={p.code} type="button" className={`tuile carton partie${p.monTour ? ' a-moi' : ''}`} onClick={() => navigate({ name: 'en-ligne-partie', code: p.code })}>
+                {p.avatar ? <img src={imgHeros(p.avatar)} alt="" style={{ borderColor: couleurDe(p.monSlot) }} /> : <Icon name="banniere" size={44} />}
+                <span>
+                  <h3>{p.monNom || 'Place à prendre'}</h3>
+                  <span className="petit doux">{p.code} · {p.joueurs} maisons</span>
+                </span>
+                <span className={`puce ${p.monTour ? 'bon' : ''}`}>{p.statut === 'salon' ? 'au salon' : p.statut === 'terminee' ? 'terminée' : p.monTour ? 'à vous !' : libelleAttente(p.attendu)}</span>
+              </button>
+            ))}
           </div>
+          <Prevenir />
         </div>
-        <div>
-          <div className="section">
-            <h3>Ouvrir une partie</h3>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-              {[2, 3, 4, 5].map((k) => <Bouton key={k} taille="mini" genre={n === k ? 'or' : ''} onClick={() => setN(k)}>{k} maisons</Bouton>)}
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-              {([['eclair', 'Éclair'], ['standard', 'Standard'], ['saga', 'Saga']] as const).map(([k, t]) => <Bouton key={k} taille="mini" genre={duree === k ? 'or' : ''} onClick={() => setDuree(k)}>{t}</Bouton>)}
-            </div>
-            <Bouton id="ouvrir-salon" genre="or" classe="large" icone="banniere" inactif={travail} onClick={creer}>{travail ? 'On ouvre le salon…' : 'Créer et obtenir le lien'}</Bouton>
+      ) : null}
+      <div className="voies">
+        <section className="tuile voie">
+          <Icon name="cloche" size={58} />
+          <h3>Chacun chez soi</h3>
+          <p className="conte">Chacun joue quand il peut, sur son téléphone ou son ordinateur. Trois jours de réflexion, c’est permis. Ricaner aussi.</p>
+          <div className="rang-boutons" role="radiogroup" aria-label="Nombre de maisons">
+            {[2, 3, 4, 5].map((k) => <Bouton key={k} taille="mini" genre={n === k ? 'or' : ''} onClick={() => setN(k)}>{k} maisons</Bouton>)}
           </div>
-          <div className="section">
-            <h3>Rejoindre avec un code</h3>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input className="champ" aria-label="Code de la partie" placeholder="FOREZ-7K2P" maxLength={16} value={code} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && ouvrir()} />
-              <Bouton inactif={!code.trim()} onClick={ouvrir}>Entrer</Bouton>
-            </div>
+          <select className="champ" aria-label="Durée de la partie" value={duree} onChange={(e) => setDuree(e.target.value as 'standard')}>
+            {DUREES.map((d) => <option key={d.id} value={d.id}>{d.nom} : {d.texte}</option>)}
+          </select>
+          <Bouton id="ouvrir-salon" genre="or" taille="grand" classe="large" icone="banniere" inactif={travail} onClick={creer}>{travail ? 'On ouvre le salon…' : 'Créer la partie'}</Bouton>
+          <p className="petit doux">Vous aurez un lien à envoyer aux cousins. Les places vides peuvent être jouées par l’ordinateur.</p>
+        </section>
+        <section className="tuile voie">
+          <Icon name="parchemin" size={58} />
+          <h3>On m’a invité</h3>
+          <p className="conte">Le plus simple : touchez le lien reçu. Sinon, recopiez le code.</p>
+          <input className="champ code" aria-label="Code de la partie" placeholder="FOREZ-7K2P" maxLength={16} value={code} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && ouvrir()} />
+          <Bouton taille="grand" classe="large" genre={code.trim() ? 'or' : ''} inactif={!code.trim()} onClick={ouvrir}>Entrer</Bouton>
+        </section>
+        <section className="tuile voie">
+          <Icon name="coeur" size={58} />
+          <h3>Autour du même écran</h3>
+          <p className="conte">On se passe l’appareil à chaque tour. Celui qui regarde par-dessus l’épaule paie l’apéritif.</p>
+          <div className="rang-boutons">
+            {[2, 3, 4, 5].map((k) => <Bouton key={k} id={`autour-${k}`} genre={k === 2 ? 'or' : ''} onClick={() => jouer(k)}>{k} joueurs</Bouton>)}
           </div>
-          <p className="conte petit">Chacun chez soi, chacun à son rythme. La partie dort sur le serveur entre deux tours. Trois jours de réflexion, c’est permis. Ricaner aussi.</p>
-        </div>
+        </section>
       </div>
     </Page>
   );
 }
 
-const rang = (slot: string): number => Number(slot.slice(1));
+/** Le premier cousin libre du clan le moins fourni. */
+function parDefaut(salon: PartySalonPayload | null, pris: readonly string[]): { hero: HeroId; faction: FactionId } {
+  const n = (f: FactionId): number => salon?.joueurs.filter((j) => j.faction === f && j.kind !== 'libre').length ?? 0;
+  const faction: FactionId = n('granit') > n('ermitage') ? 'ermitage' : 'granit';
+  return { faction, hero: herosLibre(faction, pris) };
+}
 type Slot = 'P1' | 'P2' | 'P3' | 'P4' | 'P5';
 
 export function Salon({ code }: { code: string }): ReactElement {
@@ -108,8 +122,8 @@ export function Salon({ code }: { code: string }): ReactElement {
   const e = useSession(session);
   const [travail, setTravail] = useState(false);
   const [avis, setAvis] = useState<string | null>(null);
-  const [brouillon, setBrouillon] = useState<{ slot: string; m: Maison } | null>(null);
-  const [nom, setNom] = useState<string | null>(null);
+  const [elu, setElu] = useState<{ hero: HeroId; faction: FactionId; start: StartKey | null } | null>(null);
+  const [regle, setRegle] = useState(false);
   const salon = e.salon;
   const moi = salon?.joueurs.find((j) => j.moi) ?? null;
   const pris = (l: PartySalonPayload, sauf: string, k: 'heros' | 'depart'): string[] => l.joueurs.filter((j) => j.slot !== sauf).map((j) => j[k]).filter((x): x is string => x !== null);
@@ -143,8 +157,25 @@ export function Salon({ code }: { code: string }): ReactElement {
   const retour = (): void => navigate({ name: 'en-ligne' });
   if (!codeValide(code)) return <Page titre="Code inconnu" retour={retour}><p>« {code} » n’a pas la forme d’un code de partie. Un code ressemble à « FOREZ-7K2P ».</p></Page>;
   const enSalon = e.statut === 'salon' || e.statut === 'inconnu';
+  const libres = salon?.joueurs.filter((j) => j.kind === 'libre') ?? [];
+  const place = libres[0] ?? null;
+  const herosPris = salon ? pris(salon, '', 'heros') : [];
+  /* le clan le moins fourni d'abord : la guerre des cousins se joue à deux clans */
+  const mien = elu && !herosPris.includes(elu.hero) ? elu : { ...parDefaut(salon, herosPris), start: elu?.start ?? null };
+  const prendre = (): void => {
+    if (!salon || !place || travail) return;
+    void faire(async () => {
+      const r = await rejoindre(code, { slot: place.slot as Slot, nom: HEROES[mien.hero]?.name ?? 'Sans nom', faction: mien.faction, heros: mien.hero, depart: mien.start ?? departLibre(pris(salon, place.slot, 'depart')) });
+      session.adopterSalon(r.salon);
+      /* prendre une place, c'est être prêt : un clic de moins, et rien à oublier */
+      const pret = await modifier(code, { pret: true }).catch(() => r.salon);
+      document.querySelector('.page>.corps')?.scrollTo({ top: 0 });
+      return pret;
+    });
+  };
+  const aChoisir = Boolean(salon && enSalon && !moi && place);
   return (
-    <Page titre={e.statut === 'terminee' ? 'Partie terminée' : enSalon ? `Salon ${code}` : `Partie ${code}`} retour={retour}>
+    <Page pied={aChoisir ? <Bouton id="prendre-banniere" genre="or" taille="grand" icone="banniere" inactif={travail} son="clic_lourd" onClick={prendre}>{travail ? 'On vous installe…' : `Je suis ${HEROES[mien.hero]?.name}`}</Bouton> : undefined} titre={aChoisir ? 'Qui êtes-vous ?' : e.statut === 'terminee' ? 'Partie terminée' : enSalon ? `Salon ${code}` : `Partie ${code}`} retour={retour}>
       {e.horsLigne ? <p className="tuile ton-rouge" role="status" style={{ padding: 12, marginBottom: 12 }}>Le serveur ne répond plus. On réessaie tout seul.</p> : null}
       {e.erreur ?? avis ? <p className="tuile ton-rouge" role="alert" style={{ padding: 12, marginBottom: 12 }}>{avis ?? e.erreur}</p> : null}
       {e.chargement && !salon ? <p className="doux">On ouvre la porte…</p> : null}
@@ -160,75 +191,49 @@ export function Salon({ code }: { code: string }): ReactElement {
       ) : null}
       {e.statut === 'terminee' ? <p className="tuile" style={{ padding: 20 }}>{salon?.gagnant ? `La maison ${salon.joueurs.find((j) => j.slot === salon.gagnant)?.nom ?? salon.gagnant} l’emporte.` : 'La partie est terminée.'}</p> : null}
 
-      {salon && enSalon ? (
+      {salon && enSalon && !moi && place ? (
+        <>
+          <p className="conte" style={{ marginBottom: 12 }}>{salon.hote ? 'Choisissez votre cousin. Juste après, vous aurez le lien à envoyer.' : 'On vous attend ! Choisissez votre cousin, et vous êtes de la partie.'}</p>
+          <ChoixCousin hero={mien.hero} faction={mien.faction} pris={herosPris} choisir={(hero, faction) => setElu({ ...mien, hero, faction })} valider={prendre} verrou={travail} />
+        </>
+      ) : null}
+      {salon && enSalon && !moi && !place ? <p className="tuile" style={{ padding: 18 }}>Toutes les places sont prises. Il fallait courir plus vite, comme Agathe.</p> : null}
+      {salon && enSalon && moi ? (
         <div className="duo">
           <div>
-            {brouillon ? (
-              <>
-                <ChoixMaison m={brouillon.m} rang={rang(brouillon.slot)} herosPris={pris(salon, brouillon.slot, 'heros')} departsPris={pris(salon, brouillon.slot, 'depart')} changer={(p) => setBrouillon({ ...brouillon, m: { ...brouillon.m, ...p, ...(p.hero && brouillon.m.nom === HEROES[brouillon.m.hero]?.name ? { nom: HEROES[p.hero]?.name ?? '' } : {}) } })} />
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <Bouton id="prendre-banniere" genre="or" inactif={travail ? true : brouillon.m.nom.trim() ? false : 'Donnez un nom à votre bannière.'} onClick={() => void faire(async () => {
-                    const r = await rejoindre(code, { slot: brouillon.slot as Slot, nom: brouillon.m.nom.trim(), faction: brouillon.m.faction, heros: brouillon.m.hero, depart: brouillon.m.start });
-                    setBrouillon(null);
-                    session.adopterSalon(r.salon);
-                    /* prendre une bannière, c'est être prêt : un clic de moins, et rien à oublier */
-                    const pret = await modifier(code, { pret: true }).catch(() => r.salon);
-                    document.querySelector('.page>.corps')?.scrollTo({ top: 0 });
-                    return pret;
-                  })}>Prendre cette bannière</Bouton>
-                  <Bouton onClick={() => setBrouillon(null)}>Annuler</Bouton>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="section">
-                  <h3>Les bannières</h3>
-                  {salon.joueurs.map((j) => <Banniere key={j.slot} j={j} salon={salon} libre={!moi} travail={travail} prendre={() => {
-                    const f: FactionId = rang(j.slot) % 2 ? 'granit' : 'ermitage';
-                    sonner('clic');
-                    const h = herosLibre(f, pris(salon, j.slot, 'heros'));
-                    setBrouillon({ slot: j.slot, m: { nom: HEROES[h]?.name ?? '', faction: f, hero: h, start: departLibre(pris(salon, j.slot, 'depart')) } });
-                  }} confier={(p) => void faire(() => (p ? reglerIa(code, { slot: j.slot, action: 'confier', profil: p }) : reglerIa(code, { slot: j.slot, action: 'retirer' })))} />)}
-                </div>
-                {moi ? (
-                  <>
-                    {moi.pret ? null : <ChoixMaison
-                      verrou={travail}
-                      rang={rang(moi.slot)}
-                      m={{ nom: nom ?? moi.nom ?? '', faction: moi.faction ?? 'granit', hero: moi.heros ?? '', start: (moi.depart ?? '') as StartKey }}
-                      herosPris={pris(salon, moi.slot, 'heros')}
-                      departsPris={pris(salon, moi.slot, 'depart')}
-                      changer={(p) => {
-                        if (p.nom !== undefined) return setNom(p.nom);
-                        void faire(() => modifier(code, { ...(p.faction ? { faction: p.faction } : {}), ...(p.hero ? { heros: p.hero } : {}), ...(p.start ? { depart: p.start } : {}) }));
-                      }}
-                    />}
-                    {nom !== null && nom !== moi.nom ? <Bouton taille="mini" onClick={() => void faire(async () => { const r = await modifier(code, { nom: nom.trim() || 'Sans nom' }); setNom(null); return r; })}>Garder ce nom</Bouton> : null}
-                    <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-                      <Bouton id="pret" genre={moi.pret ? '' : 'or'} inactif={travail} onClick={() => void faire(() => modifier(code, { pret: !moi.pret }))}>{moi.pret ? 'Changer de héros' : 'Je suis prêt'}</Bouton>
-                      <Bouton genre="nu" inactif={travail} onClick={() => void faire(() => abandonner(code))}>Quitter la partie</Bouton>
-                    </div>
-                  </>
-                ) : null}
-              </>
-            )}
+            <div className="section">
+              <h3>Autour de la table</h3>
+              {salon.joueurs.map((j) => <Banniere key={j.slot} j={j} salon={salon} travail={travail} confier={(p) => void faire(() => (p ? reglerIa(code, { slot: j.slot, action: 'confier', profil: p }) : reglerIa(code, { slot: j.slot, action: 'retirer' })))} />)}
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Bouton id="pret" taille="mini" inactif={travail} onClick={() => setRegle(true)}>Changer de cousin ou de départ</Bouton>
+              <Bouton genre="nu" taille="mini" inactif={travail} onClick={() => void faire(() => abandonner(code))}>Quitter la partie</Bouton>
+            </div>
           </div>
           <div>
             <Lien code={salon.code} lien={salon.lien || lienDePartage(code)} />
-            {salon.obstacles.length ? (
-              <div className="section">
-                <h3>Avant de partir</h3>
-                {salon.obstacles.map((o) => <p key={o} className="petit doux">• {o}</p>)}
-              </div>
-            ) : null}
             {salon.hote ? (
-              <Bouton id="lever-bannieres" genre="or" classe="large" taille="grand" icone="banniere" inactif={travail ? true : salon.obstacles[0] ?? false} son="clic_lourd" onClick={() => void faire(() => lancer(code))}>Lever les bannières</Bouton>
+              <>
+                <Bouton id="lever-bannieres" genre="or" classe="large" taille="grand" icone="banniere" inactif={travail ? true : libres.length ? false : (salon.obstacles[0] ?? false)} son="clic_lourd" onClick={() => void faire(async () => {
+                  /* les chaises vides reviennent à l'ordinateur : personne n'attend personne */
+                  for (const j of libres) session.adopterSalon(await reglerIa(code, { slot: j.slot, action: 'confier', profil: 'equilibre' }));
+                  return lancer(code);
+                })}>{libres.length ? 'Partir sans attendre' : 'Lever les bannières'}</Bouton>
+                <p className="petit doux" style={{ marginTop: 8 }}>{libres.length ? `${libres.length > 1 ? `Les ${libres.length} places libres seront jouées` : 'La place libre sera jouée'} par l’ordinateur. Ou attendez vos cousins : la table se remplit toute seule.` : (salon.obstacles[0] ?? 'Tout le monde est là. On y va ?')}</p>
+              </>
             ) : (
-              <p className="doux">{jetonDe(code) ? 'C’est l’hôte qui lève les bannières. Votre place est gardée, même page fermée.' : 'Prenez une bannière libre pour rejoindre la partie.'}</p>
+              <p className="doux">Votre place est gardée, même page fermée. C’est l’hôte qui donne le départ.</p>
             )}
             <div style={{ marginTop: 12 }}><Prevenir /></div>
           </div>
         </div>
+      ) : null}
+      {salon && moi && regle ? (
+        <Fenetre titre="Votre cousin, votre départ" large={1160} onFermer={() => setRegle(false)} pied={<Bouton genre="or" onClick={() => { setRegle(false); if (!moi.pret) void faire(() => modifier(code, { pret: true })); }}>C’est bon</Bouton>}>
+          <ChoixCousin hero={moi.heros ?? mien.hero} faction={moi.faction ?? 'granit'} pris={pris(salon, moi.slot, 'heros')} verrou={travail} choisir={(hero, faction) => void faire(async () => modifier(code, { ...(faction !== moi.faction ? { faction } : {}), heros: hero, nom: HEROES[hero]?.name ?? 'Sans nom' }))} />
+          <h3 style={{ color: '#f4d391', margin: '16px 0 8px' }}>Votre départ</h3>
+          <ChoixDepart start={(moi.depart as StartKey | null) ?? null} pris={pris(salon, moi.slot, 'depart')} choisir={(k) => { if (k) void faire(() => modifier(code, { depart: k })); }} />
+        </Fenetre>
       ) : null}
     </Page>
   );
@@ -252,18 +257,17 @@ function Lien({ code, lien }: { code: string; lien: string }): ReactElement {
   );
 }
 
-function Banniere({ j, salon, libre, travail, prendre, confier }: { j: PartySeatPublic; salon: PartySalonPayload; libre: boolean; travail: boolean; prendre: () => void; confier: (p: 'prudent' | 'equilibre' | 'agressif' | 'expert' | null) => void }): ReactElement {
+function Banniere({ j, salon, travail, confier }: { j: PartySeatPublic; salon: PartySalonPayload; travail: boolean; confier: (p: 'prudent' | 'equilibre' | 'agressif' | 'expert' | null) => void }): ReactElement {
   return (
     <div className="tuile" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 9, marginBottom: 8, flexWrap: 'wrap', borderColor: j.moi ? '#ffe09a' : undefined }} data-slot={j.slot}>
       {j.heros ? <img src={imgHeros(j.heros)} alt="" style={{ width: 52, height: 62, objectFit: 'cover', objectPosition: '50% 10%', borderRadius: 6, border: `2px solid ${couleurDe(j.slot)}` }} /> : <span style={{ width: 52, height: 62, borderRadius: 6, border: `2px dashed ${couleurDe(j.slot)}`, display: 'grid', placeItems: 'center' }}><Icon name="banniere" size={26} /></span>}
       <div style={{ flex: 1, minWidth: 130 }}>
-        <div className="ton-or">{j.nom ?? (j.kind === 'ia' ? 'Ordinateur' : 'Bannière libre')}</div>
-        <div className="petit doux">{j.kind === 'libre' ? 'À prendre' : `${HEROES[j.heros ?? '']?.name ?? ''} · ${nomDepart(j.depart)}`}</div>
+        <div className="ton-or">{j.nom ?? (j.kind === 'ia' ? 'Ordinateur' : 'Place libre')}</div>
+        <div className="petit doux">{j.kind === 'libre' ? 'On attend un cousin…' : `${HEROES[j.heros ?? '']?.name ?? ''} · ${nomDepart(j.depart)}`}</div>
       </div>
       {j.kind === 'libre' ? (
         <>
-          {libre ? <Bouton taille="mini" genre="or" inactif={travail} onClick={prendre}>Choisir</Bouton> : null}
-          {salon.hote ? <Bouton taille="mini" inactif={travail} onClick={() => confier('equilibre')}>Ordinateur</Bouton> : null}
+          {salon.hote ? <Bouton taille="mini" inactif={travail} onClick={() => confier('equilibre')}>Donner à l’ordinateur</Bouton> : null}
         </>
       ) : j.kind === 'ia' ? (
         salon.hote ? (

@@ -1,52 +1,17 @@
-import type { SpellDef } from '@auvergne/engine';
 import { CREATURES } from '@auvergne/content';
+import { describeEffect, type SpellDef } from '@auvergne/engine';
+
+/** Ces effets appartiennent au héros : le moteur sait déjà les dire. */
+const DU_HEROS = new Set(['movement', 'movement_bp', 'vision', 'morale', 'fortune', 'mana_max_bp', 'mana_regen', 'spell_power_bp', 'trade_bp', 'income_bp', 'build_cost_bp', 'tactics_rows', 'first_strike_bp', 'defense_bp', 'siege_damage_bp', 'heal_bp', 'terrain_cost_bp', 'flank_bp', 'resist_bp', 'summon_bp', 'xp_bp']);
+const grand = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
 /** Un effet de compétence, de sort ou d'artefact, rendu en français lisible. */
 export function effetTexte(effect: { kind: string; [k: string]: unknown }): string {
   const bp = (v: unknown): string => `${(Number(v) / 100).toFixed(0)} %`;
   const n = (v: unknown): string => String(v);
+  if (effect.kind === 'vision' && effect.radius !== undefined) return `Révèle ${n(effect.radius)} cases à la ronde`;
+  if (DU_HEROS.has(effect.kind)) return grand(describeEffect(effect as never));
   switch (effect.kind) {
-    case 'movement':
-      return `Marche : +${n(effect.value)} points`;
-    case 'movement_bp':
-      return `Marche : ×${bp(effect.bp)}`;
-    case 'vision':
-      return `Vision : +${n(effect.value ?? effect.radius)} cases`;
-    case 'morale':
-      return `Moral : +${n(effect.value)}`;
-    case 'fortune':
-      return `Fortune : +${n(effect.value)}`;
-    case 'mana_max_bp':
-      return `Réserve de mana : ×${bp(effect.bp)}`;
-    case 'mana_regen':
-      return `Mana regagné : +${n(effect.value)} par jour`;
-    case 'spell_power_bp':
-      return `Puissance des sorts : ×${bp(effect.bp)}`;
-    case 'trade_bp':
-      return `Change au marché : ×${bp(effect.bp)}`;
-    case 'income_bp':
-      return `Revenus : ×${bp(effect.bp)}`;
-    case 'build_cost_bp':
-      return `Coût des constructions : ×${bp(effect.bp)}`;
-    case 'tactics_rows':
-      return `Déploiement : +${n(effect.value)} rangée`;
-    case 'first_strike_bp':
-      return `Premier assaut : ×${bp(effect.bp)}`;
-    case 'defense_bp':
-      return `Défense : ×${bp(effect.bp)}`;
-    case 'siege_damage_bp':
-      return `Dégâts de siège : ×${bp(effect.bp)}`;
-    case 'heal_bp':
-      return `Soins : ×${bp(effect.bp)}`;
-    case 'terrain_cost_bp':
-      return `Coût du terrain « ${n(effect.terrain)} » : ×${bp(effect.bp)}`;
-    case 'flank_bp':
-      return `Prise à revers : ×${bp(effect.bp)}`;
-    case 'resist_bp':
-      return `Résistance à la magie : ×${bp(effect.bp)}`;
-    case 'summon_bp':
-      return `Invocations : ×${bp(effect.bp)}`;
-    case 'xp_bp':
-      return `Expérience gagnée : ×${bp(effect.bp)}`;
     case 'damage':
       return `Dégâts : ${n(effect.base)} + ${n(effect.perMystique)} par point de Mystique`;
     case 'heal':
@@ -54,11 +19,11 @@ export function effetTexte(effect: { kind: string; [k: string]: unknown }): stri
         effect.resurrect === true ? ', ressuscite' : ''
       }`;
     case 'buff':
-      return `Bonus de ${n(effect.stat)} : +${n(effect.value)} pendant ${n(effect.turns)} tours`;
+      return `+${n(effect.value)} en ${CARACS[n(effect.stat)] ?? n(effect.stat)} pendant ${n(effect.turns)} rounds`;
     case 'debuff':
-      return `Malus de ${n(effect.stat)} : ${n(effect.value)} pendant ${n(effect.turns)} tours`;
+      return `−${n(effect.value).replace('-', '')} en ${CARACS[n(effect.stat)] ?? n(effect.stat)} pendant ${n(effect.turns)} rounds`;
     case 'shield':
-      return `Bouclier : ×${bp(effect.bp)} pendant ${n(effect.turns)} tours`;
+      return `Dégâts reçus : −${bp(Number(effect.bp) >= 10000 ? Number(effect.bp) - 10000 : Math.abs(Number(effect.bp)))} pendant ${n(effect.turns)} rounds`;
     case 'root':
       return `Entrave pendant ${n(effect.turns)} tours`;
     case 'blind':

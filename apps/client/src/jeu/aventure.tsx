@@ -188,6 +188,7 @@ function choisirHeros(u: HeroUid): void {
   sonner('clic');
   selectionner({ kind: 'heros', uid: u });
   regie().carte?.choisir(u, true);
+  regie().parler(u, 'salut');
 }
 
 function partir(): void {
@@ -212,6 +213,7 @@ interface Etat {
 
 function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) => void, volet: (v: Volet) => void, setCibler: (s: string | null) => void): void {
   const { g, moi, sel, chemin } = e;
+  if (e.occupe) regie().carte?.presserLePas();
   if (!g || !moi || e.occupe) return;
   const h = sel?.kind === 'heros' ? g.heroes[sel.uid] : null;
   const mien = h && h.owner === moi ? h : null;
@@ -382,13 +384,15 @@ function BarreHeros({ g, h, aMoi, chemin, ouvrir }: { g: GameState; h: HeroInsta
   const d = HEROES[h.def];
   const s = heroStats(g, h);
   const ici = Object.values(g.objects).find((o) => sameCoord(o.entrance, h.at) && revisiteDe(g, h, o).possible);
+  const parole = utiliser(regie().etat, (e) => e.parole);
   const jours = chemin ? (chemin.days.at(-1) ?? 0) + 1 : 0;
   return (
     <div className="tuile barre-heros" id="barre-heros">
+      {parole?.heros === h.uid ? <p key={parole.clef} className="parole" role="status">{parole.texte}</p> : null}
       <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} onClick={() => ouvrir('heros')} aide="Ouvrir la fiche du héros (I)" />
       <div className="qui">
         <h3>{d?.name}</h3>
-        <div className="petit doux">{d?.class}</div>
+        <div className="petit doux un-ligne">{d?.title}</div>
         <div style={{ display: 'grid', gap: 3, marginTop: 4 }}>
           <div {...bulle(<><strong>Marche</strong>{nombre(h.movement)} points sur {nombre(s.movementMax)}. La route coûte moins, la forêt davantage.</>)}>
             <Jauge valeur={h.movement} max={s.movementMax} couleur="#8fd45a" />

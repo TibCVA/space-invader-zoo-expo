@@ -93,6 +93,11 @@ export function spellPowerOf(hero: HeroInstance | null): number {
   return Math.max(0, base + Math.floor((base * b.spellPowerBp) / 10000));
 }
 
+/** Soins et invocations, selon l'art du héros. */
+function selonLArt(hero: HeroInstance | null, quoi: 'healBp' | 'summonBp', n: number): number {
+  return Math.floor((n * (10000 + heroCombatBonuses(hero)[quoi])) / 10000);
+}
+
 /** Résistance magique du camp visé, en BP. */
 function resistBpOf(state: GameState, combat: CombatState, side: 0 | 1): number {
   const hero = heroOfSide(state, combat, side);
@@ -225,7 +230,7 @@ export function castCombatSpell(
         break;
       }
       case 'heal': {
-        const amount = effect.base + effect.perMystique * power;
+        const amount = selonLArt(hero, 'healBp', effect.base + effect.perMystique * power);
         for (const u of units) {
           if (u.side !== side && spell.target !== 'battlefield') continue;
           const res = healStack(u, amount, effect.resurrect);
@@ -311,7 +316,7 @@ export function castCombatSpell(
         break;
       }
       case 'summon': {
-        const count = effect.base + effect.perMystique * power;
+        const count = selonLArt(hero, 'summonBp', effect.base + effect.perMystique * power);
         const summoned = summonStack(combat, side, effect.creature, count);
         if (summoned) {
           journal(

@@ -1,7 +1,8 @@
 /** L'écran de combat : viser, frapper, tirer, lancer un sort. Tout ce qui est chiffré vient du moteur. */
+import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
-import { ARTIFACTS, HEROES, SPELLS } from '@auvergne/content';
+import { ARTIFACTS, HEROES, provocation, replique, SPELLS } from '@auvergne/content';
 import { HERO_DOWN_DAYS, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellPowerOf, spellTargets, unitDef, unitLabel } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
@@ -89,7 +90,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       const jeu = getState().game;
       const a = jeu && actionDuMoteur(jeu);
       if (a) void regie().agir(a);
-    }, auto && !machine ? 260 : 520 / regie().vitesse);
+    }, auto && !machine ? 260 : (REFLEXION * 1000) / regie().vitesse);
     return () => clearTimeout(t);
   }, [c, occupe, fini, machine, auto]);
 
@@ -246,7 +247,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     <div className="hud combat">
       <Ordre c={c} actif={u?.uid ?? null} survoler={(x) => setVers(x ? (findUnit(c, x)?.at ?? null) : null)} montrer={setFiche} />
       <div className="outils outils-c">
-        <Icone nom="pas" titre={rapide ? 'Allure rapide' : 'Allure posée'} aide="Change la vitesse des animations de combat." presse={rapide} onClick={() => { const v = rapide ? 1 : 2; regie().vitesse = v; if (regie().combat) regie().combat!.vitesse = v; setRapide(!rapide); }} />
+        <Icone nom="pas" titre={rapide ? 'Allure rapide' : 'Allure posée'} aide="Change la vitesse des animations de combat." presse={rapide} onClick={() => { const v = rapide ? 1 : 2; regie().vitesse = v; choisirAllure(v); if (regie().combat) regie().combat!.vitesse = v; setRapide(!rapide); }} />
         <Icone nom="oeil" titre="Zone de danger" touche="V" aide="Montre toutes les cases que l’ennemi peut frapper à son prochain tour." presse={danger} onClick={() => setDanger(!danger)} />
         <Icone nom="banniere" titre="Se rendre" aide="Votre armée est perdue, mais votre héros reviendra à la taverne." onClick={() => setRendre(true)} />
       </div>
@@ -501,6 +502,7 @@ function Camp1({ g, c, camp }: { g: GameState; c: CombatState; camp: Camp }): Re
         c.defender.town ? <img src="/img/carte/ville.webp" alt="" style={{ height: 92, objectFit: 'contain' }} /> : <Icon name="combat" size={76} />
       )}
       <h4 style={{ color: '#ffe3a0', margin: '6px 0 8px' }}>{h ? HEROES[h.def]?.name : c.defender.town ? g.towns[c.defender.town]?.name : j ? g.players[j]?.name : 'Gardiens des lieux'}</h4>
+      {h ? <p className="replique" style={{ marginBottom: 10 }}>« {provocation(h.def, heroOfSide(g, c, camp === 0 ? 1 : 0)?.def ?? null)} »</p> : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
         {c.units.filter((u) => u.side === camp).map((u) => (
           <Creature key={u.uid} pile={{ creature: u.creature, count: u.count }} aide={<FicheCreature id={u.creature} compte={u.count} />} />
@@ -519,11 +521,10 @@ export function BilanDeBataille(): ReactElement | null {
   const g = useApp((s) => s.game);
   if (!b || !g) return null;
   const n = b.apres.log.length + b.apres.round;
-  const fin = b.evenements.find((e) => e.type === 'CombatEnded');
   const xp = b.apres.loot?.xp ?? 0;
   const h = b.camp === 0 ? b.avant.attacker.hero : b.avant.defender.hero;
+  const def = h ? g.heroes[h]?.def : undefined;
   const niveau = b.evenements.find((e) => e.type === 'HeroLeveled');
-  void fin;
   return (
     <Fenetre
       titre={b.gagne ? TITRES_GAGNE[n % TITRES_GAGNE.length] : 'Défaite'}
@@ -531,7 +532,12 @@ export function BilanDeBataille(): ReactElement | null {
       large={720}
       pied={<Bouton genre="or" onClick={() => void regie().fermerBilan()} id="fermer-bilan">{b.gagne ? 'En avant' : 'Hélas'}</Bouton>}
     >
-      <p className="conte" style={{ textAlign: 'center', marginBottom: 14 }}>{(b.gagne ? PHRASES_GAGNE : PHRASES_PERDU)[n % 4]}</p>
+      {def ? (
+        <div className="mot-de-la-fin">
+          <Portrait heros={def} taille={64} couleur={couleurDe(g.heroes[h!]!.owner)} />
+          <p className="replique">« {replique(def, b.gagne ? 'victoire' : 'defaite', n)} »</p>
+        </div>
+      ) : <p className="conte" style={{ textAlign: 'center', marginBottom: 14 }}>{(b.gagne ? PHRASES_GAGNE : PHRASES_PERDU)[n % 4]}</p>}
       {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} revient à la taverne dans {HERO_DOWN_DAYS} jours, vexé mais entier.</p> : null}
       <Pertes b={b} camp={b.camp} titre="Vos pertes" />
       <Pertes b={b} camp={b.camp === 0 ? 1 : 0} titre="Pertes adverses" />

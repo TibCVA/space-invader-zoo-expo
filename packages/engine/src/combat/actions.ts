@@ -352,7 +352,8 @@ function attackFortification(
   const hero = heroOfSide(state, combat, unit.side);
   const bonuses = heroCombatBonuses(hero);
   const siege = abilityOf(def, 'siege_bonus');
-  const bp = 10000 + (siege ? siege.bp : 0) + bonuses.siegeDamageBp;
+  const favori = bonuses.favori && unit.creature.startsWith(bonuses.favori.creature) ? bonuses.favori.bp : 0;
+  const bp = 10000 + (siege ? siege.bp : 0) + bonuses.siegeDamageBp + favori;
   const damage = Math.floor((unit.count * roll * bp) / 10000);
 
   pushLog(combat, events, 'attaque', `${unitLabel(unit)} ${unitVerb(unit, 'frappe', 'frappent')} l'ouvrage.`, {

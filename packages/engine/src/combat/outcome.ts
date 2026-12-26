@@ -90,6 +90,29 @@ function applyPostVictoryResurrection(
   }
 }
 
+/**
+ * Guérison : le héros qui sait recoudre ramène au rang une part de ses pertes,
+ * la moitié de son bonus de soin (5, 13 puis 25 %).
+ */
+function recoudre(combat: CombatState, winner: 0 | 1, events: GameEvent[]): void {
+  const part = Math.floor((combat.camps?.[winner].soinBp ?? 0) / 2);
+  if (part <= 0) return;
+  let total = 0;
+  for (const u of combat.units) {
+    if (u.side !== winner || u.slot < 0 || u.slot > 6) continue;
+    const debout = u.alive ? u.count : 0;
+    const back = Math.floor(((u.startCount - debout) * part) / 10000);
+    if (back <= 0) continue;
+    u.count = debout + back;
+    if (!u.alive) {
+      u.alive = true;
+      u.topHp = unitDef(u).hp;
+    }
+    total += back;
+  }
+  if (total > 0) pushLog(combat, events, 'capacite', `Guérison : ${total} ${total > 1 ? 'blessés reprennent' : 'blessé reprend'} le rang.`, { releves: total });
+}
+
 /* ──────────────────────────────── Butin ─────────────────────────────────── */
 
 function unboundArtifacts(hero: HeroInstance): ArtifactId[] {
@@ -125,6 +148,7 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
   const loser: 0 | 1 = winner === 0 ? 1 : 0;
 
   applyPostVictoryResurrection(combat, winner, events);
+  recoudre(combat, winner, events);
 
   const attackerHero = heroOf(state, combat.attacker.hero);
   const defenderHero = heroOf(state, combat.defender.hero);

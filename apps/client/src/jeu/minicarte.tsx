@@ -1,6 +1,7 @@
 /** La mini-carte : le pays connu, les bannières, et ce que regarde la caméra. */
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { GameState, PlayerId, WorldMap } from '@auvergne/engine';
+import { MARGE } from '../carte/parchemin.js';
 import { proprietaireLieu } from '../carte/pavois.js';
 import { renderForezMinimap } from '../landing/minimap.js';
 import { couleurDe } from '../ui/bases.js';
@@ -12,6 +13,7 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
   const etat = useRef({ g, moi });
   etat.current = { g, moi };
   const E = 4;
+  const [papier, setPapier] = useState<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const cv = document.createElement('canvas');
@@ -21,23 +23,35 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
     const c = cv.getContext('2d')!;
     c.imageSmoothingEnabled = true;
     c.drawImage(renderForezMinimap().canvas, 0, 0, cv.width, cv.height);
-    const v = document.createElement('canvas');
-    v.width = monde.cols;
-    v.height = monde.rows;
-    const vc = v.getContext('2d')!;
-    const im = vc.createImageData(monde.cols, monde.rows);
     const fog = g.players[moi]?.fog;
-    for (let i = 0; i < monde.cols * monde.rows; i++) {
-      const f = fog ? fog[i]! : 2;
-      /* l'inconnu : un vieux parchemin, où l'on devine le pays */
-      const grain = ((i * 7919) % 13) - 6;
-      im.data[i * 4] = f === 0 ? 128 + grain : 20;
-      im.data[i * 4 + 1] = f === 0 ? 104 + grain : 24;
-      im.data[i * 4 + 2] = f === 0 ? 68 + grain : 32;
-      im.data[i * 4 + 3] = f === 0 ? 168 : f === 1 ? 64 : 0;
+    /** un calque d'une case par pixel, agrandi en douceur à la taille de la carte */
+    const calque = (couleur: string, garder: (f: number) => boolean): HTMLCanvasElement => {
+      const petit = document.createElement('canvas');
+      petit.width = monde.cols;
+      petit.height = monde.rows;
+      const pc = petit.getContext('2d')!;
+      const im = pc.createImageData(monde.cols, monde.rows);
+      for (let i = 0; i < monde.cols * monde.rows; i++) im.data[i * 4 + 3] = garder(fog ? fog[i]! : 2) ? 255 : 0;
+      pc.putImageData(im, 0, 0);
+      const grand = document.createElement('canvas');
+      grand.width = cv.width;
+      grand.height = cv.height;
+      const gc = grand.getContext('2d')!;
+      gc.drawImage(petit, 0, 0, cv.width, cv.height);
+      gc.globalCompositeOperation = 'source-in';
+      gc.fillStyle = couleur;
+      gc.fillRect(0, 0, cv.width, cv.height);
+      return grand;
+    };
+    c.drawImage(calque('rgba(12,16,24,.24)', (f) => f === 1), 0, 0);
+    /* l'inconnu : la vieille carte à l'encre, trouée là où l'on est passé */
+    const inconnu = calque('#a98c5c', (f) => f === 0);
+    if (papier) {
+      const ic = inconnu.getContext('2d')!;
+      ic.globalCompositeOperation = 'source-atop';
+      ic.drawImage(papier, -MARGE * E, -MARGE * E);
     }
-    vc.putImageData(im, 0, 0);
-    c.drawImage(v, 0, 0, cv.width, cv.height);
+    c.drawImage(inconnu, 0, 0);
     const connu = (col: number, row: number): boolean => !fog || fog[row * monde.cols + col]! > 0;
     for (const o of Object.values(g.objects)) {
       if (!connu(o.at.col, o.at.row) || o.spent) continue;
@@ -78,12 +92,13 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
       c.strokeStyle = h.owner === moi ? '#fff6da' : '#05080c';
       c.stroke();
     }
-  }, [g, monde, moi]);
+  }, [g, monde, moi, papier]);
 
   useEffect(() => {
     const dessiner = (): void => {
       const cv = ref.current;
       const cam = regie().carte?.cam;
+      if (cam) setPapier(regie().carte!.miniParchemin);
       if (!cv || !fond.current || !cam) return;
       const c = cv.getContext('2d')!;
       c.drawImage(fond.current, 0, 0);

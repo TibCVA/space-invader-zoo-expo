@@ -3,6 +3,8 @@
  * événements du moteur dans l'ordre et à une allure que l'œil suit, et dit à
  * l'interface ce qu'il faut montrer. Aucune règle ici.
  */
+import { allureChoisie } from '../logique/rythme.js';
+import { replique, type Occasion } from '@auvergne/content';
 import { applyCombatAction, dayOf, fogAt, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, GameEvent, GameState, HeroUid, MapCoord, PlayerId, Resources, TownUid } from '@auvergne/engine';
 import type { SceneAventure } from '../carte/aventure.js';
@@ -50,6 +52,8 @@ export interface EtatRegie {
   /** le décor 3D de l'accueil est prêt */
   decor: boolean;
   fin: { gagne: boolean; raison: string } | null;
+  /** ce que le héros vient de dire, au-dessus de sa barre */
+  parole: { clef: number; heros: HeroUid; texte: string } | null;
 }
 
 let clefs = 1;
@@ -57,11 +61,14 @@ const titreDuJour = (t: number): string => (dayOf(t) === 1 ? `Semaine ${weekOf(t
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export class Regie {
-  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, bilan: null, cite: null, passation: null, gains: [], attente: null, decor: false, fin: null });
+  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, bilan: null, cite: null, passation: null, gains: [], attente: null, decor: false, fin: null, parole: null });
   carte: SceneAventure | null = null;
   combat: SceneCombat | null = null;
   cite: SceneCite | null = null;
-  vitesse = 1;
+  /** allure des batailles : 1 posée, 2 rapide */
+  vitesse = allureChoisie();
+  /** facteur de durée des marches sur la carte (les essais automatiques le réduisent) */
+  hate = 1;
   private mondeCharge: unknown = null;
   private deroule = false;
   private portee: { h: HeroUid; mvt: number; at: MapCoord } | null = null;
@@ -269,13 +276,19 @@ export class Regie {
             c.montrerPortee(null);
             c.montrerChemin(null);
             this.portee = null;
-            await c.marcher(e.hero, e.path, { suivre: true, rapide: mien ? 1 / this.vitesse : 0.5 / this.vitesse });
+            if (mien && e.path.length > 5) this.parler(e.hero, 'marche');
+            await c.marcher(e.hero, e.path, { suivre: true, rapide: mien ? this.hate : this.hate * 0.6 });
             c.synchroniser(g, moi);
+            if (mien && h && h.movement < 100 && !g.combat) this.parler(e.hero, 'fatigue');
           }
           break;
         }
         case 'ResourcesChanged':
-          if (e.player === moi && surCarte) this.flotter(e.delta, e.reason);
+          if (e.player === moi && surCarte) {
+            this.flotter(e.delta, e.reason);
+            const s = getState().selection;
+            if (s?.kind === 'heros' && (e.delta.ecus ?? 0) >= 500 && g.activePlayer === moi) this.parler(s.uid, 'tresor');
+          }
           break;
         case 'TurnEnded':
           if (e.player === moi) {
@@ -336,6 +349,27 @@ export class Regie {
     if (s) return 'Une nouvelle semaine commence : les demeures se repeuplent.';
     const phrases = ['Le coq a chanté faux, mais il a chanté.', 'La soupe est chaude, la route est longue.', 'Rosée sur les fougères, boue sur les bottes.', 'Quelqu’un a encore rangé la carte à l’envers.', 'Les corneilles commentent déjà votre stratégie.', 'Le fromage a survécu à la nuit. Pas tout le fromage.', 'Un vent honnête souffle des Bois Noirs.', 'On annonce des nouvelles. On ne dit pas lesquelles.'];
     return phrases[(g.turn * 7 + 3) % phrases.length]!;
+  }
+
+  private derniereParole = 0;
+  private tirage = Math.floor(Math.random() * 97);
+  /**
+   * Fait parler un héros du joueur. Une plaisanterie répétée devient un bruit :
+   * les occasions banales se taisent les deux tiers du temps, et jamais deux
+   * répliques en moins de vingt secondes.
+   */
+  parler(uid: HeroUid, occasion: Occasion): void {
+    const { game: g, localPlayer: moi } = getState();
+    const h = g?.heroes[uid];
+    const rare = occasion === 'niveau' || occasion === 'fatigue';
+    const t = performance.now();
+    if (!h || h.owner !== moi || this.etat.lire().lieu !== 'carte' || t - this.derniereParole < (rare ? 9000 : 20000)) return;
+    this.tirage += 1;
+    if (!rare && this.derniereParole && Math.random() < 0.6) return;
+    this.derniereParole = t;
+    const p = { clef: clefs++, heros: uid, texte: replique(h.def, occasion, this.tirage) };
+    this.poser({ parole: p });
+    setTimeout(() => this.etat.lire().parole?.clef === p.clef && this.poser({ parole: null }), 4400);
   }
 
   annoncer(a: Annonce): void {

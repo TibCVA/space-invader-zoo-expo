@@ -1,7 +1,8 @@
 /** Le codex du Forez : tout ce qu'on peut croiser, recruter, porter ou subir. */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { ANECDOTES, ANECDOTE_TREVE, ARTIFACT_LIST, BUILDING_LIST, CREATURE_LIST, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
+import { ANECDOTES, ANECDOTE_TREVE, ARTIFACT_LIST, BUILDING_LIST, COUSINS, CREATURE_LIST, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
 import { effetTexte } from '../logique/effets.js';
+import { specialiteDe } from '../logique/specialites.js';
 import { RANGS } from '../screens/format.js';
 import { Cout, Fenetre, FicheCreature, Icon, Onglets, sonner } from '../ui/bases.js';
 import { apport, imgBatiment } from './cite.js';
@@ -38,7 +39,7 @@ function notices(r: Rayon): Notice[] {
     case 'creatures':
       return [...CREATURE_LIST].sort((a, b) => a.faction.localeCompare(b.faction) || a.tier - b.tier || Number(a.upgraded) - Number(b.upgraded)).map((c) => ({ clef: c.id, nom: c.name, sous: `Rang ${c.tier} · ${maison(c.faction)}`, image: <Peint src={`/img/creatures/${c.id}.webp`} />, corps: () => <><Peint src={`/img/creatures/${c.id}.webp`} h={230} /><FicheCreature id={c.id} /><p className="conte">{c.lore}</p><Cout cout={c.cost} /></> }));
     case 'heros':
-      return HERO_LIST.map((h) => ({ clef: h.id, nom: h.name, sous: h.class, image: <Peint src={`/img/portraits/${h.id}.webp`} h={110} />, corps: () => <><Peint src={`/img/portraits/${h.id}.webp`} h={270} /><p className="ton-or" style={{ textAlign: 'center' }}>{h.class}, {h.title}</p>{h.devise ? <p className="conte" style={{ textAlign: 'center' }}>« {h.devise} »</p> : null}<p>{h.bio}</p><div className="stats" style={{ marginTop: 10 }}><div>Vaillance <b>{h.start.vaillance}</b></div><div>Garde <b>{h.start.garde}</b></div><div>Mystique <b>{h.start.mystique}</b></div><div>Savoir <b>{h.start.savoir}</b></div></div></> }));
+      return [...HERO_LIST].sort((a, b) => (COUSINS.indexOf(a.id) + 1 || 99) - (COUSINS.indexOf(b.id) + 1 || 99)).map((h) => ({ clef: h.id, nom: h.name, sous: h.title, image: <Peint src={`/img/portraits/${h.id}.webp`} h={110} />, corps: () => <><Peint src={`/img/portraits/${h.id}.webp`} h={270} /><p className="ton-or" style={{ textAlign: 'center' }}>{h.class}, {h.title}</p>{h.devise ? <p className="conte" style={{ textAlign: 'center' }}>« {h.devise} »</p> : null}<p>{h.bio}</p><p style={{ marginTop: 8 }}><b className="ton-or">{specialiteDe(h).nom}</b> : {specialiteDe(h).effet}.</p><div className="stats" style={{ marginTop: 10 }}><div>Vaillance <b>{h.start.vaillance}</b></div><div>Garde <b>{h.start.garde}</b></div><div>Mystique <b>{h.start.mystique}</b></div><div>Savoir <b>{h.start.savoir}</b></div></div></> }));
     case 'batiments':
       return BUILDING_LIST.map((b) => ({ clef: `${b.faction}:${b.id}`, nom: b.name, sous: b.faction === 'commun' ? 'Toutes les cités' : maison(b.faction), image: <Peint src={imgBatiment(b.id)} />, corps: () => <><Peint src={imgBatiment(b.id)} h={210} /><p className="conte">{b.description}</p><p className="ton-vert">{apport(b.id)}</p><Cout cout={b.cost} />{b.requires.length ? <p className="petit doux">Demande d’abord : {b.requires.map((x) => BUILDING_LIST.find((y) => y.id === x)?.name ?? x).join(', ')}</p> : null}</> }));
     case 'sorts':

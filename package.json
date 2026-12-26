@@ -2,7 +2,7 @@
   "name": "hmm-auvergne",
   "private": true,
   "version": "1.0.0",
-  "description": "Heroes of Might and Magic — Auvergne Edition",
+  "description": "Les Contes du Forez",
   "packageManager": "pnpm@10.33.0",
   "engines": {
     "node": ">=22"

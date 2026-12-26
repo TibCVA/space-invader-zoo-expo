@@ -1,5 +1,5 @@
 /**
- * CONTRAT DE DONNÉES DU MOTEUR — Heroes of Might and Magic : Auvergne Edition
+ * CONTRAT DE DONNÉES DU MOTEUR — Les Contes du Forez
  *
  * Ce fichier est le contrat partagé par TOUS les paquets. Il ne dépend d'aucun
  * runtime (ni DOM, ni Node, ni React, ni PixiJS).
@@ -742,8 +742,28 @@ export interface CombatObstacle {
   blocksSight: boolean;
 }
 
+/** Ce qu'un capitaine apporte à son camp, relevé à l'ouverture : des écarts, en points de base. */
+export interface CampDeCombat {
+  /** dégâts de chaque assaut (Commandement, Tactique…), jamais des ripostes */
+  assautBp: number;
+  /** dégâts reçus en moins (Forges, armures) */
+  defenseBp: number;
+  /** en plus sur le flanc et dans le dos (Embuscade) */
+  flancBp: number;
+  /** contre les ouvrages (Balistique) */
+  siegeBp: number;
+  /** soins, et part des pertes relevée après la victoire (Guérison) */
+  soinBp: number;
+  /** la troupe favorite du capitaine, sa version améliorée comprise */
+  favori: { creature: CreatureId; bp: number } | null;
+  moral: number;
+  fortune: number;
+}
+
 export interface CombatState {
   id: string;
+  /** absent des sauvegardes anciennes : les capitaines n'y pèsent alors que par leurs caractéristiques */
+  camps?: [CampDeCombat, CampDeCombat];
   attacker: { player: PlayerId; hero: HeroUid | null };
   defender: { player: PlayerId | null; hero: HeroUid | null; town: TownUid | null };
   units: CombatUnit[];

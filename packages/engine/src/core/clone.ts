@@ -8,6 +8,7 @@
  * jamais partagé entre deux états.
  */
 import type {
+  CampDeCombat,
   ArmyStack,
   ClaimState,
   CombatState,
@@ -257,6 +258,10 @@ export function cloneCombat(c: CombatState): CombatState {
     finished: c.finished,
     winner: c.winner,
   };
+  if (c.camps) {
+    const copie = (k: CampDeCombat): CampDeCombat => ({ ...k, favori: k.favori ? { ...k.favori } : null });
+    out.camps = [copie(c.camps[0]), copie(c.camps[1])];
+  }
   if (c.loot) {
     out.loot = {
       resources: { ...c.loot.resources },

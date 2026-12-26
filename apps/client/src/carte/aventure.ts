@@ -6,7 +6,9 @@ import { CameraStrategie, brancherGestes } from './camera.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
 import { lieu, type Lieu } from './lieux.js';
 import { construireRelief, type Relief } from './relief.js';
-import { chargerSols, construireEau, construireNuages, Terrain } from './terrain.js';
+import { allure, dureeMarche } from '../logique/rythme.js';
+import { peindreLavis, peindreParchemin } from './parchemin.js';
+import { chargerSols, construireEau, construireParchemin, Terrain } from './terrain.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
@@ -77,8 +79,8 @@ export class SceneAventure implements Tableau {
   readonly particules: Particules;
   evenements: EvenementsCarte = {};
   actif = true;
-  /** vitesse de marche : secondes par case */
-  cadence = 0.36;
+  /** on presse le pas (un clic pendant la marche) */
+  private presse = 1;
 
   private tournee = 0;
   private battement = 0;
@@ -100,6 +102,8 @@ export class SceneAventure implements Tableau {
   private debranche: () => void;
   private survole: Pose | null = null;
   private prochaineFumee = 0;
+  /** la carte ancienne en petit, pour la mini-carte (4 points par case) */
+  readonly miniParchemin: HTMLCanvasElement;
   private porteeTex: THREE.DataTexture;
   private readonly pluie: THREE.LineSegments;
 
@@ -114,7 +118,8 @@ export class SceneAventure implements Tableau {
     this.cam = new CameraStrategie(32, { x0: 1, x1: monde.cols - 1, z0: 1, z1: monde.rows - 1 }, sol);
     this.camera = this.cam.camera;
     this.ambiance = new Ambiance(moteur.rendu, this.scene, moteur.qualite.ombres);
-    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief), construireNuages(relief));
+    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief), construireParchemin(relief, peindreParchemin(monde, relief, moteur.qualite.texturesFines ? 20 : 15), peindreLavis(monde, relief), moteur.qualite.anisotropie));
+    this.miniParchemin = peindreParchemin(monde, relief, 4, false);
     this.particules = new Particules(2600, moteur.qualite.particules);
     this.scene.add(this.particules.points);
 
@@ -220,7 +225,12 @@ export class SceneAventure implements Tableau {
     });
     const relief = construireRelief(monde, socles);
     avance(0.35);
-    const [sols, feuilles] = await Promise.all([chargerSols(moteur.qualite), chargerFeuillage(moteur.qualite)]);
+    const [sols, feuilles] = await Promise.all([
+      chargerSols(moteur.qualite),
+      chargerFeuillage(moteur.qualite),
+      /* la carte ancienne s'écrit avec les polices du jeu : sans elles, elle serait en Times */
+      ...['700 40px Cinzel', '900 40px Cinzel', "italic 600 40px 'EB Garamond'"].map((p) => document.fonts.load(p).catch(() => [])),
+    ]);
     avance(0.6);
     const libres = new Set<number>();
     for (const o of monde.objects) {
@@ -395,7 +405,7 @@ export class SceneAventure implements Tableau {
     this.ambiance.appliquer();
   }
 
-  /** Met à jour la mer de nuages ; les cases nouvelles se dissipent en douceur. */
+  /** Met à jour le pays connu ; le parchemin se consume doucement là où l'on arrive. */
   private reveler(fog: Uint8Array, immediat: boolean): void {
     for (let i = 0; i < fog.length; i++) {
       this.brumeCible[i * 2] = fog[i]! > 0 ? 255 : 0;
@@ -410,6 +420,7 @@ export class SceneAventure implements Tableau {
   }
 
   private animerBrume(dt: number): void {
+    communs.uBraise.value += ((this.brumeReste > 0.5 ? 1 : 0) - communs.uBraise.value) * Math.min(1, dt * 4);
     if (this.brumeReste <= 0) return;
     this.brumeReste -= dt;
     const d = this.brumeTex.image.data as Uint8Array;
@@ -635,22 +646,22 @@ export class SceneAventure implements Tableau {
     j.enMarche = true;
     if (j.fig) {
       j.fig.marche = true;
-      j.fig.allonger(11.5);
     }
     if (o.suivre) this.cam.suivi = () => j.groupe.position;
     const courbe = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
     const n = pts.length - 1;
-    const duree = n * this.cadence * (o.rapide ?? 1);
+    const duree = dureeMarche(n) * (o.rapide ?? 1);
+    /* la foulée suit la vitesse au sol : un cheval ne patine pas */
+    j.fig?.allonger(Math.min(21, 4.1 * (n / duree)));
+    this.presse = 1;
     await new Promise<void>((fin) => {
       let t = 0;
       let dernierPas = -1;
       this.marches.set(uid, (dt) => {
-        t = Math.min(1, t + dt / duree);
-        /* départ et arrivée adoucis, allure constante entre les deux */
-        const e = Math.min(0.5, 0.6 / n);
-        const lisse = t < e ? (t * t) / (2 * e * (1 - e)) : t > 1 - e ? 1 - ((1 - t) * (1 - t)) / (2 * e * (1 - e)) : (t - e / 2) / (1 - e);
-        const p = courbe.getPoint(Math.min(1, lisse));
-        const tan = courbe.getTangent(Math.min(1, lisse));
+        t = Math.min(1, t + (dt * this.presse) / duree);
+        const lisse = allure(t, n);
+        const p = courbe.getPoint(lisse);
+        const tan = courbe.getTangent(lisse);
         p.y = this.hauteurMarche(p.x, p.z);
         j.groupe.position.copy(p);
         const cap = Math.atan2(tan.x, tan.z);
@@ -676,6 +687,11 @@ export class SceneAventure implements Tableau {
     if (o.suivre) this.cam.suivi = null;
   }
   private readonly marches = new Map<HeroUid, (dt: number) => void>();
+
+  /** Un clic pendant la marche : on arrive trois fois plus vite, sans rien sauter. */
+  presserLePas(): void {
+    if (this.marches.size) this.presse = 3;
+  }
 
   /* ───────────────── Chemins et portée ───────────────── */
 

@@ -112,6 +112,7 @@ export function profileArmy(
   let initiativeWeighted = 0;
   let shooterDamage = 0;
   let power = 0;
+  const bonuses = heroCombatBonuses(hero);
   let stacks = 0;
 
   for (const s of army) {
@@ -121,7 +122,8 @@ export function profileArmy(
     const stackHp = def.hp * s.count;
     // Dégâts moyens : (min + max) / 2, gardé entier par ×2 puis ÷2.
     const perCreature2 = def.dmgMin + def.dmgMax;
-    const damage = Math.trunc((perCreature2 * s.count) / 2);
+    const favori = bonuses.favori && s.creature.startsWith(bonuses.favori.creature) ? bonuses.favori.bp : 0;
+    const damage = bp(Math.trunc((perCreature2 * s.count) / 2), 10000 + bonuses.firstStrikeBp + favori);
     const stackPowerValue = def.power * s.count;
 
     hp += stackHp;
@@ -136,10 +138,9 @@ export function profileArmy(
 
   if (power === 0 || hp === 0) return { ...EMPTY_PROFILE };
 
-  const bonuses = heroCombatBonuses(hero);
   const attack = Math.trunc(attackWeighted / power) + bonuses.attack;
   const defense =
-    bp(Math.trunc(defenseWeighted / hp), 10000 + Math.max(0, bonuses.defenseBp - 10000)) +
+    bp(Math.trunc(defenseWeighted / hp), 10000 + Math.max(0, bonuses.defenseBp)) +
     bonuses.defense;
 
   return {

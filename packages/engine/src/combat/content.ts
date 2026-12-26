@@ -25,6 +25,8 @@ import type {
   ArtifactId,
   CreatureDef,
   CreatureId,
+  HeroDef,
+  HeroId,
   SkillDef,
   SkillEffect,
   SkillId,
@@ -39,6 +41,7 @@ export interface CombatContentProvider {
   spell?(id: SpellId): SpellDef | undefined;
   skill?(id: SkillId): SkillDef | undefined;
   artifact?(id: ArtifactId): ArtifactDef | undefined;
+  hero?(id: HeroId): HeroDef | undefined;
 }
 
 let provider: CombatContentProvider | null = null;
@@ -92,4 +95,9 @@ export function skillEffects(id: SkillId, rank: SkillRank): SkillEffect[] {
   const def = provider?.skill?.(id);
   if (!def) return [];
   return def.effects[rank - 1] ?? [];
+}
+
+/** Définition d'un héros, ou `null` si le contenu n'est pas branché. */
+export function heroDef(id: HeroId): HeroDef | null {
+  return provider?.hero?.(id) ?? null;
 }

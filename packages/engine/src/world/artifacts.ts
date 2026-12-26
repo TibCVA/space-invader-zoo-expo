@@ -569,17 +569,17 @@ export function describeEffect(e: SkillEffect): string {
     case 'tactics_rows':
       return `${e.value} rangée(s) de déploiement`;
     case 'first_strike_bp':
-      return `premier choc ${pct(e.bp)}`;
+      return `dégâts de vos assauts ${pct(e.bp)}`;
     case 'defense_bp':
-      return `défense ${pct(e.bp)}`;
+      return `troupes mieux protégées ${pct(e.bp)}`;
     case 'siege_damage_bp':
       return `dégâts de siège ${pct(e.bp)}`;
     case 'heal_bp':
-      return `soins ${pct(e.bp)}`;
+      return `soins ${pct(e.bp)}, et ${Math.trunc((e.bp - 10000) / 200)} % des pertes relevées après une victoire`;
     case 'terrain_cost_bp':
-      return `coût en ${e.terrain} ${pct(e.bp)}`;
+      return `marche en terrain « ${e.terrain} » : coût ${pct(e.bp)}`;
     case 'flank_bp':
-      return `attaques de flanc ${pct(e.bp)}`;
+      return `dégâts de flanc et de dos ${pct(e.bp)}`;
     case 'resist_bp':
       return `résistance à la magie +${Math.trunc(e.bp / 100)} %`;
     case 'summon_bp':

@@ -1,5 +1,5 @@
 /**
- * Jetons de design — Heroes of Might and Magic, Auvergne Edition.
+ * Jetons de design — Les Contes du Forez.
  *
  * Source unique de vérité pour les couleurs, les espacements, les rayons, les
  * ombres, les durées, les courbes, les plans, les points de rupture et les

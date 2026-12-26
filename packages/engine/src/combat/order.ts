@@ -37,7 +37,7 @@ import {
   unitTotalHp,
   updateOathFormations,
 } from './units.js';
-import { heroCombatBonuses } from './hero.js';
+import { campDeCombat } from './hero.js';
 import { pushLog } from './log.js';
 import { siegeTowerVolley } from './siege.js';
 import { tickMagicWalls } from './spells.js';
@@ -52,12 +52,11 @@ export { baseRetaliations } from './units.js';
  */
 export function recomputeMoraleAndFortune(state: GameState, combat: CombatState): void {
   for (const side of [0, 1] as const) {
-    const hero = heroOfSide(state, combat, side);
-    const bonuses = heroCombatBonuses(hero);
+    const camp = combat.camps?.[side] ?? campDeCombat(heroOfSide(state, combat, side));
     const units = livingUnits(combat, side);
     for (const unit of units) {
-      let morale = bonuses.morale;
-      const fortune = bonuses.fortune;
+      let morale = camp.moral;
+      const fortune = camp.fortune;
       for (const ally of alliesOf(combat, unit)) {
         const aura = abilityOf(unitDef(ally), 'morale_aura');
         if (aura) morale += aura.value;

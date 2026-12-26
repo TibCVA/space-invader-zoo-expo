@@ -9,8 +9,8 @@
 - [ ] Vérification automatique : l'emprise de chaque ouvrage, à chaque niveau de défense, tient dans sa terrasse.
 
 ## 2. Nom du jeu
-- [ ] Ne plus l'appeler « Heroes of Might and Magic ». Nom retenu : **Les Contes du Forez**.
-      À changer partout : titre, menu, manifeste, icônes, partage, textes du serveur, documentation.
+- [x] Ne plus l'appeler « Heroes of Might and Magic ». Nom retenu : **Les Contes du Forez**.
+      Changé : titre, logo, menu, chargement, image de partage, textes du serveur, documentation.
 
 ## 3. Carte : plein de choses à faire à chaque tour
 - [ ] Comme une vraie partie de HMM3 / HMM4 : à chaque tour, plusieurs choix intéressants à portée.
@@ -45,11 +45,19 @@
   - Les autres : reprendre les descriptions déjà données (voir le brief et le contenu existant).
 
 ## 8. Menu de départ
-- [ ] Hyper simple : jouer seul, ou jouer à plusieurs. Partie lancée en trois clics au plus.
+- [x] Hyper simple : jouer seul, ou jouer à plusieurs. Seul : « Jouer seul », son cousin, « En route ! ».
 
 ## 9. PC et iPhone
 - [ ] Hyper jouable à la souris **et au pavé tactile** (défilement à deux doigts, pincement).
 - [ ] Hyper jouable au doigt sur iPhone : intuitif, optimal.
+
+## 9 bis. Rythme (demande du 26 décembre)
+- [x] Déplacement du héros sur la carte, déplacement et animations des troupes en combat : **au bon rythme**,
+      ni trop rapides, ni trop lents. Tout est réglé dans `apps/client/src/logique/rythme.ts` et vérifié par
+      `rythme.test.ts`. Mesures à l'horloge virtuelle : 4 cases de marche 1,2 s, 6 cases 1,8 s ; en bataille,
+      un déplacement 1,4 à 1,7 s, un coup 1,2 s, une première bataille complète 12 s. Repère : Heroes III fait
+      0,5 / 0,25 / 0,17 s par case en lent / moyen / rapide ; nous sommes entre lent et moyen, et l'allure
+      rapide double le tempo. Un clic pendant une longue marche presse le pas.
 
 ## 10. Le plaisir d'abord
 - [ ] Se mettre à la place des joueurs : rigolo, très accessible, très addictif.

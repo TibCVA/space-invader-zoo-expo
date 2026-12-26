@@ -805,3 +805,4 @@ export type {
 };
 
 export { ANECDOTES, ANECDOTE_TREVE, anecdoteDe, type Anecdote } from './anecdotes.js';
+export { COUSINS, estCousin, provocation, replique, voixDe, type Occasion } from './repliques.js';

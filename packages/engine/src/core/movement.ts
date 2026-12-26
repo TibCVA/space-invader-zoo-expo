@@ -218,9 +218,14 @@ function startCombatWith(
      du défenseur pour savoir combien de tours tireront (Tours de guet 2,
      Citadelle 3, Château 4). */
   const place = defender.town ? state.towns[defender.town as TownUid] : undefined;
+  const humeur = (h: HeroInstance | undefined): { humeur?: { moral: number; fortune: number } } => {
+    if (!h) return {};
+    const s = worldModule().heroStats(state, h);
+    return { humeur: { moral: s.morale, fortune: s.fortune } };
+  };
   const combat = combatModule().startCombat(state, {
-    attacker: { player: hero.owner, hero: hero.uid, army: stacksOf(hero.army) },
-    defender: place ? { ...defender, towers: townFortification(place).towers } : defender,
+    attacker: { player: hero.owner, hero: hero.uid, army: stacksOf(hero.army), ...humeur(hero) },
+    defender: { ...defender, ...humeur(defender.hero ? state.heroes[defender.hero] : undefined), ...(place ? { towers: townFortification(place).towers } : {}) },
     terrain: terrainAt(world, hero.at.col, hero.at.row),
     region: regionAt(world, hero.at.col, hero.at.row),
     siege,

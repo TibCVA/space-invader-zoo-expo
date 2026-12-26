@@ -296,6 +296,18 @@ export function planDamage(
     if (siege) add('Machine de siège', siege.bp);
   }
 
+  /* --- le capitaine : ce que valent ses compétences sur le terrain --- */
+  const camp = combat.camps?.[attacker.side];
+  const enFace = combat.camps?.[target.side];
+  if (camp) {
+    if (!retaliation) add('Assaut bien mené (héros)', camp.assautBp);
+    if (angle !== 'face' && !opts.versusWall) add('Embuscade (héros)', camp.flancBp);
+    if (camp.favori && attacker.creature.startsWith(camp.favori.creature)) add('Troupe favorite du héros', camp.favori.bp);
+  }
+  if (enFace && enFace.defenseBp > 0) {
+    add('Armures bien trempées (héros adverse)', -Math.floor((enFace.defenseBp * 10000) / (10000 + enFace.defenseBp)));
+  }
+
   /* --- protections et altérations sur la cible --- */
   const shield = hasEffect(target, FX.shield) ? -Math.abs(shieldBp(target)) : 0;
   if (shield !== 0) add('Protection magique', shield);
@@ -308,8 +320,8 @@ export function planDamage(
   } else if (attacker.fortune !== 0) {
     note(
       attacker.fortune > 0
-        ? `Fortune ${attacker.fortune} : jusqu'à +${COMBAT_TUNING.fortuneBp} BP possibles`
-        : `Fortune ${attacker.fortune} : jusqu'à −${COMBAT_TUNING.fortuneBp} BP possibles`,
+        ? `Fortune ${attacker.fortune} : jusqu'à +${COMBAT_TUNING.fortuneBp / 100} % possibles`
+        : `Fortune ${attacker.fortune} : jusqu'à −${COMBAT_TUNING.fortuneBp / 100} % possibles`,
     );
   }
 

@@ -15,6 +15,7 @@ import type {
   FactionId,
   GameEvent,
   GameState,
+  HeroInstance,
   HeroUid,
   HexCoord,
   PlayerId,
@@ -26,7 +27,7 @@ import { HEX_COLS, HEX_ROWS } from '../types.js';
 import { nextInt, shuffle } from '../rng.js';
 import { hexEquals, inBounds } from './hex.js';
 import { creatureDef } from './content.js';
-import { deploymentRows, heroCombatBonuses } from './hero.js';
+import { campDeCombat, deploymentRows, heroCombatBonuses } from './hero.js';
 import {
   FX,
   addEffect,
@@ -47,6 +48,8 @@ export interface CombatSideSetup {
   player: PlayerId;
   hero: HeroUid | null;
   army: (ArmyStack | null)[];
+  /** moral et fortune de la fiche du héros : temps qu'il fait, bénédictions, humeur du pays */
+  humeur?: { moral: number; fortune: number };
 }
 
 export interface CombatDefenderSetup {
@@ -54,6 +57,7 @@ export interface CombatDefenderSetup {
   hero: HeroUid | null;
   town: TownUid | null;
   army: (ArmyStack | null)[];
+  humeur?: { moral: number; fortune: number };
   /**
    * Tours de la place forte qui tirent pendant le siège — deux avec les
    * Tours de guet, trois avec la Citadelle, quatre avec le Château. Le
@@ -358,6 +362,11 @@ export function startCombat(state: GameState, params: StartCombatParams): Combat
   deploySide(state, combat, 0, params.attacker.army, params.attacker.hero, params.siege);
   deploySide(state, combat, 1, params.defender.army, params.defender.hero, params.siege);
 
+  const capitaine = (uid: HeroUid | null): HeroInstance | null => (uid ? (state.heroes[uid] ?? null) : null);
+  combat.camps = [
+    campDeCombat(capitaine(params.attacker.hero), params.attacker.humeur),
+    campDeCombat(capitaine(params.defender.hero), params.defender.humeur),
+  ];
   updateOathFormations(combat);
   applyForestMemory(combat);
   recomputeMoraleAndFortune(state, combat);

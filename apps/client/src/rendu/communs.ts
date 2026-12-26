@@ -15,6 +15,8 @@ export const communs = {
   uT: { value: 0 },
   /** r = exploré, g = vu en ce moment */
   uCarteBrume: { value: texel() as THREE.Texture },
+  /** lueur du bord du parchemin quand une terre se découvre */
+  uBraise: { value: 0 },
   uCarteTaille: { value: new THREE.Vector2(1, 1) },
   uBrumeAir: { value: new THREE.Color(0xb9cfe2) },
   uAirDensite: { value: 1 },
@@ -49,12 +51,16 @@ float bruits(vec2 p){ return bruit(p)*.55+bruit(p*2.13+7.7)*.28+bruit(p*4.31+3.1
 
 export const GLSL_BRUME = /* glsl */ `
 uniform sampler2D uCarteBrume; uniform vec2 uCarteTaille; uniform float uT,uAirDensite,uAirPortee,uNuit,uGivre,uMouille,uVent; uniform vec3 uBrumeAir,uSoleilDir,uSoleilCol;
-vec2 lireBrume(vec2 xz){ vec2 u=(xz+(vec2(bruit(xz*1.7),bruit(xz*1.7+31.))-.5)*1.1)/uCarteTaille; return texture2D(uCarteBrume,u).rg; }
+/** découpe du pays connu : le parchemin s'arrête à .5, l'ombre de sa tranche va jusqu'à .8 */
+vec2 lireBrume(vec2 xz){ vec2 b=texture2D(uCarteBrume,xz/uCarteTaille).rg; b.r+=((bruit(xz*1.25)-.5)*.42+(bruit(xz*4.7+9.)-.5)*.16)*smoothstep(0.,.12,b.r)*smoothstep(1.,.88,b.r); return b; }
+float bordConnu(vec2 xz){ return lireBrume(xz).r; }
 vec3 couvrir(vec3 c, vec3 w, float dist){
+  #ifndef SANS_AIR
   float air=1.-exp(-pow(dist/uAirPortee,2.2)*uAirDensite); float bas=smoothstep(6.,0.,w.y)*.1*uAirDensite; vec3 vers=normalize(w-cameraPosition); float dor=pow(max(dot(vers,uSoleilDir),0.),6.);
   c=mix(c,uBrumeAir*(.62+.5*dor)+uSoleilCol*dor*.06,clamp(air+bas*smoothstep(8.,40.,dist),0.,.92));
+  #endif
   #ifndef SANS_CARTE
-  vec2 b=lireBrume(w.xz); float g=dot(c,vec3(.3,.59,.11)); c=mix(mix(vec3(g),c,.45)*vec3(.6,.65,.76),c,b.g*.85+.15); c=mix(vec3(.13,.165,.25)*(1.-uNuit*.6),c,smoothstep(0.02,.8,b.r));
+  vec2 b=lireBrume(w.xz); float g=dot(c,vec3(.3,.59,.11)); c=mix(mix(vec3(g),c,.62)*vec3(.74,.75,.8),c,b.g*.85+.15); c*=mix(.3,1.,smoothstep(.44,.86,b.r));
   #endif
   return c; }
 `;
@@ -64,6 +70,8 @@ export interface Habit {
   vent?: number;
   /** la matière n'est pas posée sur la carte d'aventure (combat, cité) */
   horsCarte?: boolean;
+  /** pas de brume du lointain (la feuille de parchemin, tout près de nous) */
+  sansAir?: boolean;
   /** masque de lueur (fenêtres, runes) : intensité */
   lueur?: number;
   /** neige sur les faces tournées vers le ciel */
@@ -89,7 +97,7 @@ export function habiller<M extends THREE.MeshStandardMaterial | THREE.MeshPhysic
   m.customProgramCacheKey = () => clef;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, communs, h.uniforms ?? {});
-    const def = h.horsCarte ? '#define SANS_CARTE\n' : '';
+    const def = (h.horsCarte ? '#define SANS_CARTE\n' : '') + (h.sansAir ? '#define SANS_AIR\n' : '');
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vMonde;\nuniform float uT,uVent; uniform sampler2D uCarteBrume; uniform vec2 uCarteTaille;\n${GLSL_BRUIT}\n${h.sommetDecl ?? ''}`)
       .replace(

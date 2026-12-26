@@ -1,4 +1,4 @@
-# Heroes of Might and Magic — Auvergne Edition
+# Les Contes du Forez
 
 > *Les Comtes du Forez — La Maison du Trésor*
 >

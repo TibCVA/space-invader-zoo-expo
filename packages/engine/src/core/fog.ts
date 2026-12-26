@@ -98,6 +98,11 @@ export function hasLineOfSight(
   return targetNum * horizonDen >= horizonNum * steps;
 }
 
+/** Tout près (sept dixièmes de la portée), rien n'arrête le regard ; au-delà, le relief compte. */
+function enVueProche(dc: number, dr: number, r2: number): boolean {
+  return (dc * dc + dr * dr) * 100 <= r2 * 49;
+}
+
 /** Division entière arrondie au plus proche, sans virgule flottante résiduelle. */
 function intDiv(a: number, b: number): number {
   return Math.trunc((a * 2 + (a >= 0 ? b : -b)) / (2 * b));
@@ -137,10 +142,28 @@ export function revealFog(
       if (dc * dc + dr * dr > r2) continue;
       const index = row * world.cols + col;
       if (fog[index] === FOG_VISIBLE) continue;
-      if (!hasLineOfSight(world, at.col, at.row, eyeH, col, row)) continue;
+      if (!enVueProche(dc, dr, r2) && !hasLineOfSight(world, at.col, at.row, eyeH, col, row)) continue;
       fog[index] = FOG_VISIBLE;
       changed.push(index);
     }
+  }
+  /* Un angle mort entouré de cases vues n'apprend rien au joueur et troue la carte : on le comble. */
+  for (let tour = 0; tour < 2; tour++) {
+    const combles: number[] = [];
+    for (let row = Math.max(1, minRow); row <= Math.min(world.rows - 2, maxRow); row++) {
+      for (let col = Math.max(1, minCol); col <= Math.min(world.cols - 2, maxCol); col++) {
+        const index = row * world.cols + col;
+        if (fog[index] === FOG_VISIBLE || (col - at.col) ** 2 + (row - at.row) ** 2 > r2) continue;
+        let vues = 0;
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (fog[index + a * world.cols + b] === FOG_VISIBLE) vues++;
+        if (vues >= 5) combles.push(index);
+      }
+    }
+    for (const index of combles) {
+      fog[index] = FOG_VISIBLE;
+      changed.push(index);
+    }
+    if (!combles.length) break;
   }
   return changed;
 }
@@ -153,7 +176,7 @@ export function aDecouvrir(world: WorldMap, fog: ArrayLike<number>, at: MapCoord
   for (let row = Math.max(0, at.row - portee); row <= Math.min(world.rows - 1, at.row + portee); row++) {
     for (let col = Math.max(0, at.col - portee); col <= Math.min(world.cols - 1, at.col + portee); col++) {
       if ((col - at.col) ** 2 + (row - at.row) ** 2 > portee * portee || fog[row * world.cols + col] !== FOG_UNKNOWN) continue;
-      if (hasLineOfSight(world, at.col, at.row, eyeH, col, row)) n++;
+      if (enVueProche(col - at.col, row - at.row, portee * portee) || hasLineOfSight(world, at.col, at.row, eyeH, col, row)) n++;
     }
   }
   return n;

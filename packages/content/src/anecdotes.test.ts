@@ -11,7 +11,7 @@ describe('anecdotes', () => {
     }
   });
   it('couvrent toutes les cités et le nom le plus précis l’emporte', () => {
-    for (const v of VILLAGES) if (v.kind !== 'neutre' || v.key !== 'le_lac') expect(anecdoteDe(v.name), v.name).not.toBeNull();
+    for (const v of VILLAGES) expect(anecdoteDe(v.name), v.name).not.toBeNull();
     expect(anecdoteDe('Le Vieux Chêne de Cervières')?.invente).toBe(true);
     expect(anecdoteDe('Doléance de Cervières')?.titre).toContain('grenades');
   });

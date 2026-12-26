@@ -7,6 +7,7 @@ import { modeleDe } from '../cite/plan.js';
 import { navigate } from '../router.js';
 import { apercuEchange, destinataireRecrues, marcheOuvert, minimumUtile, offresAmelioration, offresBatiments, offresRecrues, ongletDe, taverneDe, type OffreBatiment } from '../screens/cite-offres.js';
 import { nombre } from '../screens/format.js';
+import { specialiteDe } from '../logique/specialites.js';
 import { rangeesDArmee, type RangeeDArmee } from '../screens/heros-actions.js';
 import { CHARTES, charteOffrable, commandeDeCharte } from '../screens/politiques.js';
 import { dispatch, selectionner, useApp } from '../state/store.js';
@@ -397,6 +398,7 @@ function Taverne({ g, t, main, fermer }: { g: GameState; t: TownState; main: boo
               <h4 style={{ color: '#ffe3a0' }}>{o.nom}</h4>
               <div className="petit doux">{o.classe}, {o.titre}</div>
               {o.devise ? <p className="conte petit">« {o.devise} »</p> : null}
+              <div className="petit"><b className="ton-or">{specialiteDe(HEROES[o.id]!).nom}</b> : {specialiteDe(HEROES[o.id]!).effet}</div>
               <div className="petit">{o.caracteristiques}</div>
               <div className="petit doux">{o.armee}</div>
               <Bouton taille="mini" genre="or" inactif={!main ? true : o.engage ? 'Déjà au service d’une maison.' : (v.refus ?? false)} onClick={() => { if (dispatch({ type: 'HireHero', town: t.uid, hero: o.id }).ok) { sonner('recrutement'); fermer(); } }}>

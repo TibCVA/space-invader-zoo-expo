@@ -1,4 +1,4 @@
-# Heroes of Might and Magic — Auvergne Edition · Brief maître
+# Les Contes du Forez · Brief maître
 
 Document de référence unique. Tout agent travaillant sur ce dépôt doit l'avoir lu
 avant d'écrire une ligne de code. Le document long d'origine (vision, géographie,

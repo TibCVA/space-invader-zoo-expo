@@ -1,6 +1,7 @@
 /** Le sol du pays : relief en tuiles à niveaux de détail, huit matières mélangées par leur hauteur. */
 import * as THREE from 'three';
 import { FIN, type Relief } from './relief.js';
+import { MARGE } from './parchemin.js';
 import { habiller } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
 
@@ -257,51 +258,81 @@ export function construireEau(r: Relief): THREE.Mesh {
   return mesh;
 }
 
-/** Mer de nuages : les terres inconnues dorment dessous, les bords du monde s'y perdent. */
-export function construireNuages(r: Relief): THREE.Mesh {
-  const marge = 60;
-  const pas = 1.6;
-  const nx = Math.ceil((r.cols + marge * 2) / pas);
-  const nz = Math.ceil((r.rows + marge * 2) / pas);
-  const g = new THREE.PlaneGeometry(nx * pas, nz * pas, nx, nz);
+/**
+ * Le parchemin : les terres inconnues sont une carte ancienne posée sur le pays.
+ * Il est opaque et dessiné en premier : ce qu'il cache ne coûte rien à peindre.
+ */
+export function construireParchemin(r: Relief, dessin: HTMLCanvasElement, fond: HTMLCanvasElement, anisotropie: number): THREE.Mesh {
+  const bord = 46;
+  const nx = r.cols + bord * 2;
+  const nz = r.rows + bord * 2;
+  const g = new THREE.PlaneGeometry(nx, nz, nx, nz);
   g.rotateX(-Math.PI / 2);
   g.translate(r.cols / 2, 0, r.rows / 2);
   const p = g.attributes['position'] as THREE.BufferAttribute;
-  /* une nappe douce posée sur les sommets : sans pentes raides, la houle ne file pas en traînées */
+  /* une feuille souple posée sur les sommets */
   const w = nx + 1;
   let h = new Float32Array(p.count);
+  const sol = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
     const z = p.getZ(i);
     const cx = Math.min(r.cols - 0.5, Math.max(0.5, x));
     const cz = Math.min(r.rows - 0.5, Math.max(0.5, z));
     const dehors = Math.hypot(x - cx, z - cz);
-    h[i] = r.hauteur(cx, cz) * Math.exp(-dehors * 0.05) + 3 * (1 - Math.exp(-dehors * 0.05));
+    if (dehors > 4) h[i] = r.hauteur(cx, cz) * Math.exp(-dehors * 0.07);
+    else {
+      let m = 0;
+      for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) m = Math.max(m, r.hauteur(Math.min(r.cols, Math.max(0, cx + a / 4)), Math.min(r.rows, Math.max(0, cz + b / 4))));
+      h[i] = m * Math.exp(-dehors * 0.07);
+    }
+    sol[i] = h[i]!;
   }
   const passe = (agreger: (a: number, b: number, c: number) => number, tours: number): void => {
     for (let t = 0; t < tours; t++)
-      for (const pas2 of [1, w]) {
+      for (const pas of [1, w]) {
         const o = new Float32Array(h.length);
-        for (let i = 0; i < h.length; i++) o[i] = agreger(h[Math.max(0, i - pas2)]!, h[i]!, h[Math.min(h.length - 1, i + pas2)]!);
+        for (let i = 0; i < h.length; i++) o[i] = agreger(h[Math.max(0, i - pas)]!, h[i]!, h[Math.min(h.length - 1, i + pas)]!);
         h = o;
       }
   };
   passe((q, c, d) => Math.max(q, c, d), 2);
-  passe((q, c, d) => (q + c * 2 + d) / 4, 6);
-  for (let i = 0; i < p.count; i++) p.setY(i, h[i]!);
+  passe((q, c, d) => (q + c * 2 + d) / 4, 7);
+  /* jamais plus bas que le plus haut rocher du voisinage : rien ne perce la feuille */
+  for (let i = 0; i < p.count; i++) p.setY(i, Math.max(h[i]!, sol[i]!) + 0.12);
+  g.setAttribute('aSol', new THREE.BufferAttribute(sol, 1));
   g.computeVertexNormals();
-  const m = habiller(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, depthWrite: true, envMapIntensity: 0.9 }), {
+  const encre = new THREE.CanvasTexture(dessin);
+  encre.colorSpace = THREE.NoColorSpace;
+  encre.anisotropy = Math.max(2, anisotropie);
+  encre.generateMipmaps = true;
+  encre.minFilter = THREE.LinearMipmapLinearFilter;
+  const teinte = new THREE.CanvasTexture(fond);
+  teinte.colorSpace = THREE.SRGBColorSpace;
+  const m = habiller(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, envMapIntensity: 0.55 }), {
     neige: false,
     horsCarte: true,
-    sommetDecl: /* glsl */ `varying float vEp; float houle(vec2 p){ return bruits(p*.16+vec2(uT*.018,uT*.011))*2.4+bruits(p*.55-vec2(uT*.03,0.))*.9; }`,
-    sommet: /* glsl */ `{ vec2 w=position.xz; vec2 u=w/uCarteTaille; float dans=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); float ex=texture2D(uCarteBrume,clamp(u,.002,.998)).r*dans; vEp=1.-ex; transformed.y+=mix(-.7,houle(w)*.8+.1,smoothstep(.15,1.,vEp)); }`,
-    fragDecl: /* glsl */ `varying float vEp; float hou(vec2 p){ return bruits(p*.16+vec2(uT*.018,uT*.011))*2.4+bruits(p*.55-vec2(uT*.03,0.))*.9+bruit(p*1.7+uT*.05)*.32+bruit(p*3.9-uT*.04)*.13; }`,
-    fragCouleur: /* glsl */ `float hh=hou(vMonde.xz); float crx=smoothstep(1.2,2.7,hh); diffuseColor.rgb=mix(vec3(.105,.135,.205),vec3(.40,.44,.54),crx*crx); diffuseColor.a=smoothstep(.2,.95,vEp+(hh-1.8)*.14); if(diffuseColor.a<.01) discard;`,
-    fragNormale: /* glsl */ `{ float e=.12; vec3 nw=normalize(vec3(hou(vMonde.xz-vec2(e,0.))-hou(vMonde.xz+vec2(e,0.)),2.4*e,hou(vMonde.xz-vec2(0.,e))-hou(vMonde.xz+vec2(0.,e)))); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`,
-    fragEmission: /* glsl */ `{ vec3 v=normalize(cameraPosition-vMonde); totalEmissiveRadiance+=uSoleilCol*.012*pow(max(dot(-v,uSoleilDir),0.),3.)+uBrumeAir*.05; }`,
+    sansAir: true,
+    uniforms: { uEncre: { value: encre }, uTeinte: { value: teinte }, uPoints: { value: new THREE.Vector2(dessin.width, dessin.height) } },
+    sommetDecl: 'attribute float aSol;',
+    sommet: /* glsl */ `{ vec2 u=position.xz/uCarteTaille; float dans=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); float ex=texture2D(uCarteBrume,clamp(u,.002,.998)).r*dans; transformed.y=mix(transformed.y,aSol+.1,smoothstep(0.,.45,ex))+smoothstep(.2,.5,ex)*.14-smoothstep(.62,1.,ex)*3.; }`,
+    fragDecl: /* glsl */ `uniform sampler2D uEncre,uTeinte; uniform vec2 uPoints; uniform float uBraise;`,
+    fragCouleur: /* glsl */ `vec2 cu=vMonde.xz/uCarteTaille; float dedans=step(0.,cu.x)*step(cu.x,1.)*step(0.,cu.y)*step(cu.y,1.);
+      float s=bordConnu(vMonde.xz)*dedans; if(s>.5) discard;
+      vec2 feuille=(vMonde.xz+${MARGE.toFixed(1)})/(uCarteTaille+${(MARGE * 2).toFixed(1)});
+      vec2 hors=max(-feuille,feuille-1.)*(uCarteTaille+${(MARGE * 2).toFixed(1)}); float dh=max(hors.x,hors.y)+(bruits(vMonde.xz*.9)-.5)*1.1;
+      vec2 fv=vec2(feuille.x,1.-feuille.y); vec3 papier=texture2D(uTeinte,fv).rgb*.8; vec3 en=texture2D(uEncre,fv).rgb;
+      vec2 pas=fwidth(fv*uPoints); float flou=clamp(max(pas.x,pas.y)*.75,.07,.5); vec3 net=smoothstep(.5-flou,.5+flou,en); papier=mix(papier,vec3(.56,.41,.205),net.b*.55);
+      float use=.8+.2*bruit(vMonde.xz*3.1); papier=mix(papier,vec3(.036,.016,.007),clamp(net.r*.92+en.r*.3,0.,.94)*use); papier=mix(papier,vec3(.2,.022,.012),net.g*.95*use);
+      float fibre=bruit(vMonde.xz*vec2(9.,31.))*.5+bruit(vMonde.xz*23.)*.5; papier*=.9+.18*fibre;
+      float brule=smoothstep(.12,.5,s)+smoothstep(-1.4,0.,dh)*.8; papier=mix(papier,vec3(.12,.055,.02),clamp(brule*brule*.95,0.,1.));
+      float bois=bruits(vec2(vMonde.x*.9+bruit(vMonde.xz*.2)*2.,vMonde.z*.05)); vec3 table=mix(vec3(.05,.026,.013),vec3(.10,.052,.024),bois)*(.45+.55*smoothstep(0.,2.2,dh));
+      diffuseColor.rgb=dh>0.?table:papier*1.02;`,
+    fragNormale: /* glsl */ `{ float e=.35; vec2 q=vMonde.xz*.55; vec3 pli=vec3(bruits(q-vec2(e,0.))-bruits(q+vec2(e,0.)),2.6,bruits(q-vec2(0.,e))-bruits(q+vec2(0.,e))); normal=normalize(normal+(viewMatrix*vec4(pli.x*.9,0.,pli.z*.9,0.)).xyz); }`,
+    fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.36,.07)*uBraise*smoothstep(.34,.5,s)*step(.001,s)*(1.6+1.4*bruit(vMonde.xz*5.+uT*2.));`,
   });
   const mesh = new THREE.Mesh(g, m);
-  mesh.renderOrder = 5;
+  mesh.renderOrder = -5;
   mesh.frustumCulled = false;
   return mesh;
 }

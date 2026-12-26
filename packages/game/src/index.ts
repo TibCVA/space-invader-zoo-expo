@@ -43,6 +43,7 @@ export function bootstrapEngine(force = false): void {
     spell: (id) => content.spell(id),
     skill: (id) => content.skill(id),
     artifact: (id) => content.artifact(id),
+    hero: (id) => content.HEROES[id],
   });
 
   linked = true;

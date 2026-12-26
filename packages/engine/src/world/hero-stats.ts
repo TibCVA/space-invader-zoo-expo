@@ -41,6 +41,7 @@ import {
   clampInt,
   content,
 } from '../core/index.js';
+import { effetsDeSpecialiste } from '../combat/hero.js';
 import { artifactEffects, artifactPrimary } from './artifacts.js';
 import { combineEffectBp, sumEffect } from './common.js';
 import { weatherHeroModifiers } from './weather.js';
@@ -128,7 +129,8 @@ export function skillEffectsAt(skill: SkillId, rank: SkillRank): SkillEffect[] {
 export function skillEffectsOf(hero: HeroInstance): SkillEffect[] {
   const out: SkillEffect[] = [];
   const ordered = hero.skills.slice().sort((a, b) => (a.skill < b.skill ? -1 : a.skill > b.skill ? 1 : 0));
-  for (const s of ordered) out.push(...skillEffectsAt(s.skill, s.rank));
+  const spec = content().HEROES[hero.def]?.specialty;
+  for (const s of ordered) out.push(...effetsDeSpecialiste(spec, s.skill, hero.level, skillEffectsAt(s.skill, s.rank)));
   return out;
 }
 

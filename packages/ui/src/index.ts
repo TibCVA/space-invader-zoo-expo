@@ -1,5 +1,5 @@
 /**
- * `@auvergne/ui` — design system de Heroes of Might and Magic, Auvergne Edition.
+ * `@auvergne/ui` — design system de « Les Contes du Forez ».
  *
  * Composants React sans aucune logique de jeu : ils lisent des propriétés et
  * émettent des rappels. Tout le dessin est vectoriel et généré ; aucun asset

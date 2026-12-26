@@ -203,12 +203,13 @@ export interface CombatModulePack {
   startCombat(
     state: GameState,
     params: {
-      attacker: { player: PlayerId; hero: HeroUid | null; army: (ArmyStack | null)[] };
+      attacker: { player: PlayerId; hero: HeroUid | null; army: (ArmyStack | null)[]; humeur?: { moral: number; fortune: number } };
       defender: {
         player: PlayerId | null;
         hero: HeroUid | null;
         town: TownUid | null;
         army: (ArmyStack | null)[];
+        humeur?: { moral: number; fortune: number };
         /** Tours de la place forte qui tirent au siège ; absent : le défaut. */
         towers?: number;
       };

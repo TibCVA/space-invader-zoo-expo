@@ -142,6 +142,25 @@ function reglerGarde(
   return events;
 }
 
+/**
+ * Referme le combat, puis fait passer l'expérience gagnée par la porte
+ * commune : les bonus d'apprentissage comptent, et le niveau tombe sur le
+ * champ de bataille, pas au prochain tas de bois ramassé.
+ */
+function conclure(state: GameState): GameEvent[] {
+  const c = state.combat;
+  const uid = c && c.winner !== null ? (c.winner === 0 ? c.attacker.hero : c.defender.hero) : null;
+  const avant = uid ? (state.heroes[uid]?.xp ?? 0) : 0;
+  const events = combatModule().resolveCombatOutcome(state);
+  const hero = uid ? state.heroes[uid] : undefined;
+  if (hero && hero.xp > avant) {
+    const gain = hero.xp - avant;
+    hero.xp = avant;
+    events.push(...worldModule().grantXp(state, hero, gain));
+  }
+  return events;
+}
+
 /** Piles encore debout dans un camp, prêtes à être réécrites dans un lieu. */
 function survivantsDe(state: GameState, side: 0 | 1): ArmyStack[] {
   const combat = state.combat;
@@ -803,7 +822,7 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
         const garde = gardeEnJeu(next);
         const survivants = garde ? survivantsDe(next, 1) : [];
         const vainqueur = next.combat.winner;
-        events.push(...combatModule().resolveCombatOutcome(next));
+        events.push(...conclure(next));
         if (garde) events.push(...reglerGarde(next, world, garde, survivants, vainqueur));
         invalidateWorldCache(world);
         events.push(...worldModule().checkVictory(next));
@@ -817,7 +836,7 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       const garde = gardeEnJeu(next);
       const survivants = garde ? survivantsDe(next, 1) : [];
       const vainqueur = next.combat?.winner ?? null;
-      events.push(...combatModule().resolveCombatOutcome(next));
+      events.push(...conclure(next));
       if (garde) events.push(...reglerGarde(next, world, garde, survivants, vainqueur));
       invalidateWorldCache(world);
       events.push(...worldModule().checkVictory(next));

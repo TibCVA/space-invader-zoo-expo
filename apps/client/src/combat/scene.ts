@@ -1,4 +1,5 @@
 /** Le champ de bataille en volume : arène découpée dans le pays, figurines, coups, sorts, sièges. */
+import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
 import { SIEGE_WALL_COL, creatureDef, hexKey, hexLine, hexPath, livingUnits, unitDef } from '@auvergne/engine';
 import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, WorldMap } from '@auvergne/engine';
@@ -577,7 +578,8 @@ export class SceneCombat implements Tableau {
       p.fig.allonger(11 * this.vitesse);
     }
     let der = -1;
-    await this.tween(0.24 + n * (vol ? 0.23 : 0.3), (k) => {
+    await this.tween(dureeTroupe(vol ? Math.max(1, l.length - 1) : n, vol), (x) => {
+      const k = allure(x, n);
       const q = courbe.getPoint(k);
       const t = courbe.getTangent(k);
       if (t.lengthSq() > 0) p.capVoulu = Math.atan2(t.x, t.z);
@@ -591,7 +593,7 @@ export class SceneCombat implements Tableau {
           this.particules.emettre({ grain: 'poussiere', en: q.clone().add(new THREE.Vector3(0, 0.03, 0)), nombre: 4, couleur: 0xa89878, rayon: 0.1, vitesse: 0.2, gravite: 0.05, duree: 0.8, taille: 0.17 });
         }
       }
-    });
+    }, false);
     p.hex = { ...vers };
     if (p.fig) p.fig.marche = false;
     if (vol) this.particules.emettre({ grain: 'poussiere', en: p.groupe.position.clone(), nombre: 12, couleur: 0xa89878, rayon: 0.15, vitesse: 0.5, duree: 0.8, taille: 0.22 });

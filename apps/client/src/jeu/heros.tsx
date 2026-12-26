@@ -1,10 +1,11 @@
 /** La fiche du héros, son grimoire de campagne et ses montées de niveau. */
 import { useState, type ReactElement } from 'react';
-import { ARTIFACTS, HEROES, SKILLS, SPELLS } from '@auvergne/content';
+import { ARTIFACTS, HEROES, replique, SKILLS, SPELLS } from '@auvergne/content';
 import { heroProgress, heroStats } from '@auvergne/engine';
 import type { ArtifactSlot, HeroUid } from '@auvergne/engine';
 import { RANGS, NOMS_EMPLACEMENTS, nombre, ORDRE_EMPLACEMENTS, signe } from '../screens/format.js';
 import { besaceDuHeros, choixDeNiveau, commandeDeNiveau, commandeDequipement, commandeDeRetrait, commandeDeSort, rangeesDArmee, sortsDAventure } from '../screens/heros-actions.js';
+import { specialiteDe } from '../logique/specialites.js';
 import { dispatch, useApp } from '../state/store.js';
 import { Bouton, bulle, couleurDe, Fenetre, Icon, imgHeros, Jauge, Onglets, Portrait, sonner } from '../ui/bases.js';
 import { regie } from './regie.js';
@@ -28,10 +29,11 @@ export function FicheHeros({ uid, fermer, lecture }: { uid: HeroUid; fermer: () 
   const p = heroProgress(h);
   const main = !lecture && h.owner === moi && g.activePlayer === moi;
   const besace = besaceDuHeros(h);
+  const sp = specialiteDe(d, h.level);
   const rangees = rangeesDArmee(g, h);
   return (
     <Fenetre titre={d.name} onFermer={fermer} large={880}>
-      <div className="duo" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.15fr)' }}>
+      <div className="duo du-heros">
         <div>
           <div style={{ display: 'flex', gap: 14 }}>
             <span className="portrait" style={{ width: 132, height: 165, borderColor: couleurDe(h.owner) }}>
@@ -57,6 +59,10 @@ export function FicheHeros({ uid, fermer, lecture }: { uid: HeroUid; fermer: () 
                 <div className="petit doux">{nom}</div>
               </div>
             ))}
+          </div>
+          <div className="tuile atout-heros" {...bulle(<><strong>Spécialité</strong>Ce que ce héros fait mieux que tous les autres.</>)}>
+            <Icon name={sp.icone} size={36} />
+            <div><div className="ton-or">{sp.nom}</div><div className="petit">{sp.effet}</div></div>
           </div>
           <div className="stats petit">
             <div {...bulle('Une troupe au moral haut agit parfois deux fois.')}>Moral <b>{signe(s.morale)}</b></div>
@@ -201,7 +207,8 @@ export function Niveau({ uid }: { uid: HeroUid }): ReactElement | null {
   const d = HEROES[h.def]!;
   return (
     <Fenetre titre={`${d.name} passe au niveau ${h.level}`} large={640} icone={<Portrait heros={h.def} taille={54} couleur={couleurDe(h.owner)} />}>
-      <p style={{ textAlign: 'center', margin: '4px 0 14px' }}>
+      <p className="replique" style={{ textAlign: 'center' }}>« {replique(h.def, 'niveau', h.level)} »</p>
+      <p style={{ textAlign: 'center', margin: '8px 0 14px' }}>
         <span className="ton-or">{c.primaire}</span>. Quelle leçon tirer de la route ?
       </p>
       <div className="choix" style={{ '--m': '220px' } as never}>

@@ -137,7 +137,7 @@ export function UIGallery({ className }: UIGalleryProps = {}): ReactElement {
       <header className="hmm-galerie__fronton">
         <h1 className="hmm-titre hmm-titre--sombre hmm-galerie__titre">Planche du design system</h1>
         <p className="hmm-galerie__sous">
-          Heroes of Might and Magic — Auvergne Edition · parchemin sur granit, ferrures et filets d'or
+          Les Contes du Forez · parchemin sur granit, ferrures et filets d'or
         </p>
         <div className="hmm-galerie__rangee hmm-centre" style={{ marginTop: 20 }}>
           <FactionBlazon faction="granit" size={92} title="Blason de la Châtellenie de Granit" />

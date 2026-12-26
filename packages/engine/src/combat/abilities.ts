@@ -49,6 +49,9 @@ import { damageFortification, fortificationAt, parseFortificationUid } from './s
 
 /* ──────────────────────────── Description (UI) ──────────────────────────── */
 
+/** Points de base lus par un humain : 250 → « 2,5 ». */
+const pour100 = (bp: number): string => String(bp / 100).replace('.', ',');
+
 /** Texte français d'une capacité, pour l'info-bulle de la fiche de pile. */
 export function describeAbility(a: CreatureAbility): string {
   switch (a.kind) {
@@ -59,7 +62,7 @@ export function describeAbility(a: CreatureAbility): string {
     case 'retaliations':
       return `Riposte jusqu'à ${a.count} fois par round.`;
     case 'charge_bonus':
-      return `Charge : +${a.perHex} BP de dégâts par hexagone parcouru, jusqu'à +${a.max} BP.`;
+      return `Charge : +${pour100(a.perHex)} % de dégâts par case parcourue, jusqu'à +${pour100(a.max)} %.`;
     case 'knockback':
       return `Après une charge d'au moins ${a.minHexes} hexagones, repousse la cible d'un hexagone.`;
     case 'slow_on_hit':
@@ -89,9 +92,9 @@ export function describeAbility(a: CreatureAbility): string {
     case 'range_penalty_immune':
       return 'Aucune pénalité de tir à longue portée.';
     case 'siege_bonus':
-      return `Machine de siège : +${a.bp} BP de dégâts contre les ouvrages.`;
+      return `Machine de siège : +${pour100(a.bp)} % de dégâts contre les ouvrages.`;
     case 'terrain_bonus':
-      return `Sur ${a.terrain} : +${a.attackBp} BP d'attaque, +${a.defenseBp} BP de défense.`;
+      return `En terrain « ${a.terrain} » : +${pour100(a.attackBp)} % d'attaque, +${pour100(a.defenseBp)} % de défense.`;
     default:
       return 'Capacité inconnue.';
   }

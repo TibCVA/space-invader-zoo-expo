@@ -7,9 +7,10 @@
  * de compétences et d'artefacts fournis par le pont de contenu.
  */
 
-import type { HeroInstance, SkillEffect } from '../types.js';
-import { artifactDef, skillEffects } from './content.js';
+import type { CampDeCombat, HeroInstance, HeroSpecialty, SkillEffect, SkillId } from '../types.js';
+import { artifactDef, heroDef, skillEffects } from './content.js';
 
+/** Les champs en `Bp` sont des écarts : 600 vaut « six pour cent de plus ». */
 export interface HeroCombatBonuses {
   /** ajouté à l'attaque de chaque pile alliée */
   attack: number;
@@ -29,6 +30,8 @@ export interface HeroCombatBonuses {
   summonBp: number;
   /** rangées de déploiement supplémentaires (compétence Tactique) */
   tacticsRows: number;
+  /** troupe favorite du capitaine */
+  favori: CampDeCombat['favori'];
 }
 
 export function emptyHeroBonuses(): HeroCombatBonuses {
@@ -48,6 +51,7 @@ export function emptyHeroBonuses(): HeroCombatBonuses {
     flankBp: 0,
     summonBp: 0,
     tacticsRows: 0,
+    favori: null,
   };
 }
 
@@ -60,28 +64,28 @@ function applyEffect(out: HeroCombatBonuses, e: SkillEffect): void {
       out.fortune += e.value;
       break;
     case 'spell_power_bp':
-      out.spellPowerBp += e.bp;
+      out.spellPowerBp += e.bp - 10000;
       break;
     case 'first_strike_bp':
-      out.firstStrikeBp += e.bp;
+      out.firstStrikeBp += e.bp - 10000;
       break;
     case 'defense_bp':
-      out.defenseBp += e.bp;
+      out.defenseBp += e.bp - 10000;
       break;
     case 'heal_bp':
-      out.healBp += e.bp;
+      out.healBp += e.bp - 10000;
       break;
     case 'siege_damage_bp':
-      out.siegeDamageBp += e.bp;
+      out.siegeDamageBp += e.bp - 10000;
       break;
     case 'resist_bp':
       out.resistBp += e.bp;
       break;
     case 'flank_bp':
-      out.flankBp += e.bp;
+      out.flankBp += e.bp - 10000;
       break;
     case 'summon_bp':
-      out.summonBp += e.bp;
+      out.summonBp += e.bp - 10000;
       break;
     case 'tactics_rows':
       out.tacticsRows += e.value;
@@ -89,6 +93,25 @@ function applyEffect(out: HeroCombatBonuses, e: SkillEffect): void {
     default:
       break;
   }
+}
+
+/** Une spécialité de créature plafonne à moitié en plus : le héros aide, il ne remplace pas l'armée. */
+export const FAVORI_MAX_BP = 5000;
+
+/**
+ * Une compétence dont le héros a fait sa spécialité porte cinq pour cent de
+ * plus par niveau. Les effets entiers (moral, mana) gagnent un point au
+ * cinquième niveau : on ne coupe pas un point de moral en vingt.
+ */
+export function effetsDeSpecialiste(spec: HeroSpecialty | undefined, skill: SkillId, niveau: number, effets: readonly SkillEffect[]): SkillEffect[] {
+  if (spec?.kind !== 'skill' || spec.skill !== skill) return effets.slice();
+  const pour100 = 100 + 5 * Math.max(0, niveau);
+  return effets.map((e): SkillEffect => {
+    if (e.kind === 'resist_bp') return { ...e, bp: Math.trunc((e.bp * pour100) / 100) };
+    if ('bp' in e) return { ...e, bp: 10000 + Math.trunc(((e.bp - 10000) * pour100) / 100) };
+    if (e.kind === 'morale' || e.kind === 'mana_regen') return { ...e, value: e.value + (niveau >= 5 ? 1 : 0) };
+    return { ...e };
+  });
 }
 
 /**
@@ -103,9 +126,12 @@ export function heroCombatBonuses(hero: HeroInstance | null): HeroCombatBonuses 
   out.mystique = hero.mystique;
   out.savoir = hero.savoir;
 
+  const spec = heroDef(hero.def)?.specialty;
   for (const s of hero.skills) {
-    for (const e of skillEffects(s.skill, s.rank)) applyEffect(out, e);
+    for (const e of effetsDeSpecialiste(spec, s.skill, hero.level, skillEffects(s.skill, s.rank))) applyEffect(out, e);
   }
+  if (spec?.kind === 'creature') out.favori = { creature: spec.creature, bp: Math.min(FAVORI_MAX_BP, spec.perLevelBp * hero.level) };
+  if (spec?.kind === 'siege') out.siegeDamageBp += spec.bp - 10000;
 
   const worn: string[] = [];
   for (const key of Object.keys(hero.artifacts)) {
@@ -129,6 +155,21 @@ export function heroCombatBonuses(hero: HeroInstance | null): HeroCombatBonuses 
   if (out.fortune > 3) out.fortune = 3;
   if (out.fortune < -3) out.fortune = -3;
   return out;
+}
+
+/** Le relevé d'un camp, figé à l'ouverture du combat. `humeur` : moral et fortune lus sur la fiche du héros. */
+export function campDeCombat(hero: HeroInstance | null, humeur?: { moral: number; fortune: number }): CampDeCombat {
+  const b = heroCombatBonuses(hero);
+  return {
+    assautBp: b.firstStrikeBp,
+    defenseBp: b.defenseBp,
+    flancBp: b.flankBp,
+    siegeBp: b.siegeDamageBp,
+    soinBp: b.healBp,
+    favori: b.favori,
+    moral: humeur?.moral ?? b.morale,
+    fortune: humeur?.fortune ?? b.fortune,
+  };
 }
 
 /** Rangées de déploiement : 2 par défaut, 3 avec la Tactique. */
