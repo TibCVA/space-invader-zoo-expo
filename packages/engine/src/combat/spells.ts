@@ -208,6 +208,7 @@ export function castCombatSpell(
 
   journal(`Le héros lance « ${spell.name} ».`, {
     sort: spell.id,
+    camp: side,
     cout,
     mana: hero.mana,
   });

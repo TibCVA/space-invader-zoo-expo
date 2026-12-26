@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { communs } from './communs.js';
 
-export type Grain = 'fumee' | 'etincelle' | 'poussiere' | 'eclat' | 'feuille' | 'eau' | 'magie';
-const GENRE: Record<Grain, number> = { fumee: 0, poussiere: 0, eau: 0, etincelle: 1, magie: 1, eclat: 2, feuille: 3 };
+export type Grain = 'fumee' | 'etincelle' | 'poussiere' | 'eclat' | 'feuille' | 'eau' | 'magie' | 'debris';
+const GENRE: Record<Grain, number> = { fumee: 0, poussiere: 0, eau: 0, etincelle: 1, magie: 1, eclat: 2, feuille: 3, debris: 4 };
 
 export interface Emission {
   grain: Grain;
@@ -55,14 +55,15 @@ export class Particules {
       uniforms: { uT: communs.uT, uEchelle: this.uEchelle, uSoleilCol: communs.uSoleilCol, uNuit: communs.uNuit },
       vertexShader: /* glsl */ `attribute vec4 vit,vie,teinte; uniform float uT,uEchelle; varying vec4 vC; varying vec2 vG; varying float vR;
         void main(){ float t=uT-vie.x; float k=t/max(vie.y,.001); if(k<0.||k>1.||vie.y<=0.){ gl_Position=vec4(2.,2.,2.,1.); gl_PointSize=0.; return; }
-          vec3 p=position+vit.xyz*(vie.w<.5?(1.-exp(-t*2.2))/2.2:t); p.y+=.5*vit.w*t*t; p.x+=sin(uT*2.+teinte.w*40.)*.06*(vie.w>2.5?6.:1.)*k;
+          vec3 p=position+vit.xyz*(vie.w<.5?(1.-exp(-t*2.2))/2.2:t); p.y+=.5*vit.w*t*t; p.x+=sin(uT*2.+teinte.w*40.)*.06*(vie.w>3.5?0.:vie.w>2.5?6.:1.)*k;
           vec4 v=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; float s=vie.z*(vie.w<.5?.5+k*1.6:vie.w<1.5?1.-k*.7:vie.w<2.5?sin(k*3.1416):1.);
-          gl_PointSize=min(256.,s*uEchelle/max(.1,-v.z)); vC=vec4(teinte.rgb,k); vG=vec2(vie.w,teinte.w); vR=teinte.w*6.28+uT*(teinte.w-.5)*3.; }`,
+          gl_PointSize=min(256.,s*uEchelle/max(.1,-v.z)); vC=vec4(teinte.rgb,k); vG=vec2(vie.w,teinte.w); vR=teinte.w*6.28+uT*(teinte.w-.5)*(vie.w>3.5?18.:3.); }`,
       fragmentShader: /* glsl */ `varying vec4 vC; varying vec2 vG; varying float vR; uniform vec3 uSoleilCol; uniform float uNuit;
         void main(){ vec2 q=gl_PointCoord*2.-1.; float c=cos(vR),s=sin(vR); q=mat2(c,-s,s,c)*q; float d=length(q),k=vC.a; vec3 col=vC.rgb; float a;
           if(vG.x<.5){ a=smoothstep(1.,.1,d)*(1.-smoothstep(.35,1.,k))*smoothstep(0.,.08,k)*.42; col*=mix(.55,.95,smoothstep(.6,-.7,gl_PointCoord.y*2.-1.))*(1.-uNuit*.6); gl_FragColor=vec4(col*a,a); }
           else if(vG.x<1.5){ a=pow(max(0.,1.-d),2.2)*(1.-k*k); gl_FragColor=vec4(col*a*4.5,a*.15); }
           else if(vG.x<2.5){ float r=max(0.,1.-abs(q.x)*9.)*max(0.,1.-abs(q.y))+max(0.,1.-abs(q.y)*9.)*max(0.,1.-abs(q.x))+pow(max(0.,1.-d),5.); gl_FragColor=vec4(col*r*3.5,0.); }
+          else if(vG.x>3.5){ float an=max(abs(q.x)+q.y*.35,abs(q.y)*(.9+vG.y*.6)); if(an>.66||k>.92) discard; gl_FragColor=vec4(col*(.45+.75*step(q.x*.6,q.y)),1.); }
           else { float f=step(abs(q.y),(1.-q.x*q.x)*.5)*(1.-smoothstep(.8,1.,k)); if(f<.5) discard; gl_FragColor=vec4(col*(.6+.4*abs(sin(vR))),1.); } }`,
     });
     this.points = new THREE.Points(g, m);

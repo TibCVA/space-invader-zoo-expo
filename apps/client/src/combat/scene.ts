@@ -17,16 +17,16 @@ import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
+import { Effets, FEU, SPECTRE, VENIN, type SonCombat } from './effets.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
 import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS } from './lieu.js';
 import { geoRempart, geoTour, matiereArdoise, matiereBois, matierePierre } from './murs.js';
 
-export type SonCombat = 'epee' | 'arc' | 'impact' | 'sort' | 'mort' | 'pas' | 'mur';
 
 export interface EvenementsCombat {
   clic?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, bouton: number): void;
   survol?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, x: number, y: number): void;
-  son?(s: SonCombat): void;
+  son?(s: SonCombat, volume?: number): void;
   journal?(e: CombatLogEntry): void;
 }
 
@@ -45,7 +45,10 @@ interface Pile {
   morte: boolean;
 }
 
-const ECOLES: Record<string, [number, number]> = { braises: [0xff7a22, 0xffd27a], sources: [0x4fb8ff, 0xd6f3ff], brumes: [0xb9a8ff, 0xf0eaff], racines: [0x7ed04a, 0xe6ffb0] };
+/** Les écoles : cœur, corps, fumée. */
+const ECOLES: Record<string, readonly [number, number, number]> = { braises: FEU, sources: [0xf2fdff, 0x3fb4ff, 0x20405a], brumes: SPECTRE, racines: [0xf0ffc0, 0x6fd23a, 0x23301a] };
+const OR = [0xfff6d8, 0xffc24a, 0x3a2a14] as const;
+const ACIER = [0xffffff, 0xffe2b0, 0x2a2622] as const;
 const texte = (d: CombatLogEntry['detail'], k: string): string | null => (typeof d?.[k] === 'string' ? (d[k] as string) : null);
 const nombre = (d: CombatLogEntry['detail'], k: string): number | null => (typeof d?.[k] === 'number' ? (d[k] as number) : null);
 
@@ -77,8 +80,7 @@ export class SceneCombat implements Tableau {
   private readonly piles = new Map<string, Pile>();
   private readonly taches = new Set<(dt: number) => boolean>();
   private readonly murs = new Map<string, { groupe: THREE.Object3D; etat: number }>();
-  private readonly flash = new THREE.PointLight(0xffffff, 0, 6, 1.6);
-  private readonly onde: THREE.Mesh;
+  private readonly effets: Effets;
   private ralenti = 0;
   private activeUid: string | null = null;
   private debranche: () => void;
@@ -87,6 +89,7 @@ export class SceneCombat implements Tableau {
   private bas = false;
   private tournee = 0;
   private battement = 0;
+  private ombre = 0;
   private libere = false;
   private readonly heros: Figurine[] = [];
   private readonly y0: number;
@@ -110,26 +113,23 @@ export class SceneCombat implements Tableau {
     this.camera.near = 0.1;
     this.camera.far = 160;
     this.ambiance = new Ambiance(moteur.rendu, this.scene, moteur.qualite.ombres);
-    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief), this.flash);
-    this.particules = new Particules(2200, moteur.qualite.particules);
+    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief));
+    this.particules = new Particules(3600, moteur.qualite.particules);
     this.grille = new Grille(this.y0 + 0.012);
     this.scene.add(this.particules.points, this.grille.mesh);
     this.etiquettes.className = 'etiquettes';
     this.brume = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
     this.brume.needsUpdate = true;
-    this.onde = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        uniforms: { k: { value: 1 }, c: { value: new THREE.Color(1, 1, 1) } },
-        vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: 'varying vec2 v; uniform float k; uniform vec3 c; void main(){ float d=length(v); float r=k*.95; float a=smoothstep(r-.22,r,d)*smoothstep(r+.03,r,d)*(1.-k)*2.4; gl_FragColor=vec4(c*a,a); }',
-      }),
-    );
-    this.onde.visible = false;
-    this.scene.add(this.onde);
+    this.effets = new Effets({
+      scene: this.scene,
+      camera: this.camera,
+      cam: this.cam,
+      particules: this.particules,
+      sol: this.y0,
+      tween: (d, f, doux) => this.tween(d, f, doux),
+      attendre: (d) => this.attendre(d),
+      son: (x, v) => this.evenements.son?.(x, v),
+    });
     this.debranche = brancherGestes(
       moteur.canevas,
       this.cam,
@@ -187,7 +187,7 @@ export class SceneCombat implements Tableau {
         s.heros[cote < 0 ? 0 : 1] = f;
       });
     }
-    await s.synchroniser(c, true);
+    await Promise.all([s.synchroniser(c, true), s.effets.prechauffer(moteur.rendu)]);
     return s;
   }
 
@@ -330,11 +330,7 @@ export class SceneCombat implements Tableau {
         continue;
       }
       if ((o.kind === 'mur' || o.kind === 'porte') && m.etat !== (o.state ?? 0)) {
-        const p = m.groupe.position.clone().add(new THREE.Vector3(0, 0.35, 0));
-        this.particules.emettre({ grain: 'poussiere', en: p, nombre: 26, couleur: 0xb0a894, rayon: 0.3, vitesse: 0.9, gravite: 0.1, duree: 1.7, taille: 0.6 });
-        this.particules.emettre({ grain: 'feuille', en: p, nombre: 22, couleur: 0x8d887c, couleur2: 0x5c5850, rayon: 0.25, vitesse: 1.6, gravite: -5, duree: 0.9, taille: 0.09 });
-        this.cam.secouer(0.05);
-        this.evenements.son?.('mur');
+        this.effets.fracasser(m.groupe.position.clone().add(new THREE.Vector3(0, 0.35, 0)), (o.state ?? 0) === 2 ? 1 : 0.55);
         if (o.kind === 'mur') this.dresserMur(o);
         else this.dresserPorte(o);
       }
@@ -513,41 +509,29 @@ export class SceneCombat implements Tableau {
   /** Joue le journal d'une action, ligne par ligne, puis cale l'état final. */
   async jouer(lignes: readonly CombatLogEntry[], avant: CombatState, apres: CombatState): Promise<void> {
     this.combat = avant;
-    for (const e of lignes) {
+    for (let i = 0; i < lignes.length; i++) {
       if (this.libere) return;
+      const e = lignes[i]!;
       this.evenements.journal?.(e);
       const d = e.detail;
       const uid = texte(d, 'unite');
       const p = uid ? this.piles.get(uid) : undefined;
       if (e.kind === 'attaque') await this.assaut(e);
-      else if (e.kind === 'mort') {
-        const m = this.piles.get(texte(d, 'cible') ?? '');
-        if (m && !m.morte) {
-          this.evenements.son?.('mort');
-          this.compter(m, 0);
-          this.enterrer(m);
-          this.particules.emettre({ grain: 'fumee', en: m.groupe.position.clone().add(new THREE.Vector3(0, 0.15, 0)), nombre: 14, couleur: 0x6a6058, rayon: 0.2, vitesse: 0.25, vers: new THREE.Vector3(0, 0.3, 0), duree: 1.8, taille: 0.45 });
-          await this.attendre(0.55);
+      else if (e.kind === 'mort' || e.kind === 'sort') {
+        /* un sort et tous ses effets, ou toutes les chutes d'un coup, se jouent ensemble */
+        const suite = [e];
+        while (lignes[i + 1]?.kind === e.kind && nombre(lignes[i + 1]!.detail, 'cout') === null) {
+          suite.push(lignes[++i]!);
+          this.evenements.journal?.(lignes[i]!);
         }
-      } else if (e.kind === 'sort') await this.sort(e);
-      else if (e.kind === 'capacite') {
-        /* venin et feu du fossé rongent la pile elle-même ; seul un bloc jeté au mur ne compte pas de pertes */
-        const blesse = this.piles.get(texte(d, 'cible') ?? '') ?? (nombre(d, 'pertes') !== null ? p : undefined);
-        const pris = nombre(d, 'degats') ?? 0;
-        if (blesse && pris > 0) {
-          this.encaisser(blesse, null, pris, nombre(d, 'pertes') ?? 0);
-          await this.attendre(0.45);
-        } else if (p && pris > 0) await this.cogner(p);
-        else if (p?.fig) {
-          this.eclore(p, 0xffd27a, 0xfff2cc);
-          this.mention(p, court(e.text), 'or');
-          await p.fig.jouer('sort', undefined, this.vitesse);
-        }
-      } else if (e.kind === 'moral' || e.kind === 'fortune') {
+        await (e.kind === 'sort' ? this.sortilege(suite, apres) : this.tomber(suite));
+      } else if (e.kind === 'capacite') await this.capacite(e, p, apres);
+      else if (e.kind === 'moral' || e.kind === 'fortune') {
         if (p) {
           const bon = /^(Élan|Fortune !)/.test(e.text);
           this.mention(p, e.kind === 'moral' ? (bon ? 'Élan !' : 'Flottement…') : bon ? 'Fortune !' : 'Malchance…', bon ? 'or' : 'gris');
-          this.eclore(p, bon ? 0xffd27a : 0x8899aa, bon ? 0xfff2cc : 0x556677);
+          this.evenements.son?.(bon ? 'faveur' : 'malefice', 0.6);
+          this.eclore(p, bon ? OR : [0xc8d4e0, 0x74869a, 0x2a3038]);
           await this.attendre(0.5);
         }
       } else if (p) {
@@ -556,7 +540,8 @@ export class SceneCombat implements Tableau {
         if (col !== null && row !== null) await this.marcher(p, { col, row });
         else if (/se met(tent)? en défense/.test(e.text)) {
           this.mention(p, 'En garde', 'bleu');
-          this.eclore(p, 0x8fc4ff, 0xe8f4ff);
+          this.evenements.son?.('lame', 0.45);
+          this.eclore(p, [0xf0f8ff, 0x7fb8ff, 0x22303c]);
           await this.attendre(0.42);
         } else if (/patiente(nt)?\b/.test(e.text)) {
           this.mention(p, 'Attend', 'gris');
@@ -565,6 +550,67 @@ export class SceneCombat implements Tableau {
       }
     }
     if (!this.libere) await this.synchroniser(apres);
+  }
+
+  /** Les troupes anéanties s'effondrent, l'une sur l'autre. */
+  private async tomber(l: readonly CombatLogEntry[]): Promise<void> {
+    for (const e of l) {
+      const m = this.piles.get(texte(e.detail, 'cible') ?? '');
+      if (!m || m.morte) continue;
+      this.evenements.son?.('mort');
+      this.compter(m, 0);
+      this.enterrer(m);
+      const p = m.groupe.position.clone().add(new THREE.Vector3(0, 0.15, 0));
+      this.effets.onde(p, 0.8, [0, 0x8d7a60, 0], 0.7);
+      this.particules.emettre({ grain: 'fumee', en: p, nombre: 18, couleur: 0x6a6058, rayon: 0.24, vitesse: 0.35, vers: new THREE.Vector3(0, 0.3, 0), duree: 1.9, taille: 0.5 });
+      this.particules.emettre({ grain: 'magie', en: p, nombre: 22, couleur: 0xff9a3c, couleur2: 0xfff0c0, rayon: 0.25, vitesse: 0.15, vers: new THREE.Vector3(0, 0.8, 0), duree: 1.6, taille: 0.055, etale: 0.5 });
+      await this.attendre(0.14);
+    }
+    await this.attendre(0.45);
+  }
+
+  /** Ce que font les troupes hors des coups ordinaires : venin, bloc lancé, souffle, soin. */
+  private async capacite(e: CombatLogEntry, p: Pile | undefined, apres: CombatState): Promise<void> {
+    const d = e.detail;
+    const c = this.piles.get(texte(d, 'cible') ?? '');
+    /* venin et feu du fossé rongent la pile elle-même ; seul un bloc jeté au mur ne compte pas de pertes */
+    const blesse = c ?? (nombre(d, 'pertes') !== null ? p : undefined);
+    const pris = nombre(d, 'degats') ?? 0;
+    if (blesse && pris > 0) {
+      const en = this.coeur(blesse);
+      if (p && p !== blesse) {
+        /* le colosse arrache un bloc et le lance */
+        this.regarder(p, en);
+        void p.fig?.jouer('tir', undefined, this.vitesse);
+        await this.effets.rocher(this.main(p, en), en, 0.15);
+      } else if (/venin/i.test(e.text)) {
+        this.effets.maudire(blesse.groupe.position, blesse.h, VENIN);
+        this.evenements.son?.('malefice', 0.7);
+      } else if (/souffle/i.test(e.text)) this.effets.exploser(en, 0.5, VENIN);
+      else if (/braises/i.test(e.text)) this.effets.brasier(blesse.groupe.position, 0.2, 5, FEU, 0.8);
+      this.encaisser(blesse, null, pris, nombre(d, 'pertes') ?? 0);
+      return this.attendre(0.45);
+    }
+    if (nombre(d, 'structure') !== null) {
+      this.majMurs(apres);
+      return this.attendre(0.35);
+    }
+    if (p && pris > 0) {
+      const o = apres.obstacles.find((x) => this.murs.has(`${x.at.col},${x.at.row}`) && this.murs.get(`${x.at.col},${x.at.row}`)!.etat !== (x.state ?? 0));
+      if (!o || !/lance/.test(e.text)) return this.cogner(p);
+      const en = centreHex(o.at, this.y0 + 0.4);
+      this.regarder(p, en);
+      void p.fig?.jouer('tir', undefined, this.vitesse);
+      return this.effets.rocher(this.main(p, en), en, 0.15);
+    }
+    const cible = c ?? p;
+    if (!cible) return;
+    const soin = nombre(d, 'soin');
+    this.evenements.son?.(soin ? 'soin' : 'faveur', 0.6);
+    this.eclore(cible, soin ? ECOLES['sources']! : OR);
+    this.mention(cible, soin ? `+${soin} vie` : court(e.text), soin ? 'vert' : 'or');
+    if (p?.fig) await p.fig.jouer('sort', undefined, this.vitesse);
+    else await this.attendre(0.4);
   }
 
   private async marcher(p: Pile, vers: HexCoord): Promise<void> {
@@ -581,6 +627,10 @@ export class SceneCombat implements Tableau {
       p.fig.marche = true;
       p.fig.allonger(11 * this.vitesse);
     }
+    const { allure: port } = morphologie(p.creature);
+    const sabots = port === 'cavalier' || /_t5/.test(p.creature);
+    const lourd = port === 'colosse';
+    if (vol) this.evenements.son?.('ailes');
     let der = -1;
     await this.tween(dureeTroupe(vol ? Math.max(1, l.length - 1) : n, vol), (x) => {
       const k = allure(x, n);
@@ -593,7 +643,8 @@ export class SceneCombat implements Tableau {
       if (pas !== der) {
         der = pas;
         if (!vol) {
-          this.evenements.son?.('pas');
+          this.evenements.son?.(sabots ? 'galop' : lourd ? 'masse' : 'pas', lourd ? 0.45 : 0.7);
+          if (lourd) this.cam.secouer(0.014);
           this.particules.emettre({ grain: 'poussiere', en: q.clone().add(new THREE.Vector3(0, 0.03, 0)), nombre: 4, couleur: 0xa89878, rayon: 0.1, vitesse: 0.2, gravite: 0.05, duree: 0.8, taille: 0.17 });
         }
       }
@@ -610,10 +661,8 @@ export class SceneCombat implements Tableau {
   /** Coup porté à la muraille : le geste, le fracas, et la pierre qui vole. */
   private async cogner(a: Pile): Promise<void> {
     await a.fig?.jouer('assaut', () => {
-      this.evenements.son?.('mur');
-      this.cam.secouer(0.05);
       const vers = new THREE.Vector3(Math.sin(a.capVoulu), 0, Math.cos(a.capVoulu));
-      this.particules.emettre({ grain: 'poussiere', en: a.groupe.position.clone().addScaledVector(vers, PAS * 0.8).add(new THREE.Vector3(0, 0.6, 0)), nombre: 16, couleur: 0xa89c8a, rayon: 0.3, vitesse: 0.9, gravite: -1.2, duree: 0.9, taille: 0.3 });
+      this.effets.fracasser(a.groupe.position.clone().addScaledVector(vers, PAS * 0.8).add(new THREE.Vector3(0, 0.4, 0)), 0.5, 'masse');
     }, this.vitesse);
     await this.attendre(0.12);
   }
@@ -627,9 +676,11 @@ export class SceneCombat implements Tableau {
     const tc = nombre(d, 'tourCol');
     const tr = nombre(d, 'tourRow');
     if (!a && tc !== null && tr !== null && c) {
-      await this.trait(centreHex({ col: tc, row: tr }, this.y0 + 1.3), c, 'pierre');
+      c.fig?.lisere(0xff5030, 1);
+      await this.effets.volee(centreHex({ col: tc, row: tr }, this.y0 + 1.15), c.groupe.position, c.h, 5, { carreau: true, couleur: 0xffb060 });
       this.encaisser(c, null, degats, pertes);
-      await this.attendre(0.4);
+      await this.attendre(0.45);
+      this.designer(this.activeUid);
       return;
     }
     if (!a) return;
@@ -641,139 +692,258 @@ export class SceneCombat implements Tableau {
     await this.attendre(0.16);
     if (riposte) this.mention(a, 'Riposte', 'rouge');
     if (tir) {
-      let lache: () => void = () => undefined;
-      const pret = new Promise<void>((r) => (lache = r));
-      const geste = a.fig?.jouer('tir', lache, this.vitesse) ?? (lache(), Promise.resolve());
-      await pret;
-      this.evenements.son?.('arc');
-      await this.trait(a.groupe.position.clone().add(new THREE.Vector3(0, a.h * 0.66, 0)), c, a.creature.startsWith('ermitage_t6') ? 'pierre' : a.creature.includes('t4') || a.creature.startsWith('ermitage_t1') ? 'magie' : 'fleche');
+      const geste = a.fig?.jouer('tir', undefined, this.vitesse) ?? Promise.resolve();
+      c.fig?.lisere(0xff5030, 1);
+      await this.attendre(0.12);
+      const carreau = a.creature.startsWith('granit');
+      /* une grosse troupe tire dru : dix traits au plus, l'œil doit pouvoir les suivre */
+      const n = Math.min(this.moteur.qualite.nom === 'eco' ? 6 : 10, 3 + Math.round(Math.log2(Math.max(1, a.compte))));
+      await this.effets.volee(this.main(a, c.groupe.position), c.groupe.position, c.h, n, { carreau, couleur: carreau ? 0xffd48a : 0x9be86a });
       this.encaisser(c, a, degats, pertes);
       await geste;
-      await this.attendre(0.16);
+      await this.attendre(0.3);
+      this.designer(this.activeUid);
       return;
     }
     const de = a.groupe.position.clone();
-    const vers = de.clone().lerp(c.groupe.position, 0.34);
-    this.evenements.son?.('epee');
-    void this.tween(0.3, (k) => a.groupe.position.lerpVectors(de, vers, k));
+    /* la vouivre crache de sa place ; les autres vont au corps */
+    const vers = de.clone().lerp(c.groupe.position, a.creature.startsWith('ermitage_t7') ? -0.12 : 0.34);
+    const charge = /_t5|granit_t6/.test(a.creature);
+    this.evenements.son?.(charge ? 'galop' : a.creature.startsWith('ermitage_t7') ? 'clameur' : 'lame', 0.8);
+    void this.tween(0.3, (k) => {
+      a.groupe.position.lerpVectors(de, vers, k);
+      if (charge) this.particules.emettre({ grain: 'poussiere', en: a.groupe.position.clone().add(new THREE.Vector3(0, 0.05, 0)), nombre: 2, couleur: 0xa89878, rayon: 0.12, vitesse: 0.4, duree: 0.9, taille: 0.26 });
+    });
     let touche: () => void = () => undefined;
     const contact = new Promise<void>((r) => (touche = r));
     const geste = a.fig?.jouer('assaut', touche, this.vitesse) ?? (touche(), Promise.resolve());
     await contact;
+    await this.porter(a, c);
     this.encaisser(c, a, degats, pertes);
     await geste;
     await this.tween(0.24, (k) => a.groupe.position.lerpVectors(vers, de, k));
     a.groupe.position.copy(centreHex(a.hex, this.y0));
   }
 
-  private encaisser(c: Pile, a: Pile | null, degats: number, pertes: number): void {
+  /** Chacun frappe à sa manière : la lame, la griffe, la charge, le poing de granit, le venin. */
+  private async porter(a: Pile, c: Pile): Promise<void> {
+    const en = this.coeur(c);
+    /* l'axe du coup se lit de pied à pied : la différence de taille ne doit pas l'incliner */
+    const de = a.groupe.position.clone().setY(en.y);
+    const f = this.effets;
+    const port = morphologie(a.creature).allure;
+    if (a.creature.startsWith('ermitage_t7')) {
+      await f.souffler(this.main(a, en), en, VENIN);
+      f.exploser(en, 0.45, VENIN);
+    } else if (port === 'colosse') f.fracasser(c.groupe.position.clone().setY(this.y0 + 0.1), 0.8);
+    else if (port === 'cavalier') {
+      f.transpercer(de, en, 1, ACIER);
+      this.evenements.son?.('masse');
+    } else if (port === 'aile' || port === 'rapace' || a.creature.startsWith('ermitage_t3')) {
+      f.entailler(de, en, port === 'aile' ? 0.8 : 0.58, a.camp === 0 ? OR : [0xffffff, 0xff7a5a, 0], true);
+      this.evenements.son?.('griffe');
+      /* le Griffon Couronné commande à l'orage de Pamole */
+      if (a.creature === 'granit_t7_up') await f.foudre(en.clone().add(new THREE.Vector3(-0.5, 3.4, -0.9)), c.groupe.position.clone().setY(this.y0 + 0.05), [0xffffff, 0x6fb0ff, 0x1c2230]);
+    } else if (a.creature.startsWith('granit_t5')) f.fracasser(c.groupe.position.clone().setY(this.y0 + 0.1), 0.45, 'masse');
+    else {
+      f.entailler(de, en, 0.58, a.creature.includes('t4') ? OR : a.creature.startsWith('ermitage_t5') ? ECOLES['sources']! : ACIER);
+      if (port === 'robe') this.evenements.son?.('masse', 0.6);
+    }
+    if (port !== 'colosse') await this.attendre(0.07);
+  }
+
+  /** Le milieu du corps, là où portent les coups. */
+  private coeur(p: Pile): THREE.Vector3 {
+    return p.groupe.position.clone().add(new THREE.Vector3(0, p.h * 0.52, 0));
+  }
+
+  /** La main, l'arc ou la gueule, du côté de la cible. */
+  private main(p: Pile, vers: THREE.Vector3): THREE.Vector3 {
+    const s = vers.clone().sub(p.groupe.position).setY(0).normalize();
+    return p.groupe.position.clone().addScaledVector(s, 0.17).add(new THREE.Vector3(0, p.h * 0.62, 0));
+  }
+
+  private encaisser(c: Pile, a: Pile | null, degats: number, pertes: number, saut = 0): void {
     const p = c.groupe.position.clone().add(new THREE.Vector3(0, c.h * 0.55, 0));
     const sens = a ? c.groupe.position.clone().sub(a.groupe.position).setY(0).normalize() : new THREE.Vector3();
     const gros = Math.min(1, degats / 160);
     this.evenements.son?.('impact');
     void c.fig?.jouer('coup', undefined, this.vitesse);
     c.fig?.eclat(0xffe6c0, 0.85);
-    this.particules.emettre({ grain: 'etincelle', en: p, nombre: 14 + gros * 22, couleur: 0xffb347, couleur2: 0xfff0c0, rayon: 0.06, vitesse: 1.6 + gros, vers: sens.clone().multiplyScalar(0.9), gravite: -3, duree: 0.45, taille: 0.075 });
-    if (pertes > 0) this.particules.emettre({ grain: 'feuille', en: p, nombre: 8 + Math.min(26, pertes * 2), couleur: 0x7a1410, couleur2: 0x4a0d0a, rayon: 0.08, vitesse: 1, vers: sens.clone().multiplyScalar(0.7).setY(0.8), gravite: -5, duree: 0.7, taille: 0.05 });
-    this.flash.color.set(0xffc070);
-    this.flash.position.copy(p).add(new THREE.Vector3(0, 0.4, 0));
-    this.flash.intensity = 1.5 + gros * 2.5;
-    this.cam.secouer(0.012 + gros * 0.035);
-    this.ralenti = 0.05 + gros * 0.06;
+    this.effets.flash(p, 0.36 + gros * 0.42, ACIER, 0.15);
+    this.particules.emettre({ grain: 'etincelle', en: p, nombre: 14 + gros * 26, couleur: 0xc06a1c, couleur2: 0xb89a60, rayon: 0.16, vitesse: 1.9 + gros * 1.4, vers: sens.clone().multiplyScalar(1.1).setY(0.5), gravite: -4, duree: 0.5, taille: 0.07 });
+    if (pertes > 0) {
+      this.particules.emettre({ grain: 'debris', en: p, nombre: 10 + Math.min(34, pertes * 2), couleur: 0x8a1510, couleur2: 0x4a0d0a, rayon: 0.08, vitesse: 1.2, vers: sens.clone().multiplyScalar(0.9).setY(0.9), gravite: -5, duree: 0.7, taille: 0.036 });
+      this.particules.emettre({ grain: 'fumee', en: p, nombre: 4, couleur: 0x5a1410, rayon: 0.06, vitesse: 0.3, vers: sens.clone().multiplyScalar(0.6), duree: 0.6, taille: 0.24 });
+    }
+    this.effets.eclairer(p, 0xffc070, 2 + gros * 3);
+    this.cam.secouer(0.018 + gros * 0.05);
+    this.ralenti = 0.055 + gros * 0.075;
     this.compter(c, c.compte - pertes);
     this.flotter(c, `−${degats}`, pertes > 0 ? `${pertes} ${pertes > 1 ? 'tombés' : 'tombé'}` : null, 'rouge');
     const de = c.groupe.position.clone();
-    const r = de.clone().addScaledVector(sens, 0.09 + gros * 0.07);
-    void this.tween(0.1, (k) => c.groupe.position.lerpVectors(de, r, k)).then(() => this.tween(0.2, (k) => c.groupe.position.lerpVectors(r, centreHex(c.hex, this.y0), k)));
+    const r = de.clone().addScaledVector(sens, 0.09 + gros * 0.1).add(new THREE.Vector3(0, saut, 0));
+    void this.tween(0.1, (k) => c.groupe.position.lerpVectors(de, r, k)).then(() => this.tween(0.2 + saut * 0.6, (k) => c.groupe.position.lerpVectors(r, centreHex(c.hex, this.y0), k * k)));
   }
 
-  private async trait(de: THREE.Vector3, c: Pile, nature: 'fleche' | 'pierre' | 'magie'): Promise<void> {
-    const vers = c.groupe.position.clone().add(new THREE.Vector3(0, c.h * 0.55, 0));
-    const n = nature === 'fleche' ? 3 : 1;
-    const d = de.distanceTo(vers);
-    const objets = Array.from({ length: n }, (_, i) => {
-      const g = nature === 'fleche' ? new THREE.CylinderGeometry(0.007, 0.007, 0.3, 4).rotateX(Math.PI / 2) : new THREE.DodecahedronGeometry(nature === 'pierre' ? 0.085 : 0.05, 0);
-      const m = new THREE.Mesh(g, nature === 'magie' ? new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3, 1.4) }) : new THREE.MeshStandardMaterial({ color: nature === 'fleche' ? 0x5c4228 : 0x8d887c }));
-      m.castShadow = true;
-      m.position.copy(de);
-      this.scene.add(m);
-      return { m, dec: new THREE.Vector3((Math.random() - 0.5) * 0.14 * i, (Math.random() - 0.5) * 0.12 * i, (Math.random() - 0.5) * 0.14 * i), ret: i * 0.08 };
+  /* ───────────────── Sortilèges ───────────────── */
+
+  /** Un sort entier : le geste du héros, le trajet, puis chaque cible à son tour, en cascade. */
+  private async sortilege(l: readonly CombatLogEntry[], apres: CombatState): Promise<void> {
+    const tete = l[0]!;
+    const id = texte(tete.detail, 'sort') ?? '';
+    const camp = nombre(tete.detail, 'camp') ?? this.piles.get(this.activeUid ?? '')?.camp ?? 0;
+    const nom = /«\s*(.+?)\s*»/.exec(tete.text)?.[1] ?? '';
+    const c = ECOLES[texte(tete.detail, 'ecole') ?? ''] ?? SPECTRE;
+    const f = this.effets;
+    const son = (s: SonCombat, v?: number): void => this.evenements.son?.(s, v);
+    const h = this.heros[camp];
+    const main = h ? h.groupe.position.clone().add(new THREE.Vector3(camp === 0 ? 0.25 : -0.25, 0.82, 0)) : new THREE.Vector3(CX + (camp === 0 ? -1 : 1) * PAS * 7.5, this.y0 + 2.6, CZ - RANG * 5);
+    if (nom) this.clamer(nom, c[1]);
+    void h?.jouer('sort', undefined, this.vitesse);
+    if (h) f.cercle(h.groupe.position, 0.6, c, 1.3);
+    f.eclairer(main, c[1], 5);
+    this.particules.emettre({ grain: 'magie', en: main, nombre: 26, couleur: c[1], couleur2: c[0], rayon: 0.42, vitesse: 0.1, duree: 0.6, taille: 0.1 });
+    son(id.startsWith('sources') ? 'vague' : id.startsWith('racines') ? 'ronces' : id.startsWith('brumes') ? 'spectre' : 'flamme', 0.6);
+    await this.attendre(0.4);
+
+    const blesses = l.filter((e) => (nombre(e.detail, 'degats') ?? 0) > 0).flatMap((e) => {
+      const p = this.piles.get(texte(e.detail, 'cible') ?? '');
+      return p ? [{ p, degats: nombre(e.detail, 'degats')!, pertes: nombre(e.detail, 'pertes') ?? 0 }] : [];
     });
-    const haut = (nature === 'pierre' ? 0.34 : 0.13) * d;
-    await this.tween(0.16 + d * (nature === 'pierre' ? 0.11 : 0.075), (k) => {
-      for (const o of objets) {
-        const t = Math.max(0, Math.min(1, k * (1 + o.ret) - o.ret));
-        const av = o.m.position.clone();
-        o.m.position.lerpVectors(de, vers, t).add(o.dec);
-        o.m.position.y += Math.sin(t * Math.PI) * haut;
-        if (nature === 'fleche' && av.distanceToSquared(o.m.position) > 1e-6) o.m.lookAt(o.m.position.clone().multiplyScalar(2).sub(av));
-        else o.m.rotation.x += 0.2;
-        this.particules.emettre(nature === 'magie' ? { grain: 'magie', en: o.m.position, nombre: 3, couleur: 0x7ed04a, couleur2: 0xf0ffc0, rayon: 0.04, vitesse: 0.15, duree: 0.5, taille: 0.11 } : { grain: 'poussiere', en: o.m.position, nombre: 1, couleur: 0xd8d0c0, rayon: 0.01, vitesse: 0.02, duree: 0.35, taille: nature === 'pierre' ? 0.14 : 0.05 });
-      }
-    }, false);
-    for (const o of objets) {
-      o.m.removeFromParent();
-      o.m.geometry.dispose();
-      (o.m.material as THREE.Material).dispose();
-    }
-  }
-
-  private async sort(e: CombatLogEntry): Promise<void> {
-    const d = e.detail;
-    const c = this.piles.get(texte(d, 'cible') ?? texte(d, 'unite') ?? '');
-    const degats = nombre(d, 'degats') ?? 0;
-    const pertes = nombre(d, 'pertes') ?? 0;
-    const ec = texte(d, 'ecole') ?? 'brumes';
-    const [c1, c2] = ECOLES[ec] ?? ECOLES['brumes']!;
-    this.evenements.son?.('sort');
-    if (!c) {
-      this.flash.color.set(c1);
-      this.flash.position.set(CX, this.y0 + 2, CZ);
-      this.flash.intensity = 5;
-      await this.attendre(0.4);
-      return;
-    }
-    const p = c.groupe.position.clone();
-    const haut = p.clone().add(new THREE.Vector3(0, c.h * 0.6, 0));
-    if (degats > 0) {
-      const h = this.heros[c.camp === 0 ? 1 : 0];
-      const de = h ? h.groupe.position.clone().add(new THREE.Vector3(0, 0.8, 0)) : haut.clone().add(new THREE.Vector3(-1.5, 3, 0));
-      void h?.jouer('sort');
-      await this.tween(0.42, (k) => {
-        const q = de.clone().lerp(haut, k * k);
-        q.y += Math.sin(k * Math.PI) * 0.8;
-        this.particules.emettre({ grain: 'magie', en: q, nombre: 7, couleur: c1, couleur2: c2, rayon: 0.07, vitesse: 0.25, duree: 0.55, taille: 0.2 });
+    type Blesse = (typeof blesses)[number];
+    const frapper = (b: Blesse, saut = 0.16): void => this.encaisser(b.p, null, b.degats, b.pertes, saut);
+    /* de proche en proche depuis le héros : l'œil suit la vague */
+    blesses.sort((a, b) => a.p.groupe.position.distanceToSquared(main) - b.p.groupe.position.distanceToSquared(main));
+    const cascade = async (ecart: number, un: (b: Blesse) => Promise<void> | void): Promise<void> => {
+      const tous = blesses.map(async (b, i) => {
+        await this.attendre(i * ecart);
+        await un(b);
       });
-      this.particules.emettre({ grain: 'magie', en: haut, nombre: 60, couleur: c1, couleur2: c2, rayon: 0.15, vitesse: 1.7, gravite: ec === 'braises' ? 1.4 : -1.2, duree: 0.8, taille: 0.17 });
-      this.particules.emettre({ grain: 'fumee', en: haut, nombre: 12, couleur: 0x55504c, rayon: 0.2, vitesse: 0.4, vers: new THREE.Vector3(0, 0.6, 0), duree: 1.5, taille: 0.5 });
-      this.encaisser(c, null, degats, pertes);
-      this.cam.secouer(0.045);
-    } else this.eclore(c, c1, c2);
-    this.flash.color.set(c1);
-    this.flash.position.copy(haut).add(new THREE.Vector3(0, 0.5, 0.3));
-    this.flash.intensity = 6;
-    this.cercle(p, c1);
-    if (degats <= 0) {
-      const soin = /récupère(nt)? (\d+)/.exec(e.text);
-      const dit = soin ? `+${soin[2]} vie` : court(e.text);
-      if (dit) this.mention(c, dit, soin ? 'vert' : 'bleu');
+      await Promise.all(tous);
+    };
+
+    if (blesses.length) {
+      if (id === 'braises_4') {
+        const loin = this.coeur(blesses.at(-1)!.p);
+        const bout = main.clone().lerp(loin, 1 + 0.9 / Math.max(0.5, main.distanceTo(loin)));
+        const long = main.distanceTo(bout);
+        await f.lance(main, bout, blesses.map((b) => ({ k: main.distanceTo(this.coeur(b.p)) / long, passe: () => { f.exploser(this.coeur(b.p), 0.5); frapper(b); } })));
+      } else if (id === 'braises_6') await cascade(0.2, async (b) => {
+        await f.marteau(b.p.groupe.position);
+        f.exploser(this.coeur(b.p), 0.95);
+        frapper(b, 0.05);
+      });
+      else if (id === 'braises_7') await cascade(0.13, (b) => {
+        f.brasier(b.p.groupe.position, 0.3, 9, FEU, 1.3);
+        f.exploser(this.coeur(b.p), 0.42);
+        frapper(b, 0.1);
+      });
+      else if (id === 'braises_8') await cascade(0.2, async (b) => {
+        const en = this.coeur(b.p);
+        f.cercle(b.p.groupe.position, 0.6, FEU, 1.4);
+        await f.boule(en.clone().add(new THREE.Vector3(camp === 0 ? -2.1 : 2.1, 3.6, -1)), en, 0.2, FEU, { charge: 0, haut: 0 });
+        f.exploser(en, 0.9);
+        f.brasier(b.p.groupe.position, 0.3, 6, FEU, 1.2);
+        frapper(b, 0.22);
+      });
+      else if (id === 'brumes_7') {
+        /* la nuit tombe, l'orage monte de la main du héros, puis frappe rang par rang */
+        f.nuit = 1;
+        await this.attendre(0.35);
+        const nue = main.clone().add(new THREE.Vector3(0, 3.4, -0.6));
+        await f.foudre(nue, main, c);
+        await this.attendre(0.3);
+        await cascade(0.26, async (b) => {
+          const pied = b.p.groupe.position.clone().setY(this.y0 + 0.05);
+          await f.foudre(pied.clone().add(new THREE.Vector3(-0.7, 3.6, -1.1)), pied, c);
+          frapper(b, 0.12);
+        });
+        await this.attendre(0.35);
+        f.nuit = 0;
+      } else if (id === 'racines_2') await cascade(0.1, (b) => {
+        f.ronces(b.p.groupe.position, b.p.h);
+        frapper(b, 0.05);
+      });
+      else await cascade(0.12, async (b) => {
+        const en = this.coeur(b.p);
+        await f.boule(main, en, id === 'braises_1' ? 0.13 : 0.2, c);
+        f.exploser(en, id === 'braises_1' ? 0.5 : 0.8, c);
+        frapper(b);
+      });
+      return this.attendre(0.7);
     }
-    await this.attendre(0.75);
+
+    /* sans blessure : qui le sort a-t-il touché ? les lignes le disent, sinon l'effet posé sur la troupe */
+    const nommes = l.flatMap((e) => ['cible', 'a', 'b'].map((k) => texte(e.detail, k))).filter((u): u is string => u !== null);
+    const touches = nommes.length ? [...new Set(nommes)] : apres.units.filter((u) => u.alive && u.effects.some((x) => x.source === nom)).map((u) => u.uid);
+    const dit = new Map(l.flatMap((e) => {
+      const u = texte(e.detail, 'cible');
+      const soin = nombre(e.detail, 'soin');
+      return u ? [[u, soin ? `+${soin} vie` : court(e.text)] as const] : [];
+    }));
+    if (/^(braises_5|racines_6)$/.test(id)) {
+      son(id === 'braises_5' ? 'explosion' : 'fracas');
+      this.cam.secouer(0.05);
+      this.majMurs(apres);
+      return this.attendre(0.8);
+    }
+    const nefaste = id === 'braises_3' || id === 'brumes_1' || id === 'racines_5';
+    const tous: Promise<void>[] = [];
+    let i = 0;
+    for (const uid of touches) {
+      let p = this.piles.get(uid);
+      const u = apres.units.find((x) => x.uid === uid);
+      if (!p && u) {
+        /* appelée par le sort, elle sort de la brume */
+        const q = centreHex(u.at, this.y0);
+        this.particules.emettre({ grain: 'fumee', en: q.clone().add(new THREE.Vector3(0, 0.25, 0)), nombre: 26, couleur: c[2], couleur2: 0x9aa58c, rayon: 0.3, vitesse: 0.4, vers: new THREE.Vector3(0, 0.3, 0), duree: 1.6, taille: 0.6 });
+        f.fracasser(q, 0.35, 'ronces');
+        p = await this.creerPile(u);
+      }
+      if (!p) continue;
+      const q = p;
+      const rang = i++;
+      tous.push((async () => {
+        await this.attendre(rang * 0.09);
+        /* les racines viennent du sol ; tout le reste part de la main du héros */
+        if (id !== 'racines_5') await f.filer(main, this.coeur(q), c);
+        const en = q.groupe.position;
+        if (id.startsWith('sources')) f.source(en, q.h);
+        else if (id === 'racines_5') f.ronces(en, q.h * 0.6);
+        else if (nefaste) f.maudire(en, q.h, id === 'braises_3' ? [0xffc890, 0xb0785a, 0x3a3430] : c);
+        else f.benir(en, q.h, c);
+        q.fig?.eclat(c[1], 0.5);
+        const m = dit.get(uid);
+        if (m) this.mention(q, m, m.startsWith('+') ? 'vert' : 'bleu');
+        else if (nom) this.mention(q, nom, 'bleu');
+        if (!u || (q.hex.col === u.at.col && q.hex.row === u.at.row)) return;
+        const vers = centreHex(u.at, this.y0);
+        q.hex = { ...u.at };
+        await this.tween(0.5, (k) => {
+          q.groupe.scale.setScalar(Math.abs(k * 2 - 1));
+          if (k > 0.5) q.groupe.position.copy(vers);
+        });
+      })());
+    }
+    son(id.startsWith('sources') ? 'soin' : nefaste ? 'malefice' : 'faveur');
+    await Promise.all(tous);
+    await this.attendre(0.85);
   }
 
-  private cercle(p: THREE.Vector3, couleur: number): void {
-    const m = this.onde.material as THREE.ShaderMaterial;
-    this.onde.position.set(p.x, this.y0 + 0.03, p.z);
-    this.onde.scale.setScalar(2.2);
-    m.uniforms['c']!.value.set(couleur).multiplyScalar(2);
-    this.onde.visible = true;
-    void this.tween(0.7, (k) => (m.uniforms['k']!.value = k)).then(() => (this.onde.visible = false));
+  /** Le nom du sort, en grand, une seconde. */
+  private clamer(nom: string, couleur: number): void {
+    const e = document.createElement('div');
+    e.className = 'incantation';
+    e.textContent = nom;
+    e.style.setProperty('--c', `#${new THREE.Color(couleur).getHexString()}`);
+    this.etiquettes.append(e);
+    setTimeout(() => e.remove(), 1900);
   }
 
-  private eclore(p: Pile, c1: number, c2: number): void {
-    p.fig?.eclat(c1, 0.5);
-    this.cercle(p.groupe.position, c1);
-    this.particules.emettre({ grain: 'magie', en: p.groupe.position.clone().add(new THREE.Vector3(0, 0.1, 0)), nombre: 28, couleur: c1, couleur2: c2, rayon: 0.22, vitesse: 0.15, vers: new THREE.Vector3(0, 0.9, 0), duree: 0.9, taille: 0.09, etale: 0.25 });
+  private eclore(p: Pile, c: readonly [number, number, number]): void {
+    p.fig?.eclat(c[1], 0.5);
+    this.effets.benir(p.groupe.position, p.h * 0.7, c);
   }
 
   /* ───────────────── Textes flottants ───────────────── */
@@ -939,14 +1109,15 @@ export class SceneCombat implements Tableau {
       faireFace(this.scene);
     }
     const e = this.moteur.post.etalonnage;
-    e.exposition = this.ambiance.exposition * 0.9;
+    this.effets.animer(dt0);
+    this.ombre += ((this.effets.nuit ? 0.62 : 0) - this.ombre) * Math.min(1, dt0 * 4);
+    e.exposition = this.ambiance.exposition * 0.9 * (1 - this.ombre) * (1 + this.effets.eblouir);
     e.foyer = this.cam.recul;
     this.ambiance.portee = 8.5;
     this.ambiance.suivre(this.cam.cible);
     this.terrain.ajuster(this.cam.cible, this.cam.recul);
     this.foret.ajuster(this.cam.cible, this.cam.recul);
     this.grille.animer(dt0);
-    this.flash.intensity *= Math.exp(-dt0 * 6);
     for (const f of this.heros) f?.animer(dt);
     for (const p of this.piles.values()) {
       if (!p.groupe.visible) continue;
@@ -975,6 +1146,7 @@ export class SceneCombat implements Tableau {
     this.terrain.liberer();
     this.foret.liberer();
     this.particules.liberer();
+    this.effets.liberer();
     this.ambiance.liberer();
     this.taches.clear();
   }
