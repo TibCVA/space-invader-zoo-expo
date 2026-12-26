@@ -21,6 +21,12 @@ export function herosLibre(f: FactionId, pris: readonly string[], au?: number): 
   const parmi = cousins.length ? cousins : l;
   return parmi[(au ?? 0) % Math.max(1, parmi.length)] ?? heroesOf(f)[0]!.id;
 }
+const cle = (s: string): string => s.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase().replace(/(.)\1/g, '$1');
+/** Qui tape « Mathilde » joue Mathilde, tant qu'elle est libre. Un « Mathieu » se reconnaît aussi. */
+export function heroDuPrenom(prenom: string, pris: readonly string[], clan: FactionId): { hero: HeroId; faction: FactionId } | null {
+  const h = Object.values(HEROES).find((x) => cle(x.name) === cle(prenom) && !pris.includes(x.id));
+  return h ? { hero: h.id, faction: h.faction === 'neutre' ? clan : h.faction } : null;
+}
 export const departLibre = (pris: readonly string[]): StartKey => START_KEYS.find((k) => !pris.includes(k)) ?? START_KEYS[0]!;
 export const nomDepart = (k: string | null): string => (k && k in START_POSITIONS ? START_POSITIONS[k as StartKey].label : 'à choisir');
 

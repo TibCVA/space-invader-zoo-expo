@@ -11,7 +11,7 @@ import { useSession, useSessionDe } from '../online/session.js';
 import { navigate } from '../router.js';
 import { tempsEcoule } from '../screens/format.js';
 import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
-import { ChoixCousin, ChoixDepart, departLibre, herosLibre, nomDepart } from './maison.js';
+import { ChoixCousin, ChoixDepart, departLibre, heroDuPrenom, herosLibre, nomDepart } from './maison.js';
 import { DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
 import { Arrivee, AutreAppareil, garderPrenom, Inviter, MotDuRetour, nomLibre, Prenom, prenomGarde, Tablee, useGeste } from './tablee.js';
@@ -156,7 +156,8 @@ export function Salon({ code }: { code: string }): ReactElement {
   const place = libres[0] ?? null;
   const herosPris = salon ? pris(salon, '', 'heros') : [];
   /* le clan le moins fourni d'abord : la guerre des cousins se joue à deux clans */
-  const mien = elu && !herosPris.includes(elu.hero) ? elu : { ...parDefaut(salon, herosPris), start: elu?.start ?? null };
+  const defaut = parDefaut(salon, herosPris);
+  const mien = elu && !herosPris.includes(elu.hero) ? elu : { ...(heroDuPrenom(prenom, herosPris, defaut.faction) ?? defaut), start: elu?.start ?? null };
   const nomHeros = HEROES[mien.hero]?.name ?? 'Un cousin';
   const prendre = (): void => {
     if (!salon || !place || travail) return;

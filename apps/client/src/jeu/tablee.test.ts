@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { COUSINS, HEROES } from '@auvergne/content';
 import type { PartySeatPublic } from '@auvergne/protocol';
+import { heroDuPrenom } from './maison.js';
 import { messageInvitation, messageRappel, nomLibre, phrasesDuRetour } from './tablee.js';
 
 const avis = (quoi: 'passe' | 'confie', par: string, jour: number) => ({ quoi, par, jour, le: '2026-12-26T20:00:00.000Z' });
@@ -24,6 +26,14 @@ describe('les prénoms', () => {
     expect(nomLibre('Paul', table('Paul'), 'P1')).toBe('Paul');
     expect(nomLibre('P'.repeat(40), table('P'.repeat(28))).length).toBeLessThanOrEqual(28);
   });
+});
+
+it('un cousin qui se nomme reçoit son propre personnage, s’il est libre', () => {
+  expect(heroDuPrenom(' mathilde ', [], 'granit')).toEqual({ hero: 'mathilde', faction: 'ermitage' });
+  expect(heroDuPrenom('Loic', [], 'ermitage')?.hero).toBe('loic');
+  expect(heroDuPrenom('Mathieu', [], 'granit')?.hero).toBe('matthieu');
+  for (const c of COUSINS) expect(heroDuPrenom(HEROES[c]!.name, [], 'ermitage')?.hero).toBe(c);
+  for (const [p, pris] of [['Paul', ['paul']], ['Zoé', []], ['', []]] as const) expect(heroDuPrenom(p, [...pris], 'granit')).toBeNull();
 });
 
 it('les messages WhatsApp finissent par le lien, seul sur sa ligne', () => {
