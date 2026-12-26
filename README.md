@@ -27,8 +27,7 @@ pnpm start          # sert le client et l'API sur $PORT (8080 par défaut)
 ```bash
 pnpm typecheck      # TypeScript strict sur tous les paquets
 pnpm test           # Vitest (moteur, contenu, carte, protocole)
-pnpm e2e            # Playwright (bureau + iPhone)
-pnpm shots          # captures d'écran de toutes les scènes → shots/
+pnpm e2e            # le jeu compilé, joué au clic : seul (ordinateur, téléphone), puis à trois en ligne
 pnpm sim            # simulations d'équilibrage en masse
 ```
 
@@ -36,16 +35,17 @@ pnpm sim            # simulations d'équilibrage en masse
 
 ```
 apps/
-  client/     React 19 + Vite 8 + PixiJS 8 — carte, combats, cités, interface
-  server/     Fastify 5 — statique, API de sauvegarde, santé
+  client/     React 19 + Vite 8 + Three.js — carte, combats, cités, interface
+  server/     Fastify 5 — sert le jeu, les sauvegardes et les parties en ligne
   worker/     simulations d'équilibrage hors ligne
 packages/
   engine/     bibliothèque pure : état, commandes, événements, hash déterministe
   content/    données du jeu : créatures, héros, sorts, compétences, bâtiments…
   map/        génération de la carte du Forez depuis les ancrages géographiques
-  bots/        intelligence artificielle
+  bots/       intelligence artificielle
   protocol/   schémas Zod + sérialisation partagés client/serveur
-  ui/         design system React + portraits + icônes
+  game/       assemble moteur, contenu, carte et bots
+  ui/         portraits, icônes, jetons de style
   test-fixtures/ jeux d'essai partagés
 ```
 
@@ -53,9 +53,9 @@ Le moteur ne dépend ni du DOM, ni de React, ni du réseau. Une commande et un �
 produisent une liste d'événements, un nouvel état et un hash. C'est ce qui permet
 les tests, les rejeux, les bots et la vérification d'intégrité des sauvegardes.
 
-Documents de référence : [`docs/00-BRIEF.md`](docs/00-BRIEF.md),
-[`docs/01-ART-BIBLE.md`](docs/01-ART-BIBLE.md), [`docs/02-API.md`](docs/02-API.md),
-[`docs/03-ROUTES.md`](docs/03-ROUTES.md), [`docs/90-DOCUMENT-MAITRE.md`](docs/90-DOCUMENT-MAITRE.md).
+À lire d'abord : [`docs/20-REFONTE.md`](docs/20-REFONTE.md) (ce qu'est le jeu aujourd'hui),
+[`docs/21-SECONDE-PASSE.md`](docs/21-SECONDE-PASSE.md) (demandes et preuves), [`docs/SONS.md`](docs/SONS.md) (origine des
+bruitages). Les autres documents, `plan.md` compris, racontent les versions précédentes.
 
 ## Déploiement Railway
 
@@ -75,14 +75,12 @@ Aucun secret n'est lu depuis le dépôt. `RAILWAY_TOKEN` n'est utilisé que depu
 l'environnement du processus, jamais écrit dans un fichier.
 
 ```bash
-export RAILWAY_TOKEN="…"        # jeton limité au projet
-railway up --service auvergne-web
+RAILWAY_TOKEN=… tools/deployer.sh   # types, lint, tests, jeu joué au clic, puis envoi
 ```
 
 Point de santé : `GET /health` · Diagnostic sans secret : `GET /api/diagnostic`.
 
 ## Licence et contenu
 
-Toutes les créatures, tous les sorts, les héros, les textes, les images et la
-musique sont originaux et générés par le code de ce dépôt. Aucun asset, texte ou
-mélodie provenant d'une œuvre existante n'y figure.
+Créatures, sorts, héros, textes, dessins et musique sont originaux : rien ne vient d'une œuvre existante.
+Les sols (Poly Haven) et les bruitages (voir `docs/SONS.md`) sont des matières libres, sous licence CC0.

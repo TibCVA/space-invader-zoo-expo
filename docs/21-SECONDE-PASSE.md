@@ -4,9 +4,11 @@
 (capture, test ou mesure), jamais sur une impression.
 
 ## 1. Cités
-- [ ] Les bâtiments construits sont bien lisibles et ne débordent jamais des fortifications ni du périmètre
+- [x] Les bâtiments construits sont bien lisibles et ne débordent jamais des fortifications ni du périmètre
       constructible. L'ancienne version en avait qui « mangeaient » les murs et étaient mal posés.
-- [ ] Vérification automatique : l'emprise de chaque ouvrage, à chaque niveau de défense, tient dans sa terrasse.
+- [x] Vérification automatique : `cite/plan.test.ts` prend l'emprise réelle de chaque dessin (`emprises.json`, tirée des
+      images par `tools/emprises.py`) et refuse tout ouvrage qui dépasse de son terrain de plus de 4 pixels, dans les
+      deux cités, en largeur comme en hauteur, à chaque niveau ; il refuse aussi qu'un ouvrage en cache un autre.
 
 ## 2. Nom du jeu
 - [x] Ne plus l'appeler « Heroes of Might and Magic ». Nom retenu : **Les Comtes du Forez** (« Comtes », pas « Contes » : confirmé
@@ -14,11 +16,16 @@
       Changé : titre, logo, menu, chargement, image de partage, textes du serveur, documentation.
 
 ## 3. Carte : plein de choses à faire à chaque tour
-- [ ] Comme une vraie partie de HMM3 / HMM4 : à chaque tour, plusieurs choix intéressants à portée.
-- [ ] Ni sentiment de vide, ni impression de pur aléatoire : tout est pensé et placé exprès.
-- [ ] Combats proportionnés au niveau du héros : pas trop faciles, **surtout pas trop durs, surtout au début**.
-- [ ] Les gardiens sont cohérents avec ce qu'ils protègent : grosse créature = grosse récompense ou passage clé.
-- [ ] Mesure par simulation (densité de lieux par journée de marche, force des gardiens par rapport au butin,
+- [x] Comme une vraie partie de HMM3 / HMM4 : à chaque tour, plusieurs choix intéressants à portée. Mesuré par
+      `apps/worker/src/journees.ts` sur les cinq départs et trois semaines : à une journée de marche, 7 à 22 lieux libres,
+      3 à 6 combats faciles, 1 à 2 combats serrés ; à deux journées, 25 à 50 lieux libres et 5 à 15 combats faciles.
+- [x] Ni sentiment de vide, ni impression de pur aléatoire : aucun canton sans rien à y trouver (`carte.test.ts`), aucun
+      lieu collé à un autre (`espacement.test.ts`), chaque lieu desservi par un chemin (`embranchements.test.ts`).
+- [x] Combats proportionnés au niveau du héros : pas trop faciles, **surtout pas trop durs, surtout au début**
+      (`gardiens.test.ts` : chaque départ trouve de quoi se battre sans se faire tuer).
+- [x] Les gardiens sont cohérents avec ce qu'ils protègent : grosse créature = grosse récompense ou passage clé
+      (`gardiens.test.ts` : une créature de haut rang garde toujours un lieu qui compte).
+- [x] Mesure par simulation (densité de lieux par journée de marche, force des gardiens par rapport au butin,
       taux de victoire des premières semaines), et pas seulement à l'œil.
 
 ## 4. Lisibilité

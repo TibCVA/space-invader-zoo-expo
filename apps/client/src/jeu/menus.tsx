@@ -196,7 +196,7 @@ interface Gouts {
 }
 const CLEF_GOUTS = 'forez.gouts.v1';
 function gouts(): Gouts {
-  const base: Gouts = { hero: 'thibaut', faction: 'granit', maisons: 2, force: 'equilibre', duree: 'standard' };
+  const base: Gouts = { hero: 'thibaut', faction: 'granit', maisons: 3, force: 'equilibre', duree: 'standard' };
   try {
     const g = { ...base, ...(JSON.parse(localStorage.getItem(CLEF_GOUTS) ?? '{}') as Partial<Gouts>) };
     return HEROES[g.hero] && g.maisons >= 2 && g.maisons <= 5 && FORCES.some((f) => f.id === g.force) && DUREES.some((d) => d.id === g.duree) ? g : base;

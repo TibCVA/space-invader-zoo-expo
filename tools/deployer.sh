@@ -10,8 +10,8 @@
 #   RAILWAY_TOKEN=… tools/deployer.sh
 #
 # Avant d'envoyer quoi que ce soit, on vérifie que ce qu'on déploie tient
-# debout : types, lint, tests, et surtout l'épreuve de chargement sous la vraie
-# politique de sécurité. Cette dernière n'est pas une formalité — deux pannes
+# debout : types, lint, tests, et surtout le jeu joué de bout en bout sous la
+# vraie politique de sécurité. Cette dernière n'est pas une formalité — deux pannes
 # bloquantes sont déjà parties en production parce que personne ne l'avait
 # faite.
 
@@ -56,8 +56,8 @@ echo "▸ construction"
 pnpm --filter @auvergne/client build
 pnpm --filter @auvergne/server build
 
-echo "▸ épreuve de chargement sous la CSP réelle"
-node tools/repro-chargement.mjs 3 40000
+echo "▸ le jeu compilé, joué au clic : seul, puis à trois cousins"
+node tools/e2e.mjs
 
 # L'empreinte de révision, posée AVANT l'envoi.
 #

@@ -197,6 +197,8 @@ async function enLigne() {
   exige((await b.page.locator('#mot-du-retour').count()) === 0, 'lu une fois, il ne revient pas');
 
   console.log('▸ elle quitte, quelqu’un arrive, elle revient');
+  /* Paul range son ordinateur : il rouvrira le lien plus tard, comme on le fait vraiment */
+  await a.page.close();
   await b.clic('#quitter-table');
   await b.photo('ligne-13-tel-quitter');
   await b.clic('#quitter-oui');
@@ -218,6 +220,9 @@ async function enLigne() {
   exige(await b.voit('#tablee >> text=/Mathilde.*vous/'), 'Mathilde regrette : le même lien lui rend sa maison');
   await b.photo('ligne-16-tel-revenue');
 
+  await a.ouvrir(chemin);
+  await a.clic('#entrer-partie');
+  exige(await a.enJeu(), 'Paul rouvre le lien et retrouve sa partie');
   await a.rendre();
   exige(await b.voit('#entrer-partie >> text=Entrer', 120_000), 'la partie continue : c’est de nouveau à elle');
   for (const c of [a, b, d]) propre(c);

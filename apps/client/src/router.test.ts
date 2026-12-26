@@ -1,7 +1,7 @@
 /** Le lien privé : la clef est rangée, l'adresse nettoyée, et rien n'est écrasé sans accord. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jetonDe, lienDePartage, lienPrive, retenirJeton } from './online/api.js';
-import { lireAdresse, parseRoute } from './router.js';
+import { formatRoute, lireAdresse, parseRoute, type Route } from './router.js';
 
 const CODE = 'FOREZ-7K2P';
 const [A, B] = ['a'.repeat(32), 'b'.repeat(32)];
@@ -44,4 +44,11 @@ describe('le lien privé', () => {
     expect(l.hash).toBe(`#/en-ligne/${CODE}/${A}`);
     expect(parseRoute(lireAdresse())).toEqual({ name: 'en-ligne-partie', code: CODE });
   });
+});
+
+it('chaque écran a son adresse, et une adresse inconnue ramène à l’accueil', () => {
+  const routes: Route[] = [...(['accueil', 'nouvelle-partie', 'charger', 'codex', 'options', 'en-ligne', 'partie'] as const).map((name) => ({ name })), { name: 'partie-cite', uid: 'T_01' }, { name: 'en-ligne-partie', code: CODE }];
+  for (const r of routes) expect(parseRoute(formatRoute(r))).toEqual(r);
+  expect(parseRoute(`#/en-ligne/${CODE.toLowerCase()}`)).toEqual({ name: 'en-ligne-partie', code: CODE });
+  for (const f of ['#/demo/carte', '#/partie/combat', '#/%E0%A4%A']) expect(parseRoute(f).name).toBe('introuvable');
 });

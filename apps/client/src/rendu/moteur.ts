@@ -7,6 +7,8 @@ import { QUALITES, qualiteAutomatique, qualiteChoisie, nomCarteGraphique, type Q
 export interface Tableau {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
+  /** simple décor derrière un menu : on l'arrête si la machine peine */
+  readonly flanerie?: boolean;
   /** avance d'une image ; `dt` en secondes, borné */
   animer(dt: number, temps: number): void;
   taille?(l: number, h: number): void;
@@ -64,6 +66,7 @@ export class Moteur {
     this.rendu.setPixelRatio(1);
     this.rendu.setSize(this.l, this.h, false);
     this.post.taille(this.l, this.h);
+    this.fige = null;
     if (this.tableau) {
       this.tableau.camera.aspect = l / h;
       this.tableau.camera.updateProjectionMatrix();
@@ -125,6 +128,7 @@ export class Moteur {
         f.fin();
       }
     }
+    if (this.fige === t && !this.fondu) return;
     t.animer(dt, this.temps);
     if (this.cadence > 1 && ++this.rang % this.cadence) return;
     /* mesurer d'abord : changer de résolution vide le canevas, il faut redessiner aussitôt */
@@ -135,15 +139,25 @@ export class Moteur {
     this.post.rendre(t.scene, t.camera, this.temps);
   }
 
+  /** Le décor du menu, arrêté sur sa dernière image parce que la machine peinait : le menu, lui, répond. */
+  private fige: Tableau | null = null;
+  private peine = 0;
+  private acoup = false;
+
   /** Résolution dynamique : on baisse d'un cran si l'image peine, on remonte quand elle respire. */
   private mesurer(brut: number): void {
-    if (brut > 0.5) return;
+    /* un à-coup isolé (une scène qu'on charge) ne dit rien ; deux de suite, si */
+    const isole = brut > 0.5 && !this.acoup;
+    this.acoup = brut > 0.5;
+    if (isole) return;
     this.cumul += brut;
     this.images++;
     if (this.cumul < 1) return;
     this.ips = this.images / this.cumul;
     this.cumul = 0;
     this.images = 0;
+    this.peine = this.ips < 8 ? this.peine + 1 : 0;
+    if (this.peine >= 2 && this.tableau?.flanerie) this.fige = this.tableau;
     if (this.qualite.nom === 'eco') return;
     if (this.ips < 38 && this.echelle > 0.6) {
       this.stable = 0;

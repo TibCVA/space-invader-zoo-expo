@@ -20,8 +20,7 @@
     "test:watch": "vitest",
     "sim": "pnpm --filter @auvergne/worker sim",
     "carte": "pnpm --filter @auvergne/worker carte",
-    "e2e": "playwright test",
-    "shots": "node tools/screenshot.mjs"
+    "e2e": "node tools/e2e.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

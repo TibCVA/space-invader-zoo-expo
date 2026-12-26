@@ -1,19 +1,4 @@
-/**
- * Montage d'une VRAIE partie en ligne, par l'API du serveur.
- *
- * Pourquoi ce fichier existe. Le harnais de capture ne visitait que `#/demo/*`,
- * où le cadrage est correct par définition et où il n'y a pas de brouillard.
- * Le défaut que le propriétaire a vu en production — « la carte n'affiche rien
- * à l'écran » — ne vivait que dans une partie EN LIGNE : cadrage posé sur un
- * territoire jamais exploré, et reprise qui n'essayait que la sauvegarde
- * locale, que le mode en ligne n'a pas. Deux défauts visibles en trente
- * secondes dans un navigateur, invisibles à un harnais qui ne va pas là.
- *
- * Le montage était écrit à la main dans `e2e-en-ligne.mjs`. Deux copies d'un
- * même parcours dérivent : celle qui sert aux captures aurait fini par monter
- * une partie que le service n'accepte plus, et la capture aurait montré un
- * écran de salon en croyant montrer une carte. Une seule définition, donc.
- */
+/** Montage d'une vraie partie en ligne par l'API du serveur, pour la fumée de production. */
 
 /**
  * Bocal à témoins minimal.
