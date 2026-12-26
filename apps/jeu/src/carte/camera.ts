@@ -1,0 +1,315 @@
+/** Caméra de stratégie : on tire le pays sous le doigt, on s'approche, on tourne, tout s'amortit. */
+import * as THREE from 'three';
+
+export interface Bornes {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+export class CameraStrategie {
+  readonly camera: THREE.PerspectiveCamera;
+  readonly cible = new THREE.Vector3();
+  private readonly voulu = new THREE.Vector3();
+  recul = 16;
+  private reculVoulu = 16;
+  azimut = 0;
+  private azimutVoulu = 0;
+  min = 7;
+  max = 46;
+  /** inclinaison en radians aux deux extrêmes du zoom */
+  incl: [number, number] = [0.66, 1.05];
+  private vol: { de: THREE.Vector3; vers: THREE.Vector3; r0: number; r1: number; t: number; duree: number; fin: () => void } | null = null;
+  private inertie = new THREE.Vector2();
+  private secousse = 0;
+  suivi: (() => THREE.Vector3) | null = null;
+  readonly touches = new Set<string>();
+
+  constructor(
+    fov: number,
+    readonly bornes: Bornes,
+    private readonly sol: (x: number, z: number) => number,
+  ) {
+    this.camera = new THREE.PerspectiveCamera(fov, 1, 0.5, 260);
+  }
+
+  placer(x: number, z: number, recul = this.reculVoulu): void {
+    this.voulu.set(x, 0, z);
+    this.borner();
+    this.cible.copy(this.voulu);
+    this.cible.y = this.sol(this.cible.x, this.cible.z);
+    this.recul = this.reculVoulu = recul;
+  }
+
+  /** Vol en arc vers un point. */
+  voler(x: number, z: number, recul = this.reculVoulu, duree = 0.9): Promise<void> {
+    this.suivi = null;
+    return new Promise((fin) => {
+      this.vol?.fin();
+      this.vol = { de: this.cible.clone(), vers: new THREE.Vector3(x, 0, z), r0: this.recul, r1: recul, t: 0, duree, fin };
+    });
+  }
+
+  private borner(): void {
+    const b = this.bornes;
+    this.voulu.x = THREE.MathUtils.clamp(this.voulu.x, b.x0, b.x1);
+    this.voulu.z = THREE.MathUtils.clamp(this.voulu.z, b.z0, b.z1);
+  }
+
+  interrompre(): void {
+    this.suivi = null;
+    if (this.vol) {
+      const v = this.vol;
+      this.vol = null;
+      this.voulu.copy(this.cible);
+      this.reculVoulu = this.recul;
+      v.fin();
+    }
+  }
+
+  glisser(dx: number, dz: number): void {
+    this.interrompre();
+    this.voulu.x += dx;
+    this.voulu.z += dz;
+    this.borner();
+    /* le pays colle au doigt : pas d'amortissement pendant le geste */
+    this.cible.x = this.voulu.x;
+    this.cible.z = this.voulu.z;
+    this.inertie.set(dx, dz);
+  }
+
+  lacher(): void {
+    this.inertie.multiplyScalar(1);
+  }
+
+  zoomer(facteur: number, vers?: THREE.Vector3): void {
+    if (this.vol) this.interrompre();
+    const avant = this.reculVoulu;
+    this.reculVoulu = THREE.MathUtils.clamp(avant * facteur, this.min, this.max);
+    if (vers && this.reculVoulu < avant) {
+      const k = 1 - this.reculVoulu / avant;
+      this.voulu.x += (vers.x - this.voulu.x) * k;
+      this.voulu.z += (vers.z - this.voulu.z) * k;
+      this.borner();
+    }
+  }
+
+  tourner(a: number): void {
+    this.azimutVoulu = THREE.MathUtils.clamp(this.azimutVoulu + a, -Math.PI, Math.PI);
+  }
+
+  redresser(): void {
+    this.azimutVoulu = 0;
+  }
+
+  secouer(force: number): void {
+    this.secousse = Math.max(this.secousse, force);
+  }
+
+  animer(dt: number, temps: number): void {
+    const a = 1 - Math.exp(-dt * 9);
+    let px = 0;
+    let pz = 0;
+    if (this.touches.has('g')) px -= 1;
+    if (this.touches.has('d')) px += 1;
+    if (this.touches.has('h')) pz -= 1;
+    if (this.touches.has('b')) pz += 1;
+    if (px || pz) {
+      this.interrompre();
+      const v = this.recul * 0.95 * dt;
+      const c = Math.cos(this.azimut);
+      const s = Math.sin(this.azimut);
+      this.voulu.x += (px * c + pz * s) * v;
+      this.voulu.z += (pz * c - px * s) * v;
+      this.borner();
+    }
+    if (this.vol) {
+      const v = this.vol;
+      v.t = Math.min(1, v.t + dt / v.duree);
+      const k = v.t * v.t * v.t * (v.t * (v.t * 6 - 15) + 10);
+      const d = Math.hypot(v.vers.x - v.de.x, v.vers.z - v.de.z);
+      this.voulu.set(v.de.x + (v.vers.x - v.de.x) * k, 0, v.de.z + (v.vers.z - v.de.z) * k);
+      this.borner();
+      this.cible.x = this.voulu.x;
+      this.cible.z = this.voulu.z;
+      this.recul = this.reculVoulu = v.r0 + (v.r1 - v.r0) * k + Math.sin(Math.PI * v.t) * Math.min(16, d * 0.22);
+      if (v.t >= 1) {
+        this.vol = null;
+        this.reculVoulu = v.r1;
+        v.fin();
+      }
+    } else if (this.suivi) {
+      const p = this.suivi();
+      this.voulu.set(p.x, 0, p.z);
+      this.borner();
+      const f = 1 - Math.exp(-dt * 3.5);
+      this.cible.x += (this.voulu.x - this.cible.x) * f;
+      this.cible.z += (this.voulu.z - this.cible.z) * f;
+    } else {
+      if (this.inertie.lengthSq() > 1e-6) {
+        this.voulu.x += this.inertie.x * 0.9;
+        this.voulu.z += this.inertie.y * 0.9;
+        this.inertie.multiplyScalar(Math.exp(-dt * 6));
+        this.borner();
+      }
+      this.cible.x += (this.voulu.x - this.cible.x) * a;
+      this.cible.z += (this.voulu.z - this.cible.z) * a;
+    }
+    this.recul += (this.reculVoulu - this.recul) * a;
+    this.azimut += (this.azimutVoulu - this.azimut) * a;
+    const y = this.sol(this.cible.x, this.cible.z);
+    this.cible.y += (y - this.cible.y) * (1 - Math.exp(-dt * 3));
+    this.poser(temps);
+    this.secousse *= Math.exp(-dt * 6);
+  }
+
+  poser(temps = 0): void {
+    const k = THREE.MathUtils.clamp((this.recul - this.min) / (this.max - this.min), 0, 1);
+    const p = this.incl[0] + (this.incl[1] - this.incl[0]) * Math.pow(k, 0.55);
+    const c = this.camera;
+    const h = Math.cos(p) * this.recul;
+    c.position.set(this.cible.x + Math.sin(this.azimut) * h, this.cible.y + Math.sin(p) * this.recul, this.cible.z + Math.cos(this.azimut) * h);
+    /* jamais dans la montagne */
+    c.position.y = Math.max(c.position.y, this.sol(c.position.x, c.position.z) + 2);
+    c.lookAt(this.cible.x, this.cible.y + 0.4, this.cible.z);
+    if (this.secousse > 0.002) {
+      c.position.x += Math.sin(temps * 61) * this.secousse;
+      c.position.y += Math.sin(temps * 73 + 1) * this.secousse;
+    }
+  }
+}
+
+export interface Gestes {
+  clic(x: number, y: number, bouton: number): void;
+  survol(x: number, y: number): void;
+  quitter(): void;
+}
+
+/** Branche souris, doigts et clavier sur la caméra ; rend la fonction de débranchement. */
+export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: number, y: number) => THREE.Vector3 | null, g: Gestes, actif: () => boolean): () => void {
+  const pts = new Map<number, { x: number; y: number }>();
+  let depart: { x: number; y: number; b: number; t: number } | null = null;
+  let glisse = false;
+  let prise: THREE.Vector3 | null = null;
+  let ecart = 0;
+  let angle = 0;
+  const plan = (x: number, y: number): THREE.Vector3 | null => {
+    const r = el.getBoundingClientRect();
+    const v = new THREE.Vector3(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1, 0.5).unproject(cam.camera).sub(cam.camera.position).normalize();
+    if (v.y > -0.02) return null;
+    return cam.camera.position.clone().addScaledVector(v, (cam.cible.y - cam.camera.position.y) / v.y);
+  };
+  const bas = (e: PointerEvent): void => {
+    if (!actif()) return;
+    el.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) {
+      depart = { x: e.clientX, y: e.clientY, b: e.button, t: performance.now() };
+      glisse = false;
+      prise = plan(e.clientX, e.clientY);
+    } else {
+      glisse = true;
+      const [a, b] = [...pts.values()];
+      ecart = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      angle = Math.atan2(b!.y - a!.y, b!.x - a!.x);
+    }
+  };
+  const bouge = (e: PointerEvent): void => {
+    if (!actif()) return;
+    const p = pts.get(e.pointerId);
+    if (!p) {
+      if (e.pointerType === 'mouse') g.survol(e.clientX, e.clientY);
+      return;
+    }
+    const dx = e.clientX - p.x;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      const an = Math.atan2(b!.y - a!.y, b!.x - a!.x);
+      if (ecart > 0) cam.zoomer(ecart / d);
+      let da = an - angle;
+      if (da > Math.PI) da -= 2 * Math.PI;
+      if (da < -Math.PI) da += 2 * Math.PI;
+      cam.tourner(da);
+      ecart = d;
+      angle = an;
+      return;
+    }
+    if (!depart) return;
+    if (!glisse && Math.hypot(e.clientX - depart.x, e.clientY - depart.y) > (e.pointerType === 'mouse' ? 5 : 11)) {
+      glisse = true;
+      prise = plan(e.clientX, e.clientY);
+      el.style.cursor = 'grabbing';
+    }
+    if (!glisse) return;
+    if (depart.b === 2 || depart.b === 1) cam.tourner(-dx * 0.006);
+    else {
+      const q = plan(e.clientX, e.clientY);
+      if (q && prise) {
+        cam.glisser(prise.x - q.x, prise.z - q.z);
+        cam.poser();
+        cam.camera.updateMatrixWorld();
+        prise = plan(e.clientX, e.clientY);
+      }
+    }
+  };
+  const haut = (e: PointerEvent): void => {
+    if (!pts.delete(e.pointerId)) return;
+    el.style.cursor = '';
+    if (pts.size === 0 && depart) {
+      if (!glisse) g.clic(e.clientX, e.clientY, depart.b);
+      else cam.lacher();
+      depart = null;
+    } else if (pts.size === 1) {
+      const q = [...pts.values()][0]!;
+      prise = plan(q.x, q.y);
+      depart = { x: q.x, y: q.y, b: 0, t: performance.now() };
+      glisse = true;
+    }
+  };
+  const roue = (e: WheelEvent): void => {
+    if (!actif()) return;
+    e.preventDefault();
+    cam.zoomer(Math.exp(Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 22 : e.deltaY)) * 0.0032), au(e.clientX, e.clientY) ?? undefined);
+  };
+  const FLECHES: Record<string, string> = { ArrowLeft: 'g', ArrowRight: 'd', ArrowUp: 'h', ArrowDown: 'b', KeyA: 'g', KeyD: 'd', KeyW: 'h', KeyS: 'b' };
+  const enfonce = (e: KeyboardEvent): void => {
+    if (!actif() || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest?.('input,textarea,select,[role=dialog]')) return;
+    const f = FLECHES[e.code];
+    if (f) cam.touches.add(f);
+    else if (e.code === 'KeyQ') cam.tourner(0.35);
+    else if (e.code === 'KeyE') cam.tourner(-0.35);
+  };
+  const relache = (e: KeyboardEvent): void => {
+    const f = FLECHES[e.code];
+    if (f) cam.touches.delete(f);
+  };
+  const vide = (): void => cam.touches.clear();
+  const menu = (e: Event): void => e.preventDefault();
+  const parti = (): void => g.quitter();
+  el.addEventListener('pointerdown', bas);
+  el.addEventListener('pointermove', bouge);
+  el.addEventListener('pointerup', haut);
+  el.addEventListener('pointercancel', haut);
+  el.addEventListener('pointerleave', parti);
+  el.addEventListener('wheel', roue, { passive: false });
+  el.addEventListener('contextmenu', menu);
+  addEventListener('keydown', enfonce);
+  addEventListener('keyup', relache);
+  addEventListener('blur', vide);
+  return () => {
+    el.removeEventListener('pointerdown', bas);
+    el.removeEventListener('pointermove', bouge);
+    el.removeEventListener('pointerup', haut);
+    el.removeEventListener('pointercancel', haut);
+    el.removeEventListener('pointerleave', parti);
+    el.removeEventListener('wheel', roue);
+    el.removeEventListener('contextmenu', menu);
+    removeEventListener('keydown', enfonce);
+    removeEventListener('keyup', relache);
+    removeEventListener('blur', vide);
+  };
+}
