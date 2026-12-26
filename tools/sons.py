@@ -11,12 +11,17 @@ sa recette et on relance avec sa clef.
 """
 import json, re, subprocess, sys, zipfile
 from pathlib import Path
+from urllib.parse import unquote
 import numpy as np
 from scipy.signal import butter, lfilter, sosfilt
 
 SR = 44100
 NIVEAU = -16.0   # sonie momentanee maximale de chaque fichier, en LUFS
-CRETE = -1.5     # plafond des cretes, en dBFS
+# Un claquement de quelques millisecondes ne monte pas si haut sans s'ecraser : ces clefs visent
+# plus bas, et leur « niveau » dans prises.ts les remonte d'autant.
+NIVEAUX = {'corde': -20, 'fleche': -22, 'pas_pierre': -22, 'pas_terre': -20, 'piece': -20, 'coffre': -22, 'foyer': -29, 'mort': -18}
+CRETE = -1.5     # plafond des cretes avant encodage, en dBFS
+PLAFOND = -1.0   # et apres : le MP3 les fait deborder, et WebKit ecrete au-dela de 0
 RACINE = Path(__file__).resolve().parent.parent
 SORTIE = RACINE / 'apps/client/public/son'
 
@@ -225,23 +230,29 @@ def melanger(atelier, recette):
     return fondre(x, .0015, min(.4, len(x) / SR * .3))
 
 
-def niveler(x):
-    """Au niveau commun. Une saturation douce arrondit les cretes : le coup gagne en corps,
-    et un claquement tres bref peut monter de 12 dB sans que rien ne s'ecrase."""
+def niveler(x, vise):
+    """A la sonie visee. Une saturation douce arrondit les cretes, et le coup gagne en corps."""
     plafond = 10 ** (CRETE / 20)
     x = x / np.abs(x).max() * plafond
     bas, haut = -30.0, 12.0
     for _ in range(12):
         g = (bas + haut) / 2
         y = plafond * np.tanh(x * 10 ** (g / 20) / plafond)
-        bas, haut = (g, haut) if sonie(y) < NIVEAU else (bas, g)
+        bas, haut = (g, haut) if sonie(y) < vise else (bas, g)
     return y
+
+
+def encoder(x, fichier):
+    """Ecrit le MP3 et rend sa crete une fois decode, en dBFS."""
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1',
+                    '-c:a', 'libmp3lame', '-q:a', '4', fichier], input=x.astype(np.float32).tobytes(), check=True)
+    return db(np.abs(lire(fichier)).max())
 
 
 def source(atelier, src):
     if isinstance(src, int):
         f = json.loads((atelier / f'{src}.json').read_text())
-        return f"[{f['titre']}]({f['url']})", f['auteur']
+        return f"[{f['titre']}]({f['url']})", unquote(f['auteur'])
     paquet, nom = src.split('/')
     page, auteur, _ = PAQUETS[paquet]
     return f'[{nom}]({OGA}/content/{page})', auteur
@@ -274,9 +285,9 @@ def main():
         if demandes and re.sub(r'-\d$', '', nom) not in demandes and nom not in demandes:
             continue
         faits.add(nom)
-        x = niveler(melanger(atelier, recette))
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1',
-                        '-c:a', 'libmp3lame', '-q:a', '4', SORTIE / f'{nom}.mp3'], input=x.astype(np.float32).tobytes(), check=True)
+        x = niveler(melanger(atelier, recette), NIVEAUX.get(re.sub(r'-\d$', '', nom), NIVEAU))
+        while encoder(x, SORTIE / f'{nom}.mp3') > PLAFOND:
+            x *= 10 ** (-.25 / 20)
         print(f'{nom:16s} {len(x) / SR:5.2f} s  {sonie(x):6.1f} LUFS  crete {db(np.abs(x).max()):5.1f}')
     documenter(atelier, faits)
 

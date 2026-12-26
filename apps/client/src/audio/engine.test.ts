@@ -696,6 +696,47 @@ describe('façade AudioEngine', () => {
     await engine.dispose();
   });
 
+  it('perd les effets demandés contexte arrêté, au lieu de les jouer d’un coup au réveil', async () => {
+    let refus = true;
+    ctx.resume = async (): Promise<void> => {
+      if (refus) throw new Error('NotAllowedError');
+      ctx.state = 'running';
+    };
+    vi.resetModules();
+    const { AudioEngine, SFX_KEYS } = await import('./index.js');
+    const engine = AudioEngine.get();
+    engine.playTheme('accueil');
+    const tous = (): void => {
+      for (const cle of SFX_KEYS) {
+        expect(() => engine.sfx(cle, { volume: 0.5, pan: 1 })).not.toThrow();
+        run(0.02, 0.02);
+      }
+    };
+    tous();
+    await engine.init();
+    await Promise.resolve();
+    let noeuds = ctx.createdNodes;
+    tous();
+    // Ni bruits ni musique : `resume()` a été refusé, rien ne doit s'accumuler.
+    expect(ctx.createdNodes).toBe(noeuds);
+    expect(engine.theme).toBeNull();
+
+    refus = false;
+    await engine.init();
+    expect(engine.theme).toBe('accueil');
+    // Un appel coupe le son en pleine partie, puis le rend.
+    for (const etat of ['suspended', 'interrupted']) {
+      ctx.state = etat as AudioContextState;
+      noeuds = ctx.createdNodes;
+      for (const cle of SFX_KEYS) engine.sfx(cle);
+      expect(ctx.createdNodes).toBe(noeuds);
+    }
+    await engine.init();
+    engine.sfx('clic');
+    expect(ctx.createdNodes).toBeGreaterThan(noeuds);
+    await engine.dispose();
+  });
+
   it('règle et mémorise les volumes des trois bus', async () => {
     const store = new Map<string, string>();
     (globalThis as unknown as { localStorage: unknown }).localStorage = {

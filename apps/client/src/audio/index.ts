@@ -8,10 +8,10 @@
  *  1. **Aucune exception ne remonte à l'appelant.** Si WebAudio est absent,
  *     refusé ou en panne, le moteur bascule en mode silencieux et toutes les
  *     méthodes deviennent des sans-effet. L'interface n'a jamais à s'en soucier.
- *  2. **L'`AudioContext` naît d'un geste utilisateur.** Rien n'est créé à
- *     l'import du module ; `init()` doit être appelé depuis un clic ou une
- *     touche. Les consignes reçues avant `init()` sont mémorisées et appliquées
- *     ensuite.
+ *  2. **Le son s'ouvre sur un geste.** Rien n'est créé à l'import du module ;
+ *     `init()` est à rappeler à chaque clic ou touche. Thème, ambiance et
+ *     intensité demandés avant sont mémorisés puis appliqués ; un effet, lui,
+ *     n'a de sens que sur le moment : il est perdu.
  *  3. **Tout se tait proprement en arrière-plan.** Passage d'onglet, mise en
  *     veille, perte de focus : la sortie descend en fondu, la planification
  *     s'arrête, et tout reprend au retour.
@@ -177,7 +177,7 @@ export class AudioEngine {
 
   /** Une fois le contexte en route : musique, ambiance, enregistrements. Idempotent. */
   private demarrer(graph: AudioGraph): void {
-    if (this.composer || this.graph !== graph) return;
+    if (this.composer || this.graph !== graph || graph.ctx.state !== 'running') return;
     this.composer = new Composer(graph);
     this.ambienceController = new AmbienceController(graph);
     void this.sfxPlayer?.charger();
@@ -226,6 +226,9 @@ export class AudioEngine {
   /** Joue un effet. Coût négligeable, jusqu'à douze effets simultanés, gros coups en plus. */
   sfx(key: SfxKey, options?: OptionsEffet): void {
     if (!this.sfxPlayer || this.hidden) return;
+    // Avant le premier geste ou pendant un appel, l'horloge du contexte est figée : tout ce
+    // qu'on y poserait partirait d'un coup au réveil. L'effet est perdu, jamais mis en attente.
+    if (this.graph?.ctx.state !== 'running') return;
     try {
       this.sfxPlayer.play(key, options);
     } catch {
