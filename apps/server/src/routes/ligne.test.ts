@@ -387,6 +387,59 @@ describe('l’aperçu dans la conversation', () => {
   });
 });
 
+/* ── Changer d'appareil ─────────────────────────────────────────────────── */
+
+describe('le même cousin sur un autre appareil', () => {
+  const mes = async (c: Cousin): Promise<string[]> =>
+    (await c.lire<MyPartiesPayload>(PARTIES_API.mesParties)).parties.map((e) => `${e.code} ${e.monSlot}${e.monTour ? ' à vous' : ''}`);
+  /** Un navigateur neuf, qui n'a pour lui que la clef du lien privé. */
+  const ouvrirLeLien = async (de: Cousin, code: string, route = PARTIES_API.etat(code)): Promise<Cousin> => {
+    const c = new Cousin(built, () => code);
+    c.jeton = de.jeton;
+    expect((await c.appel('GET', route)).statusCode).toBe(200);
+    return c;
+  };
+
+  it('y retrouve sa partie dans la liste, sans la perdre sur le premier', async () => {
+    const { thibaut, code } = await partieLancee(built);
+    const avant = await stockee(code);
+    for (const route of [PARTIES_API.partie(code), PARTIES_API.etat(code)]) {
+      const telephone = await ouvrirLeLien(thibaut, code, route);
+      expect(await mes(telephone)).toEqual([`${code} P1 à vous`]);
+      // Le stockage local s'efface tout seul au bout de sept jours sur iPhone : reste le cookie.
+      telephone.jeton = null;
+      expect((await telephone.appel('GET', PARTIES_API.etat(code))).statusCode).toBe(200);
+    }
+    expect(await mes(thibaut)).toEqual([`${code} P1 à vous`]);
+    // Ouvrir un lien n'est pas jouer.
+    const apres = await stockee(code);
+    expect([apres.seq, apres.majLe]).toEqual([avant.seq, avant.majLe]);
+  });
+
+  it('tient la bannière du dernier lien ouvert', async () => {
+    const { thibaut, agathe, code } = await partieLancee(built);
+    const tablette = await ouvrirLeLien(thibaut, code);
+    tablette.jeton = agathe.jeton;
+    await tablette.appel('GET', PARTIES_API.etat(code));
+    expect(await mes(tablette)).toEqual([`${code} P2`]);
+  });
+
+  it('n’a plus rien à y voir une fois la bannière rendue', async () => {
+    const { thibaut, code } = await partieLancee(built);
+    const telephone = await ouvrirLeLien(thibaut, code);
+    await thibaut.appel('POST', PARTIES_API.abandonner(code));
+    telephone.jeton = null;
+    expect(await mes(telephone)).toEqual([]);
+    expect((await telephone.appel('GET', PARTIES_API.etat(code))).statusCode).toBe(403);
+  });
+
+  it('ne laisse pas gonfler la liste quand un navigateur refuse les cookies', async () => {
+    const { thibaut, code } = await partieLancee(built);
+    for (let i = 0; i < 60; i++) await ouvrirLeLien(thibaut, code, PARTIES_API.partie(code));
+    expect(Object.keys((await stockee(code)).appareils ?? {}).length).toBe(50);
+  });
+});
+
 /* ── La fin ─────────────────────────────────────────────────────────────── */
 
 describe('quand il n’y a plus de cousin en lice', () => {

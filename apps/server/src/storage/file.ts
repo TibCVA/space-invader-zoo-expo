@@ -33,6 +33,7 @@ import { access, mkdir, readFile, readdir, rename, rm, unlink, writeFile } from 
 import { join, resolve } from 'node:path';
 import type { Profile, SaveSlot } from '@auvergne/protocol';
 import {
+  seatOfIdentity,
   sortParties,
   sortSlots,
   type PartyPulse,
@@ -292,8 +293,7 @@ export class FileStorage implements Storage {
       if (!name.endsWith('.json')) continue;
       const party = await readJson<StoredParty>(join(this.partiesDir(), name));
       if (party === null || !Array.isArray(party.joueurs)) continue;
-      const tenue = party.joueurs.some((s) => s.identite === identity);
-      if (tenue || party.hote === identity) out.push(party);
+      if (seatOfIdentity(party, identity) !== null || party.hote === identity) out.push(party);
     }
     return sortParties(out);
   }

@@ -13,7 +13,7 @@ import { chargerPartie, dispatch, getState, quitterPartie, reinitialiser, select
 import { installerTransport } from './api.js';
 import { installerPartieEnLigne, rupture, signalerRupture, suivrePartie } from './partie.js';
 import { reinitialiserRappels } from './rappels.js';
-import { couperRelais } from './relais.js';
+import { couperRelais, toutExpedier } from './relais.js';
 import { CODE, serveurDePapier, setupDePapier } from './serveur-de-papier.js';
 import { reinitialiserSessions, retenirSession } from './session.js';
 
@@ -237,6 +237,78 @@ describe('la page fermée avec des ordres en poche', () => {
     await entrer();
     await passer(1_000);
     expect(s.jeu().activePlayer).toBe(s.moi);
+  });
+
+  /** Deux recrues puis la fin du tour, données coup sur coup. */
+  const finirVite = (): string => {
+    const ville = Object.values(jeu().towns).find((t) => t.owner === s.moi)!;
+    const leves = Object.entries(ville.available).filter(([, n]) => n > 1).slice(0, 2);
+    for (const [creature] of leves) expect(dispatch({ type: 'RecruitCreatures', town: ville.uid, creature, count: 1 }).ok).toBe(true);
+    const voulu = JSON.stringify(jeu().towns[ville.uid]!.garrison);
+    expect(dispatch({ type: 'EndTurn' }).ok).toBe(true);
+    return voulu;
+  };
+  const garnison = (): string => JSON.stringify(Object.values(s.jeu().towns).find((t) => t.owner === s.moi)!.garrison);
+  /** La page meurt : plus rien ne part, plus rien n'est lu, seules ses notes restent sur l'appareil. */
+  const tuerLaPage = async (): Promise<void> => {
+    const notes = localStorage.getItem(`forez.ordres.${CODE}`);
+    installerTransport(() => Promise.resolve(new Response('{"erreur":"","code":"partie_introuvable"}', { status: 404 })));
+    quitterPartie();
+    couperRelais();
+    await passer(10_000);
+    if (notes !== null) localStorage.setItem(`forez.ordres.${CODE}`, notes);
+    installerTransport(s.transport);
+  };
+
+  it('fermée après le premier ordre arrivé, elle fait partir la suite à la réouverture', async () => {
+    await entrer();
+    const voulu = finirVite();
+    await passer(60); // le premier ordre est appliqué, sa réponse encore en chemin
+    await tuerLaPage();
+    expect(s.seq()).toBe(5);
+    expect(s.jeu().activePlayer).toBe(s.moi);
+
+    await entrer();
+    expect(jeu().activePlayer).toBe(s.autre); // l'écran montre tout de suite le tour fini
+    await passer(2_000);
+    expect(s.jeu().activePlayer).toBe(s.autre);
+    expect(garnison()).toBe(voulu);
+    expect(s.seq()).toBe(7);
+    expect(getState().notice).toBeNull();
+  });
+
+  it('en se cachant, elle fait tout partir d’un coup : la fin du tour arrive sans réouverture', async () => {
+    await entrer();
+    const voulu = finirVite();
+    toutExpedier();
+    await tuerLaPage();
+    expect(s.jeu().activePlayer).toBe(s.autre);
+    expect(garnison()).toBe(voulu);
+    expect(s.seq()).toBe(7);
+
+    /* le cousin a joué entre-temps : rien n'est rejoué, et personne ne crie au loup */
+    s.jouer({ type: 'EndTurn' });
+    await entrer();
+    await passer(2_000);
+    expect(s.seq()).toBe(8);
+    expect(jeu().activePlayer).toBe(s.moi);
+    expect(getState().notice).toBeNull();
+  });
+
+  it('dit ce qui est resté en plan quand la partie a avancé d’un autre appareil', async () => {
+    await entrer();
+    s.coupe = true;
+    dispatch({ type: 'EndTurn' });
+    await passer(100);
+    await tuerLaPage();
+    s.coupe = false;
+    for (let i = 0; i < 3; i++) s.changer(() => undefined);
+    await entrer();
+    await passer(2_000);
+    expect(s.jeu().activePlayer).toBe(s.moi);
+    expect(jeu().activePlayer).toBe(s.moi);
+    expect(getState().notice).toContain('avait avancé ailleurs');
+    expect(localStorage.getItem(`forez.ordres.${CODE}`)).toBeNull();
   });
 
   it('quitter l’écran ne perd pas l’ordre en route', async () => {

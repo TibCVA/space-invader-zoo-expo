@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { MapObject } from '@auvergne/engine';
-import type { Bruit } from '../logique/bruits.js';
+import type { CleEffet } from '../landing/audio-bridge.js';
 import { communs } from '../rendu/communs.js';
 import type { Particules } from '../rendu/particules.js';
 import type { Effets } from './effets.js';
@@ -20,7 +20,7 @@ export const PASSAGE = 0x7fd4ff;
 const MINERAI: Record<string, number> = { ecus: 0xffc23a, bois: 0xd9a05c, granit: 0xc4ccd6, fer: 0xffb27a, sel: 0xfff6e2, essence: 0x6fdc9a, filDor: 0xffa93a };
 
 /** Rayon et onde des lieux sans porte : la couleur, puis le bruit. */
-const ECHOS: Partial<Record<MapObject['kind'], readonly [number, Bruit]>> = {
+const ECHOS: Partial<Record<MapObject['kind'], readonly [number, CleEffet]>> = {
   borne: [PASSAGE, 'borne'], monolithe: [0xb49cff, 'borne'], obelisque: [0xffd98a, 'borne'], sceau: [OR, 'faveur'], source: [0x8ee8ff, 'soin'], fontaine: [0x8ee8ff, 'soin'],
   temple: [0xffe3a6, 'faveur'], sanctuaire: [0xffe3a6, 'faveur'], belvedere: [0xffe9c0, 'page'], ecole: [0xffdf9a, 'page'], quete: [OR, 'faveur'],
 };
@@ -31,7 +31,7 @@ export class Seuils {
   constructor(
     private readonly effets: Effets,
     private readonly particules: Particules,
-    private readonly bruit: (b: Bruit) => void,
+    private readonly bruit: (b: CleEffet) => void,
   ) {}
 
   /** Le héros touche un lieu qui reste debout. */

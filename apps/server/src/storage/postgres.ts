@@ -107,6 +107,7 @@ const MIGRATIONS: string[] = [
      terminee_le     timestamptz,
      gagnant         text
    )`,
+  `ALTER TABLE parties ADD COLUMN IF NOT EXISTS appareils jsonb NOT NULL DEFAULT '{}'::jsonb`,
   `CREATE TABLE IF NOT EXISTS partie_joueurs (
      code           text    NOT NULL REFERENCES parties(code) ON DELETE CASCADE,
      slot           text    NOT NULL,
@@ -202,6 +203,7 @@ interface PartyRow {
   maj_le: Date | string;
   terminee_le: Date | string | null;
   gagnant: PlayerId | null;
+  appareils: Record<string, PlayerId>;
 }
 
 interface SeatRow {
@@ -562,8 +564,8 @@ export class PostgresStorage implements Storage {
       const entete = await client.query(
         `INSERT INTO parties (code, hote, jeton_hote, setup, statut, seq, active_player,
                               engine_version, content_version, map_version, etat, hash,
-                              cree_le, maj_le, terminee_le, gagnant)
-              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+                              cree_le, maj_le, terminee_le, gagnant, appareils)
+              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$18)
          ON CONFLICT (code) DO UPDATE
             SET statut = EXCLUDED.statut,
                 seq = EXCLUDED.seq,
@@ -575,7 +577,8 @@ export class PostgresStorage implements Storage {
                 hash = EXCLUDED.hash,
                 maj_le = EXCLUDED.maj_le,
                 terminee_le = EXCLUDED.terminee_le,
-                gagnant = EXCLUDED.gagnant
+                gagnant = EXCLUDED.gagnant,
+                appareils = EXCLUDED.appareils
           WHERE $17 = false`,
         [
           party.code,
@@ -595,6 +598,7 @@ export class PostgresStorage implements Storage {
           party.termineeLe,
           party.gagnant,
           neuve,
+          JSON.stringify(party.appareils ?? {}),
         ],
       );
       if (neuve && entete.rowCount === 0) {
@@ -694,7 +698,7 @@ export class PostgresStorage implements Storage {
     const res = await this.pool.query<PartyRow>(
       `SELECT code, hote, jeton_hote, setup, statut, seq, active_player,
               engine_version, content_version, map_version, etat, hash,
-              cree_le, maj_le, terminee_le, gagnant
+              cree_le, maj_le, terminee_le, gagnant, appareils
          FROM parties WHERE code = $1`,
       [code],
     );
@@ -734,9 +738,10 @@ export class PostgresStorage implements Storage {
     const res = await this.pool.query<PartyRow>(
       `SELECT p.code, p.hote, p.jeton_hote, p.setup, p.statut, p.seq, p.active_player,
               p.engine_version, p.content_version, p.map_version, p.etat, p.hash,
-              p.cree_le, p.maj_le, p.terminee_le, p.gagnant
+              p.cree_le, p.maj_le, p.terminee_le, p.gagnant, p.appareils
          FROM parties p
         WHERE p.hote = $1
+           OR p.appareils ? $1
            OR EXISTS (SELECT 1 FROM partie_joueurs j
                        WHERE j.code = p.code AND j.identite = $1)
         ORDER BY p.maj_le DESC
@@ -799,6 +804,7 @@ export class PostgresStorage implements Storage {
         dernierVuLe: s.dernier_vu_le === null ? null : iso(s.dernier_vu_le),
         ...(Array.isArray(s.avis) && s.avis.length ? { avis: s.avis } : {}),
       })),
+      appareils: row.appareils,
       etat: row.etat,
       hash: row.hash,
       instantanes: snaps.rows

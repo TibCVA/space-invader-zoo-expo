@@ -135,6 +135,27 @@ describe('la triche au clavier', () => {
     expect((await vraie(p.code)).combat).toBeNull();
   });
 
+  it('laisse passer l’invocation du héros d’en face, un sort sans cible', async () => {
+    const p = await partieLancee(built);
+    const monde = buildWorld(TEST_SEED);
+    await truquer(p.code, (s) => {
+      Object.assign(herosDe(s, 'P2'), { mystique: 5, mana: 60, manaMax: 60, spells: ['racines_4'] });
+      for (const j of ['P1', 'P2'] as const) herosDe(s, j).army[0]!.count = 60;
+    });
+    await bataille(p, monde);
+    let sorts = 0;
+    for (let coups = 0; coups < 400; coups++) {
+      const vue = await vuePar(p.thibaut, p.code);
+      if (vue.combat === null) break;
+      const action = chooseCombatAction(vue, vue.combat);
+      if (action.kind === 'cast' && activeUnit(vue.combat)?.side === 1) sorts++;
+      const r = await p.thibaut.jouer({ type: 'CombatAction', action });
+      expect(r.statusCode, `${JSON.stringify(action)} ${r.body.slice(0, 200)}`).toBe(200);
+    }
+    expect(sorts).toBeGreaterThan(0);
+    expect((await vraie(p.code)).combat).toBeNull();
+  });
+
   it('laisse régler la bataille d’un trait, même au tour des autres troupes', async () => {
     const p = await partieLancee(built);
     await bataille(p, buildWorld(TEST_SEED));
@@ -190,6 +211,57 @@ describe('ce que chacun sait des autres', () => {
     expect(vue.heroes[sien.uid]).toEqual(sien);
     expect(vue.players.P2.resources).toEqual(vrai.players.P2.resources);
     expect(vue.towns[vrai.players.P2.towns[0]]).toEqual(vrai.towns[vrai.players.P2.towns[0]]);
+  });
+
+  it('sert un lieu jamais vu comme au premier jour, même pillé par un rival', async () => {
+    const { thibaut, agathe, code } = await partieLancee(built);
+    const monde = buildWorld(TEST_SEED);
+    for (let i = 0; i < 28; i++) await (i % 2 === 0 ? thibaut : agathe).finir();
+    const lieux = (s: GameState) => ({ ...s.objects });
+    const avant = await vuePar(agathe, code);
+    // Personne n'a bougé : rien à masquer, les demeures ont leurs deux semaines de recrues.
+    expect(avant.turn).toBe(15);
+    expect(lieux(avant)).toEqual(lieux(await vraie(code)));
+
+    const cachee = (s: GameState, o: { at: { col: number; row: number } }): boolean => s.players.P2.fog[o.at.row * monde.cols + o.at.col] === 0;
+    let pilles = 0;
+    await truquer(code, (s) => {
+      const registre = s.objects.O_chronique.data;
+      registre[`borne.usage.${herosDe(s, 'P1').uid}.week`] = 3;
+      registre['laissezpasser.grenat.P1'] = 1;
+      for (const o of Object.values(s.objects)) {
+        if (['O_chronique', 'ville', 'village', 'sceau', 'maison_tresor'].some((x) => x === o.uid || x === o.kind) || !cachee(s, o)) continue;
+        Object.assign(o, { owner: 'P1', visitedBy: ['P1'], spent: true, guard: [] });
+        s.players.P1.fog[o.at.row * monde.cols + o.at.col] = 1;
+        o.data.stock = 0;
+        o.data.reposeA = 7;
+        registre[`moulin.usage.${o.uid}.roue.count`] = 1;
+        pilles++;
+      }
+    });
+    expect(pilles).toBeGreaterThan(300);
+    const [vrai, apres] = [await vraie(code), await vuePar(agathe, code)];
+    expect(lieux(apres)).toEqual(lieux(avant));
+    // Ses mines cachées ne se lisent plus, mais son renom reste celui de tout le monde.
+    expect(scoreOf(apres, 'P1')).toBe(scoreOf(vrai, 'P1'));
+    // À Thibaut, tout est dit.
+    expect(lieux(await vuePar(thibaut, code))).toEqual(lieux(vrai));
+  });
+
+  it('dit à qui est un lieu déjà vu, sans la liste de ses visiteurs', async () => {
+    const { agathe, code } = await partieLancee(built);
+    const monde = buildWorld(TEST_SEED);
+    const mine = monde.objects.find((o) => o.kind === 'mine')!;
+    const rocher = monde.objects.find((o) => typeof o.data.rocher === 'number')!;
+    await truquer(code, (s) => {
+      for (const o of [mine, rocher]) s.players.P2.fog[o.at.row * monde.cols + o.at.col] = 1;
+      Object.assign(s.objects[mine.uid], { owner: 'P1', visitedBy: ['P1', 'P2'] });
+      Object.assign(s.objects[rocher.uid], { visitedBy: ['P1'] });
+      s.objects[rocher.uid].data.lecteurs = { P1: true, P2: true };
+    });
+    const { objects } = await vuePar(agathe, code);
+    expect([objects[mine.uid].owner, objects[mine.uid].visitedBy]).toEqual(['P1', ['P2']]);
+    expect([objects[rocher.uid].visitedBy, objects[rocher.uid].data.lecteurs]).toEqual([undefined, { P2: true }]);
   });
 
   it('montre tel quel ce qui est sous les yeux, et de loin seulement un ordre de grandeur', async () => {

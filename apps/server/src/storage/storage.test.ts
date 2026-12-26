@@ -440,6 +440,15 @@ function contratDeStockage(nom: string, fabrique: () => Promise<Storage>): void 
       expect((await storage.listPartiesOf(AUTRE)).map((p) => p.code)).toEqual(['FOREZ-7K2P']);
       expect(await storage.listPartiesOf('f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0')).toEqual([]);
     });
+
+    it('retrouve aussi la partie d’un second appareil, et l’oublie quand il n’y est plus', async () => {
+      const telephone = 'f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0';
+      await storage.createParty(partieStockee());
+      await storage.putParty({ ...partieStockee(), appareils: { [telephone]: 'P1' } });
+      expect((await storage.listPartiesOf(telephone)).map((p) => p.appareils)).toEqual([{ [telephone]: 'P1' }]);
+      await storage.putParty({ ...partieStockee(), appareils: {} });
+      expect(await storage.listPartiesOf(telephone)).toEqual([]);
+    });
   });
 }
 

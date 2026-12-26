@@ -24,11 +24,11 @@ export function reglerModeles(o: { mobile: boolean }): void {
 
 const REPLIS: [RegExp, (n: string) => string][] = [
   [/^(granit|ermitage)_t\d/, (n) => `/img/creatures/${n}.webp`],
-  [/^(sapin|hetre|rocher|aiguille|ferme|chapelle|moulin|pont|muret|croix|tour|souche)-\d/, (n) => `/img/decor/${n}.webp`],
+  [/^(sapin|hetre|buisson|fougere|rocher|aiguille|ferme|chapelle|moulin|pont|muret|croix|tour|souche|borne)-\d/, (n) => `/img/decor/${n}.webp`],
 ];
 const LIEUX = /^(artefact|auberge|banque|belvedere|borne|caravane|cartographe|coffre|demeure|ecole|fontaine|garde-frontiere|garde|maison-tresor|marche-noir|mine|monolithe|moulin|obelisque|quete|ressource.*|sanctuaire|sceau|source|temple|tente-clef|village|ville)$/;
 
-function dessin(nom: string): string {
+export function dessin(nom: string): string {
   for (const [r, f] of REPLIS) if (r.test(nom)) return f(nom);
   return LIEUX.test(nom) ? `/img/carte/${nom}.webp` : `/img/batiments/${nom}.webp`;
 }

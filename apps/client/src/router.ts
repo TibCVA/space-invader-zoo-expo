@@ -106,10 +106,12 @@ export function navigate(cible: Route | string, remplacer = false): void {
   if (remplacer) {
     const url = `${location.pathname}${location.search}${fragment}`;
     history.replaceState(null, '', url);
-    relire();
   } else {
     location.hash = fragment;
   }
+  /* « hashchange » n'arrive qu'après coup : qui quitte une partie la vide à la ligne
+     suivante, et l'écran, se croyant encore en jeu, la rouvrirait aussitôt. */
+  relire();
 }
 
 /** La route courante, dans un composant React. */

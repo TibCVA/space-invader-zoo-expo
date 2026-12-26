@@ -6,6 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { chooseCombatAction, createGame, startCombat, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
+import { installerTransport } from '../online/api.js';
+import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
 import { adopterEtatDuServeur, chargerPartie, getState, reinitialiser } from '../state/store.js';
@@ -111,6 +113,23 @@ describe('ce qui arrive du serveur', () => {
       g.activePlayer = autre;
     });
     expect(etat().prelude).toBeNull();
+  });
+
+  it('un assaut attend la vraie garnison : le serveur la dit, l’écran ne la devine pas', async () => {
+    let repondre: (r: Response) => void = () => undefined;
+    installerTransport(() => new Promise((r) => (repondre = r)));
+    await ouvrir();
+    brancherRelais({ code: 'FOREZ-7K2P', seq: 4, monSlot: moi }, () => recevoir((g) => bataille(g, 12)));
+    transmettre({ type: 'EndTurn' });
+    recevoir((g) => bataille(g, 300)); // ce que l'écran croit, garnison vue de loin
+    await new Promise((r) => setTimeout(r, 50));
+    expect(etat().prelude).toBeNull();
+
+    repondre(new Response(JSON.stringify({ seq: 5, journal: [], toursIa: [], etat: null })));
+    await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
+    expect(etat().prelude!.units[0]!.count).toBe(12);
+    couperRelais();
+    installerTransport(null);
   });
 
   it('en pleine bataille, l’écran suit celle du serveur', async () => {

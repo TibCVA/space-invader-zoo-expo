@@ -8,7 +8,7 @@ import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
 import { lieu, type Lieu } from './lieux.js';
 import { construireRelief, type Relief } from './relief.js';
 import { PASSAGE, RAMASSES, Seuils } from './seuils.js';
-import type { Bruit } from '../logique/bruits.js';
+import type { CleEffet } from '../landing/audio-bridge.js';
 import { allure, dureeMarche } from '../logique/rythme.js';
 import { peindreLavis, peindreParchemin } from './parchemin.js';
 import { chargerSols, construireEau, construireParchemin, Terrain } from './terrain.js';
@@ -31,7 +31,7 @@ export interface EvenementsCarte {
   clic?(c: Cible, bouton: number): void;
   survol?(c: Cible | null, x: number, y: number): void;
   pas?(h: HeroUid, terrain: number): void;
-  bruit?(b: Bruit): void;
+  bruit?(b: CleEffet): void;
   /** un héros touche un lieu, à ce point du pays */
   touche?(o: ObjectUid, en: THREE.Vector3): void;
 }

@@ -15,7 +15,7 @@ import type {
   GameState,
   HexCoord,
 } from '../types.js';
-import { nextInt } from '../rng.js';
+import { cloneRng, nextInt } from '../rng.js';
 import { directionTo, hexDistance, hexEquals } from './hex.js';
 import {
   COMBAT_TUNING,
@@ -158,6 +158,12 @@ function checkNegativeMorale(
     `${unitLabel(unit)} ${unitVerb(unit, 'flotte', 'flottent')} : moins d'initiative, et pas de capacité ce tour-ci.`,
     { unite: unit.uid, moral: unit.morale },
   );
+}
+
+/** Le prochain coup de cette pile la fera-t-il flotter ? Le dé est lu sur une copie, sans l'user. */
+export function vaFlotter(state: GameState, unit: CombatUnit): boolean {
+  if (hasEffect(unit, MORALE_CHECKED) || unit.morale >= 0) return false;
+  return rollMorale(cloneRng(state.rng), unit) === 'flottement';
 }
 
 /* ───────────────────────── Fin d'activation et Élan ─────────────────────── */

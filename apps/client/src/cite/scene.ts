@@ -1,7 +1,7 @@
 /** La cité : la peinture dépliée, ses ouvrages posés sur leurs terrasses, et le petit monde qui y passe. */
 import * as THREE from 'three';
 import type { BuildingId, FactionId, GameState, TownState } from '@auvergne/engine';
-import type { Bruit } from '../logique/bruits.js';
+import type { CleEffet } from '../landing/audio-bridge.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { morphologie } from '../rendu/bestiaire.js';
 import { communs } from '../rendu/communs.js';
@@ -19,7 +19,7 @@ export interface EvenementsCite {
   survol?(id: BuildingId | null): void;
   /** après chaque image : de quoi faire suivre les repères posés sur la cité */
   image?(): void;
-  bruit?(b: Bruit): void;
+  bruit?(b: CleEffet): void;
 }
 
 interface Passant {

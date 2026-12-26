@@ -9,7 +9,7 @@
  *  – sorts lancés seulement s'ils valent mieux que l'action de la pile ;
  *  – attente tactique plutôt que de s'exposer bêtement.
  *
- * Entièrement déterministe : aucune décision ne consulte le générateur
+ * Entièrement déterministe : aucune décision n'avance le générateur
  * pseudo-aléatoire.
  */
 
@@ -37,6 +37,7 @@ import {
 import { reachMap, fullPath, advanceAlong } from './move.js';
 import { damageForRoll, killsFor, planDamage } from './damage.js';
 import { activeUnit } from './order.js';
+import { vaFlotter } from './actions.js';
 import { activeAbilityOf, boulderUses, canBeShotAt, canUseAbility } from './abilities.js';
 import { suggestSpell } from './spells.js';
 import {
@@ -353,7 +354,8 @@ export function chooseCombatAction(state: GameState, combat: CombatState): Comba
   // Sort du héros : seulement s'il vaut mieux que l'action de la pile.
   const shots = evaluateShots(combat, unit);
   const melee = evaluateMelee(combat, unit);
-  const ability = evaluateAbility(combat, unit);
+  // Une pile qui va flotter perd sa capacité au moment d'agir : la proposer serait refusé.
+  const ability = vaFlotter(state, unit) ? null : evaluateAbility(combat, unit);
 
   let best: AttackPlan | null = null;
   for (const cand of [shots, melee, ability]) {

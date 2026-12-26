@@ -3,7 +3,6 @@
  * événements du moteur dans l'ordre et à une allure que l'œil suit, et dit à
  * l'interface ce qu'il faut montrer. Aucune règle ici.
  */
-import { bruit, connait } from '../logique/bruits.js';
 import { allureChoisie } from '../logique/rythme.js';
 import { replique, SPELLS, type Occasion } from '@auvergne/content';
 import { applyCombatAction, dayOf, fogAt, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
@@ -15,6 +14,7 @@ import type { SceneCombat } from '../combat/scene.js';
 import { demarrerTheme, jouerEffet, reglerAmbiance } from '../landing/audio-bridge.js';
 import { campDuJoueur, type Camp } from '../logique/combat.js';
 import { casesAtteignables } from '../logique/portee.js';
+import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
 import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, resteUnHumain, selectionner, subscribe } from '../state/store.js';
@@ -231,11 +231,11 @@ export class Regie {
       const t = performance.now();
       /* chaussée, roche ou pont : le fer claque ; ailleurs, c'est le galop sur la terre */
       const dur = terrain === 0 || terrain === 6 || terrain === 7;
-      if (t - sonne < (!dur && connait('galop') ? 420 : 170)) return;
+      if (t - sonne < (dur ? 170 : 420)) return;
       sonne = t;
-      bruit(dur ? 'pas_pierre' : 'galop');
+      jouerEffet(dur ? 'pas_pierre' : 'galop');
     };
-    c.evenements.bruit = bruit;
+    c.evenements.bruit = jouerEffet;
     c.evenements.touche = (o, en) => this.recettes.get(o)?.forEach((e) => this.encaisser(e, en));
   }
 
@@ -583,7 +583,7 @@ export class Regie {
     if (this.carte && !voyage) this.carte.magie = null;
     if (!r.ok) return;
     this.carte?.incanter(c.hero, teinte, voyage ? c.target : undefined);
-    bruit(son);
+    jouerEffet(son);
   }
 
   jeu(): GameState | null {
@@ -619,6 +619,9 @@ export class Regie {
     if (campDuJoueur(g.combat, moi) === null) return;
     /* en ligne, c'est la maison qui a la main qui mène l'affrontement */
     if (this.enLigne && g.activePlayer !== moi) return;
+    /* la garnison d'en face n'est parfois connue ici que de loin : on attend celle du serveur,
+       dont la réponse rappelle cette fonction, sous peine de fêter une victoire qui n'a pas eu lieu */
+    if (this.enLigne && envoisEnVol() > 0) return;
     jouerEffet('alerte');
     this.poser({ prelude: g.combat });
   }
@@ -832,7 +835,7 @@ export class Regie {
       this.poser({ occupe: false });
       return this.suivreRoute();
     }
-    this.cite.evenements.bruit = bruit;
+    this.cite.evenements.bruit = jouerEffet;
     this.poser({ lieu: 'cite', cite: uid });
     this.carte?.acheverLesMarches();
     this.moteur.montrer(this.cite);
