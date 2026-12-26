@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from './apply.js';
 import { captureTown } from './cites.js';
+import { cloneState } from './clone.js';
 import { journalFromEvents } from './turn.js';
 import { newGame } from './test-helpers.js';
 
@@ -36,6 +37,14 @@ describe('la portée des faits', () => {
     expect(ligne?.portee).toBe('publique');
     expect(ligne?.text).toContain(cite.name);
     expect(ligne?.text).toContain(state.players[moi].name);
+  });
+
+  it('un fait public le reste après les coups suivants', () => {
+    const { state } = newGame();
+    const cite = Object.values(state.towns).find((t) => t.owner !== state.activePlayer);
+    journalFromEvents(state, captureTown(state, cite!, state.activePlayer));
+    const suite = cloneState(cloneState(state));
+    expect(suite.journal.find((e) => e.text.includes('passe sous la bannière'))?.portee).toBe('publique');
   });
 
   it('une construction reste PRIVÉE — ce qu’on bâtit sous brouillard ne se raconte pas', () => {

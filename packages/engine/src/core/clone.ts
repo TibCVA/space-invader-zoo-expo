@@ -335,6 +335,7 @@ export function cloneState(state: GameState): GameState {
       player: j.player,
       text: j.text,
       kind: j.kind,
+      ...(j.portee ? { portee: j.portee } : {}),
     })),
     hash: state.hash,
   };
