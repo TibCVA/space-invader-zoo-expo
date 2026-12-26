@@ -86,6 +86,9 @@ const RESOURCE_UNITS: Record<ResourceKey, { one: string; many: string; feminine:
   filDor: { one: "écheveau de fil d'or", many: "écheveaux de fil d'or", feminine: false },
 };
 
+/** « 1 500 » : une somme se lit par tranches de trois. */
+export const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
+
 /** « quatre mesures de sel », « 320 écus ». */
 export function resourceWords(resource: ResourceKey, amount: number): string {
   const unit = RESOURCE_UNITS[resource] ?? { one: resource, many: resource, feminine: false };

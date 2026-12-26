@@ -20,7 +20,7 @@ import { createRng, nextInt, pickWeighted } from '../rng.js';
 import { addToArmy, affronterLaGarde, content, revealFog, terrainAt } from '../core/index.js';
 import { affaireDuLieu, enrolerLaCompagnie, offreDeLaCompagnie } from './affaires.js';
 import { acquireArtifact } from './artifacts.js';
-import { canPay, dataBag, giveResources, ledgerInt, ledgerString, setLedgerInt, setLedgerString } from './common.js';
+import { canPay, dataBag, giveResources, ledgerInt, ledgerString, milliers, setLedgerInt, setLedgerString } from './common.js';
 import { grantXp } from './leveling.js';
 import { visitObject } from './objects.js';
 
@@ -42,8 +42,8 @@ function choixDuCoffre(ecus: number): RencontreDef {
     texte: 'Cerclé de fer, lourd, et sans propriétaire à portée de voix. Un paysan vous regarde. Il ne dit rien, mais il le dit fort.',
     image: '/img/carte/coffre.webp',
     choix: [
-      { texte: `Garder l'or : ${ecus} écus.`, issues: [{ poids: 1, texte: "L'or est à vous. Le paysan aussi vous a à l'œil.", effet: { ressources: { ecus } } }] },
-      { texte: `Le distribuer au village : ${savoirDuCoffre(ecus)} points d'expérience.`, issues: [{ poids: 1, texte: 'On parlera de vous à la veillée. En bien, pour une fois.', effet: { xp: savoirDuCoffre(ecus) } }] },
+      { texte: `Garder l’or : ${milliers(ecus)} écus.`, issues: [{ poids: 1, texte: "L'or est à vous. Le paysan aussi vous a à l'œil.", effet: { ressources: { ecus } } }] },
+      { texte: `Le distribuer au village : ${milliers(savoirDuCoffre(ecus))} points d’expérience.`, issues: [{ poids: 1, texte: 'On parlera de vous à la veillée. En bien, pour une fois.', effet: { xp: savoirDuCoffre(ecus) } }] },
     ],
   };
 }

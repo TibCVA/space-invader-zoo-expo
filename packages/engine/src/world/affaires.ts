@@ -8,7 +8,7 @@
 import type { GameEvent, GameState, HeroInstance, MapObject, RencontreChoix, RencontreDef, ResourceKey, Resources } from '../types.js';
 import { REGIONS } from '../types.js';
 import { armySlotsFree, content, recruitCost } from '../core/index.js';
-import { canPay, dataInt, dataString, describeDelta, notice, objectName } from './common.js';
+import { canPay, dataInt, dataString, describeDelta, milliers, notice, objectName } from './common.js';
 import { DIPLOMACY_TUNING, applyParley, guardPower, joiningStacks, parleyChance, resolveParley, stackNames } from './diplomacy.js';
 import { estGrandeQuete } from './grandes-quetes.js';
 import { skillRank } from './hero-stats.js';
@@ -112,7 +112,7 @@ export function parlementer(state: GameState, hero: HeroInstance, obj: MapObject
   const humain = state.players[hero.owner]?.kind === 'humain';
   const solvable = canPay(state, hero.owner, { ecus: o.wage });
   if (o.kind === 'combat' || (o.kind === 'engagement' && !solvable)) {
-    const texte = o.kind === 'combat' ? o.text : `${stackNames(obj.guard)} voulaient bien vous suivre, pour ${o.wage} écus. Votre bourse les a vexés.`;
+    const texte = o.kind === 'combat' ? o.text : `${stackNames(obj.guard)} voulaient bien vous suivre, pour ${milliers(o.wage)} écus. Votre bourse les a vexés.`;
     return { events: [notice(hero.owner, texte, 'warn')], issue: 'combat' };
   }
   if (humain && o.kind !== 'retrait') {
@@ -133,7 +133,7 @@ export function offreDeLaCompagnie(state: GameState, hero: HeroInstance, obj: Ma
     titre: solde > 0 ? 'Ils veulent bien vous suivre' : 'Ils vous attendaient',
     texte:
       (solde > 0
-        ? `Le capitaine baisse sa pique et tend la main, paume vers le ciel. « ${solde} écus, et nous sommes à vous. »`
+        ? `Le capitaine baisse sa pique et tend la main, paume vers le ciel. « ${milliers(solde)} écus, et nous sommes à vous. »`
         : 'Le capitaine plante sa bannière derrière la vôtre. « On ne demande rien. Enfin, à manger, quand même. »') +
       (place ? '' : ' Mais votre colonne n’a plus un rang de libre : personne ne pourra la rejoindre.'),
     image: chef ? `/img/creatures/${chef.creature}.webp` : '/img/carte/garde.webp',

@@ -32,6 +32,7 @@ import {
   giveResources,
   heroName,
   joinFr,
+  milliers,
   notice,
   numberWord,
 } from './common.js';
@@ -278,7 +279,7 @@ export function resolveParley(
     kind: 'engagement',
     joining,
     wage: chance.wage,
-    text: `${names} veulent bien vous suivre, mais la solde d’abord : ${chance.wage} écus.`,
+    text: `${names} veulent bien vous suivre, mais la solde d’abord : ${milliers(chance.wage)} écus.`,
   };
 }
 
@@ -305,7 +306,7 @@ export function applyParley(
       events.push(
         notice(
           hero.owner,
-          `${heroName(hero)} n’a pas les ${outcome.wage} écus de la solde : la compagnie tourne les talons.`,
+          `${heroName(hero)} n’a pas les ${milliers(outcome.wage)} écus de la solde : la compagnie tourne les talons.`,
           'warn',
         ),
       );
