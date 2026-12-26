@@ -763,7 +763,7 @@ export class SceneAventure implements Tableau {
       d.fill(0);
       for (const i of cases) d[i] = 255;
       /* un seul liseré, dehors : les rochers et les mares pris dedans n'ont pas à être cerclés un par un */
-      const { cols, rows } = this.monde;
+      const { cols } = this.monde;
       const dehors = new Uint8Array(d.length);
       const file: number[] = [];
       const voir = (i: number): void => {
@@ -771,8 +771,7 @@ export class SceneAventure implements Tableau {
         dehors[i] = 1;
         file.push(i);
       };
-      for (let c = 0; c < cols; c++) (voir(c), voir((rows - 1) * cols + c));
-      for (let r = 0; r < rows; r++) (voir(r * cols), voir(r * cols + cols - 1));
+      for (let i = 0; i < d.length; i++) if (i < cols || i >= d.length - cols || i % cols === 0 || i % cols === cols - 1) voir(i);
       while (file.length) {
         const i = file.pop()!;
         const c = i % cols;
