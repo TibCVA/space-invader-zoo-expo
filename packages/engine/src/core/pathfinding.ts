@@ -583,39 +583,47 @@ function computePathUncached(
     dynamicBlocked.add(other.at.row * world.cols + other.at.col);
   }
   /*
-   * **Une place GARDÉE ne se traverse pas. C'est la règle de HMM3, et son
-   * absence rendait la moitié des combats involontaires.**
+   * Une place GARDÉE ne se traverse pas : elle s'atteint, on la choisit. Sans cette règle, longer une voie
+   * déclenchait les combats des postes posés dessus (mesuré : soixante-quatre combats subis, aucun gagné).
    *
-   * L'empreinte d'un lieu est interdite au trajet, sauf sa case d'entrée : sans
-   * cette exception on ne pourrait jamais visiter un lieu. Mais l'exception
-   * valait aussi pour le TRANSIT — un héros qui longeait une voie posait le pied
-   * sur l'entrée d'un poste de garde en allant ailleurs, et le moteur déclenchait
-   * le combat. Les postes sont précisément posés sur les transitions de voie :
-   * le semis les y met exprès pour tenir les passages.
-   *
-   * Mesuré sur la partie qui s'endormait (graine 20266654, deux bannières) :
-   * **soixante-quatre combats livrés, ZÉRO gagné** pour la maison prudente, et
-   * trois sur soixante-six pour l'experte. Ce n'était pas un défaut de jugement
-   * de l'IA — `considerEngagement` exige une marge de puissance ET un duel
-   * analytique favorable — c'était que l'IA ne CHOISISSAIT pas ces combats : elle
-   * les subissait en chemin. Une maison qui perd un combat sur cinq jours pendant
-   * quatre cent cinquante jours reste au niveau 2 avec deux mille de puissance,
-   * ce qui est exactement ce qu'on observait.
-   *
-   * Dans HMM3 un monstre errant bloque sa case : on ne passe pas à travers, on
-   * l'attaque en le désignant. La garde d'un lieu bloque donc le transit, et
-   * reste atteignable comme DESTINATION — c'est ainsi qu'on choisit d'ouvrir un
-   * col au lieu de le subir, et c'est aussi ce qui donne enfin leur sens aux
-   * postes du semis : « on passe par le poste ou l'on fait un grand détour ».
+   * Un lieu où la marche S'ARRÊTE se contourne aussi, si l'on peut : traverser sa propre cité pour aller
+   * boire à la source ouvrait la cité et perdait la source. Quand il n'y a pas d'autre passage, on passe.
    */
-  for (const template of world.objects) {
-    const vif = state.objects[template.uid] ?? template;
-    if (!vif.guard || vif.guard.length === 0) continue;
-    const i = vif.entrance.row * world.cols + vif.entrance.col;
-    if (i === goalIndex) continue;
-    dynamicBlocked.add(i);
-  }
+  const arrets = arretsDe(world, state, hero);
+  for (const i of arrets.gardes) if (i !== goalIndex) dynamicBlocked.add(i);
+  const detour = new Set(dynamicBlocked);
+  for (const i of arrets.etapes) if (i !== goalIndex) detour.add(i);
+  const parLeDetour = detour.size > dynamicBlocked.size ? chercher(world, cache, startIndex, goalIndex, costs, detour) : null;
+  return parLeDetour ?? chercher(world, cache, startIndex, goalIndex, costs, dynamicBlocked);
+}
 
+/** Les cases où la marche s'interrompt : gardes (infranchissables) et étapes (cités, lieux encore neufs). Miroir de `executeMove`. */
+function arretsDe(world: WorldMap, state: GameState, hero: HeroInstance, brouillard?: Uint8Array): { gardes: Set<number>; etapes: Set<number> } {
+  const gardes = new Set<number>();
+  const etapes = new Set<number>();
+  const vu = brouillard ?? state.players[hero.owner]?.fog;
+  for (const uid of Object.keys(state.towns)) {
+    const t = state.towns[uid];
+    const i = t.at.row * world.cols + t.at.col;
+    if (!vu || vu[i] > 0) etapes.add(i);
+  }
+  for (const modele of world.objects) {
+    const o = state.objects[modele.uid] ?? modele;
+    const i = o.entrance.row * world.cols + o.entrance.col;
+    if (o.guard && o.guard.length > 0) {
+      if (!brouillard || brouillard[i] > 0) gardes.add(i);
+      continue;
+    }
+    if (SANS_ARRET.has(o.kind) || o.spent || o.owner === hero.owner || (vu && !vu[i])) continue;
+    if (o.visitedBy?.includes(hero.owner) || (o.data.refus as Record<string, boolean> | undefined)?.[hero.owner] === true) continue;
+    etapes.add(i);
+  }
+  return { gardes, etapes };
+}
+/** Ramassés ou relevés au passage, sans rompre le pas. */
+const SANS_ARRET: ReadonlySet<string> = new Set(['ressource', 'borne', 'source', 'obstacle', 'ville']);
+
+function chercher(world: WorldMap, cache: WorldCache, startIndex: number, goalIndex: number, costs: Uint16Array, dynamicBlocked: Set<number>): { path: MapCoord[]; costs: number[] } | null {
   const graph = cache.graph;
   const startBlock = blockOf(world, startIndex, graph);
   const goalBlock = blockOf(world, goalIndex, graph);
@@ -659,13 +667,11 @@ export function champDeMarche(
   world: WorldMap,
   state: GameState,
   hero: HeroInstance,
-  max = 0x3fffffff,
   brouillard?: Uint8Array,
 ): Int32Array {
   const cache = cacheOf(state, world);
   const costs = costTableFor(state, world, cache, safeEffects(state, hero));
   const { cols, rows } = world;
-  const dist = new Int32Array(cols * rows).fill(-1);
   const terme = new Uint8Array(cols * rows);
   for (const uid of Object.keys(state.heroes)) {
     const autre = state.heroes[uid];
@@ -673,36 +679,55 @@ export function champDeMarche(
     const i = autre.at.row * cols + autre.at.col;
     if (!brouillard || autre.owner === hero.owner || brouillard[i] === 2) terme[i] = 1;
   }
-  for (const modele of world.objects) {
-    const o = state.objects[modele.uid] ?? modele;
-    const i = o.entrance.row * cols + o.entrance.col;
-    if (o.guard && o.guard.length > 0 && (!brouillard || brouillard[i] > 0)) terme[i] = 1;
-  }
+  const arrets = arretsDe(world, state, hero, brouillard);
+  for (const i of arrets.gardes) terme[i] = 1;
   const depart = hero.at.row * cols + hero.at.col;
-  const tas = new Heap(cache);
-  dist[depart] = 0;
-  tas.push(depart, 0);
-  const fini = new Uint8Array(cols * rows);
-  while (tas.size > 0) {
-    const cur = tas.pop();
-    if (fini[cur]) continue;
-    fini[cur] = 1;
-    if (terme[cur] && cur !== depart) continue;
-    const col = cur % cols;
-    const row = (cur - col) / cols;
-    for (let d = 0; d < 8; d++) {
-      const { dc, dr } = DIRECTIONS[d];
-      const nc = col + dc;
-      const nr = row + dr;
-      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
-      const j = nr * cols + nc;
-      const base = costs[j];
-      if (base === 0 || fini[j] || cache.staticBlocked[j] === 1) continue;
-      const c = dist[cur] + (dc !== 0 && dr !== 0 ? Math.trunc((base * DIAGONAL_NUM) / DIAGONAL_DEN) : base);
-      if (c > max || (dist[j] >= 0 && dist[j] <= c)) continue;
-      dist[j] = c;
-      tas.push(j, c);
+
+  const repandre = (dist: Int32Array, fermees: Uint8Array): Int32Array => {
+    const tas = new Heap(cache);
+    dist[depart] = 0;
+    tas.push(depart, 0);
+    const fini = new Uint8Array(cols * rows);
+    while (tas.size > 0) {
+      const cur = tas.pop();
+      if (fini[cur]) continue;
+      fini[cur] = 1;
+      if (fermees[cur] && cur !== depart) continue;
+      const col = cur % cols;
+      const row = (cur - col) / cols;
+      for (let d = 0; d < 8; d++) {
+        const { dc, dr } = DIRECTIONS[d];
+        const nc = col + dc;
+        const nr = row + dr;
+        if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+        const j = nr * cols + nc;
+        const base = costs[j];
+        if (base === 0 || fini[j] || cache.staticBlocked[j] === 1) continue;
+        const c = dist[cur] + (dc !== 0 && dr !== 0 ? Math.trunc((base * DIAGONAL_NUM) / DIAGONAL_DEN) : base);
+        if (dist[j] >= 0 && dist[j] <= c) continue;
+        dist[j] = c;
+        tas.push(j, c);
+      }
     }
+    return dist;
+  };
+
+  /* D'abord sans traverser les étapes, comme `computePath` ; ce qui reste hors d'atteinte ne l'est
+     qu'en passant par l'une d'elles, et se mesure alors sans détour. */
+  const detour = terme.slice();
+  for (const i of arrets.etapes) detour[i] = 1;
+  const dist = repandre(new Int32Array(cols * rows).fill(-1), detour);
+  const barree = [...arrets.etapes].some((i) => {
+    if (dist[i] < 0 || i === depart || terme[i]) return false;
+    const col = i % cols;
+    return DIRECTIONS.some(({ dc, dr }) => {
+      const j = i + dr * cols + dc;
+      return col + dc >= 0 && col + dc < cols && j >= 0 && j < dist.length && dist[j] < 0 && costs[j] > 0 && cache.staticBlocked[j] !== 1;
+    });
+  });
+  if (barree) {
+    const droit = repandre(new Int32Array(cols * rows).fill(-1), terme);
+    for (let i = 0; i < dist.length; i++) if (dist[i] < 0) dist[i] = droit[i];
   }
   return dist;
 }

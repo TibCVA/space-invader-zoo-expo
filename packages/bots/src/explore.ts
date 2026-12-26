@@ -250,7 +250,7 @@ export function rankTargets(
   options: RankOptions,
 ): Target[] {
   const fog = view.self.fog;
-  const champ = champDeMarche(world, state, hero, undefined, fog);
+  const champ = champDeMarche(world, state, hero, fog);
   const role = options.role ?? 'tete';
   const tete = role === 'tete';
   const nous = armyPowerOf(hero.army);

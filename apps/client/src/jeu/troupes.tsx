@@ -1,14 +1,14 @@
 /** Déplacer, fusionner, échanger ou diviser des troupes : un clic pour prendre, un clic pour poser. */
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { CREATURES } from '@auvergne/content';
+import { CREATURES, HEROES } from '@auvergne/content';
 import type { ArmyStack, GameState } from '@auvergne/engine';
-import { bornerEmport, echangeDePiles, type PileDesignee, type RangeeDArmee } from '../screens/heros-actions.js';
+import { bornerEmport, echangeDePiles, toutConfier, type PileDesignee, type RangeeDArmee } from '../screens/heros-actions.js';
 import { dispatch, poserNotice } from '../state/store.js';
 import { Bouton, Creature, Curseur, Fenetre, FicheCreature, Icon, sonner } from '../ui/bases.js';
 
 const meme = (a: PileDesignee | null, b: PileDesignee): boolean => Boolean(a && a.slot === b.slot && a.ref.uid === b.ref.uid && a.ref.kind === b.ref.kind);
 
-export function Troupes({ rangees, tetes, verrou }: { g: GameState; rangees: readonly RangeeDArmee[]; tetes?: readonly ReactNode[]; verrou?: boolean }): ReactElement {
+export function Troupes({ g, rangees, tetes, verrou }: { g: GameState; rangees: readonly RangeeDArmee[]; tetes?: readonly ReactNode[]; verrou?: boolean }): ReactElement {
   const [pris, prendre] = useState<PileDesignee | null>(null);
   const [division, diviser] = useState<{ de: PileDesignee; vers: PileDesignee; pile: ArmyStack } | null>(null);
   const [mode, setMode] = useState<'deplacer' | 'diviser'>('deplacer');
@@ -40,6 +40,17 @@ export function Troupes({ rangees, tetes, verrou }: { g: GameState; rangees: rea
     else poser(pris, p);
   };
   const source = pris ? pileDe(pris) : null;
+  const deux = rangees.length === 2 && !verrou;
+  const nomDe = (i: number): string => {
+    const r = rangees[i]!.ref;
+    return r.kind === 'hero' ? (HEROES[g.heroes[r.uid]?.def ?? '']?.name ?? 'ce héros') : 'la garnison';
+  };
+  const confier = (de: number, vers: number): void => {
+    let n = 0;
+    for (const c of toutConfier(rangees, de, vers)) if (dispatch(c).ok) n += 1;
+    if (n) sonner('recrutement');
+    prendre(null);
+  };
   return (
     <div className="garnisons-corps" style={{ display: 'grid', gap: 7 }}>
       {rangees.map((r, i) => (
@@ -53,8 +64,17 @@ export function Troupes({ rangees, tetes, verrou }: { g: GameState; rangees: rea
           </div>
         </div>
       ))}
+      {deux && !source ? (
+        <div className="aide-troupes">
+          {[[0, 1], [1, 0]].map(([de, vers]) => (
+            <Bouton key={de} taille="mini" inactif={toutConfier(rangees, de!, vers!).length ? false : 'Rien à faire passer.'} onClick={() => confier(de!, vers!)}>
+              Tout à {nomDe(vers!)}
+            </Bouton>
+          ))}
+        </div>
+      ) : null}
       {source ? (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className={`aide-troupes${deux ? '' : ' tuile volante'}`}>
           <span className="petit">
             <b className="ton-or">{CREATURES[source.creature]?.namePlural}</b> : {mode === 'diviser' ? 'cliquez la place où en détacher une partie.' : 'cliquez une autre place pour les déplacer.'}
           </span>

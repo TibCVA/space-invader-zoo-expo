@@ -576,3 +576,24 @@ export function commandeDeSort(
     ...(cible && sort.cible !== 'jamais' ? { target: cible } : {}),
   };
 }
+
+/** Tout faire passer d'une rangée à l'autre : on fond ce qui se ressemble, on remplit les places vides, et un héros garde toujours une troupe. */
+export function toutConfier(rangees: readonly RangeeDArmee[], de: number, vers: number): Command[] {
+  const l = rangees.map((r) => ({ ...r, piles: [...r.piles] }));
+  const [a, b] = [l[de], l[vers]];
+  if (!a || !b) return [];
+  const commandes: Command[] = [];
+  for (let k = 0; k < 7; k += 1) {
+    const pile = a.piles[k];
+    if (!pile) continue;
+    const jumelle = b.piles.findIndex((p) => p?.creature === pile.creature);
+    const place = jumelle >= 0 ? jumelle : Array.from({ length: 7 }, (_, i) => b.piles[i] ?? null).indexOf(null);
+    if (place < 0) continue;
+    const e = echangeDePiles(l, { ref: a.ref, slot: k }, { ref: b.ref, slot: place });
+    if (e.quoi !== 'commande' || e.videLeHeros) continue;
+    commandes.push(e.commande);
+    b.piles[place] = { creature: pile.creature, count: pile.count + (b.piles[place]?.count ?? 0) };
+    a.piles[k] = null;
+  }
+  return commandes;
+}

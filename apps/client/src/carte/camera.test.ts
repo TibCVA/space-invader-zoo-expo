@@ -16,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function banc(l = 1280, h = 720) {
+function banc(l = 1280, h = 720, quitter = (): void => undefined) {
   const el = {
     style: {},
     setPointerCapture: () => undefined,
@@ -31,7 +31,7 @@ function banc(l = 1280, h = 720) {
   cam.poser();
   cam.camera.updateMatrixWorld();
   const clics: number[][] = [];
-  brancherGestes(el, cam, () => null, { clic: (x, y, b) => clics.push([x, y, b]), survol: () => undefined, quitter: () => undefined }, () => true);
+  brancherGestes(el, cam, () => null, { clic: (x, y, b) => clics.push([x, y, b]), survol: () => undefined, quitter }, () => true);
   const envoyer = (t: string, e: Record<string, unknown>): void => {
     for (const f of ecoutes[t] ?? []) f({ pointerType: 'touch', button: 0, pointerId: 1, timeStamp: horloge, preventDefault: () => undefined, ...e });
   };
@@ -161,4 +161,13 @@ it('en combat les lettres donnent des ordres, seules les flèches déplacent la 
   b.envoyer('w:keydown', { code: 'ArrowRight', target: { closest: () => null } });
   b.images(10);
   expect(b.cam.cible.x).toBeGreaterThan(57);
+});
+
+it('un doigt qui se lève ne quitte pas l’écran : la visée d’un combat attend le second toucher', () => {
+  const quitter = vi.fn();
+  const { envoyer } = banc(390, 844, quitter);
+  envoyer('pointerleave', { pointerType: 'touch' });
+  expect(quitter).not.toHaveBeenCalled();
+  envoyer('pointerleave', { pointerType: 'mouse' });
+  expect(quitter).toHaveBeenCalledOnce();
 });

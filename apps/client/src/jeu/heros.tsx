@@ -209,7 +209,8 @@ export function Niveau({ uid }: { uid: HeroUid }): ReactElement | null {
     <Fenetre titre={`${d.name} passe au niveau ${h.level}`} large={640} icone={<Portrait heros={h.def} taille={54} couleur={couleurDe(h.owner)} />}>
       <p className="replique" style={{ textAlign: 'center' }}>« {replique(h.def, 'niveau', h.level)} »</p>
       <p style={{ textAlign: 'center', margin: '8px 0 14px' }}>
-        <span className="ton-or">{c.primaire}</span>. Quelle leçon tirer de la route ?
+        <b className="ton-or plus-un">+1 en {c.primaire}</b>
+        Et quelle leçon tirer de la route ?
       </p>
       <div className="choix" style={{ '--m': '220px' } as never}>
         {c.voies.map((v) => (

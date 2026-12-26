@@ -324,18 +324,17 @@ describe('deux emplacements de la même créature', () => {
     }
   });
 
-  it('rendent son verdict à Chabreloche : redoutable, et non hors de portée', () => {
+  it('jugent Chabreloche comme le ferait sa vraie puissance', () => {
     /*
      * Mesuré sur la carte de démonstration avant correction. Chabreloche porte
      * `[{ermitage_t5,2},{granit_t5,2},{granit_t5,2}]`, puissance réelle 6 612,
      * et le héros de premier jour de P1 pèse 1 682.
      *
-     *                     fourchette       médiane   pastille
-     *   éclaté         3 306 – 13 224       8 265    hors_de_portee
-     *   fusionné       2 227 –  8 908       5 568    redoutable
+     *                     fourchette       médiane
+     *   éclaté         3 306 – 13 224       8 265
+     *   fusionné       2 227 –  8 908       5 568
      *
-     * 6 612 / 1 682 = 3,93 : le combat est « Redoutable », il n'est pas hors de
-     * portée. Le joueur renonçait à un combat qu'il gagne.
+     * 6 612 / 1 682 = 3,93 : au premier jour, la place est imprenable.
      */
     const state = partie();
     const heros = state.heroes[state.players.P1.heroes[0]];
@@ -344,7 +343,7 @@ describe('deux emplacements de la même créature', () => {
     const fiche = ficheDuLieu(state, chabreloche, regardAveugle(state, heros));
 
     expect(fiche.piles.length).toBe(2);
-    expect(fiche.difficulte).toBe('redoutable');
+    expect(fiche.difficulte).toBe('hors_de_portee');
     /* Et le mot n'est pas un hasard : c'est celui que rendrait la vraie
        puissance si on la connaissait. */
     expect(difficulteDe(armyPower(garde), armyPower(heros.army))).toBe(fiche.difficulte);
@@ -360,7 +359,7 @@ describe('l’appréciation de difficulté', () => {
   });
 
   it('monte sans jamais redescendre quand la cible se renforce', () => {
-    const crans = [0.05, 0.3, 0.6, 1, 1.8, 3, 10].map((r) => difficulteDe(r * 1000, 1000));
+    const crans = [0.3, 0.6, 0.8, 1, 1.4, 1.8, 3].map((r) => difficulteDe(r * 1000, 1000));
     expect(crans).toEqual([
       'sans_peril',
       'aise',

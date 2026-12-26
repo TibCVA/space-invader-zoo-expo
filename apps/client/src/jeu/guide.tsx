@@ -1,5 +1,5 @@
 /** Le conseil d'Agathe : une chose à la fois, au moment où elle sert. */
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { proprietaireLieu } from '../carte/pavois.js';
 import { offresRecrues } from '../screens/cite-offres.js';
 import { useApp } from '../state/store.js';
@@ -32,8 +32,8 @@ const CONSEILS: readonly Conseil[] = [
   { id: 'sortir', lieu: 'cite', titre: 'On ne vit pas que de murs', texte: 'Prenez une troupe de la garnison, posez-la chez votre héros : un clic pour prendre, un clic pour poser. Puis retournez sur la carte.', quand: () => true, fait: () => false },
   { id: 'finir', lieu: 'carte', titre: 'La journée est faite ?', texte: 'Quand plus personne ne peut marcher, le sablier en bas à droite termine le tour. Demain, tout le monde aura de nouvelles jambes.', quand: (s) => { const h = heros(s); return Boolean(h && h.movement < 200); }, fait: (s) => (s.game?.turn ?? 1) > 1 },
   { id: 'mine', lieu: 'carte', titre: 'La richesse est sous terre', texte: 'Une mine à vos couleurs rapporte tous les jours, même quand vous dormez. Elle a souvent un gardien. Il dort aussi, mais moins bien.', quand: (s) => (s.game?.turn ?? 1) > 1, fait: (s) => mines(s) > 0 },
-  { id: 'combat', lieu: 'combat', titre: 'À vous de jouer', texte: doigt ? 'Cases vertes : votre troupe peut y marcher. Ennemi en rouge : touchez-le pour voir les dégâts, puis encore pour frapper. De dos, ça fait plus mal, et il ne riposte pas toujours.' : 'Cases vertes : votre troupe peut y marcher. Ennemi en rouge : survolez-le pour lire les dégâts, cliquez pour frapper. Le côté du curseur choisit le côté de l’attaque. De dos, ça fait plus mal.', quand: () => true, fait: (s) => (s.game?.combat?.round ?? 0) > 2 },
-  { id: 'attendre', lieu: 'combat', titre: 'L’art de ne rien faire', texte: 'Le sablier fait attendre une troupe jusqu’à la fin du round. Laissez l’ennemi s’avancer, puis frappez le premier. C’est mesquin. C’est excellent.', quand: (s) => (s.game?.combat?.round ?? 0) >= 2, fait: () => false },
+  { id: 'combat', lieu: 'combat', titre: 'À vous de jouer', texte: doigt ? 'Cases vertes : votre troupe peut y marcher. Ennemi en rouge : touchez-le pour voir les dégâts, puis encore pour frapper. De dos, ça fait plus mal, et il ne riposte pas toujours.' : 'Cases vertes : votre troupe peut y marcher. Ennemi en rouge : survolez-le pour lire les dégâts, cliquez pour frapper. Le côté du curseur choisit le côté de l’attaque. De dos, ça fait plus mal.', quand: () => true, fait: () => false },
+  { id: 'attendre', lieu: 'combat', titre: 'L’art de ne rien faire', texte: 'Le sablier fait attendre une troupe jusqu’à la fin du round. Laissez l’ennemi s’avancer, puis frappez le premier. C’est mesquin. C’est excellent.', quand: () => true, fait: () => false },
   { id: 'niveau', lieu: 'carte', titre: 'Second héros, second souffle', texte: 'La taverne d’une cité loue des héros. Le premier se bat, le second ramasse. À la fin, ils se disputent le mérite.', quand: (s) => (s.game?.turn ?? 1) >= 4 && (mienne(s)?.resources.ecus ?? 0) > 3500, fait: (s) => (mienne(s)?.heroes.length ?? 0) > 1 },
 ];
 
@@ -46,22 +46,49 @@ const lire = (): string[] => {
   }
 };
 
+const retenir = (l: string[]): void => {
+  try {
+    localStorage.setItem(CLEF, JSON.stringify(l));
+  } catch {
+    /* sans importance */
+  }
+};
+
+/** Les conseils de bataille se donnent avant la bataille : pendant, ils cacheraient les troupes. Un par combat. */
+export function ConseilDeBataille(): ReactElement | null {
+  const [c] = useState(() => (localStorage.getItem('auvergne.guide.v1') === 'non' ? undefined : CONSEILS.find((x) => x.lieu === 'combat' && !lire().includes(x.id))));
+  useEffect(() => {
+    if (c) retenir([...new Set([...lire(), c.id])]);
+  }, [c]);
+  return c ? (
+    <p className="petit conseil-bataille">
+      <img src="/img/portraits/agathe.webp" alt="Agathe" />
+      <span>
+        <b className="ton-or">{c.titre}.</b> {c.texte}
+      </span>
+    </p>
+  ) : null;
+}
+
 export function Guide(): ReactElement | null {
   const s = useApp((x) => x);
   const lieu = utiliser(regie().etat, (e) => e.lieu);
   const libre = utiliser(regie().etat, (e) => !e.occupe && !e.chargement && !e.prelude && !e.bilan && !e.passation && !e.fin && e.annonces.length === 0);
   const [vus, setVus] = useState<string[]>(lire);
-  if (!s.game || !libre || localStorage.getItem('auvergne.guide.v1') === 'non' || (lieu !== 'combat' && s.game.activePlayer !== s.localPlayer)) return null;
-  const c = CONSEILS.find((x) => x.lieu === lieu && !vus.includes(x.id) && x.quand(s) && !x.fait(s));
-  if (!c) return null;
+  const affiche = useRef<string | null>(null);
+  const muet = !s.game || !libre || lieu === 'combat' || localStorage.getItem('auvergne.guide.v1') === 'non' || s.game.activePlayer !== s.localPlayer;
+  const c = muet ? undefined : CONSEILS.find((x) => x.lieu === lieu && !vus.includes(x.id) && x.quand(s) && !x.fait(s));
   const garder = (l: string[]): void => {
     setVus(l);
-    try {
-      localStorage.setItem(CLEF, JSON.stringify(l));
-    } catch {
-      /* sans importance */
-    }
+    retenir(l);
   };
+  /* un conseil suivi est un conseil appris : il ne revient pas chaque matin */
+  useEffect(() => {
+    const p = CONSEILS.find((x) => x.id === affiche.current);
+    if (p && s.game && !vus.includes(p.id) && p.fait(s)) garder([...vus, p.id]);
+    if (c) affiche.current = c.id;
+  });
+  if (!c) return null;
   return (
     <aside className="tuile guide" aria-live="polite">
       <img className="tete-g" src="/img/portraits/agathe.webp" alt="Agathe" />

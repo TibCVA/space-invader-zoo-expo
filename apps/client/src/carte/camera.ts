@@ -391,7 +391,10 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
   };
   const vide = (): void => cam.touches.clear();
   const menu = (e: Event): void => e.preventDefault();
-  const parti = (): void => g.quitter();
+  /* un doigt qui se lève « quitte » aussi l'écran : sans ce tri, la visée d'un combat s'effaçait avant le second toucher */
+  const parti = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse') g.quitter();
+  };
   el.addEventListener('pointerdown', bas);
   el.addEventListener('pointermove', bouge);
   el.addEventListener('pointerup', haut);

@@ -423,7 +423,7 @@ function resetDaily(state: GameState, world: WorldMap, events: GameEvent[]): voi
         type: 'Notice',
         player: hero.owner,
         text: `${content().HEROES[hero.def]?.name ?? uid} reprend du service${cite ? ` à ${cite}` : ''}, avec une petite escorte.`,
-        severity: 'info',
+        severity: 'warn',
       });
     }
     const stats = worldModule().heroStats(state, hero);

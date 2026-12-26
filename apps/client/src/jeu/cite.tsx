@@ -96,6 +96,7 @@ function Cite({ g, moi, t }: { g: GameState; moi: NonNullable<GameState['activeP
     sonner('page');
     if (visiteur && visiteur.owner === moi) selectionner({ kind: 'heros', uid: visiteur.uid });
     navigate({ name: 'partie' });
+    regie().regarder(visiteur?.owner === moi ? visiteur.at : g.objects[t.uid]?.entrance ?? t.at);
   };
   const chantiers = offresBatiments(g, t).filter((o) => o.possible).length;
   const recrues = offresRecrues(g, t).reduce((a, o) => a + Math.min(o.disponibles, o.abordables), 0);
@@ -368,7 +369,7 @@ function Recruter({ g, t, main, accent, fermer, batir }: { g: GameState; t: Town
             return (
               <div key={o.id} className="tuile" style={{ padding: 12, borderColor: o.id === cle ? '#ffe09a' : undefined }} data-recrue={o.id}>
                 <div style={{ display: 'flex', gap: 12 }}>
-                  <Creature pile={{ creature: o.id, count: Math.max(1, o.disponibles) }} taille={92} aide={<FicheCreature id={o.id} />} />
+                  <Creature pile={{ creature: o.id, count: Math.max(1, o.disponibles) }} taille={92} classe={o.disponibles ? '' : 'flou'} aide={<FicheCreature id={o.id} />} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <h4 style={{ color: '#ffe3a0' }}>{o.nomPluriel}</h4>
                     <div className="petit doux">

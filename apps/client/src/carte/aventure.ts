@@ -377,6 +377,21 @@ export class SceneAventure implements Tableau {
     return { x: ((v.x + 1) / 2) * r.width + r.left, y: ((1 - v.y) / 2) * r.height + r.top };
   }
 
+  /** Une fiche s'ouvre par-dessus la case qu'on vient de toucher : la carte s'écarte pour la laisser voir. */
+  degager(at: MapCoord, sous: DOMRect): void {
+    const p = this.ecran(this.point(at));
+    if (!p || p.x < sous.left - 24 || p.x > sous.right + 24 || p.y < sous.top - 24 || p.y > sous.bottom + 24) return;
+    const c = this.ecran(this.point(at).add(new THREE.Vector3(1, 0, 0)));
+    const r = this.ecran(this.point(at).add(new THREE.Vector3(0, 0, 1)));
+    if (!c || !r) return;
+    const large = sous.width > innerWidth * 0.55;
+    const [ex, ey] = large ? [0, p.y - (sous.top - 70)] : [p.x - (sous.right + 90), 0];
+    const [a, b, d, e] = [c.x - p.x, r.x - p.x, c.y - p.y, r.y - p.y];
+    const det = a * e - b * d;
+    if (Math.abs(det) < 1) return;
+    void this.cam.voler(this.cam.cible.x + (ex * e - ey * b) / det, this.cam.cible.z + (ey * a - ex * d) / det, undefined, 0.4);
+  }
+
   /* ───────────────── Synchronisation avec la partie ───────────────── */
 
   explore(i: number): boolean {
@@ -631,7 +646,7 @@ export class SceneAventure implements Tableau {
         j.groupe.position.copy(j.pos);
       }
       const i = h.at.row * this.monde.cols + h.at.col;
-      const visible = h.owner === vu || this.brumeCible[i * 2 + 1]! > 0;
+      const visible = h.downUntilTurn <= g.turn && (h.owner === vu || this.brumeCible[i * 2 + 1]! > 0);
       j.groupe.visible = visible && h.inTown === null ? true : visible && !this.garnison(g, h);
     }
   }

@@ -1,7 +1,7 @@
 /** L'écran de campagne : ressources, héros, mini-carte, fiches, fin de tour. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { anecdoteDe, BUILDINGS, HEROES } from '@auvergne/content';
-import { canBuild, dayOf, heroStats, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
+import { computePath, canBuild, dayOf, heroStats, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
 import type { GameState, HeroInstance, HeroUid, MapObject, PlayerId, TownState, WorldMap } from '@auvergne/engine';
 import type { Cible } from '../carte/aventure.js';
 import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
@@ -11,7 +11,7 @@ import { ficheDeLaCite, ficheDuHeros, ficheDuLieu, ficheDuTerrain, LIBELLES_DIFF
 import { nombre } from '../screens/format.js';
 import { prochainHeros } from '../screens/heros-actions.js';
 import { revisiteDe } from '../screens/visite.js';
-import { annulerChemin, confirmerChemin, dispatch, previsualiserChemin, selectionner, useApp } from '../state/store.js';
+import { annulerChemin, confirmerChemin, dispatch, poserNotice, previsualiserChemin, selectionner, useApp } from '../state/store.js';
 import type { Selection } from '../state/types.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
 import { MiniCarte } from './minicarte.js';
@@ -65,6 +65,16 @@ export function EcranAventure(): ReactElement | null {
   useEffect(() => {
     regie().caler();
   }, [g, sel, chemin]);
+
+  /* un voyage de plusieurs jours se retrouve chaque matin : la route est déjà tracée, il n'y a plus qu'à partir */
+  const enRoute = sel?.kind === 'heros' ? sel.uid : null;
+  useEffect(() => {
+    const { g: jeu, moi: j, chemin: deja, occupe: o } = etat.current;
+    const h = enRoute && jeu ? jeu.heroes[enRoute] : null;
+    const but = h?.path?.at(-1);
+    if (!jeu || !monde || !h || !but || deja || o || h.owner !== j || jeu.activePlayer !== j || jeu.phase !== 'aventure') return;
+    if (computePath(monde, jeu, h, but)?.path.length) previsualiserChemin(h.uid, but);
+  }, [enRoute, g?.turn, g?.activePlayer, monde, occupe]);
 
   /* clavier */
   useEffect(() => {
@@ -164,7 +174,7 @@ export function EcranAventure(): ReactElement | null {
         {vise ? <Carnet g={g} monde={monde} moi={moi} h={mien} vise={vise} fermer={() => viser(null)} /> : null}
         {cibler ? <div className="consigne">Choisissez une destination sur la carte, ou appuyez sur Échap.</div> : null}
       </div>
-      <Etiquette g={g} moi={moi} monde={monde} h={mien} />
+      <Etiquette g={g} moi={moi} monde={monde} h={mien} vise={vise} />
       {volet === 'heros' && mien ? <FicheHeros uid={mien.uid} fermer={() => setVolet(null)} /> : null}
       {volet === 'sorts' && mien ? <Grimoire uid={mien.uid} fermer={() => setVolet(null)} viser={setCibler} /> : null}
       {volet === 'royaume' ? <Royaume fermer={() => setVolet(null)} /> : null}
@@ -195,6 +205,7 @@ function choisirHeros(u: HeroUid): void {
 function partir(): void {
   if (regie().etat.lire().occupe) return;
   cacherBulle();
+  poserEtiquette(null);
   confirmerChemin();
 }
 
@@ -335,6 +346,7 @@ const USAGE: Record<string, string> = {
 function Jeton({ h, g, actif }: { h: HeroInstance; g: GameState; actif: boolean }): ReactElement {
   const d = HEROES[h.def];
   const s = heroStats(g, h);
+  const retour = h.downUntilTurn > g.turn ? h.downUntilTurn : 0;
   return (
     <div className={`jh${actif ? ' actif' : ''}${h.movement <= 0 ? ' dort' : ''}`}>
       <Portrait
@@ -342,10 +354,11 @@ function Jeton({ h, g, actif }: { h: HeroInstance; g: GameState; actif: boolean 
         niveau={h.level}
         couleur={couleurDe(h.owner)}
         taille={undefined}
-        onClick={() => (actif ? regie().regarder(h.at) : choisirHeros(h.uid))}
+        onClick={() => (retour ? poserNotice(`${d?.name ?? 'Ce héros'} a été vaincu. Retour à la cité au jour ${retour}.`) : actif ? regie().regarder(h.at) : choisirHeros(h.uid))}
         aide={
           <>
             <strong>{d?.name}</strong>
+            {retour ? <div className="petit ton-rouge">Vaincu : de retour à la cité au jour {retour}.</div> : null}
             <div className="petit doux">
               {d?.class}, niveau {h.level}
             </div>
@@ -355,6 +368,7 @@ function Jeton({ h, g, actif }: { h: HeroInstance; g: GameState; actif: boolean 
           </>
         }
       />
+      {retour ? <span className="retour">J{retour}</span> : null}
       <div className="barres">
         <i style={style({ '--b': '#8fd45a', '--k': `${Math.min(100, (h.movement / Math.max(1, s.movementMax)) * 100)}%` })} />
         <i style={style({ '--b': '#5fa8ff', '--k': `${Math.min(100, (h.mana / Math.max(1, s.manaMax)) * 100)}%` })} />
@@ -497,6 +511,20 @@ function ficheDe(g: GameState, monde: WorldMap, moi: PlayerId, h: HeroInstance |
 
 function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: WorldMap; moi: PlayerId; h: HeroInstance | null; vise: Regarde; fermer: () => void }): ReactElement | null {
   const x = ficheDe(g, monde, moi, h, vise);
+  const boite = useRef<HTMLDivElement>(null);
+  /* le temps d'un double toucher, la fiche laisse passer le doigt ; ensuite seulement la carte s'écarte */
+  const [posee, setPosee] = useState(false);
+  const clef = vise.quoi === 'case' ? `${vise.col},${vise.row}` : vise.uid;
+  useEffect(() => {
+    setPosee(false);
+    const t = setTimeout(() => {
+      setPosee(true);
+      const o = vise.quoi === 'objet' ? g.objects[vise.uid] : null;
+      const at = vise.quoi === 'case' ? { col: vise.col, row: vise.row } : (o?.entrance ?? (vise.quoi === 'heros' ? g.heroes[vise.uid]?.at : undefined));
+      if (at && boite.current) regie().carte?.degager(at, boite.current.getBoundingClientRect());
+    }, 420);
+    return () => clearTimeout(t);
+  }, [clef]);
   if (!x) return null;
   const { f, image, objet } = x;
   const st = sousTitreDe(f);
@@ -505,13 +533,13 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
   const cite = objet && (objet.kind === 'ville' || objet.kind === 'village') ? g.towns[String(objet.data['townUid'])] : null;
   const vrai = objet ? anecdoteDe(f.titre) : null;
   return (
-    <div className="tuile fiche">
+    <div className="tuile fiche" ref={boite} style={posee ? undefined : { pointerEvents: 'none' }}>
       <button type="button" className="fermer" aria-label="Fermer" onClick={fermer}>
         ✕
       </button>
       {image ? <img className="vignette" src={image} alt="" /> : null}
       <h3>{f.titre}</h3>
-      <div className="petit doux">{st ?? f.nature}</div>
+      {st ? <div className="petit doux">{st}</div> : null}
       {f.proprietaire ? (
         <div className="petit" style={{ marginTop: 4 }}>
           <Fanion de={f.proprietaire.id} /> {f.proprietaire.id === moi ? 'À vous' : f.proprietaire.nom}
@@ -580,7 +608,7 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
 
 let poserEtiquette: (e: { q: Cible; x: number; y: number } | null) => void = () => undefined;
 
-function Etiquette({ g, moi, monde, h }: { g: GameState; moi: PlayerId; monde: WorldMap; h: HeroInstance | null }): ReactElement | null {
+function Etiquette({ g, moi, monde, h, vise }: { g: GameState; moi: PlayerId; monde: WorldMap; h: HeroInstance | null; vise: Regarde | null }): ReactElement | null {
   const [e, poser] = useState<{ q: Cible; x: number; y: number } | null>(null);
   useEffect(() => {
     poserEtiquette = poser;
@@ -588,14 +616,15 @@ function Etiquette({ g, moi, monde, h }: { g: GameState; moi: PlayerId; monde: W
       poserEtiquette = () => undefined;
     };
   }, []);
-  if (!e) return null;
+  /* la fiche ouverte dit déjà tout de ce lieu */
+  if (!e || (vise && vise.quoi !== 'case' && vise.uid === (e.q.heros ?? e.q.objet)?.uid)) return null;
   const x = ficheDe(g, monde, moi, h, e.q.heros ? { quoi: 'heros', uid: e.q.heros.uid } : { quoi: 'objet', uid: e.q.objet!.uid });
   if (!x) return null;
   const { f } = x;
   return (
     <div className="bulle" style={{ transform: `translate(${Math.min(innerWidth - 300, e.x + 18)}px,${Math.min(innerHeight - 130, e.y + 20)}px)`, maxWidth: 280 }}>
       <strong>{f.titre}</strong>
-      <div className="petit doux">{sousTitreDe(f) ?? f.nature}</div>
+      {sousTitreDe(f) ? <div className="petit doux">{sousTitreDe(f)}</div> : null}
       {f.piles.length ? <div className="petit">{f.piles.slice(0, 3).map((p) => `${p.quantite} ${p.nom}`).join(', ')}</div> : null}
       {f.difficulte && f.difficulte !== 'inconnue' ? <span className={`puce ${TONS_DIFFICULTE[f.difficulte]}`}>{LIBELLES_DIFFICULTE[f.difficulte]}</span> : null}
     </div>

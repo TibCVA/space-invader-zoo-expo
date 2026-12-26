@@ -122,9 +122,9 @@ export const LIBELLES_DIFFICULTE: Readonly<Record<Difficulte, string>> = {
   aise: 'Aisé',
   favorable: 'À notre avantage',
   incertain: 'Incertain',
-  rude: 'Rude',
-  redoutable: 'Redoutable',
-  hors_de_portee: 'Hors de portée',
+  rude: 'Mal engagé',
+  redoutable: 'Défaite probable',
+  hors_de_portee: 'Défaite assurée',
   inconnue: 'Aucun héros pour juger',
 };
 
@@ -134,7 +134,7 @@ export const TONS_DIFFICULTE: Readonly<Record<Difficulte, 'sinople' | 'or' | 'gr
   aise: 'sinople',
   favorable: 'sinople',
   incertain: 'or',
-  rude: 'or',
+  rude: 'grenat',
   redoutable: 'grenat',
   hors_de_portee: 'grenat',
   inconnue: 'neutre',
@@ -143,18 +143,18 @@ export const TONS_DIFFICULTE: Readonly<Record<Difficulte, 'sinople' | 'or' | 'gr
 /**
  * Bornes de l'échelle, en rapport `puissance de la cible / puissance du héros`.
  *
- * Le cran est celui du **premier** seuil que le rapport ne dépasse pas. Les
- * valeurs sont resserrées autour de 1 : c'est là que la décision se joue, et
- * c'est là que le joueur a besoin de nuances. Au-delà de 4,5, il n'y a plus
- * rien à nuancer.
+ * Le cran est celui du **premier** seuil que le rapport ne dépasse pas. Mesuré sur 29 853 combats joués
+ * d'office contre les gardes de trois cartes, héros de rang 1 à 9 — victoires, puis troupes debout après une victoire :
+ * jusqu'à 0,45 toutes (92 %) ; 0,7 toutes ou presque (75 à 87 %) ; 0,9 neuf sur dix (60 %) ; 1,2 une sur deux ;
+ * 1,5 une sur quatre ; 2,2 une sur vingt-cinq ; au-delà, aucune.
  */
 export const SEUILS_DIFFICULTE: readonly { readonly max: number; readonly cran: Difficulte }[] = [
-  { max: 0.15, cran: 'sans_peril' },
-  { max: 0.45, cran: 'aise' },
-  { max: 0.85, cran: 'favorable' },
-  { max: 1.25, cran: 'incertain' },
-  { max: 2.2, cran: 'rude' },
-  { max: 4.5, cran: 'redoutable' },
+  { max: 0.45, cran: 'sans_peril' },
+  { max: 0.7, cran: 'aise' },
+  { max: 0.9, cran: 'favorable' },
+  { max: 1.2, cran: 'incertain' },
+  { max: 1.5, cran: 'rude' },
+  { max: 2.2, cran: 'redoutable' },
 ];
 
 /**
@@ -423,7 +423,8 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
   const place = typeof objet.data?.townUid === 'string' ? etat.towns[objet.data.townUid] : undefined;
   if (place) return ficheDeLaCite(etat, place, regard);
   const nature = OBJECT_KIND_LABELS[objet.kind] ?? 'Lieu';
-  const titre = (objet.data?.name as string | undefined) ?? nature;
+  const matiere = objet.kind === 'ressource' ? (objet.data?.resource as ResourceKey | undefined) : undefined;
+  const titre = (objet.data?.name as string | undefined) ?? (matiere ? resourceLabel(matiere) : nature);
   const proprietaire = proprietaireLieu(etat, objet, regard.pavoisDemo);
   const aMoi = proprietaire === regard.moi;
   const exacte = visionExacte(regard, objet.at, aMoi);
@@ -440,6 +441,9 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
   if (objet.kind === 'demeure' && creature) {
     notes.push(`Enrôle des ${nomCreature(creature, true)} chaque semaine, à ${prixEnMots(recruitCost(creature, 1))} l’un.`);
   }
+  const utilite = objet.spent ? null : utiliteDuLieu(objet);
+  if (utilite) notes.push(utilite);
+  if (!objet.spent && dejaVenu(objet, regard)) notes.push(PAR_HEROS[objet.kind] ? 'Votre héros y est déjà passé.' : 'Les vôtres y sont déjà passés.');
   const tarif = tarifDuLieu(objet);
   if (tarif) notes.push(tarif);
   if (objet.spent) notes.push('Déjà vidé : il n’y a plus rien à prendre.');
@@ -467,6 +471,54 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
 
 const prixEnMots = (c: Partial<Record<ResourceKey, number>>): string =>
   Object.entries(c).filter(([, v]) => v).map(([k, v]) => `${nombre(v!)} ${resourceLabel(k as ResourceKey).toLowerCase()}`).join(' et ');
+
+/** Les lieux qui donnent une fois à chaque héros, et le registre où le moteur note leur passage. */
+const PAR_HEROS: Readonly<Record<string, string>> = { sanctuaire: 'pelerins', ecole: 'eleves' };
+const PAR_MAISON: ReadonlySet<string> = new Set(['belvedere', 'borne']);
+function dejaVenu(o: MapObject, r: Regard): boolean {
+  const registre = PAR_HEROS[o.kind];
+  if (registre) return Boolean(r.heros && (o.data?.[registre] as Record<string, unknown> | undefined)?.[r.heros.uid] === true);
+  return PAR_MAISON.has(o.kind) && Boolean(o.visitedBy?.includes(r.moi));
+}
+
+/** À quoi sert ce lieu : de quoi décider si le détour vaut ses pas. */
+function utiliteDuLieu(o: MapObject): string | null {
+  const T = OBJECT_TUNING;
+  const don = String(o.data?.gift ?? T.shrineDefaultGift);
+  const rente = `${nombre(typeof o.data?.amount === 'number' ? o.data.amount : 250)} ${resourceLabel((o.data?.resource as ResourceKey | undefined) ?? 'ecus').toLowerCase()}`;
+  switch (o.kind) {
+    case 'ressource':
+      return 'Passez dessus : c’est ramassé, sans même s’arrêter.';
+    case 'coffre':
+      return 'Des écus pour la maison, ou de l’expérience pour le héros : à vous de choisir.';
+    case 'artefact':
+      return 'Un objet rare. Il renforce le héros qui le porte.';
+    case 'caravane':
+      return 'Des marchandises sans escorte, ou presque.';
+    case 'source':
+      return `Rend tout le mana, et ${nombre(T.springMovement)} points de marche. Une fois par jour.`;
+    case 'sanctuaire':
+      return `+1 en ${capitale(don)} et ${T.xpShrine} points d’expérience, une fois par héros. Rend aussi le mana.`;
+    case 'auberge':
+      return 'De nouveaux capitaines pour vos tavernes, et une rumeur qui dévoile un lieu.';
+    case 'belvedere':
+      return 'De là-haut, tout le pays alentour sort de la brume.';
+    case 'temple':
+      return `+1 de moral pendant ${T.oratoireJours} jours.`;
+    case 'fontaine':
+      return 'Une pièce, un vœu : fortune de −1 à +3 jusqu’au dimanche.';
+    case 'moulin':
+      return `Chaque semaine, le premier passé empoche ${rente}.`;
+    case 'banque':
+      return 'Le butin est à la mesure des gardes : des écus, des ressources, parfois un artefact.';
+    case 'monolithe':
+      return 'Posez la main dessus : vous voilà devant sa jumelle, loin d’ici.';
+    case 'borne':
+      return 'Touchez-en deux, et vous voyagerez de l’une à l’autre.';
+    default:
+      return null;
+  }
+}
 
 /** Ce que coûte la visite : un prix se lit avant de marcher, pas après. */
 function tarifDuLieu(o: MapObject): string | null {
