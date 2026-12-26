@@ -98,6 +98,15 @@ export function charger(nom: string, habit: Habit = {}): Promise<Modele> {
   return p;
 }
 
+/** Attend que les dessins demandés soient là, sans jamais retenir le joueur plus longtemps que `ms`. */
+export async function modelesPrets(ms: number): Promise<void> {
+  const fin = performance.now() + ms;
+  for (let vus = -1; cache.size !== vus && performance.now() < fin; ) {
+    vus = cache.size;
+    await Promise.race([Promise.allSettled(cache.values()), new Promise((r) => setTimeout(r, fin - performance.now()))]);
+  }
+}
+
 /** Un exemplaire à l'échelle voulue (`envergure` = plus grande dimension au sol, ou hauteur si `parHauteur`). */
 export async function exemplaire(nom: string, envergure: number, o: { parHauteur?: boolean; habit?: Habit } = {}): Promise<THREE.Mesh> {
   const m = await charger(nom, o.habit);

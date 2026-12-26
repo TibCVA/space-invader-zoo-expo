@@ -300,8 +300,8 @@ export class SessionPartie {
   }
 
   private async chargerEtat(premier: boolean): Promise<void> {
-    if (this.instantane.statut === 'salon') {
-      /* Rien à télécharger : la partie n'a pas encore d'état. */
+    if (this.instantane.statut === 'salon' || (this.instantane.salon && this.instantane.salon.monSlot === null)) {
+      /* Rien à télécharger : la partie n'a pas encore d'état, ou l'on n'y a pas encore de place. */
       this.poser({ seq: this.instantane.salon?.seq ?? this.instantane.seq, monTour: false });
       marquerMonTour(this.code, false);
       return;
@@ -333,8 +333,11 @@ export class SessionPartie {
   adopterEtat(etat: PartyStatePayload): void {
     if (etat.seq < this.instantane.seq) return;
     const attendu = nomDe(etat.activePlayer, etat.joueurs, this.instantane.salon?.joueurs);
+    const { salon } = this.instantane;
     this.poser({
       etat,
+      /* la table suit la partie : sans cela, elle croit que c'est encore à celui qui vient de rendre la main */
+      salon: salon && { ...salon, statut: etat.statut, seq: etat.seq, activePlayer: etat.activePlayer, joueurs: etat.joueurs, majLe: etat.updatedAt, gagnant: etat.gagnant, avis: etat.avis },
       chargement: false,
       seq: etat.seq,
       statut: etat.statut,

@@ -44,7 +44,7 @@ export function FicheHeros({ uid, fermer, lecture }: { uid: HeroUid; fermer: () 
                 {d.class}, niveau {h.level}
               </div>
               <div className="petit doux">{d.title}</div>
-              {d.devise ? <p className="conte petit" style={{ marginTop: 6 }}>« {d.devise} »</p> : null}
+              {d.devise ? <p className="conte petit" style={{ marginTop: 6 }}>«&nbsp;{d.devise}&nbsp;»</p> : null}
               <div style={{ marginTop: 8 }} {...bulle(`${nombre(h.xp)} points d’expérience`)}>
                 <div className="petit doux">Vers le niveau {h.level + 1}</div>
                 <Jauge valeur={p.progressBp} max={10000} couleur="#e2b456" />
@@ -207,7 +207,7 @@ export function Niveau({ uid }: { uid: HeroUid }): ReactElement | null {
   const d = HEROES[h.def]!;
   return (
     <Fenetre titre={`${d.name} passe au niveau ${h.level}`} large={640} icone={<Portrait heros={h.def} taille={54} couleur={couleurDe(h.owner)} />}>
-      <p className="replique" style={{ textAlign: 'center' }}>« {replique(h.def, 'niveau', h.level)} »</p>
+      <p className="replique" style={{ textAlign: 'center' }}>«&nbsp;{replique(h.def, 'niveau', h.level)}&nbsp;»</p>
       <p style={{ textAlign: 'center', margin: '8px 0 14px' }}>
         <b className="ton-or plus-un">+1 en {c.primaire}</b>
         Et quelle leçon tirer de la route ?

@@ -1096,7 +1096,7 @@ function remplirIa(party: StoredParty, seat: StoredSeat, profil: AiProfile): voi
 
   seat.jeton = null;
   seat.identite = null;
-  seat.nom = `Adversaire ${seat.slot}`;
+  seat.nom = `${HEROES[heros]?.name ?? seat.slot} (ordinateur)`;
   seat.faction = faction;
   seat.heros = heros;
   seat.avatar = heros;

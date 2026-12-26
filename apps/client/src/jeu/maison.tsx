@@ -42,7 +42,7 @@ export function ChoixCousin({ hero, faction, pris, choisir, valider, verrou }: {
             <img src={`/img/batiments/${f}-capitole.webp`} alt="" />
             <div>
               <h3>{FACTIONS[f].name}</h3>
-              <p className="conte petit">« {CLANS[f].devise} »</p>
+              <p className="conte petit">«&nbsp;{CLANS[f].devise}&nbsp;»</p>
               <p className="petit doux">{CLANS[f].texte}</p>
             </div>
           </header>
@@ -67,7 +67,7 @@ export function ChoixCousin({ hero, faction, pris, choisir, valider, verrou }: {
           <div className="mots">
             <h2>{d.name}</h2>
             <p className="ton-or">{d.title}</p>
-            {d.devise ? <p className="conte devise">« {d.devise} »</p> : null}
+            {d.devise ? <p className="conte devise">«&nbsp;{d.devise}&nbsp;»</p> : null}
             <p className="petit bio">{d.bio}</p>
             <p className="atout"><Icon name={s.icone} size={30} /><span><b className="ton-or">{s.nom}</b><br /><span className="petit">{s.effet}</span></span></p>
             <div className="suite">

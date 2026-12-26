@@ -191,6 +191,8 @@ export class Regie {
     carte.reglerHeure(0.2, true);
     if (h) selectionner({ kind: 'heros', uid: h });
     this.poser({ chargement: { texte: 'On chauffe la soupe…', k: 0.94 } });
+    /* châteaux et héros sont posés avant que le rideau ne se lève ; un réseau lent ne le retient pas longtemps */
+    await (await import('../rendu/modeles.js')).modelesPrets(7000);
     this.moteur.montrer(carte);
     this.fermerVitrine();
     void carte.cam.voler(ou.col + 0.5, ou.row + 0.5, 15, 2.4);

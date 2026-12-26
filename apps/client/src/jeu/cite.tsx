@@ -442,7 +442,7 @@ function Taverne({ g, t, main, fermer }: { g: GameState; t: TownState; main: boo
   const v = taverneDe(g, t);
   return (
     <Fenetre titre="La taverne" icone={<Icon name="coeur" size={34} />} onFermer={fermer} large={860}>
-      <p className="conte" style={{ marginBottom: 14 }}>« {RUMEURS[g.turn % RUMEURS.length]} »</p>
+      <p className="conte" style={{ marginBottom: 14 }}>«&nbsp;{RUMEURS[g.turn % RUMEURS.length]}&nbsp;»</p>
       {v.refus ? <p className="ton-rouge" style={{ marginBottom: 10 }}>{v.refus}</p> : null}
       <div className="choix" style={{ '--m': '350px' } as never}>
         {v.offres.map((o) => (
@@ -451,7 +451,7 @@ function Taverne({ g, t, main, fermer }: { g: GameState; t: TownState; main: boo
             <div style={{ flex: 1, minWidth: 0 }}>
               <h4 style={{ color: '#ffe3a0' }}>{o.nom}</h4>
               <div className="petit doux">{o.classe}, {o.titre}</div>
-              {o.devise ? <p className="conte petit">« {o.devise} »</p> : null}
+              {o.devise ? <p className="conte petit">«&nbsp;{o.devise}&nbsp;»</p> : null}
               <div className="petit"><b className="ton-or">{specialiteDe(HEROES[o.id]!).nom}</b> : {specialiteDe(HEROES[o.id]!).effet}</div>
               <div className="petit">{o.caracteristiques}</div>
               <div className="petit doux">{o.armee}</div>

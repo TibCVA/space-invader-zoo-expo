@@ -150,7 +150,7 @@ export function Salon({ code }: { code: string }): ReactElement {
   };
 
   const retour = (): void => navigate({ name: 'en-ligne' });
-  if (!codeValide(code)) return <Page titre="Code inconnu" retour={retour}><p>« {code} » n’a pas la forme d’un code de partie. Un code ressemble à « FOREZ-7K2P ».</p></Page>;
+  if (!codeValide(code)) return <Page titre="Code inconnu" retour={retour}><p>«&nbsp;{code}&nbsp;» n’a pas la forme d’un code de partie. Un code ressemble à « FOREZ-7K2P ».</p></Page>;
   const enSalon = e.statut === 'salon' || e.statut === 'inconnu';
   const libres = salon?.joueurs.filter((j) => j.kind === 'libre') ?? [];
   const place = libres[0] ?? null;

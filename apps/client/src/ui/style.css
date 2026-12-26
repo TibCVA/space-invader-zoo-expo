@@ -265,6 +265,7 @@ a{color:#ffd879}
 .voies{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
 .voie{padding:20px 18px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
 .voie h3{color:#ffe3a0;font-size:1.25em}.voie>.btn{flex:none}
+.rang-boutons .btn{max-width:100%;white-space:normal}
 .rang-boutons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .btn.whatsapp{color:#f3fff5;text-decoration:none;border-color:#7fdc9b;background:linear-gradient(180deg,#2fae5c,#1b8544 55%,#15703a)}
 .prenom{display:flex;align-items:center;gap:12px;max-width:430px;margin:0 0 14px}.prenom>span{flex:none;color:#f4d391;font-weight:700}
@@ -356,6 +357,8 @@ a{color:#ffd879}
 .attente{padding:12px 14px;text-align:center;max-width:max(var(--fl),150px)}
 /* ── Étroit : téléphone debout ── */
 @media (max-width:900px) and (min-height:481px),(max-width:599px){
+  /* une case d'armée : tout ce qui se pose au-dessus de la barre du héros en dépend */
+  :root{--case:min(calc((100vw - 64px)/7),76px)}
   .onglets button{padding:8px 9px;font-size:.84em}
   .page>header{gap:4px;padding-left:6px}.page>header .mot{display:none}.page>header h2{font-size:1.2em}
   .minicarte,.suivi-q{display:none}
@@ -365,17 +368,17 @@ a{color:#ffd879}
   .flanc{width:58px;top:calc(66px + var(--ht));right:calc(6px + var(--hd));bottom:auto;gap:8px}
   .rang{padding:5px;gap:6px;justify-content:center}.jh{width:46px;--t:46px}
   .outils{top:calc(66px + var(--ht));left:calc(6px + var(--hg))}
-  .barre-heros{left:6px;right:6px;bottom:calc(6px + var(--hb));transform:none;max-width:none;display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;padding:8px;--t:calc((100vw - 64px)/7)}
+  .barre-heros{left:6px;right:6px;bottom:calc(6px + var(--hb));transform:none;max-width:none;display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;padding:8px;--t:var(--case)}
   .barre-heros .armee{grid-column:1/-1;gap:4px}
   .barre-heros .qui{min-width:0;max-width:none}
   .barre-heros .actions{grid-template-columns:repeat(4,42px);grid-row:1;grid-column:3}.barre-heros .actions .icone{width:42px;height:42px}
   .barre-heros>.portrait{--t:52px}
-  .fin{bottom:calc(150px + var(--hb));right:calc(8px + var(--hd))}.btn.sablier{width:74px;height:74px;font-size:.66em}.btn.sablier svg{width:28px;height:28px}
-  .fiche{left:6px;right:90px;top:auto;bottom:calc(144px + var(--hb));width:auto;z-index:6;max-height:46vh;overflow-y:auto}.fiche .vignette{width:76px;height:76px}
+  .fin{bottom:calc(103px + var(--case) + var(--hb));right:calc(8px + var(--hd))}.btn.sablier{width:74px;height:74px;font-size:.66em}.btn.sablier svg{width:28px;height:28px}
+  .fiche{left:6px;right:90px;top:auto;bottom:calc(97px + var(--case) + var(--hb));width:auto;z-index:6;max-height:46vh;overflow-y:auto}.fiche .vignette{width:76px;height:76px}
   .garnisons .crea b{font-size:.68em;padding:0 3px;right:1px;bottom:0}
   .avis{bottom:calc(270px + var(--hb));width:88vw}
   .annonces{top:calc(74px + var(--ht))}
-  .guide{left:8px;right:92px;width:auto;top:auto;bottom:calc(150px + var(--hb));z-index:7;padding:10px 12px 10px 74px;min-height:0;font-size:.93em}.guide .tete-g{width:54px;height:66px;left:10px;top:10px}
+  .guide{left:8px;right:92px;max-width:460px;width:auto;top:auto;bottom:calc(103px + var(--case) + var(--hb));z-index:7;padding:10px 12px 10px 74px;min-height:0;font-size:.93em}.guide .tete-g{width:54px;height:66px;left:10px;top:10px}
   .duo,.duo.du-heros{grid-template-columns:minmax(0,1fr)}
   .accueil{background:linear-gradient(0deg,#05080cf2 10%,#05080c80 60%,#05080c40)}
   .enseigne{align-self:end;padding:0;max-width:none;min-width:0;width:100%}.menu{width:100%}.pensee{display:none}.menu-bas{justify-content:space-between;flex-wrap:nowrap}.menu-bas .btn{padding:8px 3px;font-size:.78em;gap:4px;white-space:nowrap}.menu-bas svg,.menu-bas img{width:20px;height:20px}.menu .btn{white-space:nowrap;padding:12px 16px}
@@ -434,7 +437,8 @@ a{color:#ffd879}
 .crea.flou b{display:none}
 .crea.perdu img{filter:grayscale(.85) brightness(.7)}
 
-body:has(.fiche) .guide,body:has(.voile) .guide{display:none}
+/* une question posée passe avant un conseil : au téléphone, ils se partagent le même coin */
+body:has(.fiche) .guide,body:has(.voile) .guide,body:has(.fin .tuile) .guide{display:none}
 .aide-troupes{display:flex;gap:8px;align-items:center;min-height:36px}.aide-troupes .btn{white-space:nowrap}.garnisons-corps{position:relative}
 .aide-troupes.volante{position:absolute;left:0;bottom:calc(100% + 16px);padding:7px 12px;width:max-content;max-width:min(92vw,520px)}
 .retour{position:absolute;left:0;right:0;top:50%;translate:0 -70%;text-align:center;font:800 .82em/1.5 var(--texte);color:#ffd9c9;background:#5a1a14e6;border-block:1px solid #d98062;pointer-events:none}

@@ -119,6 +119,8 @@ export class Terrain {
         sol.c=mix(sol.c,vec3(.035,.06,.05),flaque*.9); sol.r=mix(sol.r,.06,flaque); sol.n*=1.-flaque;
         sol.c*=mix(1.,.62,pe.a); sol.c*=.9+.2*grand;
         if(uPorteeForce>.001){ vec2 pu=xz/uCarteTaille; float po=texture2D(uPortee,pu).r; float fp=fwidth(po)+.0006; float bord=(1.-smoothstep(.6,1.7,abs(po-.5)/fp))*smoothstep(.0,.03,fp)*smoothstep(.5,.95,texture2D(uCarteBrume,pu).r); sol.c=mix(sol.c,sol.c*1.16+vec3(.03,.027,.012),smoothstep(.5,.62,po)*uPorteeForce); sol.c=mix(sol.c,vec3(.95,.74,.3),bord*.7*uPorteeForce); }
+        /* le sol s'assombrit sous le héros choisi : ses pieds se détachent, quelle que soit la terre */
+        if(uAnneau.w>.001) sol.c*=mix(1.,.5,smoothstep(1.,.15,length((xz-uAnneau.xy)*vec2(1.5,2.1)))*uAnneau.w);
         diffuseColor.rgb=sol.c;`,
       fragRugosite: 'roughnessFactor=sol.r;',
       fragNormale: /* glsl */ `{ vec3 nn=normalize(nMonde+vec3(sol.n.x,0.,-sol.n.y)*.9); normal=normalize((viewMatrix*vec4(nn,0.)).xyz); }`,

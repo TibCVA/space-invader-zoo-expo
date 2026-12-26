@@ -61,10 +61,28 @@ describe('la main revient toute seule', () => {
     expect(dispatch({ type: 'EndTurn' }).ok).toBe(true);
     await passer(500);
     expect(session.getSnapshot().monTour).toBe(false);
+    /* la fenêtre « La table » lit le salon : c'est elle qui propose de passer le tour de l'absent */
+    expect(session.getSnapshot().salon?.activePlayer).toBe(session.getSnapshot().activePlayer);
     s.jouer({ type: 'EndTurn' });
     await passer(6_000);
     expect(session.getSnapshot().monTour).toBe(true);
     expect(session.getSnapshot().seq).toBe(s.seq());
+  });
+
+  it('qui arrive en cours de route choisit sa place sans se faire gronder', async () => {
+    const session = retenirSession(CODE);
+    await passer(500);
+    const { salon } = session.getSnapshot();
+    session.adopterSalon({ ...salon!, monSlot: null });
+    const vu = vi.fn(s.transport);
+    installerTransport(async (u, i) => {
+      const r = await vu(u, i);
+      return /\/pouls/.test(String(u)) ? new Response(JSON.stringify({ ...((await r.clone().json()) as object), seq: 99 })) : /\/etat/.test(String(u)) ? new Response('{}', { status: 403 }) : /parties\/[^/]+$/.test(String(u)) ? new Response(JSON.stringify({ ...((await r.clone().json()) as object), monSlot: null })) : r;
+    });
+    void session.rafraichir();
+    await passer(500);
+    expect(session.getSnapshot().erreur).toBeNull();
+    expect(vu.mock.calls.some(([u]) => String(u).includes('/etat'))).toBe(false);
   });
 
   it('explorer sa carte n’empêche pas de prendre des nouvelles', async () => {

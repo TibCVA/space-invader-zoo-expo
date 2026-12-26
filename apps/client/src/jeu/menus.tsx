@@ -152,7 +152,7 @@ export function Accueil(): ReactElement {
           <Bouton taille="mini" genre="nu" icone="coffre" onClick={() => navigate({ name: 'charger' })}>Parties gardées</Bouton>
           <Bouton taille="mini" genre="nu" icone="engrenage" onClick={() => navigate({ name: 'options' })}>Options</Bouton>
         </nav>
-        <p className="conte pensee">« {pensee} »</p>
+        <p className="conte pensee">«&nbsp;{pensee}&nbsp;»</p>
       </div>
     </main>
   );

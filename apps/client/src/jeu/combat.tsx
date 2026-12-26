@@ -530,7 +530,7 @@ function Camp1({ g, c, camp }: { g: GameState; c: CombatState; camp: Camp }): Re
         c.defender.town ? <img src="/img/carte/ville.webp" alt="" style={{ height: 92, objectFit: 'contain' }} /> : <img src="/img/carte/garde.webp" alt="" style={{ height: 92, objectFit: 'contain' }} />
       )}
       <h4 style={{ color: '#ffe3a0', margin: '6px 0 8px' }}>{h ? HEROES[h.def]?.name : c.defender.town ? g.towns[c.defender.town]?.name : j ? g.players[j]?.name : 'Gardiens des lieux'}</h4>
-      {h ? <p className="replique" style={{ marginBottom: 10 }}>« {provocation(h.def, heroOfSide(g, c, camp === 0 ? 1 : 0)?.def ?? null)} »</p> : null}
+      {h ? <p className="replique" style={{ marginBottom: 10 }}>«&nbsp;{provocation(h.def, heroOfSide(g, c, camp === 0 ? 1 : 0)?.def ?? null)}&nbsp;»</p> : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
         {c.units.filter((u) => u.side === camp).map((u) => (
           <Creature key={u.uid} pile={{ creature: u.creature, count: u.count }} aide={<FicheCreature id={u.creature} compte={u.count} />} />
@@ -566,7 +566,7 @@ export function BilanDeBataille(): ReactElement | null {
           {def ? (
             <div className="mot-de-la-fin">
               <Portrait heros={def} taille={64} couleur={couleurDe(g.heroes[h!]!.owner)} />
-              <p className="replique">« {replique(def, b.gagne ? 'victoire' : 'defaite', n)} »</p>
+              <p className="replique">«&nbsp;{replique(def, b.gagne ? 'victoire' : 'defaite', n)}&nbsp;»</p>
             </div>
           ) : <p className="conte" style={{ textAlign: 'center', marginBottom: 14 }}>{(b.gagne ? PHRASES_GAGNE : PHRASES_PERDU)[n % 4]}</p>}
           {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} rentre à pied : on l’attend à la cité dans {HERO_DOWN_DAYS} jours.</p> : null}

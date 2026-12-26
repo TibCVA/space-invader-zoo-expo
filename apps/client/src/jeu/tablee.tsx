@@ -243,7 +243,9 @@ export function Arrivee({ code, salon }: { code: string; salon: PartySalonPayloa
   const [prenom, setPrenom] = useState(prenomGarde);
   const [sur, setSur] = useState<PartySeatPublic | null>(null);
   const joue = salon.statut === 'en_cours';
-  const libres = joue ? salon.joueurs.filter((j) => j.kind === 'ia' && !j.confiee && !j.eteinte) : [];
+  /* les maisons que l'ordinateur tient depuis le début d'abord ; celle d'un cousin parti attend un peu son regret */
+  const laissee = (j: PartySeatPublic): string | null => (j.nom && !j.nom.endsWith('(ordinateur)') ? j.nom : null);
+  const libres = joue ? salon.joueurs.filter((j) => j.kind === 'ia' && !j.confiee && !j.eteinte).sort((a, b) => Number(laissee(a) !== null) - Number(laissee(b) !== null)) : [];
   const tenues = salon.joueurs.filter((j) => j.kind === 'humain' || j.confiee);
   const asseoir = (j: PartySeatPublic, nouveau: boolean): void => {
     const nom = nomLibre(prenom || (j.nom ?? HEROES[j.heros ?? '']?.name ?? 'Un cousin'), salon.joueurs, j.slot);
@@ -261,7 +263,7 @@ export function Arrivee({ code, salon }: { code: string; salon: PartySalonPayloa
             {libres.map((j) => (
               <button key={j.slot} type="button" className="tuile carton partie" data-prendre={j.slot} disabled={travail} onClick={() => asseoir(j, true)}>
                 <img src={imgHeros(j.heros ?? 'paul')} alt="" style={{ borderColor: couleurDe(j.slot) }} />
-                <span><h3>{HEROES[j.heros ?? '']?.name ?? j.nom}</h3><span className="petit doux">{nomDepart(j.depart)}</span></span>
+                <span><h3>{HEROES[j.heros ?? '']?.name ?? j.nom}</h3><span className="petit doux">{nomDepart(j.depart)}{laissee(j) ? ` · laissée par ${laissee(j)}` : ''}</span></span>
                 <span className="puce bon">Prendre</span>
               </button>
             ))}
