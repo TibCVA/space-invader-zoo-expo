@@ -1,6 +1,7 @@
 /** La cité : la peinture dépliée, ses ouvrages posés sur leurs terrasses, et le petit monde qui y passe. */
 import * as THREE from 'three';
 import type { BuildingId, FactionId, GameState, TownState } from '@auvergne/engine';
+import type { Bruit } from '../logique/bruits.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { morphologie } from '../rendu/bestiaire.js';
 import { communs } from '../rendu/communs.js';
@@ -18,6 +19,7 @@ export interface EvenementsCite {
   survol?(id: BuildingId | null): void;
   /** après chaque image : de quoi faire suivre les repères posés sur la cité */
   image?(): void;
+  bruit?(b: Bruit): void;
 }
 
 interface Passant {
@@ -33,6 +35,8 @@ interface Passant {
 }
 
 const V = THREE.Vector3;
+/** coups de masse par ouvrage */
+const COUPS = 6;
 
 export class SceneCite implements Tableau {
   readonly scene = new THREE.Scene();
@@ -345,24 +349,50 @@ export class SceneCite implements Tableau {
     await this.synchroniser(t);
     const neufs = [...this.ouvrages.values()].filter((x) => x.id === id);
     if (!neufs.length) return;
-    const o = neufs[0]!;
-    this.cadrer(o);
+    this.cadrer(neufs[0]!);
     for (const x of neufs) {
       x.naissance = DUREE_CHANTIER;
       x.bati = 0;
     }
-    const l = o.large;
-    for (let i = 0; i < 8; i++) {
-      for (const x of neufs) {
-        const p = x.groupe.position.clone().add(new V(0, 0.05 * l, 0.1 * l));
-        this.particules.emettre({ grain: 'poussiere', en: p, nombre: 14, couleur: 0x9a8a70, rayon: l * 0.34, vitesse: l * 0.12, gravite: 0.1, duree: 1.4, taille: l * 0.2 });
-        this.particules.emettre({ grain: 'etincelle', en: p.clone().add(new V(0, l * 0.8 * (i / 8), 0)), nombre: 7, couleur: 0xffb54a, rayon: l * 0.3, vitesse: l * 0.12, gravite: -l * 0.2, duree: 0.9, taille: l * 0.03 });
-      }
-      await new Promise((r) => setTimeout(r, (DUREE_CHANTIER * 1000) / 9));
-    }
-    for (const x of neufs) this.particules.emettre({ grain: 'eclat', en: x.groupe.position.clone().add(new V(0, l * 0.45, l * 0.1)), nombre: 34, couleur: 0xffd27a, couleur2: 0xfff2cc, rayon: l * 0.42, vitesse: l * 0.14, gravite: -0.2, duree: 1.3, taille: l * 0.07 });
+    this.hate = 1;
+    await new Promise<void>((fin) => (this.travaux = { neufs, t: 0, coups: 0, fin }));
     /* le temps d'admirer, puis la vue reprend de la hauteur */
     setTimeout(() => this.reculer(), 900);
+  }
+
+  private travaux: { neufs: Ouvrage[]; t: number; coups: number; fin: () => void } | null = null;
+  /** un clic presse les maçons */
+  private hate = 1;
+  presser(): void {
+    this.hate = 3;
+  }
+
+  /** Coups de masse en cadence, poussière au pied, étincelles sur le front ; à la fin, l'ouvrage éclate de neuf. */
+  private maconner(dt: number): void {
+    const c = this.travaux;
+    if (!c) return;
+    c.t += dt;
+    const l = c.neufs[0]!.large;
+    const k = c.t / DUREE_CHANTIER;
+    if (k < 1 && k * COUPS > c.coups) {
+      this.evenements.bruit?.('masse');
+      for (const x of c.neufs) {
+        const cote = c.coups % 2 ? 0.26 : -0.26;
+        const p = x.groupe.position.clone().add(new V(cote * l, 0.05 * l, 0.12 * l));
+        this.particules.emettre({ grain: 'poussiere', en: p, nombre: 9, couleur: 0x8f8778, rayon: l * 0.22, vitesse: l * 0.24, gravite: 0.1, duree: 0.8, taille: l * 0.2 });
+        this.particules.emettre({ grain: 'etincelle', en: p.setY(p.y + l * 0.62 * k), nombre: 34, couleur: 0xff9030, couleur2: 0xffc470, rayon: l * 0.05, vitesse: l * 0.55, vers: new V(0, l * 0.3, 0), gravite: -l * 1.5, duree: 0.6, taille: l * 0.022 });
+      }
+      c.coups++;
+    }
+    if (k < 1) return;
+    this.travaux = null;
+    for (const x of c.neufs) {
+      const p = x.groupe.position.clone().add(new V(0, l * 0.4, l * 0.12));
+      this.particules.emettre({ grain: 'eclat', en: p, nombre: 60, couleur: 0xe89a30, couleur2: 0xffdf9a, rayon: l * 0.3, vitesse: l * 0.6, vers: new V(0, l * 0.2, 0), gravite: -l * 0.7, duree: 1.1, taille: l * 0.06 });
+      this.particules.emettre({ grain: 'poussiere', en: p.setY(p.y - l * 0.36), nombre: 22, couleur: 0x9a9080, rayon: l * 0.4, vitesse: l * 0.45, gravite: 0.1, duree: 1, taille: l * 0.2 });
+    }
+    this.evenements.bruit?.('explosion');
+    c.fin();
   }
 
   private reculer(): void {
@@ -374,7 +404,7 @@ export class SceneCite implements Tableau {
     const e = [...this.debout(this.ville).values()].find((x) => x.id === o.id);
     if (!e) return;
     const { l, h } = this.diorama.plan;
-    this.cam.viser(e.p.x / l, 1 - (e.p.y - e.p.w * 0.4) / h, Math.max(1.35, this.cam.s), 1.1);
+    this.cam.viser(e.p.x / l, 1 - (e.p.y - e.p.w * 0.4) / h, Math.max(2.2, this.cam.s), 0.8);
   }
 
   /** Avant d'ouvrir la bourse : l'ouvrage apparaît en transparence à sa place. */
@@ -475,7 +505,8 @@ export class SceneCite implements Tableau {
     if (this.flanerie) this.cam.viser(0.52 + Math.sin(temps * 0.05) * 0.16, 0.5 + Math.sin(temps * 0.037) * 0.12, 1.32 + Math.sin(temps * 0.043) * 0.16);
     this.cam.animer(dt);
     this.particules.taille(this.moteur.rendu.domElement.height, this.cam.champ);
-    for (const o of this.ouvrages.values()) o.animer(dt);
+    this.maconner(dt * this.hate);
+    for (const o of this.ouvrages.values()) o.animer(o.naissance > 0 ? dt * this.hate : dt);
     this.fantome?.animer(dt);
     if (this.fantome) this.fantome.opacite = 0.72 + Math.sin(temps * 3) * 0.1;
     for (const p of this.passants) this.promener(p, dt);
@@ -519,6 +550,7 @@ export class SceneCite implements Tableau {
 
   liberer(): void {
     this.libere = true;
+    this.travaux?.fin();
     this.debranche();
     for (const o of this.ouvrages.values()) o.liberer();
     this.fantome?.liberer();

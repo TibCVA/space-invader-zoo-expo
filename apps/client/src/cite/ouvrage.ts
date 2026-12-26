@@ -111,8 +111,11 @@ export class Ouvrage {
           float dr=smoothstep(.12,.3,t.r-max(t.g,t.b)*1.7)*smoothstep(.45,.75,p.y); if(dr>.01) t=mix(t,texture2D(map,p+vec2(sin(uT*3.4+p.x*46.)*.0016,sin(uT*4.1+p.x*60.)*.0042)),dr);
           vec2 r=texture2D(uRelief,p).rg; float w=fwidth(t.a)*.7+.02; float a=smoothstep(.5-w,.5+w,t.a);
           float ras=1.-smoothstep(.03,.24,p.y); a*=mix(1.,smoothstep(.03,.34,r.g+(bruit(p*46.)-.5)*.16),ras);
-          float front=uBati*1.12-.06; float g=p.y+(bruit(p*24.)-.5)*.09; if(uBati<1.){ if(g>front) discard; }
+          float front=uBati*1.12-.06; float g=p.y+(bruit(p*24.)-.5)*.09; bool bois=uBati<1.&&g>front;
           vec3 c=t.rgb/max(t.a,.75); a*=1.-smoothstep(.012,.05,c.b-1.25*max(c.r,c.g))*smoothstep(.55,.4,p.y);
+          /* l'échafaudage se dresse d'abord, la pierre le rattrape */
+          if(bois){ vec2 e=p*vec2(9.,8.)+.5; vec2 f=abs(fract(e)-.5); float d=min(min(f.x,f.y*.9),mod(floor(e.x)+floor(e.y),2.)<.5?abs(fract(e.x)-fract(e.y))*.75:1.); if(d>.075||a<.5||p.y>uBati*5.) discard;
+            gl_FragColor=vec4(mix(vec3(.3,.19,.1),vec3(.62,.44,.25),smoothstep(.07,.0,d))*uTeinte*(1.+smoothstep(.16,0.,g-front)*2.2),uOpacite); return; }
           if(a<.02) discard; c*=mix(.5,1.,smoothstep(0.,.3,r.g)); 
           vec2 e=vec2(1./150.,0.); vec2 d=vec2(texture2D(uRelief,p+e.xy).r-texture2D(uRelief,p-e.xy).r,texture2D(uRelief,p+e.yx).r-texture2D(uRelief,p-e.yx).r); vec3 n=normalize(vec3(-clamp(d,-.2,.2)*3.4,1.));
           float jour=dot(n,uJour); float l=dot(c,vec3(.3,.59,.11));
@@ -207,4 +210,4 @@ export class Ouvrage {
   }
 }
 
-export const DUREE_CHANTIER = 2.2;
+export const DUREE_CHANTIER = 1.5;

@@ -1,7 +1,7 @@
 /** Des événements du moteur aux vignettes : une image, un titre, une phrase. */
 import { ARTIFACTS, BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
 import { OBJECT_KIND_LABELS, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
-import type { GameEvent, GameState, MapCoord, MapObject, PlayerId, Resources } from '@auvergne/engine';
+import type { GameEvent, GameState, MapObject, PlayerId, Resources } from '@auvergne/engine';
 import { modeleDe } from '../cite/plan.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 
@@ -14,7 +14,6 @@ export interface Annonce {
   delta?: Partial<Resources>;
   longue?: boolean;
   son?: CleEffet;
-  recolte?: { at: MapCoord; couleur: number };
 }
 
 let clefs = 1;
@@ -47,8 +46,6 @@ export function imageDuLieu(o: MapObject): string {
   if (o.data['tresor'] === true) return typeof o.data['vide'] === 'string' ? '/img/decor/hetre-2.webp' : '/img/carte/coffre.webp';
   return `/img/carte/${IMAGES[o.kind] ?? 'quete'}.webp`;
 }
-
-const COULEURS: Record<string, number> = { ecus: 0xffc23a, bois: 0xb98550, granit: 0xb8bfc8, fer: 0x9fb2c4, sel: 0xfaf4e4, essence: 0x6fdc9a, filDor: 0xffa93a };
 
 const SONS: Record<string, CleEffet> = { ressource_ramassee: 'piece', coffre_ecus: 'piece', coffre_savoir: 'page', mine_prise: 'construction', borne_decouverte: 'borne', monolithe: 'borne', sceau_pris: 'victoire', artefact_trouve: 'niveau', moulin: 'piece', caravane: 'piece', oratoire: 'sort', fontaine: 'sort', source: 'sort', benediction: 'niveau', ecole_lecon: 'niveau', demeure_enrolement: 'recrutement', village_pris: 'construction', auberge: 'clic_lourd', butin_de_compagnie: 'piece', montjoie: 'page', rocher: 'niveau', rocher_couronne: 'victoire', tresor_trouve: 'victoire', tresor_sabot: 'clic_lourd' };
 
@@ -94,7 +91,6 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       const clins = CLINS[e.result];
       const clin = clins && (g.turn + i) % 2 === 0 ? ` ${clins[(g.turn * 3 + i) % clins.length]!}` : '';
       const gain = Object.keys(delta).length > 0;
-      const k = Object.keys(delta)[0];
       return poser({
         titre: nomDuLieu(o),
         texte: (textes.join(' ') || (gain ? 'De quoi arrondir la fin de semaine.' : 'Rien de plus ici pour aujourd’hui.')) + clin,
@@ -102,7 +98,6 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
         ...(gain ? { delta } : {}),
         son: SONS[e.result] ?? 'page',
         longue: textes.join(' ').length > 90 || clin !== '',
-        ...(gain && k ? { recolte: { at: o.at, couleur: COULEURS[k] ?? 0xffd27a } } : {}),
       });
     }
     case 'TownCaptured': {

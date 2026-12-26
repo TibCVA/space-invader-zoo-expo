@@ -228,13 +228,13 @@ interface Etat {
 
 function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) => void, volet: (v: Volet) => void, setCibler: (s: string | null) => void): void {
   const { g, moi, sel, chemin } = e;
-  if (e.occupe) regie().carte?.presserLePas();
+  if (e.occupe) regie().presser();
   if (!g || !moi || e.occupe) return;
   const h = sel?.kind === 'heros' ? g.heroes[sel.uid] : null;
   const mien = h && h.owner === moi ? h : null;
   if (e.cibler && mien) {
     setCibler(null);
-    if (bouton === 0) dispatch({ type: 'CastAdventureSpell', hero: mien.uid, spell: e.cibler, target: q.case });
+    if (bouton === 0) regie().incanter({ type: 'CastAdventureSpell', hero: mien.uid, spell: e.cibler, target: q.case });
     return;
   }
   const regarde: Regarde | null = q.heros ? { quoi: 'heros', uid: q.heros.uid } : q.objet ? { quoi: 'objet', uid: q.objet.uid } : null;
@@ -244,7 +244,7 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
   }
   if (q.heros && q.heros.owner === moi) {
     if (q.heros.uid === mien?.uid) {
-      if (q.heros.inTown) regie().allerEnCite(q.heros.inTown);
+      if (q.heros.inTown) regie().allerEnCite(q.heros.inTown, true);
       else volet('heros');
     } else if (mien && chemin && sameCoord(chemin.to, q.case)) partir();
     else {
@@ -255,7 +255,7 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
   }
   const cite = q.objet?.kind === 'ville' || q.objet?.kind === 'village' ? g.towns[String(q.objet.data['townUid'])] : null;
   if (cite?.owner === moi && (!mien || sameCoord(mien.at, q.case))) {
-    regie().allerEnCite(cite.uid);
+    regie().allerEnCite(cite.uid, true);
     return;
   }
   if (!mien || g.activePlayer !== moi) {
@@ -281,6 +281,7 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
 
 export function Tete({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement {
   const p = g.players[moi]!;
+  const montre = utiliser(regie().etat, (e) => e.caisse) ?? p.resources;
   const revenu = useMemo(() => playerIncomeOf(g, moi), [g, moi]);
   const semaine = weekSummary(g);
   return (
@@ -289,6 +290,7 @@ export function Tete({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement 
         <span
           key={k}
           className="res"
+          data-res={k}
           {...bulle(
             <>
               <strong>{NOMS_RESSOURCES[k]}</strong>
@@ -301,7 +303,7 @@ export function Tete({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement 
           )}
         >
           <Icon name={`ressource_${k}`} size={22} />
-          <span>{nombre(p.resources[k])}</span>
+          <span>{nombre(montre[k])}</span>
           {revenu[k] ? <small>+{nombre(revenu[k]!)}</small> : null}
         </span>
       ))}

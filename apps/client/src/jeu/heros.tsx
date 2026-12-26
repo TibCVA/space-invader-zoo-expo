@@ -178,7 +178,7 @@ export function Grimoire({ uid, fermer, viser }: { uid: HeroUid; fermer: () => v
                 sonner('sort');
                 fermer();
                 if (s.cible === 'requise') viser(s.id);
-                else dispatch(commandeDeSort(h, s, null));
+                else regie().incanter(commandeDeSort(h, s, null));
               }}
             >
               <Icon name={SPELLS[s.id]?.icon ?? 'etoile'} size={52} />

@@ -1,5 +1,6 @@
 /** Ce que chaque lieu de la carte montre : modèle, taille, orientation, vie. */
 import type { MapObject } from '@auvergne/engine';
+import type { Porte } from './effets.js';
 
 export interface Piece {
   m: string;
@@ -19,6 +20,45 @@ export interface Lieu {
   lueur?: number;
   flotte?: boolean;
 }
+
+/** Ce qui s'ouvre ou s'éclaire sur chaque peinture quand on y entre, relevé sur l'image. */
+export const PORTES: Readonly<Record<string, Porte>> = {
+  auberge: [0.43, 0.19, 0.12, 0.24, 1],
+  banque: [0.4, 0.21, 0.27, 0.43, 0],
+  'maison-tresor': [0.37, 0.22, 0.21, 0.33, 2],
+  mine: [0.32, 0.25, 0.28, 0.41, 0],
+  sanctuaire: [0.49, 0.27, 0.11, 0.21, 1],
+  temple: [0.35, 0.24, 0.28, 0.44, 0],
+  'tente-clef': [0.38, 0.2, 0.22, 0.42, 0],
+  'marche-noir': [0.2, 0.3, 0.5, 0.35, 0],
+  cartographe: [0.52, 0.55, 0.23, 0.3, 0],
+  'moulin-0': [0.237, 0.185, 0.066, 0.14, 1],
+  'chapelle-0': [0.61, 0.18, 0.09, 0.17, 1],
+  'chapelle-1': [0.36, 0.235, 0.06, 0.155, 1],
+  'ferme-1': [0.22, 0.14, 0.14, 0.26, 2],
+  'ferme-3': [0.15, 0.28, 0.09, 0.14, 0],
+  'tour-3': [0.465, 0.045, 0.075, 0.095, 1],
+  'halle-sel': [0.28, 0.115, 0.14, 0.19, 2],
+  'granit-atelier-fildor': [0.183, 0.165, 0.05, 0.1, 1],
+  'granit-porte-farges': [0.357, 0.18, 0.105, 0.137, 3],
+  'granit-capitole': [0.38, 0.26, 0.06, 0.096, 2],
+  'ermitage-capitole': [0.635, 0.282, 0.04, 0.06, 1],
+  'ermitage-source': [0.44, 0.2, 0.18, 0.13, 0],
+  'granit-demeure-1': [0.457, 0.098, 0.056, 0.103, 1],
+  'granit-demeure-2': [0.306, 0.109, 0.045, 0.091, 1],
+  'granit-demeure-3': [0.33, 0.1, 0.37, 0.12, 0],
+  'granit-demeure-4': [0.369, 0.123, 0.038, 0.081, 1],
+  'granit-demeure-5': [0.546, 0.066, 0.092, 0.099, 2],
+  'granit-demeure-6': [0.47, 0.191, 0.027, 0.056, 1],
+  'granit-demeure-7': [0.405, 0.308, 0.038, 0.07, 1],
+  'ermitage-demeure-1': [0.29, 0.07, 0.11, 0.1, 0],
+  'ermitage-demeure-2': [0.355, 0.122, 0.047, 0.086, 1],
+  'ermitage-demeure-3': [0.38, 0.24, 0.12, 0.12, 0],
+  'ermitage-demeure-4': [0.38, 0.42, 0.12, 0.18, 0],
+  'ermitage-demeure-5': [0.4, 0.26, 0.2, 0.12, 0],
+  'ermitage-demeure-6': [0.17, 0.3, 0.13, 0.1, 0],
+  'ermitage-demeure-7': [0.46, 0.22, 0.2, 0.27, 0],
+};
 
 const seul = (m: string, t: number, haut: number, plus: Partial<Lieu> = {}, h = false): Lieu => ({ pieces: [{ m, t, h }], haut, ...plus });
 

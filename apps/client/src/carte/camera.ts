@@ -27,6 +27,9 @@ export class CameraStrategie {
   private tenu = false;
   private dernierGeste = 0;
   private secousse = 0;
+  /** approche passagère : part du recul rendue pendant qu'un lieu répond, et temps qu'il lui reste */
+  private approche = 0;
+  private tenue = 0;
   suivi: (() => THREE.Vector3) | null = null;
   readonly touches = new Set<string>();
 
@@ -141,7 +144,15 @@ export class CameraStrategie {
     this.secousse = Math.max(this.secousse, force);
   }
 
+  /** Se penche sur ce qui vient de s'ouvrir, puis reprend sa hauteur : la vue du joueur n'a pas bougé. */
+  pencher(duree: number): void {
+    this.tenue = duree;
+  }
+
   animer(dt: number, temps: number): void {
+    this.tenue -= dt;
+    const penche = this.tenue > 0 ? THREE.MathUtils.clamp(1 - 9 / this.recul, 0, 0.3) : 0;
+    this.approche += (penche - this.approche) * (1 - Math.exp(-dt * (penche ? 7 : 3.2)));
     const a = 1 - Math.exp(-dt * 9);
     let px = 0;
     let pz = 0;
@@ -204,8 +215,9 @@ export class CameraStrategie {
     vue.azimut = this.azimut;
     vue.dresse = this.dresse;
     const c = this.camera;
-    const h = Math.cos(p) * this.recul;
-    c.position.set(this.cible.x + Math.sin(this.azimut) * h, this.cible.y + Math.sin(p) * this.recul, this.cible.z + Math.cos(this.azimut) * h);
+    const r = this.recul * (1 - this.approche);
+    const h = Math.cos(p) * r;
+    c.position.set(this.cible.x + Math.sin(this.azimut) * h, this.cible.y + Math.sin(p) * r, this.cible.z + Math.cos(this.azimut) * h);
     /* jamais dans la montagne */
     c.position.y = Math.max(c.position.y, this.sol(c.position.x, c.position.z) + 2);
     c.lookAt(this.cible.x, this.cible.y + 0.4, this.cible.z);
