@@ -140,7 +140,7 @@ export function Bouton(p: {
   );
 }
 
-export function Icone(p: { nom: string; titre: string; aide?: ReactNode; touche?: string; onClick?: () => void; presse?: boolean; inactif?: boolean; point?: number | string | null; id?: string }): ReactElement {
+export function Icone(p: { nom: string; /** peinture à montrer à la place du pictogramme */ image?: string; titre: string; aide?: ReactNode; touche?: string; onClick?: () => void; presse?: boolean; inactif?: boolean; point?: number | string | null; id?: string }): ReactElement {
   return (
     <button
       type="button"
@@ -164,7 +164,7 @@ export function Icone(p: { nom: string; titre: string; aide?: ReactNode; touche?
         </>,
       )}
     >
-      <Icon name={p.nom} size={28} />
+      {p.image ? <img src={p.image} alt="" draggable={false} /> : <Icon name={p.nom} size={28} />}
       {p.point ? <span className="point">{p.point}</span> : null}
     </button>
   );
@@ -240,6 +240,15 @@ export function Fenetre(p: { titre: ReactNode; children: ReactNode; pied?: React
       if (e.key === 'Escape' && fermer.current) {
         e.stopImmediatePropagation();
         fermer.current();
+      }
+      /* Entrée vaut pour le bouton doré, tant qu'on n'est pas sur un autre bouton */
+      if (e.key === 'Enter' && boite.current && !(document.activeElement instanceof HTMLButtonElement) && !(document.activeElement instanceof HTMLTextAreaElement)) {
+        const b = boite.current.querySelector<HTMLButtonElement>('footer .btn.or:not(:disabled)');
+        if (b) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          b.click();
+        }
       }
       if (e.key === 'Tab' && boite.current) {
         const l = [...boite.current.querySelectorAll<HTMLElement>('button:not(:disabled),input,select,[tabindex="0"]')];

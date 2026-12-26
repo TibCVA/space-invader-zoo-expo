@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { BuildingId } from '@auvergne/engine';
 import { communs } from '../rendu/communs.js';
 import { charger } from '../rendu/modeles.js';
-import { PLONGEE } from './camera.js';
+import { HAUT, PLONGEE } from './camera.js';
 import { GLSL_CIEL, type Lumiere } from './diorama.js';
 
 /** pied du dessin, en part de la hauteur de l'image */
@@ -15,6 +15,11 @@ interface Silhouette {
   haut: number;
   gauche: number;
   droite: number;
+  /** proportions de l'image, plus grand côté à 1 */
+  l: number;
+  h: number;
+  /** ombre de contact : elle épouse le bord avant du dessin, en pente ou non */
+  ombre: THREE.DataTexture;
 }
 const silhouettes = new WeakMap<THREE.Texture, Silhouette>();
 function silhouette(t: THREE.Texture): Silhouette {
@@ -34,9 +39,40 @@ function silhouette(t: THREE.Texture): Silhouette {
     gauche = Math.min(gauche, i & 63);
     droite = Math.max(droite, i & 63);
   }
-  s = { a, haut: haut / 64, gauche: gauche / 64, droite: (droite + 1) / 64 };
+  const im = t.image as HTMLImageElement;
+  const cote = Math.max(im.width, im.height);
+  s = { a, haut: haut / 64, gauche: gauche / 64, droite: (droite + 1) / 64, l: im.width / cote, h: im.height / cote, ombre: contact(a) };
   silhouettes.set(t, s);
   return s;
+}
+
+/** Côté de l'ombre, en images : elle déborde d'un quart tout autour. */
+const MARGE = 1.5;
+function contact(a: Uint8Array): THREE.DataTexture {
+  const N = 96;
+  let v = new Float32Array(N * N);
+  for (let c = 0; c < 64; c++) {
+    let j = 63;
+    while (j >= 0 && a[j * 64 + c]! < 120) j--;
+    if (j < 42) continue; // plus haut que le tiers du bas : une branche ou un toit
+    for (let k = j - 9; k <= j + 1; k++) v[(k + 16) * N + c + 16] = 1;
+  }
+  for (const r of [3, 3, 2])
+    for (const pas of [1, N]) {
+      const w = new Float32Array(N * N);
+      for (let i = 0; i < N * N; i++) {
+        let m = 0;
+        for (let d = -r; d <= r; d++) m += v[i + d * pas] ?? 0;
+        w[i] = m / (2 * r + 1);
+      }
+      v = w;
+    }
+  const px = new Uint8Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) px[(N - 1 - j) * N + i] = Math.min(255, v[j * N + i]! * 330);
+  const t = new THREE.DataTexture(px, N, N, THREE.RedFormat);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
 }
 
 const plan = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
@@ -105,31 +141,33 @@ export class Ouvrage {
   /** Assise et ombre portée, à l'opposé du soleil. */
   private ombre(lumiere: Lumiere, rang: number): THREE.Mesh {
     const f = this.forme;
-    const l = (f.droite - f.gauche) * this.large;
     const m = new THREE.Mesh(
       plan,
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uJour: lumiere.uJour, uNuages: lumiere.uNuages } as unknown as Record<string, THREE.IUniform>,
-        vertexShader: 'varying vec2 vUv; void main(){ vUv=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: /* glsl */ `varying vec2 vUv; uniform vec3 uJour; void main(){ vec2 s=vec2(-uJour.x*.2,.02); float a=smoothstep(1.,.35,length((vUv-vec2(0.,-.15))/vec2(.66,.52)))*.72; float b=smoothstep(1.,.3,length((vUv-s-vec2(0.,-.02))/vec2(.76,.66)))*.42; a=max(a,b); gl_FragColor=vec4(vec3(.012,.014,.022),a); }`,
+        uniforms: { uJour: lumiere.uJour, uForme: { value: f.ombre } } as unknown as Record<string, THREE.IUniform>,
+        vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        /* un liseré serré sous les murs, et l'ombre plus douce que le soleil allonge */
+        fragmentShader: /* glsl */ `varying vec2 vUv; uniform sampler2D uForme; uniform vec3 uJour; void main(){ float a=texture2D(uForme,vUv).r*.8; float b=0.; for(int i=1;i<5;i++) b=max(b,texture2D(uForme,vUv+vec2(uJour.x*.028,.006)*float(i)).r*(.56-.09*float(i))); gl_FragColor=vec4(vec3(.012,.014,.022),max(a,b)); }`,
       }),
     );
     m.rotation.x = -PLONGEE;
-    m.scale.set(l * 1.5, l * 0.5, 1);
-    m.position.set(((f.gauche + f.droite) / 2 - 0.5) * this.large, -l * 0.23, -l * 0.02);
+    m.scale.set(f.l * this.large * MARGE, f.h * this.large * MARGE, 1);
+    /* la toile du bâtiment est centrée à 0,47 de sa hauteur ; l'ombre lui est coplanaire */
+    m.position.set(0, f.h * 0.47 * this.large, 0).addScaledVector(HAUT, -0.5 * f.h * this.large * MARGE);
     m.renderOrder = 10 + rang - 0.0004;
     return m;
   }
 
   /** Deux fanions aux couleurs du joueur : l'ouvrage a été agrandi. */
-  pavoiser(couleur: THREE.ColorRepresentation): void {
-    const h = this.large * 0.26;
+  pavoiser(couleur: THREE.ColorRepresentation, px: number): void {
+    const t = Math.min(this.large, 210 * px);
+    const h = t * 0.26;
     const g = new THREE.PlaneGeometry(1, 1, 10, 2).translate(0.5, 0, 0);
     const c = new THREE.Color(couleur);
     for (const x of [this.forme.gauche + 0.05, this.forme.droite - 0.05]) {
-      const hampe = new THREE.Mesh(new THREE.CylinderGeometry(this.large * 0.006, this.large * 0.008, h, 5), new THREE.ShaderMaterial({ uniforms: { uTeinte: this.u['uTeinte']! }, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 uTeinte; void main(){ gl_FragColor=vec4(uTeinte*vec3(.09,.055,.03),1.); }' }));
+      const hampe = new THREE.Mesh(new THREE.CylinderGeometry(t * 0.006, t * 0.008, h, 5), new THREE.ShaderMaterial({ uniforms: { uTeinte: this.u['uTeinte']! }, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 uTeinte; void main(){ gl_FragColor=vec4(uTeinte*vec3(.09,.055,.03),1.); }' }));
       const drap = new THREE.Mesh(
         g,
         new THREE.ShaderMaterial({
@@ -142,7 +180,7 @@ export class Ouvrage {
       const px = (x - 0.5) * this.large;
       hampe.position.set(px, h * 0.5 + this.large * 0.06, this.large * 0.14);
       drap.position.set(px, h * 0.88 + this.large * 0.06, this.large * 0.14);
-      drap.scale.set(this.large * 0.1, this.large * 0.055, this.large * 0.08);
+      drap.scale.set(t * 0.1, t * 0.055, t * 0.08);
       this.groupe.add(hampe, drap);
     }
   }
@@ -156,7 +194,7 @@ export class Ouvrage {
 
   /** Sommet du dessin, dans le monde : là se pose l'étiquette. */
   sommet(marge = 0): THREE.Vector3 {
-    return this.mesh.localToWorld(new THREE.Vector3((this.forme.gauche + this.forme.droite) / 2 - 0.5, 0, 0)).add(new THREE.Vector3(0, Math.cos(PLONGEE), -Math.sin(PLONGEE)).multiplyScalar((1 - PIED - this.forme.haut + marge) * this.large));
+    return this.mesh.localToWorld(new THREE.Vector3(((this.forme.gauche + this.forme.droite) / 2 - 0.5) * this.forme.l, 0, 0)).add(new THREE.Vector3(0, Math.cos(PLONGEE), -Math.sin(PLONGEE)).multiplyScalar((1 - PIED - this.forme.haut + marge) * this.forme.h * this.large));
   }
 
   /** Le rayon touche-t-il le dessin, et non le vide autour ? */
@@ -166,8 +204,8 @@ export class Ouvrage {
     const q = ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, o), new THREE.Vector3());
     if (!q) return false;
     q.sub(o);
-    const u = q.x / this.large + 0.5;
-    const v = q.dot(new THREE.Vector3(0, Math.cos(PLONGEE), -Math.sin(PLONGEE))) / this.large + PIED;
+    const u = q.x / this.large / this.forme.l + 0.5;
+    const v = q.dot(new THREE.Vector3(0, Math.cos(PLONGEE), -Math.sin(PLONGEE))) / this.large / this.forme.h + PIED;
     if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
     const [i, j] = [Math.floor(u * 64), Math.floor((1 - v) * 64)];
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((this.forme.a[Math.min(63, Math.max(0, j + b)) * 64 + Math.min(63, Math.max(0, i + a))] ?? 0) > 110) return true;

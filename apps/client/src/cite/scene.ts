@@ -16,6 +16,8 @@ import { carrure, DEFENSES, modeleDe, placeDe, type Place } from './plan.js';
 export interface EvenementsCite {
   clic?(id: BuildingId | null): void;
   survol?(id: BuildingId | null): void;
+  /** après chaque image : de quoi faire suivre les repères posés sur la cité */
+  image?(): void;
 }
 
 interface Passant {
@@ -189,6 +191,10 @@ export class SceneCite implements Tableau {
     return out;
   }
 
+  private etageDe(p: Place): number {
+    return this.diorama.point(p.x, p.y, this.etage(p.y)).z;
+  }
+
   private async dresser(id: BuildingId, dessin: string, p: Place, opacite = 1): Promise<Ouvrage> {
     const { plan } = this.diorama;
     const { p: pos, z } = this.diorama.point(p.x, p.y, this.etage(p.y));
@@ -216,7 +222,7 @@ export class SceneCite implements Tableau {
         const o = await this.dresser(v.id, v.dessin, v.p).catch(() => null);
         if (!o) return;
         if (this.libere || this.diorama !== d || this.ouvrages.get(clef)?.id === v.id) return o.liberer();
-        if (/_amelioration_/.test(v.id)) o.pavoiser(this.couleur);
+        if (/_amelioration_/.test(v.id)) o.pavoiser(this.couleur, pixel(this.etageDe(v.p), d.plan.h));
         this.ouvrages.get(clef)?.liberer();
         this.scene.add(o.groupe);
         o.groupe.updateMatrixWorld(true);
@@ -427,6 +433,17 @@ export class SceneCite implements Tableau {
     return { x: ((p.x + 1) / 2) * this.moteur.canevas.clientWidth, y: Math.max(78, ((1 - p.y) / 2) * this.moteur.canevas.clientHeight) };
   }
 
+  /** Point de l'écran où planter le panneau d'un chantier à venir. */
+  chantier(id: BuildingId): { x: number; y: number } | null {
+    const n = DEFENSES.indexOf(id);
+    const { plan } = this.diorama;
+    const p = plan.places[placeDe(id) ?? ''] ?? (n >= 0 ? plan.murs.find((m) => m.des <= n)?.p : null);
+    if (!p) return null;
+    const occupe = this.ouvrages.has(placeDe(id) ?? '');
+    const q = this.diorama.point(p.x, p.y - p.w * (occupe ? 0.62 : 0.24), this.etage(p.y)).p.project(this.camera);
+    return { x: ((q.x + 1) / 2) * this.moteur.canevas.clientWidth, y: ((1 - q.y) / 2) * this.moteur.canevas.clientHeight };
+  }
+
   /* ───────────────── Boucle ───────────────── */
 
   taille(l: number, h: number): void {
@@ -454,6 +471,7 @@ export class SceneCite implements Tableau {
     for (const { f } of this.soldats) f.animer(dt);
     this.fumer(dt);
     this.particules.envoyer();
+    this.evenements.image?.();
   }
 
   /** Cheminées, feuilles qui tombent, lucioles du soir. */

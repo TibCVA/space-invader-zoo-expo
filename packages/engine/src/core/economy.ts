@@ -256,7 +256,7 @@ export function canBuild(
       const reqDef = content().BUILDINGS[req];
       return {
         ok: false,
-        reason: `Il faut d’abord bâtir ${reqDef ? reqDef.name : req}.`,
+        reason: `Il faut d’abord « ${reqDef ? reqDef.name : req} ».`,
       };
     }
   }

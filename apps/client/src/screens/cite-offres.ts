@@ -49,6 +49,7 @@ import type {
   TownState,
 } from '@auvergne/engine';
 import { BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
+import { DEFENSES, placeDe } from '../cite/plan.js';
 
 /** Un bâtiment proposé au chantier, avec son coût et, s'il est refusé, pourquoi. */
 export interface OffreBatiment {
@@ -139,6 +140,71 @@ export function offresBatiments(game: GameState, town: TownState): OffreBatiment
     return (a.cout.ecus ?? 0) - (b.cout.ecus ?? 0);
   });
   return offres;
+}
+
+/** Un emplacement de la cité et la prochaine marche à y gravir. */
+export interface Lignee {
+  /** emplacement : `hotel`, `guilde`, `demeure_3`, `defense`, ou l'ouvrage lui-même */
+  readonly clef: string;
+  /** ouvrages déjà levés sur cet emplacement, et combien il en compte en tout */
+  readonly faits: number;
+  readonly total: number;
+  /** le dernier levé, celui qu'on voit dans la cité */
+  readonly debout: BuildingId | null;
+  /** le suivant, ou rien si la lignée est achevée */
+  readonly suite: OffreBatiment | null;
+}
+
+const rangDeLignee = (id: BuildingId): number => {
+  const d = DEFENSES.indexOf(id);
+  if (d >= 0) return d;
+  if (/_capitole$/.test(id)) return 9;
+  if (/_amelioration_/.test(id)) return 5;
+  return Number(id.match(/^(?:hotel_ville|guilde)_(\d)$/)?.[1] ?? 0);
+};
+
+/**
+ * Ce que montre l'écran « Bâtir » : une case par emplacement, et sur chaque
+ * case la seule marche qui compte, la prochaine. Trente-huit ouvrages en liste
+ * demandaient de défiler ; une vingtaine de cases tiennent sous les yeux.
+ */
+export function lignees(game: GameState, town: TownState): Lignee[] {
+  const cases = new Map<string, BuildingId[]>();
+  for (const def of Object.values(BUILDINGS)) {
+    if (def.faction !== 'commun' && def.faction !== town.faction) continue;
+    const clef = placeDe(def.id) ?? 'defense';
+    cases.set(clef, [...(cases.get(clef) ?? []), def.id]);
+  }
+  const offres = new Map(offresBatiments(game, town).map((o) => [o.id, o]));
+  return [...cases].map(([clef, ids]) => {
+    ids.sort((a, b) => rangDeLignee(a) - rangDeLignee(b));
+    const suite = ids.find((id) => !town.built.includes(id));
+    return {
+      clef,
+      faits: ids.filter((id) => town.built.includes(id)).length,
+      total: ids.length,
+      debout: [...ids].reverse().find((id) => town.built.includes(id)) ?? null,
+      suite: suite ? (offres.get(suite) ?? null) : null,
+    };
+  });
+}
+
+/**
+ * L'ouvrage qu'on propose d'office. Dans l'ordre où un joueur aguerri bâtit :
+ * d'abord ce qui paie, puis une demeure neuve (la plus haute), puis le reste.
+ */
+export function conseilDeChantier(l: readonly Lignee[]): OffreBatiment | null {
+  const note = (o: OffreBatiment): number => {
+    const g = BUILDINGS[o.id]?.grants ?? [];
+    if (/^hotel_ville|_capitole$/.test(o.id)) return 100;
+    const d = g.find((x) => x.kind === 'dwelling');
+    if (d?.kind === 'dwelling') return 50 + (CREATURES[d.creature]?.tier ?? 0);
+    if (g.some((x) => x.kind === 'income')) return 45;
+    if (g.some((x) => x.kind === 'growth_bp')) return 40;
+    if (g.some((x) => x.kind === 'upgrade')) return 30;
+    return 10;
+  };
+  return l.flatMap((x) => (x.suite?.possible ? [x.suite] : [])).sort((a, b) => note(b) - note(a))[0] ?? null;
 }
 
 /**
