@@ -261,7 +261,7 @@ export class AudioEngine {
   setBus(bus: 'musique'|'effets'|'ambiance', volume0to100: number): void;
   playTheme(theme: 'accueil'|'aventure'|'cite_granit'|'cite_ermitage'|'combat'|'victoire'|'defaite', region?: RegionId): void;
   stopTheme(fadeMs?: number): void;
-  sfx(key: SfxKey, options?: { volume?: number; hauteur?: number; pan?: number }): void;
+  sfx(key: SfxKey, options?: { volume?: number; hauteur?: number; pan?: number }): void; // sans effet tant que le contexte est arrêté
   ambience(key: 'foret'|'riviere'|'vent'|'foire'|'cloches'|'aucune'): void;
   get ready(): boolean;
 }

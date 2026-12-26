@@ -11,7 +11,7 @@ type Repli = 'clic_lourd' | 'page' | 'construction' | 'recrutement' | 'pas_terre
 export interface Prise {
   /** Nombre de variantes : `lame-1.mp3`… ou `givre.mp3` s'il n'y en a qu'une. */
   readonly variantes: number;
-  /** Dosage. Les fichiers ont tous la même sonie : c'est ici qu'un pas se fait discret. */
+  /** Dosage. Les fichiers visent -16 LUFS, les plus brefs moins (docs/SONS.md) : c'est ici qu'on équilibre. */
   readonly niveau: number;
   /** Voix simultanées : au-delà, le coup se perd dans la volée. */
   readonly voix: number;
@@ -25,22 +25,22 @@ export interface Prise {
 
 /** Dans l'ordre de chargement : la carte et la cité d'abord, la bataille ensuite. */
 export const PRISES = {
-  pas_terre: { variantes: 4, niveau: 0.5, voix: 3 },
-  pas_pierre: { variantes: 4, niveau: 0.5, voix: 3 },
-  piece: { variantes: 3, niveau: 0.6, voix: 3 },
+  pas_terre: { variantes: 4, niveau: 0.8, voix: 3 },
+  pas_pierre: { variantes: 4, niveau: 0.85, voix: 3 },
+  piece: { variantes: 3, niveau: 0.95, voix: 3 },
   construction: { variantes: 2, niveau: 1, voix: 2 },
   porte: { variantes: 2, niveau: 1, voix: 2, repli: 'clic_lourd' },
   grille: { variantes: 1, niveau: 1.1, voix: 1, repli: 'construction' },
-  coffre: { variantes: 1, niveau: 1, voix: 1, repli: 'clic_lourd' },
+  coffre: { variantes: 1, niveau: 1.7, voix: 1, repli: 'clic_lourd' },
   lame: { variantes: 4, niveau: 1, voix: 3, repli: 'epee' },
   epee: { variantes: 4, niveau: 1, voix: 3, de: 'lame' },
   impact: { variantes: 4, niveau: 1.1, voix: 3 },
-  corde: { variantes: 3, niveau: 0.8, voix: 4, repli: 'arc' },
-  arc: { variantes: 3, niveau: 0.8, voix: 4, de: 'corde' },
+  corde: { variantes: 3, niveau: 1.25, voix: 4, repli: 'arc' },
+  arc: { variantes: 3, niveau: 1.25, voix: 4, de: 'corde' },
   sifflement: { variantes: 2, niveau: 0.7, voix: 2, repli: 'arc' },
-  fleche: { variantes: 4, niveau: 0.9, voix: 4, repli: 'impact' },
+  fleche: { variantes: 4, niveau: 1.55, voix: 4, repli: 'impact' },
   pas: { variantes: 4, niveau: 0.6, voix: 3, repli: 'pas_terre' },
-  mort: { variantes: 3, niveau: 1, voix: 2 },
+  mort: { variantes: 3, niveau: 1.25, voix: 2 },
   griffe: { variantes: 3, niveau: 1.1, voix: 3, repli: 'epee' },
   masse: { variantes: 2, niveau: 1.3, voix: 3, repli: 'impact' },
   galop: { variantes: 2, niveau: 0.9, voix: 2, repli: 'pas_terre' },
@@ -58,7 +58,7 @@ export const PRISES = {
   soin: { variantes: 1, niveau: 0.9, voix: 2, repli: 'niveau' },
   faveur: { variantes: 1, niveau: 0.9, voix: 2, repli: 'niveau' },
   malefice: { variantes: 1, niveau: 1, voix: 2, repli: 'sort' },
-  foyer: { variantes: 1, niveau: 1, voix: 1, repli: 'page' },
+  foyer: { variantes: 1, niveau: 1.75, voix: 1, repli: 'page' },
 } as const satisfies Record<string, Prise>;
 
 export type ClePrise = keyof typeof PRISES;
