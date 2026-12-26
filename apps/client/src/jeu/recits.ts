@@ -26,11 +26,22 @@ export const nomDuLieu = (o: MapObject): string => donnee(o, 'name') ?? donnee(o
 const IMAGES: Partial<Record<MapObject['kind'], string>> = {
   garde: 'garde', mine: 'mine', artefact: 'artefact', belvedere: 'belvedere', source: 'source', sanctuaire: 'sanctuaire', auberge: 'auberge', borne: 'borne', sceau: 'sceau', maison_tresor: 'maison-tresor', village: 'village', ville: 'ville', quete: 'quete', coffre: 'coffre', ecole: 'ecole', temple: 'temple', fontaine: 'fontaine', moulin: 'moulin', demeure: 'demeure', banque: 'banque', monolithe: 'monolithe', obelisque: 'obelisque', tente_clef: 'tente-clef', garde_frontiere: 'garde-frontiere', cartographe: 'cartographe', marche_noir: 'marche-noir', caravane: 'caravane',
 };
+/** Même silhouette que sur la carte (`carte/lieux.ts`) : on reconnaît ce qu'on vient de toucher. */
+const IMAGES_GISEMENTS: Readonly<Record<string, string>> = { bois: '/img/decor/ferme-1.webp', granit: '/img/decor/rocher-2.webp', ecus: '/img/decor/tour-3.webp', sel: '/img/batiments/halle-sel.webp', essence: '/img/batiments/ermitage-source.webp', filDor: '/img/batiments/granit-atelier-fildor.webp' };
 export function imageDuLieu(o: MapObject): string {
   if (o.kind === 'garde' && o.guard?.[0]) return `/img/creatures/${o.guard[0].creature}.webp`;
   if (o.kind === 'ressource') {
     const r = donnee(o, 'resource');
     return `/img/carte/${r ? `ressource-${r}` : 'ressource'}.webp`;
+  }
+  if (o.kind === 'demeure') {
+    const c = /^(granit|ermitage)_t(\d)/.exec(String(o.data['creature'] ?? ''));
+    if (c) return `/img/batiments/${c[1]}-demeure-${c[2]}.webp`;
+  }
+  if (o.kind === 'mine') return IMAGES_GISEMENTS[donnee(o, 'resource') ?? ''] ?? '/img/carte/mine.webp';
+  if (o.kind === 'banque') {
+    const nom = String(o.data['name'] ?? '');
+    return /crypte|prieuré/i.test(nom) ? '/img/decor/chapelle-1.webp' : /terrier|loups/i.test(nom) ? '/img/decor/rocher-4.webp' : /grange|écorcheurs/i.test(nom) ? '/img/decor/ferme-3.webp' : '/img/carte/banque.webp';
   }
   if (typeof o.data['rocher'] === 'number') return `/img/decor/${['aiguille-2', 'rocher-3', 'aiguille-4'][o.data['rocher'] - 1] ?? 'rocher-3'}.webp`;
   if (o.data['tresor'] === true) return typeof o.data['vide'] === 'string' ? '/img/decor/hetre-2.webp' : '/img/carte/coffre.webp';

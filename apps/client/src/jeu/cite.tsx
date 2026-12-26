@@ -530,10 +530,10 @@ function Guilde({ t, fermer }: { t: TownState; fermer: () => void }): ReactEleme
           const s = SPELLS[id];
           return s ? (
             <div key={id} className="tuile sort" style={{ cursor: 'default' }}>
-              <Icon name={s.icon} size={52} />
+              <span className="fond-sort"><Icon name={s.icon} size={52} /></span>
               <strong>{s.name}</strong>
-              <span className="petit doux">{s.description}</span>
-              <span className="petit ton-bleu">Cercle {s.level} · {s.cost} mana</span>
+              <span className="effet">{s.description}</span>
+              <span className="mana"><Icon name="goutte" size={16} /> {s.cost}</span>
             </div>
           ) : null;
         })}

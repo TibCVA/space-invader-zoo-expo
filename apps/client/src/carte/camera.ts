@@ -22,7 +22,10 @@ export class CameraStrategie {
   /** inclinaison en radians aux deux extrêmes du zoom */
   incl: [number, number] = [0.66, 1.05];
   private vol: { de: THREE.Vector3; vers: THREE.Vector3; r0: number; r1: number; t: number; duree: number; fin: () => void } | null = null;
+  /** élan du geste, en cases par seconde ; il ne court qu'une fois le doigt levé */
   private inertie = new THREE.Vector2();
+  private tenu = false;
+  private dernierGeste = 0;
   private secousse = 0;
   suivi: (() => THREE.Vector3) | null = null;
   readonly touches = new Set<string>();
@@ -41,11 +44,13 @@ export class CameraStrategie {
     this.cible.copy(this.voulu);
     this.cible.y = this.sol(this.cible.x, this.cible.z);
     this.recul = this.reculVoulu = recul;
+    this.inertie.set(0, 0);
   }
 
   /** Vol en arc vers un point. */
   voler(x: number, z: number, recul = this.reculVoulu, duree = 0.9): Promise<void> {
     this.suivi = null;
+    this.inertie.set(0, 0);
     return new Promise((fin) => {
       this.vol?.fin();
       this.vol = { de: this.cible.clone(), vers: new THREE.Vector3(x, 0, z), r0: this.recul, r1: recul, t: 0, duree, fin };
@@ -77,22 +82,42 @@ export class CameraStrategie {
     /* le pays colle au doigt : pas d'amortissement pendant le geste */
     this.cible.x = this.voulu.x;
     this.cible.z = this.voulu.z;
-    this.inertie.set(dx, dz);
+    const t = performance.now();
+    const s = Math.max(0.008, (t - this.dernierGeste) / 1000);
+    this.dernierGeste = t;
+    if (!this.tenu) this.inertie.set(0, 0);
+    else this.inertie.lerp(new THREE.Vector2(dx / s, dz / s), 0.45);
   }
 
+  /** Le doigt se pose : le pays s'arrête sous lui. */
+  tenir(): void {
+    this.tenu = true;
+    this.dernierGeste = performance.now();
+    this.inertie.set(0, 0);
+  }
+
+  /** Le doigt se lève : l'élan ne part que s'il bougeait encore. */
   lacher(): void {
-    this.inertie.multiplyScalar(1);
+    this.tenu = false;
+    if (performance.now() - this.dernierGeste > 80) this.inertie.set(0, 0);
+    this.inertie.clampLength(0, this.recul * 2.2);
   }
 
-  zoomer(facteur: number, vers?: THREE.Vector3): void {
+  /** `net` : sans amortissement, pour que le pays colle aux deux doigts d'un pincement. */
+  zoomer(facteur: number, vers?: THREE.Vector3, net = false): void {
     if (this.vol) this.interrompre();
     const avant = this.reculVoulu;
     this.reculVoulu = THREE.MathUtils.clamp(avant * facteur, this.min, this.max);
-    if (vers && this.reculVoulu < avant) {
+    if (vers && (net || this.reculVoulu < avant)) {
       const k = 1 - this.reculVoulu / avant;
       this.voulu.x += (vers.x - this.voulu.x) * k;
       this.voulu.z += (vers.z - this.voulu.z) * k;
       this.borner();
+    }
+    if (net) {
+      this.recul = this.reculVoulu;
+      this.cible.x = this.voulu.x;
+      this.cible.z = this.voulu.z;
     }
   }
 
@@ -156,10 +181,10 @@ export class CameraStrategie {
       this.cible.x += (this.voulu.x - this.cible.x) * f;
       this.cible.z += (this.voulu.z - this.cible.z) * f;
     } else {
-      if (this.inertie.lengthSq() > 1e-6) {
-        this.voulu.x += this.inertie.x * 0.9;
-        this.voulu.z += this.inertie.y * 0.9;
-        this.inertie.multiplyScalar(Math.exp(-dt * 6));
+      if (!this.tenu && this.inertie.lengthSq() > 1e-3) {
+        this.voulu.x += this.inertie.x * dt;
+        this.voulu.z += this.inertie.y * dt;
+        this.inertie.multiplyScalar(Math.exp(-dt * 5));
         this.borner();
       }
       this.cible.x += (this.voulu.x - this.cible.x) * a;
@@ -197,14 +222,27 @@ export interface Gestes {
   quitter(): void;
 }
 
-/** Branche souris, doigts et clavier sur la caméra ; rend la fonction de débranchement. */
-export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: number, y: number) => THREE.Vector3 | null, g: Gestes, actif: () => boolean): () => void {
+/** Torsion des deux doigts (en radians) sous laquelle un pincement n'est qu'un zoom. */
+const TORSION = 0.2;
+
+/**
+ * Branche souris, pavé tactile, doigts et clavier sur la caméra ; rend la fonction de débranchement.
+ * `lettres` : ZQSD promène aussi la vue. Jamais en combat, où ces touches donnent des ordres.
+ */
+export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: number, y: number) => THREE.Vector3 | null, g: Gestes, actif: () => boolean, lettres = false): () => void {
   const pts = new Map<number, { x: number; y: number }>();
   let depart: { x: number; y: number; b: number; t: number } | null = null;
   let glisse = false;
   let prise: THREE.Vector3 | null = null;
   let ecart = 0;
   let angle = 0;
+  /* on ne tourne le pays que si les deux doigts le demandent franchement */
+  let torsion = 0;
+  let milieu: THREE.Vector3 | null = null;
+  const centre = (): { x: number; y: number } => {
+    const [a, b] = [...pts.values()];
+    return { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 };
+  };
   const plan = (x: number, y: number): THREE.Vector3 | null => {
     const r = el.getBoundingClientRect();
     const v = new THREE.Vector3(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1, 0.5).unproject(cam.camera).sub(cam.camera.position).normalize();
@@ -215,6 +253,7 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
     if (!actif()) return;
     el.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    cam.tenir();
     if (pts.size === 1) {
       depart = { x: e.clientX, y: e.clientY, b: e.button, t: performance.now() };
       glisse = false;
@@ -224,6 +263,9 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
       const [a, b] = [...pts.values()];
       ecart = Math.hypot(a!.x - b!.x, a!.y - b!.y);
       angle = Math.atan2(b!.y - a!.y, b!.x - a!.x);
+      torsion = 0;
+      const m = centre();
+      milieu = plan(m.x, m.y);
     }
   };
   const bouge = (e: PointerEvent): void => {
@@ -240,13 +282,25 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
       const [a, b] = [...pts.values()];
       const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
       const an = Math.atan2(b!.y - a!.y, b!.x - a!.x);
-      if (ecart > 0) cam.zoomer(ecart / d);
+      if (ecart > 0 && d > 0) cam.zoomer(ecart / d, undefined, true);
       let da = an - angle;
       if (da > Math.PI) da -= 2 * Math.PI;
       if (da < -Math.PI) da += 2 * Math.PI;
-      cam.tourner(da);
+      torsion += da;
+      if (Math.abs(torsion) > TORSION) cam.tourner(da);
       ecart = d;
       angle = an;
+      /* le point pris entre les doigts reste entre les doigts */
+      cam.poser();
+      cam.camera.updateMatrixWorld();
+      const m = centre();
+      const q = plan(m.x, m.y);
+      if (q && milieu) {
+        cam.glisser(milieu.x - q.x, milieu.z - q.z);
+        cam.poser();
+        cam.camera.updateMatrixWorld();
+      }
+      milieu = plan(m.x, m.y);
       return;
     }
     if (!depart) return;
@@ -270,9 +324,9 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
   const haut = (e: PointerEvent): void => {
     if (!pts.delete(e.pointerId)) return;
     el.style.cursor = '';
+    if (pts.size === 0) cam.lacher();
     if (pts.size === 0 && depart) {
       if (!glisse) g.clic(e.clientX, e.clientY, depart.b);
-      else cam.lacher();
       depart = null;
     } else if (pts.size === 1) {
       const q = [...pts.values()][0]!;
@@ -281,18 +335,55 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
       glisse = true;
     }
   };
+  /** Le système reprend la main (geste de bord, appel) : ce n'est ni un clic, ni un élan. */
+  const annule = (e: PointerEvent): void => {
+    if (!pts.delete(e.pointerId)) return;
+    el.style.cursor = '';
+    depart = null;
+    glisse = true;
+    if (pts.size === 0) {
+      cam.tenir();
+      cam.lacher();
+    }
+  };
+  /*
+   * Souris et pavé tactile parlent tous deux par « wheel ». Deux doigts qui glissent promènent la
+   * carte, un pincement (ctrlKey, posé par le navigateur) zoome, une vraie molette zoome cran par
+   * cran. Une molette se reconnaît à ses crans entiers ; un geste commencé au pavé y reste.
+   */
+  let pave = 0;
   const roue = (e: WheelEvent): void => {
+    if (e.ctrlKey) e.preventDefault();
     if (!actif()) return;
     e.preventDefault();
-    cam.zoomer(Math.exp(Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 22 : e.deltaY)) * 0.0032), au(e.clientX, e.clientY) ?? undefined);
+    if (e.ctrlKey) return cam.zoomer(Math.exp(Math.max(-40, Math.min(40, e.deltaY)) * 0.011), au(e.clientX, e.clientY) ?? undefined);
+    const crans = (e as unknown as { wheelDeltaY?: number }).wheelDeltaY ?? 0;
+    const suite = e.timeStamp - pave < 220;
+    const molette = e.deltaMode !== 0 || (!suite && e.deltaX === 0 && Math.abs(crans) >= 120 && crans % 120 === 0);
+    if (molette) return cam.zoomer(Math.exp(Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 22 : e.deltaY)) * 0.0032), au(e.clientX, e.clientY) ?? undefined);
+    pave = e.timeStamp;
+    const r = el.getBoundingClientRect();
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+    const a = plan(cx, cy);
+    const b = plan(cx + e.deltaX, cy + e.deltaY);
+    if (a && b) cam.glisser(b.x - a.x, b.z - a.z);
   };
-  const FLECHES: Record<string, string> = { ArrowLeft: 'g', ArrowRight: 'd', ArrowUp: 'h', ArrowDown: 'b', KeyA: 'g', KeyD: 'd', KeyW: 'h', KeyS: 'b' };
+  /* Safari sur Mac annonce ses pincements autrement ; au doigt, ce sont les pointeurs qui parlent. */
+  let echelle = 1;
+  const pincer = (e: Event): void => {
+    e.preventDefault();
+    const s = (e as unknown as { scale: number }).scale || 1;
+    if (e.type === 'gesturestart' || pts.size || !actif()) echelle = s;
+    else {
+      cam.zoomer(echelle / s, undefined, true);
+      echelle = s;
+    }
+  };
+  const FLECHES: Record<string, string> = { ArrowLeft: 'g', ArrowRight: 'd', ArrowUp: 'h', ArrowDown: 'b', ...(lettres ? { KeyA: 'g', KeyD: 'd', KeyW: 'h', KeyS: 'b' } : {}) };
   const enfonce = (e: KeyboardEvent): void => {
     if (!actif() || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest?.('input,textarea,select,[role=dialog]')) return;
     const f = FLECHES[e.code];
     if (f) cam.touches.add(f);
-    else if (e.code === 'KeyQ') cam.tourner(0.35);
-    else if (e.code === 'KeyE') cam.tourner(-0.35);
   };
   const relache = (e: KeyboardEvent): void => {
     const f = FLECHES[e.code];
@@ -304,7 +395,8 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
   el.addEventListener('pointerdown', bas);
   el.addEventListener('pointermove', bouge);
   el.addEventListener('pointerup', haut);
-  el.addEventListener('pointercancel', haut);
+  el.addEventListener('pointercancel', annule);
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) el.addEventListener(t, pincer);
   el.addEventListener('pointerleave', parti);
   el.addEventListener('wheel', roue, { passive: false });
   el.addEventListener('contextmenu', menu);
@@ -315,7 +407,8 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
     el.removeEventListener('pointerdown', bas);
     el.removeEventListener('pointermove', bouge);
     el.removeEventListener('pointerup', haut);
-    el.removeEventListener('pointercancel', haut);
+    el.removeEventListener('pointercancel', annule);
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) el.removeEventListener(t, pincer);
     el.removeEventListener('pointerleave', parti);
     el.removeEventListener('wheel', roue);
     el.removeEventListener('contextmenu', menu);

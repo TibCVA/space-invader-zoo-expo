@@ -40,6 +40,7 @@ import {
 import { armyPowerOf, considerEngagement, profileArmy, type EngagementKind } from './army.js';
 import { bp, cells, sameCell, travelEstimate, type Perception } from './common.js';
 import { plancherDeGarnison } from './evaluate.js';
+import { meneLaCampagne } from './hero.js';
 import type { BotProfile, ObjectiveKind } from './profiles.js';
 import type { HeroRole } from './strategy.js';
 
@@ -339,12 +340,11 @@ export function rankTargets(
   }
 
   /* Rentrer chercher les renforts est une cible comme une autre : elle vaut ce qui attend. */
-  if (tete) {
-    for (const town of view.towns) {
-      const attend = armyPowerOf(town.garrison) - plancherDeGarnison(state, view, profile, town);
-      if (attend < Math.max(600, bp(nous, 2500))) continue;
-      noter({ kind: 'repli', at: town.at, object: null, town: town.uid, enemyHero: null, gain: bp(attend, 13000) }, null, 'garde');
-    }
+  for (const town of view.towns) {
+    if (!tete && !meneLaCampagne(view, hero, town)) continue;
+    const attend = armyPowerOf(town.garrison) - plancherDeGarnison(state, view, profile, town);
+    if (attend < Math.max(600, bp(nous, 2500))) continue;
+    noter({ kind: 'repli', at: town.at, object: null, town: town.uid, enemyHero: null, gain: bp(attend, 13000) }, null, 'garde');
   }
 
   /* Explorer vaut ce qu'on découvrirait vraiment de là : une crête qui bouche la vue ne vaut rien. */

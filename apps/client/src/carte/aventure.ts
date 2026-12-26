@@ -213,6 +213,7 @@ export class SceneAventure implements Tableau {
         },
       },
       () => this.actif && moteur.tableau === this,
+      true,
     );
   }
 
@@ -407,16 +408,19 @@ export class SceneAventure implements Tableau {
 
   /** Met à jour le pays connu ; le parchemin se consume doucement là où l'on arrive. */
   private reveler(fog: Uint8Array, immediat: boolean): void {
+    let neuf = false;
     for (let i = 0; i < fog.length; i++) {
-      this.brumeCible[i * 2] = fog[i]! > 0 ? 255 : 0;
-      this.brumeCible[i * 2 + 1] = fog[i]! > 1 ? 255 : 0;
+      const [connu, vu] = [fog[i]! > 0 ? 255 : 0, fog[i]! > 1 ? 255 : 0];
+      if (this.brumeCible[i * 2] !== connu || this.brumeCible[i * 2 + 1] !== vu) neuf = true;
+      this.brumeCible[i * 2] = connu;
+      this.brumeCible[i * 2 + 1] = vu;
     }
     if (immediat) {
       this.brumeVal.set(this.brumeCible);
       (this.brumeTex.image.data as Uint8Array).set(this.brumeCible);
       this.brumeTex.needsUpdate = true;
       this.brumeReste = 0;
-    } else this.brumeReste = 1.6;
+    } else if (neuf) this.brumeReste = 1.6;
   }
 
   private animerBrume(dt: number): void {
@@ -490,13 +494,18 @@ export class SceneAventure implements Tableau {
     }
   }
 
+  private readonly mourants = new Set<Pose>();
+
   private retirer(uid: ObjectUid, p: Pose, effet: boolean): void {
     this.poses.delete(uid);
     if (this.survole === p) this.survole = null;
     if (effet && p.groupe.visible) {
       const en = p.groupe.position.clone().add(new THREE.Vector3(0, 0.4, 0));
       if (p.figurine) {
+        /* il n'est plus un lieu, mais il faut encore l'animer jusqu'au bout de sa chute */
+        this.mourants.add(p);
         void p.figurine.jouer('mort').then(() => {
+          this.mourants.delete(p);
           p.figurine?.liberer();
           p.groupe.removeFromParent();
         });
@@ -688,6 +697,11 @@ export class SceneAventure implements Tableau {
   }
   private readonly marches = new Map<HeroUid, (dt: number) => void>();
 
+  /** On quitte la carte : chacun est rendu à destination, et personne n'attend plus une marche. */
+  acheverLesMarches(): void {
+    for (const m of [...this.marches.values()]) m(1e6);
+  }
+
   /** Un clic pendant la marche : on arrive trois fois plus vite, sans rien sauter. */
   presserLePas(): void {
     if (this.marches.size) this.presse = 3;
@@ -826,6 +840,7 @@ export class SceneAventure implements Tableau {
       if (p === this.survole) p.figurine?.lisere(0xffd27a, 0.9);
       else p.figurine?.lisere(0xffd27a, 0);
     }
+    for (const p of this.mourants) p.figurine?.animer(dt);
     if (temps > this.prochaineFumee) {
       this.prochaineFumee = temps + 0.16;
       for (const p of this.poses.values()) {
@@ -860,8 +875,9 @@ export class SceneAventure implements Tableau {
   }
 
   liberer(): void {
+    this.acheverLesMarches();
     this.debranche();
-    for (const p of this.poses.values()) p.figurine?.liberer();
+    for (const p of [...this.poses.values(), ...this.mourants]) p.figurine?.liberer();
     for (const j of this.jetons.values()) j.fig?.liberer();
     this.terrain.liberer();
     this.foret.liberer();

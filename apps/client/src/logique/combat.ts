@@ -1,5 +1,5 @@
 /** Lecture du combat pour l'écran : rien n'est recalculé, tout vient du moteur. */
-import { activeUnit, attackAngle, chooseCombatAction, damageRange, hexDistance, hexKey, livingUnits, neighbors, reachableAttackHexes, reachableHexes, unitDef, unitLabel } from '@auvergne/engine';
+import { FX, activeUnit, attackAngle, canBeShotAt, chooseCombatAction, damageRange, hasEffect, hexDistance, hexKey, livingUnits, neighbors, reachableAttackHexes, reachableHexes, unitDef, unitLabel } from '@auvergne/engine';
 import type { AttackAngle, CombatAction, CombatState, CombatUnit, GameState, HexCoord, PlayerId } from '@auvergne/engine';
 
 export type Camp = 0 | 1;
@@ -26,6 +26,7 @@ export interface Approche {
 
 /** Toutes les cases d'où l'on peut frapper la cible, de la moins chère à la plus lointaine. */
 export function approches(c: CombatState, u: CombatUnit, cible: CombatUnit): Approche[] {
+  if (hasEffect(u, FX.blind)) return [];
   return reachableAttackHexes(c, u, cible).map(({ at, cost }) => ({ at, cout: cost, angle: attackAngle(cible.at, cible.facing, at) }));
 }
 
@@ -36,8 +37,8 @@ export function meilleureApproche(l: readonly Approche[]): Approche | null {
   return m;
 }
 
-export function peutTirer(u: CombatUnit, cible: CombatUnit): boolean {
-  return unitDef(u).shooter === true && u.shots > 0 && hexDistance(u.at, cible.at) > 1;
+export function peutTirer(c: CombatState, u: CombatUnit, cible: CombatUnit): boolean {
+  return unitDef(u).shooter === true && u.shots > 0 && hexDistance(u.at, cible.at) > 1 && !hasEffect(u, FX.blind) && canBeShotAt(c, u, cible);
 }
 
 export interface Apercu {

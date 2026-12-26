@@ -24,7 +24,7 @@ import {
 } from '@auvergne/engine';
 
 import { armyPowerOf, pourInto, strongestHero } from './army.js';
-import { bp, sameCell, type Perception } from './common.js';
+import { bp, cells, sameCell, type Perception } from './common.js';
 import { plancherDeGarnison } from './evaluate.js';
 import type { BotProfile } from './profiles.js';
 
@@ -215,13 +215,17 @@ export function planHire(
   view: Perception,
   profile: BotProfile,
 ): Command | null {
-  if (view.allHeroes.length >= Math.min(HERO_LIMIT, profile.military.heroTarget)) return null;
+  /* Une grosse troupe sans capitaine, loin de la tête : elle vaut un héros de plus que le compte habituel. */
+  const tete = strongestHero(view.allHeroes);
+  const orpheline = (t: TownState): boolean => !t.visitingHero && (!tete || cells(tete.at, t.at) > TETE_LOIN) && armyPowerOf(t.garrison) - plancherDeGarnison(state, view, profile, t) > 9000;
+  const renfort = view.towns.some(orpheline);
+  if (view.allHeroes.length >= Math.min(HERO_LIMIT, profile.military.heroTarget + (renfort ? 2 : 0))) return null;
   const purse = view.self.resources.ecus | 0;
   const needed = HERO_HIRE_COST + profile.economy.reserveEcus;
   if (purse < needed) return null;
   if (view.self.tavernOffers.length === 0) return null;
 
-  for (const town of view.towns) {
+  for (const town of view.towns.slice().sort((a, b) => Number(orpheline(b)) - Number(orpheline(a)))) {
     if (!townHasGrant(town, 'tavern')) continue;
     if (town.visitingHero) continue;
     for (const candidate of view.self.tavernOffers.slice().sort()) {
@@ -238,6 +242,15 @@ export function planHire(
 }
 
 /* ── Répartition des troupes ─────────────────────────────────────────────── */
+
+/** Au-delà, la tête est trop loin pour repasser prendre les troupes : un second capitaine les mène. */
+export const TETE_LOIN = 40;
+
+/** Ce héros doit-il partir avec les troupes de cette place ? La tête toujours ; un autre si elle est trop loin. */
+export function meneLaCampagne(view: Perception, hero: HeroInstance, town: TownState): boolean {
+  const tete = strongestHero(view.allHeroes);
+  return tete === null || tete.uid === hero.uid || cells(tete.at, town.at) > TETE_LOIN;
+}
 
 /**
  * Transferts entre une garnison et le héros qui visite la cité.
@@ -262,8 +275,7 @@ export function planGarrisonTransfers(
 
   const floor = plancherDeGarnison(state, view, profile, town);
   const garrisonPower = armyPowerOf(town.garrison);
-  const lead = strongestHero(view.heroes);
-  const isLead = lead !== null && lead.uid === hero.uid;
+  const isLead = meneLaCampagne(view, hero, town);
 
   const commands: Command[] = [];
 

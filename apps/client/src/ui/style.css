@@ -58,7 +58,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bor
 .inter[aria-checked=true] i{background:#7a5c2b}.inter[aria-checked=true] i:after{transform:translateX(22px);background:radial-gradient(circle at 35% 30%,#fff3cf,#e2b456)}
 
 /* ── Fenêtres ── */
-.voile{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:calc(10px + var(--ht)) calc(10px + var(--hd)) calc(10px + var(--hb)) calc(10px + var(--hg));background:radial-gradient(circle at 50% 45%,#05080c80,#05080ccc);animation:parait .18s}
+.voile{position:fixed;inset:0;z-index:40;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:calc(10px + var(--ht)) calc(10px + var(--hd)) calc(10px + var(--hb)) calc(10px + var(--hg));background:radial-gradient(circle at 50% 45%,#05080c80,#05080ccc);animation:parait .18s}
 .voile.basse{place-items:end center;background:linear-gradient(180deg,#05080c00 40%,#05080cb0)}
 .voile.clair{background:none;pointer-events:none}.voile.clair>*{pointer-events:auto}
 .fenetre{width:min(100%,var(--l,640px));max-height:100%;display:flex;flex-direction:column;animation:monte .26s cubic-bezier(.2,.9,.3,1.1);z-index:0}
@@ -394,7 +394,7 @@ a{color:#ffd879}
   .flanc{width:58px}.minicarte,.suivi-q{display:none}.fin{right:calc(74px + var(--hd));bottom:calc(8px + var(--hb))}.btn.sablier{width:66px;height:66px}
   .menu{grid-template-columns:1fr 1fr;width:620px;margin-top:12px}.menu #reprendre{grid-column:1/-1}.menu .btn{min-height:50px}.enseigne{max-width:660px}.enseigne h1 img{width:300px}.pensee,.sous-titre{display:none}
   .clans{grid-template-columns:minmax(0,1fr) 250px minmax(0,1fr);gap:12px}.elu .effigie{height:120px}.elu .bio,.elu .suite{display:none}.elu .mots{padding:0 12px 10px;margin-top:-34px}.elu h2{font-size:1.4em}.clan>header{min-height:0}.clan>header img{width:48px;height:44px}.clan>header p{display:none}.cousins{grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px}
-  .chef .txt{display:none}.consigne{bottom:calc(74px + var(--hb))}
+  .chef .txt{display:none}.consigne{top:auto;bottom:calc(74px + var(--hb))}.visee{right:auto;width:236px}
 }
 [data-animations=reduites] *{animation-duration:.01s!important}
 [data-animations=reduites] .annonce{animation:none}[data-animations=reduites] .jour{animation:none}

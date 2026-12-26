@@ -429,7 +429,9 @@ export interface StackMove {
 /**
  * Calcule les échanges d'emplacements pour verser `from` dans `to`.
  * Les piles déjà présentes chez `to` fusionnent ; les autres prennent un
- * emplacement libre. Rien n'est déplacé si `to` est plein.
+ * emplacement libre ; et quand les sept sont pris, une grosse pile chasse la
+ * plus maigre. Sans cet échange, une tête pleine de menu fretin laissait
+ * griffons et vouivres dormir au château jusqu'à la fin des temps.
  */
 export function pourInto(
   from: readonly (ArmyStack | null)[],
@@ -475,9 +477,14 @@ export function pourInto(
         }
       }
     }
-    if (slotTo < 0) continue; // sept emplacements pleins : on laisse sur place
+    if (slotTo < 0) {
+      let maigre = 0;
+      for (let j = 1; j < target.length; j++) if (stackValue(target[j]) < stackValue(target[maigre])) maigre = j;
+      if (value * 10 <= stackValue(target[maigre]) * 13) continue;
+      slotTo = maigre;
+    }
     const existing = target[slotTo];
-    target[slotTo] = existing
+    target[slotTo] = existing && existing.creature === stack.creature
       ? { creature: existing.creature, count: existing.count + stack.count }
       : { creature: stack.creature, count: stack.count };
     moves.push({ slotFrom, slotTo, count: stack.count });

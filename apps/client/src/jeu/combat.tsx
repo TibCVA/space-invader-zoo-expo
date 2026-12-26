@@ -3,7 +3,7 @@ import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { ARTIFACTS, HEROES, provocation, replique, SPELLS } from '@auvergne/content';
-import { HERO_DOWN_DAYS, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellPowerOf, spellTargets, unitDef, unitLabel } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellPowerOf, spellTargets, unitDef, unitLabel } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
@@ -60,7 +60,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   const cibles = useMemo(() => {
     const m = new Map<string, { tir: boolean; l: Approche[] }>();
     if (u && aMoi) for (const e of c.units) if (e.alive && e.side !== u.side) {
-      const tir = peutTirer(u, e);
+      const tir = peutTirer(c, u, e);
       const l = approches(c, u, e);
       if (tir || l.length) m.set(e.uid, { tir, l });
     }
@@ -89,10 +89,12 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     const t = setTimeout(() => {
       const jeu = getState().game;
       const a = jeu && actionDuMoteur(jeu);
-      if (a) void regie().agir(a);
+      const pile = u?.uid;
+      /* Un ordre refusé (flottement, cible perdue) ne doit jamais figer la bataille : la pile se garde. */
+      if (a) void regie().agir(a).then((ok) => (ok || !pile ? undefined : regie().agir({ kind: 'defend', unit: pile })));
     }, auto && !machine ? 260 : (REFLEXION * 1000) / regie().vitesse);
     return () => clearTimeout(t);
-  }, [c, occupe, fini, machine, auto]);
+  }, [c, u, occupe, fini, machine, auto]);
 
   /* couleurs du sol */
   useEffect(() => {
@@ -189,6 +191,15 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         return agir(actionAttaque(e.u, q, v.approche));
       }
       if (!h) return;
+      /* Au doigt, une cible en joue : toucher une case voisine choisit de quel côté on frappe. */
+      if (doigt && e.visee?.approche) {
+        const cote = e.cibles.get(e.visee.u)?.l.find((x) => x.at.col === h.col && x.at.row === h.row);
+        if (cote) {
+          sonner('clic');
+          viser({ ...e.visee, approche: cote });
+          return;
+        }
+      }
       const f = fortificationAt(e.c, h);
       if (f && (f.state ?? 0) < 2) {
         const pres = [e.u.at, ...e.portee.values()].filter((x) => hexDistance(x, h) === 1).sort((a, b) => hexDistance(e.u!.at, a) - hexDistance(e.u!.at, b))[0];
@@ -239,7 +250,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     else if (auto) consigne = 'Le capitaine s’en charge. Touchez « Auto » pour reprendre la main.';
     else if (mode.m === 'sort') consigne = mode.sort.target === 'hex' ? `${mode.sort.name} : choisissez une case.` : mode.sort.target === 'line' ? `${mode.sort.name} : choisissez où finit la ligne.` : `${mode.sort.name} : choisissez une troupe en surbrillance.`;
     else if (mode.m === 'capacite') consigne = 'Choisissez une troupe ennemie ou un pan de mur.';
-    else if (doigt && visee) consigne = 'Touchez encore la cible pour frapper.';
+    else if (doigt && visee) consigne = visee.approche ? 'Touchez encore la cible pour frapper, ou une case voisine pour changer de côté.' : 'Touchez encore la cible pour tirer.';
     else if (u && c.round === 1 && c.log.length < 4) consigne = `${unitLabel(u)} : une case verte pour marcher, un ennemi en rouge pour frapper.`;
   }
 
@@ -439,7 +450,7 @@ function Sorts({ g, c, camp, fermer, prendre }: { g: GameState; c: CombatState; 
                 <span className="fond-sort"><Icon name={s.icon} size={52} /></span>
                 <strong>{s.name}</strong>
                 <span className="effet">{effetsSort(s, spellPowerOf(h))}</span>
-                <span className="mana"><Icon name="goutte" size={16} /> {s.cost}</span>
+                <span className="mana"><Icon name="goutte" size={16} /> {coutDuSort(HEROES[h.def]?.specialty, s)}</span>
                 {!k.ok ? <span className="petit ton-rouge">{k.error}</span> : null}
               </button>
             );

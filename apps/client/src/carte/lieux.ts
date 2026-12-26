@@ -22,14 +22,15 @@ export interface Lieu {
 
 const seul = (m: string, t: number, haut: number, plus: Partial<Lieu> = {}, h = false): Lieu => ({ pieces: [{ m, t, h }], haut, ...plus });
 
+/** Un gisement, une silhouette : la grange aux grumes, les blocs à ciel ouvert, la tour du péage, la galerie de fer. */
 const MINES: Record<string, Lieu> = {
-  bois: { pieces: [{ m: 'granit-demeure-3', t: 1.25, r: 0.25, z: -0.1 }, { m: 'ressource-bois', t: 0.55, x: 0.42, z: 0.45 }], haut: 1.1, drapeau: [-0.5, 0, 0.35] },
-  granit: { pieces: [{ m: 'mine', t: 1.2, r: 0.2, z: -0.1 }, { m: 'ressource-granit', t: 0.55, x: 0.45, z: 0.45 }], haut: 1.2, drapeau: [-0.52, 0, 0.35] },
+  bois: { pieces: [{ m: 'ferme-1', t: 1.4, r: 0.25, x: -0.12, z: -0.2 }, { m: 'ressource-bois', t: 0.8, x: 0.52, z: 0.38 }, { m: 'ressource-bois', t: 0.62, x: -0.28, z: 0.58, r: 0.7 }], haut: 1.2, drapeau: [-0.72, 0, 0.4], fumee: [-0.3, 0.75, -0.3] },
+  granit: { pieces: [{ m: 'rocher-2', t: 1.35, z: -0.2 }, { m: 'rocher-0', t: 0.75, x: -0.55, z: 0.35, r: 0.4 }, { m: 'ressource-granit', t: 0.72, x: 0.45, z: 0.45 }], haut: 1.25, drapeau: [-0.2, 0, 0.62] },
   fer: { pieces: [{ m: 'mine', t: 1.2, r: -0.2, z: -0.1 }, { m: 'ressource-fer', t: 0.5, x: 0.45, z: 0.45 }], haut: 1.2, drapeau: [-0.52, 0, 0.35] },
   sel: { pieces: [{ m: 'halle-sel', t: 1.3, r: 0.25, z: -0.1 }, { m: 'ressource-sel', t: 0.5, x: 0.45, z: 0.48 }], haut: 1.1, drapeau: [-0.55, 0, 0.35] },
   essence: { pieces: [{ m: 'ermitage-source', t: 1.25, r: 0.2, z: -0.1 }, { m: 'ressource-essence', t: 0.45, x: 0.45, z: 0.48 }], haut: 1.1, drapeau: [-0.55, 0, 0.35] },
   filDor: { pieces: [{ m: 'granit-atelier-fildor', t: 1.35, r: 0.2, z: -0.1 }, { m: 'ressource-filDor', t: 0.42, x: 0.45, z: 0.48 }], haut: 1.1, drapeau: [-0.55, 0, 0.35] },
-  ecus: { pieces: [{ m: 'mine', t: 1.2, r: 0.2, z: -0.1 }, { m: 'ressource-ecus', t: 0.5, x: 0.45, z: 0.45 }], haut: 1.2, drapeau: [-0.52, 0, 0.35] },
+  ecus: { pieces: [{ m: 'tour-3', t: 1.95, h: true, z: -0.15 }, { m: 'ressource-ecus', t: 0.62, x: 0.5, z: 0.45 }], haut: 2, drapeau: [-0.55, 0, 0.35], lueur: 0.3 },
 };
 
 /** Les Trois Rochers : trois silhouettes qu'on ne confond ni entre elles, ni avec le décor. */
@@ -43,7 +44,15 @@ const VIEUX_CHENE: Lieu = { pieces: [{ m: 'hetre-2', t: 2.3, h: true, z: -0.2 },
 /** Demeures extérieures : on reprend le bâtiment de recrutement de la créature. */
 function demeure(o: MapObject): Lieu {
   const c = String(o.data['creature'] ?? 'granit_t1').match(/^(granit|ermitage)_t(\d)/);
-  return seul(c ? `${c[1]}-demeure-${c[2]}` : 'demeure', 1.35, 1.35, { drapeau: [-0.6, 0, 0.4], fumee: [0.2, 0.9, -0.1] });
+  return seul(c ? `${c[1]}-demeure-${c[2]}` : 'demeure', 1.6, 1.5, { drapeau: [-0.6, 0, 0.4], fumee: [0.2, 0.9, -0.1] });
+}
+
+/** Les repaires se reconnaissent à leur nom : une crypte n'est pas un terrier. */
+function repaire(nom: string): Lieu {
+  if (/crypte|prieuré/i.test(nom)) return { pieces: [{ m: 'chapelle-1', t: 1.5, z: -0.15 }, { m: 'croix-2', t: 0.75, h: true, x: 0.72, z: 0.4 }, { m: 'croix-0', t: 0.6, h: true, x: -0.7, z: 0.45 }], haut: 1.5, lueur: 0.4 };
+  if (/terrier|loups/i.test(nom)) return { pieces: [{ m: 'rocher-4', t: 1.35, z: -0.15 }, { m: 'souche-3', t: 0.85, x: 0.6, z: 0.35 }, { m: 'souche-0', t: 0.65, x: -0.6, z: 0.45 }], haut: 1.4, lueur: 0.4 };
+  if (/grange|écorcheurs/i.test(nom)) return { pieces: [{ m: 'ferme-3', t: 1.6, z: -0.1 }, { m: 'coffre', t: 0.5, x: 0.6, z: 0.55 }], haut: 1.3, lueur: 0.4, fumee: [0.3, 0.8, -0.2] };
+  return seul('banque', 1.45, 1.4, { lueur: 0.4 });
 }
 
 export function lieu(o: MapObject, faction: 'granit' | 'ermitage'): Lieu {
@@ -96,13 +105,13 @@ export function lieu(o: MapObject, faction: 'granit' | 'ermitage'): Lieu {
     case 'quete':
       if (typeof o.data['rocher'] === 'number') return ROCHERS[o.data['rocher'] - 1] ?? ROCHERS[0]!;
       if (o.data['tresor'] === true) return VIEUX_CHENE;
-      return seul('quete', 0.95, 1.1, { lueur: 0.5 }, true);
+      return seul('quete', 1.25, 1.4, { lueur: 0.8 }, true);
     case 'demeure':
       return demeure(o);
     case 'moulin':
       return seul('moulin-0', 1.55, 1.7, { drapeau: [-0.55, 0, 0.4] }, true);
     case 'banque':
-      return seul('banque', 1.3, 1.25, { lueur: 0.3 });
+      return repaire(String(o.data['name'] ?? ''));
     case 'monolithe':
       return seul('monolithe', 1.3, 1.4, { lueur: 0.7 }, true);
     case 'obelisque':

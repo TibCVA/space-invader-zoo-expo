@@ -51,7 +51,7 @@ import {
 } from './economy.js';
 import { evaluatePosition } from './evaluate.js';
 import { fallbackHome, rankTargets, type Target } from './explore.js';
-import { hasTroops, planEquip, planGarrisonTransfers, planHire, planLevelUp, planRegroup } from './hero.js';
+import { hasTroops, meneLaCampagne, planEquip, planGarrisonTransfers, planHire, planLevelUp, planRegroup } from './hero.js';
 import { botProfile, type BotProfile } from './profiles.js';
 import { objectiveForRole, planStrategy, shouldRetreat, type StrategyPlan } from './strategy.js';
 
@@ -315,8 +315,7 @@ function recruitDestination(planner: Planner, town: TownState): string | null {
   if (!hero) return null;
   /* Les recrues vont à la tête ; un second héros ne les prend que si la tête est trop loin pour passer. */
   if (planner.plan.roles[hero.uid] === 'tete') return hero.uid;
-  const tete = planner.view.allHeroes.find((h) => planner.plan.roles[h.uid] === 'tete');
-  return tete && cells(tete.at, town.at) <= 40 ? null : hero.uid;
+  return meneLaCampagne(planner.view, hero, town) ? hero.uid : null;
 }
 
 /** Héros de la bannière réellement présent dans la cité, ou `null`. */

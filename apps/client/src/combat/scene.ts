@@ -529,12 +529,14 @@ export class SceneCombat implements Tableau {
         }
       } else if (e.kind === 'sort') await this.sort(e);
       else if (e.kind === 'capacite') {
-        const blesse = this.piles.get(texte(d, 'cible') ?? '') ?? p;
+        /* venin et feu du fossé rongent la pile elle-même ; seul un bloc jeté au mur ne compte pas de pertes */
+        const blesse = this.piles.get(texte(d, 'cible') ?? '') ?? (nombre(d, 'pertes') !== null ? p : undefined);
         const pris = nombre(d, 'degats') ?? 0;
         if (blesse && pris > 0) {
           this.encaisser(blesse, null, pris, nombre(d, 'pertes') ?? 0);
           await this.attendre(0.45);
-        } else if (p?.fig) {
+        } else if (p && pris > 0) await this.cogner(p);
+        else if (p?.fig) {
           this.eclore(p, 0xffd27a, 0xfff2cc);
           this.mention(p, court(e.text), 'or');
           await p.fig.jouer('sort', undefined, this.vitesse);
@@ -603,10 +605,21 @@ export class SceneCombat implements Tableau {
     p.capVoulu = Math.atan2(q.x - p.groupe.position.x, q.z - p.groupe.position.z);
   }
 
+  /** Coup porté à la muraille : le geste, le fracas, et la pierre qui vole. */
+  private async cogner(a: Pile): Promise<void> {
+    await a.fig?.jouer('assaut', () => {
+      this.evenements.son?.('mur');
+      this.cam.secouer(0.05);
+      const vers = new THREE.Vector3(Math.sin(a.capVoulu), 0, Math.cos(a.capVoulu));
+      this.particules.emettre({ grain: 'poussiere', en: a.groupe.position.clone().addScaledVector(vers, PAS * 0.8).add(new THREE.Vector3(0, 0.6, 0)), nombre: 16, couleur: 0xa89c8a, rayon: 0.3, vitesse: 0.9, gravite: -1.2, duree: 0.9, taille: 0.3 });
+    }, this.vitesse);
+    await this.attendre(0.12);
+  }
+
   private async assaut(e: CombatLogEntry): Promise<void> {
     const d = e.detail;
     const c = this.piles.get(texte(d, 'cible') ?? '');
-    const a = this.piles.get(texte(d, 'attaquant') ?? '');
+    const a = this.piles.get(texte(d, 'attaquant') ?? texte(d, 'unite') ?? '');
     const degats = nombre(d, 'degats') ?? 0;
     const pertes = nombre(d, 'pertes') ?? 0;
     const tc = nombre(d, 'tourCol');
@@ -618,14 +631,7 @@ export class SceneCombat implements Tableau {
       return;
     }
     if (!a) return;
-    if (!c) {
-      /* coup porté à la muraille */
-      await a.fig?.jouer('assaut', () => {
-        this.evenements.son?.('mur');
-        this.cam.secouer(0.03);
-      }, this.vitesse);
-      return;
-    }
+    if (!c) return this.cogner(a);
     const tir = /tire(nt)? sur/.test(e.text) || a.groupe.position.distanceTo(c.groupe.position) > PAS * 2.6;
     const riposte = /riposte(nt)? contre/.test(e.text);
     this.regarder(a, c.groupe.position);

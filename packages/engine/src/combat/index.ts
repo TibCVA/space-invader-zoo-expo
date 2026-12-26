@@ -98,6 +98,7 @@ export {
   enemiesOf,
   findUnit,
   hasAbility,
+  hasEffect,
   healStack,
   heroOfSide,
   hexBlocked,

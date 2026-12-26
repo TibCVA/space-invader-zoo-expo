@@ -146,8 +146,8 @@ export function planStrategy(
 
   /* — Sceaux : interdits avant la semaine du profil, puis de plus en plus attirants — */
   if (week >= profile.strategy.sealFromWeek && knownSeals > 0) {
-    const momentum = seals * 5200 + Math.min(6000, week * 700);
-    scores.sceaux = bp(4000 + momentum, bias.sceaux);
+    /* Un sceau rapporte, il ne fait pas gagner : le septième ne vaut pas mieux que le premier. */
+    scores.sceaux = bp(4000 + Math.min(6000, week * 700), bias.sceaux);
   }
 
   /* — Maison du Trésor : un trésor de prestige, plus jamais une victoire.
@@ -267,7 +267,9 @@ export function assignRoles(
   });
   if (heroes.length === 0) return roles;
 
-  roles[heroes[0].uid] = 'tete';
+  /* Une armée de la taille de celle de tête mène sa propre campagne : on ne fait pas ramasser des fagots à trente mille hommes. */
+  const meilleure = armyPowerOf(heroes[0].army);
+  for (const h of heroes) if (h === heroes[0] || (armyPowerOf(h.army) > 9000 && armyPowerOf(h.army) * 2 > meilleure)) roles[h.uid] = 'tete';
   let scouts = profile.explore.scouts;
   for (let i = heroes.length - 1; i >= 1; i--) {
     const hero = heroes[i];

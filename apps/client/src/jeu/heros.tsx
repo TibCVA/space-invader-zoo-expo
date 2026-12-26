@@ -1,7 +1,7 @@
 /** La fiche du héros, son grimoire de campagne et ses montées de niveau. */
 import { useState, type ReactElement } from 'react';
 import { ARTIFACTS, HEROES, replique, SKILLS, SPELLS } from '@auvergne/content';
-import { heroProgress, heroStats } from '@auvergne/engine';
+import { coutDuSort, heroProgress, heroStats } from '@auvergne/engine';
 import type { ArtifactSlot, HeroUid } from '@auvergne/engine';
 import { RANGS, NOMS_EMPLACEMENTS, nombre, ORDRE_EMPLACEMENTS, signe } from '../screens/format.js';
 import { besaceDuHeros, choixDeNiveau, commandeDeNiveau, commandeDequipement, commandeDeRetrait, commandeDeSort, rangeesDArmee, sortsDAventure } from '../screens/heros-actions.js';
@@ -125,7 +125,7 @@ export function FicheHeros({ uid, fermer, lecture }: { uid: HeroUid; fermer: () 
                 {h.spells.map((id) => {
                   const x = SPELLS[id];
                   return x ? (
-                    <div key={id} className="tuile" style={{ display: 'flex', gap: 9, padding: 8, alignItems: 'center' }} {...bulle(<><strong>{x.name}</strong><div className="petit">{x.description}</div><div className="petit ton-bleu">{x.cost} points de mana</div></>)}>
+                    <div key={id} className="tuile" style={{ display: 'flex', gap: 9, padding: 8, alignItems: 'center' }} {...bulle(<><strong>{x.name}</strong><div className="petit">{x.description}</div><div className="petit ton-bleu">{coutDuSort(HEROES[h.def]?.specialty, x)} points de mana</div></>)}>
                       <Icon name={x.icon} size={34} />
                       <div>
                         <div>{x.name}</div>
