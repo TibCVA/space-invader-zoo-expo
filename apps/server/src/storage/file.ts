@@ -13,6 +13,9 @@
  *         <id>.save.json     ← charge utile : lue au chargement seulement
  *       replays/
  *         <id>.json
+ *   parties/
+ *     <CODE>.json            ← une partie en ligne entière
+ *     <CODE>.monde.gz        ← la carte figée à son lancement
  * ```
  *
  * La séparation descripteur / charge utile est ce qui rend l'écran
@@ -32,6 +35,7 @@ import type { Profile, SaveSlot } from '@auvergne/protocol';
 import {
   sortParties,
   sortSlots,
+  type PartyPulse,
   type SaveMeta,
   type SaveVersions,
   type Storage,
@@ -64,9 +68,13 @@ interface SaveFile {
 
 export class FileStorage implements Storage {
   readonly kind: StorageKind = 'fichier';
+  readonly pret = true;
   readonly label: string;
 
   private readonly root: string;
+
+  /** Le pouls des parties déjà lues : ce processus est le seul à les écrire. */
+  private readonly pouls = new Map<string, PartyPulse>();
 
   constructor(dataDir: string) {
     this.root = resolve(dataDir);
@@ -238,7 +246,7 @@ export class FileStorage implements Storage {
     if (await exists(this.partyPath(party.code))) {
       throw new Error('Code de partie déjà utilisé.');
     }
-    await writeAtomic(this.partyPath(party.code), JSON.stringify(party));
+    await this.putParty(party);
   }
 
   async getParty(code: string): Promise<StoredParty | null> {
@@ -248,6 +256,33 @@ export class FileStorage implements Storage {
   async putParty(party: StoredParty): Promise<void> {
     await mkdir(this.partiesDir(), { recursive: true });
     await writeAtomic(this.partyPath(party.code), JSON.stringify(party));
+    this.pouls.set(party.code, poulsDe(party));
+  }
+
+  async getPulse(code: string): Promise<PartyPulse | null> {
+    const connu = this.pouls.get(code);
+    if (connu !== undefined) return connu;
+    const party = await this.getParty(code);
+    if (party === null) return null;
+    // Une écriture a pu passer pendant la lecture : elle est plus fraîche.
+    const frais = this.pouls.get(code) ?? poulsDe(party);
+    this.pouls.set(code, frais);
+    return frais;
+  }
+
+  private worldPath(code: string): string {
+    return join(this.partiesDir(), `${safeCode(code)}.monde.gz`);
+  }
+
+  async putWorld(code: string, monde: Uint8Array): Promise<void> {
+    await mkdir(this.partiesDir(), { recursive: true });
+    await writeAtomic(this.worldPath(code), monde);
+  }
+
+  async getWorld(code: string): Promise<Uint8Array | null> {
+    // Illisible n'est pas absent : seule l'absence autorise à refaire la carte.
+    if (!(await exists(this.worldPath(code)))) return null;
+    return await readFile(this.worldPath(code));
   }
 
   async listPartiesOf(identity: string): Promise<StoredParty[]> {
@@ -307,8 +342,12 @@ function safeCode(value: string): string {
   return value;
 }
 
+function poulsDe(party: StoredParty): PartyPulse {
+  return { seq: party.seq, activePlayer: party.activePlayer, majLe: party.majLe };
+}
+
 /** Écriture atomique : temporaire voisin puis `rename`. */
-async function writeAtomic(path: string, contents: string): Promise<void> {
+async function writeAtomic(path: string, contents: string | Uint8Array): Promise<void> {
   const tmp = `${path}.tmp-${randomBytes(8).toString('hex')}`;
   try {
     await writeFile(tmp, contents, { encoding: 'utf8', mode: 0o600 });

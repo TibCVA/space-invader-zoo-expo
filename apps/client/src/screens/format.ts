@@ -69,6 +69,15 @@ export function dateCourte(iso: string): string {
   });
 }
 
+/** « 3 heures », « 2 jours » : le temps écoulé depuis un horodatage ISO, sans chichis. */
+export function tempsEcoule(iso: string, maintenant = Date.now()): string {
+  const minutes = Math.max(0, Math.floor((maintenant - Date.parse(iso)) / 60_000)) || 0;
+  if (minutes < 1) return 'un instant';
+  if (minutes < 60) return pluriel(minutes, 'minute');
+  if (minutes < 48 * 60) return pluriel(Math.floor(minutes / 60), 'heure');
+  return pluriel(Math.floor(minutes / (24 * 60)), 'jour');
+}
+
 /** Nom français des dix emplacements d'artefact. */
 export const NOMS_EMPLACEMENTS: Readonly<Record<ArtifactSlot, string>> = {
   tete: 'Tête',

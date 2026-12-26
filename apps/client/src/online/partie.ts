@@ -8,15 +8,22 @@
  * client — pour que les écrans de jeu existants n'aient rien à savoir du
  * réseau : ils lisent le même `AppState` que pour une partie solo.
  *
- * La carte se reconstruit depuis la seule graine (`buildWorld(seed)`) : elle
- * n'est jamais transportée, c'est le principe du dépôt depuis le début.
+ * La carte se reconstruit depuis la graine (`buildWorld(seed)`). Elle n'est
+ * demandée au serveur que si le jeu a changé de carte depuis le lancement.
  */
 
-import type { GameSetup, PlayerId } from '@auvergne/engine';
-import { GameSetupSchema, deserializeState } from '@auvergne/protocol';
+import type { GameSetup, GameState, PlayerId, WorldMap } from '@auvergne/engine';
+import { GameSetupSchema, deserializeState, versionsCompatibles } from '@auvergne/protocol';
 import type { PartyStatePayload } from '@auvergne/protocol';
-import { brancherRelaisDeCommandes, chargerPartie, poserNotice } from '../state/store.js';
-import { brancherRelais, couperRelais, transmettre, type EchoRelais } from './relais.js';
+import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, dispatch, getState, poserNotice } from '../state/store.js';
+import { magasin } from '../ui/magasin.js';
+import { ErreurPartie, ErreurReseau, lireMonde } from './api.js';
+import { brancherRelais, envoisEnVol, noterSeq, ordresOublies, transmettre, type EchoRelais } from './relais.js';
+import { obtenirSession, relacherSession, retenirSession } from './session.js';
+
+const PANNE = 'Le serveur des parties est injoignable. Réessayez dans un instant : rien n’est perdu.';
+/** La phrase à montrer pour une erreur, d'où qu'elle vienne. */
+export const dire = (e: unknown): string => (e instanceof ErreurReseau ? PANNE : e instanceof ErreurPartie || e instanceof ErreurEntree ? e.message : PANNE);
 
 /** Ce que l'écran obtient quand l'entrée échoue : un message, en français. */
 export class ErreurEntree extends Error {
@@ -45,8 +52,9 @@ function clefDeLigne(e: { turn: number; player: PlayerId | null; text: string })
 }
 
 interface JournalLu {
-  readonly journal: readonly { turn: number; player: PlayerId | null; text: string }[];
+  readonly journal: readonly Ligne[];
 }
+type Ligne = Pick<GameState['journal'][number], 'turn' | 'player' | 'text' | 'portee'>;
 
 /**
  * Les lignes du journal que le joueur N'A PAS ENCORE VUES — la chronique de
@@ -62,7 +70,7 @@ export function lignesNouvelles(
   apres: JournalLu,
   moi: PlayerId,
   repere: { clef: string; tour: number } | null,
-): { turn: number; player: PlayerId | null; text: string }[] {
+): Ligne[] {
   const autres = apres.journal.filter((e) => e.player !== moi);
   if (!repere) return [];
   const i = apres.journal.map(clefDeLigne).lastIndexOf(repere.clef);
@@ -98,111 +106,135 @@ function poserRepere(code: string, journal: JournalLu['journal'], tour: number):
   }
 }
 
-/**
- * Installe une partie en ligne dans le magasin du client. Ne navigue pas :
- * l'écran appelant décide où aller, et quand.
- *
- * Le second appel et les suivants — le pouls a vu la séquence bouger, ou le
- * serveur vient de répondre à notre coup — passent par le même chemin :
- * l'état autoritaire remplace l'état local, et le relais est rebranché sur la
- * nouvelle séquence.
- */
-export async function installerPartieEnLigne(charge: PartyStatePayload): Promise<void> {
-  const setup = lireSetup(charge);
+/* ───────────────────────── L'entrée en partie ────────────────────────────── */
 
-  let state;
+/** Le jeu et la partie ne parlent plus la même langue : l'écran l'explique. */
+export const rupture = magasin<{ message: string | null }>({ message: null });
+
+const VERSIONS = 'versions_incompatibles';
+const EXPLICATION = 'Le jeu a changé depuis le début de cette partie, et sa carte n’est plus la même.';
+
+/** Vrai si l'erreur est un désaccord de versions ; l'explication est alors affichée. */
+export function signalerRupture(cause: unknown): boolean {
+  if (!(cause instanceof ErreurPartie) || cause.code !== VERSIONS) return false;
+  rupture.poser({ message: cause.message });
+  return true;
+}
+
+/**
+ * La carte de la partie. D'ordinaire elle se reconstruit depuis la graine ; si
+ * le jeu a changé de carte depuis le lancement, on demande au serveur celle
+ * qu'il a gardée.
+ */
+async function mondeDe(code: string, setup: GameSetup): Promise<WorldMap> {
+  const { buildWorld, MAP_VERSION } = await import('@auvergne/map');
+  if (setup.mapVersion === MAP_VERSION) return buildWorld(setup.seed);
   try {
-    state = deserializeState(charge.etat);
+    return await lireMonde(code);
+  } catch (cause) {
+    if (cause instanceof ErreurReseau) throw cause;
+    if (versionsCompatibles(setup.mapVersion, MAP_VERSION)) return buildWorld(setup.seed);
+    throw new ErreurPartie(EXPLICATION, VERSIONS, 409);
+  }
+}
+
+function lireEtatRecu(charge: PartyStatePayload): GameState {
+  try {
+    return deserializeState(charge.etat);
   } catch {
     throw new ErreurEntree(
       'L’état de la partie envoyé par le serveur n’a pas pu être ouvert. Réessayez dans un instant.',
     );
   }
+}
 
-  const { buildWorld } = await import('@auvergne/map');
-  const world = buildWorld(setup.seed);
+/** Séquence de l'état affiché : on n'adopte jamais plus vieux que lui. */
+let seqAffichee = -1;
 
-  chargerPartie({
-    state,
-    world,
-    setup,
-    ...(charge.monSlot ? { localPlayer: charge.monSlot as PlayerId } : {}),
-    /* Aucun emplacement local : la sauvegarde de référence est au serveur. */
-    slot: null,
-    commands: [],
-  });
+/**
+ * Ouvre une partie en ligne. Ne navigue pas : l'écran appelant décide où aller,
+ * et quand. Si la partie est déjà ouverte, l'état est seulement mis à jour.
+ */
+export async function installerPartieEnLigne(charge: PartyStatePayload): Promise<void> {
+  if (!charge.monSlot) throw new ErreurEntree('Cet appareil ne tient aucune bannière dans cette partie.');
+  if (getState().enLigne === charge.code) return adopter(charge);
 
-  /* `chargerPartie` coupe systématiquement le relais : on le rebranche ici, et
-     ici seulement. L'ordre importe — brancher avant écraserait le crochet. */
-  if (charge.monSlot) {
-    brancherRelais({ code: charge.code, seq: charge.seq, monSlot: charge.monSlot }, surEcho);
-    brancherRelaisDeCommandes(transmettre);
+  const setup = lireSetup(charge);
+  const state = lireEtatRecu(charge);
+  const world = await mondeDe(charge.code, setup);
+  const code = charge.code;
+  seqAffichee = charge.seq;
+  brancherRelais({ code, seq: charge.seq, monSlot: charge.monSlot }, (echo) => surEcho(code, echo));
+  chargerPartie({ state, world, setup, localPlayer: charge.monSlot as PlayerId, enLigne: code });
+  chroniquer(charge, state, true);
+  /* la page s'était fermée avec des ordres encore en poche : on les redonne */
+  for (const commande of ordresOublies(code, charge.seq)) if (!dispatch(commande).ok) break;
+}
 
-    /*
-     * LA CHRONIQUE DE L'ABSENCE — le chaînon du jeu par correspondance : la
-     * main revient, le monde a changé, et RIEN ne le disait. On compte les
-     * lignes de journal que ce navigateur n'a pas encore vues (capture d'une
-     * cité, reddition, gabelle, tours joués par le serveur) et on les
-     * annonce, la plus récente en toutes lettres. Le repère avance à CHAQUE
-     * installation : on ne raconte jamais deux fois la même absence.
-     */
-    const moi = charge.monSlot as PlayerId;
-    const repere = lireRepere(charge.code);
-    const nouvelles = lignesNouvelles(state, moi, repere);
-    poserRepere(charge.code, state.journal, state.turn);
-    if (charge.monTour && nouvelles.length > 0) {
-      const derniere = nouvelles[nouvelles.length - 1];
-      poserNotice(
-        nouvelles.length === 1
-          ? `Pendant votre absence : ${derniere.text}`
-          : `Pendant votre absence (${String(nouvelles.length)} faits) : ${derniere.text} — le Journal a le reste.`,
-      );
-    }
-  } else {
-    /* Sans bannière, on observe : rien ne part au serveur. */
-    couperRelais();
-  }
+/** Remplace l'état affiché par celui du serveur, s'il est plus frais et si aucun ordre n'attend. */
+function adopter(charge: PartyStatePayload): void {
+  if (getState().enLigne !== charge.code || charge.seq < seqAffichee || envoisEnVol() > 0) return;
+  const state = lireEtatRecu(charge);
+  const laMainRevient = getState().game?.activePlayer !== charge.monSlot;
+  seqAffichee = charge.seq;
+  noterSeq(charge.seq);
+  adopterEtatDuServeur(state, lireSetup(charge));
+  chroniquer(charge, state, laMainRevient);
 }
 
 /**
- * Réponse du serveur à l'un de nos coups.
- *
- * Trois choses en arrivent, dans cet ordre d'importance : un état autoritaire à
- * adopter, un avertissement à montrer, et le journal de ce que le serveur a
- * joué derrière nous — les tours d'IA, notamment, qui n'existent pas côté
- * client.
+ * Prend des nouvelles de la partie ouverte, et adopte ce que les autres ont
+ * joué. Rend de quoi arrêter.
  */
-function surEcho(echo: EchoRelais): void {
-  const lignes: string[] = [];
-  if (echo.avertissement) lignes.push(echo.avertissement);
-  if (echo.toursIa.length > 0) {
-    lignes.push(
-      echo.toursIa.length === 1
-        ? `Le serveur a joué la bannière ${echo.toursIa[0]}.`
-        : `Le serveur a joué les bannières ${echo.toursIa.join(', ')}.`,
-    );
-  }
-  const message = lignes.length > 0 ? lignes.join(' ') : null;
-
-  if (!echo.etat) {
-    if (message) poserNotice(message);
-    return;
-  }
-
-  /* Réinstaller est volontairement brutal : l'état du serveur remplace le nôtre
-     en entier. C'est le sens de « le serveur fait foi », et c'est aussi ce qui
-     rattrape en une fois les tours d'IA joués dans la foulée.
-     Le message vient **après** : `chargerPartie` repart d'un état neuf et
-     effacerait un avertissement posé avant lui. */
-  void installerPartieEnLigne(echo.etat)
-    .then(() => {
-      if (message) poserNotice(message);
-    })
-    .catch((cause: unknown) => {
-      poserNotice(
-        cause instanceof ErreurEntree
-          ? cause.message
-          : 'La partie n’a pas pu être remise à jour depuis le serveur.',
-      );
-    });
+export function suivrePartie(code: string): () => void {
+  const session = retenirSession(code);
+  const voir = (): void => {
+    const { etat, erreur, codeErreur } = session.getSnapshot();
+    if (codeErreur === VERSIONS && rupture.lire().message === null) rupture.poser({ message: erreur ?? EXPLICATION });
+    if (etat && etat.seq > seqAffichee) adopter(etat);
+  };
+  const cesser = session.subscribe(voir);
+  voir();
+  return () => {
+    cesser();
+    relacherSession(code);
+  };
 }
+
+/**
+ * LA CHRONIQUE DE L'ABSENCE — la main revient, le monde a changé : on annonce
+ * les faits que ce navigateur n'a pas encore vus, le plus récent en toutes
+ * lettres. Tant que la main est ailleurs, ils s'accumulent sans être marqués
+ * comme vus. Le temps qu'il fait n'est pas un fait : l'écran le montre déjà.
+ */
+function chroniquer(charge: PartyStatePayload, state: GameState, laMainRevient: boolean): void {
+  const repere = lireRepere(charge.code);
+  if (repere && !charge.monTour) return;
+  poserRepere(charge.code, state.journal, state.turn);
+  if (!laMainRevient || !charge.monTour) return;
+  const nouvelles = lignesNouvelles(state, charge.monSlot as PlayerId, repere).filter((l) => l.player !== null || l.portee);
+  const derniere = nouvelles.at(-1);
+  if (!derniere) return;
+  poserNotice(
+    nouvelles.length === 1
+      ? `Pendant votre absence : ${derniere.text}`
+      : `Pendant votre absence (${String(nouvelles.length)} faits) : ${derniere.text} Le Journal a le reste.`,
+  );
+}
+
+/** Réponse du serveur à l'un de nos coups : l'état d'abord, puis ce qu'il faut en dire. */
+function surEcho(code: string, echo: EchoRelais): void {
+  if (getState().enLigne !== code) return;
+  if (echo.refus === VERSIONS) return void rupture.poser({ message: echo.avertissement ?? EXPLICATION });
+  if (echo.etat) {
+    obtenirSession(code).adopterEtat(echo.etat);
+    try {
+      adopter(echo.etat);
+    } catch (cause) {
+      poserNotice(cause instanceof ErreurEntree ? cause.message : 'La partie n’a pas pu être remise à jour depuis le serveur.');
+    }
+  }
+  if (echo.avertissement) poserNotice(echo.avertissement);
+}
+
+brancherRelaisDeCommandes(transmettre);

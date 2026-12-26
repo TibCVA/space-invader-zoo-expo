@@ -20,7 +20,17 @@ import {
 } from '@auvergne/engine';
 import { CONTENT_VERSION } from '@auvergne/content';
 import { MAP_VERSION, buildWorld } from '@auvergne/map';
-import { serializeState, type SaveUpload } from '@auvergne/protocol';
+import {
+  PARTIES_API,
+  PLAYER_TOKEN_HEADER,
+  serializeState,
+  type PartyCommandPayload,
+  type PartyCreatedPayload,
+  type PartyJoinedPayload,
+  type PartyPulsePayload,
+  type SaveUpload,
+} from '@auvergne/protocol';
+import type { Command } from '@auvergne/engine';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
 import { buildServer, type BuiltServer } from './server.js';
 
@@ -180,4 +190,93 @@ export function setCookies(response: LightMyRequestResponse): string[] {
   const raw = response.headers['set-cookie'];
   if (raw === undefined) return [];
   return Array.isArray(raw) ? raw.map(String) : [String(raw)];
+}
+
+/* ── Une partie en ligne, déjà lancée ───────────────────────────────────── */
+
+/** Un cousin et son navigateur : un cookie, un jeton. */
+export class Cousin {
+  cookie: string | null = null;
+  jeton: string | null = null;
+  private cle = 0;
+
+  constructor(
+    private readonly built: BuiltServer,
+    readonly code: () => string,
+  ) {}
+
+  async appel(
+    method: 'GET' | 'POST',
+    url: string,
+    payload?: object,
+    entetes: Record<string, string> = {},
+  ): Promise<LightMyRequestResponse> {
+    const headers: Record<string, string> = { ...entetes };
+    if (this.cookie !== null) headers.cookie = this.cookie;
+    if (this.jeton !== null) headers[PLAYER_TOKEN_HEADER] = this.jeton;
+    const r = await this.built.app.inject({ method, url, headers, ...(payload ? { payload } : {}) });
+    for (const brut of setCookies(r)) {
+      const paire = brut.split(';')[0];
+      if (paire.startsWith('forez_identite=')) this.cookie = paire;
+    }
+    return r;
+  }
+
+  async lire<T>(url: string): Promise<T> {
+    return JSON.parse((await this.appel('GET', url)).body) as T;
+  }
+
+  /** Joue un ordre sur la séquence courante du serveur. */
+  async jouer(commande: Command): Promise<LightMyRequestResponse> {
+    const { seq } = await this.lire<PartyPulsePayload>(PARTIES_API.pouls(this.code()));
+    return await this.appel('POST', PARTIES_API.commande(this.code()), {
+      commande,
+      cleIdempotence: `essai-${this.jeton?.slice(0, 6) ?? ''}-${String(++this.cle)}`,
+      seqAttendu: seq,
+    });
+  }
+
+  async finir(): Promise<PartyCommandPayload> {
+    return JSON.parse((await this.jouer({ type: 'EndTurn' })).body) as PartyCommandPayload;
+  }
+}
+
+export interface PartieLancee {
+  code: string;
+  thibaut: Cousin;
+  agathe: Cousin;
+}
+
+/** Thibaut (P1, hôte) et Agathe (P2), plus autant de bannières d'ordinateur que voulu. */
+export async function partieLancee(
+  built: BuiltServer,
+  options: { ia?: number; victoire?: GameSetup['victory']; graine?: number } = {},
+): Promise<PartieLancee> {
+  // Les essais jouent des centaines de coups par minute : on lève le plafond.
+  built.ctx.limiter.hit = () => ({ allowed: true, limit: 0, remaining: 0, retryAfter: 0 });
+  let code = '';
+  const thibaut = new Cousin(built, () => code);
+  const agathe = new Cousin(built, () => code);
+  const ia = options.ia ?? 0;
+
+  const cree = await thibaut.appel('POST', PARTIES_API.racine, {
+    bannieres: 2 + ia,
+    duree: 'standard',
+    victoire: options.victoire ?? 'derniere_banniere',
+    graine: options.graine ?? TEST_SEED,
+  });
+  code = (JSON.parse(cree.body) as PartyCreatedPayload).code;
+
+  const prendre = async (qui: Cousin, corps: object): Promise<void> => {
+    const r = await qui.appel('POST', PARTIES_API.rejoindre(code), corps);
+    qui.jeton = (JSON.parse(r.body) as PartyJoinedPayload).jeton;
+  };
+  await prendre(thibaut, { slot: 'P1', nom: 'Thibaut', faction: 'granit', heros: 'thibaut', depart: 'arconsat' });
+  await prendre(agathe, { slot: 'P2', nom: 'Agathe', faction: 'ermitage', heros: 'agathe', depart: 'renaudie' });
+  for (let i = 0; i < ia; i++) {
+    await thibaut.appel('POST', PARTIES_API.ia(code), { slot: `P${String(3 + i)}`, action: 'confier' });
+  }
+  const lancee = await thibaut.appel('POST', PARTIES_API.lancer(code));
+  if (lancee.statusCode !== 200) throw new Error(`Lancement refusé : ${lancee.body}`);
+  return { code, thibaut, agathe };
 }

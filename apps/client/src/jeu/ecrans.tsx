@@ -3,8 +3,8 @@ import { useEffect, type ReactElement } from 'react';
 import { ANECDOTES, HEROES } from '@auvergne/content';
 import { standings, weekOf } from '@auvergne/engine';
 import { nombre, pluriel } from '../screens/format.js';
-import { effacerLocal } from '../state/persistence.js';
-import { effacerNotice, quitterPartie, useApp } from '../state/store.js';
+import { effacerLocal, retenirEnLigne } from '../state/persistence.js';
+import { effacerNotice, getState, quitterPartie, useApp } from '../state/store.js';
 import { navigate } from '../router.js';
 import { Bouton, couleurDe, Cout, Fanion, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
@@ -121,9 +121,17 @@ export function FinDePartie(): ReactElement | null {
   const moi = useApp((s) => s.localPlayer);
   if (!f || !g || !moi || !libre) return null;
   const r = standings(g);
+  const finir = (): void => {
+    /* la partie solo de l'appareil n'a rien à voir avec une partie en ligne finie */
+    if (getState().enLigne) retenirEnLigne(null);
+    else effacerLocal();
+    navigate({ name: 'accueil' });
+    regie().quitter();
+    quitterPartie();
+  };
   const h = g.players[moi]?.heroes.map((u) => g.heroes[u]).find(Boolean);
   return (
-    <Fenetre titre={f.gagne ? 'Le Forez est à vous' : 'La bannière est tombée'} icone={<Icon name={f.gagne ? 'banniere' : 'croix'} size={40} />} large={640} pied={<Bouton genre="or" onClick={() => { effacerLocal(); navigate({ name: 'accueil' }); regie().quitter(); quitterPartie(); }}>Retour à l’accueil</Bouton>}>
+    <Fenetre titre={f.gagne ? 'Le Forez est à vous' : 'La bannière est tombée'} icone={<Icon name={f.gagne ? 'banniere' : 'croix'} size={40} />} large={640} pied={<Bouton genre="or" onClick={finir}>Retour à l’accueil</Bouton>}>
       <div style={{ textAlign: 'center' }}>
         {h ? <img src={imgHeros(h.def)} alt={HEROES[h.def]?.name} style={{ width: 150, height: 186, objectFit: 'cover', objectPosition: '50% 12%', borderRadius: 12, border: `3px solid ${couleurDe(moi)}` }} /> : null}
         <p className="conte" style={{ margin: '12px 0' }}>{f.gagne ? 'Les cloches sonnent, le fromage coule, et quelqu’un a déjà commencé une chanson. Elle est mauvaise. Elle est magnifique.' : 'On vous gardera une place à la taverne, près du feu. C’est là qu’on prépare les meilleures revanches.'}</p>

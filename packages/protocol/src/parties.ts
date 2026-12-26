@@ -66,6 +66,13 @@ export const PARTY_TOKEN_CHARS = 32;
 export const MAX_PARTY_COMMANDS = 20_000;
 
 /**
+ * Un tour qui attend depuis plus longtemps que cela peut être confié à
+ * l'ordinateur par un autre cousin (`POST …/confier`). Compté depuis le dernier
+ * ordre joué, soit `majLe`.
+ */
+export const DELAI_CONFIER_MS = 48 * 60 * 60 * 1000;
+
+/**
  * Rythmes d'interrogation, en millisecondes (`docs/04-MULTIJOUEUR.md` §2).
  * Le client n'invente aucune de ces valeurs : il les lit ici.
  */
@@ -102,6 +109,12 @@ export const PARTIES_API = {
   pouls: (code: string): string => `/api/parties/${encodeURIComponent(code)}/pouls`,
   commande: (code: string): string => `/api/parties/${encodeURIComponent(code)}/commande`,
   abandonner: (code: string): string => `/api/parties/${encodeURIComponent(code)}/abandonner`,
+  /** `GET` : le monde figé au lancement, à lire par `deserializeWorld`. */
+  monde: (code: string): string => `/api/parties/${encodeURIComponent(code)}/monde`,
+  /** `POST` : confier à l'ordinateur la bannière active qui tarde trop. */
+  confier: (code: string): string => `/api/parties/${encodeURIComponent(code)}/confier`,
+  /** `POST` : reprendre sa propre bannière, confiée pendant une absence. */
+  reprendre: (code: string): string => `/api/parties/${encodeURIComponent(code)}/reprendre`,
 } as const;
 
 /** Lien à partager pour rejoindre une partie. */
@@ -244,6 +257,11 @@ export interface PartySeatPublic {
   moi: boolean;
   /** Dernière présence constatée, ou `null`. */
   dernierVuLe: string | null;
+  /**
+   * Vrai si l'ordinateur tient la bannière d'un cousin absent, qui peut la
+   * reprendre (`kind` vaut alors `ia`). Absent d'un serveur plus ancien.
+   */
+  confiee?: boolean;
 }
 
 /** Corps de `GET /api/parties/:code` — le salon, ou l'en-tête d'une partie. */
@@ -290,6 +308,8 @@ export interface PartyPulsePayload {
   seq: number;
   activePlayer: string | null;
   updatedAt: string;
+  /** Date du dernier ordre joué : le tour attend depuis. Même valeur qu'`updatedAt`. */
+  majLe?: string;
 }
 
 /** Corps de `GET /api/parties/:code/etat`. */
@@ -304,9 +324,10 @@ export interface PartyStatePayload {
   monTour: boolean;
   setup: unknown;
   /**
-   * État sérialisé par `serializeState`, **expurgé** : le brouillard des
-   * autres bannières est remis à zéro. L'empreinte interne reste celle de
-   * l'état autoritaire du serveur : ne la vérifiez pas côté client.
+   * État sérialisé par `serializeState`, **expurgé** de ce que cette bannière
+   * n'a pas à savoir : brouillard, trésor, héros et garnisons des autres hors
+   * de sa vue, et hasard à venir quand ce n'est pas son tour. L'empreinte
+   * interne reste celle de l'état autoritaire : ne la vérifiez pas côté client.
    */
   etat: string;
   /** Empreinte de l'état autoritaire, avant expurgation. */
@@ -315,6 +336,8 @@ export interface PartyStatePayload {
   brouillardMasque: boolean;
   joueurs: PartySeatPublic[];
   updatedAt: string;
+  /** Date du dernier ordre joué : le tour attend depuis. Même valeur qu'`updatedAt`. */
+  majLe?: string;
   gagnant: string | null;
 }
 

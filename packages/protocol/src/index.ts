@@ -111,6 +111,7 @@ export type {
 
 export {
   CreatePartySchema,
+  DELAI_CONFIER_MS,
   IdempotencyKeySchema,
   JoinPartySchema,
   MAX_PARTY_COMMANDS,
@@ -162,9 +163,11 @@ export {
   bytesToBase64,
   decodeBinaries,
   deserializeState,
+  deserializeWorld,
   encodeBinaries,
   roundTripPreservesHash,
   serializeState,
+  serializeWorld,
   stateHash,
   summarizeState,
   utf8Length,

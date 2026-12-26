@@ -90,6 +90,11 @@ export interface AppState {
   readonly setup: GameSetup | null;
   /** bannière pilotée par cet appareil */
   readonly localPlayer: PlayerId | null;
+  /**
+   * Code de la partie en ligne affichée, `null` pour une partie de cet appareil.
+   * C'est la SEULE réponse à « suis-je en ligne ? » : rien d'autre ne la double.
+   */
+  readonly enLigne: string | null;
   readonly selection: Selection | null;
   readonly pathPreview: PathPreview | null;
   readonly panel: PanelKind | null;

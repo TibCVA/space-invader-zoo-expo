@@ -42,8 +42,9 @@ import {
   type PartySalonPayload,
   type PartySeatAiRequest,
   type PartyStatePayload,
+  deserializeWorld,
 } from '@auvergne/protocol';
-import type { Command } from '@auvergne/engine';
+import type { Command, WorldMap } from '@auvergne/engine';
 
 /* ── Erreurs ────────────────────────────────────────────────────────────── */
 
@@ -224,38 +225,53 @@ interface Options {
   methode?: 'GET' | 'POST';
   corps?: unknown;
   code?: string;
-  /** joindre ce jeton précis, sans passer par le trousseau */
-  jeton?: string | null;
   signal?: AbortSignal;
+  /** la requête finit son voyage même si la page se ferme */
+  tenace?: boolean;
+  /** rendre le texte tel quel, sans l'analyser */
+  brut?: boolean;
 }
+
+/**
+ * Au-delà, on tient la requête pour perdue. Sans cette borne, une connexion
+ * mobile à moitié morte retiendrait la file d'ordres et le pouls pour toujours.
+ */
+const DELAI_MAX_MS = 30_000;
 
 async function appel<T>(url: string, options: Options = {}): Promise<T> {
   const entetes: Record<string, string> = { accept: 'application/json' };
   if (options.corps !== undefined) entetes['content-type'] = 'application/json';
-  const secret = options.jeton ?? (options.code === undefined ? null : jetonDe(options.code));
-  if (secret !== null && secret.length > 0) entetes[PLAYER_TOKEN_HEADER] = secret;
+  const secret = options.code === undefined ? null : jetonDe(options.code);
+  if (secret !== null) entetes[PLAYER_TOKEN_HEADER] = secret;
 
-  let reponse: Response;
+  const garde = new AbortController();
+  const lacher = (): void => garde.abort();
+  const minuterie = setTimeout(lacher, DELAI_MAX_MS);
+  options.signal?.addEventListener('abort', lacher);
   try {
-    reponse = await transport(url, {
+    const reponse = await transport(url, {
       method: options.methode ?? 'GET',
       headers: entetes,
       credentials: 'same-origin',
+      signal: garde.signal,
+      ...(options.tenace ? { keepalive: true } : {}),
       ...(options.corps === undefined ? {} : { body: JSON.stringify(options.corps) }),
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
     });
+    if (reponse.status === 304 || reponse.status === 204) return undefined as T;
+    if (!reponse.ok) throw await lireErreur(reponse);
+    const texte = await reponse.text();
+    return (texte.length === 0 ? undefined : options.brut ? texte : JSON.parse(texte)) as T;
   } catch (cause) {
-    /* Volontairement muet sur la cause : elle pourrait citer des en-têtes. */
-    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
+    if (cause instanceof ErreurPartie || cause instanceof ErreurReseau) throw cause;
+    if (options.signal?.aborted) throw new DOMException('Interrompu.', 'AbortError');
+    /* Coupure, délai dépassé, réponse tronquée, portail de gare qui répond à
+       la place du serveur : tout cela se réessaie. Volontairement muet sur la
+       cause, qui pourrait citer des en-têtes. */
     throw new ErreurReseau();
+  } finally {
+    clearTimeout(minuterie);
+    options.signal?.removeEventListener('abort', lacher);
   }
-
-  if (reponse.status === 304) return undefined as T;
-  if (!reponse.ok) throw await lireErreur(reponse);
-  if (reponse.status === 204) return undefined as T;
-  const texte = await reponse.text();
-  if (texte.length === 0) return undefined as T;
-  return JSON.parse(texte) as T;
 }
 
 function etatJoint(details: Record<string, unknown>, corps: Record<string, unknown>): PartyStatePayload | null {
@@ -270,9 +286,9 @@ function etatJoint(details: Record<string, unknown>, corps: Record<string, unkno
   return null;
 }
 
-async function lireErreur(reponse: Response): Promise<ErreurPartie> {
+async function lireErreur(reponse: Response): Promise<ErreurPartie | ErreurReseau> {
   let message = `Le serveur a répondu ${String(reponse.status)}.`;
-  let code = 'erreur_interne';
+  let code = '';
   let details: Record<string, unknown> = {};
   let corps: Record<string, unknown> = {};
   try {
@@ -284,8 +300,11 @@ async function lireErreur(reponse: Response): Promise<ErreurPartie> {
     const brut = corps['details'];
     if (typeof brut === 'object' && brut !== null) details = brut as Record<string, unknown>;
   } catch {
-    /* Réponse non JSON : on garde le message générique. */
+    /* Réponse non JSON : traitée juste après. */
   }
+  /* Sans notre enveloppe, ce n'est pas le jeu qui répond mais un relais, le
+     temps d'une mise en ligne par exemple : rien n'a été refusé. */
+  if (code === '') return new ErreurReseau();
   if (reponse.status === 409) {
     return new ErreurConflit(message, code, etatJoint(details, corps), details);
   }
@@ -413,6 +432,7 @@ export async function envoyerCommande(
     corps: { commande, cleIdempotence, seqAttendu },
     code: clef,
     signal,
+    tenace: true,
   });
 }
 
@@ -427,6 +447,24 @@ export async function abandonner(code: string, signal?: AbortSignal): Promise<Pa
   });
   oublierJeton(clef);
   return salon;
+}
+
+/** Le tour attend depuis trop longtemps : l'ordinateur tient la bannière en attendant. */
+export async function confier(code: string): Promise<void> {
+  const clef = normaliserCode(code);
+  await appel(PARTIES_API.confier(clef), { methode: 'POST', corps: {}, code: clef });
+}
+
+/** De retour : reprendre sa propre bannière à l'ordinateur. */
+export async function reprendreMain(code: string): Promise<void> {
+  const clef = normaliserCode(code);
+  await appel(PARTIES_API.reprendre(clef), { methode: 'POST', corps: {}, code: clef });
+}
+
+/** Le monde figé au lancement de la partie, quand le serveur l'a gardé. */
+export async function lireMonde(code: string): Promise<WorldMap> {
+  const clef = normaliserCode(code);
+  return deserializeWorld(await appel<string>(PARTIES_API.monde(clef), { code: clef, brut: true }));
 }
 
 /** Les parties où ce navigateur possède un jeton. */
@@ -470,6 +508,12 @@ export function lienDePartage(code: string): string {
       ? ''
       : `${location.origin}${location.pathname}`.replace(/\/+$/, '');
   return partyLink(origine, normaliserCode(code));
+}
+
+/** Le lien qui ouvre MA bannière sur un autre appareil. Le fragment ne part jamais au serveur. */
+export function lienPrive(code: string): string | null {
+  const jeton = jetonDe(code);
+  return jeton === null ? null : `${lienDePartage(code)}/${jeton}`;
 }
 
 /**

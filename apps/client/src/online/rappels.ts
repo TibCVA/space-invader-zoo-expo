@@ -4,18 +4,21 @@
  * Aucun courriel, aucun SMS, aucune infrastructure. Trois rappels, tous
  * locaux :
  *
- *  1. **Le titre de l'onglet** devient `TITRE_MON_TOUR`. Il n'est écrit qu'à
+ *  1. **Le titre de l'onglet** devient `TITRE_A_VOUS`. Il n'est écrit qu'à
  *     un seul endroit — `App.tsx` s'abonne au petit magasin de ce fichier —
  *     pour qu'aucun écran ne se batte avec un autre pour le `document.title`.
  *  2. **Une notification du navigateur**, et seulement si le joueur l'a
  *     autorisée. **On ne demande jamais l'autorisation de nous-mêmes** :
  *     `demanderNotifications()` n'est appelée que par le bouton « Me
- *     prévenir », au clic, comme les navigateurs l'exigent désormais.
+ *     prévenir », au clic, comme les navigateurs l'exigent désormais. Elle
+ *     part de la page elle-même : page fermée, pas de rappel. L'écran le dit.
  *  3. **Le bandeau d'accueil**, rendu par `bandeauMonTour()` du protocole à
  *     partir du compte tenu ici.
  */
 
-import { TITRE_MON_TOUR, bandeauMonTour } from '@auvergne/protocol';
+import { bandeauMonTour } from '@auvergne/protocol';
+
+export const TITRE_A_VOUS = '● À vous — Les Comtes du Forez';
 
 /* ═══════════════════════════ Le petit magasin ═════════════════════════════ */
 
@@ -57,12 +60,12 @@ export function bandeauCourant(): string | null {
  * Déclare l'état d'une partie. Au passage de `false` à `true`, la
  * notification part — si et seulement si elle a été autorisée.
  */
-export function marquerMonTour(code: string, monTour: boolean, nomPartie?: string): void {
+export function marquerMonTour(code: string, monTour: boolean): void {
   const avant = enAttente.get(code) === true;
   enAttente.set(code, monTour);
   if (monTour && !avant && !dejaSonne.has(code)) {
     dejaSonne.add(code);
-    notifierMonTour(nomPartie ?? code);
+    void notifierMonTour(code);
   }
   if (!monTour) dejaSonne.delete(code);
   recompter();
@@ -87,11 +90,11 @@ export function reinitialiserRappels(): void {
 /* ═══════════════════════════ Titre de l'onglet ════════════════════════════ */
 
 /**
- * Le titre à poser sur le document : `TITRE_MON_TOUR` dès qu'une partie
- * attend, le titre de la route sinon. Fonction pure, testable.
+ * Le titre à poser sur le document : `TITRE_A_VOUS` dès qu'une partie attend,
+ * le titre ordinaire sinon. Fonction pure, testable.
  */
 export function titreDocument(titreDeRoute: string, attentes = compte): string {
-  return attentes > 0 ? TITRE_MON_TOUR : titreDeRoute;
+  return attentes > 0 ? TITRE_A_VOUS : titreDeRoute;
 }
 
 /* ════════════════════════ Notifications locales ═══════════════════════════ */
@@ -106,9 +109,28 @@ function apiNotification(): typeof Notification | null {
 /** Où en est l'autorisation, sans jamais la demander. */
 export function autorisationNotifications(): EtatAutorisation {
   const api = apiNotification();
-  if (!api) return 'indisponible';
+  if (!api || typeof navigator === 'undefined' || !navigator.serviceWorker) return 'indisponible';
   const etat = api.permission;
   return etat === 'granted' || etat === 'denied' ? etat : 'default';
+}
+
+/**
+ * Le facteur, prêt à servir, ou `null`. Android n'accepte de notification que
+ * par lui ; le demander deux fois rend le même.
+ */
+async function facteur(): Promise<ServiceWorkerRegistration | null> {
+  try {
+    await navigator.serviceWorker.register('/sw.js');
+    return await navigator.serviceWorker.ready;
+  } catch {
+    return null;
+  }
+}
+
+/** Où en sont les rappels. « granted » : une notification peut vraiment partir. */
+export async function verifierNotifications(): Promise<EtatAutorisation> {
+  const etat = autorisationNotifications();
+  return etat !== 'granted' || (await facteur()) ? etat : 'indisponible';
 }
 
 /**
@@ -117,33 +139,34 @@ export function autorisationNotifications(): EtatAutorisation {
  * les navigateurs la refusent de plus en plus souvent.
  */
 export async function demanderNotifications(): Promise<EtatAutorisation> {
-  const api = apiNotification();
-  if (!api) return 'indisponible';
   try {
-    const reponse = await api.requestPermission();
-    return reponse === 'granted' || reponse === 'denied' ? reponse : 'default';
+    await apiNotification()?.requestPermission();
   } catch {
-    return autorisationNotifications();
+    /* Refus du navigateur : l'état relu juste après le dira. */
   }
+  return await verifierNotifications();
 }
 
 /**
- * Sonne, si le joueur l'a autorisé. Silencieuse dans tous les autres cas :
- * ce n'est pas à une notification de faire échouer un écran.
+ * Sonne, si le joueur l'a autorisé et ne regarde pas déjà la page. Silencieuse
+ * dans tous les autres cas : ce n'est pas à une notification de faire échouer
+ * un écran.
  */
-export function notifierMonTour(nomPartie: string): boolean {
-  const api = apiNotification();
-  if (!api || api.permission !== 'granted') return false;
+export async function notifierMonTour(code: string): Promise<boolean> {
+  if (autorisationNotifications() !== 'granted') return false;
+  if (document.visibilityState === 'visible' && document.hasFocus()) return false;
   try {
-    new api(TITRE_MON_TOUR, {
-      body: `Partie ${nomPartie} — la main est à vous.`,
-      tag: `auvergne-${nomPartie}`,
+    const poste = await facteur();
+    if (!poste) return false;
+    await poste.showNotification('À vous de jouer', {
+      body: `Partie ${code} : le comté retient son souffle.`,
+      tag: `forez-${code}`,
       lang: 'fr',
+      icon: '/img/teaser/partage.jpg',
+      data: `/#/en-ligne/${code}`,
     });
     return true;
   } catch {
-    /* Certains navigateurs mobiles exigent un service worker : tant pis, le
-       titre de l'onglet et le bandeau d'accueil font le travail. */
     return false;
   }
 }

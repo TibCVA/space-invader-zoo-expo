@@ -26,6 +26,7 @@ import {
   createGame,
   pathDays,
   heroStats,
+  invalidateWorldCache,
 } from '@auvergne/engine';
 import type {
   Command,
@@ -38,7 +39,7 @@ import type {
   WorldMap,
 } from '@auvergne/engine';
 import type { SaveSlot } from '@auvergne/protocol';
-import { Autosave, SLOT_AUTO, decrireEmplacement, serialiser } from './persistence.js';
+import { Autosave, SLOT_AUTO, decrireEmplacement, retenirEnLigne, serialiser } from './persistence.js';
 import type { AppState, DispatchResult, PanelKind, PathPreview, Selection } from './types.js';
 
 /* ────────────────────────────── L'instantané ────────────────────────────── */
@@ -48,6 +49,7 @@ const ETAT_INITIAL: AppState = {
   world: null,
   setup: null,
   localPlayer: null,
+  enLigne: null,
   selection: null,
   pathPreview: null,
   panel: null,
@@ -132,40 +134,30 @@ export interface ChargementPartie {
   world: WorldMap;
   setup: GameSetup;
   localPlayer?: PlayerId;
+  /** code de la partie en ligne ; absent, la partie est celle de cet appareil */
+  enLigne?: string;
   slot?: SaveSlot | null;
   commands?: readonly Command[];
   /** état de démonstration : aucune sauvegarde ne sera écrite */
   demo?: boolean;
 }
 
-/** Installe une partie dans le magasin. */
 /* ─────────────────────── Relais des commandes en ligne ──────────────────── */
 
 /**
- * Crochet posé par `online/partie.ts` quand la partie chargée vient du serveur.
- *
- * Le magasin n'importe rien de `online/` : c'est le module réseau qui vient
- * s'inscrire ici, comme le registre des portraits peints le fait pour le
- * design system. Le magasin ne sait donc jamais si une partie est en ligne — il
- * sait seulement qu'après une commande acceptée, quelqu'un veut peut-être en
- * être informé.
+ * Crochet posé une fois pour toutes par `online/partie.ts`. Le magasin n'importe
+ * rien de `online/` ; il n'appelle ce crochet que si `enLigne` est posé.
  */
-type RelaisDeCommande = (command: Command) => boolean;
+let relaisDeCommande: ((command: Command) => void) | null = null;
 
-let relaisDeCommande: RelaisDeCommande | null = null;
-
-/** Inscrit — ou retire, avec `null` — le relais réseau. */
-export function brancherRelaisDeCommandes(relais: RelaisDeCommande | null): void {
+export function brancherRelaisDeCommandes(relais: (command: Command) => void): void {
   relaisDeCommande = relais;
 }
 
+/** Installe une partie dans le magasin : locale, sauf si `enLigne` donne son code. */
 export function chargerPartie(chargement: ChargementPartie): void {
-  const { state, world, setup, slot, commands, demo = false } = chargement;
-  /* Toute partie qu'on ouvre est locale jusqu'à preuve du contraire : c'est à
-     `installerPartieEnLigne` de rebrancher le relais juste après. Sans cette
-     ligne, ouvrir une sauvegarde solo continuerait d'expédier ses coups à la
-     dernière partie en ligne visitée. */
-  relaisDeCommande = null;
+  const { state, world, setup, enLigne = null, slot, commands, demo = false } = chargement;
+  if (!demo) retenirEnLigne(enLigne);
   const localPlayer =
     chargement.localPlayer ??
     setup.players.find((p) => p.kind === 'humain')?.id ??
@@ -178,8 +170,9 @@ export function chargerPartie(chargement: ChargementPartie): void {
     world,
     setup,
     localPlayer,
+    enLigne,
     demo,
-    slotId: demo ? null : (slot?.id ?? SLOT_AUTO),
+    slotId: demo || enLigne !== null ? null : (slot?.id ?? SLOT_AUTO),
     commands: commands ? [...commands] : [],
     save: demo ? { status: 'repos', at: null, message: null } : etat.save,
     revision: etat.revision + 1,
@@ -190,11 +183,30 @@ export function chargerPartie(chargement: ChargementPartie): void {
    * Une sauvegarde peut avoir été prise pendant qu'une bannière de
    * l'ordinateur avait la main — on ferme l'onglet, la boucle s'arrête là.
    * Sans ce rappel, rouvrir cette partie la retrouverait figée exactement au
-   * même endroit, et pour de bon. `installerPartieEnLigne` rebranche le relais
-   * juste après, ce qui coupe court : la garde du relais est relue à
-   * l'intérieur.
+   * même endroit, et pour de bon.
    */
   void deroulerIaLocale();
+}
+
+/**
+ * L'état du serveur remplace le nôtre dans la partie déjà ouverte. Ce que le
+ * joueur regardait (sélection, chemin préparé, panneau, animations à venir)
+ * reste en place, sauf si le héros concerné a disparu ou bougé.
+ */
+export function adopterEtatDuServeur(state: GameState, setup: GameSetup): void {
+  const { game, selection, pathPreview } = etat;
+  const memeCase = (uid: HeroUid): boolean => {
+    const [avant, apres] = [game?.heroes[uid]?.at, state.heroes[uid]?.at];
+    return Boolean(avant && apres && avant.col === apres.col && avant.row === apres.row);
+  };
+  /* les autres ont bougé sans passer par notre moteur : ses chemins gardés en mémoire datent */
+  if (etat.world) invalidateWorldCache(etat.world);
+  poser({
+    game: state,
+    setup,
+    selection: selection?.kind === 'heros' && !state.heroes[selection.uid] ? null : selection,
+    pathPreview: pathPreview && memeCase(pathPreview.hero) ? pathPreview : null,
+  });
 }
 
 /**
@@ -226,8 +238,9 @@ export function quitterPartie(): void {
 /* ─────────────────────────────── Sauvegarde ─────────────────────────────── */
 
 function planifierSauvegarde(nom = 'Partie en cours'): void {
-  const { game, setup, demo, slotId, commands } = etat;
-  if (demo || !game || !setup) return;
+  const { game, setup, demo, enLigne, slotId, commands } = etat;
+  /* en ligne, la partie est gardée au serveur : écrire ici écraserait la partie solo */
+  if (demo || enLigne !== null || !game || !setup) return;
   try {
     autosave.planifier({
       slot: decrireEmplacement(game, { id: slotId ?? SLOT_AUTO, name: nom, autosave: true }),
@@ -319,7 +332,7 @@ export function dispatch(command: Command): DispatchResult {
      maintenant au serveur, qui reste seul juge. Rien n'est attendu ici — le
      contrat des vues veut un `dispatch` synchrone, et sur une partie jouée à
      plusieurs jours d'intervalle la latence ne se voit pas. */
-  relaisDeCommande?.(command);
+  if (etat.enLigne !== null) relaisDeCommande?.(command);
 
   /* Partie locale : les bannières confiées à l'ordinateur n'ont personne pour
      les jouer. On les déroule ici, sans attendre — voir `deroulerIaLocale`. */
@@ -383,7 +396,7 @@ function estConfieeAlIa(setup: GameSetup | null, id: PlayerId): boolean {
  * démonstration (dont les captures doivent rester reproductibles).
  */
 export async function deroulerIaLocale(): Promise<void> {
-  if (iaEnCours || relaisDeCommande !== null || etat.demo) return;
+  if (iaEnCours || etat.enLigne !== null || etat.demo) return;
   if (!etat.game || !etat.world || !etat.setup) return;
   if (!estConfieeAlIa(etat.setup, etat.game.activePlayer)) return;
 
@@ -391,15 +404,8 @@ export async function deroulerIaLocale(): Promise<void> {
   try {
     const { runBotTurn } = await import('@auvergne/bots');
     for (let garde = 0; garde < MAX_TOURS_IA_LOCAUX; garde += 1) {
-      /*
-       * Le relais est relu à CHAQUE tour, et pas seulement à l'entrée.
-       * `chargerPartie` le met à `null` avant qu'`installerPartieEnLigne` ne le
-       * rebranche : entre les deux, une partie en ligne se présente comme
-       * locale. L'attente de l'import laisse passer cet instant, et sans cette
-       * relecture le navigateur jouerait lui-même les bannières d'IA d'une
-       * partie dont le serveur est seul juge.
-       */
-      if (relaisDeCommande !== null || etat.demo) return;
+      /* relu à chaque tour : une partie en ligne a pu s'ouvrir pendant l'attente */
+      if (etat.enLigne !== null || etat.demo) return;
       const { game, world, setup } = etat;
       if (!game || !world || !setup) return;
       if (game.phase === 'termine') return;

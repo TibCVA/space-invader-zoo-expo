@@ -23,8 +23,13 @@
  *  5. **Les IA jouent tout de suite après.** Dès qu'un tour humain se termine,
  *     le serveur déroule les bannières confiées à l'IA, dans la même
  *     opération, pour que le cousin suivant trouve son tour prêt.
- *  6. **Le brouillard reste privé.** L'état renvoyé à un joueur a le brouillard
- *     des autres bannières remis à zéro : personne ne lit la carte du voisin.
+ *  6. **Le brouillard reste privé.** L'état renvoyé à un joueur est expurgé de
+ *     ce que sa bannière ne voit pas (`equite.ts`).
+ *  7. **La carte ne change pas en cours de partie.** Elle est figée au
+ *     lancement (`monde.ts`), et une mise en ligne n'y touche plus.
+ *  8. **Un absent n'arrête personne.** Au bout de quarante-huit heures, un
+ *     cousin peut confier sa bannière à l'ordinateur ; il la reprend quand il
+ *     revient.
  *
  * Concurrence : une partie est un agrégat, lu-modifié-écrit d'un bloc. Deux
  * requêtes simultanées sur le même code sont sérialisées par `verrou()`, une
@@ -33,9 +38,12 @@
  * jour où il y en aura deux.
  */
 import { randomBytes, randomInt } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   CreatePartySchema,
+  DELAI_CONFIER_MS,
   GameSetupSchema,
   JoinPartySchema,
   MAX_PARTY_COMMANDS,
@@ -56,6 +64,7 @@ import {
   parseOrMessages,
   partyLink,
   serializeState,
+  stateHash,
   type ApiError,
   type MyPartiesPayload,
   type MyPartyEntry,
@@ -68,8 +77,13 @@ import {
   type PartyStatePayload,
 } from '@auvergne/protocol';
 import {
+  activeUnit,
   applyCommand,
+  chooseCombatAction,
   createGame,
+  invalidateWorldCache,
+  standings,
+  type Command,
   type FactionId,
   type GameSetup,
   type GameState,
@@ -78,17 +92,21 @@ import {
   type WorldMap,
 } from '@auvergne/engine';
 import { HEROES, heroesOf } from '@auvergne/content';
-import { START_KEYS, buildWorld } from '@auvergne/map';
+import { START_KEYS } from '@auvergne/map';
 import { runBotTurn } from '@auvergne/bots';
 import type { ServerContext } from '../context.js';
 import { journalServi } from '../chronique.js';
+import { masquerPour } from '../equite.js';
 import { HttpError, fail } from '../errors.js';
+import { mondesDe } from '../monde.js';
 import {
   MAX_SNAPSHOTS,
   SEAT_IDS,
   SNAPSHOT_EVERY,
   describe,
   emptySeat,
+  estConfiee,
+  seatOfIdentity,
   seatOfToken,
   type AiProfile,
   type StoredParty,
@@ -135,6 +153,8 @@ type Sortie =
 /* ── Enregistrement ─────────────────────────────────────────────────────── */
 
 export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): void {
+  const mondes = mondesDe(ctx);
+
   /* ── Création ─────────────────────────────────────────────────────────── */
 
   app.post(PARTIES_API.racine, async (request, reply) => {
@@ -204,14 +224,14 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
 
   app.get(PARTIES_API.mesParties, async (request, reply) => {
     const parties = await ctx.storage.listPartiesOf(request.identity).catch((err: unknown) => {
+      // Une liste vide dirait « vous n'avez aucune partie » : on dit la panne.
       request.log.error({ raison: describe(err) }, 'lecture de mes parties impossible');
-      return [] as StoredParty[];
+      throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
     });
 
     const entrees: MyPartyEntry[] = [];
     for (const party of parties) {
-      const seat =
-        party.joueurs.find((s) => s.identite === request.identity && s.kind === 'humain') ?? null;
+      const seat = seatOfIdentity(party, request.identity);
       if (seat === null) continue;
       const monTour = party.statut === 'en_cours' && party.activePlayer === seat.slot;
       const actif =
@@ -257,11 +277,16 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
 
   // Quelques dizaines d'octets : c'est la route la plus appelée du service.
   app.get(`${PARTIES_API.racine}/:code/pouls`, async (request, reply) => {
-    const party = await charger(ctx, request);
+    const pouls = await ctx.storage.getPulse(codeDe(request)).catch((err: unknown) => {
+      request.log.error({ raison: describe(err) }, 'lecture du pouls impossible');
+      throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
+    });
+    if (pouls === null) fail('partie_introuvable', MESSAGES_PARTIE.introuvable);
     const payload: PartyPulsePayload = {
-      seq: party.seq,
-      activePlayer: party.activePlayer,
-      updatedAt: party.majLe,
+      seq: pouls.seq,
+      activePlayer: pouls.activePlayer,
+      updatedAt: pouls.majLe,
+      majLe: pouls.majLe,
     };
     return reply.header('cache-control', 'no-store').send(payload);
   });
@@ -400,11 +425,15 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
         fail('salon_incomplet', obstacles[0], { obstacles });
       }
 
+      // Le salon a pu s'ouvrir avant une mise en ligne : la partie, elle, naît
+      // avec les règles et la carte d'aujourd'hui.
+      const { moteur, contenu, carte } = ctx.versions;
+      p.versions = { moteur, contenu, carte };
       const setup = setupDe(p);
       const verdict = parseOrMessages(GameSetupSchema, setup);
       if (!verdict.ok) fail('salon_incomplet', verdict.messages[0], { champs: verdict.champs });
 
-      const world = mondeDe(p.setup.graine);
+      const world = await mondes.figer(p);
       let state = createGame(verdict.value, world);
 
       p.statut = 'en_cours';
@@ -436,6 +465,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
     const party = await charger(ctx, request);
     const seat = maBanniere(party, request);
     if (party.etat === null) fail('partie_non_lancee', MESSAGES_PARTIE.nonLancee);
+    const world = await mondes.de(party);
 
     const depuis = query.value.depuis === undefined ? -1 : Number.parseInt(query.value.depuis, 10);
     if (depuis === party.seq) {
@@ -443,7 +473,26 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       return reply.code(304).header('cache-control', 'no-store').send();
     }
 
-    return reply.header('cache-control', 'no-store').send(etatPublic(party, seat.slot));
+    return reply.header('cache-control', 'no-store').send(etatPublic(party, seat.slot, world.cols));
+  });
+
+  /* ── Le monde figé ────────────────────────────────────────────────────── */
+
+  app.get(`${PARTIES_API.racine}/:code/monde`, async (request, reply) => {
+    const party = await charger(ctx, request);
+    maBanniere(party, request);
+    if (party.etat === null) fail('partie_non_lancee', MESSAGES_PARTIE.nonLancee);
+
+    const gz = await mondes.compresse(party);
+    // La carte d'une partie ne change jamais : le navigateur la garde.
+    reply
+      .header('cache-control', 'private, max-age=31536000, immutable')
+      .header('vary', 'accept-encoding')
+      .type('application/json; charset=utf-8');
+    // Rangée compressée, elle part telle quelle.
+    return String(request.headers['accept-encoding'] ?? '').includes('gzip')
+      ? reply.header('content-encoding', 'gzip').send(Buffer.from(gz))
+      : reply.send(gunzipSync(gz));
   });
 
   /* ── Commande ─────────────────────────────────────────────────────────── */
@@ -460,6 +509,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       if (p.statut === 'salon') fail('partie_non_lancee', MESSAGES_PARTIE.nonLancee);
       if (p.statut === 'terminee') fail('partie_terminee', MESSAGES_PARTIE.terminee);
       if (p.etat === null) fail('partie_non_lancee', MESSAGES_PARTIE.nonLancee);
+      const world = await mondes.de(p);
 
       /* 1. Idempotence — avant tout le reste. Un mobile qui a perdu le réseau
             rejoue son envoi avec un `seqAttendu` désormais périmé : ce n'est
@@ -469,7 +519,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
         if (deja.joueur !== seat.slot) fail('jeton_invalide', MESSAGES_PARTIE.cleAutreJoueur);
         return {
           statut: 200,
-          corps: reponseCommande(p, seat.slot, true, deja.journal, deja.toursIa),
+          corps: reponseCommande(p, seat.slot, world.cols, true, deja.journal, deja.toursIa),
         };
       }
 
@@ -485,7 +535,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
               seq: p.seq,
               seqAttendu,
             }),
-            etat: etatPublic(p, seat.slot),
+            etat: etatPublic(p, seat.slot, world.cols),
           },
         };
       }
@@ -503,8 +553,9 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
             l'état du joueur actif. */
       if (p.activePlayer !== seat.slot) {
         const attendu = p.joueurs.find((s) => s.slot === p.activePlayer)?.nom ?? null;
-        const conseil =
-          commande.type === 'Surrender'
+        const conseil = estConfiee(seat)
+          ? " L'ordinateur tient votre bannière : reprenez-la d'abord."
+          : commande.type === 'Surrender'
             ? ' Pour quitter la partie sans attendre votre tour, utilisez « abandonner ».'
             : '';
         throw new PasTonTour(
@@ -512,23 +563,26 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
         );
       }
 
-      /* 4. Le moteur juge. */
-      const world = mondeDe(p.setup.graine);
+      /* 4. Le moteur juge. Ses caches de trajets sont communs à toutes les
+            parties de ce serveur : on les vide avant chaque coup. */
       const avant = deserializeState(p.etat);
+      refuserTriche(avant, commande, seat.slot);
       const avantJournal = avant.journal.length;
+      invalidateWorldCache(world);
       const resultat = applyCommand(avant, commande, world);
       if (!resultat.ok) {
         fail('commande_refusee', resultat.error ?? MESSAGES_PARTIE.refusee);
       }
 
       let state = resultat.state;
-      const journal = state.journal.slice(avantJournal).map((l) => l.text);
+      const lignes = state.journal.slice(avantJournal);
 
       /* 5. Les IA enchaînent, dans la même opération. */
       p.seq += 1;
       const tours = deroulerIa(p, state, world);
       state = tours.state;
-      for (const ligne of tours.journal) journal.push(ligne);
+      // L'ordinateur raconte ses chantiers et ses levées : à lui seul.
+      const journal = journalServi([...lignes, ...tours.journal], seat.slot).map((l) => l.text);
 
       const trace: StoredPartyCommand = {
         seq: p.seq,
@@ -553,7 +607,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
 
       return {
         statut: 200,
-        corps: reponseCommande(p, seat.slot, false, journal, tours.joues),
+        corps: reponseCommande(p, seat.slot, world.cols, false, journal, tours.joues),
       };
     });
 
@@ -574,31 +628,88 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
         // avance quand même : c'est lui que les autres salons interrogent.
         Object.assign(seat, emptySeat(seat.slot));
         p.seq += 1;
+        p.majLe = new Date().toISOString();
       } else {
         // En cours, la bannière passe à l'IA : la partie continue sans lui.
-        seat.kind = 'ia';
-        seat.identite = null;
         seat.jeton = null;
-        seat.profilIa = seat.profilIa ?? 'equilibre';
-        if (p.etat !== null) {
-          const world = mondeDe(p.setup.graine);
-          let state = deserializeState(p.etat);
-          const joueur = state.players[seat.slot];
-          if (joueur !== undefined) joueur.kind = 'ia';
-          if (joueur !== undefined) joueur.aiProfile = seat.profilIa;
-          const tours = deroulerIa(p, state, world);
-          state = tours.state;
+        seat.identite = null;
+        // Une carte perdue arrête la partie, mais n'y retient personne.
+        const world = p.statut === 'en_cours' ? await mondes.de(p).catch(siCartePerdue) : null;
+        if (world === null) {
+          seat.kind = 'ia';
           p.seq += 1;
-          enregistrerEtat(p, state, true);
+        } else {
+          passerLaMain(p, seat, 'ia', world, `${seat.nom ?? seat.slot} quitte la partie : l’ordinateur tient sa bannière.`);
         }
       }
 
-      p.majLe = new Date().toISOString();
       await ecrire(ctx, p, request);
       return p;
     });
 
     return reply.header('cache-control', 'no-store').send(salonPublic(party, request, null));
+  });
+
+  /* ── Confier la bannière d'un cousin qui tarde ────────────────────────── */
+
+  app.post(`${PARTIES_API.racine}/:code/confier`, async (request, reply) => {
+    const code = codeDe(request);
+
+    const party = await verrou(code, async () => {
+      const p = await charger(ctx, request);
+      const moi = maBanniere(p, request);
+      if (p.statut === 'salon') fail('partie_non_lancee', MESSAGES_PARTIE.nonLancee);
+      if (p.statut === 'terminee') fail('partie_terminee', MESSAGES_PARTIE.terminee);
+      if (estConfiee(moi)) fail('commande_refusee', MESSAGES_PARTIE.reprendreDabord);
+
+      const seat = p.joueurs.find((s) => s.slot === p.activePlayer);
+      if (seat === undefined || seat.kind !== 'humain') {
+        fail('commande_refusee', MESSAGES_PARTIE.dejaConfiee);
+      }
+      if (seat.slot === moi.slot) fail('commande_refusee', MESSAGES_PARTIE.cEstTonTour);
+
+      const possible = Date.parse(p.majLe) + DELAI_CONFIER_MS;
+      if (Date.now() < possible) {
+        fail('trop_tot', MESSAGES_PARTIE.tropTot(seat.nom, possible - Date.now()), {
+          majLe: p.majLe,
+          possibleLe: new Date(possible).toISOString(),
+        });
+      }
+
+      const world = await mondes.de(p);
+      moi.dernierVuLe = new Date().toISOString();
+      // Il garde son jeton : c'est ce qui lui permettra de reprendre.
+      passerLaMain(p, seat, 'ia', world, `${seat.nom ?? seat.slot} se fait attendre : l’ordinateur tient sa bannière jusqu’à son retour.`);
+      await ecrire(ctx, p, request);
+      return p;
+    });
+
+    return reply
+      .header('cache-control', 'no-store')
+      .send(salonPublic(party, request, jetonDe(request)));
+  });
+
+  /* ── Reprendre sa bannière ────────────────────────────────────────────── */
+
+  app.post(`${PARTIES_API.racine}/:code/reprendre`, async (request, reply) => {
+    const code = codeDe(request);
+
+    const party = await verrou(code, async () => {
+      const p = await charger(ctx, request);
+      const seat = maBanniere(p, request);
+      if (p.statut === 'terminee') fail('partie_terminee', MESSAGES_PARTIE.terminee);
+      if (!estConfiee(seat)) fail('commande_refusee', MESSAGES_PARTIE.rienAReprendre);
+
+      const world = await mondes.de(p);
+      seat.dernierVuLe = new Date().toISOString();
+      passerLaMain(p, seat, 'humain', world, `${seat.nom ?? seat.slot} est de retour et reprend sa bannière.`);
+      await ecrire(ctx, p, request);
+      return p;
+    });
+
+    return reply
+      .header('cache-control', 'no-store')
+      .send(salonPublic(party, request, jetonDe(request)));
   });
 }
 
@@ -626,6 +737,18 @@ const MESSAGES_PARTIE = {
   reserveHote: "Seul l'hôte de la partie peut faire cela.",
   cleAutreJoueur: "Cette clef d'idempotence appartient à une autre bannière.",
   refusee: 'Le moteur a refusé cette action.',
+  pasDeRemiseAZero: 'On ne recommence pas une partie en cours : il faut en lancer une neuve.',
+  troupesDenFace: "Ces troupes ne sont pas les vôtres : c'est à l'ordinateur de les mener.",
+  tropTot: (nom: string | null, reste: number): string => {
+    const heures = Math.ceil(reste / 3_600_000);
+    return `Patience : ${nom ?? 'ce joueur'} a 48 heures pour jouer. Encore ${String(heures)} heure${
+      heures > 1 ? 's' : ''
+    } avant de confier sa bannière à l'ordinateur.`;
+  },
+  cEstTonTour: "C'est votre tour : personne d'autre ne vous fait attendre.",
+  dejaConfiee: "L'ordinateur tient déjà cette bannière.",
+  reprendreDabord: "L'ordinateur tient votre bannière : reprenez-la d'abord.",
+  rienAReprendre: "Votre bannière est bien à vous : il n'y a rien à reprendre.",
   enRetard: (attendu: number, reel: number): string =>
     `Votre écran date du coup n° ${String(attendu)} ; la partie en est au n° ${String(
       reel,
@@ -752,10 +875,8 @@ function maBanniere(party: StoredParty, request: FastifyRequest): StoredSeat {
     if (parJeton === null) fail('jeton_invalide', MESSAGES_PARTIE.jetonInconnu);
     return parJeton;
   }
-  const parIdentite = party.joueurs.find(
-    (s) => s.kind === 'humain' && s.identite === request.identity,
-  );
-  if (parIdentite !== undefined) return parIdentite;
+  const parIdentite = seatOfIdentity(party, request.identity);
+  if (parIdentite !== null) return parIdentite;
   fail('jeton_invalide', MESSAGES_PARTIE.jetonManquant);
 }
 
@@ -796,25 +917,27 @@ function premier(valeur: string | string[] | undefined): string | null {
   return coupe.length > 0 ? coupe : null;
 }
 
-/* ══════════════════════════ Le monde, par graine ══════════════════════════ */
+/* ══════════════════════════ Triche ════════════════════════════════════════ */
 
 /**
- * `buildWorld` coûte une seconde : on garde les mondes déjà construits. Cinq
- * suffisent — au-delà, la plus ancienne graine repart.
+ * Deux ordres que le moteur accepte et qu'aucun écran n'envoie.
+ *
+ * `StartGame` remplacerait la partie de tout le monde par une neuve. Et en
+ * bataille, le moteur applique l'ordre à la pile active sans demander à qui
+ * elle est : on ferait se rendre l'armée d'en face. Ses troupes, comme les
+ * gardes neutres, sont menées par `chooseCombatAction`, que le navigateur
+ * appelle aussi ; tout autre choix est refusé.
  */
-const mondes = new Map<number, WorldMap>();
-const MAX_MONDES = 5;
-
-function mondeDe(graine: number): WorldMap {
-  const connu = mondes.get(graine);
-  if (connu !== undefined) return connu;
-  const monde = buildWorld(graine);
-  if (mondes.size >= MAX_MONDES) {
-    const premiere = mondes.keys().next();
-    if (!premiere.done) mondes.delete(premiere.value);
+function refuserTriche(state: GameState, commande: Command, moi: PlayerId): void {
+  if (commande.type === 'StartGame') fail('commande_refusee', MESSAGES_PARTIE.pasDeRemiseAZero);
+  const { combat } = state;
+  if (commande.type !== 'CombatAction' || combat === null) return;
+  const mien = combat.attacker.player === moi ? 0 : 1;
+  const pile = activeUnit(combat);
+  if (pile === null || pile.side === mien) return;
+  if (!isDeepStrictEqual(commande.action, chooseCombatAction(state, combat))) {
+    fail('commande_refusee', MESSAGES_PARTIE.troupesDenFace);
   }
-  mondes.set(graine, monde);
-  return monde;
 }
 
 /* ══════════════════════════ Salon : cohérence ═════════════════════════════ */
@@ -937,7 +1060,7 @@ function setupDe(party: StoredParty): GameSetup {
 interface ToursIa {
   state: GameState;
   joues: PlayerId[];
-  journal: string[];
+  journal: GameState['journal'];
 }
 
 /**
@@ -948,10 +1071,16 @@ interface ToursIa {
 function deroulerIa(party: StoredParty, depart: GameState, world: WorldMap): ToursIa {
   let state = depart;
   const joues: PlayerId[] = [];
-  const journal: string[] = [];
+  const journal: GameState['journal'] = [];
+  invalidateWorldCache(world);
 
   for (let garde = 0; garde < MAX_TOURS_IA; garde++) {
     if (state.phase === 'termine') break;
+    // Une bannière confiée garde son jeton : son cousin peut encore revenir.
+    if (!party.joueurs.some((s) => s.jeton !== null && state.players[s.slot]?.alive === true)) {
+      clore(state);
+      break;
+    }
     const actif = state.activePlayer;
     const seat = party.joueurs.find((s) => s.slot === actif);
     if (seat === undefined || seat.kind !== 'ia') break;
@@ -968,11 +1097,59 @@ function deroulerIa(party: StoredParty, depart: GameState, world: WorldMap): Tou
       state = tour.state;
     }
 
-    for (const ligne of state.journal.slice(avant)) journal.push(ligne.text);
+    journal.push(...state.journal.slice(avant));
     joues.push(actif);
   }
 
   return { state, joues, journal };
+}
+
+/**
+ * Plus un cousin en lice : l'ordinateur jouerait seul, huit tours par requête,
+ * sans que personne ne puisse finir la partie. On la clôt, au renom.
+ */
+function clore(state: GameState): void {
+  const gagnant = standings(state).find((r) => state.players[r.player]?.alive === true)?.player ?? null;
+  state.phase = 'termine';
+  state.combat = null;
+  state.winner = gagnant;
+  state.endReason = 'Plus aucun cousin en lice : l’ordinateur garde le Forez.';
+  state.journal.push({ turn: state.turn, player: null, text: state.endReason, kind: 'danger' });
+  state.hash = stateHash(state);
+}
+
+/**
+ * Une bannière change de mains entre un cousin et l'ordinateur, puis les tours
+ * d'ordinateur en attente se jouent. La date du dernier ordre ne bouge que si
+ * l'un d'eux a joué : partir ou revenir ne rallonge l'attente de personne.
+ */
+function passerLaMain(
+  party: StoredParty,
+  seat: StoredSeat,
+  kind: 'humain' | 'ia',
+  world: WorldMap,
+  annonce: string,
+): void {
+  seat.kind = kind;
+  seat.profilIa = kind === 'ia' ? 'equilibre' : null;
+  const state = deserializeState(party.etat ?? '');
+  const joueur = state.players[seat.slot];
+  joueur.kind = kind;
+  if (kind === 'ia') joueur.aiProfile = 'equilibre';
+  else delete joueur.aiProfile;
+  state.journal.push({ turn: state.turn, player: null, text: annonce, kind: 'info' });
+  state.hash = stateHash(state);
+
+  const tours = deroulerIa(party, state, world);
+  party.seq += 1;
+  if (tours.joues.length > 0) party.majLe = new Date().toISOString();
+  enregistrerEtat(party, tours.state, true);
+}
+
+/** Laisse partir un cousin d'une partie dont la carte est perdue. */
+function siCartePerdue(err: unknown): null {
+  if (err instanceof HttpError && err.code === 'versions_incompatibles') return null;
+  throw err;
 }
 
 /**
@@ -989,7 +1166,7 @@ function enregistrerEtat(party: StoredParty, state: GameState, finDeTour: boolea
   if (state.phase === 'termine') {
     party.statut = 'terminee';
     party.gagnant = state.winner;
-    party.termineeLe = party.majLe;
+    party.termineeLe = new Date().toISOString();
   }
 
   const periodique = party.seq % SNAPSHOT_EVERY === 0;
@@ -1023,6 +1200,7 @@ function seatPublic(seat: StoredSeat, index: number, moi: boolean): PartySeatPub
     pret: seat.pret,
     moi,
     dernierVuLe: seat.dernierVuLe,
+    confiee: estConfiee(seat),
   };
 }
 
@@ -1032,10 +1210,7 @@ function salonPublic(
   jetonConnu: string | null,
 ): PartySalonPayload {
   const presente = jetonConnu ?? jetonDe(request);
-  const mien =
-    seatOfToken(party, presente) ??
-    party.joueurs.find((s) => s.kind === 'humain' && s.identite === request.identity) ??
-    null;
+  const mien = seatOfToken(party, presente) ?? seatOfIdentity(party, request.identity);
 
   return {
     code: party.code,
@@ -1059,28 +1234,13 @@ function salonPublic(
 }
 
 /**
- * L'état, vu par une bannière. Le brouillard des autres est remis à zéro :
- * la spécification (§5) exige que personne ne lise la carte du voisin.
- * L'empreinte renvoyée reste celle de l'état autoritaire : le client ne doit
- * pas la recalculer sur ce qu'il reçoit.
+ * L'état, vu par une bannière : `equite.ts` en retire ce qu'elle n'a pas à
+ * savoir. L'empreinte renvoyée reste celle de l'état autoritaire : le client ne
+ * doit pas la recalculer sur ce qu'il reçoit.
  */
-function etatPublic(party: StoredParty, moi: PlayerId): PartyStatePayload {
+function etatPublic(party: StoredParty, moi: PlayerId, cols: number): PartyStatePayload {
   const state = deserializeState(party.etat ?? '{}');
-  let masque = false;
-  for (const id of Object.keys(state.players) as PlayerId[]) {
-    if (id === moi) continue;
-    const joueur = state.players[id];
-    if (joueur === undefined) continue;
-    joueur.fog = new Uint8Array(joueur.fog.length);
-    joueur.buildQueue = [];
-    joueur.tavernOffers = [];
-    masque = true;
-  }
-  /* LE JOURNAL AUSSI se lit par bannière : sans ce filtre, chaque joueur
-     recevait la chronique COMPLÈTE de l'adversaire — ses constructions, ses
-     recrutements, ses sorts, dans des cités sous brouillard. La règle vit
-     dans `chronique.ts`, où les tests la tiennent. */
-  state.journal = journalServi(state.journal, moi);
+  masquerPour(state, moi, cols);
 
   const mien = party.joueurs.find((s) => s.slot === moi) ?? null;
   return {
@@ -1093,9 +1253,10 @@ function etatPublic(party: StoredParty, moi: PlayerId): PartyStatePayload {
     setup: setupDe(party),
     etat: serializeState(state),
     hash: party.hash ?? state.hash,
-    brouillardMasque: masque,
+    brouillardMasque: party.joueurs.some((s) => s.slot !== moi && s.kind !== 'libre'),
     joueurs: party.joueurs.map((s, i) => seatPublic(s, i, mien !== null && s.slot === mien.slot)),
     updatedAt: party.majLe,
+    majLe: party.majLe,
     gagnant: party.gagnant,
   };
 }
@@ -1103,6 +1264,7 @@ function etatPublic(party: StoredParty, moi: PlayerId): PartyStatePayload {
 function reponseCommande(
   party: StoredParty,
   moi: PlayerId,
+  cols: number,
   rejeu: boolean,
   journal: string[],
   toursIa: PlayerId[],
@@ -1115,6 +1277,6 @@ function reponseCommande(
     monTour: party.statut === 'en_cours' && party.activePlayer === moi,
     journal,
     toursIa,
-    etat: etatPublic(party, moi),
+    etat: etatPublic(party, moi, cols),
   };
 }

@@ -114,6 +114,27 @@ export function effacerLocal(): void {
   }
 }
 
+/** Dernière partie ouverte, quand elle est en ligne : c'est elle que « Reprendre » rouvre. */
+const CLEF_EN_LIGNE = 'auvergne.partie.courante';
+
+/** Retient (ou oublie, avec `null`) la partie en ligne en cours. Survit à la fermeture de l'onglet. */
+export function retenirEnLigne(code: string | null): void {
+  try {
+    if (code === null) localStorage.removeItem(CLEF_EN_LIGNE);
+    else localStorage.setItem(CLEF_EN_LIGNE, code);
+  } catch {
+    /* Stockage refusé : on repassera par la liste des parties. */
+  }
+}
+
+export function derniereEnLigne(): string | null {
+  try {
+    return localStorage.getItem(CLEF_EN_LIGNE);
+  } catch {
+    return null;
+  }
+}
+
 /** Vrai si une partie peut être reprise sans réseau. */
 export function partieReprenable(): boolean {
   return lireLocal() !== null;

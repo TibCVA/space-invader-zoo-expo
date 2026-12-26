@@ -88,6 +88,7 @@ export async function buildServer(
     databaseUrl: config.databaseUrl,
     dataDir: config.dataDir,
     forceMemory: config.forceMemoryStorage,
+    journaliser: (note) => app.log.warn(note),
   });
   for (const note of notes) app.log.info(note);
 
@@ -132,6 +133,13 @@ export async function buildServer(
   app.setNotFoundHandler(async (request, reply) => {
     if (request.url.startsWith('/api/') || request.url === API.health) {
       return sendError(reply, 'route_introuvable', MESSAGES.routeIntrouvable);
+    }
+    // Un fichier absent n'est pas une page : après une mise en ligne, un onglet
+    // resté ouvert réclame des morceaux disparus et recevait `index.html`, qu'il
+    // prenait pour du code.
+    if (/^\/assets\/|\.\w+$/.test(request.url.split('?')[0])) {
+      reply.header('cache-control', 'no-store');
+      return sendError(reply, 'route_introuvable', MESSAGES.fichierIntrouvable);
     }
     return statics.fallback(request, reply);
   });

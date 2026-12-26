@@ -21,7 +21,7 @@
  * octet en **petit-boutiste explicite** : le résultat ne dépend pas de
  * l'endianness de la machine.
  */
-import type { GameState, PlayerId } from '@auvergne/engine';
+import type { GameState, PlayerId, WorldMap } from '@auvergne/engine';
 import { hashState } from '@auvergne/engine';
 
 /* ── Base64 portable ────────────────────────────────────────────────────── */
@@ -417,6 +417,52 @@ function assertState(state: Record<string, unknown>): void {
       );
     }
   }
+}
+
+/* ── Le monde, figé avec sa partie ──────────────────────────────────────── */
+
+/** Les couches de la carte, une valeur par case, et leur type exact. */
+const COUCHES = [
+  ['terrain', Uint8Array],
+  ['region', Uint8Array],
+  ['elevation', Int16Array],
+  ['slope', Uint8Array],
+  ['flags', Uint16Array],
+  ['objectAt', Uint32Array],
+] as const;
+
+/**
+ * Le monde en JSON, couches en base64. Une partie dure des semaines, et une
+ * mise en ligne peut changer la carte entre deux tours : on garde celle sur
+ * laquelle les cousins ont commencé.
+ */
+export function serializeWorld(world: WorldMap): string {
+  return JSON.stringify(world, replacer);
+}
+
+/** Relit un monde figé. Lève une `SerializationError` si une couche manque. */
+export function deserializeWorld(json: string): WorldMap {
+  let lu: unknown;
+  try {
+    lu = JSON.parse(json, reviver) as unknown;
+  } catch (err) {
+    if (err instanceof SerializationError) throw err;
+    throw new SerializationError("Monde illisible : le contenu n'est pas du JSON valide.");
+  }
+  if (!isRawObject(lu) || !Number.isInteger(lu.cols) || !Number.isInteger(lu.rows)) {
+    throw new SerializationError('Monde illisible : ses dimensions manquent.');
+  }
+  const cases = (lu.cols as number) * (lu.rows as number);
+  for (const [nom, Type] of COUCHES) {
+    const couche = lu[nom];
+    if (!(couche instanceof Type) || couche.length !== cases) {
+      throw new SerializationError(`Monde illisible : la couche « ${nom} » est absente ou tronquée.`);
+    }
+  }
+  if (!Array.isArray(lu.objects) || !Array.isArray(lu.anchors)) {
+    throw new SerializationError('Monde illisible : ses lieux manquent.');
+  }
+  return lu as unknown as WorldMap;
 }
 
 /* ── Hash & intégrité ───────────────────────────────────────────────────── */

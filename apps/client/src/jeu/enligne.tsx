@@ -3,23 +3,24 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { HEROES } from '@auvergne/content';
 import type { FactionId, HeroId } from '@auvergne/engine';
 import type { StartKey } from '@auvergne/map';
-import { libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
-import { abandonner, codeValide, copierDansPressePapier, creerPartie, ErreurPartie, jetonDe, lancer, lienDePartage, mesPartiesSilencieuses, modifier, normaliserCode, reglerIa, rejoindre } from '../online/api.js';
-import { ErreurEntree, installerPartieEnLigne } from '../online/partie.js';
-import { autorisationNotifications, demanderNotifications } from '../online/rappels.js';
+import { DELAI_CONFIER_MS, libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
+import { abandonner, codeValide, confier, copierDansPressePapier, creerPartie, lancer, lienDePartage, lienPrive, mesPartiesSilencieuses, modifier, normaliserCode, reglerIa, rejoindre, reprendreMain } from '../online/api.js';
+import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
+import { autorisationNotifications, demanderNotifications, verifierNotifications } from '../online/rappels.js';
 import { useSession, useSessionDe } from '../online/session.js';
 import { navigate } from '../router.js';
+import { tempsEcoule } from '../screens/format.js';
 import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { ChoixCousin, ChoixDepart, departLibre, herosLibre, nomDepart } from './maison.js';
 import { DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
 
-const PANNE = 'Le serveur des parties est injoignable. Réessayez dans un instant : rien n’est perdu.';
-const dire = (e: unknown): string => (e instanceof ErreurPartie || e instanceof ErreurEntree ? e.message : PANNE);
-
-export function Prevenir(): ReactElement | null {
+/** On ne promet un rappel que s'il peut partir, et on dit jusqu'où il porte. */
+export function Prevenir(): ReactElement {
   const [a, setA] = useState(autorisationNotifications);
-  if (a !== 'default') return a === 'granted' ? <p className="petit ton-vert">Votre navigateur vous préviendra quand ce sera à vous.</p> : null;
+  useEffect(() => void verifierNotifications().then(setA), []);
+  if (a === 'granted') return <p className="petit ton-vert">Gardez cette page ouverte, même cachée derrière une autre : elle vous sonnera quand ce sera à vous. Fermée, elle se tait.</p>;
+  if (a !== 'default') return <p className="petit doux">{a === 'denied' ? 'Les rappels sont coupés dans les réglages de votre navigateur.' : 'Pas de rappel possible sur cet appareil.'} Repassez de temps en temps : l’accueil dira « à vous ! ».</p>;
   return (
     <Bouton taille="mini" icone="cloche" onClick={() => void demanderNotifications().then(setA)}>
       Me prévenir quand c’est à moi
@@ -56,7 +57,7 @@ export function EnLigne(): ReactElement {
   return (
     <Page titre="Avec les cousins" retour={() => navigate({ name: 'accueil' })}>
       {erreur ? <p className="tuile ton-rouge" role="alert" style={{ padding: 12, marginBottom: 14 }}>{erreur}</p> : null}
-      {mes === null ? <p className="tuile ton-rouge" role="status" style={{ padding: 12, marginBottom: 14 }}>{PANNE}</p> : null}
+      {mes === null ? <p className="tuile ton-rouge" role="status" style={{ padding: 12, marginBottom: 14 }}>{dire(null)}</p> : null}
       {l.length ? (
         <div className="section">
           <h3>Vos parties en cours</h3>
@@ -149,7 +150,7 @@ export function Salon({ code }: { code: string }): ReactElement {
       .then(() => navigate({ name: 'partie' }))
       .catch((x: unknown) => {
         regie().patienter(null);
-        setAvis(dire(x));
+        if (!signalerRupture(x)) setAvis(dire(x));
       })
       .finally(() => setTravail(false));
   };
@@ -184,11 +185,15 @@ export function Salon({ code }: { code: string }): ReactElement {
         <div className="tuile" style={{ padding: 26, textAlign: 'center', marginBottom: 20 }}>
           <Icon name={e.monTour ? 'epee' : 'sablier'} size={64} />
           <h2 style={{ color: '#ffe3a0', margin: '8px 0' }}>{e.monTour ? 'À vous de jouer' : (e.attente ?? libelleAttente(null))}</h2>
-          <p className="doux" style={{ marginBottom: 16 }}>{e.monTour ? 'Prenez le temps qu’il faut. Personne ne voit votre carte.' : 'Rien à faire pour l’instant. Vous pouvez fermer cette page : la partie ne bouge pas.'}</p>
-          {e.etat && jetonDe(code) ? <Bouton id="entrer-partie" genre="or" taille="grand" icone="carte" inactif={travail} onClick={entrer}>{e.monTour ? 'Entrer dans la partie' : 'Regarder la carte'}</Bouton> : null}
+          <p className="doux" style={{ marginBottom: 16 }}>{e.monTour ? 'Prenez le temps qu’il faut. Personne ne voit votre carte.' : `Depuis ${tempsEcoule(e.majLe ?? '')}. Vous pouvez fermer cette page : la partie ne bouge pas.`}</p>
+          {e.etat && e.monSlot ? <Bouton id="entrer-partie" genre="or" taille="grand" icone="carte" inactif={travail} onClick={entrer}>{e.monTour ? 'Entrer dans la partie' : 'Regarder la carte'}</Bouton> : null}
+          {moi?.confiee ? <p style={{ marginTop: 14 }}>L’ordinateur tient votre bannière depuis votre longue absence. <Bouton id="reprendre-main" taille="mini" genre="or" inactif={travail} onClick={() => void faire(() => reprendreMain(code))}>La reprendre</Bouton></p> : null}
+          {!e.monTour && e.monSlot && e.majLe ? <Retardataire majLe={e.majLe} qui={salon?.joueurs.find((j) => j.slot === e.activePlayer) ?? null} travail={travail} confier={() => void faire(() => confier(code))} /> : null}
           <div style={{ marginTop: 14 }}><Prevenir /></div>
+          {e.monSlot ? <AutreAppareil code={code} /> : null}
         </div>
       ) : null}
+      {e.codeErreur === 'versions_incompatibles' ? <p style={{ marginBottom: 12 }}><Bouton genre="or" onClick={() => location.reload()}>Recharger la page</Bouton></p> : null}
       {e.statut === 'terminee' ? <p className="tuile" style={{ padding: 20 }}>{salon?.gagnant ? `La maison ${salon.joueurs.find((j) => j.slot === salon.gagnant)?.nom ?? salon.gagnant} l’emporte.` : 'La partie est terminée.'}</p> : null}
 
       {salon && enSalon && !moi && place ? (
@@ -225,6 +230,7 @@ export function Salon({ code }: { code: string }): ReactElement {
               <p className="doux">Votre place est gardée, même page fermée. C’est l’hôte qui donne le départ.</p>
             )}
             <div style={{ marginTop: 12 }}><Prevenir /></div>
+            <AutreAppareil code={code} />
           </div>
         </div>
       ) : null}
@@ -236,6 +242,41 @@ export function Salon({ code }: { code: string }): ReactElement {
         </Fenetre>
       ) : null}
     </Page>
+  );
+}
+
+/**
+ * Un cousin qui tarde. Passé 48 h, tout joueur assis peut confier la bannière à
+ * l'ordinateur, et pas seulement l'hôte : l'absent, c'est peut-être lui.
+ */
+function Retardataire({ majLe, qui, travail, confier }: { majLe: string; qui: PartySeatPublic | null; travail: boolean; confier: () => void }): ReactElement | null {
+  const [sur, setSur] = useState(false);
+  if (qui?.kind !== 'humain' || Date.now() - Date.parse(majLe) < DELAI_CONFIER_MS) return null;
+  return (
+    <div style={{ marginTop: 14 }}>
+      {sur ? <p className="petit" style={{ marginBottom: 8 }}>L’ordinateur jouera pour {qui.nom ?? 'cette maison'}, qui pourra reprendre sa bannière en revenant. Prévenez-le quand même, c’est la famille.</p> : null}
+      <Bouton id="confier-banniere" taille="mini" genre={sur ? 'or' : ''} icone="sablier" inactif={travail} onClick={() => (sur ? confier() : setSur(true))}>{sur ? 'Oui, on avance' : 'Confier sa bannière à l’ordinateur'}</Bouton>
+    </div>
+  );
+}
+
+/** La clef de MA bannière, à garder pour soi : rien à voir avec le lien d'invitation. */
+function AutreAppareil({ code }: { code: string }): ReactElement | null {
+  const [ouvert, setOuvert] = useState(false);
+  const [fait, setFait] = useState(false);
+  const lien = lienPrive(code);
+  if (!lien) return null;
+  return (
+    <div style={{ marginTop: 14 }}>
+      <Bouton id="autre-appareil" taille="mini" genre="nu" icone="coffre" onClick={() => { setOuvert(true); void copierDansPressePapier(lien).then(setFait); }}>Continuer sur un autre appareil</Bouton>
+      {ouvert ? (
+        <div className="tuile" style={{ padding: 12, marginTop: 8, textAlign: 'center' }}>
+          <p className="ton-rouge">{fait ? 'Lien copié. ' : ''}Ce lien est la clef de votre bannière : ne l’envoyez qu’à vous-même. Un cousin qui l’ouvre joue à votre place.</p>
+          <input className="champ" readOnly value={lien} aria-label="Lien privé de votre bannière" onFocus={(x) => x.target.select()} style={{ margin: '8px 0', fontSize: '.86em' }} />
+          <p className="petit doux">Ouvrez-le sur l’autre appareil, et reprenez où vous en étiez.</p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

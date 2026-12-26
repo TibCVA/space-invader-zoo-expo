@@ -5,15 +5,16 @@
  * serveur doit répondre 200 sur `/health` **sans aucune base de données**.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { API, PROTOCOL_VERSION, type HealthPayload } from '@auvergne/protocol';
+import { fileURLToPath } from 'node:url';
+import { API, PARTIES_API, PROTOCOL_VERSION, type HealthPayload } from '@auvergne/protocol';
 import { ENGINE_VERSION } from '@auvergne/engine';
 import { CONTENT_VERSION } from '@auvergne/content';
 import { MAP_VERSION } from '@auvergne/map';
 import { startTestServer, setCookies, type TestServer } from './testkit.js';
-import { sanitizeUrl } from './server.js';
+import { buildServer, sanitizeUrl } from './server.js';
 import { escapeHtml } from './health.js';
 import { absolutiserPartage, isFingerprinted } from './static.js';
 import { identityTag, isIdentity, newIdentity } from './identity.js';
@@ -60,6 +61,50 @@ describe('GET /health', () => {
       'version',
     ]);
   });
+});
+
+describe('une base configurée qui ne répond pas', () => {
+  it('refuse en le disant, n’écrit rien ailleurs, et la santé répond toujours', async () => {
+    const dossier = await mkdtemp(join(tmpdir(), 'forez-base-muette-'));
+    const { app, ctx } = await buildServer({
+      silent: true,
+      production: false,
+      databaseUrl: 'postgresql://forez:motdepasse@127.0.0.1:1/forez',
+      forceMemoryStorage: false,
+      dataDir: dossier,
+      clientDirOverride: null,
+      commit: 'essai0000',
+    });
+    try {
+      const sante = await app.inject({ method: 'GET', url: API.health });
+      expect(sante.statusCode).toBe(200);
+      expect(sante.json<HealthPayload>()).toMatchObject({ ok: true, base: 'postgres', stockage: 'en_attente' });
+
+      const creation = { bannieres: 2, duree: 'standard', victoire: 'couronne' };
+      const refus = await Promise.all([
+        app.inject({ method: 'POST', url: PARTIES_API.racine, payload: creation }),
+        app.inject({ method: 'GET', url: PARTIES_API.mesParties }),
+        app.inject({ method: 'GET', url: PARTIES_API.pouls('FOREZ-7K2P') }),
+        app.inject({ method: 'GET', url: PARTIES_API.etat('FOREZ-7K2P') }),
+        app.inject({ method: 'GET', url: API.saves }),
+        app.inject({ method: 'GET', url: API.profile }),
+      ]);
+      for (const r of refus) {
+        expect(r.statusCode).toBe(503);
+        expect(r.json<{ code: string }>().code).toBe('stockage_indisponible');
+      }
+
+      const page = await app.inject({ method: 'GET', url: API.diagnostic, headers: { accept: 'text/html' } });
+      expect(page.statusCode).toBe(200);
+      expect(page.body).toContain('ne répond pas');
+      expect(page.body).not.toContain('motdepasse');
+      expect(await readdir(dossier)).toEqual([]);
+    } finally {
+      await app.close();
+      await ctx.storage.close();
+      await rm(dossier, { recursive: true, force: true });
+    }
+  }, 30_000);
 });
 
 describe('GET /api/diagnostic', () => {
@@ -327,6 +372,37 @@ describe('service du client', () => {
   });
 });
 
+describe('un fichier absent', () => {
+  it('donne 404 et non la page d’accueil, client compilé ou pas', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'forez-client-'));
+    await writeFile(join(dist, 'index.html'), '<!doctype html><title>Forez</title>');
+    const avec = await startTestServer({ clientDir: dist });
+    const sans = await startTestServer({ clientDir: join(dist, 'absent') });
+    try {
+      for (const serveur of [avec, sans]) {
+        for (const url of ['/assets/scene-AbCd1234.js', '/assets/police', '/img/carte/perdue.webp?v=2']) {
+          // Un navigateur demande ses scripts et ses images en acceptant tout.
+          const r = await serveur.call({ method: 'GET', url, headers: { accept: '*/*' } });
+          expect(r.statusCode).toBe(404);
+          expect(r.headers['cache-control']).toBe('no-store');
+          expect(r.json<{ code: string }>().code).toBe('route_introuvable');
+        }
+      }
+      // Une navigation, elle, trouve toujours le jeu.
+      const page = await avec.call({
+        method: 'GET',
+        url: '/jouer',
+        headers: { accept: 'text/html', host: 'essai.example' }, // la page est gardée par hôte
+      });
+      expect(page.body).toContain('<title>Forez</title>');
+    } finally {
+      await avec.stop();
+      await sans.stop();
+      await rm(dist, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('utilitaires', () => {
   it('la chaîne de requête est retirée des journaux', () => {
     expect(sanitizeUrl('/api/saves?force=1&jeton=abc')).toBe('/api/saves?…');
@@ -363,25 +439,22 @@ describe('la carte de partage du lien', () => {
    *    rognage coupe l'un des trois.
    */
   it('rend absolue l’adresse de la vignette, sur l’hôte de la requête', async () => {
-    const reponse = await srv.app.inject({
+    // La page source porte les mêmes balises que la page compilée : la lire
+    // garde l'essai valable quand le client n'a pas encore été construit.
+    const source = await startTestServer({
+      clientDir: fileURLToPath(new URL('../../client', import.meta.url)),
+    });
+    const reponse = await source.call({
       method: 'GET',
       url: '/',
       headers: { accept: 'text/html', host: 'auvergne.example' },
     });
+    await source.stop();
     expect(reponse.statusCode).toBe(200);
     const html = reponse.body;
-    /* Le client compilé n'existe pas forcément dans l'environnement de test :
-       sans lui, la page servie est la page de diagnostic et il n'y a rien à
-       garder. On ne fait pas semblant de mesurer. */
-    if (!html.includes('og:image')) {
-      expect(html, 'ni vignette ni page de diagnostic : la page servie a changé').toContain(
-        'Auvergne',
-      );
-      return;
-    }
     expect(html).toMatch(/property="og:image" content="https?:\/\/auvergne\.example\/img\/teaser\//);
-    expect(html).toContain('property="og:image:width" content="1672"');
-    expect(html).toContain('property="og:image:height" content="941"');
+    expect(html).toContain('property="og:image:width" content="1200"');
+    expect(html).toContain('property="og:image:height" content="675"');
     expect(html).toContain('name="twitter:card" content="summary_large_image"');
     /* Et rien d'autre n'a été réécrit : le reste du document garde ses adresses
        relatives, sans quoi un déploiement derrière un autre nom se casserait. */

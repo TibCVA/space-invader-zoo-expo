@@ -72,6 +72,8 @@ export interface EnvoiEchec {
   message: string;
   /** vrai si l'échec est temporaire : réseau, 429, 5xx */
   temporaire: boolean;
+  /** code stable du refus (`versions_incompatibles`…), `null` sans réponse du serveur */
+  code: string | null;
   tentatives: number;
 }
 
@@ -140,9 +142,10 @@ export async function envoyerCommandeFiable(
       return { issue: 'applique', cle, charge, tentatives };
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') {
-        return { issue: 'echec', cle, message: 'Envoi interrompu.', temporaire: true, tentatives };
+        return { issue: 'echec', cle, message: 'Envoi interrompu.', temporaire: true, code: null, tentatives };
       }
-      if (cause instanceof ErreurConflit) {
+      /* tous les 409 ne disent pas « en retard » : versions, partie terminée… */
+      if (cause instanceof ErreurConflit && (cause.etat !== null || cause.code === 'sequence_perimee')) {
         return {
           issue: 'conflit',
           cle,
@@ -154,7 +157,8 @@ export async function envoyerCommandeFiable(
       if (!estTemporaire(cause)) {
         const message =
           cause instanceof ErreurPartie ? cause.message : "Le serveur a refusé l'action.";
-        return { issue: 'echec', cle, message, temporaire: false, tentatives };
+        const code = cause instanceof ErreurPartie ? cause.code : null;
+        return { issue: 'echec', cle, message, temporaire: false, code, tentatives };
       }
       dernier = cause instanceof Error ? cause.message : dernier;
       if (tentatives < maximum) {
@@ -163,17 +167,11 @@ export async function envoyerCommandeFiable(
     }
   }
 
-  return { issue: 'echec', cle, message: dernier, temporaire: true, tentatives };
+  return { issue: 'echec', cle, message: dernier, temporaire: true, code: null, tentatives };
 }
 
 /**
- * Message français d'un conflit, prêt à afficher. Le geste du joueur n'est pas
- * perdu : c'est ce que la phrase doit dire, avant tout le reste.
+ * Le message d'un conflit. La cause la plus courante n'est pas un cousin (la
+ * main est à nous) mais un autre de nos appareils, resté ouvert.
  */
-export function messageConflit(resultat: EnvoiConflit): string {
-  const suite =
-    resultat.etat === null
-      ? 'La partie est rechargée ; recommencez votre geste.'
-      : "La partie vient d'être rechargée : votre geste peut être confirmé de nouveau.";
-  return `Un autre joueur a joué avant vous. ${suite}`;
-}
+export const MESSAGE_CONFLIT = 'La partie avait avancé ailleurs. La voici à jour : refaites votre geste s’il tient toujours.';

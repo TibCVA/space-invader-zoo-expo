@@ -12,6 +12,7 @@ import type { Profile, SaveSlot } from '@auvergne/protocol';
 import {
   sortParties,
   sortSlots,
+  type PartyPulse,
   type SaveMeta,
   type Storage,
   type StorageKind,
@@ -28,12 +29,14 @@ interface Bucket {
 
 export class MemoryStorage implements Storage {
   readonly kind: StorageKind = 'memoire';
+  readonly pret = true;
   readonly label: string;
 
   private readonly buckets = new Map<string, Bucket>();
 
   /** Parties en ligne, indexées par code. */
   private readonly parties = new Map<string, StoredParty>();
+  private readonly mondes = new Map<string, Uint8Array>();
 
   constructor(label = 'Stockage en mémoire') {
     this.label = label;
@@ -132,6 +135,19 @@ export class MemoryStorage implements Storage {
     this.parties.set(party.code, clone(party));
   }
 
+  async getPulse(code: string): Promise<PartyPulse | null> {
+    const p = this.parties.get(code);
+    return p === undefined ? null : { seq: p.seq, activePlayer: p.activePlayer, majLe: p.majLe };
+  }
+
+  async putWorld(code: string, monde: Uint8Array): Promise<void> {
+    this.mondes.set(code, monde);
+  }
+
+  async getWorld(code: string): Promise<Uint8Array | null> {
+    return this.mondes.get(code) ?? null;
+  }
+
   async listPartiesOf(identity: string): Promise<StoredParty[]> {
     const out: StoredParty[] = [];
     for (const party of this.parties.values()) {
@@ -154,6 +170,7 @@ export class MemoryStorage implements Storage {
   async close(): Promise<void> {
     this.buckets.clear();
     this.parties.clear();
+    this.mondes.clear();
   }
 }
 

@@ -6,11 +6,11 @@ import { MAP_VERSION, START_SETS, type StartKey } from '@auvergne/map';
 import { deserializeState, type SaveSlot } from '@auvergne/protocol';
 import { appliquerVolumes, demarrerTheme } from '../landing/audio-bridge.js';
 import { applySettings, loadSettings, saveSettings, type Finesse, type GameSettings } from '../landing/settings.js';
-import { lireEtat, mesPartiesSilencieuses } from '../online/api.js';
-import { installerPartieEnLigne } from '../online/partie.js';
+import { ErreurPartie, ErreurReseau, estTemporaire, lireEtat, mesPartiesSilencieuses } from '../online/api.js';
+import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { choisirQualite } from '../rendu/qualite.js';
 import { navigate } from '../router.js';
-import { chargerEmplacement, effacerLocal, listerEmplacements, partieReprenable, reprendreLocal, resumeEmplacement, supprimerEmplacement } from '../state/persistence.js';
+import { chargerEmplacement, derniereEnLigne, effacerLocal, listerEmplacements, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
 import { chargerPartie, demarrerPartie, getState, poserNotice } from '../state/store.js';
 import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '../ui/bases.js';
 import { autreFaction, ChoixCousin, ChoixDepart, herosLibre } from './maison.js';
@@ -46,37 +46,58 @@ const PENSEES = [
   'La pluie du matin n’arrête pas le pèlerin. Celle de l’après-midi, si.',
 ];
 
-/** Partie en ligne ouverte dans cet onglet : c'est elle qu'on retrouve en rechargeant. */
-export const CLEF_COURANTE = 'auvergne.partie.courante';
-
-/** Retrouve la partie en cours : celle de l'onglet, sinon celle du serveur, sinon celle de l'appareil. */
+/**
+ * Retrouve la partie en cours : celle déjà ouverte, sinon la dernière si elle
+ * est en ligne, sinon celle de l'appareil. Un serveur muet ne fait jamais
+ * glisser d'une partie à l'autre : on le dit, et le bouton reste là.
+ */
 export async function reprendre(): Promise<boolean> {
   const { game } = getState();
   if (game && game.phase !== 'termine') {
     navigate({ name: 'partie' });
     return true;
   }
-  const code = sessionStorage.getItem(CLEF_COURANTE);
-  if (code) {
-    const charge = await lireEtat(code).catch(() => null);
-    if (charge) {
-      await installerPartieEnLigne(charge);
-      navigate({ name: 'partie' });
-      return true;
-    }
+  const code = derniereEnLigne();
+  if (code === null) return reprendreSurAppareil();
+  regie().patienter('On retrouve votre place…');
+  try {
+    const charge = await lireEtat(code);
+    if (!charge) throw new ErreurReseau();
+    await installerPartieEnLigne(charge);
+    navigate({ name: 'partie' });
+    return true;
+  } catch (e) {
+    regie().patienter(null);
+    if (signalerRupture(e)) return false;
+    /* partie disparue, ou bannière perdue : inutile de la reproposer sans fin */
+    if (e instanceof ErreurPartie && !estTemporaire(e)) retenirEnLigne(null);
+    poserNotice(dire(e));
+    return false;
   }
-  const r = reprendreLocal();
-  if (!r) return false;
-  const { buildWorld } = await import('@auvergne/map');
-  const humain = r.setup.players.find((p) => p.kind === 'humain' && p.id === r.state.activePlayer) ?? r.setup.players.find((p) => p.kind === 'humain');
-  chargerPartie({ state: r.state, world: buildWorld(r.setup.seed), setup: r.setup, slot: r.slot, commands: r.commands, ...(humain ? { localPlayer: humain.id } : {}) });
-  navigate({ name: 'partie' });
-  return true;
+}
+
+async function reprendreSurAppareil(): Promise<boolean> {
+  regie().patienter('On retrouve votre place…');
+  try {
+    const r = reprendreLocal();
+    if (!r) throw new Error();
+    const { buildWorld } = await import('@auvergne/map');
+    const humain = r.setup.players.find((p) => p.kind === 'humain' && p.id === r.state.activePlayer) ?? r.setup.players.find((p) => p.kind === 'humain');
+    chargerPartie({ state: r.state, world: buildWorld(r.setup.seed), setup: r.setup, slot: r.slot, commands: r.commands, ...(humain ? { localPlayer: humain.id } : {}) });
+    navigate({ name: 'partie' });
+    return true;
+  } catch {
+    regie().patienter(null);
+    if (partieReprenable()) poserNotice('Cette partie n’a pas pu être relue.');
+    return false;
+  }
 }
 
 export function Accueil(): ReactElement {
   const [enAttente, setAttente] = useState(0);
-  const peut = partieReprenable() || Boolean(getState().game);
+  const { game, enLigne } = getState();
+  const cousins = game ? enLigne : derniereEnLigne();
+  const peut = game !== null || cousins !== null || partieReprenable();
   const pensee = useMemo(() => PENSEES[Math.floor(Math.random() * PENSEES.length)]!, []);
   useEffect(() => {
     demarrerTheme('accueil');
@@ -90,7 +111,12 @@ export function Accueil(): ReactElement {
         <h1><img src="/img/teaser/logo.webp" alt="Les Comtes du Forez" width={1382} height={460} /></h1>
         <p className="sous-titre">Deux clans, douze cousins, un comté.</p>
         <nav className="menu">
-          {peut ? <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => { regie().patienter('On retrouve votre place…'); void reprendre().then((ok) => { if (ok) return; regie().patienter(null); poserNotice('Cette partie n’a pas pu être relue.'); }); }}>Reprendre</Bouton> : null}
+          {peut ? (
+            <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => void reprendre()}>
+              Reprendre
+              {cousins ? <small>avec les cousins</small> : null}
+            </Bouton>
+          ) : null}
           <Bouton id="nouvelle-partie" genre={peut ? '' : 'or'} taille="grand" icone="banniere" onClick={() => jouer(1)}>
             Jouer seul
             <small>contre l’ordinateur</small>
@@ -205,7 +231,6 @@ export function NouvellePartie(): ReactElement {
       /* navigation privée : tant pis pour la mémoire */
     }
     effacerLocal();
-    sessionStorage.removeItem(CLEF_COURANTE);
     const jeux = START_SETS[maisons as 2 | 3 | 4 | 5];
     const possibles = depart ? jeux.filter((l) => l.includes(depart)) : jeux;
     const places = [...(possibles[de % possibles.length] ?? jeux[0]!)];
@@ -336,7 +361,7 @@ export function PartiesGardees(): ReactElement {
             <h3 className="ton-or">La partie en cours sur cet appareil</h3>
             <div className="petit doux">Gardée à chaque tour.</div>
           </div>
-          <Bouton genre="or" onClick={() => void reprendre()}>Reprendre</Bouton>
+          <Bouton genre="or" onClick={() => void reprendreSurAppareil()}>Reprendre</Bouton>
         </div>
       ) : null}
       {l === undefined ? <p className="doux">On fouille les archives…</p> : l === null ? <p className="doux">Les archives du serveur sont hors d’atteinte. La partie de cet appareil, elle, est en sûreté.</p> : l.length === 0 ? <p className="conte">Aucune archive. L’Histoire commence donc par vous.</p> : (

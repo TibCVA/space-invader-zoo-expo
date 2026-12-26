@@ -13,6 +13,7 @@
 
 import { useSyncExternalStore } from 'react';
 import type { HeroUid, TownUid } from '@auvergne/engine';
+import { jetonDe, retenirJeton } from './online/api.js';
 
 /* ─────────────────────────────── Le modèle ──────────────────────────────── */
 
@@ -266,12 +267,26 @@ export function routeTitle(route: Route): string {
 
 /* ────────────────────────────── Le magasin ──────────────────────────────── */
 
+/**
+ * Lit l'adresse. Un lien privé `#/en-ligne/CODE/JETON` donne la clef d'une
+ * bannière : on la range, puis on l'efface de l'adresse et de l'historique,
+ * pour qu'elle ne parte pas dans une capture d'écran ou un lien recopié.
+ */
+export function lireAdresse(): string {
+  const [, code, jeton] = /^#\/en-ligne\/([^/]+)\/([0-9a-f]{32})$/i.exec(location.hash) ?? [];
+  if (!code || !jeton) return location.hash;
+  const deja = jetonDe(code);
+  if (deja === null || deja === jeton || window.confirm('Cet appareil tient déjà une autre bannière dans cette partie. Prendre celle du lien à la place ?')) retenirJeton(code, jeton);
+  history.replaceState(null, '', `${location.pathname}${location.search}#/en-ligne/${code}`);
+  return location.hash;
+}
+
 const listeners = new Set<() => void>();
-let courante: Route = parseRoute(typeof location === 'undefined' ? '#/' : location.hash);
-let fragmentConnu = typeof location === 'undefined' ? '#/' : location.hash;
+let fragmentConnu = typeof location === 'undefined' ? '#/' : lireAdresse();
+let courante: Route = parseRoute(fragmentConnu);
 
 function relire(): void {
-  const fragment = location.hash;
+  const fragment = lireAdresse();
   if (fragment === fragmentConnu) return;
   fragmentConnu = fragment;
   courante = parseRoute(fragment);

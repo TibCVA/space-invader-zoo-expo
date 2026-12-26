@@ -1,0 +1,170 @@
+/**
+ * La régie face au serveur et aux pannes. Les scènes 3D sont de carton ; le
+ * magasin et le moteur de règles sont les vrais.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chooseCombatAction, createGame, startCombat, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { bootstrapEngine } from '@auvergne/game';
+import { buildWorld } from '@auvergne/map';
+import { setupDePapier } from '../online/serveur-de-papier.js';
+import type { Moteur } from '../rendu/moteur.js';
+import { adopterEtatDuServeur, chargerPartie, getState, reinitialiser } from '../state/store.js';
+import { Regie } from './regie.js';
+
+const scenes = vi.hoisted(() => {
+  const rien = (): void => undefined;
+  const tard = (): Promise<void> => Promise.resolve();
+  const carton = (): object => ({
+    evenements: {}, cam: { placer: rien, voler: tard }, ambiance: { heure: 0.3 }, etiquettes: { remove: rien },
+    synchroniser: rien, reglerHeure: rien, choisir: rien, montrerChemin: rien, montrerPortee: rien, marcher: tard, nuit: tard, aube: tard, liberer: rien, ouverture: tard, jouer: tard, victoire: tard,
+  });
+  return { carte: vi.fn(async () => carton()), combat: vi.fn(async () => carton()), cite: vi.fn(async () => carton()) };
+});
+vi.mock('../carte/aventure.js', () => ({ SceneAventure: { creer: scenes.carte } }));
+vi.mock('../combat/scene.js', () => ({ SceneCombat: { creer: scenes.combat } }));
+vi.mock('../cite/scene.js', () => ({ SceneCite: { creer: scenes.cite }, vitrine: () => ({}) }));
+vi.mock('../landing/audio-bridge.js', () => ({ demarrerTheme: () => undefined, jouerEffet: () => undefined, reglerAmbiance: () => undefined }));
+
+let world: WorldMap;
+let setup: GameSetup;
+let depart: GameState;
+let moi: PlayerId;
+let autre: PlayerId;
+let regie: Regie;
+const perdu = new TypeError('Failed to fetch dynamically imported module');
+
+beforeAll(() => {
+  bootstrapEngine();
+  setup = setupDePapier();
+  world = buildWorld(setup.seed);
+  depart = createGame(setup, world);
+  moi = depart.activePlayer;
+  autre = depart.turnOrder.find((p) => p !== moi)!;
+});
+beforeEach(() => {
+  const l = { origin: '', pathname: '/', search: '', hash: '#/partie' };
+  vi.stubGlobal('location', l);
+  vi.stubGlobal('history', { replaceState: (_a: unknown, _b: string, u: string) => void (l.hash = u.slice(u.indexOf('#'))) });
+  vi.stubGlobal('document', { body: { append: () => undefined } });
+  regie = new Regie({ montrer: () => undefined, voiler: () => Promise.resolve() } as unknown as Moteur);
+});
+afterEach(() => {
+  reinitialiser();
+  vi.unstubAllGlobals();
+  for (const s of Object.values(scenes)) s.mockClear();
+});
+
+const etat = (): ReturnType<Regie['etat']['lire']> => regie.etat.lire();
+const modifie = (f: (g: GameState) => void): GameState => {
+  const g = structuredClone(getState().game ?? depart);
+  f(g);
+  return g;
+};
+const ouvrir = async (f: (g: GameState) => void = () => undefined): Promise<void> => {
+  chargerPartie({ state: modifie(f), world, setup, localPlayer: moi, enLigne: 'FOREZ-7K2P' });
+  await regie.entrer();
+};
+const recevoir = (f: (g: GameState) => void): void => adopterEtatDuServeur(modifie(f), setup);
+const bataille = (g: GameState, count = 30): void => {
+  const [a, d] = [moi, autre].map((p) => Object.values(g.heroes).find((h) => h.owner === p)!);
+  a!.army = [{ creature: 'granit_t1', count }, { creature: 'granit_t2', count: 20 }, null, null, null, null, null];
+  d!.army = [{ creature: 'granit_t1', count: 30 }, null, null, null, null, null, null];
+  g.combat = startCombat(g, { attacker: { player: moi, hero: a!.uid, army: a!.army }, defender: { player: autre, hero: d!.uid, town: null, army: d!.army }, terrain: 'plaine', region: 'centre', siege: false } as never);
+  g.phase = 'combat';
+};
+
+describe('ce qui arrive du serveur', () => {
+  it('la main revient : l’attente se lève et le jour s’annonce, une seule fois', async () => {
+    await ouvrir((g) => void (g.activePlayer = autre));
+    expect(etat().attente).toBe(depart.players[autre]!.name);
+    recevoir((g) => {
+      g.activePlayer = moi;
+      g.turn = 2;
+    });
+    await vi.waitFor(() => expect(etat().jour?.titre).toBe('Jour 2'));
+    expect(etat().attente).toBeNull();
+    const { clef } = etat().jour!;
+    recevoir(() => undefined);
+    await vi.waitFor(() => expect(etat().occupe).toBe(false));
+    expect(etat().jour!.clef).toBe(clef);
+  });
+
+  it('la partie s’est finie pendant le tour d’un autre : l’écran de fin s’ouvre', async () => {
+    await ouvrir((g) => void (g.activePlayer = autre));
+    recevoir((g) => {
+      g.phase = 'termine';
+      g.winner = autre;
+      g.endReason = 'Toutes les autres bannières sont tombées.';
+    });
+    await vi.waitFor(() => expect(etat().fin).toEqual({ gagne: false, raison: 'Toutes les autres bannières sont tombées.' }));
+  });
+
+  it('ma maison est tombée et les autres continuent : on me le dit', async () => {
+    await ouvrir((g) => void (g.activePlayer = autre));
+    recevoir((g) => void (g.players[moi]!.alive = false));
+    await vi.waitFor(() => expect(etat().fin?.gagne).toBe(false));
+  });
+
+  it('la bataille d’un cousin ne m’est pas confiée', async () => {
+    await ouvrir((g) => {
+      bataille(g);
+      g.activePlayer = autre;
+    });
+    expect(etat().prelude).toBeNull();
+  });
+
+  it('en pleine bataille, l’écran suit celle du serveur', async () => {
+    await ouvrir((g) => bataille(g));
+    await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
+    await regie.livrer();
+    const g = getState().game!;
+    expect(await regie.agir(chooseCombatAction(g, g.combat!)!)).toBe(true);
+    expect(scenes.combat).toHaveBeenCalledTimes(1);
+
+    recevoir((x) => bataille(x, 12));
+    await vi.waitFor(() => expect(etat().combat).toEqual(getState().game!.combat));
+    expect(scenes.combat).toHaveBeenCalledTimes(2);
+
+    recevoir((x) => {
+      x.combat = null;
+      x.phase = 'aventure';
+    });
+    await vi.waitFor(() => expect(etat().lieu).toBe('carte'));
+  });
+
+  it('rouvrir la partie déjà chargée lève l’écran d’attente', async () => {
+    await ouvrir();
+    regie.patienter('On déplie la carte du Forez…');
+    await regie.entrer();
+    expect(etat().chargement).toBeNull();
+  });
+});
+
+describe('une scène qui ne se charge pas ne bloque jamais l’écran', () => {
+  it('la carte : retour au menu, et on peut réessayer', async () => {
+    scenes.carte.mockRejectedValueOnce(perdu);
+    await ouvrir();
+    expect(etat()).toMatchObject({ lieu: 'menu', chargement: null });
+    expect(location.hash).toBe('#/');
+    expect(getState().notice).not.toBeNull();
+    await regie.entrer();
+    expect(etat()).toMatchObject({ lieu: 'carte', chargement: null });
+  });
+
+  it('la bataille : le choix est reproposé', async () => {
+    await ouvrir((g) => bataille(g));
+    await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
+    scenes.combat.mockRejectedValueOnce(perdu);
+    await regie.livrer();
+    expect(etat()).toMatchObject({ lieu: 'carte', chargement: null, occupe: false });
+    expect(etat().prelude).not.toBeNull();
+  });
+
+  it('la cité : retour à la carte', async () => {
+    await ouvrir();
+    scenes.cite.mockRejectedValueOnce(perdu);
+    await regie.entrerEnCite(getState().game!.players[moi]!.towns[0]!);
+    expect(etat()).toMatchObject({ lieu: 'carte', cite: null, occupe: false });
+    expect(location.hash).toBe('#/partie');
+  });
+});

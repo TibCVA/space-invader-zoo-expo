@@ -13,6 +13,7 @@
  * partie_etats       partie_id, seq, etat (jsonb compressé), hash
  * partie_commandes   partie_id, seq, joueur, commande (jsonb), cle_idempotence,
  *                    applique_le
+ * partie_mondes      partie_id, monde (JSON de `serializeWorld`, compressé)
  * ```
  *
  * Les trois dos-offices (mémoire, fichier, PostgreSQL) manipulent le même
@@ -115,11 +116,23 @@ export interface StoredParty {
   gagnant: PlayerId | null;
 }
 
+/** Ce que demande le pouls, la route la plus appelée du service. */
+export interface PartyPulse {
+  seq: number;
+  activePlayer: PlayerId | null;
+  majLe: string;
+}
+
 /** Contrat de stockage des parties en ligne, greffé sur `Storage`. */
 export interface PartyStore {
   /** Écrit une partie neuve. Échoue si le code est déjà pris. */
   createParty(party: StoredParty): Promise<void>;
   getParty(code: string): Promise<StoredParty | null>;
+  /** Le pouls seul, sans relire l'état ni le journal. */
+  getPulse(code: string): Promise<PartyPulse | null>;
+  /** Le monde figé d'une partie existante, compressé en gzip. */
+  putWorld(code: string, monde: Uint8Array): Promise<void>;
+  getWorld(code: string): Promise<Uint8Array | null>;
   /** Remplace intégralement une partie existante. */
   putParty(party: StoredParty): Promise<void>;
   /** Les parties où cette identité tient au moins une bannière, ou est hôte. */
@@ -166,10 +179,22 @@ export function seatOfToken(party: StoredParty, jeton: string | null): StoredSea
   return party.joueurs.find((s) => s.jeton !== null && s.jeton === cible) ?? null;
 }
 
-/** Retrouve la bannière d'une identité anonyme. */
+/**
+ * Retrouve la bannière d'une identité anonyme, y compris confiée à
+ * l'ordinateur : son cousin absent garde ses droits dessus.
+ */
 export function seatOfIdentity(party: StoredParty, identity: string): StoredSeat | null {
   if (identity.length === 0) return null;
-  return party.joueurs.find((s) => s.identite === identity && s.kind === 'humain') ?? null;
+  return party.joueurs.find((s) => s.identite === identity) ?? null;
+}
+
+/**
+ * Vrai si l'ordinateur tient la bannière d'un cousin absent. Il garde son
+ * jeton : c'est ce qui la distingue d'une bannière d'ordinateur, et ce qui lui
+ * permet de la reprendre.
+ */
+export function estConfiee(seat: StoredSeat): boolean {
+  return seat.kind === 'ia' && seat.jeton !== null;
 }
 
 /**

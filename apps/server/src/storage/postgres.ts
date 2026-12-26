@@ -11,8 +11,8 @@
  *    en clair dans le libellé, ni recopiée dans un message d'erreur.
  *
  * Tables : `players`, `saves`, `save_blobs`, `replays`, `profiles`, et les
- * quatre tables des parties en ligne (`parties`, `partie_joueurs`,
- * `partie_etats`, `partie_commandes`, cf. `writeParty`).
+ * cinq tables des parties en ligne (`parties`, `partie_joueurs`,
+ * `partie_etats`, `partie_commandes`, cf. `writeParty`, et `partie_mondes`).
  * L'état sérialisé est stocké en `text` (et non en `jsonb`) : c'est la chaîne
  * exacte produite par `serializeState`, dont le hash doit rester vérifiable
  * octet pour octet — `jsonb` réordonnerait les clefs.
@@ -22,8 +22,10 @@ import { MAX_PARTY_COMMANDS, type Profile, type SaveSlot } from '@auvergne/proto
 import type { Command, FactionId, GameSetup, PlayerId, StartKey } from '@auvergne/engine';
 import {
   MAX_SNAPSHOTS,
+  describe,
   sortSlots,
   type AiProfile,
+  type PartyPulse,
   type PartySetup,
   type PartyStatus,
   type SaveMeta,
@@ -142,6 +144,13 @@ const MIGRATIONS: string[] = [
      tours_ia         jsonb       NOT NULL DEFAULT '[]'::jsonb,
      PRIMARY KEY (code, seq)
    )`,
+  // À part de `parties` : quatre-vingts kilo-octets écrits une fois, qu'aucune
+  // lecture de l'en-tête n'a à traîner.
+  `CREATE TABLE IF NOT EXISTS partie_mondes (
+     code     text        PRIMARY KEY REFERENCES parties(code) ON DELETE CASCADE,
+     monde    bytea       NOT NULL,
+     cree_le  timestamptz NOT NULL DEFAULT now()
+   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS partie_commandes_cle_idx
      ON partie_commandes (code, cle_idempotence)`,
   `CREATE INDEX IF NOT EXISTS partie_joueurs_identite_idx
@@ -230,13 +239,15 @@ interface CommandRow {
 
 export class PostgresStorage implements Storage {
   readonly kind: StorageKind = 'postgres';
-  readonly label = 'PostgreSQL';
+  pret = false;
 
-  private readonly pool: pg.Pool;
+  private readonly connexions: pg.Pool;
+  private relance: NodeJS.Timeout | null = null;
+  private ferme = false;
 
   constructor(connectionString: string) {
     const secure = /sslmode=require|sslmode=verify/i.test(connectionString);
-    this.pool = new Pool({
+    this.connexions = new Pool({
       connectionString,
       max: 8,
       idleTimeoutMillis: 30_000,
@@ -246,17 +257,51 @@ export class PostgresStorage implements Storage {
       ...(secure ? { ssl: { rejectUnauthorized: false } } : {}),
     });
     // Une erreur sur une connexion inactive ne doit jamais tuer le processus.
-    this.pool.on('error', () => undefined);
+    this.connexions.on('error', () => undefined);
+  }
+
+  get label(): string {
+    return this.pret ? 'PostgreSQL' : 'PostgreSQL, qui ne répond pas encore';
+  }
+
+  /**
+   * Les connexions, une fois la base jointe et ses tables prêtes. Avant cela,
+   * toute lecture échoue net, sans attendre huit secondes par requête : les
+   * routes en font un « stockage indisponible ».
+   */
+  private get pool(): pg.Pool {
+    if (!this.pret) throw new Error('La base de données ne répond pas encore.');
+    return this.connexions;
   }
 
   async init(): Promise<void> {
-    const client = await this.pool.connect();
+    const client = await this.connexions.connect();
     try {
       await client.query('SELECT 1');
       for (const sql of MIGRATIONS) await client.query(sql);
     } finally {
       client.release();
     }
+    this.pret = true;
+  }
+
+  /**
+   * Réessaie en arrière-plan, de moins en moins souvent, jusqu'à joindre la
+   * base. Jamais de repli : une partie écrite ailleurs disparaîtrait à la mise
+   * en ligne suivante.
+   */
+  insister(noter: (note: string) => void, delai = 5_000): void {
+    if (this.ferme) return;
+    this.relance = setTimeout(() => {
+      this.init().then(
+        () => noter('PostgreSQL enfin connecté, migrations appliquées.'),
+        (err: unknown) => {
+          noter(`PostgreSQL toujours indisponible : ${describe(err)}.`);
+          this.insister(noter, Math.min(delai * 2, 60_000));
+        },
+      );
+    }, delai);
+    this.relance.unref();
   }
 
   /* ── Identité ─────────────────────────────────────────────────────────── */
@@ -521,6 +566,9 @@ export class PostgresStorage implements Storage {
             SET statut = EXCLUDED.statut,
                 seq = EXCLUDED.seq,
                 active_player = EXCLUDED.active_player,
+                engine_version = EXCLUDED.engine_version,
+                content_version = EXCLUDED.content_version,
+                map_version = EXCLUDED.map_version,
                 etat = EXCLUDED.etat,
                 hash = EXCLUDED.hash,
                 maj_le = EXCLUDED.maj_le,
@@ -652,6 +700,33 @@ export class PostgresStorage implements Storage {
     return await this.hydrateParty(row);
   }
 
+  async getPulse(code: string): Promise<PartyPulse | null> {
+    const res = await this.pool.query<{
+      seq: number;
+      active_player: PlayerId | null;
+      maj_le: Date | string;
+    }>(`SELECT seq, active_player, maj_le FROM parties WHERE code = $1`, [code]);
+    const row = res.rows[0];
+    if (row === undefined) return null;
+    return { seq: row.seq, activePlayer: row.active_player, majLe: iso(row.maj_le) };
+  }
+
+  async putWorld(code: string, monde: Uint8Array): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO partie_mondes (code, monde) VALUES ($1, $2)
+       ON CONFLICT (code) DO UPDATE SET monde = EXCLUDED.monde`,
+      [code, Buffer.from(monde)],
+    );
+  }
+
+  async getWorld(code: string): Promise<Uint8Array | null> {
+    const res = await this.pool.query<{ monde: Buffer }>(
+      `SELECT monde FROM partie_mondes WHERE code = $1`,
+      [code],
+    );
+    return res.rows[0]?.monde ?? null;
+  }
+
   async listPartiesOf(identity: string): Promise<StoredParty[]> {
     const res = await this.pool.query<PartyRow>(
       `SELECT p.code, p.hote, p.jeton_hote, p.setup, p.statut, p.seq, p.active_player,
@@ -758,7 +833,9 @@ export class PostgresStorage implements Storage {
   }
 
   async close(): Promise<void> {
-    await this.pool.end();
+    this.ferme = true;
+    if (this.relance !== null) clearTimeout(this.relance);
+    await this.connexions.end();
   }
 }
 
