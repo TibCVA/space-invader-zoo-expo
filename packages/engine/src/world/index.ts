@@ -42,6 +42,7 @@ import { advanceWeather, weatherModifiers } from './weather.js';
 import { gabelleIncome } from './gabelle.js';
 import { checkVictory } from './victory.js';
 import { weeklyEvent } from './week-events.js';
+import { oublierRencontres, refusRencontre, repondreRencontre, tenterRencontre } from './rencontres.js';
 
 /* ── Contrat imposé (docs/02-API.md) ────────────────────────────────────── */
 
@@ -53,6 +54,7 @@ export { advanceWeather, weatherModifiers } from './weather.js';
 export { gabelleIncome } from './gabelle.js';
 export { checkVictory } from './victory.js';
 export { weeklyEvent } from './week-events.js';
+export { RENCONTRE, oublierRencontres, refusRencontre, rencontreDef, repondreRencontre, tenterRencontre } from './rencontres.js';
 
 /**
  * Le module monde, prêt à être injecté dans le registre du noyau.
@@ -74,6 +76,10 @@ export function worldModulePack(): WorldModulePack {
     checkVictory,
     weeklyEvent,
     drawTavernOffers,
+    tenterRencontre,
+    refusRencontre,
+    repondreRencontre,
+    oublierRencontres,
   };
 }
 

@@ -46,6 +46,7 @@ import type {
   MapObject,
   PlayerId,
   RegionId,
+  RencontreDef,
   Resources,
   SkillDef,
   SkillEffect,
@@ -101,6 +102,8 @@ export interface ContentPack {
   BUILDINGS: Readonly<Record<BuildingId, BuildingDef>>;
   FACTIONS: Readonly<Record<FactionId, FactionDef>>;
   WEEK_EVENTS: readonly WeekEventDef[];
+  /** Rencontres de la route ; absentes du contenu de secours. */
+  RENCONTRES?: readonly RencontreDef[];
   NEUTRAL_GUARDS: readonly GuardTemplate[];
   creature(id: CreatureId): CreatureDef;
   hero(id: HeroId): HeroDef;
@@ -188,6 +191,11 @@ export interface WorldModulePack {
    * mesuré, séquence complète, avant ce correctif.
    */
   drawTavernOffers(state: GameState, player: PlayerId): string[];
+  /** Rencontres de la route (absentes du monde de secours). */
+  tenterRencontre?(state: GameState, world: WorldMap, hero: HeroInstance, pas: number): GameEvent[];
+  refusRencontre?(state: GameState, hero: HeroInstance, choix: number): string | null;
+  repondreRencontre?(state: GameState, world: WorldMap, hero: HeroInstance, choix: number): GameEvent[];
+  oublierRencontres?(state: GameState): void;
 }
 
 /** Contrat de `packages/engine/src/combat/index.ts` (docs/02-API.md). */

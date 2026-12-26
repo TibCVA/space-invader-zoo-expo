@@ -15,6 +15,7 @@ import { annulerChemin, confirmerChemin, dispatch, previsualiserChemin, selectio
 import type { Selection } from '../state/types.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
 import { MiniCarte } from './minicarte.js';
+import { Rencontre } from './rencontre.js';
 import { regie } from './regie.js';
 import { imageDuLieu, nomDuLieu } from './recits.js';
 import { Journal, MenuPartie, Royaume } from './royaume.js';
@@ -127,6 +128,7 @@ export function EcranAventure(): ReactElement | null {
   const mien = h && h.owner === moi ? h : null;
   const niveau = occupe ? null : joueur.heroes.map((u) => g.heroes[u]).find((x) => x?.pendingLevelUp);
   const aMoi = g.activePlayer === moi;
+  const route = occupe || niveau ? null : joueur.heroes.find((u) => g.heroes[u]?.rencontre);
 
   return (
     <>
@@ -165,6 +167,7 @@ export function EcranAventure(): ReactElement | null {
       {volet === 'journal' ? <Journal fermer={() => setVolet(null)} /> : null}
       {volet === 'menu' ? <MenuPartie fermer={() => setVolet(null)} /> : null}
       {niveau?.pendingLevelUp && !volet ? <Niveau uid={niveau.uid} /> : null}
+      <Rencontre uid={aMoi && !volet ? (route ?? null) : null} />
     </>
   );
 }

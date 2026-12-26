@@ -114,6 +114,7 @@ export function cloneHero(h: HeroInstance): HeroInstance {
         }
       : null,
     path: h.path ? cloneCoords(h.path) : null,
+    ...(h.rencontre ? { rencontre: h.rencontre } : {}),
     /* Même oubli que `sansCiteDepuis` : les bénédictions de visite — le moral
        de l'oratoire, la fortune de la fontaine aux fées — ne survivaient à
        aucune commande, puisque `applyCommand` reclone l'état. Le joueur

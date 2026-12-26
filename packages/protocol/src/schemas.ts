@@ -330,6 +330,13 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z
     .object({ type: z.literal('ChooseLevelUp'), hero: UidSchema, skill: ContentIdSchema })
     .strict(),
+  z
+    .object({
+      type: z.literal('AnswerEncounter'),
+      hero: UidSchema,
+      choice: IntSchema.min(0, 'Réponse inconnue.').max(5, 'Réponse inconnue.'),
+    })
+    .strict(),
   z.object({ type: z.literal('SetCharter'), town: UidSchema, charter: CharterSchema }).strict(),
   z.object({ type: z.literal('SetGabelle'), policy: GabellePolicySchema }).strict(),
   z

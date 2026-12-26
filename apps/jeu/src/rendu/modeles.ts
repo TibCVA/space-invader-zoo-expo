@@ -1,11 +1,9 @@
 /**
- * Bibliothèque des modèles : charge une fois, sert autant de fois qu'il faut.
- * Un modèle encore absent est remplacé par son dessin peint, dressé face à la
- * caméra : la partie reste jouable quoi qu'il manque.
+ * Bibliothèque des modèles : chaque dessin peint devient un bas-relief, soulevé
+ * par sa carte de profondeur et éclairé par le soleil de la scène. Chargé une
+ * fois, servi autant de fois qu'il faut.
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { habiller, type Habit } from './communs.js';
 
 export interface Modele {
@@ -18,26 +16,10 @@ export interface Modele {
   readonly relief?: THREE.Texture;
 }
 
-/** `r` : quart de tour à appliquer pour que l'avant regarde +Z ; `m` : version mobile */
-interface Fiche {
-  f: string;
-  m?: string;
-  r?: number;
-}
-
-let manifeste: Promise<Record<string, Fiche>> | null = null;
 const cache = new Map<string, Promise<Modele>>();
-const chargeur = new GLTFLoader();
-chargeur.setMeshoptDecoder(MeshoptDecoder);
 let mobile = false;
 export function reglerModeles(o: { mobile: boolean }): void {
   mobile = o.mobile;
-}
-
-export async function lireManifeste(): Promise<Record<string, Fiche>> {
-  return (manifeste ??= fetch('/modeles/manifeste.json')
-    .then((r) => (r.ok ? r.json() : {}))
-    .catch(() => ({})));
 }
 
 const REPLIS: [RegExp, (n: string) => string][] = [
@@ -109,27 +91,7 @@ export function charger(nom: string, habit: Habit = {}): Promise<Modele> {
   const clef = `${nom}|${JSON.stringify(habit)}`;
   let p = cache.get(clef);
   if (!p) {
-    p = lireManifeste().then(async (m) => {
-      const e = m[nom];
-      if (!e) return planche(dessin(nom), habit);
-      const gltf = await chargeur.loadAsync(`/modeles/${mobile && e.m ? e.m : e.f}`);
-      let mesh: THREE.Mesh | null = null;
-      gltf.scene.updateMatrixWorld(true);
-      gltf.scene.traverse((o) => {
-        if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh;
-      });
-      if (!mesh) throw new Error(`Modèle vide : ${nom}`);
-      const src = mesh as THREE.Mesh;
-      const g = src.geometry;
-      g.applyMatrix4(src.matrixWorld);
-      if (e.r) g.rotateY((e.r * Math.PI) / 180);
-      g.computeBoundingBox();
-      const mat = src.material as THREE.MeshStandardMaterial;
-      mat.envMapIntensity = 0.9;
-      if (mat.map) mat.map.anisotropy = 4;
-      const lueur = mat.emissiveMap ? (habit.lueur ?? 2.4) : undefined;
-      return { geometrie: g, matiere: habiller(mat, { ...habit, lueur }), boite: g.boundingBox!.clone(), peint: false };
-    });
+    p = planche(dessin(nom), habit);
     cache.set(clef, p);
   }
   return p;

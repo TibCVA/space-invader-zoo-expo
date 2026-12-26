@@ -464,6 +464,41 @@ export interface HeroInstance {
    * sauvegardes antérieures se chargent telles quelles.
    */
   benedictions?: BenedictionDeVisite[];
+  /** Rencontre de route qui attend une réponse (identifiant du contenu). */
+  rencontre?: string;
+}
+
+/* ── Rencontres de la route ── */
+
+export interface RencontreEffet {
+  ressources?: Partial<Resources>;
+  xp?: number;
+  /** points de marche, en plus ou en moins, pour aujourd'hui */
+  marche?: number;
+  mana?: number;
+  /** recrues de la maison : rang et nombre */
+  troupes?: { rang: number; nombre: number };
+  artefact?: 'commun' | 'rare';
+  /** moral et fortune, pour une semaine */
+  moral?: number;
+  fortune?: number;
+  /** rayon de carte révélé */
+  vision?: number;
+}
+export interface RencontreChoix {
+  texte: string;
+  prix?: Partial<Resources>;
+  issues: readonly { poids: number; texte: string; effet?: RencontreEffet }[];
+}
+export interface RencontreDef {
+  id: string;
+  titre: string;
+  texte: string;
+  image: string;
+  /** premier jour possible */
+  des?: number;
+  terrains?: readonly Terrain[];
+  choix: readonly RencontreChoix[];
 }
 
 export interface BenedictionDeVisite {
@@ -749,6 +784,7 @@ export type Command =
   | { type: 'UnequipArtifact'; hero: HeroUid; slot: ArtifactSlot }
   | { type: 'CastAdventureSpell'; hero: HeroUid; spell: SpellId; target?: MapCoord }
   | { type: 'ChooseLevelUp'; hero: HeroUid; skill: SkillId }
+  | { type: 'AnswerEncounter'; hero: HeroUid; choice: number }
   | { type: 'SetCharter'; town: TownUid; charter: Charter }
   | { type: 'SetGabelle'; policy: GabellePolicy }
   | { type: 'TradeResources'; give: ResourceKey; giveAmount: number; take: ResourceKey }
@@ -803,6 +839,8 @@ export type GameEvent =
   | { type: 'CreaturesRecruited'; town: TownUid; creature: CreatureId; count: number }
   | { type: 'HeroHired'; player: PlayerId; hero: HeroUid }
   | { type: 'HeroLeveled'; hero: HeroUid; level: number; primary: PrimaryStat }
+  | { type: 'EncounterMet'; hero: HeroUid; encounter: string }
+  | { type: 'EncounterResolved'; hero: HeroUid; encounter: string; text: string; effect: RencontreEffet }
   | { type: 'CombatStarted'; combat: string }
   | { type: 'CombatAction'; entry: CombatLogEntry }
   | { type: 'CombatEnded'; winner: 0 | 1; survivorsA: ArmyStack[]; survivorsB: ArmyStack[] }

@@ -56,6 +56,7 @@ import {
   startingBuildingsOf,
 } from './buildings.js';
 import { WEEK_EVENTS, WEEK_EVENT_WEIGHT_TOTAL } from './week-events.js';
+import { RENCONTRES } from './rencontres.js';
 import { NEUTRAL_GUARDS, GUARD_NOTES, guardsOfRing } from './guards.js';
 import {
   CHARTERS,
@@ -85,6 +86,7 @@ export {
   ARTIFACTS,
   BUILDINGS,
   WEEK_EVENTS,
+  RENCONTRES,
   NEUTRAL_GUARDS,
 };
 

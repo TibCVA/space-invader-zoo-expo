@@ -318,6 +318,7 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       }
       if (outcome.stopped) journal(next, player, outcome.stopped, 'info');
       if (outcome.combatStarted) invalidateWorldCache(world);
+      else events.push(...(worldModule().tenterRencontre?.(next, world, hero, outcome.steps.length) ?? []));
       break;
     }
 
@@ -677,6 +678,16 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       break;
     }
 
+    case 'AnswerEncounter': {
+      const found = requireHero(next, cmd.hero, player);
+      if (!found.hero) return refuse(state, found.error as string);
+      const m = worldModule();
+      const non = m.refusRencontre?.(next, found.hero, cmd.choice);
+      if (non !== null || !m.repondreRencontre) return refuse(state, non ?? 'Aucune rencontre en cours.');
+      events.push(...m.repondreRencontre(next, world, found.hero, cmd.choice));
+      break;
+    }
+
     /* ── Chartes et gabelle ───────────────────────────────────────────── */
     case 'SetCharter': {
       const found = requireTown(next, cmd.town, player);
@@ -815,6 +826,7 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
 
     /* ── Fin de tour ──────────────────────────────────────────────────── */
     case 'EndTurn': {
+      worldModule().oublierRencontres?.(next);
       events.push(...endTurn(next, world));
       break;
     }

@@ -1,0 +1,95 @@
+/** Une rencontre sur la route : un visage, un embarras, et vos bonnes manières. */
+import { useState, type ReactElement } from 'react';
+import { RENCONTRES } from '@auvergne/content';
+import type { HeroUid, RencontreEffet, Resources } from '@auvergne/engine';
+import { nombre, signe } from '../screens/format.js';
+import { dispatch, poserNotice, useApp } from '../state/store.js';
+import { Bouton, Cout, Fenetre, Icon, sonner } from '../ui/bases.js';
+import { regie } from './regie.js';
+
+interface Suite {
+  titre: string;
+  image: string;
+  texte: string;
+  effet: RencontreEffet;
+  delta: Partial<Resources>;
+}
+
+export function Rencontre({ uid }: { uid: HeroUid | null }): ReactElement | null {
+  const g = useApp((s) => s.game);
+  const moi = useApp((s) => s.localPlayer);
+  const [suite, setSuite] = useState<Suite | null>(null);
+  if (!g || !moi) return null;
+  if (suite)
+    return (
+      <Cadre titre={suite.titre} image={suite.image} pied={<Bouton id="rencontre-suite" genre="or" onClick={() => { setSuite(null); regie().caler(); }}>Reprendre la route</Bouton>}>
+        <p style={{ fontSize: '1.08em', lineHeight: 1.55 }}>{suite.texte}</p>
+        <Effets e={suite.effet} delta={suite.delta} />
+      </Cadre>
+    );
+  const h = uid ? g.heroes[uid] : null;
+  const d = h?.rencontre ? RENCONTRES.find((r) => r.id === h.rencontre) : null;
+  if (!h || !d) return null;
+  const avoir = g.players[moi]!.resources;
+  const repondre = (i: number): void => {
+    const r = dispatch({ type: 'AnswerEncounter', hero: h.uid, choice: i });
+    if (!r.ok) return poserNotice(r.error ?? 'Cette réponse ne passe pas.');
+    const e = r.events.find((x) => x.type === 'EncounterResolved');
+    if (e?.type !== 'EncounterResolved') return;
+    const delta: Partial<Resources> = {};
+    for (const x of r.events) if (x.type === 'ResourcesChanged' && x.player === moi) for (const [k, v] of Object.entries(x.delta)) delta[k as keyof Resources] = (delta[k as keyof Resources] ?? 0) + (v ?? 0);
+    sonner(e.effect.moral && e.effect.moral < 0 ? 'alerte' : 'piece');
+    setSuite({ titre: d.titre, image: d.image, texte: e.text, effet: e.effect, delta });
+  };
+  return (
+    <Cadre titre={d.titre} image={d.image}>
+      <p style={{ fontSize: '1.08em', lineHeight: 1.55, marginBottom: 14 }}>{d.texte}</p>
+      <div style={{ display: 'grid', gap: 8 }}>
+        {d.choix.map((c, i) => {
+          const non = c.prix && Object.entries(c.prix).some(([k, v]) => avoir[k as keyof Resources] < (v ?? 0));
+          return (
+            <button key={i} type="button" className={`tuile carton reponse${non ? ' non' : ''}`} data-reponse={i} aria-disabled={non || undefined} onClick={() => (non ? sonner('alerte') : repondre(i))}>
+              <span>{c.texte}</span>
+              {c.prix ? <Cout cout={c.prix} avoir={avoir} /> : null}
+            </button>
+          );
+        })}
+      </div>
+    </Cadre>
+  );
+}
+
+function Cadre(p: { titre: string; image: string; children: React.ReactNode; pied?: React.ReactNode }): ReactElement {
+  return (
+    <Fenetre titre={p.titre} large={680} icone={<Icon name="parchemin" size={36} />} {...(p.pied ? { pied: p.pied } : {})}>
+      <div className="rencontre">
+        <div className="scene-r">
+          <img src={p.image} alt="" />
+        </div>
+        <div>{p.children}</div>
+      </div>
+    </Fenetre>
+  );
+}
+
+function Effets({ e, delta }: { e: RencontreEffet; delta: Partial<Resources> }): ReactElement {
+  const l: [string, string, boolean][] = [];
+  if (e.xp) l.push(['etoile', `${nombre(e.xp)} points d’expérience`, true]);
+  if (e.marche) l.push(['pas', `${signe(e.marche)} de marche aujourd’hui`, e.marche > 0]);
+  if (e.mana) l.push(['goutte', `${signe(e.mana)} de mana`, true]);
+  if (e.moral) l.push(['moral', `Moral ${signe(e.moral)} pour une semaine`, e.moral > 0]);
+  if (e.fortune) l.push(['fortune', `Fortune ${signe(e.fortune)} pour une semaine`, e.fortune > 0]);
+  if (e.troupes) l.push(['epee', 'De nouvelles recrues rejoignent l’armée', true]);
+  if (e.artefact) l.push(['etoile', 'Un artefact rejoint la besace', true]);
+  if (e.vision) l.push(['oeil', 'La carte s’éclaire alentour', true]);
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+      {Object.keys(delta).length ? <Cout cout={delta} signe /> : null}
+      {l.map(([i, t, bon]) => (
+        <span key={t} className={`puce ${bon ? 'bon' : 'mal'}`}>
+          <Icon name={i} size={16} /> {t}
+        </span>
+      ))}
+    </div>
+  );
+}
