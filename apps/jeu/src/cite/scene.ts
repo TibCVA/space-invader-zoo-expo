@@ -41,6 +41,8 @@ export class SceneCite implements Tableau {
   readonly particules: Particules;
   evenements: EvenementsCite = {};
   actif = true;
+  /** accueil : la caméra flâne toute seule */
+  flanerie = false;
   private readonly ouvrages = new Map<string, Ouvrage>();
   private readonly enceinte = new THREE.Group();
   private niveauEnceinte = -1;
@@ -88,7 +90,7 @@ export class SceneCite implements Tableau {
     );
   }
 
-  static async creer(moteur: Moteur, t: TownState, g: GameState, heure = 0.3): Promise<SceneCite> {
+  static async creer(moteur: Moteur, t: TownState, g: GameState | null, heure = 0.3): Promise<SceneCite> {
     const monde = pays(t.faction);
     const socles: { col: number; row: number; r: number }[] = [];
     const libres = new Set<number>();
@@ -109,7 +111,7 @@ export class SceneCite implements Tableau {
     const foret = new Vegetation(monde, relief, moteur.qualite, feuilles, libres, (x, z) => z > 9 && z < 23.5 && Math.abs(x - CX) < 11.5 && t.faction === 'granit');
     const s = new SceneCite(moteur, t.faction, relief, new Terrain(relief, sols), foret);
     s.ambiance.heure = Math.min(0.8, heure);
-    s.ambiance.meteo = g.weather.current;
+    s.ambiance.meteo = g?.weather.current ?? 'eclaircie';
     const pris = socles.map((q) => ({ x: q.col, z: q.row, t: q.r / 0.6 }));
     const maisons = semer(t.faction, pris);
     s.scene.add(construireMaisons(t.faction, maisons, (x, z) => relief.hauteur(x, z) - 0.02));
@@ -187,7 +189,7 @@ export class SceneCite implements Tableau {
   private oriflammes(t: number, h: number): THREE.Group {
     const g = new THREE.Group();
     const bois = new THREE.MeshStandardMaterial({ color: 0x4a3420, roughness: 0.8 });
-    const drap = new THREE.MeshStandardMaterial({ color: this.faction === 'granit' ? 0x6e1a26 : 0x24583a, side: THREE.DoubleSide, roughness: 0.7, emissive: 0x100804 });
+    const drap = new THREE.MeshStandardMaterial({ color: this.faction === 'granit' ? 0x4a1019 : 0x15331f, side: THREE.DoubleSide, roughness: 0.7, emissive: 0x100804 });
     for (const s of t > 4 ? [-1, 1] : [1]) {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.026, h * 0.56, 6), bois);
       m.position.set(s * t * 0.4, h * 0.28, t * 0.3);
@@ -420,6 +422,10 @@ export class SceneCite implements Tableau {
   }
 
   animer(dt: number, temps: number): void {
+    if (this.flanerie) {
+      this.cam.azimutBase(Math.sin(temps * 0.05) * 0.34);
+      this.cam.placer(CX + (this.portrait ? 0 : -1.6) + Math.sin(temps * 0.037) * 1.6, 15.6 + Math.sin(temps * 0.029) * 1.2, (this.portrait ? 21 : 17) + Math.sin(temps * 0.043) * 2.2);
+    }
     this.cam.animer(dt, temps);
     const e = this.moteur.post.etalonnage;
     e.exposition = this.ambiance.exposition;
@@ -457,4 +463,11 @@ export class SceneCite implements Tableau {
     this.brume.dispose();
     this.moteur.canevas.style.cursor = '';
   }
+}
+
+/** La cité de l'accueil : tout y est bâti, personne n'y est chez soi. */
+export function vitrine(faction: FactionId): TownState {
+  const commun = ['hotel_ville_1', 'hotel_ville_2', 'hotel_ville_3', 'taverne', 'marche', 'halle_sel', 'caravanserail', 'capitaine', 'forge', 'ecuries', 'guilde_1', 'guilde_2', 'guilde_3', 'palissade', 'rempart', 'tours', 'citadelle', 'chateau'];
+  const propres = faction === 'granit' ? ['granit_atelier_fildor', 'granit_porte_farges', 'granit_capitole'] : ['ermitage_source', 'ermitage_scriptorium', 'ermitage_clairiere', 'ermitage_mur_racines', 'ermitage_capitole'];
+  return { uid: 'vitrine', name: '', faction, owner: 'P1', at: { col: 0, row: 0 }, built: [...commun, ...propres, ...[1, 2, 3, 4, 5, 6, 7].map((i) => `${faction}_demeure_${i}`)], builtThisTurn: false, available: {}, garrison: [], visitingHero: null, garrisonHero: null, spells: [], charter: null, isCapital: true, unrest: 0 };
 }

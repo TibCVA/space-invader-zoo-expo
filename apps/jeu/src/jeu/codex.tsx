@@ -1,0 +1,112 @@
+/** Le codex du Forez : tout ce qu'on peut croiser, recruter, porter ou subir. */
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { ARTIFACT_LIST, BUILDING_LIST, CREATURE_LIST, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
+import { capacite } from '../logique/mots.js';
+import { effetTexte } from '../logique/effets.js';
+import { RANGS } from '../screens/format.js';
+import { Cout, Fenetre, FicheCreature, Icon, Onglets, sonner } from '../ui/bases.js';
+import { apport, imgBatiment } from './cite.js';
+import { Exploits } from './exploits.js';
+import { Page } from './menus.js';
+
+const NOMS_RARETE: Record<string, string> = { commun: 'Commun', rare: 'Rare', majeur: 'Majeur', relique: 'Relique' };
+
+type Rayon = 'regles' | 'creatures' | 'heros' | 'batiments' | 'sorts' | 'artefacts' | 'talents' | 'exploits';
+const RAYONS: readonly { id: Rayon; nom: string }[] = [
+  { id: 'regles', nom: 'Comment jouer' },
+  { id: 'creatures', nom: 'Bestiaire' },
+  { id: 'heros', nom: 'Héros' },
+  { id: 'batiments', nom: 'Bâtiments' },
+  { id: 'sorts', nom: 'Sorts' },
+  { id: 'artefacts', nom: 'Artefacts' },
+  { id: 'talents', nom: 'Compétences' },
+  { id: 'exploits', nom: 'Exploits' },
+];
+interface Notice {
+  clef: string;
+  nom: string;
+  sous: string;
+  image: ReactNode;
+  corps: () => ReactNode;
+}
+const plat = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const maison = (f: string): string => (f === 'granit' || f === 'ermitage' ? FACTIONS[f].name : 'Sans maison');
+const Peint = (p: { src: string; h?: number }): ReactElement => <img src={p.src} alt="" loading="lazy" style={{ height: p.h ?? 86, width: '100%', objectFit: 'contain', filter: 'drop-shadow(0 4px 8px #000)' }} />;
+
+function notices(r: Rayon): Notice[] {
+  switch (r) {
+    case 'creatures':
+      return [...CREATURE_LIST].sort((a, b) => a.faction.localeCompare(b.faction) || a.tier - b.tier || Number(a.upgraded) - Number(b.upgraded)).map((c) => ({ clef: c.id, nom: c.name, sous: `Rang ${c.tier} · ${maison(c.faction)}`, image: <Peint src={`/img/creatures/${c.id}.webp`} />, corps: () => <><Peint src={`/img/creatures/${c.id}.webp`} h={230} /><FicheCreature id={c.id} /><ul className="petit" style={{ paddingLeft: 18 }}>{c.abilities.map((a, i) => <li key={i}><b>{capacite(a).nom}</b> : {capacite(a).texte}</li>)}</ul><p className="conte">{c.lore}</p><Cout cout={c.cost} /></> }));
+    case 'heros':
+      return HERO_LIST.map((h) => ({ clef: h.id, nom: h.name, sous: h.class, image: <Peint src={`/img/portraits/${h.id}.webp`} h={110} />, corps: () => <><Peint src={`/img/portraits/${h.id}.webp`} h={270} /><p className="ton-or" style={{ textAlign: 'center' }}>{h.class}, {h.title}</p>{h.devise ? <p className="conte" style={{ textAlign: 'center' }}>« {h.devise} »</p> : null}<p>{h.bio}</p><div className="stats" style={{ marginTop: 10 }}><div>Vaillance <b>{h.start.vaillance}</b></div><div>Garde <b>{h.start.garde}</b></div><div>Mystique <b>{h.start.mystique}</b></div><div>Savoir <b>{h.start.savoir}</b></div></div></> }));
+    case 'batiments':
+      return BUILDING_LIST.map((b) => ({ clef: b.id, nom: b.name, sous: b.faction === 'commun' ? 'Toutes les cités' : maison(b.faction), image: <Peint src={imgBatiment(b.id)} />, corps: () => <><Peint src={imgBatiment(b.id)} h={210} /><p className="conte">{b.description}</p><p className="ton-vert">{apport(b.id)}</p><Cout cout={b.cost} />{b.requires.length ? <p className="petit doux">Demande d’abord : {b.requires.map((x) => BUILDING_LIST.find((y) => y.id === x)?.name ?? x).join(', ')}</p> : null}</> }));
+    case 'sorts':
+      return [...SPELL_LIST].sort((a, b) => a.level - b.level).map((s) => ({ clef: s.id, nom: s.name, sous: `Cercle ${s.level} · ${SPELL_SCHOOL_LABELS[s.school]}`, image: <Icon name={s.icon} size={72} />, corps: () => <div style={{ textAlign: 'center' }}><Icon name={s.icon} size={120} /><p className="ton-bleu">{s.cost} points de mana, {s.scope === 'aventure' ? 'sur la carte' : s.scope === 'combat' ? 'en combat' : 'partout'}</p><p>{s.description}</p>{s.effects.map((e, i) => <p key={i} className="petit doux">{effetTexte(e as never)}</p>)}</div> }));
+    case 'artefacts':
+      return ARTIFACT_LIST.map((a) => ({ clef: a.id, nom: a.name, sous: NOMS_RARETE[a.rarity] ?? a.rarity, image: <Icon name={a.icon} size={72} />, corps: () => <div style={{ textAlign: 'center' }}><Icon name={a.icon} size={120} /><p className="conte">{a.lore}</p>{a.effects.map((e, i) => <p key={i} className="ton-vert petit">{effetTexte(e as never)}</p>)}</div> }));
+    case 'talents':
+      return SKILL_LIST.map((k) => ({ clef: k.id, nom: k.name, sous: 'Compétence', image: <Icon name={k.icon} size={72} />, corps: () => <div style={{ textAlign: 'center' }}><Icon name={k.icon} size={120} /><p>{k.description}</p>{k.effects.map((l, i) => <p key={i} className="petit"><b className="ton-or">{k.ranks[i] ?? RANGS[i]}</b> : {l.map((e) => effetTexte(e as never)).join(', ')}</p>)}</div> }));
+    default:
+      return [];
+  }
+}
+
+const REGLES: readonly [string, string, string][] = [
+  ['banniere', 'Le but', 'Prendre toutes les cités adverses. Une maison sans cité a sept jours pour en reprendre une. Passé ce délai, sa bannière sert de nappe.'],
+  ['pas', 'Marcher', 'Chaque héros a des points de marche, rendus chaque matin. La route est rapide, la forêt et les pentes sont lentes. Cliquez une fois pour tracer, une deuxième pour partir.'],
+  ['mine', 'Amasser', 'Ramassez ce qui traîne, prenez les mines, visitez les moulins. Une mine à vos couleurs rapporte chaque jour.'],
+  ['marteau', 'Bâtir', 'Un seul ouvrage par cité et par jour. Les demeures donnent des troupes, l’hôtel de ville donne des écus, les murs donnent du temps.'],
+  ['epee', 'Recruter', 'Les volontaires arrivent chaque lundi, le premier jour de la semaine. Un héros en visite les emmène ; sinon, ils gardent les murs.'],
+  ['combat', 'Se battre', 'Les troupes jouent par ordre d’initiative. Frapper de flanc ou de dos fait plus mal. Une troupe riposte une fois par round. Un héros lance un sort par round.'],
+  ['etoile', 'Grandir', 'Chaque niveau augmente une caractéristique et laisse choisir une compétence. Les artefacts se portent dans la fiche du héros.'],
+  ['tour', 'Assiéger', 'Les murs arrêtent les marcheurs, pas les créatures qui volent. On abat la porte, on fait une brèche, ou on survole en souriant.'],
+];
+
+export function Codex(): ReactElement {
+  const [r, setR] = useState<Rayon>('regles');
+  const [q, setQ] = useState('');
+  const [vu, voir] = useState<Notice | null>(null);
+  const l = useMemo(() => notices(r), [r]);
+  const f = q.trim() ? l.filter((n) => plat(`${n.nom} ${n.sous}`).includes(plat(q))) : l;
+  return (
+    <Page titre="Codex du Forez">
+      <Onglets liste={RAYONS} actif={r} onChange={(x) => { setR(x); setQ(''); }} />
+      {r === 'regles' ? (
+        <div className="choix" style={{ '--m': '320px' } as never}>
+          {REGLES.map(([ico, t, d]) => (
+            <div key={t} className="tuile" style={{ display: 'flex', gap: 14, padding: 16 }}>
+              <Icon name={ico} size={48} />
+              <div>
+                <h3 className="ton-or">{t}</h3>
+                <p>{d}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : r === 'exploits' ? (
+        <Exploits />
+      ) : (
+        <>
+          <input className="champ" type="search" placeholder="Chercher…" aria-label="Chercher dans le codex" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 340, marginBottom: 14 }} />
+          <div className="choix" style={{ '--m': '160px' } as never}>
+            {f.map((n) => (
+              <button key={n.clef} type="button" className="tuile carton" style={{ textAlign: 'center' }} onClick={() => { sonner('page'); voir(n); }}>
+                {n.image}
+                <h3 style={{ marginTop: 6 }}>{n.nom}</h3>
+                <div className="petit doux">{n.sous}</div>
+              </button>
+            ))}
+          </div>
+          {f.length === 0 ? <p className="conte">Rien à ce nom. C’est peut-être une légende.</p> : null}
+        </>
+      )}
+      {vu ? (
+        <Fenetre titre={vu.nom} onFermer={() => voir(null)} large={520}>
+          <div className="petit doux" style={{ textAlign: 'center' }}>{vu.sous}</div>
+          {vu.corps()}
+        </Fenetre>
+      ) : null}
+    </Page>
+  );
+}

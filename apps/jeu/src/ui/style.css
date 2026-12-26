@@ -35,7 +35,7 @@ ul{list-style:none;margin:0;padding:0}
 .btn.or{color:#2a1a05;text-shadow:0 1px 0 #ffeebc88;border-color:#f7dfa0;background:linear-gradient(180deg,#ffe7a6,#e2b456 45%,#b9842f 55%,#d9a94c)}
 .btn.rouge{border-color:#d98062;background:linear-gradient(180deg,#b4472f,#7c2519 55%,#641b12)}
 .btn.nu{background:#0000;border-color:#0000;box-shadow:none}
-.btn.mini{min-height:36px;padding:5px 11px;font-size:.82em}
+.btn.mini{flex:none;min-height:36px;padding:5px 11px;font-size:.82em}
 .btn.grand{min-height:58px;padding:14px 30px;font-size:1.12em}
 .btn.rond{width:46px;height:46px;min-height:0;padding:0;border-radius:50%}
 .btn.large{width:100%}
@@ -113,8 +113,8 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
 .flanc>*{pointer-events:auto}
 .mini{position:relative;padding:7px;width:100%}
 .mini canvas{display:block;width:100%;border-radius:6px;cursor:crosshair;touch-action:none}
-.rang{display:flex;flex-wrap:wrap;gap:8px;padding:9px;justify-content:flex-start}
-.jh{position:relative;width:60px}
+.rang{display:flex;flex-wrap:wrap;gap:7px;padding:8px;justify-content:flex-start;align-self:flex-end;max-width:100%}
+.jh{position:relative;width:58px}
 .jh .barres{display:grid;gap:2px;margin-top:3px}
 .jh .barres i{display:block;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--b) var(--k),#05080c var(--k));box-shadow:0 0 0 1px #05080c}
 .jh.actif .portrait{box-shadow:0 0 0 2px #ffe09a,0 0 18px #ffbe45;animation:respire 1.8s infinite}
@@ -235,7 +235,7 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
 .ecu h4{color:#ffe3a0;font-size:1em}
 
 /* ── Guide ── */
-.guide{position:fixed;z-index:25;left:calc(14px + var(--hg));bottom:calc(16px + var(--hb));width:372px;padding:14px 16px 14px 104px;min-height:112px;animation:monte .35s}
+.guide{position:fixed;z-index:7;left:calc(66px + var(--hg));top:calc(76px + var(--ht));width:360px;padding:14px 16px 14px 104px;min-height:112px;animation:monte .35s}
 .guide .tete-g{position:absolute;left:12px;top:12px;width:80px;height:92px;border-radius:9px;border:2px solid #e2b456;object-fit:cover;object-position:50% 10%}
 .guide h4{color:#ffe3a0;font-size:1em;margin-bottom:3px}
 .guide .barre{display:flex;gap:8px;margin-top:9px;align-items:center;justify-content:space-between}
@@ -282,3 +282,12 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
 [data-animations=reduites] .annonce{animation:none}[data-animations=reduites] .jour{animation:none}
 [data-contraste=renforce]{--papier2:#efe4c8}
 [data-contraste=renforce] .tuile{background:#0a0f17;border-color:#ffe09a}
+
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#root{pointer-events:none}#root>*{pointer-events:auto}#root>.hud,#root>.jour,#root>.annonces{pointer-events:none}
+.toile{position:fixed;inset:0;background:url(/img/teaser/cousins.webp) center/cover;animation:toile 30s ease-in-out infinite alternate}
+@keyframes toile{from{transform:scale(1.02)}to{transform:scale(1.1) translate(-1%,1%)}}
+.crea.flou .nb{display:none}
+.crea.perdu img{filter:grayscale(.85) brightness(.7)}
+
+body:has(.fiche) .guide,body:has(.voile) .guide{display:none}

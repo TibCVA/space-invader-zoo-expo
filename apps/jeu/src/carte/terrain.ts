@@ -282,9 +282,9 @@ export function construireNuages(r: Relief): THREE.Mesh {
     neige: false,
     horsCarte: true,
     sommetDecl: /* glsl */ `varying float vEp; float houle(vec2 p){ return bruits(p*.16+vec2(uT*.018,uT*.011))*2.4+bruits(p*.55-vec2(uT*.03,0.))*.9; }`,
-    sommet: /* glsl */ `{ vec2 w=position.xz; vec2 u=w/uCarteTaille; float dans=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); float ex=texture2D(uCarteBrume,clamp(u,.002,.998)).r*dans; vEp=1.-ex; transformed.y+=mix(-1.6,houle(w)*1.05+.15,smoothstep(.0,.85,vEp)); }`,
+    sommet: /* glsl */ `{ vec2 w=position.xz; vec2 u=w/uCarteTaille; float dans=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); float ex=texture2D(uCarteBrume,clamp(u,.002,.998)).r*dans; vEp=1.-ex; transformed.y+=mix(-.7,houle(w)*.8+.1,smoothstep(.15,1.,vEp)); }`,
     fragDecl: /* glsl */ `varying float vEp; float hou(vec2 p){ return bruits(p*.16+vec2(uT*.018,uT*.011))*2.4+bruits(p*.55-vec2(uT*.03,0.))*.9+bruit(p*1.7+uT*.05)*.32+bruit(p*3.9-uT*.04)*.13; }`,
-    fragCouleur: /* glsl */ `float hh=hou(vMonde.xz); float crx=smoothstep(1.2,2.7,hh); diffuseColor.rgb=mix(vec3(.50,.56,.68),vec3(.97,.96,.95),crx); diffuseColor.a=smoothstep(.12,.72,vEp+(hh-1.8)*.16); if(diffuseColor.a<.01) discard;`,
+    fragCouleur: /* glsl */ `float hh=hou(vMonde.xz); float crx=smoothstep(1.2,2.7,hh); diffuseColor.rgb=mix(vec3(.105,.135,.205),vec3(.40,.44,.54),crx*crx); diffuseColor.a=smoothstep(.2,.95,vEp+(hh-1.8)*.14); if(diffuseColor.a<.01) discard;`,
     fragNormale: /* glsl */ `{ float e=.12; vec3 nw=normalize(vec3(hou(vMonde.xz-vec2(e,0.))-hou(vMonde.xz+vec2(e,0.)),2.4*e,hou(vMonde.xz-vec2(0.,e))-hou(vMonde.xz+vec2(0.,e)))); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`,
     fragEmission: /* glsl */ `{ vec3 v=normalize(cameraPosition-vMonde); totalEmissiveRadiance+=uSoleilCol*.012*pow(max(dot(-v,uSoleilDir),0.),3.)+uBrumeAir*.05; }`,
   });

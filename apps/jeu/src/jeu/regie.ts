@@ -3,7 +3,7 @@
  * événements du moteur dans l'ordre et à une allure que l'œil suit, et dit à
  * l'interface ce qu'il faut montrer. Aucune règle ici.
  */
-import { applyCombatAction, fogAt, sameCoord } from '@auvergne/engine';
+import { applyCombatAction, dayOf, fogAt, sameCoord, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, GameEvent, GameState, HeroUid, MapCoord, PlayerId, Resources, TownUid } from '@auvergne/engine';
 import type { SceneAventure } from '../carte/aventure.js';
 import type { SceneCite } from '../cite/scene.js';
@@ -13,13 +13,11 @@ import { campDuJoueur, type Camp } from '../logique/combat.js';
 import { casesAtteignables } from '../logique/portee.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
-import { calendrierLong } from '../screens/format.js';
-import { passerLAppareil, brancherRelaisDeCommandes as _relais, consommerEvenements, dispatch, getState, poserNotice, selectionner, subscribe } from '../state/store.js';
+import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, selectionner, subscribe } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { magasin } from '../ui/magasin.js';
+import { relever } from './exploits.js';
 import { raconter, type Annonce } from './recits.js';
-
-void _relais;
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
 
@@ -48,13 +46,17 @@ export interface EtatRegie {
   passation: PlayerId | null;
   gains: { clef: number; x: number; y: number; delta: Partial<Resources> }[];
   attente: string | null;
+  /** le décor 3D de l'accueil est prêt */
+  decor: boolean;
+  fin: { gagne: boolean; raison: string } | null;
 }
 
 let clefs = 1;
+const titreDuJour = (t: number): string => (dayOf(t) === 1 ? `Semaine ${weekOf(t)}` : `Jour ${dayOf(t)}`);
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export class Regie {
-  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, bilan: null, cite: null, passation: null, gains: [], attente: null });
+  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, bilan: null, cite: null, passation: null, gains: [], attente: null, decor: false, fin: null });
   carte: SceneAventure | null = null;
   combat: SceneCombat | null = null;
   cite: SceneCite | null = null;
@@ -69,6 +71,47 @@ export class Regie {
 
   private poser(p: Partial<EtatRegie>): void {
     this.etat.poser(p);
+  }
+
+  /** Pose (ou lève) l'écran d'attente. */
+  patienter(texte: string | null, k = 0.03): void {
+    this.poser({ chargement: texte ? { texte, k } : null });
+  }
+
+  /* ───────────────── Accueil ───────────────── */
+
+  private vitrine: SceneCite | null = null;
+  private vitrineEnCours = false;
+  /** Derrière le menu : une cité au couchant, que la caméra survole sans hâte. */
+  async accueillir(): Promise<void> {
+    if (this.etat.lire().lieu !== 'menu' || this.vitrineEnCours) return;
+    if (this.vitrine) {
+      this.moteur.montrer(this.vitrine);
+      return;
+    }
+    this.vitrineEnCours = true;
+    try {
+      const { SceneCite, vitrine } = await import('../cite/scene.js');
+      const faction = new Date().getDate() % 2 ? 'granit' : 'ermitage';
+      const s = await SceneCite.creer(this.moteur, vitrine(faction), null, faction === 'granit' ? 0.8 : 0.74);
+      if (this.etat.lire().lieu !== 'menu' || this.etat.lire().chargement) {
+        s.liberer();
+        return;
+      }
+      s.flanerie = true;
+      this.vitrine = s;
+      this.moteur.montrer(s);
+      this.poser({ decor: true });
+    } finally {
+      this.vitrineEnCours = false;
+    }
+  }
+  private fermerVitrine(): void {
+    if (!this.vitrine) return;
+    const v = this.vitrine;
+    this.vitrine = null;
+    this.poser({ decor: false });
+    v.liberer();
   }
 
   /* ───────────────── Entrée en partie ───────────────── */
@@ -96,6 +139,7 @@ export class Regie {
       if (h) selectionner({ kind: 'heros', uid: h });
       this.poser({ chargement: { texte: 'On chauffe la soupe…', k: 0.94 } });
       this.moteur.montrer(this.carte);
+      this.fermerVitrine();
       void this.carte.cam.voler(ou.col + 0.5, ou.row + 0.5, 15, 2.4);
       this.poser({ chargement: null });
       this.demarrerJour(game, localPlayer);
@@ -112,11 +156,13 @@ export class Regie {
       this.poser({ attente: g.players[g.activePlayer]?.name ?? null });
       return;
     }
-    this.poser({ attente: null, jour: { titre: calendrierLong(g.turn), sous: g.turn === 1 ? 'Le comté attend un maître. Ce sera vous, ou l’un des autres.' : '', clef: clefs++ } });
+    this.poser({ attente: null, jour: { titre: titreDuJour(g.turn), sous: g.turn === 1 ? 'Le comté attend un maître. Ce sera vous, ou l’un des autres.' : '', clef: clefs++ } });
   }
 
   quitter(): void {
-    this.poser({ lieu: 'menu', bilan: null, prelude: null, combat: null, annonces: [], cite: null, jour: null, passation: null });
+    this.quitterCombat();
+    this.poser({ lieu: 'menu', bilan: null, prelude: null, combat: null, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
+    void this.accueillir();
   }
 
   private brancherCarte(c: SceneAventure): void {
@@ -160,6 +206,8 @@ export class Regie {
     }
     this.caler();
     this.annoncerBataille();
+    const { game: g, localPlayer: moi } = getState();
+    if (g && moi && !this.enBataille()) for (const x of relever(g, moi)) this.annoncer({ clef: Date.now() + Math.random(), titre: `Exploit : ${x.nom}`, texte: x.texte, image: null, icone: x.icone, son: 'niveau', longue: true });
   }
 
   private enBataille(): boolean {
@@ -229,7 +277,7 @@ export class Regie {
           if (e.player === moi) {
             c.synchroniser(g, moi);
             void c.aube();
-            this.poser({ attente: null, jour: { titre: calendrierLong(e.turn), sous: this.sousTitreDuJour(g, evs.slice(i)), clef: clefs++ } });
+            this.poser({ attente: null, jour: { titre: titreDuJour(e.turn), sous: this.sousTitreDuJour(g, evs.slice(i)), clef: clefs++ } });
             jouerEffet('page');
             const s = getState().selection;
             if (!s || s.kind !== 'heros' || !g.heroes[s.uid]) {
@@ -243,6 +291,10 @@ export class Regie {
           break;
         }
         case 'CombatStarted':
+          break;
+        case 'GameEnded':
+          this.poser({ fin: { gagne: e.winner === moi, raison: e.reason } });
+          demarrerTheme(e.winner === moi ? 'victoire' : 'defaite');
           break;
         case 'BuildingBuilt':
           if (g.towns[e.town]?.owner === moi) {
@@ -292,6 +344,10 @@ export class Regie {
     const g = { clef: clefs++, ...q, delta };
     this.poser({ gains: [...this.etat.lire().gains, g] });
     setTimeout(() => this.poser({ gains: this.etat.lire().gains.filter((x) => x.clef !== g.clef) }), 1700);
+  }
+
+  jeu(): GameState | null {
+    return getState().game;
   }
 
   get enLigne(): boolean {

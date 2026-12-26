@@ -1,0 +1,76 @@
+/** Le conseil d'Agathe : une chose à la fois, au moment où elle sert. */
+import { useState, type ReactElement } from 'react';
+import { proprietaireLieu } from '../carte/pavois.js';
+import { offresRecrues } from '../screens/cite-offres.js';
+import { useApp } from '../state/store.js';
+import { Bouton } from '../ui/bases.js';
+import { utiliser } from '../ui/magasin.js';
+import { regie, type Lieu } from './regie.js';
+import type { AppState } from '../state/types.js';
+
+interface Conseil {
+  id: string;
+  lieu: Lieu;
+  titre: string;
+  texte: string;
+  /** ce qu'il faut voir pour que le conseil soit utile */
+  quand(s: AppState): boolean;
+  /** accompli : le conseil s'efface tout seul */
+  fait(s: AppState): boolean;
+}
+const doigt = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const mienne = (s: AppState) => (s.game && s.localPlayer ? s.game.players[s.localPlayer] : null);
+const mines = (s: AppState): number => (s.game && s.localPlayer ? Object.values(s.game.objects).filter((o) => o.kind === 'mine' && proprietaireLieu(s.game!, o) === s.localPlayer).length : 0);
+const heros = (s: AppState) => (s.selection?.kind === 'heros' ? s.game?.heroes[s.selection.uid] : null);
+
+const CONSEILS: readonly Conseil[] = [
+  { id: 'marcher', lieu: 'carte', titre: 'Un pied devant l’autre', texte: doigt ? 'Touchez une case de la carte : un chemin se dessine. Touchez-la encore, et votre héros y va. La zone claire, c’est ce qu’il peut faire aujourd’hui.' : 'Cliquez une case de la carte : un chemin se dessine. Cliquez-la encore, et votre héros y va. La zone claire, c’est ce qu’il peut faire aujourd’hui.', quand: () => true, fait: (s) => { const h = heros(s); return Boolean(h && h.movement < h.movementMax); } },
+  { id: 'ramasser', lieu: 'carte', titre: 'Tout ce qui traîne est à vous', texte: 'Bois, coffres, sacs d’écus : passez dessus, c’est ramassé. Pour les gardes, une petite étiquette vous dit si le combat est raisonnable.', quand: () => true, fait: (s) => (s.game?.journal.length ?? 0) > 4 },
+  { id: 'cite', lieu: 'carte', titre: 'Et la maison ?', texte: 'Votre cité peut bâtir un ouvrage par jour. Entrez-y par le petit écu à droite, celui qui porte un marteau.', quand: () => true, fait: (s) => Boolean(s.game && mienne(s)?.towns.some((t) => s.game!.towns[t]?.builtThisTurn)) },
+  { id: 'batir', lieu: 'cite', titre: 'Bâtir, d’abord', texte: 'Le marteau, à gauche, montre tout ce qui peut sortir de terre. Au début, visez une demeure de troupes : ce sont elles qui gagnent les guerres.', quand: () => true, fait: (s) => Boolean(s.game && mienne(s)?.towns.some((t) => s.game!.towns[t]?.builtThisTurn)) },
+  { id: 'recruter', lieu: 'cite', titre: 'Du monde à l’embauche', texte: 'L’épée, à gauche, ouvre le recrutement. Les volontaires reviennent chaque lundi. Votre bourse, non.', quand: (s) => Boolean(s.game && regie().etat.lire().cite && offresRecrues(s.game, s.game.towns[regie().etat.lire().cite!]!).some((o) => o.disponibles > 0)), fait: (s) => Boolean(s.game && regie().etat.lire().cite && offresRecrues(s.game, s.game.towns[regie().etat.lire().cite!]!).every((o) => o.disponibles === 0)) },
+  { id: 'sortir', lieu: 'cite', titre: 'On ne vit pas que de murs', texte: 'Prenez une troupe de la garnison, posez-la chez votre héros : un clic pour prendre, un clic pour poser. Puis retournez sur la carte.', quand: () => true, fait: () => false },
+  { id: 'finir', lieu: 'carte', titre: 'La journée est faite ?', texte: 'Quand plus personne ne peut marcher, le sablier en bas à droite termine le tour. Demain, tout le monde aura de nouvelles jambes.', quand: (s) => { const h = heros(s); return Boolean(h && h.movement < 200); }, fait: (s) => (s.game?.turn ?? 1) > 1 },
+  { id: 'mine', lieu: 'carte', titre: 'La richesse est sous terre', texte: 'Une mine à vos couleurs rapporte tous les jours, même quand vous dormez. Elle a souvent un gardien. Il dort aussi, mais moins bien.', quand: (s) => (s.game?.turn ?? 1) > 1, fait: (s) => mines(s) > 0 },
+  { id: 'combat', lieu: 'combat', titre: 'À vous de jouer', texte: doigt ? 'Cases vertes : votre troupe peut y marcher. Ennemi en rouge : touchez-le pour voir les dégâts, puis encore pour frapper. De dos, ça fait plus mal, et il ne riposte pas toujours.' : 'Cases vertes : votre troupe peut y marcher. Ennemi en rouge : survolez-le pour lire les dégâts, cliquez pour frapper. Le côté du curseur choisit le côté de l’attaque. De dos, ça fait plus mal.', quand: () => true, fait: (s) => (s.game?.combat?.round ?? 0) > 2 },
+  { id: 'attendre', lieu: 'combat', titre: 'L’art de ne rien faire', texte: 'Le sablier fait attendre une troupe jusqu’à la fin du round. Laissez l’ennemi s’avancer, puis frappez le premier. C’est mesquin. C’est excellent.', quand: (s) => (s.game?.combat?.round ?? 0) >= 2, fait: () => false },
+  { id: 'niveau', lieu: 'carte', titre: 'Second héros, second souffle', texte: 'La taverne d’une cité loue des héros. Le premier se bat, le second ramasse. À la fin, ils se disputent le mérite.', quand: (s) => (s.game?.turn ?? 1) >= 4 && (mienne(s)?.resources.ecus ?? 0) > 3500, fait: (s) => (mienne(s)?.heroes.length ?? 0) > 1 },
+];
+
+const CLEF = 'auvergne.guide.faits.v1';
+const lire = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(CLEF) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+};
+
+export function Guide(): ReactElement | null {
+  const s = useApp((x) => x);
+  const lieu = utiliser(regie().etat, (e) => e.lieu);
+  const libre = utiliser(regie().etat, (e) => !e.occupe && !e.chargement && !e.prelude && !e.bilan && !e.passation && !e.fin && e.annonces.length === 0);
+  const [vus, setVus] = useState<string[]>(lire);
+  if (!s.game || !libre || localStorage.getItem('auvergne.guide.v1') === 'non' || (lieu !== 'combat' && s.game.activePlayer !== s.localPlayer)) return null;
+  const c = CONSEILS.find((x) => x.lieu === lieu && !vus.includes(x.id) && x.quand(s) && !x.fait(s));
+  if (!c) return null;
+  const garder = (l: string[]): void => {
+    setVus(l);
+    try {
+      localStorage.setItem(CLEF, JSON.stringify(l));
+    } catch {
+      /* sans importance */
+    }
+  };
+  return (
+    <aside className="tuile guide" aria-live="polite">
+      <img className="tete-g" src="/img/portraits/agathe.webp" alt="Agathe" />
+      <h4>{c.titre}</h4>
+      <p className="petit">{c.texte}</p>
+      <div className="barre">
+        <Bouton taille="mini" genre="nu" onClick={() => { localStorage.setItem('auvergne.guide.v1', 'non'); garder([...vus]); }}>Je connais</Bouton>
+        <Bouton taille="mini" genre="or" onClick={() => garder([...vus, c.id])}>Compris</Bouton>
+      </div>
+    </aside>
+  );
+}

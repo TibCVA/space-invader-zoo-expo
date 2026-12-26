@@ -2,6 +2,7 @@
 import { ARTIFACTS, BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
 import { OBJECT_KIND_LABELS, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
 import type { GameEvent, GameState, MapCoord, MapObject, PlayerId, Resources } from '@auvergne/engine';
+import { modeleDe } from '../cite/plan.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 
 export interface Annonce {
@@ -9,6 +10,7 @@ export interface Annonce {
   titre: string;
   texte: string;
   image: string | null;
+  icone?: string;
   delta?: Partial<Resources>;
   longue?: boolean;
   son?: CleEffet;
@@ -131,7 +133,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
 
 /** Dessin d'un bâtiment de cité. */
 export function imageBatiment(id: string): string {
-  return `/img/batiments/${id.replace(/_/g, '-')}.webp`;
+  return `/img/batiments/${modeleDe(id)}.webp`;
 }
 
 export const nomArtefact = (id: string): string => ARTIFACTS[id]?.name ?? id;

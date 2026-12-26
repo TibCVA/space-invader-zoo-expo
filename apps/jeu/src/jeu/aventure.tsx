@@ -255,7 +255,7 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
 
 /* ───────────────── Tête : trésor et calendrier ───────────────── */
 
-function Tete({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement {
+export function Tete({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement {
   const p = g.players[moi]!;
   const revenu = useMemo(() => playerIncomeOf(g, moi), [g, moi]);
   const semaine = weekSummary(g);

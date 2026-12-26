@@ -100,12 +100,14 @@ export function Bouton(p: {
   son?: CleEffet;
   classe?: string;
   aide?: ReactNode;
+  id?: string;
 }): ReactElement {
   const raison = typeof p.inactif === 'string' ? p.inactif : null;
   const aide = raison ?? p.aide;
   return (
     <button
       type="button"
+      id={p.id}
       className={`btn ${p.genre ?? ''} ${p.taille ?? ''} ${p.classe ?? ''}`}
       disabled={p.inactif === true}
       aria-disabled={raison ? true : undefined}

@@ -1,0 +1,571 @@
+/** L'écran de combat : viser, frapper, tirer, lancer un sort. Tout ce qui est chiffré vient du moteur. */
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import * as THREE from 'three';
+import { ARTIFACTS, HEROES, SPELLS } from '@auvergne/content';
+import { activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellTargets, unitDef, unitLabel } from '@auvergne/engine';
+import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, SpellDef } from '@auvergne/engine';
+import { centreHex } from '../combat/grille.js';
+import type { Teinte } from '../combat/grille.js';
+import { actionAttaque, actionDuMoteur, apercu, approches, campDuJoueur, effetsVisibles, meilleureApproche, menaces, moteurJoue, peutTirer, type Apercu, type Approche, type Camp } from '../logique/combat.js';
+import { capacite } from '../logique/mots.js';
+import { difficulteDe, LIBELLES_DIFFICULTE, TONS_DIFFICULTE } from '../screens/estimation.js';
+import { nombre, pluriel } from '../screens/format.js';
+import { getState, poserNotice, useApp } from '../state/store.js';
+import { Bouton, bulle, couleurDe, Cout, Creature, Fanion, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, Portrait, sonner } from '../ui/bases.js';
+import { utiliser } from '../ui/magasin.js';
+import { regie, type Bilan } from './regie.js';
+
+type Mode = { m: 'normal' } | { m: 'sort'; sort: SpellDef } | { m: 'capacite' };
+interface Visee {
+  u: string;
+  approche: Approche | null;
+  x: number;
+  y: number;
+}
+let doigt = false;
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => (doigt = e.pointerType !== 'mouse'), { capture: true });
+
+const NOMS_ANGLES = { face: 'De face', flanc: 'De flanc', dos: 'Dans le dos' } as const;
+
+export function EcranCombat(): ReactElement | null {
+  const c = utiliser(regie().etat, (e) => e.combat);
+  const lieu = utiliser(regie().etat, (e) => e.lieu);
+  const occupe = utiliser(regie().etat, (e) => e.occupe);
+  const bilan = utiliser(regie().etat, (e) => e.bilan);
+  if (lieu !== 'combat' || !c) return null;
+  return <Bataille c={c} occupe={occupe} fini={Boolean(bilan) || c.finished} />;
+}
+
+function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: boolean }): ReactElement {
+  const g = useApp((s) => s.game);
+  const moi = useApp((s) => s.localPlayer)!;
+  const camp = campDuJoueur(c, moi);
+  const [mode, setMode] = useState<Mode>({ m: 'normal' });
+  const [visee, viser] = useState<Visee | null>(null);
+  const [vers, setVers] = useState<HexCoord | null>(null);
+  const [danger, setDanger] = useState(false);
+  const [livre, setLivre] = useState(false);
+  const [auto, setAuto] = useState(false);
+  const [fiche, setFiche] = useState<string | null>(null);
+  const [rapide, setRapide] = useState(regie().vitesse > 1);
+  const [rendre, setRendre] = useState(false);
+
+  const u = activeUnit(c);
+  const machine = moteurJoue(c, camp);
+  const aMoi = !occupe && !fini && !machine && !auto && u !== null && u.side === camp;
+  const portee = useMemo(() => (u && aMoi ? new Map(reachableHexes(c, u).map((h) => [hexKey(h), h])) : new Map<number, HexCoord>()), [c, u, aMoi]);
+  /** ce que la pile en jeu peut frapper, et comment */
+  const cibles = useMemo(() => {
+    const m = new Map<string, { tir: boolean; l: Approche[] }>();
+    if (u && aMoi) for (const e of c.units) if (e.alive && e.side !== u.side) {
+      const tir = peutTirer(u, e);
+      const l = approches(c, u, e);
+      if (tir || l.length) m.set(e.uid, { tir, l });
+    }
+    return m;
+  }, [c, u, aMoi]);
+  const peril = useMemo(() => (danger && camp !== null ? menaces(c, camp) : null), [danger, c, camp]);
+  const visables = useMemo(() => (mode.m === 'sort' && camp !== null ? new Set(c.units.filter((x) => x.alive && spellTargets(c, mode.sort, camp, x.uid).length).map((x) => x.uid)) : new Set<string>()), [mode, c, camp]);
+
+  /* remise à zéro à chaque changement de main */
+  useEffect(() => {
+    setMode({ m: 'normal' });
+    viser(null);
+    setVers(null);
+  }, [c, occupe]);
+
+  const agir = useCallback((a: CombatAction): void => {
+    viser(null);
+    setVers(null);
+    setMode({ m: 'normal' });
+    void regie().agir(a);
+  }, []);
+
+  /* l'adversaire, ou le mode automatique */
+  useEffect(() => {
+    if (occupe || fini || (!machine && !auto)) return;
+    const t = setTimeout(() => {
+      const jeu = getState().game;
+      const a = jeu && actionDuMoteur(jeu);
+      if (a) void regie().agir(a);
+    }, auto && !machine ? 260 : 520 / regie().vitesse);
+    return () => clearTimeout(t);
+  }, [c, occupe, fini, machine, auto]);
+
+  /* couleurs du sol */
+  useEffect(() => {
+    const s = regie().combat;
+    if (!s) return;
+    const cible = visee ? findUnit(c, visee.u) : null;
+    const de = visee?.approche && visee.approche.cout > 0 ? hexKey(visee.approche.at) : -1;
+    const fv = vers ? hexKey(vers) : -1;
+    const occ = new Map(c.units.filter((x) => x.alive).map((x) => [hexKey(x.at), x]));
+    s.peindre((k, h): Teinte => {
+      const la = occ.get(k);
+      if (cible && k === hexKey(cible.at)) return 'visee';
+      if (k === de) return 'approche';
+      if (la && la.uid === u?.uid && !fini) return 'actif';
+      if (mode.m === 'sort') {
+        if (la && visables.has(la.uid)) return k === fv ? 'visee' : 'sort';
+        return k === fv && (mode.sort.target === 'hex' || mode.sort.target === 'line') ? 'sort' : 'rien';
+      }
+      if (mode.m === 'capacite') return la && la.side !== u?.side ? 'cible' : fortificationAt(c, h) && (fortificationAt(c, h)?.state ?? 0) < 2 ? 'cible' : 'rien';
+      if (la && cibles.has(la.uid)) return 'cible';
+      if (k === fv && portee.has(k)) return 'chemin';
+      if (peril?.has(k)) return 'menace';
+      return portee.has(k) ? 'portee' : 'rien';
+    });
+    const sv = visee?.u ?? (vers ? (occ.get(hexKey(vers))?.uid ?? null) : null);
+    s.designer(fini ? null : (u?.uid ?? null), sv, sv ? findUnit(c, sv)?.side !== camp : false);
+  }, [c, u, portee, cibles, visee, vers, mode, visables, peril, camp, fini]);
+
+  /* gestes */
+  const etat = useRef({ c, u, aMoi, mode, cibles, portee, visee, camp, visables });
+  etat.current = { c, u, aMoi, mode, cibles, portee, visee, camp, visables };
+  useEffect(() => {
+    const s = regie().combat;
+    if (!s) return;
+    const choisir = (l: readonly Approche[], au: THREE.Vector3 | null): Approche | null => {
+      if (!l.length) return null;
+      if (doigt || !au) return meilleureApproche(l);
+      let m: Approche | null = null;
+      let d = Infinity;
+      for (const a of l) {
+        const q = centreHex(a.at);
+        const x = Math.hypot(q.x - au.x, q.z - au.z);
+        if (x < d) [m, d] = [a, x];
+      }
+      return m;
+    };
+    const mettreEnJoue = (uid: string, au: THREE.Vector3 | null, x: number, y: number): Visee | null => {
+      const q = etat.current.cibles.get(uid);
+      if (!q) return null;
+      return { u: uid, approche: q.tir ? null : choisir(q.l, au), x, y };
+    };
+    let px = 0;
+    let py = 0;
+    s.evenements.survol = (h, uid, au, x, y) => {
+      [px, py] = [x, y];
+      const e = etat.current;
+      setVers((v) => (v && h && v.col === h.col && v.row === h.row ? v : h));
+      if (!e.aMoi || e.mode.m !== 'normal' || !uid || !e.cibles.has(uid)) return viser(null);
+      viser(mettreEnJoue(uid, au, x, y));
+    };
+    s.evenements.clic = (h, uid, au, bouton) => {
+      const e = etat.current;
+      if (bouton === 2) {
+        if (e.mode.m !== 'normal') setMode({ m: 'normal' });
+        else setFiche(uid);
+        return;
+      }
+      if (!e.aMoi || !e.u) return;
+      if (e.mode.m === 'sort') {
+        const { sort } = e.mode;
+        if (sort.target === 'hex' || sort.target === 'line') {
+          if (h) agir({ kind: 'cast', spell: sort.id, target: h });
+        } else if (uid && e.visables.has(uid)) agir({ kind: 'cast', spell: sort.id, target: uid });
+        else poserNotice('Ce sort ne prend pas ici. Visez une troupe en surbrillance.');
+        return;
+      }
+      if (e.mode.m === 'capacite') {
+        const f = h ? fortificationAt(e.c, h) : null;
+        if (uid && findUnit(e.c, uid)?.side !== e.u.side) agir({ kind: 'ability', unit: e.u.uid, target: uid });
+        else if (f && h) agir({ kind: 'ability', unit: e.u.uid, target: fortificationUid(h) });
+        return;
+      }
+      if (uid) {
+        const q = findUnit(e.c, uid);
+        if (!q) return;
+        if (q.side === e.u.side) return setFiche(uid);
+        const v = doigt && e.visee?.u === uid ? e.visee : mettreEnJoue(uid, au, px, py);
+        if (!v) return poserNotice(`${unitLabel(e.u)} ne peut pas encore atteindre cette troupe.`);
+        if (doigt && e.visee?.u !== uid) {
+          sonner('clic');
+          viser(v);
+          return;
+        }
+        return agir(actionAttaque(e.u, q, v.approche));
+      }
+      if (!h) return;
+      const f = fortificationAt(e.c, h);
+      if (f && (f.state ?? 0) < 2) {
+        const pres = [e.u.at, ...e.portee.values()].filter((x) => hexDistance(x, h) === 1).sort((a, b) => hexDistance(e.u!.at, a) - hexDistance(e.u!.at, b))[0];
+        if (!pres) return poserNotice('Trop loin des murs. Il faut s’en approcher.');
+        return agir({ kind: 'attack', unit: e.u.uid, target: fortificationUid(h), from: pres });
+      }
+      if (e.portee.has(hexKey(h))) agir({ kind: 'move', unit: e.u.uid, to: h });
+      else viser(null);
+    };
+    return () => {
+      s.evenements.clic = undefined;
+      s.evenements.survol = undefined;
+    };
+  }, [agir]);
+
+  /* clavier */
+  useEffect(() => {
+    const t = (e: KeyboardEvent): void => {
+      if (fenetreOuverte() || e.ctrlKey || e.metaKey) return;
+      const { u: q, aMoi: ok, camp: k } = etat.current;
+      const x = e.key.toLowerCase();
+      if (x === 'escape') {
+        setMode({ m: 'normal' });
+        viser(null);
+      } else if (x === 'v') setDanger((v) => !v);
+      else if (x === 'a') setAuto((v) => !v);
+      else if (ok && q && (x === 'd' || x === ' ')) {
+        e.preventDefault();
+        agir({ kind: 'defend', unit: q.uid });
+      } else if (ok && q && (x === 'w' || x === 'p') && !q.hasWaited) agir({ kind: 'wait', unit: q.uid });
+      else if (ok && x === 'g' && k !== null) setLivre(true);
+    };
+    addEventListener('keydown', t);
+    return () => removeEventListener('keydown', t);
+  }, [agir]);
+
+  const cap = u ? activeAbilityOf(u) : null;
+  const capOk = u && cap ? canUseAbility(c, u) : null;
+  const monHeros = g && camp !== null ? heroOfSide(g, c, camp) : null;
+  const dejaLance = c.spellCastThisRound[moi] === true;
+  const cible = visee ? findUnit(c, visee.u) : null;
+  const ap = u && cible && visee ? apercu(c, u, cible, visee.approche) : null;
+  const vu = fiche ? findUnit(c, fiche) : null;
+
+  let consigne: string | null = null;
+  if (!fini && !occupe) {
+    if (machine) consigne = 'L’adversaire réfléchit…';
+    else if (auto) consigne = 'Le capitaine s’en charge. Touchez « Auto » pour reprendre la main.';
+    else if (mode.m === 'sort') consigne = mode.sort.target === 'hex' ? `${mode.sort.name} : choisissez une case.` : mode.sort.target === 'line' ? `${mode.sort.name} : choisissez où finit la ligne.` : `${mode.sort.name} : choisissez une troupe en surbrillance.`;
+    else if (mode.m === 'capacite') consigne = 'Choisissez une troupe ennemie ou un pan de mur.';
+    else if (doigt && visee) consigne = 'Touchez encore la cible pour frapper.';
+    else if (u && c.round === 1 && c.log.length < 4) consigne = `${unitLabel(u)} : une case verte pour marcher, un ennemi en rouge pour frapper.`;
+  }
+
+  return (
+    <div className="hud combat">
+      <Ordre c={c} actif={u?.uid ?? null} survoler={(x) => setVers(x ? (findUnit(c, x)?.at ?? null) : null)} montrer={setFiche} />
+      <div className="outils" style={{ top: 'calc(12px + var(--ht))' }}>
+        <Icone nom="pas" titre={rapide ? 'Allure rapide' : 'Allure posée'} aide="Change la vitesse des animations de combat." presse={rapide} onClick={() => { const v = rapide ? 1 : 2; regie().vitesse = v; if (regie().combat) regie().combat!.vitesse = v; setRapide(!rapide); }} />
+        <Icone nom="oeil" titre="Zone de danger" touche="V" aide="Montre toutes les cases que l’ennemi peut frapper à son prochain tour." presse={danger} onClick={() => setDanger(!danger)} />
+        <Icone nom="banniere" titre="Se rendre" aide="Votre armée est perdue, mais votre héros reviendra à la taverne." onClick={() => setRendre(true)} />
+      </div>
+      <Chef g={g} c={c} camp={0} />
+      <Chef g={g} c={c} camp={1} />
+      {consigne ? <div className="consigne">{consigne}</div> : null}
+      {!fini && camp !== null ? (
+        <div className="tuile cmd" role="toolbar" aria-label="Ordres">
+          <Icone nom="livre" titre="Lancer un sort" touche="G" aide={!monHeros ? 'Pas de héros, pas de magie.' : dejaLance ? 'Un seul sort par round.' : `${monHeros.mana} points de mana.`} inactif={!aMoi || !monHeros || dejaLance} onClick={() => setLivre(true)} />
+          {cap && u ? (
+            <Icone nom={cap.kind === 'boulder' ? 'mine' : cap.kind === 'cleanse' ? 'goutte' : 'etoile'} titre={capacite(cap).nom} aide={capOk?.ok ? capacite(cap).texte : capOk?.reason} inactif={!aMoi || !capOk?.ok} presse={mode.m === 'capacite'} point={cap.kind === 'boulder' ? boulderUses(u) : null} onClick={() => (cap.kind === 'boulder' ? setMode(mode.m === 'capacite' ? { m: 'normal' } : { m: 'capacite' }) : agir({ kind: 'ability', unit: u.uid }))} />
+          ) : null}
+          <Icone nom="sablier" titre="Attendre" touche="P" aide="La troupe rejouera à la fin du round." inactif={!aMoi || !u || u.hasWaited} onClick={() => u && agir({ kind: 'wait', unit: u.uid })} />
+          <Icone nom="bouclier" titre="Se défendre" touche="D" aide="La troupe tient sa place et encaisse mieux jusqu’à son prochain tour." inactif={!aMoi} onClick={() => u && agir({ kind: 'defend', unit: u.uid })} />
+          <Icone nom="engrenage" titre="Combat automatique" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." presse={auto} onClick={() => setAuto(!auto)} />
+          <Icone nom="vitesse" titre="Finir vite" aide="Règle le reste du combat d’un seul coup." inactif={occupe} onClick={() => regie().finirVite()} />
+        </div>
+      ) : null}
+      {ap && visee && !occupe ? <Cadran a={ap} x={visee.x} y={visee.y} /> : null}
+      {livre && g && camp !== null && monHeros ? <Sorts g={g} c={c} camp={camp} fermer={() => setLivre(false)} prendre={(s) => { setLivre(false); if (/^all_|battlefield/.test(s.target)) agir({ kind: 'cast', spell: s.id }); else setMode({ m: 'sort', sort: s }); }} /> : null}
+      {vu ? <FichePile u={vu} fermer={() => setFiche(null)} /> : null}
+      {rendre ? (
+        <Fenetre titre="Abandonner le champ ?" onFermer={() => setRendre(false)} large={420} pied={<><Bouton onClick={() => setRendre(false)}>Tenir bon</Bouton><Bouton genre="rouge" onClick={() => { setRendre(false); agir({ kind: 'surrender' }); }} inactif={!aMoi}>Se rendre</Bouton></>}>
+          <p>Vos troupes seront perdues et l’adversaire gardera le terrain. On dira que c’était tactique.</p>
+        </Fenetre>
+      ) : null}
+    </div>
+  );
+}
+
+/* ───────────────── Ordre de passage ───────────────── */
+
+function Ordre({ c, actif, survoler, montrer }: { c: CombatState; actif: string | null; survoler: (u: string | null) => void; montrer: (u: string) => void }): ReactElement {
+  const suite = c.order.slice(c.activeIndex).map((x) => findUnit(c, x)).filter((x): x is CombatUnit => Boolean(x?.alive));
+  const apres = [...c.units].filter((x) => x.alive).sort((a, b) => b.initiative - a.initiative);
+  return (
+    <div className="tuile ordre" aria-label="Ordre de passage">
+      <div className="round">
+        Round
+        <br />
+        {Math.max(1, c.round)}
+      </div>
+      {suite.slice(0, 9).map((x) => (
+        <Tete key={x.uid} u={x} tete={x.uid === actif} survoler={survoler} montrer={montrer} />
+      ))}
+      {suite.length < 9 ? (
+        <>
+          <div className="round doux" style={{ opacity: 0.6 }}>
+            puis
+            <br />
+            {c.round + 1}
+          </div>
+          {apres.slice(0, 9 - suite.length).map((x) => (
+            <Tete key={`s${x.uid}`} u={x} tete={false} survoler={survoler} montrer={montrer} />
+          ))}
+        </>
+      ) : null}
+    </div>
+  );
+}
+function Tete({ u, tete, survoler, montrer }: { u: CombatUnit; tete: boolean; survoler: (u: string | null) => void; montrer: (u: string) => void }): ReactElement {
+  return (
+    <span onPointerEnter={() => survoler(u.uid)} onPointerLeave={() => survoler(null)}>
+      <Creature pile={{ creature: u.creature, count: u.count }} classe={`c${u.side}${tete ? ' tete1' : ''}`} onClick={() => montrer(u.uid)} aide={<FicheVive u={u} />} />
+    </span>
+  );
+}
+
+/* ───────────────── Chefs, visée, fiches ───────────────── */
+
+function Chef({ g, c, camp }: { g: GameState | null; c: CombatState; camp: Camp }): ReactElement | null {
+  const h = g ? heroOfSide(g, c, camp) : null;
+  const j = camp === 0 ? c.attacker.player : c.defender.player;
+  if (!g || (!h && !j)) return null;
+  const s = h ? heroStats(g, h) : null;
+  const cite = camp === 1 && c.defender.town ? g.towns[c.defender.town]?.name : null;
+  return (
+    <div className={`tuile chef ${camp === 0 ? 'g' : 'd'}`}>
+      {h ? <Portrait heros={h.def} niveau={h.level} taille={undefined} couleur={couleurDe(h.owner)} aide={s ? <><strong>{HEROES[h.def]?.name}</strong><div className="petit">Vaillance {s.vaillance}, garde {s.garde}, mystique {s.mystique}, savoir {s.savoir}</div></> : null} /> : <Icon name="cite" size={40} />}
+      <div className="txt">
+        <div className="ton-or">{h ? HEROES[h.def]?.name : (cite ?? 'Garnison')}</div>
+        <div className="petit doux">
+          <Fanion de={j} /> {j ? g.players[j]?.name : 'Neutres'}
+        </div>
+        {h && s ? (
+          <div className="petit ton-bleu">
+            Mana {h.mana} / {s.manaMax}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function intervalle(a: number, b: number): string {
+  return a === b ? nombre(a) : `${nombre(a)} à ${nombre(b)}`;
+}
+
+function Cadran({ a, x, y }: { a: Apercu; x: number; y: number }): ReactElement {
+  const g = x + 290 > innerWidth ? x - 276 : x + 24;
+  const h = Math.max(70, Math.min(innerHeight - 250, y - 60));
+  return (
+    <div className="tuile visee" style={{ transform: `translate(${g}px,${h}px)` }}>
+      <h4>
+        {a.tir ? 'Tirer sur' : 'Frapper'} {a.cible}
+      </h4>
+      <div className="gros">{intervalle(a.min, a.max)}</div>
+      <div className="petit">
+        dégâts, soit <b>{a.pertesMax === 0 ? 'aucune perte' : a.pertesMin === a.pertesMax ? pluriel(a.pertesMax, 'perte') : `${a.pertesMin} à ${a.pertesMax} pertes`}</b>
+      </div>
+      {!a.tir ? <div className={`petit ${a.angle === 'face' ? 'doux' : 'ton-vert'}`}>{NOMS_ANGLES[a.angle]}</div> : null}
+      {a.mods.slice(0, 4).map((m) => (
+        <div key={m.label} className={`petit ${m.bp >= 0 ? 'ton-vert' : 'ton-rouge'}`}>
+          {m.label} {m.bp >= 0 ? '+' : ''}
+          {Math.round(m.bp / 100)} %
+        </div>
+      ))}
+      <div className={`petit ${a.riposte ? 'ton-rouge' : 'ton-vert'}`} style={{ marginTop: 4 }}>
+        {a.riposte ? `Riposte : ${intervalle(...a.riposte)} dégâts` : 'Sans riposte'}
+      </div>
+    </div>
+  );
+}
+
+function FicheVive({ u }: { u: CombatUnit }): ReactElement {
+  const d = unitDef(u);
+  return (
+    <>
+      <strong>{unitLabel(u)}</strong>
+      <div className="petit">
+        {u.count} sur {u.startCount} · vie {u.topHp} / {d.hp}
+      </div>
+      <div className="petit doux">
+        Attaque {u.attack}, défense {u.defense}, vitesse {u.speed}
+      </div>
+    </>
+  );
+}
+
+function FichePile({ u, fermer }: { u: CombatUnit; fermer: () => void }): ReactElement {
+  const d = unitDef(u);
+  const fx = effetsVisibles(u);
+  return (
+    <Fenetre titre={d.namePlural} onFermer={fermer} large={560}>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+        <img src={`/img/creatures/${u.creature}.webp`} alt="" style={{ width: 170, height: 170, objectFit: 'contain', filter: 'drop-shadow(0 6px 10px #000)' }} />
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <div className="stats petit">
+            <div>Effectif <b>{u.count} / {u.startCount}</b></div>
+            <div>Vie <b>{u.topHp} / {d.hp}</b></div>
+            <div>Attaque <b>{u.attack}</b></div>
+            <div>Défense <b>{u.defense}</b></div>
+            <div>Vitesse <b>{u.speed}</b></div>
+            <div>Initiative <b>{u.initiative}</b></div>
+            {d.shooter ? <div>Traits <b>{u.shots}</b></div> : null}
+            <div>Moral <b>{u.morale}</b></div>
+            <div>Fortune <b>{u.fortune}</b></div>
+            <div>Ripostes <b>{u.retaliationsLeft}</b></div>
+          </div>
+          {fx.length ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              {fx.map((e, i) => (
+                <span key={i} className="puce">
+                  {e.nom}
+                  {e.tours ? ` · ${e.tours}` : ''}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <hr className="filet" />
+      <FicheCreature id={u.creature} />
+    </Fenetre>
+  );
+}
+
+function Sorts({ g, c, camp, fermer, prendre }: { g: GameState; c: CombatState; camp: Camp; fermer: () => void; prendre: (s: SpellDef) => void }): ReactElement {
+  const h = heroOfSide(g, c, camp)!;
+  const l = h.spells.map((x) => SPELLS[x]).filter((s): s is SpellDef => s !== undefined && s.scope !== 'aventure').sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  return (
+    <Fenetre titre="Grimoire" icone={<Icon name="livre" size={34} />} onFermer={fermer} large={760} pied={<span className="res ton-bleu" style={{ marginRight: 'auto' }}><Icon name="goutte" size={20} /> {h.mana} points de mana</span>}>
+      {l.length ? (
+        <div className="grimoire">
+          {l.map((s) => {
+            const k = canCastSpell(g, c, camp, s.id);
+            return (
+              <button key={s.id} type="button" className="tuile sort" disabled={!k.ok} onClick={() => { sonner('sort'); prendre(s); }}>
+                <Icon name={s.icon} size={52} />
+                <strong>{s.name}</strong>
+                <span className="petit doux">{s.description}</span>
+                <span className="petit ton-bleu">{s.cost} mana</span>
+                {!k.ok ? <span className="petit ton-rouge">{k.error}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="conte" style={{ padding: 22, textAlign: 'center' }}>Le grimoire est vide. On va devoir faire ça à l’ancienne.</p>
+      )}
+    </Fenetre>
+  );
+}
+
+/* ───────────────── Avant et après ───────────────── */
+
+export function Prelude(): ReactElement | null {
+  const c = utiliser(regie().etat, (e) => e.prelude);
+  const g = useApp((s) => s.game);
+  const moi = useApp((s) => s.localPlayer);
+  if (!c || !g || !moi) return null;
+  const camp = campDuJoueur(c, moi) ?? 0;
+  const force = (k: Camp): number => armyPower(c.units.filter((u) => u.side === k && u.alive).map((u) => ({ creature: u.creature, count: u.count })));
+  const d = difficulteDe(force(camp === 0 ? 1 : 0), force(camp));
+  return (
+    <Fenetre
+      titre={c.siege ? 'À l’assaut des murs' : 'On se retrousse les manches'}
+      icone={<Icon name="combat" size={36} />}
+      large={720}
+      pied={
+        <>
+          <Bouton icone="vitesse" onClick={() => regie().deleguer()} aide="Le combat est joué d’un coup, avec les mêmes règles.">
+            Résolution rapide
+          </Bouton>
+          <Bouton genre="or" icone="epee" onClick={() => void regie().livrer()} id="livrer">
+            Livrer bataille
+          </Bouton>
+        </>
+      }
+    >
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, alignItems: 'start' }}>
+        <Camp1 g={g} c={c} camp={0} />
+        <div style={{ font: '700 1.5em var(--titre)', color: '#e2b456', alignSelf: 'center' }}>contre</div>
+        <Camp1 g={g} c={c} camp={1} />
+      </div>
+      <p style={{ textAlign: 'center', marginTop: 14 }}>
+        Rapport de forces : {d === 'inconnue' ? 'inconnu' : <span className={`puce ${TONS_DIFFICULTE[d]}`}>{LIBELLES_DIFFICULTE[d]}</span>}
+      </p>
+    </Fenetre>
+  );
+}
+function Camp1({ g, c, camp }: { g: GameState; c: CombatState; camp: Camp }): ReactElement {
+  const h = heroOfSide(g, c, camp);
+  const j = camp === 0 ? c.attacker.player : c.defender.player;
+  return (
+    <div style={{ textAlign: 'center', minWidth: 0 }}>
+      {h ? (
+        <div style={{ display: 'grid', justifyItems: 'center' }}>
+          <Portrait heros={h.def} niveau={h.level} taille={92} couleur={couleurDe(h.owner)} />
+        </div>
+      ) : (
+        <Icon name={c.defender.town ? 'cite' : 'combat'} size={76} />
+      )}
+      <h4 style={{ color: '#ffe3a0', margin: '6px 0 8px' }}>{h ? HEROES[h.def]?.name : c.defender.town ? g.towns[c.defender.town]?.name : j ? g.players[j]?.name : 'Gardiens des lieux'}</h4>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', '--t': '54px' } as never}>
+        {c.units.filter((u) => u.side === camp).map((u) => (
+          <Creature key={u.uid} pile={{ creature: u.creature, count: u.count }} aide={<FicheCreature id={u.creature} compte={u.count} />} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const TITRES_GAGNE = ['Victoire', 'Le champ est à vous', 'Affaire classée'];
+const PHRASES_GAGNE = ['On en reparlera longtemps, surtout vous.', 'Les corneilles prennent des notes.', 'Personne n’a perdu ses bottes. Un miracle.', 'Le soir, chacun racontera qu’il était devant.'];
+const PHRASES_PERDU = ['Officiellement, c’était une reconnaissance.', 'La soupe attendra. Vous aussi, un peu.', 'On a connu des jours plus secs.', 'Votre héros se remettra. Sa fierté, moins vite.'];
+
+export function BilanDeBataille(): ReactElement | null {
+  const b = utiliser(regie().etat, (e) => e.bilan);
+  const g = useApp((s) => s.game);
+  if (!b || !g) return null;
+  const n = b.apres.log.length + b.apres.round;
+  const fin = b.evenements.find((e) => e.type === 'CombatEnded');
+  const xp = b.apres.loot?.xp ?? 0;
+  const h = b.camp === 0 ? b.avant.attacker.hero : b.avant.defender.hero;
+  const niveau = b.evenements.find((e) => e.type === 'HeroLeveled');
+  void fin;
+  return (
+    <Fenetre
+      titre={b.gagne ? TITRES_GAGNE[n % TITRES_GAGNE.length] : 'Défaite'}
+      icone={<Icon name={b.gagne ? 'banniere' : 'croix'} size={38} />}
+      large={720}
+      pied={<Bouton genre="or" onClick={() => void regie().fermerBilan()} id="fermer-bilan">{b.gagne ? 'En avant' : 'Hélas'}</Bouton>}
+    >
+      <p className="conte" style={{ textAlign: 'center', marginBottom: 14 }}>{(b.gagne ? PHRASES_GAGNE : PHRASES_PERDU)[n % 4]}</p>
+      <Pertes b={b} camp={b.camp} titre="Vos pertes" />
+      <Pertes b={b} camp={b.camp === 0 ? 1 : 0} titre="Pertes adverses" />
+      {b.gagne && (xp > 0 || b.apres.loot) ? (
+        <div className="tuile" style={{ display: 'flex', gap: 16, padding: 12, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
+          {xp > 0 && h ? (
+            <span className="ton-or">
+              <Icon name="etoile" size={22} /> {nombre(xp)} points d’expérience
+            </span>
+          ) : null}
+          {b.apres.loot ? <Cout cout={b.apres.loot.resources} signe /> : null}
+          {b.apres.loot?.artifacts.map((a) => (
+            <span key={a} {...bulle(<><strong>{ARTIFACTS[a]?.name}</strong><div className="conte petit">{ARTIFACTS[a]?.lore}</div></>)}>
+              <Icon name={ARTIFACTS[a]?.icon ?? 'etoile'} size={34} /> {ARTIFACTS[a]?.name}
+            </span>
+          ))}
+          {niveau ? <span className="puce bon">Niveau supérieur !</span> : null}
+        </div>
+      ) : null}
+    </Fenetre>
+  );
+}
+function Pertes({ b, camp, titre }: { b: Bilan; camp: Camp; titre: string }): ReactElement {
+  const l = b.avant.units.filter((u) => u.side === camp).map((u) => ({ u, n: u.startCount - (b.apres.units.find((x) => x.uid === u.uid)?.count ?? 0) })).filter((x) => x.n > 0);
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <h4 style={{ color: '#f4d391', marginBottom: 6 }}>{titre}</h4>
+      {l.length ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, '--t': '58px' } as never}>
+          {l.map(({ u, n }) => (
+            <Creature key={u.uid} pile={{ creature: u.creature, count: n }} classe="perdu" />
+          ))}
+        </div>
+      ) : (
+        <p className="conte petit">Aucune. {camp === b.camp ? 'Tout le monde rentre pour la soupe.' : 'C’est vexant.'}</p>
+      )}
+    </div>
+  );
+}
