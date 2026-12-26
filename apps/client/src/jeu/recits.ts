@@ -47,7 +47,8 @@ export function imageDuLieu(o: MapObject): string {
   return `/img/carte/${IMAGES[o.kind] ?? 'quete'}.webp`;
 }
 
-const SONS: Record<string, CleEffet> = { ressource_ramassee: 'piece', coffre_ecus: 'piece', coffre_savoir: 'page', mine_prise: 'construction', borne_decouverte: 'borne', monolithe: 'borne', sceau_pris: 'victoire', artefact_trouve: 'niveau', moulin: 'piece', caravane: 'piece', oratoire: 'sort', fontaine: 'sort', source: 'sort', benediction: 'niveau', ecole_lecon: 'niveau', demeure_enrolement: 'recrutement', village_pris: 'construction', auberge: 'clic_lourd', butin_de_compagnie: 'piece', montjoie: 'page', rocher: 'niveau', rocher_couronne: 'victoire', tresor_trouve: 'victoire', tresor_sabot: 'clic_lourd' };
+/** Une porte, une pioche, une borne ou l'or qui tombe s'entendent déjà sur la carte : la vignette n'ajoute alors qu'une page tournée. */
+const SONS: Record<string, CleEffet> = { sceau_pris: 'victoire', artefact_trouve: 'niveau', benediction: 'niveau', ecole_lecon: 'niveau', demeure_enrolement: 'recrutement', rocher: 'niveau', rocher_couronne: 'victoire', tresor_trouve: 'victoire', tresor_sabot: 'clic_lourd' };
 
 /** Clins d'œil ajoutés de temps à autre à la phrase du moteur. */
 const CLINS: Record<string, readonly string[]> = {
@@ -120,7 +121,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     case 'BuildingBuilt': {
       if (g.towns[e.town]?.owner !== moi) return null;
       const b = BUILDINGS[e.building];
-      return b ? poser({ titre: b.name, texte: 'L’ouvrage est achevé. Le maître d’œuvre jure que c’était prévu ainsi.', image: imageBatiment(e.building), son: 'construction' }) : null;
+      return b ? poser({ titre: b.name, texte: 'L’ouvrage est achevé. Le maître d’œuvre jure que c’était prévu ainsi.', image: imageBatiment(e.building) }) : null;
     }
     case 'HeroHired': {
       const h = g.heroes[e.hero];

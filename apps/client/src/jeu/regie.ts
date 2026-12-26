@@ -171,6 +171,7 @@ export class Regie {
 
   private async deplierLaCarte(game: GameState, world: WorldMap, moi: PlayerId): Promise<void> {
     this.quitterCombat();
+    this.quitterCite();
     this.tourPris = '';
     this.jourVu = '';
     this.poser({ lieu: 'carte', chargement: { texte: 'On relève le cadastre du Forez…', k: 0.05 }, bilan: null, combat: null, prelude: null, annonces: [], cite: null, fin: null });
@@ -216,6 +217,8 @@ export class Regie {
     /* une marche en cours attend d'être dessinée : la carte s'en va, on la conclut */
     this.carte?.acheverLesMarches();
     this.quitterCombat();
+    if (this.cite && this.carte) this.moteur.montrer(this.carte);
+    this.quitterCite();
     this.poser({ lieu: 'menu', occupe: false, bilan: null, prelude: null, combat: null, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
     void this.accueillir();
   }
@@ -247,7 +250,7 @@ export class Regie {
   /* ───────────────── Suivi du magasin ───────────────── */
 
   private async suivre(): Promise<void> {
-    if (this.deroule || this.etat.lire().chargement) return;
+    if (this.deroule || this.referme || this.etat.lire().chargement) return;
     const s = getState();
     if (!s.game || !s.localPlayer) {
       if (this.etat.lire().lieu !== 'menu' && !s.game) this.quitter();
@@ -355,6 +358,7 @@ export class Regie {
     const { game: g, localPlayer: moi, world } = getState();
     const c = this.carte;
     if (!g || !moi || !c || !world) return;
+    this.lot++;
     if (this.etat.lire().lieu === 'carte') this.poser({ caisse: this.avantGains(g.players[moi]!.resources, evs, moi) });
     this.touches.clear();
     const dernierPas = evs.reduce((k, e, i) => (e.type === 'HeroMoved' ? i : k), -1);
@@ -378,7 +382,7 @@ export class Regie {
             /* tant qu'une marche reste à montrer, les autres pions ne sautent pas à leur arrivée */
             if (i >= dernierPas) c.synchroniser(g, moi);
             if (mien && h && h.movement < 100 && !g.combat) this.parler(e.hero, 'fatigue');
-          }
+          } else if (e.path.length) c.deplacer(e.hero, e.path[e.path.length - 1]!);
           break;
         }
         case 'ResourcesChanged':
@@ -502,6 +506,8 @@ export class Regie {
   private readonly touches = new Set<ObjectUid>();
   private readonly encaisses = new WeakSet<Gain>();
   private envols = 0;
+  /** nouvelles en cours : un butin parti pour un trésor déjà recompté n'y tombe pas deux fois */
+  private lot = 0;
   private releverRecettes(evs: readonly GameEvent[], i: number): ReadonlySet<ObjectUid> {
     this.recettes = new Map();
     this.touches.clear();
@@ -531,11 +537,12 @@ export class Regie {
     if (e.player !== moi || this.encaisses.has(e)) return;
     this.encaisses.add(e);
     const d = this.carte && g?.activePlayer === moi ? this.flotter(e.delta, en) : null;
+    const { lot } = this;
     for (const [k, v] of Object.entries(e.delta) as [ResourceKey, number][]) {
       if (!v) continue;
       const poser = (): void => {
         const { caisse } = this.etat.lire();
-        if (caisse) this.poser({ caisse: { ...caisse, [k]: caisse[k] + v } });
+        if (caisse && lot === this.lot) this.poser({ caisse: { ...caisse, [k]: caisse[k] + v } });
       };
       if (!d || v < 0) {
         poser();
@@ -569,8 +576,11 @@ export class Regie {
     const [teinte, son] = ECOLES[SPELLS[c.spell]!.school];
     if (this.carte) this.carte.magie = teinte;
     const r = dispatch(c);
+    /* un sort qui ne déplace personne n'ouvre pas de cercle au loin, et ne teinte pas le prochain passage */
+    const voyage = r.events.some((e) => e.type === 'HeroMoved');
+    if (this.carte && !voyage) this.carte.magie = null;
     if (!r.ok) return;
-    this.carte?.incanter(c.hero, teinte, c.target);
+    this.carte?.incanter(c.hero, teinte, voyage ? c.target : undefined);
     bruit(son);
   }
 
@@ -733,7 +743,11 @@ export class Regie {
     this.poser({ bilan: { gagne, camp, avant, apres, evenements: [...evenements] } });
   }
 
+  /** on range la bataille : la suite des nouvelles attend que le gardien soit tombé */
+  private referme = false;
   async fermerBilan(): Promise<void> {
+    if (this.referme) return;
+    this.referme = true;
     this.poser({ bilan: null, occupe: true });
     demarrerTheme('aventure');
     if (this.etat.lire().lieu === 'combat') {
@@ -751,6 +765,7 @@ export class Regie {
       await lever;
     } else this.caler();
     if (this.carte?.enChute) await this.souffler(900);
+    this.referme = false;
     this.poser({ occupe: false });
     void this.suivre();
   }
@@ -773,9 +788,13 @@ export class Regie {
     this.carte?.acheverLesMarches();
     demarrerTheme(t.faction === 'granit' ? 'cite_granit' : 'cite_ermitage');
     /* venu par la carte, on fond sur la porte qui s'ouvre ; venu par l'interface, on y est tout de suite */
-    const parLaPorte = this.parLaPorte === uid && this.etat.lire().lieu === 'carte';
+    const parLaPorte = this.parLaPorte === uid && this.etat.lire().lieu === 'carte' && document.documentElement.dataset['animations'] !== 'reduites';
     this.parLaPorte = null;
     const recul = this.carte?.cam.recul;
+    const dresser = async (): Promise<SceneCite> => (await import('../cite/scene.js')).SceneCite.creer(this.moteur, t, g, this.carte?.ambiance.heure ?? 0.3);
+    /* la cité se monte pendant qu'on fond sur sa porte : le détour ne coûte pas d'attente */
+    const montee = parLaPorte ? dresser() : null;
+    montee?.catch(() => undefined);
     if (parLaPorte) {
       void this.carte?.plonger(uid);
       await this.souffler(560);
@@ -788,8 +807,7 @@ export class Regie {
     this.cite?.liberer();
     this.cite = null;
     try {
-      const { SceneCite } = await import('../cite/scene.js');
-      this.cite = await SceneCite.creer(this.moteur, t, g, this.carte?.ambiance.heure ?? 0.3);
+      this.cite = await (montee ?? dresser());
     } catch {
       if (await enRechargement()) return;
       if (this.carte) this.moteur.montrer(this.carte);
@@ -821,11 +839,18 @@ export class Regie {
     void this.suivre();
   }
 
+  /** Un chantier en cours attend d'être dessiné : la cité s'en va, il est conclu, sinon plus rien ne se déroule. */
+  private quitterCite(): void {
+    this.cite?.liberer();
+    this.cite = null;
+  }
+
   async sortirDeCite(): Promise<void> {
     if (!this.cite || !this.carte) return;
     await this.moteur.voiler(1, 0.25);
-    this.cite.liberer();
-    this.cite = null;
+    /* partie quittée pendant que le voile tombait */
+    if (!this.cite || !this.carte) return this.moteur.voiler(0, 0.25);
+    this.quitterCite();
     this.poser({ lieu: 'carte', cite: null });
     this.moteur.montrer(this.carte);
     demarrerTheme('aventure');

@@ -91,10 +91,10 @@ export class Effets {
       const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: u, vertexShader: SOMMET, fragmentShader: TEINTE });
       const mesh = new THREE.Mesh(this.geo, m);
       mesh.frustumCulled = false;
-      /* la première, nulle en taille, est dessinée une fois : le programme se compile pendant le chargement */
+      /* la première, nulle en taille, vit le temps d'être dessinée : le programme se compile sous l'écran de chargement */
       mesh.visible = i === 0;
       scene.add(mesh);
-      this.toiles.push({ mesh, t: 0, duree: i === 0 ? 0.01 : 0 });
+      this.toiles.push({ mesh, t: 0, duree: i === 0 ? 0.5 : 0 });
     }
   }
 

@@ -348,7 +348,8 @@ export class SceneCite implements Tableau {
     this.enChantier = false;
     await this.synchroniser(t);
     const neufs = [...this.ouvrages.values()].filter((x) => x.id === id);
-    if (!neufs.length) return;
+    /* parti pendant que l'ouvrage chargeait : plus personne ne dessine ce chantier */
+    if (!neufs.length || this.libere) return;
     this.cadrer(neufs[0]!);
     for (const x of neufs) {
       x.naissance = DUREE_CHANTIER;
