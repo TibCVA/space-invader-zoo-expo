@@ -125,7 +125,7 @@ export function FinDePartie(): ReactElement | null {
     /* la partie solo de l'appareil n'a rien à voir avec une partie en ligne finie */
     if (getState().enLigne) retenirEnLigne(null);
     else effacerLocal();
-    navigate({ name: 'accueil' });
+    navigate({ name: 'accueil' }, true);
     regie().quitter();
     quitterPartie();
   };

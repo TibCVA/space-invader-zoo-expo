@@ -39,7 +39,8 @@ import type {
   WorldMap,
 } from '@auvergne/engine';
 import type { SaveSlot } from '@auvergne/protocol';
-import { Autosave, SLOT_AUTO, decrireEmplacement, retenirEnLigne, serialiser } from './persistence.js';
+import { jouerTourIa } from './ia.js';
+import { Autosave, SLOT_AUTO, decrireEmplacement, garderLeMonde, retenirEnLigne, serialiser } from './persistence.js';
 import type { AppState, DispatchResult, PanelKind, PathPreview, Selection } from './types.js';
 
 /* ────────────────────────────── L'instantané ────────────────────────────── */
@@ -158,6 +159,7 @@ export function brancherRelaisDeCommandes(relais: (command: Command) => void): v
 export function chargerPartie(chargement: ChargementPartie): void {
   const { state, world, setup, enLigne = null, slot, commands, demo = false } = chargement;
   if (!demo) retenirEnLigne(enLigne);
+  if (!demo && enLigne === null) garderLeMonde(setup.seed, world);
   const localPlayer =
     chargement.localPlayer ??
     setup.players.find((p) => p.kind === 'humain')?.id ??
@@ -357,18 +359,13 @@ export function dispatch(command: Command): DispatchResult {
  * de… » **pour toujours**. Le chemin le plus naturel depuis l'accueil ne
  * dépassait pas le premier tour.
  *
- * **La forme du correctif.** On imite le serveur, y compris son garde-fou et
- * son cas « l'IA n'a rien à jouer » — sans quoi une bannière sans coup
- * possible immobiliserait la partie sur elle. Trois différences tiennent au
- * navigateur :
+ * **La forme du correctif.** On imite le serveur, à trois différences près :
  *
- *  - `@auvergne/bots` est importé **paresseusement**. Il ne pèse sur le
- *    premier chargement d'aucun joueur en ligne, qui n'en a pas besoin ;
- *  - on rend la main au navigateur entre deux tours, faute de quoi la carte
- *    ne se repeint pas et le joueur voit un écran figé au lieu de voir la
- *    journée avancer ;
+ *  - l'ordinateur réfléchit dans un ouvrier, à côté (`ia.ts`) : la carte ne
+ *    se fige jamais pendant ce temps ;
+ *  - on rend la main au navigateur entre deux tours, pour qu'il repeigne ;
  *  - un verrou empêche deux déroulés simultanés : `dispatch` peut être appelé
- *    de nouveau pendant qu'on attend une image.
+ *    de nouveau pendant qu'on attend.
  */
 
 /** Au plus autant de tours d'IA enchaînés après un coup humain. */
@@ -382,6 +379,11 @@ function respirer(): Promise<void> {
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resoudre());
     else setTimeout(resoudre, 16);
   });
+}
+
+/** Il reste quelqu'un pour regarder : une maison humaine encore debout. */
+export function resteUnHumain(game: GameState, setup: GameSetup | null): boolean {
+  return setup?.players.some((p) => p.kind === 'humain' && game.players[p.id]?.alive) ?? true;
 }
 
 /** Vrai si cette bannière est tenue par l'ordinateur. */
@@ -402,52 +404,23 @@ export async function deroulerIaLocale(): Promise<void> {
 
   iaEnCours = true;
   try {
-    const { runBotTurn } = await import('@auvergne/bots');
     for (let garde = 0; garde < MAX_TOURS_IA_LOCAUX; garde += 1) {
-      /* relu à chaque tour : une partie en ligne a pu s'ouvrir pendant l'attente */
-      if (etat.enLigne !== null || etat.demo) return;
-      const { game, world, setup } = etat;
-      if (!game || !world || !setup) return;
-      if (game.phase === 'termine') return;
+      const game: GameState | null = etat.game;
+      const { world, setup } = etat;
+      if (!game || !world || !setup || etat.enLigne !== null || etat.demo) return;
+      if (game.phase === 'termine' || !resteUnHumain(game, setup)) return;
       const actif = game.activePlayer;
       if (!estConfieeAlIa(setup, actif)) return;
 
-      let suivant: GameState;
-      let evenements: GameEvent[];
-      try {
-        const tour = runBotTurn(game, world, actif);
-        if (tour.commands.length === 0) {
-          /* Une IA qui n'a rien à jouer doit tout de même passer la main, sans
-             quoi la partie s'immobiliserait sur sa bannière. */
-          const fin = applyCommand(game, { type: 'EndTurn' }, world);
-          if (!fin.ok) return;
-          suivant = fin.state;
-          evenements = fin.events;
-        } else {
-          suivant = tour.state;
-          evenements = tour.events;
-        }
-      } catch {
-        /*
-         * Une IA qui tombe ne doit pas emporter la partie avec elle : on lui
-         * fait passer la main et le joueur continue de jouer. Se taire ici
-         * serait pire que le défaut d'origine — la partie se figerait, mais
-         * sans trace.
-         */
-        const fin = applyCommand(game, { type: 'EndTurn' }, world);
-        if (!fin.ok) return;
-        suivant = fin.state;
-        evenements = fin.events;
-        poser({ notice: 'Une bannière de l’ordinateur a passé son tour.' });
-      }
+      const tour = await jouerTourIa(game, world, actif);
+      /* pendant qu'il réfléchissait, une autre partie a pu s'ouvrir : ce tour-là n'est plus à personne */
+      if (etat.game !== game) continue;
 
       const maintenant = typeof performance === 'undefined' ? Date.now() : performance.now();
       poser({
-        game: suivant,
-        queue: [
-          ...etat.queue,
-          ...evenements.map((event) => ({ id: prochainEvenement++, event, at: maintenant })),
-        ],
+        game: tour.state,
+        queue: [...etat.queue, ...tour.events.map((event) => ({ id: prochainEvenement++, event, at: maintenant }))],
+        ...(tour.secours ? { notice: 'L’ordinateur s’est emmêlé dans ses cartes : il passe son tour.' } : {}),
       });
       planifierSauvegarde();
       await respirer();

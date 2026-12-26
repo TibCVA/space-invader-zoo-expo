@@ -10,7 +10,7 @@ import { ErreurPartie, ErreurReseau, estTemporaire, lireEtat, mesPartiesSilencie
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { choisirQualite } from '../rendu/qualite.js';
 import { navigate } from '../router.js';
-import { chargerEmplacement, derniereEnLigne, effacerLocal, listerEmplacements, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
+import { chargerEmplacement, derniereEnLigne, effacerLocal, listerEmplacements, mondeDe, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
 import { chargerPartie, demarrerPartie, getState, poserNotice } from '../state/store.js';
 import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '../ui/bases.js';
 import { autreFaction, ChoixCousin, ChoixDepart, herosLibre } from './maison.js';
@@ -80,15 +80,14 @@ async function reprendreSurAppareil(): Promise<boolean> {
   regie().patienter('On retrouve votre place…');
   try {
     const r = reprendreLocal();
-    if (!r) throw new Error();
-    const { buildWorld } = await import('@auvergne/map');
+    if (!r) throw new Error('Cette partie n’a pas pu être relue.');
     const humain = r.setup.players.find((p) => p.kind === 'humain' && p.id === r.state.activePlayer) ?? r.setup.players.find((p) => p.kind === 'humain');
-    chargerPartie({ state: r.state, world: buildWorld(r.setup.seed), setup: r.setup, slot: r.slot, commands: r.commands, ...(humain ? { localPlayer: humain.id } : {}) });
+    chargerPartie({ state: r.state, world: await mondeDe(r.setup), setup: r.setup, slot: r.slot, commands: r.commands, ...(humain ? { localPlayer: humain.id } : {}) });
     navigate({ name: 'partie' });
     return true;
-  } catch {
+  } catch (e) {
     regie().patienter(null);
-    if (partieReprenable()) poserNotice('Cette partie n’a pas pu être relue.');
+    if (partieReprenable()) poserNotice(e instanceof Error ? e.message : 'Cette partie n’a pas pu être relue.');
     return false;
   }
 }
@@ -141,15 +140,15 @@ export function Accueil(): ReactElement {
 
 type Force = 'prudent' | 'equilibre' | 'agressif' | 'expert';
 const FORCES: readonly { id: Force; nom: string; texte: string }[] = [
-  { id: 'prudent', nom: 'Promenade', texte: 'Des rivaux qui réfléchissent longtemps. Idéal pour découvrir.' },
-  { id: 'equilibre', nom: 'Chevalier', texte: 'Des adversaires sérieux, qui vous laissent vos chances.' },
-  { id: 'agressif', nom: 'Baron', texte: 'Ils sortent tôt, frappent fort et ne s’excusent pas.' },
-  { id: 'expert', nom: 'Comte', texte: 'Chaque erreur se paie. Chaque réussite aussi, mais mieux.' },
+  { id: 'prudent', nom: 'Promenade', texte: 'Personne n’assiège votre capitale avant la sixième semaine. Idéal pour découvrir.' },
+  { id: 'equilibre', nom: 'Chevalier', texte: 'Des adversaires sérieux. Votre capitale est tranquille jusqu’à la quatrième semaine.' },
+  { id: 'agressif', nom: 'Baron', texte: 'Ils sortent tôt, frappent fort, et assiègent dès la troisième semaine.' },
+  { id: 'expert', nom: 'Comte', texte: 'Chaque erreur se paie, dès la deuxième semaine. Chaque réussite aussi, mais mieux.' },
 ];
 export const DUREES: readonly { id: GameSetup['duration']; nom: string; texte: string }[] = [
-  { id: 'eclair', nom: 'Éclair', texte: '12 semaines. Une soirée, si personne ne parle.' },
-  { id: 'standard', nom: 'Standard', texte: '26 semaines. Le bon rythme.' },
-  { id: 'saga', nom: 'Saga', texte: '52 semaines. Prévenez vos proches.' },
+  { id: 'eclair', nom: 'Éclair', texte: 'On marche plus vite. La trêve de Dieu protège les capitales cinq jours seulement.' },
+  { id: 'standard', nom: 'Standard', texte: 'Le bon rythme. Trêve de Dieu : huit jours pour bâtir à l’abri.' },
+  { id: 'saga', nom: 'Saga', texte: 'On prend son temps : douze jours de trêve avant le premier siège.' },
 ];
 const IDS: readonly PlayerId[] = ['P1', 'P2', 'P3', 'P4', 'P5'];
 
@@ -257,7 +256,7 @@ export function NouvellePartie(): ReactElement {
     }, 40);
   };
   const noms = rivaux.map((r) => HEROES[r.hero]?.name ?? '');
-  const resume = [noms.length ? `Contre ${noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0]}` : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, DUREES.find((d) => d.id === duree)!.texte.split('.')[0]].filter(Boolean).join(' · ');
+  const resume = [noms.length ? `Contre ${noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0]}` : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`].filter(Boolean).join(' · ');
   return (
     <Page
       titre={joueurs > 1 ? `Joueur ${elus.length + 1}, qui êtes-vous ?` : 'Qui êtes-vous ?'}
@@ -341,9 +340,8 @@ export function PartiesGardees(): ReactElement {
     void (async () => {
       try {
         const s = await chargerEmplacement(id);
-        const { buildWorld } = await import('@auvergne/map');
         const h = s.setup.players.find((p) => p.kind === 'humain');
-        chargerPartie({ state: deserializeState(s.state), world: buildWorld(s.setup.seed), setup: s.setup, slot: s.slot, commands: s.commands, ...(h ? { localPlayer: h.id } : {}) });
+        chargerPartie({ state: deserializeState(s.state), world: await mondeDe(s.setup), setup: s.setup, slot: s.slot, commands: s.commands, ...(h ? { localPlayer: h.id } : {}) });
         navigate({ name: 'partie' });
       } catch (e) {
         poserNotice(e instanceof Error ? e.message : 'Cette partie n’a pas pu être ouverte.');

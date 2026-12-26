@@ -16,7 +16,7 @@ const scenes = vi.hoisted(() => {
   const tard = (): Promise<void> => Promise.resolve();
   const carton = (): object => ({
     evenements: {}, cam: { placer: rien, voler: tard }, ambiance: { heure: 0.3 }, etiquettes: { remove: rien },
-    synchroniser: rien, reglerHeure: rien, choisir: rien, montrerChemin: rien, montrerPortee: rien, marcher: tard, nuit: tard, aube: tard, liberer: rien, ouverture: tard, jouer: tard, victoire: tard,
+    acheverLesMarches: rien, synchroniser: rien, reglerHeure: rien, choisir: rien, montrerChemin: rien, montrerPortee: rien, marcher: tard, nuit: tard, aube: tard, liberer: rien, ouverture: tard, jouer: tard, victoire: tard,
   });
   return { carte: vi.fn(async () => carton()), combat: vi.fn(async () => carton()), cite: vi.fn(async () => carton()) };
 });
@@ -166,5 +166,47 @@ describe('une scène qui ne se charge pas ne bloque jamais l’écran', () => {
     await regie.entrerEnCite(getState().game!.players[moi]!.towns[0]!);
     expect(etat()).toMatchObject({ lieu: 'carte', cite: null, occupe: false });
     expect(location.hash).toBe('#/partie');
+  });
+});
+
+describe('les portes de la cité', () => {
+  const cite = (): string => depart.players[moi]!.towns[0]!;
+  it('« retour » pendant qu’elles s’ouvrent : on revient à la carte, sans rester entre deux', async () => {
+    await ouvrir();
+    location.hash = `#/partie/cite/${cite()}`;
+    let ouvrirLesPortes = (): void => undefined;
+    const libere = vi.fn();
+    /* la cité derrière le menu se charge par la même porte : on ne retient que celle-ci */
+    const carton = scenes.cite.getMockImplementation()!;
+    scenes.cite.mockImplementation(((_m: unknown, t: { uid?: string }) => (t.uid === cite() ? new Promise<object>((r) => (ouvrirLesPortes = () => r({ liberer: libere }))) : carton())) as never);
+    const entree = regie.entrerEnCite(cite() as never);
+    await vi.waitFor(() => expect(scenes.cite).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ uid: cite() }), expect.anything(), expect.anything()));
+    scenes.cite.mockImplementation(carton);
+    location.hash = '#/partie';
+    ouvrirLesPortes();
+    await entree;
+    expect(etat()).toMatchObject({ lieu: 'carte', cite: null, occupe: false });
+    expect(libere).toHaveBeenCalled();
+    expect(regie.cite).toBeNull();
+  });
+});
+
+describe('la fin d’une partie solo', () => {
+  const solo = (): GameSetup => ({ ...setup, players: setup.players.map((p) => ({ ...p, kind: p.id === moi ? 'humain' : 'ia' })) });
+  it('ma maison tombe : l’écran de fin s’ouvre, l’ordinateur ne continue pas tout seul', async () => {
+    chargerPartie({ state: modifie((g) => {
+      g.players[moi]!.alive = false;
+      g.activePlayer = autre;
+    }), world, setup: solo(), localPlayer: moi });
+    await regie.entrer();
+    await vi.waitFor(() => expect(etat().fin?.gagne).toBe(false));
+  });
+  it('un héros vaincu qui rentre à pied n’est jamais choisi d’office', () => {
+    const g = modifie((x) => {
+      const [u] = x.players[moi]!.heroes;
+      x.heroes[u!]!.downUntilTurn = x.turn + 5;
+    });
+    expect(regie.premierHeros(g, moi)).toBeNull();
+    expect(regie.premierHeros(depart, moi)).toBe(depart.players[moi]!.heroes[0]);
   });
 });

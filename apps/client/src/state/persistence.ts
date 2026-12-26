@@ -14,9 +14,9 @@
  * fonction qui sait traiter les `Uint8Array` du brouillard sans casser le hash.
  */
 
-import type { Command, GameSetup, GameState } from '@auvergne/engine';
+import type { Command, GameSetup, GameState, WorldMap } from '@auvergne/engine';
 import { dayOf, weekOf } from '@auvergne/engine';
-import { API, serializeState, deserializeState } from '@auvergne/protocol';
+import { API, deserializeWorld, serializeState, serializeWorld, deserializeState, versionsCompatibles } from '@auvergne/protocol';
 import type { SaveSlot } from '@auvergne/protocol';
 
 /* ────────────────────────────── Constantes ──────────────────────────────── */
@@ -112,6 +112,35 @@ export function effacerLocal(): void {
   } catch {
     /* Sans conséquence. */
   }
+}
+
+/** La carte de la partie de cet appareil, figée au premier jour : `graine|carte`. */
+const CLEF_MONDE = 'auvergne.monde.v1';
+
+/**
+ * Garde la carte avec la partie. Le jeu s'améliore entre deux soirées, la carte
+ * aussi : sans cela, la partie d'hier se poserait sur le relief d'aujourd'hui.
+ */
+export function garderLeMonde(graine: number, monde: WorldMap): void {
+  try {
+    if (localStorage.getItem(CLEF_MONDE)?.startsWith(`${graine}|`)) return;
+    localStorage.setItem(CLEF_MONDE, `${graine}|${serializeWorld(monde)}`);
+  } catch {
+    /* Plus de place : la partie se rouvrira sur la carte refaite, si elle n'a pas changé. */
+  }
+}
+
+/** La carte d'une partie gardée. Lève un message clair si elle a changé et n'a pas été conservée. */
+export async function mondeDe(setup: GameSetup): Promise<WorldMap> {
+  try {
+    const garde = localStorage.getItem(CLEF_MONDE);
+    if (garde?.startsWith(`${setup.seed}|`)) return deserializeWorld(garde.slice(garde.indexOf('|') + 1));
+  } catch {
+    /* illisible : on la refait */
+  }
+  const { buildWorld, MAP_VERSION } = await import('@auvergne/map');
+  if (!versionsCompatibles(setup.mapVersion, MAP_VERSION)) throw new Error('Cette partie date d’une ancienne carte du Forez : elle ne peut plus être jouée. Une neuve se lance en deux gestes.');
+  return buildWorld(setup.seed);
 }
 
 /** Dernière partie ouverte, quand elle est en ligne : c'est elle que « Reprendre » rouvre. */

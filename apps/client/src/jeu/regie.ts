@@ -15,7 +15,7 @@ import { campDuJoueur, type Camp } from '../logique/combat.js';
 import { casesAtteignables } from '../logique/portee.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
-import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, selectionner, subscribe } from '../state/store.js';
+import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, resteUnHumain, selectionner, subscribe } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { magasin } from '../ui/magasin.js';
 import { enRechargement } from '../rechargement.js';
@@ -205,8 +205,10 @@ export class Regie {
   }
 
   quitter(): void {
+    /* une marche en cours attend d'être dessinée : la carte s'en va, on la conclut */
+    this.carte?.acheverLesMarches();
     this.quitterCombat();
-    this.poser({ lieu: 'menu', bilan: null, prelude: null, combat: null, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
+    this.poser({ lieu: 'menu', occupe: false, bilan: null, prelude: null, combat: null, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
     void this.accueillir();
   }
 
@@ -221,7 +223,13 @@ export class Regie {
   }
 
   premierHeros(g: GameState, j: PlayerId): HeroUid | null {
-    return g.players[j]?.heroes.find((u) => (g.heroes[u]?.movement ?? 0) > 0) ?? g.players[j]?.heroes[0] ?? null;
+    const debout = (g.players[j]?.heroes ?? []).filter((u) => this.debout(g, u, j));
+    return debout.find((u) => g.heroes[u]!.movement > 0) ?? debout[0] ?? null;
+  }
+  /** Ce héros est à cette maison, et sur ses jambes : un vaincu rentre à pied et n'écoute personne. */
+  private debout(g: GameState, u: HeroUid, j: PlayerId): boolean {
+    const h = g.heroes[u];
+    return h?.owner === j && h.downUntilTurn <= g.turn;
   }
 
   /* ───────────────── Suivi du magasin ───────────────── */
@@ -260,6 +268,8 @@ export class Regie {
     const { game: g, localPlayer: moi } = getState();
     if (!g || !moi) return;
     if (g.phase === 'termine') return this.finir(g.winner === moi, g.endReason ?? '');
+    /* plus personne autour de cet écran : l'ordinateur n'a pas à finir la partie tout seul */
+    if (!resteUnHumain(g, getState().setup)) return this.finir(false, 'Votre dernière bannière est tombée. Le Forez s’arrangera sans vous, et sûrement mal.');
     if (!this.enLigne) return;
     if (!g.players[moi]?.alive) return this.finir(false, 'Votre maison est éteinte. Les autres continuent sans vous.');
     if (g.activePlayer !== moi) return this.poser({ attente: g.players[g.activePlayer]?.name ?? null });
@@ -298,13 +308,14 @@ export class Regie {
   caler(): void {
     const { game: g, localPlayer: moi, selection, pathPreview, world } = getState();
     const c = this.carte;
-    if (!g || !moi || !c || !world) return;
+    /* pendant qu'on raconte un tour, la carte montre le passé : ce qui suit la mettrait à la fin */
+    if (!g || !moi || !c || !world || this.deroule) return;
     c.synchroniser(g, moi);
     /* la main vient d'arriver, d'où que vienne la nouvelle : un héros est prêt, et on le regarde */
     if (g.activePlayer !== moi) this.tourPris = '';
     else if (this.tourPris !== `${moi}:${g.turn}`) {
       this.tourPris = `${moi}:${g.turn}`;
-      const u = selection?.kind === 'heros' && g.heroes[selection.uid]?.owner === moi ? null : this.premierHeros(g, moi);
+      const u = selection?.kind === 'heros' && this.debout(g, selection.uid, moi) ? null : this.premierHeros(g, moi);
       if (u) return selectionner({ kind: 'heros', uid: u });
     }
     const h = selection?.kind === 'heros' ? g.heroes[selection.uid] : null;
@@ -331,8 +342,11 @@ export class Regie {
     const { game: g, localPlayer: moi, world } = getState();
     const c = this.carte;
     if (!g || !moi || !c || !world) return;
-    const surCarte = this.etat.lire().lieu === 'carte';
+    const dernierPas = evs.reduce((k, e, i) => (e.type === 'HeroMoved' ? i : k), -1);
     for (let i = 0; i < evs.length; i++) {
+      /* on a changé de partie pendant l'animation : la suite parle d'un autre pays */
+      if (getState().world !== world) return;
+      const surCarte = this.etat.lire().lieu === 'carte';
       const e = evs[i]!;
       switch (e.type) {
         case 'HeroMoved': {
@@ -345,7 +359,8 @@ export class Regie {
             this.portee = null;
             if (mien && e.path.length > 5) this.parler(e.hero, 'marche');
             await c.marcher(e.hero, e.path, { suivre: true, rapide: mien ? this.hate : this.hate * 0.6 });
-            c.synchroniser(g, moi);
+            /* tant qu'une marche reste à montrer, les autres pions ne sautent pas à leur arrivée */
+            if (i >= dernierPas) c.synchroniser(g, moi);
             if (mien && h && h.movement < 100 && !g.combat) this.parler(e.hero, 'fatigue');
           }
           break;
@@ -373,7 +388,7 @@ export class Regie {
             this.poser({ attente: null, jour: { titre: titreDuJour(e.turn), sous: this.sousTitreDuJour(g, evs.slice(i)), clef: clefs++ } });
             jouerEffet('page');
             const s = getState().selection;
-            if (!s || s.kind !== 'heros' || !g.heroes[s.uid]) {
+            if (s?.kind !== 'heros' || !this.debout(g, s.uid, moi)) {
               const u = this.premierHeros(g, moi);
               if (u) selectionner({ kind: 'heros', uid: u });
             }
@@ -649,6 +664,8 @@ export class Regie {
     if (!g || !t || this.enBataille()) return;
     if (this.etat.lire().cite === uid && this.cite) return;
     this.poser({ occupe: true });
+    /* derrière les murs, la carte n'est plus dessinée : aucune marche ne doit y rester suspendue */
+    this.carte?.acheverLesMarches();
     jouerEffet('page');
     demarrerTheme(t.faction === 'granit' ? 'cite_granit' : 'cite_ermitage');
     await this.moteur.voiler(1, 0.3);
@@ -665,7 +682,22 @@ export class Regie {
       await this.moteur.voiler(0, 0.4);
       return poserNotice('Les portes de la cité sont restées fermées. Réessayez dans un instant.');
     }
+    /* « retour » a été touché pendant que les portes s'ouvraient */
+    const r = route();
+    if (r.name !== 'partie-cite' || r.uid !== uid || !getState().game) {
+      this.cite?.liberer();
+      this.cite = null;
+      if (this.carte && this.etat.lire().lieu !== 'menu') {
+        this.moteur.montrer(this.carte);
+        this.poser({ lieu: 'carte', cite: null });
+        demarrerTheme('aventure');
+      }
+      await this.moteur.voiler(0, 0.3);
+      this.poser({ occupe: false });
+      return this.suivreRoute();
+    }
     this.poser({ lieu: 'cite', cite: uid });
+    this.carte?.acheverLesMarches();
     this.moteur.montrer(this.cite);
     await this.moteur.voiler(0, 0.5);
     this.poser({ occupe: false });
