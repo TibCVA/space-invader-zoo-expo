@@ -20,8 +20,9 @@ import { SuiviQuetes } from './quetes.js';
 import { regie } from './regie.js';
 import { imageDuLieu, nomDuLieu } from './recits.js';
 import { Journal, MenuPartie, Royaume } from './royaume.js';
+import { FenetreTablee } from './tablee.js';
 
-export type Volet = 'heros' | 'sorts' | 'royaume' | 'journal' | 'menu' | null;
+export type Volet = 'heros' | 'sorts' | 'royaume' | 'journal' | 'menu' | 'table' | null;
 
 /** Ce que l'on regarde : un lieu, une cité, un héros ou un coin de lande. */
 type Regarde = { quoi: 'objet'; uid: string } | { quoi: 'heros'; uid: string } | { quoi: 'case'; col: number; row: number };
@@ -35,6 +36,7 @@ export function EcranAventure(): ReactElement | null {
   const occupe = utiliser(regie().etat, (e) => e.occupe);
   const lieu = utiliser(regie().etat, (e) => e.lieu);
   const attente = utiliser(regie().etat, (e) => e.attente);
+  const enLigne = useApp((s) => s.enLigne);
   /* la scène naît pendant le chargement : on ne branche les clics qu'une fois la carte dressée */
   const pret = utiliser(regie().etat, (e) => e.chargement === null);
   const [volet, setVolet] = useState<Volet>(null);
@@ -170,7 +172,7 @@ export function EcranAventure(): ReactElement | null {
           </div>
         </aside>
         {mien ? <BarreHeros g={g} h={mien} aMoi={aMoi && !occupe} chemin={chemin?.hero === mien.uid ? chemin : null} ouvrir={setVolet} /> : null}
-        <FinDuTour g={g} moi={moi} occupe={occupe} attente={attente} />
+        <FinDuTour g={g} moi={moi} occupe={occupe} attente={attente} table={enLigne ? () => setVolet('table') : null} />
         {vise ? <Carnet g={g} monde={monde} moi={moi} h={mien} vise={vise} fermer={() => viser(null)} /> : null}
         {cibler ? <div className="consigne">Choisissez une destination sur la carte, ou appuyez sur Échap.</div> : null}
       </div>
@@ -179,7 +181,8 @@ export function EcranAventure(): ReactElement | null {
       {volet === 'sorts' && mien ? <Grimoire uid={mien.uid} fermer={() => setVolet(null)} viser={setCibler} /> : null}
       {volet === 'royaume' ? <Royaume fermer={() => setVolet(null)} /> : null}
       {volet === 'journal' ? <Journal fermer={() => setVolet(null)} /> : null}
-      {volet === 'menu' ? <MenuPartie fermer={() => setVolet(null)} /> : null}
+      {volet === 'menu' ? <MenuPartie fermer={() => setVolet(null)} table={() => setVolet('table')} /> : null}
+      {volet === 'table' && enLigne ? <FenetreTablee code={enLigne} fermer={() => setVolet(null)} /> : null}
       {niveau?.pendingLevelUp && !volet ? <Niveau uid={niveau.uid} /> : null}
       <Rencontre uid={aMoi && !volet ? (route ?? null) : null} />
     </>
@@ -430,7 +433,7 @@ function BarreHeros({ g, h, aMoi, chemin, ouvrir }: { g: GameState; h: HeroInsta
 
 /* ───────────────── Fin du tour ───────────────── */
 
-function FinDuTour({ g, moi, occupe, attente }: { g: GameState; moi: PlayerId; occupe: boolean; attente: string | null }): ReactElement {
+function FinDuTour({ g, moi, occupe, attente, table }: { g: GameState; moi: PlayerId; occupe: boolean; attente: string | null; table: (() => void) | null }): ReactElement {
   const [demande, setDemande] = useState(false);
   const mien = g.activePlayer === moi;
   const libres = g.players[moi]!.heroes.map((u) => g.heroes[u]).filter((h): h is HeroInstance => Boolean(h && h.movement >= 100 && !h.inTown));
@@ -481,6 +484,7 @@ function FinDuTour({ g, moi, occupe, attente }: { g: GameState; moi: PlayerId; o
           <div>
             <Fanion de={g.activePlayer} /> {attente ?? g.players[g.activePlayer]?.name} réfléchit…
           </div>
+          {table ? <Bouton id="voir-table" taille="mini" onClick={table} aide="Rappeler, passer un tour avec accord, inviter quelqu’un.">La table</Bouton> : null}
         </div>
       )}
     </div>

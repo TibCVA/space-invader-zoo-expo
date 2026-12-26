@@ -76,6 +76,14 @@ export async function reprendre(): Promise<boolean> {
   }
 }
 
+/** Rouvre une partie gardée au serveur. */
+async function ouvrirArchive(id: string): Promise<void> {
+  const s = await chargerEmplacement(id);
+  const h = s.setup.players.find((p) => p.kind === 'humain');
+  chargerPartie({ state: deserializeState(s.state), world: await mondeDe(s.setup), setup: s.setup, slot: s.slot, commands: s.commands, ...(h ? { localPlayer: h.id } : {}) });
+  navigate({ name: 'partie' });
+}
+
 async function reprendreSurAppareil(): Promise<boolean> {
   regie().patienter('On retrouve votre place…');
   try {
@@ -94,6 +102,8 @@ async function reprendreSurAppareil(): Promise<boolean> {
 
 export function Accueil(): ReactElement {
   const [enAttente, setAttente] = useState(0);
+  /* un téléphone efface parfois la mémoire d'un site peu visité : le serveur, lui, se souvient */
+  const [retrouvee, setRetrouvee] = useState<SaveSlot | null>(null);
   const { game, enLigne } = getState();
   const cousins = game ? enLigne : derniereEnLigne();
   const peut = game !== null || cousins !== null || partieReprenable();
@@ -101,7 +111,8 @@ export function Accueil(): ReactElement {
   useEffect(() => {
     demarrerTheme('accueil');
     const c = new AbortController();
-    void mesPartiesSilencieuses(c.signal).then((m) => setAttente(m?.monTour ?? 0));
+    void mesPartiesSilencieuses(c.signal).then((m) => !c.signal.aborted && setAttente(m?.monTour ?? 0));
+    if (!peut) void listerEmplacements(c.signal).then((l) => !c.signal.aborted && setRetrouvee([...(l ?? [])].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0] ?? null));
     return () => c.abort();
   }, []);
   return (
@@ -115,8 +126,19 @@ export function Accueil(): ReactElement {
               Reprendre
               {cousins ? <small>avec les cousins</small> : null}
             </Bouton>
+          ) : retrouvee ? (
+            <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => {
+              regie().patienter('On retrouve votre place…');
+              void ouvrirArchive(retrouvee.id).catch((e: unknown) => {
+                regie().patienter(null);
+                poserNotice(e instanceof Error ? e.message : 'Cette partie n’a pas pu être ouverte.');
+              });
+            }}>
+              Reprendre
+              <small>{resumeEmplacement(retrouvee)}</small>
+            </Bouton>
           ) : null}
-          <Bouton id="nouvelle-partie" genre={peut ? '' : 'or'} taille="grand" icone="banniere" onClick={() => jouer(1)}>
+          <Bouton id="nouvelle-partie" genre={peut || retrouvee ? '' : 'or'} taille="grand" icone="banniere" onClick={() => jouer(1)}>
             Jouer seul
             <small>contre l’ordinateur</small>
           </Bouton>
@@ -339,10 +361,7 @@ export function PartiesGardees(): ReactElement {
     setTravail(id);
     void (async () => {
       try {
-        const s = await chargerEmplacement(id);
-        const h = s.setup.players.find((p) => p.kind === 'humain');
-        chargerPartie({ state: deserializeState(s.state), world: await mondeDe(s.setup), setup: s.setup, slot: s.slot, commands: s.commands, ...(h ? { localPlayer: h.id } : {}) });
-        navigate({ name: 'partie' });
+        await ouvrirArchive(id);
       } catch (e) {
         poserNotice(e instanceof Error ? e.message : 'Cette partie n’a pas pu être ouverte.');
       } finally {

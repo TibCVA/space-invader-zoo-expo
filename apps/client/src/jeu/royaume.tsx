@@ -162,7 +162,7 @@ export function Journal({ fermer }: { fermer: () => void }): ReactElement | null
   );
 }
 
-export function MenuPartie({ fermer }: { fermer: () => void }): ReactElement {
+export function MenuPartie({ fermer, table }: { fermer: () => void; table: () => void }): ReactElement {
   const [sur, setSur] = useState(false);
   const g = useApp((s) => s.game);
   const moi = useApp((s) => s.localPlayer);
@@ -179,6 +179,7 @@ export function MenuPartie({ fermer }: { fermer: () => void }): ReactElement {
     <Fenetre titre="Une pause ?" onFermer={fermer} large={400}>
       <div style={{ display: 'grid', gap: 10, padding: '4px 0' }}>
         <Bouton genre="or" classe="large" onClick={fermer}>Reprendre</Bouton>
+        {enLigne ? <Bouton id="menu-table" classe="large" icone="banniere" onClick={table}>La table : inviter, passer un tour, partir</Bouton> : null}
         <Bouton classe="large" icone="engrenage" onClick={() => { fermer(); navigate({ name: 'options' }); }}>Options</Bouton>
         <Bouton classe="large" icone="livre" onClick={() => { fermer(); navigate({ name: 'codex' }); }}>Codex du Forez</Bouton>
         <Bouton classe="large" icone="cite" onClick={partir} aide="La partie est sauvegardée en continu : vous la retrouverez telle quelle.">Sauver et quitter</Bouton>

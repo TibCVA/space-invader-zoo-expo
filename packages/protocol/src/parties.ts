@@ -66,13 +66,6 @@ export const PARTY_TOKEN_CHARS = 32;
 export const MAX_PARTY_COMMANDS = 20_000;
 
 /**
- * Un tour qui attend depuis plus longtemps que cela peut être confié à
- * l'ordinateur par un autre cousin (`POST …/confier`). Compté depuis le dernier
- * ordre joué, soit `majLe`.
- */
-export const DELAI_CONFIER_MS = 48 * 60 * 60 * 1000;
-
-/**
  * Rythmes d'interrogation, en millisecondes (`docs/04-MULTIJOUEUR.md` §2).
  * Le client n'invente aucune de ces valeurs : il les lit ici.
  */
@@ -82,7 +75,7 @@ export const POLL_INTERVALS = {
   /** Onglet en arrière-plan. */
   arrierePlan: 60_000,
   /** Après dix minutes sans le moindre geste. */
-  assoupi: 300_000,
+  assoupi: 120_000,
   /** Délai au bout duquel on considère le joueur assoupi. */
   inactiviteMs: 600_000,
 } as const;
@@ -111,17 +104,28 @@ export const PARTIES_API = {
   abandonner: (code: string): string => `/api/parties/${encodeURIComponent(code)}/abandonner`,
   /** `GET` : le monde figé au lancement, à lire par `deserializeWorld`. */
   monde: (code: string): string => `/api/parties/${encodeURIComponent(code)}/monde`,
-  /** `POST` : confier à l'ordinateur la bannière active qui tarde trop. */
+  /** `POST` : passer le tour de celui qu'on attend, avec son accord. */
+  passer: (code: string): string => `/api/parties/${encodeURIComponent(code)}/passer`,
+  /** `POST` : s'asseoir à une place de l'ordinateur, ou retrouver la sienne (« C'est moi, Jean »). */
+  prendre: (code: string): string => `/api/parties/${encodeURIComponent(code)}/prendre`,
+  /** `POST` : j'ai lu ce qu'on a fait de ma bannière en mon absence. */
+  vu: (code: string): string => `/api/parties/${encodeURIComponent(code)}/vu`,
+  /** `POST` : confier à l'ordinateur la bannière de quelqu'un, avec son accord. */
   confier: (code: string): string => `/api/parties/${encodeURIComponent(code)}/confier`,
   /** `POST` : reprendre sa propre bannière, confiée pendant une absence. */
   reprendre: (code: string): string => `/api/parties/${encodeURIComponent(code)}/reprendre`,
 } as const;
 
-/** Lien à partager pour rejoindre une partie. */
+/**
+ * Lien à partager pour rejoindre une partie : `https://…/p/FOREZ-7K2P`.
+ *
+ * Une vraie adresse et non un fragment `#…` : le serveur la voit passer, et
+ * peut donner à WhatsApp un aperçu au nom de celui qui invite.
+ */
 export function partyLink(origin: string, code: string): string {
-  const base = origin.replace(/\/+$/, '');
-  return `${base}/#/en-ligne/${encodeURIComponent(code)}`;
+  return `${origin.replace(/\/+$/, '')}${PARTY_LINK_PREFIX}${encodeURIComponent(code)}`;
 }
+export const PARTY_LINK_PREFIX = '/p/';
 
 /* ── Primitives ─────────────────────────────────────────────────────────── */
 
@@ -227,6 +231,19 @@ export const PartyCommandSchema = z
 
 export type PartyCommandRequest = z.infer<typeof PartyCommandSchema>;
 
+/** `POST …/passer` et `POST …/confier` : la bannière visée, pour ne jamais en toucher une autre par mégarde. */
+export const PartySeatSchema = z.object({ slot: PlayerIdSchema }).strict();
+export type PartySeatRequest = z.infer<typeof PartySeatSchema>;
+
+/** `POST …/prendre`. Le nom ne sert que pour une place tenue par l'ordinateur. */
+export const TakeSeatSchema = z.object({ slot: PlayerIdSchema, nom: SeatNameSchema.optional() }).strict();
+export type TakeSeatRequest = z.infer<typeof TakeSeatSchema>;
+
+/** `POST …/mes-parties` : les jetons que ce navigateur a gardés, par code de partie. */
+export const MyPartiesSchema = z
+  .object({ jetons: z.record(PartyCodeSchema, PartyTokenSchema).refine((r) => Object.keys(r).length <= 40, 'Trop de parties à la fois.') })
+  .strict();
+
 /** Paramètre de route `:code`. */
 export const PartyParamsSchema = z.object({ code: PartyCodeSchema }).strict();
 
@@ -262,6 +279,18 @@ export interface PartySeatPublic {
    * reprendre (`kind` vaut alors `ia`). Absent d'un serveur plus ancien.
    */
   confiee?: boolean;
+  /** Vrai si cette maison est tombée : plus personne ne peut s'y asseoir. */
+  eteinte?: boolean;
+}
+
+/** Ce que les autres ont fait de ma bannière pendant mon absence. */
+export interface PartySeatNotice {
+  quoi: 'passe' | 'confie';
+  /** Nom de celui qui l'a décidé. */
+  par: string;
+  /** Jour de jeu concerné. */
+  jour: number;
+  le: string;
 }
 
 /** Corps de `GET /api/parties/:code` — le salon, ou l'en-tête d'une partie. */
@@ -280,6 +309,8 @@ export interface PartySalonPayload {
   hote: boolean;
   /** Bannière du navigateur qui interroge, ou `null`. */
   monSlot: string | null;
+  /** Ce qu'on a fait de ma bannière depuis ma dernière visite, à lire puis à fermer (`…/vu`). */
+  avis?: PartySeatNotice[];
   creeLe: string;
   majLe: string;
   gagnant: string | null;
@@ -339,6 +370,8 @@ export interface PartyStatePayload {
   /** Date du dernier ordre joué : le tour attend depuis. Même valeur qu'`updatedAt`. */
   majLe?: string;
   gagnant: string | null;
+  /** Ce qu'on a fait de ma bannière depuis ma dernière visite, à lire puis à fermer (`…/vu`). */
+  avis?: PartySeatNotice[];
 }
 
 /** Corps de `POST /api/parties/:code/commande`, en cas de succès. */

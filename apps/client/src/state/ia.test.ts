@@ -3,7 +3,7 @@ import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld, MAP_VERSION, START_SETS } from '@auvergne/map';
 import { createGame, type GameSetup } from '@auvergne/engine';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { jouerTour } from './tour-ia.js';
+import { jouerTour } from '@auvergne/bots';
 
 beforeAll(() => bootstrapEngine());
 afterEach(() => {

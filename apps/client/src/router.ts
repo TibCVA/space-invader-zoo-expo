@@ -273,6 +273,9 @@ export function routeTitle(route: Route): string {
  * pour qu'elle ne parte pas dans une capture d'écran ou un lien recopié.
  */
 export function lireAdresse(): string {
+  /* le lien d'invitation `/p/CODE` est une vraie adresse, pour l'aperçu dans les messageries */
+  const invite = /^\/p\/([^/]+)\/?$/.exec(location.pathname)?.[1];
+  if (invite && !/^#\/./.test(location.hash)) history.replaceState(null, '', `/${location.search}#/en-ligne/${invite}`);
   const [, code, jeton] = /^#\/en-ligne\/([^/]+)\/([0-9a-f]{32})$/i.exec(location.hash) ?? [];
   if (!code || !jeton) return location.hash;
   const deja = jetonDe(code);

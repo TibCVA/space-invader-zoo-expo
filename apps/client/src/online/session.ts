@@ -371,6 +371,12 @@ export class SessionPartie {
     });
   }
 
+  /** Le mot du retour est lu : on ne le remontre pas en attendant la prochaine lecture. */
+  oublierAvis(): void {
+    const { salon, etat } = this.instantane;
+    this.poser({ salon: salon && { ...salon, avis: undefined }, etat: etat && { ...etat, avis: undefined } });
+  }
+
   /** Pose un message français sur l'écran sans passer par une requête. */
   signaler(message: string | null): void {
     if (this.instantane.erreur === message) return;

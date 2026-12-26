@@ -10,6 +10,7 @@ import { Guide } from './jeu/guide.js';
 import { Accueil, NouvellePartie, Options, PartiesGardees, reprendre } from './jeu/menus.js';
 import { regie } from './jeu/regie.js';
 import { Rupture, SuiviEnLigne } from './jeu/suivi.js';
+import { MotDuRetour } from './jeu/tablee.js';
 import { abonnerRappels, partiesEnAttente, titreDocument } from './online/rappels.js';
 import { navigate, useRoute } from './router.js';
 import { useApp } from './state/store.js';
@@ -31,6 +32,7 @@ function Ecrans(): ReactElement {
   const r = useRoute();
   const jeu = useApp((s) => s.game !== null);
   const monde = useApp((s) => s.world);
+  const enLigne = useApp((s) => s.enLigne);
   const decor = utiliser(regie().etat, (e) => e.decor);
   const lieu = utiliser(regie().etat, (e) => e.lieu);
   const enPartie = r.name.startsWith('partie');
@@ -73,6 +75,7 @@ function Ecrans(): ReactElement {
           <Guide />
           <FinDePartie />
           <Passation />
+          {enLigne ? <MotDuRetour code={enLigne} /> : null}
         </>
       ) : null}
       {enPartie ? <Annonces /> : null}

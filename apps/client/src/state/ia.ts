@@ -1,6 +1,6 @@
 /** Fait jouer une bannière de l'ordinateur sans bloquer l'écran, ou dans l'écran si l'appareil ne sait pas faire autrement. */
 import type { GameState, PlayerId, WorldMap } from '@auvergne/engine';
-import type { TourJoue } from './tour-ia.js';
+import type { TourJoue } from '@auvergne/bots';
 
 /** Passé ce délai, on n'attend plus l'ouvrier : le tour se joue ici, un peu saccadé, mais il se joue. */
 const PATIENCE = 20_000;
@@ -29,7 +29,7 @@ export async function jouerTourIa(game: GameState, world: WorldMap, joueur: Play
   const w = embaucher();
   const tour = w ? await demander(w, game, world, joueur) : null;
   if (tour) return tour;
-  return (await import('./tour-ia.js')).jouerTour(game, world, joueur);
+  return (await import('@auvergne/bots')).jouerTour(game, world, joueur);
 }
 
 function demander(w: Worker, game: GameState, world: WorldMap, joueur: PlayerId): Promise<TourJoue | null> {

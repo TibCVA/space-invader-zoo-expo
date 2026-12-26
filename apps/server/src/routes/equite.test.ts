@@ -236,13 +236,10 @@ describe('ce que chacun sait des autres', () => {
     expect([vue.phase, vue.combat]).toEqual(['aventure', null]);
   });
 
-  it('règle la bataille d’un cousin parti au milieu, quand on confie sa bannière', async () => {
+  it.each(['confier', 'passer'] as const)('règle la bataille d’un cousin parti au milieu (%s)', async (geste) => {
     const p = await partieLancee(built);
     await bataille(p, buildWorld(TEST_SEED));
-    const partie = (await built.ctx.storage.getParty(p.code)) as StoredParty;
-    partie.majLe = new Date(Date.now() - 49 * 3_600_000).toISOString();
-    await built.ctx.storage.putParty(partie);
-    const r = await p.agathe.appel('POST', PARTIES_API.confier(p.code));
+    const r = await p.agathe.appel('POST', PARTIES_API[geste](p.code), { slot: 'P1' });
     expect(r.statusCode, r.body).toBe(200);
     const s = await vraie(p.code);
     expect(s.combat).toBeNull();

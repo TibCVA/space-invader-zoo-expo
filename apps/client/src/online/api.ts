@@ -41,6 +41,7 @@ import {
   type PartyPulsePayload,
   type PartySalonPayload,
   type PartySeatAiRequest,
+  type TakeSeatRequest,
   type PartyStatePayload,
   deserializeWorld,
 } from '@auvergne/protocol';
@@ -449,10 +450,30 @@ export async function abandonner(code: string, signal?: AbortSignal): Promise<Pa
   return salon;
 }
 
-/** Le tour attend depuis trop longtemps : l'ordinateur tient la bannière en attendant. */
-export async function confier(code: string): Promise<void> {
+/** Passe le tour de celui qu'on attend, avec son accord. */
+export async function passer(code: string, slot: string): Promise<PartySalonPayload> {
   const clef = normaliserCode(code);
-  await appel(PARTIES_API.confier(clef), { methode: 'POST', corps: {}, code: clef });
+  return await appel<PartySalonPayload>(PARTIES_API.passer(clef), { methode: 'POST', corps: { slot }, code: clef });
+}
+
+/** Une longue absence : l'ordinateur tient la bannière en attendant, avec l'accord de l'absent. */
+export async function confier(code: string, slot: string): Promise<PartySalonPayload> {
+  const clef = normaliserCode(code);
+  return await appel<PartySalonPayload>(PARTIES_API.confier(clef), { methode: 'POST', corps: { slot }, code: clef });
+}
+
+/** S'asseoir à la place d'un ordinateur, ou retrouver la sienne sur un navigateur qui l'a oubliée. */
+export async function prendre(code: string, corps: TakeSeatRequest): Promise<PartyJoinedPayload> {
+  const clef = normaliserCode(code);
+  const assis = await appel<PartyJoinedPayload>(PARTIES_API.prendre(clef), { methode: 'POST', corps, code: clef });
+  retenirJeton(clef, assis.jeton);
+  return assis;
+}
+
+/** J'ai lu ce qu'on a fait de ma bannière en mon absence. */
+export async function vu(code: string): Promise<void> {
+  const clef = normaliserCode(code);
+  await appel(PARTIES_API.vu(clef), { methode: 'POST', corps: {}, code: clef });
 }
 
 /** De retour : reprendre sa propre bannière à l'ordinateur. */
@@ -467,9 +488,10 @@ export async function lireMonde(code: string): Promise<WorldMap> {
   return deserializeWorld(await appel<string>(PARTIES_API.monde(clef), { code: clef, brut: true }));
 }
 
-/** Les parties où ce navigateur possède un jeton. */
+/** Les parties de ce navigateur : par son cookie, et par les quarante derniers jetons qu'il a gardés. */
 export async function mesParties(signal?: AbortSignal): Promise<MyPartiesPayload> {
-  return await appel<MyPartiesPayload>(PARTIES_API.mesParties, { signal });
+  const jetons = Object.fromEntries(Object.entries(lireJetons()).filter(([c, j]) => codeValide(c) && /^[0-9a-f]{32}$/i.test(j)).slice(-40));
+  return await appel<MyPartiesPayload>(PARTIES_API.mesParties, { methode: 'POST', corps: { jetons }, signal });
 }
 
 /**
@@ -503,17 +525,13 @@ export function nouvelleCle(prefixe: string): string {
 
 /** Le lien à envoyer aux cousins, bâti sur l'origine courante. */
 export function lienDePartage(code: string): string {
-  const origine =
-    typeof location === 'undefined'
-      ? ''
-      : `${location.origin}${location.pathname}`.replace(/\/+$/, '');
-  return partyLink(origine, normaliserCode(code));
+  return partyLink(typeof location === 'undefined' ? '' : location.origin, normaliserCode(code));
 }
 
 /** Le lien qui ouvre MA bannière sur un autre appareil. Le fragment ne part jamais au serveur. */
 export function lienPrive(code: string): string | null {
   const jeton = jetonDe(code);
-  return jeton === null ? null : `${lienDePartage(code)}/${jeton}`;
+  return jeton === null ? null : `${location.origin}/#/en-ligne/${normaliserCode(code)}/${jeton}`;
 }
 
 /**

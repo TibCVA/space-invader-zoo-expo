@@ -111,7 +111,6 @@ export type {
 
 export {
   CreatePartySchema,
-  DELAI_CONFIER_MS,
   IdempotencyKeySchema,
   JoinPartySchema,
   MAX_PARTY_COMMANDS,
@@ -137,6 +136,10 @@ export {
   bandeauMonTour,
   libelleAttente,
   partyLink,
+  PARTY_LINK_PREFIX,
+  MyPartiesSchema,
+  PartySeatSchema,
+  TakeSeatSchema,
 } from './parties.js';
 export type {
   CreatePartyRequest,
@@ -151,8 +154,11 @@ export type {
   PartyPulsePayload,
   PartySalonPayload,
   PartySeatAiRequest,
+  PartySeatNotice,
   PartySeatPublic,
+  PartySeatRequest,
   PartyStatePayload,
+  TakeSeatRequest,
 } from './parties.js';
 
 export {

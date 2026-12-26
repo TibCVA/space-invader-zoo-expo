@@ -20,10 +20,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { API } from '@auvergne/protocol';
+import { API, PARTY_LINK_PREFIX, PartyCodeSchema } from '@auvergne/protocol';
 import { MODULE_DIR } from './config.js';
 import type { ServerContext } from './context.js';
 import { escapeHtml, htmlDocument } from './health.js';
+import type { StoredParty } from './storage/index.js';
 
 /** Un an, en secondes. */
 const CACHE_LONG = 60 * 60 * 24 * 365;
@@ -115,6 +116,15 @@ export async function registerStatic(
 
   app.get('/', async (request, reply) => sendIndex(request, reply));
 
+  /* Le lien d'invitation. La page est celle du jeu ; seul l'aperçu change, pour
+     que WhatsApp dise qui invite. Partie inconnue ou stockage en panne : la page
+     s'ouvre quand même, et c'est elle qui s'expliquera. */
+  app.get<{ Params: { code: string } }>(`${PARTY_LINK_PREFIX}:code`, async (request, reply) => {
+    const code = PartyCodeSchema.safeParse(request.params.code);
+    const party = code.success ? await ctx.storage.getParty(code.data).catch(() => null) : null;
+    return sendIndex(request, reply, party === null ? null : invitation(party));
+  });
+
   return {
     clientDir,
     fallback: async (request, reply) => {
@@ -128,8 +138,9 @@ export async function registerStatic(
     },
   };
 
-  function sendIndex(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
-    const html = indexPour(racineClient, origineDe(request));
+  function sendIndex(request: FastifyRequest, reply: FastifyReply, carte: Invitation | null = null): Promise<FastifyReply> {
+    const page = indexPour(racineClient, origineDe(request));
+    const html = page !== null && carte !== null ? signerPartage(page, carte) : page;
     if (html === null) {
       /* Illisible pour une raison quelconque : on retombe sur le fichier tel
          quel plutôt que de rendre une page blanche. L'aperçu de partage sera
@@ -177,6 +188,37 @@ const cacheIndex = new Map<string, string>();
  */
 export function absolutiserPartage(html: string, origine: string): string {
   return html.replaceAll('content="/img/teaser/', `content="${origine}/img/teaser/`);
+}
+
+export interface Invitation {
+  titre: string;
+  texte: string;
+}
+
+/** Ce que lit un cousin dans sa conversation, avant même de toucher le lien. */
+export function invitation(party: Pick<StoredParty, 'code' | 'hote' | 'statut' | 'joueurs'>): Invitation {
+  const assis = party.joueurs.filter((s) => s.kind === 'humain' && s.nom !== null);
+  const hote = (assis.find((s) => s.identite === party.hote) ?? assis[0])?.nom ?? null;
+  const autres = assis.map((s) => s.nom).filter((n) => n !== hote);
+  const libres = party.joueurs.filter((s) => (party.statut === 'salon' ? s.kind === 'libre' : s.kind === 'ia')).length;
+  const texte =
+    party.statut === 'terminee'
+      ? 'La partie est finie, les rancunes commencent. Venez voir qui a gagné.'
+      : [
+          autres.length > 0 ? `${autres.join(', ')} ${autres.length > 1 ? 'sont déjà' : 'est déjà'} de la partie.` : null,
+          libres > 0 ? `${libres > 1 ? `Il reste ${String(libres)} places` : 'Il reste une place'}.` : null,
+          'Touchez le lien, choisissez votre cousin, jouez. Rien à installer.',
+        ]
+          .filter(Boolean)
+          .join(' ');
+  return { titre: hote === null ? 'On vous attend dans le Forez' : `${hote} vous attend dans le Forez`, texte };
+}
+
+/** Pose l'invitation dans la carte de partage. Les noms viennent des joueurs : tout est échappé. */
+export function signerPartage(html: string, { titre, texte }: Invitation): string {
+  const poser = (page: string, champ: string, valeur: string): string =>
+    page.replace(new RegExp(`(property="${champ}"\\s+content=")[^"]*"`), (_, tete: string) => `${tete}${escapeHtml(valeur)}"`);
+  return poser(poser(html, 'og:title', titre), 'og:description', texte);
 }
 
 function indexPour(clientDir: string, origine: string): string | null {

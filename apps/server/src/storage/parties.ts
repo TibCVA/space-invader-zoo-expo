@@ -27,6 +27,7 @@
  * qui le crée. Les projections publiques (`salonPublic`) l'omettent.
  */
 import type { Command, FactionId, PlayerId, StartKey } from '@auvergne/engine';
+import type { PartySeatNotice } from '@auvergne/protocol';
 import type { SaveVersions } from './index.js';
 
 /** Statut d'une partie en ligne. */
@@ -62,6 +63,8 @@ export interface StoredSeat {
   profilIa: AiProfile | null;
   pret: boolean;
   dernierVuLe: string | null;
+  /** Ce que les autres ont fait de cette bannière, à lui dire à son retour. Absent des parties d'avant. */
+  avis?: PartySeatNotice[];
 }
 
 /** Une entrée du journal `partie_commandes`. */

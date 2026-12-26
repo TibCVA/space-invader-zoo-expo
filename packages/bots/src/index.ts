@@ -58,6 +58,7 @@ import { objectiveForRole, planStrategy, shouldRetreat, type StrategyPlan } from
 /* ── Réexports publics ───────────────────────────────────────────────────── */
 
 export { BOT_PROFILES, BOT_PROFILE_IDS, botProfile } from './profiles.js';
+export { finirLeTour, jouerTour, type TourJoue } from './tour.js';
 export type {
   BotProfile,
   BotProfileId,

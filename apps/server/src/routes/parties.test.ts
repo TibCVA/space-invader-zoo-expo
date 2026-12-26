@@ -99,7 +99,7 @@ describe('parties en ligne asynchrones', () => {
     const cree = corps<PartyCreatedPayload>(reponse);
     expect(cree.code).toMatch(/^[A-Z]{4,10}-[A-HJ-NP-Z2-9]{4}$/);
     expect(cree.jeton).toMatch(/^[0-9a-f]{32}$/);
-    expect(cree.lien).toContain(`#/en-ligne/${cree.code}`);
+    expect(cree.lien).toContain(`/p/${cree.code}`);
     expect(cree.salon.statut).toBe('salon');
     expect(cree.salon.hote).toBe(true);
     expect(cree.salon.joueurs).toHaveLength(2);

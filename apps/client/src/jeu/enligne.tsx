@@ -3,8 +3,8 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { HEROES } from '@auvergne/content';
 import type { FactionId, HeroId } from '@auvergne/engine';
 import type { StartKey } from '@auvergne/map';
-import { DELAI_CONFIER_MS, libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
-import { abandonner, codeValide, confier, copierDansPressePapier, creerPartie, lancer, lienDePartage, lienPrive, mesPartiesSilencieuses, modifier, normaliserCode, reglerIa, rejoindre, reprendreMain } from '../online/api.js';
+import { libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
+import { abandonner, codeValide, creerPartie, lancer, lienDePartage, mesPartiesSilencieuses, modifier, normaliserCode, reglerIa, rejoindre } from '../online/api.js';
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { autorisationNotifications, demanderNotifications, verifierNotifications } from '../online/rappels.js';
 import { useSession, useSessionDe } from '../online/session.js';
@@ -14,6 +14,7 @@ import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { ChoixCousin, ChoixDepart, departLibre, herosLibre, nomDepart } from './maison.js';
 import { DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
+import { Arrivee, AutreAppareil, garderPrenom, Inviter, MotDuRetour, nomLibre, Prenom, prenomGarde, Tablee, useGeste } from './tablee.js';
 
 /** On ne promet un rappel que s'il peut partir, et on dit jusqu'où il porte. */
 export function Prevenir(): ReactElement {
@@ -121,38 +122,31 @@ type Slot = 'P1' | 'P2' | 'P3' | 'P4' | 'P5';
 export function Salon({ code }: { code: string }): ReactElement {
   const session = useSessionDe(code);
   const e = useSession(session);
-  const [travail, setTravail] = useState(false);
-  const [avis, setAvis] = useState<string | null>(null);
+  const { travail: enCours, avis: refus, faire } = useGeste(code);
+  const [ouvre, setOuvre] = useState(false);
+  const [echec, setEchec] = useState<string | null>(null);
+  const travail = enCours || ouvre;
+  const avis = refus ?? echec;
+  const [prenom, setPrenom] = useState(prenomGarde);
   const [elu, setElu] = useState<{ hero: HeroId; faction: FactionId; start: StartKey | null } | null>(null);
   const [regle, setRegle] = useState(false);
   const salon = e.salon;
   const moi = salon?.joueurs.find((j) => j.moi) ?? null;
   const pris = (l: PartySalonPayload, sauf: string, k: 'heros' | 'depart'): string[] => l.joueurs.filter((j) => j.slot !== sauf).map((j) => j[k]).filter((x): x is string => x !== null);
 
-  const faire = async (f: () => Promise<PartySalonPayload | void>): Promise<void> => {
-    setTravail(true);
-    setAvis(null);
-    try {
-      const r = await f();
-      if (r) session.adopterSalon(r);
-      else await session.rafraichir(true);
-    } catch (x) {
-      setAvis(dire(x));
-    } finally {
-      setTravail(false);
-    }
-  };
   const entrer = (): void => {
-    if (!e.etat) return;
-    setTravail(true);
+    const { etat } = session.getSnapshot();
+    if (!etat) return;
+    setOuvre(true);
+    setEchec(null);
     regie().patienter('On déplie la carte du Forez…');
-    void installerPartieEnLigne(e.etat)
+    void installerPartieEnLigne(etat)
       .then(() => navigate({ name: 'partie' }))
       .catch((x: unknown) => {
         regie().patienter(null);
-        if (!signalerRupture(x)) setAvis(dire(x));
+        if (!signalerRupture(x)) setEchec(dire(x));
       })
-      .finally(() => setTravail(false));
+      .finally(() => setOuvre(false));
   };
 
   const retour = (): void => navigate({ name: 'en-ligne' });
@@ -163,10 +157,12 @@ export function Salon({ code }: { code: string }): ReactElement {
   const herosPris = salon ? pris(salon, '', 'heros') : [];
   /* le clan le moins fourni d'abord : la guerre des cousins se joue à deux clans */
   const mien = elu && !herosPris.includes(elu.hero) ? elu : { ...parDefaut(salon, herosPris), start: elu?.start ?? null };
+  const nomHeros = HEROES[mien.hero]?.name ?? 'Un cousin';
   const prendre = (): void => {
     if (!salon || !place || travail) return;
     void faire(async () => {
-      const r = await rejoindre(code, { slot: place.slot as Slot, nom: HEROES[mien.hero]?.name ?? 'Sans nom', faction: mien.faction, heros: mien.hero, depart: mien.start ?? departLibre(pris(salon, place.slot, 'depart')) });
+      garderPrenom(prenom);
+      const r = await rejoindre(code, { slot: place.slot as Slot, nom: nomLibre(prenom || nomHeros, salon.joueurs), faction: mien.faction, heros: mien.hero, depart: mien.start ?? departLibre(pris(salon, place.slot, 'depart')) });
       session.adopterSalon(r.salon);
       /* prendre une place, c'est être prêt : un clic de moins, et rien à oublier */
       const pret = await modifier(code, { pret: true }).catch(() => r.salon);
@@ -175,33 +171,52 @@ export function Salon({ code }: { code: string }): ReactElement {
     });
   };
   const aChoisir = Boolean(salon && enSalon && !moi && place);
+  const debout = salon !== null && e.statut === 'en_cours' && !moi;
+  /* les chaises vides reviennent à l'ordinateur : personne n'attend personne */
+  const lever = (): void =>
+    void faire(async () => {
+      for (const j of libres) session.adopterSalon(await reglerIa(code, { slot: j.slot, action: 'confier', profil: 'equilibre' }));
+      return lancer(code);
+    }).then((ok) => {
+      if (ok && session.getSnapshot().monTour) entrer();
+    });
   return (
-    <Page pied={aChoisir ? <Bouton id="prendre-banniere" genre="or" taille="grand" icone="banniere" inactif={travail} son="clic_lourd" onClick={prendre}>{travail ? 'On vous installe…' : `Je suis ${HEROES[mien.hero]?.name}`}</Bouton> : undefined} titre={aChoisir ? 'Qui êtes-vous ?' : e.statut === 'terminee' ? 'Partie terminée' : enSalon ? `Salon ${code}` : `Partie ${code}`} retour={retour}>
+    <Page pied={aChoisir ? <Bouton id="prendre-banniere" genre="or" taille="grand" icone="banniere" inactif={travail} son="clic_lourd" onClick={prendre}>{travail ? 'On vous installe…' : `Je joue ${nomHeros}`}</Bouton> : undefined} titre={aChoisir || debout ? 'Qui êtes-vous ?' : e.statut === 'terminee' ? 'Partie terminée' : enSalon ? `Salon ${code}` : `Partie ${code}`} retour={retour}>
       {e.horsLigne ? <p className="tuile ton-rouge" role="status" style={{ padding: 12, marginBottom: 12 }}>Le serveur ne répond plus. On réessaie tout seul.</p> : null}
       {e.erreur ?? avis ? <p className="tuile ton-rouge" role="alert" style={{ padding: 12, marginBottom: 12 }}>{avis ?? e.erreur}</p> : null}
       {e.chargement && !salon ? <p className="doux">On ouvre la porte…</p> : null}
 
-      {!enSalon && e.statut === 'en_cours' ? (
-        <div className="tuile" style={{ padding: 26, textAlign: 'center', marginBottom: 20 }}>
-          <Icon name={e.monTour ? 'epee' : 'sablier'} size={64} />
-          <h2 style={{ color: '#ffe3a0', margin: '8px 0' }}>{e.monTour ? 'À vous de jouer' : (e.attente ?? libelleAttente(null))}</h2>
-          <p className="doux" style={{ marginBottom: 16 }}>{e.monTour ? 'Prenez le temps qu’il faut. Personne ne voit votre carte.' : `Depuis ${tempsEcoule(e.majLe ?? '')}. Vous pouvez fermer cette page : la partie ne bouge pas.`}</p>
-          {e.etat && e.monSlot ? <Bouton id="entrer-partie" genre="or" taille="grand" icone="carte" inactif={travail} onClick={entrer}>{e.monTour ? 'Entrer dans la partie' : 'Regarder la carte'}</Bouton> : null}
-          {moi?.confiee ? <p style={{ marginTop: 14 }}>L’ordinateur tient votre bannière depuis votre longue absence. <Bouton id="reprendre-main" taille="mini" genre="or" inactif={travail} onClick={() => void faire(() => reprendreMain(code))}>La reprendre</Bouton></p> : null}
-          {!e.monTour && e.monSlot && e.majLe ? <Retardataire majLe={e.majLe} qui={salon?.joueurs.find((j) => j.slot === e.activePlayer) ?? null} travail={travail} confier={() => void faire(() => confier(code))} /> : null}
-          <div style={{ marginTop: 14 }}><Prevenir /></div>
-          {e.monSlot ? <AutreAppareil code={code} /> : null}
+      {debout && salon ? <Arrivee code={code} salon={salon} /> : null}
+      {e.statut === 'en_cours' && moi ? (
+        <div className="duo">
+          <div className="tuile" style={{ padding: 24, textAlign: 'center', alignSelf: 'start' }}>
+            <Icon name={e.monTour ? 'epee' : 'sablier'} size={64} />
+            <h2 style={{ color: '#ffe3a0', margin: '8px 0' }}>{e.monTour ? 'À vous de jouer' : (e.attente ?? libelleAttente(null))}</h2>
+            <p className="doux" style={{ marginBottom: 16 }}>{e.monTour ? 'Prenez le temps qu’il faut. Personne ne voit votre carte.' : `Depuis ${tempsEcoule(e.majLe ?? '')}. Vous pouvez fermer cette page : tout est gardé, et le même lien vous ramène ici.`}</p>
+            {e.etat ? <Bouton id="entrer-partie" genre="or" taille="grand" icone="carte" inactif={travail} onClick={entrer}>{e.monTour ? 'Entrer dans la partie' : 'Regarder la carte'}</Bouton> : null}
+            <div style={{ marginTop: 14 }}><Prevenir /></div>
+          </div>
+          <div>
+            <div className="section">
+              <h3>Autour de la table</h3>
+              <Tablee code={code} />
+            </div>
+            <AutreAppareil code={code} />
+          </div>
         </div>
       ) : null}
+      {moi ? <MotDuRetour code={code} /> : null}
       {e.codeErreur === 'versions_incompatibles' ? <p style={{ marginBottom: 12 }}><Bouton genre="or" onClick={() => location.reload()}>Recharger la page</Bouton></p> : null}
       {e.statut === 'terminee' ? <p className="tuile" style={{ padding: 20 }}>{salon?.gagnant ? `La maison ${salon.joueurs.find((j) => j.slot === salon.gagnant)?.nom ?? salon.gagnant} l’emporte.` : 'La partie est terminée.'}</p> : null}
 
       {salon && enSalon && !moi && place ? (
         <>
           <p className="conte" style={{ marginBottom: 12 }}>{salon.hote ? 'Choisissez votre cousin. Juste après, vous aurez le lien à envoyer.' : 'On vous attend ! Choisissez votre cousin, et vous êtes de la partie.'}</p>
+          <Prenom valeur={prenom} changer={setPrenom} defaut={nomHeros} />
           <ChoixCousin hero={mien.hero} faction={mien.faction} pris={herosPris} choisir={(hero, faction) => setElu({ ...mien, hero, faction })} valider={prendre} verrou={travail} />
         </>
       ) : null}
+      {salon && enSalon && !moi && salon.joueurs.some((j) => j.kind === 'humain') ? <Arrivee code={code} salon={salon} /> : null}
       {salon && enSalon && !moi && !place ? <p className="tuile" style={{ padding: 18 }}>Toutes les places sont prises. Il fallait courir plus vite, comme Agathe.</p> : null}
       {salon && enSalon && moi ? (
         <div className="duo">
@@ -216,18 +231,14 @@ export function Salon({ code }: { code: string }): ReactElement {
             </div>
           </div>
           <div>
-            <Lien code={salon.code} lien={salon.lien || lienDePartage(code)} />
+            <Inviter code={salon.code} lien={lienDePartage(code)} />
             {salon.hote ? (
               <>
-                <Bouton id="lever-bannieres" genre="or" classe="large" taille="grand" icone="banniere" inactif={travail ? true : libres.length ? false : (salon.obstacles[0] ?? false)} son="clic_lourd" onClick={() => void faire(async () => {
-                  /* les chaises vides reviennent à l'ordinateur : personne n'attend personne */
-                  for (const j of libres) session.adopterSalon(await reglerIa(code, { slot: j.slot, action: 'confier', profil: 'equilibre' }));
-                  return lancer(code);
-                })}>{libres.length ? 'Partir sans attendre' : 'Lever les bannières'}</Bouton>
-                <p className="petit doux" style={{ marginTop: 8 }}>{libres.length ? `${libres.length > 1 ? `Les ${libres.length} places libres seront jouées` : 'La place libre sera jouée'} par l’ordinateur. Ou attendez vos cousins : la table se remplit toute seule.` : (salon.obstacles[0] ?? 'Tout le monde est là. On y va ?')}</p>
+                <Bouton id="lever-bannieres" genre="or" classe="large" taille="grand" icone="banniere" inactif={travail ? true : libres.length ? false : (salon.obstacles[0] ?? false)} son="clic_lourd" onClick={lever}>{libres.length ? 'Partir sans attendre' : 'Lever les bannières'}</Bouton>
+                <p className="petit doux" style={{ marginTop: 8 }}>{libres.length ? `${libres.length > 1 ? `Les ${libres.length} places libres seront jouées` : 'La place libre sera jouée'} par l’ordinateur. Les retardataires toucheront le même lien et prendront sa place, même en pleine partie.` : (salon.obstacles[0] ?? 'Tout le monde est là. On y va ?')}</p>
               </>
             ) : (
-              <p className="doux">Votre place est gardée, même page fermée. C’est l’hôte qui donne le départ.</p>
+              <p className="doux">Votre place est gardée, même page fermée. {salon.joueurs.find((j) => j.kind === 'humain' && !j.moi)?.nom ?? 'L’hôte'} et les autres vous attendent : celui qui a créé la partie donne le départ.</p>
             )}
             <div style={{ marginTop: 12 }}><Prevenir /></div>
             <AutreAppareil code={code} />
@@ -236,65 +247,12 @@ export function Salon({ code }: { code: string }): ReactElement {
       ) : null}
       {salon && moi && regle ? (
         <Fenetre titre="Votre cousin, votre départ" large={1160} onFermer={() => setRegle(false)} pied={<Bouton genre="or" onClick={() => { setRegle(false); if (!moi.pret) void faire(() => modifier(code, { pret: true })); }}>C’est bon</Bouton>}>
-          <ChoixCousin hero={moi.heros ?? mien.hero} faction={moi.faction ?? 'granit'} pris={pris(salon, moi.slot, 'heros')} verrou={travail} choisir={(hero, faction) => void faire(async () => modifier(code, { ...(faction !== moi.faction ? { faction } : {}), heros: hero, nom: HEROES[hero]?.name ?? 'Sans nom' }))} />
+          <ChoixCousin hero={moi.heros ?? mien.hero} faction={moi.faction ?? 'granit'} pris={pris(salon, moi.slot, 'heros')} verrou={travail} choisir={(hero, faction) => void faire(async () => modifier(code, { ...(faction !== moi.faction ? { faction } : {}), heros: hero, ...(moi.nom === HEROES[moi.heros ?? '']?.name ? { nom: nomLibre(HEROES[hero]?.name ?? 'Un cousin', salon.joueurs, moi.slot) } : {}) }))} />
           <h3 style={{ color: '#f4d391', margin: '16px 0 8px' }}>Votre départ</h3>
           <ChoixDepart start={(moi.depart as StartKey | null) ?? null} pris={pris(salon, moi.slot, 'depart')} choisir={(k) => { if (k) void faire(() => modifier(code, { depart: k })); }} />
         </Fenetre>
       ) : null}
     </Page>
-  );
-}
-
-/**
- * Un cousin qui tarde. Passé 48 h, tout joueur assis peut confier la bannière à
- * l'ordinateur, et pas seulement l'hôte : l'absent, c'est peut-être lui.
- */
-function Retardataire({ majLe, qui, travail, confier }: { majLe: string; qui: PartySeatPublic | null; travail: boolean; confier: () => void }): ReactElement | null {
-  const [sur, setSur] = useState(false);
-  if (qui?.kind !== 'humain' || Date.now() - Date.parse(majLe) < DELAI_CONFIER_MS) return null;
-  return (
-    <div style={{ marginTop: 14 }}>
-      {sur ? <p className="petit" style={{ marginBottom: 8 }}>L’ordinateur jouera pour {qui.nom ?? 'cette maison'}, qui pourra reprendre sa bannière en revenant. Prévenez-le quand même, c’est la famille.</p> : null}
-      <Bouton id="confier-banniere" taille="mini" genre={sur ? 'or' : ''} icone="sablier" inactif={travail} onClick={() => (sur ? confier() : setSur(true))}>{sur ? 'Oui, on avance' : 'Confier sa bannière à l’ordinateur'}</Bouton>
-    </div>
-  );
-}
-
-/** La clef de MA bannière, à garder pour soi : rien à voir avec le lien d'invitation. */
-function AutreAppareil({ code }: { code: string }): ReactElement | null {
-  const [ouvert, setOuvert] = useState(false);
-  const [fait, setFait] = useState(false);
-  const lien = lienPrive(code);
-  if (!lien) return null;
-  return (
-    <div style={{ marginTop: 14 }}>
-      <Bouton id="autre-appareil" taille="mini" genre="nu" icone="coffre" onClick={() => { setOuvert(true); void copierDansPressePapier(lien).then(setFait); }}>Continuer sur un autre appareil</Bouton>
-      {ouvert ? (
-        <div className="tuile" style={{ padding: 12, marginTop: 8, textAlign: 'center' }}>
-          <p className="ton-rouge">{fait ? 'Lien copié. ' : ''}Ce lien est la clef de votre bannière : ne l’envoyez qu’à vous-même. Un cousin qui l’ouvre joue à votre place.</p>
-          <input className="champ" readOnly value={lien} aria-label="Lien privé de votre bannière" onFocus={(x) => x.target.select()} style={{ margin: '8px 0', fontSize: '.86em' }} />
-          <p className="petit doux">Ouvrez-le sur l’autre appareil, et reprenez où vous en étiez.</p>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function Lien({ code, lien }: { code: string; lien: string }): ReactElement {
-  const [fait, setFait] = useState(false);
-  const partage = typeof navigator !== 'undefined' && 'share' in navigator;
-  return (
-    <div className="section">
-      <h3>Le lien à envoyer</h3>
-      <div className="tuile" style={{ padding: 14, textAlign: 'center' }}>
-        <div style={{ font: '700 1.7em var(--titre)', color: '#ffe3a0', letterSpacing: '.06em' }}>{code}</div>
-        <input className="champ" readOnly value={lien} aria-label="Lien de la partie" onFocus={(e) => e.target.select()} style={{ margin: '8px 0', fontSize: '.86em' }} />
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-          <Bouton taille="mini" genre="or" onClick={() => void copierDansPressePapier(lien).then(setFait)}>{fait ? 'Copié !' : 'Copier'}</Bouton>
-          {partage ? <Bouton taille="mini" onClick={() => void navigator.share({ title: 'Une partie dans le Forez', text: 'Viens défendre ton honneur, ou ce qu’il en reste.', url: lien }).catch(() => undefined)}>Partager</Bouton> : null}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -304,7 +262,7 @@ function Banniere({ j, salon, travail, confier }: { j: PartySeatPublic; salon: P
       {j.heros ? <img src={imgHeros(j.heros)} alt="" style={{ width: 52, height: 62, objectFit: 'cover', objectPosition: '50% 10%', borderRadius: 6, border: `2px solid ${couleurDe(j.slot)}` }} /> : <span style={{ width: 52, height: 62, borderRadius: 6, border: `2px dashed ${couleurDe(j.slot)}`, display: 'grid', placeItems: 'center' }}><Icon name="banniere" size={26} /></span>}
       <div style={{ flex: 1, minWidth: 130 }}>
         <div className="ton-or">{j.nom ?? (j.kind === 'ia' ? 'Ordinateur' : 'Place libre')}</div>
-        <div className="petit doux">{j.kind === 'libre' ? 'On attend un cousin…' : `${HEROES[j.heros ?? '']?.name ?? ''} · ${nomDepart(j.depart)}`}</div>
+        <div className="petit doux">{j.kind === 'libre' ? 'On attend quelqu’un…' : `${HEROES[j.heros ?? '']?.name ?? ''} · ${nomDepart(j.depart)}`}</div>
       </div>
       {j.kind === 'libre' ? (
         <>

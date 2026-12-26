@@ -264,6 +264,11 @@ a{color:#ffd879}
 .voie{padding:20px 18px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
 .voie h3{color:#ffe3a0;font-size:1.25em}.voie>.btn{flex:none}
 .rang-boutons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.btn.whatsapp{color:#f3fff5;text-decoration:none;border-color:#7fdc9b;background:linear-gradient(180deg,#2fae5c,#1b8544 55%,#15703a)}
+.prenom{display:flex;align-items:center;gap:12px;max-width:430px;margin:0 0 14px}.prenom>span{flex:none;color:#f4d391;font-weight:700}
+.tablee{display:grid;gap:8px}.tablee .siege{display:flex;align-items:center;gap:12px;padding:9px 12px;flex-wrap:wrap}
+.tablee .siege.actif{border-color:#ffe09a;box-shadow:0 0 18px #ffb83c44}.tablee .siege>img{width:46px;height:56px;object-fit:cover;object-position:50% 10%;border-radius:6px;border:2px solid}
+.tablee .qui{flex:1;min-width:150px;display:grid}.tablee .gestes{display:flex;gap:6px;flex-wrap:wrap}.tablee .rang-boutons{margin:6px 0}
 .champ.code{text-align:center;font:700 1.2em var(--titre);letter-spacing:.08em}
 .carton.partie{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 14px}
 .carton.partie img{width:50px;height:60px;object-fit:cover;object-position:50% 10%;border-radius:6px;border:2px solid}

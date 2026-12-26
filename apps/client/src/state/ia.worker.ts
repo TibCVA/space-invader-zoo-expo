@@ -1,7 +1,7 @@
 /** L'ordinateur réfléchit ici, à côté : la carte continue de vivre pendant ce temps. */
 import { bootstrapEngine } from '@auvergne/game';
 import type { GameState, PlayerId, WorldMap } from '@auvergne/engine';
-import { jouerTour } from './tour-ia.js';
+import { jouerTour } from '@auvergne/bots';
 
 export interface Demande {
   id: number;

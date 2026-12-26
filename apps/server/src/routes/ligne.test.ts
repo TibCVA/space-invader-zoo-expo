@@ -7,23 +7,26 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CELL_PASSABLE, type GameState, type WorldMap } from '@auvergne/engine';
 import { buildWorld } from '@auvergne/map';
 import {
-  DELAI_CONFIER_MS,
   PARTIES_API,
   deserializeState,
   deserializeWorld,
   serializeState,
   serializeWorld,
+  type MyPartiesPayload,
+  type PartyJoinedPayload,
   type PartyPulsePayload,
   type PartySalonPayload,
   type PartyStatePayload,
 } from '@auvergne/protocol';
 import { buildServer, type BuiltServer } from '../server.js';
-import { TEST_SEED, partieLancee, type PartieLancee } from '../testkit.js';
+import { Cousin, TEST_SEED, partieLancee, startTestServer, type PartieLancee } from '../testkit.js';
+import { invitation, signerPartage } from '../static.js';
 import type { StoredParty } from '../storage/index.js';
 
 let dossier = '';
@@ -166,47 +169,74 @@ describe('le monde figé avec la partie', () => {
   });
 });
 
-/* ── Confier, reprendre ─────────────────────────────────────────────────── */
+/* ── Passer, confier, reprendre ─────────────────────────────────────────── */
 
-describe('le cousin qui tarde', () => {
+describe('le joueur qu’on attend', () => {
   const vieillir = async (code: string, ms: number): Promise<void> => {
     const p = await stockee(code);
     p.majLe = new Date(Date.now() - ms).toISOString();
     await built.ctx.storage.putParty(p);
   };
 
-  it('ne se remplace pas avant quarante-huit heures', async () => {
+  it('on passe son tour tout de suite ; la chronique le dit, et il l’apprend à son retour', async () => {
     const { agathe, thibaut, code } = await partieLancee(built);
-    const refus = await agathe.appel('POST', PARTIES_API.confier(code));
-    expect(refus.statusCode).toBe(409);
-    expect(erreur(refus.body).code).toBe('trop_tot');
-    expect(erreur(refus.body).erreur).toContain('48');
+    const r = await agathe.appel('POST', PARTIES_API.passer(code), { slot: 'P1' });
+    expect(r.statusCode, r.body).toBe(200);
+    expect((JSON.parse(r.body) as PartySalonPayload).activePlayer).toBe('P2');
 
-    // Après deux jours, on ne se confie pas soi-même par mégarde.
-    await vieillir(code, DELAI_CONFIER_MS + 1000);
-    expect((await thibaut.appel('POST', PARTIES_API.confier(code))).statusCode).toBe(422);
+    // Pour tous, une ligne de chronique ; pour lui seul, l'avis à fermer.
+    const chezElle = await agathe.lire<PartyStatePayload>(PARTIES_API.etat(code));
+    expect(deserializeState(chezElle.etat).journal.some((l) => l.text.includes('Agathe passe le tour de Thibaut'))).toBe(true);
+    expect(chezElle.avis).toBeUndefined();
+    const chezLui = await thibaut.lire<PartyStatePayload>(PARTIES_API.etat(code));
+    expect(chezLui.avis).toEqual([expect.objectContaining({ quoi: 'passe', par: 'Agathe', jour: 1 })]);
+    expect(chezLui.joueurs[0].kind).toBe('humain');
+
+    // Une seconde fois au tour suivant : les deux y sont. Lu, l'avis s'en va.
+    await agathe.finir();
+    await agathe.appel('POST', PARTIES_API.passer(code), { slot: 'P1' });
+    const salon = await thibaut.lire<PartySalonPayload>(PARTIES_API.partie(code));
+    expect(salon.avis?.map((a) => a.jour)).toEqual([1, 2]);
+    expect((await thibaut.appel('POST', PARTIES_API.vu(code))).statusCode).toBe(204);
+    expect((await thibaut.lire<PartySalonPayload>(PARTIES_API.partie(code))).avis).toBeUndefined();
+
+    // Il joue son tour suivant comme si de rien n'était.
+    await agathe.finir();
+    expect((await thibaut.finir()).ok).toBe(true);
+  });
+
+  it('il vient de jouer pendant qu’on lisait l’alerte : personne d’autre n’est passé', async () => {
+    const { agathe, thibaut, code } = await partieLancee(built, { ia: 1 });
+    await thibaut.finir();
     const seq = (await stockee(code)).seq;
-    expect(seq).toBe((await agathe.lire<PartyPulsePayload>(PARTIES_API.pouls(code))).seq);
+    const trop = await thibaut.appel('POST', PARTIES_API.passer(code), { slot: 'P1' });
+    expect(trop.statusCode).toBe(422);
+    const tard = await agathe.appel('POST', PARTIES_API.passer(code), { slot: 'P1' });
+    expect(tard.statusCode).toBe(422);
+    expect(erreur(tard.body).erreur).toContain('Thibaut vient de jouer');
+    expect((await stockee(code)).seq).toBe(seq);
+    // L'ordinateur ne se passe pas, un inconnu ne décide de rien.
+    expect((await agathe.appel('POST', PARTIES_API.passer(code), { slot: 'P3' })).statusCode).toBe(422);
+    const curieux = new Cousin(built, () => code);
+    expect((await curieux.appel('POST', PARTIES_API.passer(code), { slot: 'P2' })).statusCode).toBe(403);
   });
 
   it('laisse sa bannière à l’ordinateur, puis la reprend', async () => {
     const { agathe, thibaut, code } = await partieLancee(built);
-    await vieillir(code, DELAI_CONFIER_MS + 1000);
-
-    const r = await agathe.appel('POST', PARTIES_API.confier(code));
-    expect(r.statusCode).toBe(200);
+    expect((await agathe.appel('POST', PARTIES_API.confier(code), { slot: 'P2' })).statusCode).toBe(422);
+    const r = await agathe.appel('POST', PARTIES_API.confier(code), { slot: 'P1' });
+    expect(r.statusCode, r.body).toBe(200);
     const salon = JSON.parse(r.body) as PartySalonPayload;
-    const siege = salon.joueurs[0];
-    expect([siege.kind, siege.confiee]).toEqual(['ia', true]);
+    expect([salon.joueurs[0].kind, salon.joueurs[0].confiee]).toEqual(['ia', true]);
     expect(salon.activePlayer).toBe('P2');
 
     // Le tour repart de zéro pour Agathe, et Thibaut voit toujours sa partie.
     const chezLui = await thibaut.lire<PartyStatePayload>(PARTIES_API.etat(code));
     expect(chezLui.monSlot).toBe('P1');
-    expect(Date.now() - Date.parse(chezLui.majLe ?? '')).toBeLessThan(60_000);
+    expect(chezLui.avis?.[0]).toMatchObject({ quoi: 'confie', par: 'Agathe' });
     const etat = deserializeState((await stockee(code)).etat ?? '');
     expect(etat.players.P1.kind).toBe('ia');
-    expect(etat.journal.some((l) => l.player === null && l.text.includes('Thibaut se fait attendre'))).toBe(true);
+    expect(etat.journal.some((l) => l.player === null && l.text.includes('Agathe confie la bannière de Thibaut'))).toBe(true);
 
     // Tant qu'il n'est pas revenu, l'ordinateur joue pour lui.
     const tour = await agathe.finir();
@@ -227,16 +257,21 @@ describe('le cousin qui tarde', () => {
     expect((await thibaut.finir()).ok).toBe(true);
   });
 
-  it('se retrouve par le seul cookie, et dans « mes parties »', async () => {
+  it('se retrouve par le seul cookie, ou par le seul jeton, dans « mes parties »', async () => {
     const { agathe, thibaut, code } = await partieLancee(built);
-    await vieillir(code, DELAI_CONFIER_MS + 1000);
-    await agathe.appel('POST', PARTIES_API.confier(code));
+    await agathe.appel('POST', PARTIES_API.confier(code), { slot: 'P1' });
+    const jeton = thibaut.jeton!;
     thibaut.jeton = null;
-    const mes = await thibaut.lire<{ parties: { code: string }[] }>(PARTIES_API.mesParties);
+    const mes = await thibaut.lire<MyPartiesPayload>(PARTIES_API.mesParties);
     expect(mes.parties.map((e) => e.code)).toEqual([code]);
     expect((await thibaut.appel('POST', PARTIES_API.reprendre(code))).statusCode).toBe(200);
     // Rien à reprendre deux fois, et la bannière d'Agathe n'a jamais bougé.
     expect((await agathe.appel('POST', PARTIES_API.reprendre(code))).statusCode).toBe(422);
+
+    const ailleurs = new Cousin(built, () => code);
+    const r = await ailleurs.appel('POST', PARTIES_API.mesParties, { jetons: { [code]: jeton } });
+    expect((JSON.parse(r.body) as MyPartiesPayload).parties.map((e) => e.monNom)).toEqual(['Thibaut']);
+    expect((JSON.parse((await ailleurs.appel('POST', PARTIES_API.mesParties, { jetons: { [code]: '0'.repeat(32) } })).body) as MyPartiesPayload).parties).toEqual([]);
   });
 
   it('publie la date du dernier ordre', async () => {
@@ -245,6 +280,110 @@ describe('le cousin qui tarde', () => {
     const attendu = (await stockee(code)).majLe;
     expect((await agathe.lire<PartyPulsePayload>(PARTIES_API.pouls(code))).majLe).toBe(attendu);
     expect((await agathe.lire<PartyStatePayload>(PARTIES_API.etat(code))).majLe).toBe(attendu);
+  });
+});
+
+/* ── Le lien suffit ─────────────────────────────────────────────────────── */
+
+describe('ouvrir le lien quand la partie est lancée', () => {
+  const asseoir = async (qui: Cousin, code: string, corps: object): Promise<PartyJoinedPayload> => {
+    const r = await qui.appel('POST', PARTIES_API.prendre(code), corps);
+    expect(r.statusCode, r.body).toBe(200);
+    const lu = JSON.parse(r.body) as PartyJoinedPayload;
+    qui.jeton = lu.jeton;
+    return lu;
+  };
+
+  it('un nouveau venu prend la bannière d’un ordinateur, et joue', async () => {
+    const { agathe, thibaut, code } = await partieLancee(built, { ia: 1 });
+    const loic = new Cousin(built, () => code);
+    const vu = await loic.lire<PartySalonPayload>(PARTIES_API.partie(code));
+    expect(vu.monSlot).toBeNull();
+    const { salon } = await asseoir(loic, code, { slot: 'P3', nom: 'Loïc' });
+    expect(salon.monSlot).toBe('P3');
+    expect(salon.joueurs[2]).toMatchObject({ kind: 'humain', nom: 'Loïc', confiee: false });
+    await thibaut.finir();
+    expect((await agathe.finir()).activePlayer).toBe('P3');
+    expect((await loic.finir()).activePlayer).toBe('P1');
+    const { etat } = await agathe.lire<PartyStatePayload>(PARTIES_API.etat(code));
+    const s = deserializeState(etat);
+    expect(s.players.P3).toMatchObject({ kind: 'humain', name: 'Loïc' });
+    expect(s.journal.some((l) => l.text.startsWith('Loïc s’assoit à la table'))).toBe(true);
+    // Une seule bannière par personne.
+    expect((await loic.appel('POST', PARTIES_API.prendre(code), { slot: 'P1' })).statusCode).toBe(422);
+  });
+
+  it('« C’est moi » : un appareil neuf retrouve sa place, l’ancien garde la sienne, et tous le savent', async () => {
+    const { agathe, thibaut, code } = await partieLancee(built);
+    const neuf = new Cousin(built, () => code);
+    const { slot } = await asseoir(neuf, code, { slot: 'P1' });
+    expect(slot).toBe('P1');
+    expect((await neuf.lire<PartyStatePayload>(PARTIES_API.etat(code))).monTour).toBe(true);
+    expect((await thibaut.lire<PartyStatePayload>(PARTIES_API.etat(code))).monSlot).toBe('P1');
+    expect((await neuf.finir()).ok).toBe(true);
+    const { etat } = await agathe.lire<PartyStatePayload>(PARTIES_API.etat(code));
+    expect(deserializeState(etat).journal.some((l) => l.text === 'Thibaut retrouve sa bannière sur un autre appareil.')).toBe(true);
+    // Rouvrir le lien au même endroit ne remplit pas la chronique.
+    const seq = (await stockee(code)).seq;
+    await asseoir(neuf, code, { slot: 'P1' });
+    expect((await stockee(code)).seq).toBe(seq);
+  });
+
+  it('partir, puis revenir : la place était gardée au chaud', async () => {
+    const { agathe, thibaut, code } = await partieLancee(built);
+    await thibaut.appel('POST', PARTIES_API.abandonner(code));
+    thibaut.jeton = null;
+    expect((await agathe.lire<PartySalonPayload>(PARTIES_API.partie(code))).hote).toBe(true);
+    expect((await agathe.finir()).toursIa).toEqual(['P1']);
+    await asseoir(thibaut, code, { slot: 'P1', nom: 'Thibaut' });
+    const s = deserializeState((await stockee(code)).etat ?? '');
+    expect(s.journal.at(-1)?.text).toBe('Thibaut est de retour et reprend sa bannière.');
+    expect((await agathe.finir()).activePlayer).toBe('P1');
+  });
+
+  it('une maison tombée ne se reprend pas', async () => {
+    const { code } = await partieLancee(built, { ia: 1 });
+    await truquer(code, (s) => void (s.players.P3.alive = false));
+    const loic = new Cousin(built, () => code);
+    expect((await loic.lire<PartySalonPayload>(PARTIES_API.partie(code))).joueurs[2].eteinte).toBe(true);
+    expect((await loic.appel('POST', PARTIES_API.prendre(code), { slot: 'P3', nom: 'Loïc' })).statusCode).toBe(422);
+  });
+
+  it('avant le lancement aussi, un navigateur oublieux retrouve sa place, et l’hôte ses clefs', async () => {
+    built.ctx.limiter.hit = () => ({ allowed: true, limit: 0, remaining: 0, retryAfter: 0 });
+    let code = '';
+    const hote = new Cousin(built, () => code);
+    ({ code } = JSON.parse((await hote.appel('POST', PARTIES_API.racine, { bannieres: 2, duree: 'standard', victoire: 'derniere_banniere' })).body) as { code: string });
+    await hote.appel('POST', PARTIES_API.rejoindre(code), { slot: 'P1', nom: 'Paul', faction: 'granit', heros: 'thibaut', depart: 'arconsat' });
+    const neuf = new Cousin(built, () => code);
+    const { salon } = await asseoir(neuf, code, { slot: 'P1' });
+    expect([salon.monSlot, salon.hote]).toEqual(['P1', true]);
+  });
+});
+
+describe('l’aperçu dans la conversation', () => {
+  const siege = (o: object): StoredParty['joueurs'][number] => ({ slot: 'P1', kind: 'libre', nom: null, identite: null, ...o }) as never;
+  it('dit qui invite et ce qu’il reste, sans rien laisser passer d’un nom farceur', () => {
+    const carte = invitation({ code: 'FOREZ-7K2P', hote: 'h', statut: 'salon', joueurs: [siege({ kind: 'humain', nom: 'Loïc', identite: 'x' }), siege({ kind: 'humain', nom: 'Paul "<script>$1', identite: 'h' }), siege({})] });
+    expect(carte.titre).toBe('Paul "<script>$1 vous attend dans le Forez');
+    expect(carte.texte).toBe('Loïc est déjà de la partie. Il reste une place. Touchez le lien, choisissez votre cousin, jouez. Rien à installer.');
+    const page = signerPartage('<meta property="og:title" content="Les Comtes du Forez" /><meta\n property="og:description"\n content="Rien."\n />', carte);
+    expect(page).toContain('content="Paul &quot;&lt;script&gt;$1 vous attend dans le Forez"');
+    expect(page).toContain('Rien à installer."');
+    expect(page).not.toContain('<script>');
+  });
+  it('est servi à l’adresse du lien, et la page du jeu s’ouvre même si la partie n’existe plus', async () => {
+    const srv = await startTestServer({ clientDir: fileURLToPath(new URL('../../../client', import.meta.url)) });
+    const { code } = JSON.parse((await srv.call({ method: 'POST', url: PARTIES_API.racine, payload: { bannieres: 3, duree: 'eclair', victoire: 'derniere_banniere' } })).body) as { code: string };
+    const lire = async (c: string): Promise<string> => {
+      const r = await srv.call({ method: 'GET', url: `/p/${c}`, headers: { accept: '*/*', 'user-agent': 'WhatsApp/2.24' } });
+      expect([r.statusCode, String(r.headers['content-type'])]).toEqual([200, 'text/html; charset=utf-8']);
+      return r.body;
+    };
+    expect(await lire(code)).toContain('content="On vous attend dans le Forez"');
+    expect(await lire(code.toLowerCase())).toContain('Il reste 3 places.');
+    expect(await lire('FOREZ-ZZZZ')).toContain('content="Les Comtes du Forez"');
+    await srv.stop();
   });
 });
 

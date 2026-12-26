@@ -137,7 +137,7 @@ export interface ChargementPartie {
   localPlayer?: PlayerId;
   /** code de la partie en ligne ; absent, la partie est celle de cet appareil */
   enLigne?: string;
-  slot?: SaveSlot | null;
+  slot?: Pick<SaveSlot, 'id'> | null;
   commands?: readonly Command[];
   /** état de démonstration : aucune sauvegarde ne sera écrite */
   demo?: boolean;
@@ -220,8 +220,9 @@ export async function demarrerPartie(setup: GameSetup): Promise<void> {
   const { buildWorld } = await import('@auvergne/map');
   const world = buildWorld(setup.seed);
   const state = createGame(setup, world);
-  chargerPartie({ state, world, setup });
-  planifierSauvegarde('Nouvelle partie');
+  /* chaque partie a son emplacement au serveur : en commencer une n'efface pas la précédente */
+  chargerPartie({ state, world, setup, slot: { id: `auto-${setup.seed.toString(36)}` } });
+  planifierSauvegarde();
 }
 
 /** Partie jouée à plusieurs sur le même écran : l'appareil passe à une autre bannière. */
@@ -239,13 +240,19 @@ export function quitterPartie(): void {
 
 /* ─────────────────────────────── Sauvegarde ─────────────────────────────── */
 
-function planifierSauvegarde(nom = 'Partie en cours'): void {
+/** « Paul contre Alice et Mathieu » : de quoi reconnaître sa partie dans une liste. */
+function nomDePartie(setup: GameSetup): string {
+  const noms = (kind: 'humain' | 'ia'): string => new Intl.ListFormat('fr').format(setup.players.filter((p) => p.kind === kind).map((p) => p.name));
+  return (noms('ia') ? `${noms('humain')} contre ${noms('ia')}` : noms('humain')).slice(0, 60);
+}
+
+function planifierSauvegarde(): void {
   const { game, setup, demo, enLigne, slotId, commands } = etat;
   /* en ligne, la partie est gardée au serveur : écrire ici écraserait la partie solo */
   if (demo || enLigne !== null || !game || !setup) return;
   try {
     autosave.planifier({
-      slot: decrireEmplacement(game, { id: slotId ?? SLOT_AUTO, name: nom, autosave: true }),
+      slot: decrireEmplacement(game, { id: slotId ?? SLOT_AUTO, name: nomDePartie(setup), autosave: true }),
       setup,
       state: serialiser(game),
       commands: [...commands],

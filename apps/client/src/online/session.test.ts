@@ -66,7 +66,7 @@ function serveurDePapier(): { vues: string[]; seq: () => number; avancer: () => 
 
   const salon = (): unknown => ({
     code: 'FOREZ-7K2P',
-    lien: 'https://exemple/#/en-ligne/FOREZ-7K2P',
+    lien: 'https://exemple/p/FOREZ-7K2P',
     statut: 'en_cours',
     seq,
     activePlayer: 'P2',

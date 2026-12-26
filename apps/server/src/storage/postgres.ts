@@ -18,7 +18,7 @@
  * octet pour octet — `jsonb` réordonnerait les clefs.
  */
 import pg from 'pg';
-import { MAX_PARTY_COMMANDS, type Profile, type SaveSlot } from '@auvergne/protocol';
+import { MAX_PARTY_COMMANDS, type PartySeatNotice, type Profile, type SaveSlot } from '@auvergne/protocol';
 import type { Command, FactionId, GameSetup, PlayerId, StartKey } from '@auvergne/engine';
 import {
   MAX_SNAPSHOTS,
@@ -151,6 +151,7 @@ const MIGRATIONS: string[] = [
      monde    bytea       NOT NULL,
      cree_le  timestamptz NOT NULL DEFAULT now()
    )`,
+  `ALTER TABLE partie_joueurs ADD COLUMN IF NOT EXISTS avis jsonb NOT NULL DEFAULT '[]'::jsonb`,
   `CREATE UNIQUE INDEX IF NOT EXISTS partie_commandes_cle_idx
      ON partie_commandes (code, cle_idempotence)`,
   `CREATE INDEX IF NOT EXISTS partie_joueurs_identite_idx
@@ -216,6 +217,7 @@ interface SeatRow {
   profil_ia: AiProfile | null;
   pret: boolean;
   dernier_vu_le: Date | string | null;
+  avis: PartySeatNotice[] | null;
 }
 
 interface SnapshotRow {
@@ -602,14 +604,14 @@ export class PostgresStorage implements Storage {
       for (const seat of party.joueurs) {
         await client.query(
           `INSERT INTO partie_joueurs (code, slot, jeton, identite, nom, faction, heros,
-                                       avatar, depart, kind, profil_ia, pret, dernier_vu_le)
-                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+                                       avatar, depart, kind, profil_ia, pret, dernier_vu_le, avis)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
            ON CONFLICT (code, slot) DO UPDATE
               SET jeton = EXCLUDED.jeton, identite = EXCLUDED.identite,
                   nom = EXCLUDED.nom, faction = EXCLUDED.faction, heros = EXCLUDED.heros,
                   avatar = EXCLUDED.avatar, depart = EXCLUDED.depart, kind = EXCLUDED.kind,
                   profil_ia = EXCLUDED.profil_ia, pret = EXCLUDED.pret,
-                  dernier_vu_le = EXCLUDED.dernier_vu_le`,
+                  dernier_vu_le = EXCLUDED.dernier_vu_le, avis = EXCLUDED.avis`,
           [
             party.code,
             seat.slot,
@@ -624,6 +626,7 @@ export class PostgresStorage implements Storage {
             seat.profilIa,
             seat.pret,
             seat.dernierVuLe,
+            JSON.stringify(seat.avis ?? []),
           ],
         );
       }
@@ -753,7 +756,7 @@ export class PostgresStorage implements Storage {
   private async hydrateParty(row: PartyRow): Promise<StoredParty> {
     const seats = await this.pool.query<SeatRow>(
       `SELECT slot, jeton, identite, nom, faction, heros, avatar, depart,
-              kind, profil_ia, pret, dernier_vu_le
+              kind, profil_ia, pret, dernier_vu_le, avis
          FROM partie_joueurs WHERE code = $1 ORDER BY slot`,
       [row.code],
     );
@@ -794,6 +797,7 @@ export class PostgresStorage implements Storage {
         profilIa: s.profil_ia,
         pret: s.pret === true,
         dernierVuLe: s.dernier_vu_le === null ? null : iso(s.dernier_vu_le),
+        ...(Array.isArray(s.avis) && s.avis.length ? { avis: s.avis } : {}),
       })),
       etat: row.etat,
       hash: row.hash,

@@ -27,9 +27,13 @@
  *     ce que sa bannière ne voit pas (`equite.ts`).
  *  7. **La carte ne change pas en cours de partie.** Elle est figée au
  *     lancement (`monde.ts`), et une mise en ligne n'y touche plus.
- *  8. **Un absent n'arrête personne.** Au bout de quarante-huit heures, un
- *     cousin peut confier sa bannière à l'ordinateur ; il la reprend quand il
- *     revient.
+ *  8. **Un absent n'arrête personne.** Avec son accord, n'importe quel joueur
+ *     passe son tour ou confie sa bannière à l'ordinateur. L'absent l'apprend à
+ *     son retour, la chronique le dit à tous, et il reprend quand il veut.
+ *  9. **Le lien suffit.** Il ramène chacun à sa place, même sur un appareil
+ *     neuf (« C'est moi, Jean »), et assoit un nouveau venu à la place d'une
+ *     bannière de l'ordinateur, partie commencée ou non. On joue en famille :
+ *     rien n'est secret entre qui possède le lien, tout est dit à tous.
  *
  * Concurrence : une partie est un agrégat, lu-modifié-écrit d'un bloc. Deux
  * requêtes simultanées sur le même code sont sérialisées par `verrou()`, une
@@ -43,10 +47,10 @@ import { gunzipSync } from 'node:zlib';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   CreatePartySchema,
-  DELAI_CONFIER_MS,
   GameSetupSchema,
   JoinPartySchema,
   MAX_PARTY_COMMANDS,
+  MyPartiesSchema,
   ModifyPartySchema,
   PARTIES_API,
   PARTY_CODE_ALPHABET,
@@ -54,9 +58,11 @@ import {
   PLAYER_TOKEN_HEADER,
   PartyCommandSchema,
   PartyParamsSchema,
+  PartySeatSchema,
   PartySeatAiSchema,
   PartyStateQuerySchema,
   PartyTokenSchema,
+  TakeSeatSchema,
   apiError,
   bandeauMonTour,
   deserializeState,
@@ -73,6 +79,7 @@ import {
   type PartyJoinedPayload,
   type PartyPulsePayload,
   type PartySalonPayload,
+  type PartySeatNotice,
   type PartySeatPublic,
   type PartyStatePayload,
 } from '@auvergne/protocol';
@@ -93,7 +100,7 @@ import {
 } from '@auvergne/engine';
 import { HEROES, heroesOf } from '@auvergne/content';
 import { START_KEYS } from '@auvergne/map';
-import { runBotTurn } from '@auvergne/bots';
+import { finirLeTour, jouerTour } from '@auvergne/bots';
 import type { ServerContext } from '../context.js';
 import { journalServi } from '../chronique.js';
 import { masquerPour } from '../equite.js';
@@ -222,16 +229,26 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
 
   /* ── Mes parties ──────────────────────────────────────────────────────── */
 
-  app.get(PARTIES_API.mesParties, async (request, reply) => {
-    const parties = await ctx.storage.listPartiesOf(request.identity).catch((err: unknown) => {
+  /**
+   * Les parties de ce navigateur : celles de son cookie, et celles dont il a
+   * gardé le jeton. L'un ou l'autre peut s'être perdu en route.
+   */
+  const mesParties = async (request: FastifyRequest, jetons: Readonly<Record<string, string>>): Promise<MyPartiesPayload> => {
+    const panne = (err: unknown): never => {
       // Une liste vide dirait « vous n'avez aucune partie » : on dit la panne.
       request.log.error({ raison: describe(err) }, 'lecture de mes parties impossible');
       throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
-    });
+    };
+    const parties = await ctx.storage.listPartiesOf(request.identity).catch(panne);
+    for (const code of Object.keys(jetons)) {
+      if (parties.some((p) => p.code === code)) continue;
+      const p = await ctx.storage.getParty(code).catch(panne);
+      if (p !== null) parties.push(p);
+    }
 
     const entrees: MyPartyEntry[] = [];
     for (const party of parties) {
-      const seat = seatOfIdentity(party, request.identity);
+      const seat = seatOfToken(party, jetons[party.code] ?? null) ?? seatOfIdentity(party, request.identity);
       if (seat === null) continue;
       const monTour = party.statut === 'en_cours' && party.activePlayer === seat.slot;
       const actif =
@@ -256,12 +273,13 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
     }
 
     const compte = entrees.filter((e) => e.monTour).length;
-    const payload: MyPartiesPayload = {
-      parties: entrees,
-      monTour: compte,
-      bandeau: bandeauMonTour(compte),
-    };
-    return reply.header('cache-control', 'no-store').send(payload);
+    return { parties: entrees, monTour: compte, bandeau: bandeauMonTour(compte) };
+  };
+  app.get(PARTIES_API.mesParties, async (request, reply) => reply.header('cache-control', 'no-store').send(await mesParties(request, {})));
+  app.post(PARTIES_API.mesParties, async (request, reply) => {
+    const body = parseOrMessages(MyPartiesSchema, request.body);
+    if (!body.ok) fail('requete_invalide', body.messages[0], { champs: body.champs });
+    return reply.header('cache-control', 'no-store').send(await mesParties(request, body.value.jetons));
   });
 
   /* ── Salon ────────────────────────────────────────────────────────────── */
@@ -626,20 +644,24 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       if (p.statut === 'salon') {
         // Avant le lancement, quitter libère simplement la bannière. Le `seq`
         // avance quand même : c'est lui que les autres salons interrogent.
+        transmettreLHote(p, seat, request);
         Object.assign(seat, emptySeat(seat.slot));
         p.seq += 1;
         p.majLe = new Date().toISOString();
       } else {
-        // En cours, la bannière passe à l'IA : la partie continue sans lui.
+        // En cours, la bannière passe à l'IA : la partie continue sans lui, et
+        // il pourra se rasseoir comme n'importe quel nouveau venu.
+        transmettreLHote(p, seat, request);
         seat.jeton = null;
         seat.identite = null;
+        delete seat.avis;
         // Une carte perdue arrête la partie, mais n'y retient personne.
         const world = p.statut === 'en_cours' ? await mondes.de(p).catch(siCartePerdue) : null;
         if (world === null) {
           seat.kind = 'ia';
           p.seq += 1;
         } else {
-          passerLaMain(p, seat, 'ia', world, `${seat.nom ?? seat.slot} quitte la partie : l’ordinateur tient sa bannière.`);
+          passerLaMain(p, seat, 'ia', world, `${seat.nom ?? seat.slot} quitte la table : l’ordinateur tient sa bannière.`);
         }
       }
 
@@ -650,43 +672,117 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
     return reply.header('cache-control', 'no-store').send(salonPublic(party, request, null));
   });
 
-  /* ── Confier la bannière d'un cousin qui tarde ────────────────────────── */
+  /* ── Passer le tour de celui qu'on attend, avec son accord ────────────── */
 
-  app.post(`${PARTIES_API.racine}/:code/confier`, async (request, reply) => {
-    const code = codeDe(request);
-
-    const party = await verrou(code, async () => {
-      const p = await charger(ctx, request);
-      const moi = maBanniere(p, request);
-      if (p.statut === 'salon') fail('partie_non_lancee', MESSAGES_PARTIE.nonLancee);
-      if (p.statut === 'terminee') fail('partie_terminee', MESSAGES_PARTIE.terminee);
-      if (estConfiee(moi)) fail('commande_refusee', MESSAGES_PARTIE.reprendreDabord);
-
-      const seat = p.joueurs.find((s) => s.slot === p.activePlayer);
-      if (seat === undefined || seat.kind !== 'humain') {
-        fail('commande_refusee', MESSAGES_PARTIE.dejaConfiee);
-      }
-      if (seat.slot === moi.slot) fail('commande_refusee', MESSAGES_PARTIE.cEstTonTour);
-
-      const possible = Date.parse(p.majLe) + DELAI_CONFIER_MS;
-      if (Date.now() < possible) {
-        fail('trop_tot', MESSAGES_PARTIE.tropTot(seat.nom, possible - Date.now()), {
-          majLe: p.majLe,
-          possibleLe: new Date(possible).toISOString(),
-        });
-      }
+  app.post(`${PARTIES_API.racine}/:code/passer`, async (request, reply) => {
+    const party = await verrou(codeDe(request), async () => {
+      const { p, moi, seat } = await autrui(request);
+      // Il vient de jouer pendant qu'on lisait l'alerte : surtout ne pas passer le tour d'un autre.
+      if (seat.slot !== p.activePlayer) fail('commande_refusee', MESSAGES_PARTIE.dejaJoue(seat.nom));
 
       const world = await mondes.de(p);
-      moi.dernierVuLe = new Date().toISOString();
-      // Il garde son jeton : c'est ce qui lui permettra de reprendre.
-      passerLaMain(p, seat, 'ia', world, `${seat.nom ?? seat.slot} se fait attendre : l’ordinateur tient sa bannière jusqu’à son retour.`);
+      const depart = deserializeState(p.etat ?? '');
+      const { turn } = depart;
+      depart.journal.push({ turn, player: null, text: `${moi.nom ?? moi.slot} passe le tour de ${seat.nom ?? seat.slot}. Avec son accord, paraît-il.`, kind: 'info' });
+      invalidateWorldCache(world);
+      const fin = finirLeTour(depart, world);
+      if (!fin.ok) fail('commande_refusee', MESSAGES_PARTIE.refusee);
+
+      noterAvis(seat, 'passe', moi, turn);
+      const tours = deroulerIa(p, fin.state, world);
+      p.seq += 1;
+      p.majLe = new Date().toISOString();
+      enregistrerEtat(p, tours.state, true);
       await ecrire(ctx, p, request);
       return p;
     });
+    return reply.header('cache-control', 'no-store').send(salonPublic(party, request, jetonDe(request)));
+  });
 
-    return reply
-      .header('cache-control', 'no-store')
-      .send(salonPublic(party, request, jetonDe(request)));
+  /* ── Confier la bannière de quelqu'un, avec son accord ────────────────── */
+
+  app.post(`${PARTIES_API.racine}/:code/confier`, async (request, reply) => {
+    const party = await verrou(codeDe(request), async () => {
+      const { p, moi, seat } = await autrui(request);
+      const world = await mondes.de(p);
+      noterAvis(seat, 'confie', moi, deserializeState(p.etat ?? '').turn);
+      // Il garde son jeton : c'est ce qui lui permettra de reprendre.
+      passerLaMain(p, seat, 'ia', world, `${moi.nom ?? moi.slot} confie la bannière de ${seat.nom ?? seat.slot} à l’ordinateur, jusqu’à son retour.`);
+      await ecrire(ctx, p, request);
+      return p;
+    });
+    return reply.header('cache-control', 'no-store').send(salonPublic(party, request, jetonDe(request)));
+  });
+
+  /** Un joueur assis décide pour un autre : qui demande, et de qui il parle. */
+  async function autrui(request: FastifyRequest): Promise<{ p: StoredParty; moi: StoredSeat; seat: StoredSeat }> {
+    const body = parseOrMessages(PartySeatSchema, request.body);
+    if (!body.ok) fail('requete_invalide', body.messages[0], { champs: body.champs });
+    const p = await charger(ctx, request);
+    const moi = maBanniere(p, request);
+    if (p.statut === 'salon') fail('partie_non_lancee', MESSAGES_PARTIE.nonLancee);
+    if (p.statut === 'terminee') fail('partie_terminee', MESSAGES_PARTIE.terminee);
+    if (estConfiee(moi)) fail('commande_refusee', MESSAGES_PARTIE.reprendreDabord);
+    const seat = p.joueurs.find((s) => s.slot === body.value.slot);
+    if (seat === undefined) fail('requete_invalide', MESSAGES_PARTIE.banniereInconnue);
+    if (seat.slot === moi.slot) fail('commande_refusee', MESSAGES_PARTIE.cEstVous);
+    if (seat.kind !== 'humain') fail('commande_refusee', MESSAGES_PARTIE.dejaConfiee);
+    moi.dernierVuLe = new Date().toISOString();
+    return { p, moi, seat };
+  }
+
+  /* ── S'asseoir en cours de route, ou retrouver sa place ───────────────── */
+
+  app.post(`${PARTIES_API.racine}/:code/prendre`, async (request, reply) => {
+    const body = parseOrMessages(TakeSeatSchema, request.body);
+    if (!body.ok) fail('requete_invalide', body.messages[0], { champs: body.champs });
+    const { slot, nom } = body.value;
+
+    const { party, secret } = await verrou(codeDe(request), async () => {
+      const p = await charger(ctx, request);
+      if (p.statut === 'terminee') fail('partie_terminee', MESSAGES_PARTIE.terminee);
+      const seat = p.joueurs.find((s) => s.slot === slot);
+      if (seat === undefined) fail('requete_invalide', MESSAGES_PARTIE.banniereInconnue);
+      const tenue = seatOfToken(p, jetonDe(request)) ?? seatOfIdentity(p, request.identity);
+      if (tenue !== null && tenue.slot !== slot) fail('commande_refusee', MESSAGES_PARTIE.dejaAssis(tenue.nom));
+      if (seat.kind === 'libre') fail('requete_invalide', MESSAGES_PARTIE.placeAComposer);
+
+      const nouveau = seat.jeton === null;
+      if (p.statut === 'salon' && nouveau) fail('banniere_prise', MESSAGES_PARTIE.placeOrdinateur);
+      const ancienNom = seat.nom ?? seat.slot;
+      // Retrouver sa place rend la même clef : l'autre appareil garde la sienne.
+      if (seat.identite === p.hote) p.hote = request.identity;
+      seat.jeton ??= jeton();
+      seat.identite = request.identity;
+      seat.dernierVuLe = new Date().toISOString();
+      if (nouveau) seat.nom = nom ?? ancienNom;
+
+      if (p.statut === 'en_cours') {
+        const world = await mondes.de(p);
+        if (nouveau && deserializeState(p.etat ?? '').players[slot]?.alive !== true) fail('commande_refusee', MESSAGES_PARTIE.maisonEteinte);
+        const qui = seat.nom ?? slot;
+        const annonce = !nouveau ? `${qui} retrouve sa bannière sur un autre appareil.` : qui === ancienNom ? `${qui} est de retour et reprend sa bannière.` : `${qui} s’assoit à la table et prend la bannière de ${ancienNom}.`;
+        if (tenue === null || seat.kind === 'ia') passerLaMain(p, seat, 'humain', world, annonce);
+      } else p.seq += 1;
+      await ecrire(ctx, p, request);
+      return { party: p, secret: seat.jeton };
+    });
+
+    const payload: PartyJoinedPayload = { jeton: secret, slot, salon: salonPublic(party, request, secret) };
+    return reply.header('cache-control', 'no-store').send(payload);
+  });
+
+  /* ── « J'ai vu » : la fenêtre du retour est fermée ────────────────────── */
+
+  app.post(`${PARTIES_API.racine}/:code/vu`, async (request, reply) => {
+    await verrou(codeDe(request), async () => {
+      const p = await charger(ctx, request);
+      const seat = maBanniere(p, request);
+      if (!seat.avis?.length) return;
+      delete seat.avis;
+      await ecrire(ctx, p, request);
+    });
+    return reply.code(204).header('cache-control', 'no-store').send();
   });
 
   /* ── Reprendre sa bannière ────────────────────────────────────────────── */
@@ -739,13 +835,12 @@ const MESSAGES_PARTIE = {
   refusee: 'Le moteur a refusé cette action.',
   pasDeRemiseAZero: 'On ne recommence pas une partie en cours : il faut en lancer une neuve.',
   troupesDenFace: "Ces troupes ne sont pas les vôtres : c'est à l'ordinateur de les mener.",
-  tropTot: (nom: string | null, reste: number): string => {
-    const heures = Math.ceil(reste / 3_600_000);
-    return `Patience : ${nom ?? 'ce joueur'} a 48 heures pour jouer. Encore ${String(heures)} heure${
-      heures > 1 ? 's' : ''
-    } avant de confier sa bannière à l'ordinateur.`;
-  },
-  cEstTonTour: "C'est votre tour : personne d'autre ne vous fait attendre.",
+  dejaJoue: (nom: string | null): string => `${nom ?? 'Ce joueur'} vient de jouer : il n’y a plus de tour à passer.`,
+  cEstVous: 'C’est votre propre bannière. Pour partir, choisissez « Quitter la partie ».',
+  dejaAssis: (nom: string | null): string => `Vous tenez déjà une bannière dans cette partie${nom === null ? '' : `, sous le nom de ${nom}`}.`,
+  placeAComposer: 'Cette place est libre : choisissez d’abord votre cousin.',
+  placeOrdinateur: 'Cette place est donnée à l’ordinateur. Vous pourrez la prendre dès que la partie sera lancée.',
+  maisonEteinte: 'Cette maison est tombée : choisissez-en une autre.',
   dejaConfiee: "L'ordinateur tient déjà cette bannière.",
   reprendreDabord: "L'ordinateur tient votre bannière : reprenez-la d'abord.",
   rienAReprendre: "Votre bannière est bien à vous : il n'y a rien à reprendre.",
@@ -889,6 +984,18 @@ function estHote(party: StoredParty, request: FastifyRequest): boolean {
 
 function exigerHote(party: StoredParty, request: FastifyRequest): void {
   if (!estHote(party, request)) fail('reserve_a_l_hote', MESSAGES_PARTIE.reserveHote);
+}
+
+/** L'hôte s'en va : les clefs passent au premier cousin encore assis. */
+function transmettreLHote(party: StoredParty, seat: StoredSeat, request: FastifyRequest): void {
+  if (!estHote(party, request)) return;
+  const suivant = party.joueurs.find((s) => s.slot !== seat.slot && s.identite !== null && s.identite !== party.hote);
+  if (suivant?.identite) party.hote = suivant.identite;
+}
+
+/** Ce que la bannière apprendra à son retour. Au-delà de vingt, il a compris l'idée. */
+function noterAvis(seat: StoredSeat, quoi: PartySeatNotice['quoi'], moi: StoredSeat, jour: number): void {
+  seat.avis = [...(seat.avis ?? []), { quoi, par: moi.nom ?? moi.slot, jour, le: new Date().toISOString() }].slice(-20);
 }
 
 /* ══════════════════════════ Codes et liens ════════════════════════════════ */
@@ -1065,8 +1172,7 @@ interface ToursIa {
 
 /**
  * Déroule les bannières confiées à l'IA tant qu'elles sont actives. Chaque
- * tour est simulé par `runBotTurn`, qui rend l'état final et la suite exacte
- * des commandes : elles sont consignées au journal comme celles d'un humain.
+ * tour passe par `jouerTour`, qui rend la main même si l'ordinateur s'emmêle.
  */
 function deroulerIa(party: StoredParty, depart: GameState, world: WorldMap): ToursIa {
   let state = depart;
@@ -1086,16 +1192,7 @@ function deroulerIa(party: StoredParty, depart: GameState, world: WorldMap): Tou
     if (seat === undefined || seat.kind !== 'ia') break;
 
     const avant = state.journal.length;
-    const tour = runBotTurn(state, world, actif);
-    if (tour.commands.length === 0) {
-      // Une IA qui n'a rien à jouer doit tout de même passer la main, sans
-      // quoi la partie s'immobiliserait sur sa bannière.
-      const fin = applyCommand(state, { type: 'EndTurn' }, world);
-      if (!fin.ok) break;
-      state = fin.state;
-    } else {
-      state = tour.state;
-    }
+    state = jouerTour(state, world, actif).state;
 
     journal.push(...state.journal.slice(avant));
     joues.push(actif);
@@ -1135,6 +1232,7 @@ function passerLaMain(
   const state = deserializeState(party.etat ?? '');
   const joueur = state.players[seat.slot];
   joueur.kind = kind;
+  joueur.name = seat.nom ?? joueur.name;
   if (kind === 'ia') joueur.aiProfile = 'equilibre';
   else delete joueur.aiProfile;
   state.journal.push({ turn: state.turn, player: null, text: annonce, kind: 'info' });
@@ -1186,7 +1284,7 @@ function enregistrerEtat(party: StoredParty, state: GameState, finDeTour: boolea
 /* ══════════════════════════ Projections publiques ═════════════════════════ */
 
 /** Une bannière, telle que tout le monde peut la voir. Jamais le jeton. */
-function seatPublic(seat: StoredSeat, index: number, moi: boolean): PartySeatPublic {
+function seatPublic(seat: StoredSeat, index: number, moi: boolean, eteinte = false): PartySeatPublic {
   return {
     slot: seat.slot,
     couleur: COULEURS_BANNIERES[index] ?? COULEURS_BANNIERES[0],
@@ -1201,6 +1299,7 @@ function seatPublic(seat: StoredSeat, index: number, moi: boolean): PartySeatPub
     moi,
     dernierVuLe: seat.dernierVuLe,
     confiee: estConfiee(seat),
+    ...(eteinte ? { eteinte } : {}),
   };
 }
 
@@ -1211,6 +1310,8 @@ function salonPublic(
 ): PartySalonPayload {
   const presente = jetonConnu ?? jetonDe(request);
   const mien = seatOfToken(party, presente) ?? seatOfIdentity(party, request.identity);
+  // Seul un nouveau venu choisit une place : lui seul a besoin de savoir lesquelles sont tombées.
+  const maisons = mien === null && party.statut === 'en_cours' && party.etat !== null ? deserializeState(party.etat).players : null;
 
   return {
     code: party.code,
@@ -1222,9 +1323,10 @@ function salonPublic(
     duree: party.setup.duree,
     victoire: party.setup.victoire,
     graine: party.setup.graine,
-    joueurs: party.joueurs.map((s, i) => seatPublic(s, i, mien !== null && s.slot === mien.slot)),
+    joueurs: party.joueurs.map((s, i) => seatPublic(s, i, mien !== null && s.slot === mien.slot, maisons?.[s.slot]?.alive === false)),
     hote: estHote(party, request),
     monSlot: mien?.slot ?? null,
+    ...(mien?.avis?.length ? { avis: mien.avis } : {}),
     creeLe: party.creeLe,
     majLe: party.majLe,
     gagnant: party.gagnant,
@@ -1258,6 +1360,7 @@ function etatPublic(party: StoredParty, moi: PlayerId, cols: number): PartyState
     updatedAt: party.majLe,
     majLe: party.majLe,
     gagnant: party.gagnant,
+    ...(mien?.avis?.length ? { avis: mien.avis } : {}),
   };
 }
 
