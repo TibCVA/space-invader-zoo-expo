@@ -8,7 +8,7 @@ while True:
     if not f: break
     lot=f[:4]; t=time.time()
     q=[l for l in lot if not os.path.exists(f'out/{l[0]}.vox.npz')]
-    if q: subprocess.run(['nice','-n','12',py,'gen.py','out']+[f'{l[1]}={l[0]}' for l in q],stdout=open('usine-gen.log','a'),stderr=subprocess.STDOUT)
+    if q: subprocess.run(['nice','-n','12',py,'gen.py','out']+[f'{l[1]}={l[0]}' for l in q],env={**os.environ,'PAS':'8','PAS_STRUCTURE':'12'},stdout=open('usine-gen.log','a'),stderr=subprocess.STDOUT)
     for l in lot:
         n=l[0]
         if os.path.exists(f'out/{n}.vox.npz'):

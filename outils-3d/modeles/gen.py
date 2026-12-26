@@ -9,7 +9,7 @@ torch.set_grad_enabled(False); torch.set_num_threads(4)
 from trellis2.models import from_pretrained
 from trellis2.modules.sparse import SparseTensor
 P=json.load(open(S+'/w/pipeline.json'))['args']; B16=torch.bfloat16
-for k in ('sparse_structure_sampler','shape_slat_sampler','tex_slat_sampler'): P[k]['params']['steps']=int(os.environ.get('PAS','12'))
+for k in ('sparse_structure_sampler','shape_slat_sampler','tex_slat_sampler'): P[k]['params']['steps']=int(os.environ.get('PAS_STRUCTURE','12') if k[0:6]=='sparse' else os.environ.get('PAS','12'))
 def norm(k): return torch.tensor(P[k]['mean'])[None],torch.tensor(P[k]['std'])[None]
 def load(n):
     t=time.time(); m=None
@@ -26,7 +26,7 @@ def prep(path):
     x0,x1,y0,y1=xs.min(),xs.max(),ys.min(),ys.max(); cx,cy=(x0+x1)/2,(y0+y1)/2; s=max(x1-x0,y1-y0)*1.04
     im=im.crop((int(cx-s/2),int(cy-s/2),int(cx+s/2),int(cy+s/2)))
     o=np.array(im).astype(np.float32)/255; return Image.fromarray((o[...,:3]*o[...,3:]*255).astype(np.uint8))
-def euler(model,noise,cond,p,tag,**kw):
+def euler(model,noise,cond,p,tag,suivi=None,**kw):
     """Euler à guidage par intervalle, identique à FlowEulerGuidanceIntervalSampler."""
     n=p['steps']; r=p['rescale_t']; ts=np.linspace(1,0,n+1); ts=r*ts/(1+(r-1)*ts); g=p['guidance_strength']; gr=p['guidance_rescale']; lo,hi=p['guidance_interval']; sm=1e-5
     x=noise; sparse=isinstance(x,SparseTensor); get=(lambda y:y.feats) if sparse else (lambda y:y)
@@ -41,6 +41,7 @@ def euler(model,noise,cond,p,tag,**kw):
                 else:
                     d=list(range(1,X.ndim)); sp,sc=xp.std(d,keepdim=True),xc.std(d,keepdim=True)
                 x0=gr*xc*(sp/sc)+(1-gr)*xc; v=((1-sm)*X-x0)/(sm+(1-sm)*a)
+        if suivi and suivi(b,(1-sm)*get(x)-(sm+(1-sm)*a)*v): print(f'  {tag} abandon à t={b:.2f} {time.time()-t0:.0f}s',flush=True); return None
         nx=get(x)-(a-b)*v; x=x.replace(nx) if sparse else nx
     print(f'  {tag} {time.time()-t0:.0f}s',flush=True); return x
 if __name__=='__main__':
@@ -71,11 +72,30 @@ if __name__=='__main__':
     need=[i for i in todo if not ex(f(i[0],'co.pt'))]
     if need:
         m=load('ss_flow_img_dit_1_3B_64_bf16'); dec=load('ss_dec_conv3d_16l8_fp16'); dec.float(); dec.dtype=torch.float32
+        from sil import note
+        voxels=lambda z:torch.argwhere(F.max_pool3d((dec(z.float())>0).float(),2,2)>.5)[:,[0,2,3,4]].int()
         for n,p in need:
-            torch.manual_seed(42); c=torch.load(f(n,'cond.pt'))[512]
-            z=euler(m,torch.randn(1,8,16,16,16),c,P['sparse_structure_sampler']['params'],n+' structure')
-            o=dec(z.float())>0; o=F.max_pool3d(o.float(),2,2)>.5; co=torch.argwhere(o)[:,[0,2,3,4]].int(); torch.save(co,f(n,'co.pt')); print('   jetons',len(co),flush=True)
+            c=torch.load(f(n,'cond.pt'))[512]; mieux=(0,None)
+            for g in (42,7,3):
+                torch.manual_seed(g); tr=[]; top=[0,None]
+                def suivi(t,x0):
+                    # la forme est souvent juste à mi-parcours puis s'aplatit : on retient la meilleure étape
+                    if t>.93: return False
+                    co=voxels(x0); k=note(co,f(n,'prep.png'))[0] if len(co)>50 else 0; tr.append((round(float(t),2),k,len(co)))
+                    if k>=top[0]: top[:]=[k,co]
+                    return (t<.8 and k<top[0]-.07) or (t<.72 and top[0]<.6)
+                z=euler(m,torch.randn(1,8,16,16,16),c,P['sparse_structure_sampler']['params'],f'{n} structure g{g}',suivi)
+                if z is not None:
+                    co=voxels(z); k=note(co,f(n,'prep.png'))[0]; tr.append((0,k,len(co)))
+                    if k>=top[0]-.03: top[:]=[k,co]
+                print('   ',n,'g',g,'retenu',top[0],0 if top[1] is None else len(top[1]),tr,flush=True)
+                if top[0]>mieux[0]: mieux=tuple(top)
+                if mieux[0]>=.69: break
+            if mieux[0]>=.66: torch.save(mieux[1],f(n,'co.pt'))
+            else: print('   REJET',n,mieux[0],flush=True)
         del m,dec; gc.collect()
+    todo=[i for i in todo if ex(f(i[0],'co.pt'))]
+    if not todo: sys.exit()
     mu,sd=norm('shape_slat_normalization'); tm,ts=norm('tex_slat_normalization')
     need=[i for i in todo if not ex(f(i[0],'sh.pt'))]
     if need:

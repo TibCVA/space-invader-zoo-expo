@@ -1,0 +1,88 @@
+diff -ruN '--exclude=__pycache__' TRELLIS.2-main/trellis2/__init__.py ../T2/trellis2/__init__.py
+--- TRELLIS.2-main/trellis2/__init__.py	2026-06-05 05:19:14.000000000 +0000
++++ ../T2/trellis2/__init__.py	2026-12-26 13:50:44.314251599 +0000
+@@ -1,6 +0,0 @@
+-from . import models
+-from . import modules
+-from . import pipelines
+-from . import renderers
+-from . import representations
+-from . import utils
+diff -ruN '--exclude=__pycache__' TRELLIS.2-main/trellis2/modules/sparse/attention/full_attn.py ../T2/trellis2/modules/sparse/attention/full_attn.py
+--- TRELLIS.2-main/trellis2/modules/sparse/attention/full_attn.py	2026-06-05 05:19:14.000000000 +0000
++++ ../T2/trellis2/modules/sparse/attention/full_attn.py	2026-12-26 13:50:44.314251599 +0000
+@@ -211,6 +211,19 @@
+             max_q_seqlen = max(q_seqlen)
+             max_kv_seqlen = max(kv_seqlen)
+         out = flash_attn_3.flash_attn_varlen_func(q, k, v, cu_seqlens_q, cu_seqlens_kv, max_q_seqlen, max_kv_seqlen)
++    elif config.ATTN == 'sdpa':
++        import torch.nn.functional as _F
++        if num_all_args == 1:
++            q, k, v = qkv.unbind(dim=1)
++        elif num_all_args == 2:
++            k, v = kv.unbind(dim=1)
++        kvs = kv_seqlen if num_all_args > 1 else q_seqlen
++        outs = []; a = b = 0
++        for lq, lk in zip(q_seqlen, kvs):
++            o = _F.scaled_dot_product_attention(
++                q[a:a+lq].transpose(0, 1)[None].contiguous(), k[b:b+lk].transpose(0, 1)[None].contiguous(), v[b:b+lk].transpose(0, 1)[None].contiguous())
++            outs.append(o[0].transpose(0, 1)); a += lq; b += lk
++        out = torch.cat(outs, 0) if len(outs) > 1 else outs[0]
+     else:
+         raise ValueError(f"Unknown attention module: {config.ATTN}")
+     
+diff -ruN '--exclude=__pycache__' TRELLIS.2-main/trellis2/modules/sparse/config.py ../T2/trellis2/modules/sparse/config.py
+--- TRELLIS.2-main/trellis2/modules/sparse/config.py	2026-06-05 05:19:14.000000000 +0000
++++ ../T2/trellis2/modules/sparse/config.py	2026-12-26 13:50:44.313926108 +0000
+@@ -17,11 +17,11 @@
+     if env_sparse_attn_backend is None:
+         env_sparse_attn_backend = os.environ.get('ATTN_BACKEND')
+ 
+-    if env_sparse_conv_backend is not None and env_sparse_conv_backend in ['none', 'spconv', 'torchsparse', 'flex_gemm']:
++    if env_sparse_conv_backend is not None and env_sparse_conv_backend in ['none', 'spconv', 'torchsparse', 'flex_gemm', 'cpu']:
+         CONV = env_sparse_conv_backend
+     if env_sparse_debug is not None:
+         DEBUG = env_sparse_debug == '1'
+-    if env_sparse_attn_backend is not None and env_sparse_attn_backend in ['xformers', 'flash_attn', 'flash_attn_3']:
++    if env_sparse_attn_backend is not None and env_sparse_attn_backend in ['xformers', 'flash_attn', 'flash_attn_3', 'sdpa']:
+         ATTN = env_sparse_attn_backend
+         
+     print(f"[SPARSE] Conv backend: {CONV}; Attention backend: {ATTN}")
+diff -ruN '--exclude=__pycache__' TRELLIS.2-main/trellis2/modules/sparse/conv/conv_cpu.py ../T2/trellis2/modules/sparse/conv/conv_cpu.py
+--- TRELLIS.2-main/trellis2/modules/sparse/conv/conv_cpu.py	1970-01-01 00:00:00.000000000 +0000
++++ ../T2/trellis2/modules/sparse/conv/conv_cpu.py	2026-12-26 13:50:44.314812929 +0000
+@@ -0,0 +1,34 @@
++
++import math, torch, torch.nn as nn, torch.nn.functional as F
++from .. import SparseTensor
++def sparse_conv3d_init(self, in_channels, out_channels, kernel_size, stride=1, dilation=1, padding=None, bias=True, indice_key=None):
++    self.in_channels=in_channels; self.out_channels=out_channels
++    k=tuple(kernel_size) if isinstance(kernel_size,(list,tuple)) else (kernel_size,)*3
++    self.kernel_size=k; self.dilation=(dilation,)*3 if isinstance(dilation,int) else tuple(dilation)
++    self.weight=nn.Parameter(torch.empty((out_channels,*k,in_channels)))
++    self.bias=nn.Parameter(torch.empty(out_channels)) if bias else None
++def neighbors(coords, k, dil):
++    c=coords.long(); M=4096
++    key=((c[:,0]*M+c[:,1]+8)*M+c[:,2]+8)*M+c[:,3]+8
++    sk,perm=torch.sort(key); N=len(key); out=[]
++    for z in range(k[0]):
++        for y in range(k[1]):
++            for x in range(k[2]):
++                d=((((z-k[0]//2)*dil[0])*M+(y-k[1]//2)*dil[1])*M+(x-k[2]//2)*dil[2])
++                q=key+d; i=torch.searchsorted(sk,q).clamp(max=N-1)
++                out.append(torch.where(sk[i]==q,perm[i],torch.full_like(i,N)))
++    return torch.stack(out,1)
++def sparse_conv3d_forward(self, x):
++    name=f'nb_{self.kernel_size}_{self.dilation}'
++    nb=x.get_spatial_cache(name)
++    if nb is None:
++        nb=neighbors(x.coords,self.kernel_size,self.dilation); x.register_spatial_cache(name,nb)
++    f=x.feats; N,Ci=f.shape; K=nb.shape[1]; dt=self.weight.dtype
++    f=torch.cat([f.to(dt),torch.zeros(1,Ci,dtype=dt)],0)
++    W=self.weight.reshape(self.out_channels,K*Ci)
++    out=torch.empty(N,self.out_channels,dtype=dt); step=max(1024,(1<<24)//(K*Ci))
++    for a in range(0,N,step):
++        out[a:a+step]=F.linear(f[nb[a:a+step].reshape(-1)].reshape(-1,K*Ci),W,self.bias)
++    return x.replace(out)
++def sparse_inverse_conv3d_init(self,*a,**k): raise NotImplementedError
++def sparse_inverse_conv3d_forward(self,x): raise NotImplementedError

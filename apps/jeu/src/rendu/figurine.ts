@@ -93,10 +93,14 @@ export class Figurine {
   private geste: { g: Geste; t: number; duree: number; impact: number; surImpact: (() => void) | null; fin: () => void } | null = null;
   private readonly graine: number;
   private vitesse = 9;
+  private readonly peint: boolean;
+  private readonly k: number;
 
   private constructor(m: Modele, private readonly morpho: Morphologie, horsCarte: boolean) {
     const t = m.boite.getSize(new THREE.Vector3());
     const k = morpho.hauteur / t.y;
+    this.k = k;
+    this.peint = m.peint;
     this.hauteur = morpho.hauteur;
     this.rayon = (Math.max(t.x, t.z) * k) / 2;
     this.graine = Math.random() * 20;
@@ -126,9 +130,10 @@ export class Figurine {
       sommetDecl: DECL,
       sommet,
       fragDecl: 'uniform float uMort; uniform vec4 uEclat,uLisere; varying float vHaut; float bordMort;',
-      fragCouleur: /* glsl */ `bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } diffuseColor.rgb=mix(diffuseColor.rgb*1.12,uEclat.rgb,uEclat.a*.75);`,
-      fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; { vec3 vv=normalize(cameraPosition-vMonde); float fr=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4); totalEmissiveRadiance+=uLisere.rgb*fr*uLisere.a*1.6+uSoleilCol*fr*.018; }`,
+      fragCouleur: /* glsl */ `bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } diffuseColor.rgb=mix(pow(diffuseColor.rgb,vec3(.86))*1.22,uEclat.rgb,uEclat.a*.75);`,
+      fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; { vec3 vv=normalize(cameraPosition-vMonde); float fr=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4); totalEmissiveRadiance+=uLisere.rgb*fr*uLisere.a*1.6+uSoleilCol*fr*.05; }`,
     };
+    if (!m.peint) mat.metalness = 0.35;
     habiller(mat, habit);
     this.mesh = new THREE.Mesh(m.geometrie, mat);
     this.mesh.castShadow = true;
@@ -161,6 +166,12 @@ export class Figurine {
       this.geste?.fin();
       this.geste = { g, t: 0, duree: duree / vitesse, impact, surImpact: surImpact ?? null, fin };
     });
+  }
+
+  /** Tourne la figurine ; un dessin peint, lui, reste face au spectateur et se retourne. */
+  orienter(cap: number): void {
+    if (!this.peint) this.groupe.rotation.y = cap;
+    else if (Math.abs(Math.sin(cap)) > 0.15) this.mesh.scale.x = this.k * (Math.sin(cap) > 0 ? 1 : -1);
   }
 
   allonger(v: number): void {

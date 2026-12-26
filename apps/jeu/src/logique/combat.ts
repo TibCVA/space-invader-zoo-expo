@@ -1,0 +1,113 @@
+/** Lecture du combat pour l'écran : rien n'est recalculé, tout vient du moteur. */
+import { activeUnit, attackAngle, chooseCombatAction, damageRange, hexDistance, hexKey, livingUnits, neighbors, reachableAttackHexes, reachableHexes, unitDef, unitLabel } from '@auvergne/engine';
+import type { AttackAngle, CombatAction, CombatState, CombatUnit, GameState, HexCoord, PlayerId } from '@auvergne/engine';
+
+export type Camp = 0 | 1;
+
+export function campDuJoueur(c: CombatState, joueur: PlayerId): Camp | null {
+  return c.attacker.player === joueur ? 0 : c.defender.player === joueur ? 1 : null;
+}
+
+/** L'adversaire, les gardes neutres et les combats observés sont joués par le moteur. */
+export function moteurJoue(c: CombatState, camp: Camp | null): boolean {
+  const a = activeUnit(c);
+  return !c.finished && a !== null && a.alive && a.side !== camp;
+}
+
+export function actionDuMoteur(g: GameState): CombatAction | null {
+  return g.combat ? chooseCombatAction(g, g.combat) : null;
+}
+
+export interface Approche {
+  at: HexCoord;
+  cout: number;
+  angle: AttackAngle;
+}
+
+/** Toutes les cases d'où l'on peut frapper la cible, de la moins chère à la plus lointaine. */
+export function approches(c: CombatState, u: CombatUnit, cible: CombatUnit): Approche[] {
+  return reachableAttackHexes(c, u, cible).map(({ at, cost }) => ({ at, cout: cost, angle: attackAngle(cible.at, cible.facing, at) }));
+}
+
+const RANG: Record<AttackAngle, number> = { face: 0, flanc: 1, dos: 2 };
+export function meilleureApproche(l: readonly Approche[]): Approche | null {
+  let m: Approche | null = null;
+  for (const a of l) if (!m || a.cout < m.cout || (a.cout === m.cout && RANG[a.angle] > RANG[m.angle])) m = a;
+  return m;
+}
+
+export function peutTirer(u: CombatUnit, cible: CombatUnit): boolean {
+  return unitDef(u).shooter === true && u.shots > 0 && hexDistance(u.at, cible.at) > 1;
+}
+
+export interface Apercu {
+  cible: string;
+  attaquant: string;
+  tir: boolean;
+  depuis: HexCoord;
+  angle: AttackAngle;
+  min: number;
+  max: number;
+  pertesMin: number;
+  pertesMax: number;
+  riposte: [number, number] | null;
+  mods: { label: string; bp: number }[];
+}
+
+export function apercu(c: CombatState, u: CombatUnit, cible: CombatUnit, a: Approche | null): Apercu {
+  const tir = a === null;
+  const depuis = a?.at ?? u.at;
+  const r = tir ? damageRange(c, u, cible, true) : damageRange(c, u, cible, false, depuis, a.cout > 0 ? a.cout : undefined);
+  const rd = r.retaliationDamage;
+  return {
+    cible: unitLabel(cible),
+    attaquant: unitLabel(u),
+    tir,
+    depuis,
+    angle: a?.angle ?? 'face',
+    min: r.min,
+    max: r.max,
+    pertesMin: r.kills[0],
+    pertesMax: r.kills[1],
+    riposte: !tir && r.retaliation && rd ? [rd.min, rd.max] : null,
+    mods: r.modifiers,
+  };
+}
+
+export function actionAttaque(u: CombatUnit, cible: CombatUnit, a: Approche | null): CombatAction {
+  if (!a) return { kind: 'shoot', unit: u.uid, target: cible.uid };
+  return a.cout === 0 ? { kind: 'attack', unit: u.uid, target: cible.uid } : { kind: 'attack', unit: u.uid, target: cible.uid, from: a.at };
+}
+
+/** Cases où l'ennemi peut frapper au prochain tour. */
+export function menaces(c: CombatState, camp: Camp): Set<number> {
+  const out = new Set<number>();
+  for (const e of livingUnits(c, camp === 0 ? 1 : 0))
+    for (const h of reachableHexes(c, e)) {
+      out.add(hexKey(h));
+      for (const v of neighbors(h)) out.add(hexKey(v));
+    }
+  return out;
+}
+
+const NOMS: Record<string, string> = {
+  'sys:elan': 'Élan',
+  'sys:capacite_bloquee': 'Capacité bloquée',
+  'sys:bloc_de_pierre': 'Blocs de pierre',
+  'sys:serment_de_pierre': 'Serment de Pierre',
+  'sys:serment_immunite': 'Serment : immunité',
+  'sys:venin': 'Venin',
+  'sys:ralentissement': 'Ralentissement',
+  'sys:camouflage': 'Camouflage',
+  'sys:aveuglement': 'Aveuglement',
+  'sys:entrave': 'Entrave',
+  'sys:protection': 'Protection magique',
+  'sys:memoire_foret': 'Mémoire : futaie',
+  'sys:memoire_hauteur': 'Mémoire : surplomb',
+  'sys:memoire_brume': 'Mémoire : brume',
+  'sys:memoire_rocher': 'Mémoire : rocher',
+  'sys:memoire_source': 'Mémoire : source',
+};
+export function effetsVisibles(u: CombatUnit): { nom: string; tours: number }[] {
+  return u.effects.filter((e) => NOMS[e.id] ?? !e.id.startsWith('sys:')).map((e) => ({ nom: NOMS[e.id] ?? e.stat ?? e.kind, tours: e.turnsLeft < 90 ? e.turnsLeft : 0 }));
+}

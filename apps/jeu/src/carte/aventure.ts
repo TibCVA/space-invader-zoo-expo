@@ -451,7 +451,7 @@ export class SceneAventure implements Tableau {
             f.liberer();
             return;
           }
-          f.groupe.rotation.y = tour * 1.2;
+          f.orienter(tour * 1.2);
           pose.figurine = f;
           groupe.add(f.groupe);
         })
@@ -796,7 +796,7 @@ export class SceneAventure implements Tableau {
     for (const [uid, j] of this.jetons) {
       if (!j.groupe.visible) continue;
       j.fig?.animer(dt);
-      if (j.fig) j.fig.groupe.rotation.y = j.cap;
+      j.fig?.orienter(j.cap);
       const choisi = uid === this.selection;
       j.fig?.lisere(0xffd27a, choisi ? 0.45 : 0);
       if (choisi) {

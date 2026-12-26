@@ -16,7 +16,14 @@ export interface Modele {
   readonly peint: boolean;
 }
 
-let manifeste: Promise<Record<string, { f: string; m?: string }>> | null = null;
+/** `r` : quart de tour à appliquer pour que l'avant regarde +Z ; `m` : version mobile */
+interface Fiche {
+  f: string;
+  m?: string;
+  r?: number;
+}
+
+let manifeste: Promise<Record<string, Fiche>> | null = null;
 const cache = new Map<string, Promise<Modele>>();
 const chargeur = new GLTFLoader();
 chargeur.setMeshoptDecoder(MeshoptDecoder);
@@ -25,7 +32,7 @@ export function reglerModeles(o: { mobile: boolean }): void {
   mobile = o.mobile;
 }
 
-export async function lireManifeste(): Promise<Record<string, { f: string; m?: string }>> {
+export async function lireManifeste(): Promise<Record<string, Fiche>> {
   return (manifeste ??= fetch('/modeles/manifeste.json')
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({})));
@@ -74,6 +81,7 @@ export function charger(nom: string, habit: Habit = {}): Promise<Modele> {
       const src = mesh as THREE.Mesh;
       const g = src.geometry;
       g.applyMatrix4(src.matrixWorld);
+      if (e.r) g.rotateY((e.r * Math.PI) / 180);
       g.computeBoundingBox();
       const mat = src.material as THREE.MeshStandardMaterial;
       mat.envMapIntensity = 0.9;

@@ -96,11 +96,17 @@ export class CameraStrategie {
   }
 
   tourner(a: number): void {
-    this.azimutVoulu = THREE.MathUtils.clamp(this.azimutVoulu + a, -Math.PI, Math.PI);
+    this.azimutVoulu = THREE.MathUtils.clamp(this.azimutVoulu + a, this.base - Math.PI, this.base + Math.PI);
+  }
+
+  private base = 0;
+  /** Orientation de repos (portrait : le champ se lit de bas en haut). */
+  azimutBase(a: number): void {
+    this.base = this.azimut = this.azimutVoulu = a;
   }
 
   redresser(): void {
-    this.azimutVoulu = 0;
+    this.azimutVoulu = this.base;
   }
 
   secouer(force: number): void {

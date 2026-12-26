@@ -230,6 +230,8 @@ export class Vegetation {
     tex: THREE.Texture,
     /** cases à laisser dégagées (lieux, entrées) */
     private readonly libres: Set<number>,
+    /** terrain qui doit rester lisible : ni buisson, ni genêt, ni callune */
+    private readonly rase: (x: number, z: number) => boolean = () => false,
   ) {
     this.mArbre = matiereFeuillage(tex, 0.035, q);
     this.mHerbe = matiereFeuillage(tex, 0.16, q);
@@ -330,6 +332,7 @@ export class Vegetation {
           else if (n === 'foret') g = h < 0.7 ? 4 : 6;
           else if (n === 'rocher') g = h < 0.5 ? 0 : 5;
           else g = fleuri > 0.62 && h < 0.4 ? 1 : fleuri < 0.34 && h < 0.35 ? 2 : h > 0.985 ? 6 : h > 0.975 ? 7 : 0;
+          if (g >= 4 && this.rase(x, z)) g = 0;
           const s = 0.75 + alea(c, r, 500 + k) * 0.6;
           const m = new THREE.Matrix4().compose(new THREE.Vector3(x, this.relief.hauteur(x, z) - 0.015, z), q.setFromAxisAngle(Y, alea(c, r, 600 + k) * 6.28), new THREE.Vector3(s, s, s));
           const sec = bruit2(x * 0.11, z * 0.11);
