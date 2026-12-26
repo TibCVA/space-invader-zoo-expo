@@ -59,7 +59,7 @@ async function cousin(nom, telephone = false) {
     p.setDefaultTimeout(90_000);
     p.on('console', (m) => m.type() === 'error' && c.erreurs.push(m.text().slice(0, 240)));
     p.on('pageerror', (e) => c.erreurs.push(String(e).slice(0, 240)));
-    p.on('response', (r) => r.status() >= 500 && c.erreurs.push(`${r.status()} ${r.url()}`));
+    p.on('response', (r) => r.status() >= 400 && c.erreurs.push(`${r.status()} ${r.url()}`));
     await p.goto(base + chemin);
   };
   c.clic = (s) => c.page.locator(s).first().click();
