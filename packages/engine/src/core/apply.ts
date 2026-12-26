@@ -28,12 +28,7 @@ import {
   type WorldMap,
 } from '../types.js';
 import { hashState } from '../hash.js';
-import {
-  BORNE_COST_ECUS,
-  BORNE_COST_MOVEMENT,
-  HERO_HIRE_COST,
-  HERO_LIMIT,
-} from './constants.js';
+import { HERO_HIRE_COST, HERO_LIMIT } from './constants.js';
 import { cloneState } from './clone.js';
 import { createGame } from './create-game.js';
 import { content, worldModule, combatModule } from './registry.js';
@@ -50,6 +45,7 @@ import {
   tradeOutcome,
 } from './economy.js';
 import { computePath, bumpPathRevision, invalidateWorldCache } from './pathfinding.js';
+import { captureTown, entrerEnCite, ouvrirLaGuilde, quitterCite } from './cites.js';
 import { executeMove, objectAtCell, townAtCell } from './movement.js';
 import { revealFog } from './fog.js';
 import { endTurn, journal, journalFromEvents, visionOf } from './turn.js';
@@ -152,6 +148,12 @@ function conclure(state: GameState): GameEvent[] {
   const uid = c && c.winner !== null ? (c.winner === 0 ? c.attacker.hero : c.defender.hero) : null;
   const avant = uid ? (state.heroes[uid]?.xp ?? 0) : 0;
   const events = combatModule().resolveCombatOutcome(state);
+  const cite = c?.winner === 0 && c.defender.town ? state.towns[c.defender.town] : undefined;
+  if (c && cite) {
+    events.push(...captureTown(state, cite, c.attacker.player));
+    const vainqueur = c.attacker.hero ? state.heroes[c.attacker.hero] : undefined;
+    if (vainqueur) events.push(...entrerEnCite(state, vainqueur, cite));
+  }
   const hero = uid ? state.heroes[uid] : undefined;
   if (hero && hero.xp > avant) {
     const gain = hero.xp - avant;
@@ -190,12 +192,20 @@ function survivantsDe(state: GameState, side: 0 | 1): ArmyStack[] {
  *
  * Les cités ne passent pas par ici : elles vivent dans `state.towns` et chaque
  * sortie les traite à sa façon (la reddition les rend, l'extinction ne survient
- * qu'une fois qu'il n'en reste aucune).
+ * qu'une fois qu'il n'en reste aucune). Les capitaines, eux, rentrent au pays : ils gardaient sinon
+ * leur case, et leur sort, jusqu'à la fin de la partie.
  */
 export function abaisserPavois(state: GameState, player: PlayerId): void {
   for (const uid of Object.keys(state.objects)) {
     if (state.objects[uid].owner === player) state.objects[uid].owner = null;
   }
+  const p = state.players[player];
+  for (const uid of p.heroes) {
+    const h = state.heroes[uid];
+    if (h) quitterCite(state, h);
+    delete state.heroes[uid];
+  }
+  p.heroes = [];
 }
 
 /* ── Résultats ──────────────────────────────────────────────────────────── */
@@ -320,6 +330,11 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       if (sameCoord(hero.at, cmd.to)) {
         return refuse(state, 'Le héros se trouve déjà sur cette case.');
       }
+      if (hero.rencontre?.startsWith('solde:')) {
+        /* L'ordinateur qui reprend la bannière n'attend pas : la compagnie se lasse et le laisse passer. */
+        if (next.players[player]?.kind === 'ia') delete hero.rencontre;
+        else return refuse(state, 'Une compagnie attend votre réponse.');
+      }
       if (hero.movement <= 0) {
         return refuse(state, 'Ce héros n’a plus de points de marche aujourd’hui.');
       }
@@ -387,6 +402,7 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
         text: `${def ? def.name : cmd.building} s’élève à ${town.name} (${formatCost(cost)}).`,
         severity: 'info',
       });
+      events.push(...ouvrirLaGuilde(next, town));
       break;
     }
 
@@ -524,7 +540,7 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
         backpack: [],
         skills: def.start.skills.map((s) => ({ skill: s.skill, rank: s.rank })),
         spells: def.start.spells.slice(),
-        inTown: town.uid,
+        inTown: null,
         downUntilTurn: 0,
         pendingLevelUp: null,
         path: null,
@@ -539,10 +555,9 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       p.heroes.push(uid);
       p.heroes.sort();
       p.tavernOffers = p.tavernOffers.filter((h) => h !== cmd.hero);
-      town.visitingHero = uid;
-
       events.push({ type: 'ResourcesChanged', player, delta: { ecus: -HERO_HIRE_COST }, reason: 'auberge' });
       events.push({ type: 'HeroHired', player, hero: uid });
+      events.push(...entrerEnCite(next, hero, town));
       const cells = revealFog(next, world, player, hero.at, visionOf(next, uid));
       if (cells.length > 0) events.push({ type: 'FogRevealed', player, cells });
       break;
@@ -784,31 +799,10 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       if (target.uid === here.uid) {
         return refuse(state, 'Le héros est déjà sur cette borne.');
       }
-      const discovered = (target.visitedBy ?? []).includes(player);
-      if (!discovered) {
-        return refuse(state, 'Cette borne n’a pas encore été découverte par votre bannière.');
-      }
-      const p = next.players[player];
-      if (p.resources.ecus < BORNE_COST_ECUS) {
-        return refuse(state, `Activer le réseau des bornes coûte ${BORNE_COST_ECUS} écus.`);
-      }
-      if (hero.movement < BORNE_COST_MOVEMENT) {
-        return refuse(state, 'Il faut au moins 400 points de marche pour emprunter une borne.');
-      }
-      pay(next, player, { ecus: BORNE_COST_ECUS });
-      hero.movement -= BORNE_COST_MOVEMENT;
-      hero.at = { col: target.entrance.col, row: target.entrance.row };
-      hero.path = null;
-      hero.inTown = null;
-      events.push({
-        type: 'ResourcesChanged',
-        player,
-        delta: { ecus: -BORNE_COST_ECUS },
-        reason: 'borne armoriée',
-      });
-      events.push({ type: 'HeroMoved', hero: hero.uid, path: [hero.at], costSpent: BORNE_COST_MOVEMENT });
-      const cells = revealFog(next, world, player, hero.at, visionOf(next, hero.uid));
-      if (cells.length > 0) events.push({ type: 'FogRevealed', player, cells });
+      const m = worldModule();
+      const verdict = m.canUseBorne(next, hero, target);
+      if (!verdict.ok) return refuse(state, verdict.reason ?? 'Le réseau des bornes ne répond pas.');
+      events.push(...m.useBorne(next, world, hero, target));
       break;
     }
 
@@ -860,12 +854,9 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
         if (town) {
           town.owner = null;
           town.garrisonHero = null;
-          town.visitingHero = null;
         }
       }
       p.towns = [];
-      for (const uid of p.heroes.slice()) delete next.heroes[uid];
-      p.heroes = [];
       abaisserPavois(next, player);
       events.push({ type: 'PlayerDefeated', player });
       events.push({

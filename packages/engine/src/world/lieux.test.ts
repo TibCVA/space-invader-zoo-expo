@@ -85,7 +85,7 @@ describe('le catalogue de la densification', () => {
     const garde = hero.garde;
 
     const ecole = place(state, 'O_t_ecole', 'ecole', hero.at.col, hero.at.row, { matiere: 'garde' });
-    visitObject(state, world, hero, ecole);
+    visitObject(state, world, hero, ecole, 'tout');
     expect(hero.garde).toBe(garde + 1);
     expect(state.players.P1.resources.ecus).toBe(500);
 
@@ -195,7 +195,7 @@ describe('le catalogue de la densification', () => {
       stock: 12,
     });
 
-    visitObject(state, world, hero, demeure);
+    visitObject(state, world, hero, demeure, 'tout');
     expect(demeure.owner).toBe('P1');
     /* Le prix vient du barème de recrutement du moteur — le même que dans les
        cités, arrondi compris — jamais recopié à la main dans le test. */
@@ -328,7 +328,7 @@ describe('le catalogue de la densification', () => {
 
     const inconnuesAvant = compteInconnues(state, world, 'coeur_bois_noirs');
     expect(inconnuesAvant).toBeGreaterThan(100);
-    visitObject(state, world, hero, cartographe);
+    visitObject(state, world, hero, cartographe, 'tout');
     expect(compteInconnues(state, world, 'coeur_bois_noirs')).toBe(0);
     expect(state.players.P1.resources.ecus).toBe(500);
 

@@ -64,10 +64,8 @@ export const DIPLOMACY_TUNING = {
    */
   powerRatioCapBp: 40000,
   powerBonusMaxBp: 2600,
-  /** Chance retirée quand la compagnie est la plus forte, en BP. */
-  powerMalusMaxBp: 2400,
-  /** Une compagnie plus puissante que ce ratio ne parlemente pas. */
-  hopelessRatioBp: 4000,
+  /** On n'écoute que plus fort que soi : sous ce rapport de force, la compagnie se bat. */
+  hopelessRatioBp: 10000,
   /** Chance maximale, tous bonus confondus : la parole n'est jamais sûre. */
   chanceCeiling: 8200,
   /** Solde exigée pour un engagement, en écus par point de puissance. */
@@ -178,12 +176,10 @@ export function parleyChance(
   let powerBp = 0;
   if (theirs === 0) {
     powerBp = DIPLOMACY_TUNING.powerBonusMaxBp;
-  } else if (ratioBp >= 10000) {
+  } else {
     const over = ratioBp - 10000;
     const span = DIPLOMACY_TUNING.powerRatioCapBp - 10000;
-    powerBp = span > 0 ? Math.trunc((over * DIPLOMACY_TUNING.powerBonusMaxBp) / span) : 0;
-  } else {
-    powerBp = -Math.trunc(((10000 - ratioBp) * DIPLOMACY_TUNING.powerMalusMaxBp) / 10000);
+    powerBp = span > 0 && over > 0 ? Math.trunc((over * DIPLOMACY_TUNING.powerBonusMaxBp) / span) : 0;
   }
   if (powerBp !== 0) {
     total += powerBp;
@@ -330,8 +326,8 @@ export function applyParley(
     else refused.push(creatureName(stack));
   }
 
-  obj.guard = [];
-  obj.spent = true;
+  /* Le lieu gardé, lui, reste à visiter : son butin ou son gisement attend le héros. */
+  delete obj.guard;
 
   if (outcome.kind !== 'retrait') {
     const p = state.players[hero.owner];

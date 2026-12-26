@@ -59,7 +59,7 @@ import type {
   WorldMap,
 } from '@auvergne/engine';
 import { CREATURES, HEROES } from '@auvergne/content';
-import { OBJECT_KIND_LABELS } from '@auvergne/engine';
+import { OBJECT_KIND_LABELS, OBJECT_TUNING, recruitCost } from '@auvergne/engine';
 import { proprietaireLieu, rangBanniere } from '../carte/pavois.js';
 import { nombre } from './format.js';
 
@@ -419,6 +419,9 @@ function jugement(
  */
 export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard): Fiche {
   const objet = etat.objects?.[gabarit.uid] ?? gabarit;
+  /* Un village est une cité : c'est sa garnison qui tient les murs, pas la garde du lieu. */
+  const place = typeof objet.data?.townUid === 'string' ? etat.towns[objet.data.townUid] : undefined;
+  if (place) return ficheDeLaCite(etat, place, regard);
   const nature = OBJECT_KIND_LABELS[objet.kind] ?? 'Lieu';
   const titre = (objet.data?.name as string | undefined) ?? nature;
   const proprietaire = proprietaireLieu(etat, objet, regard.pavoisDemo);
@@ -435,8 +438,10 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
   }
   const creature = objet.data?.creature as CreatureId | undefined;
   if (objet.kind === 'demeure' && creature) {
-    notes.push(`Enrôle des ${nomCreature(creature, true)} chaque semaine.`);
+    notes.push(`Enrôle des ${nomCreature(creature, true)} chaque semaine, à ${prixEnMots(recruitCost(creature, 1))} l’un.`);
   }
+  const tarif = tarifDuLieu(objet);
+  if (tarif) notes.push(tarif);
   if (objet.spent) notes.push('Déjà vidé : il n’y a plus rien à prendre.');
   if (piles.length === 0 && pavoisableSansGarde(objet)) {
     notes.push('Aucune compagnie ne le garde : il suffit d’y entrer.');
@@ -458,6 +463,24 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
     notes,
     at: objet.at,
   };
+}
+
+const prixEnMots = (c: Partial<Record<ResourceKey, number>>): string =>
+  Object.entries(c).filter(([, v]) => v).map(([k, v]) => `${nombre(v!)} ${resourceLabel(k as ResourceKey).toLowerCase()}`).join(' et ');
+
+/** Ce que coûte la visite : un prix se lit avant de marcher, pas après. */
+function tarifDuLieu(o: MapObject): string | null {
+  const prix = typeof o.data?.prix === 'number' ? o.data.prix : null;
+  switch (o.kind) {
+    case 'ecole':
+      return prix === 0 ? 'La leçon est gratuite, une fois par héros.' : `La leçon coûte ${nombre(prix ?? OBJECT_TUNING.ecolePrix)} écus, une fois par héros : +1 en ${String(o.data?.matiere ?? 'vaillance')}.`;
+    case 'cartographe':
+      return `Vend les cartes de la région : ${nombre(prix ?? OBJECT_TUNING.cartographePrix)} écus.`;
+    case 'marche_noir':
+      return o.spent ? null : `Vend un artefact sous le manteau : ${nombre(prix ?? 2500)} écus.`;
+    default:
+      return null;
+  }
 }
 
 /** Ce clan a-t-il déjà touché ce rocher, ou lu ce montjoie ? */
@@ -554,7 +577,9 @@ export function ficheDeLaCite(etat: GameState, cite: TownState, regard: Regard):
   const aMoi = cite.owner === regard.moi;
   const exacte = visionExacte(regard, cite.at, aMoi);
   const defenseurs: (ArmyStack | null)[] = [...cite.garrison];
-  const gardien = cite.garrisonHero ? etat.heroes[cite.garrisonHero] : null;
+  const hote = cite.visitingHero ?? cite.garrisonHero;
+  const logeur = hote ? etat.heroes[hote] : undefined;
+  const gardien = logeur && logeur.owner === cite.owner && logeur.inTown === cite.uid ? logeur : null;
   if (gardien) defenseurs.push(...gardien.army);
   const { piles, force } = estimerPiles(defenseurs, exacte);
 
@@ -563,10 +588,7 @@ export function ficheDeLaCite(etat: GameState, cite: TownState, regard: Regard):
   notes.push(`${cite.built.length} bâtiment${cite.built.length > 1 ? 's' : ''} levé${cite.built.length > 1 ? 's' : ''}.`);
   if (gardien) {
     const def = HEROES[gardien.def];
-    notes.push(`${def?.name ?? gardien.def} tient la garnison.`);
-  }
-  if (cite.visitingHero && cite.visitingHero !== cite.garrisonHero) {
-    notes.push('Un héros y séjourne : son armée défendra la place.');
+    notes.push(`${def?.name ?? gardien.def} y loge et mènera la défense.`);
   }
   if (piles.length === 0) notes.push('Aucune garnison : les portes ne tiendront personne.');
 

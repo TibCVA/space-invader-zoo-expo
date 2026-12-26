@@ -237,7 +237,7 @@ export {
   type StartCombatParams,
 } from './start.js';
 
-export { deploymentRows, emptyHeroBonuses, heroCombatBonuses, type HeroCombatBonuses } from './hero.js';
+export { campDeCombat, deploymentRows, emptyHeroBonuses, heroCombatBonuses, type HeroCombatBonuses } from './hero.js';
 
 /* ──────────────────────────────── IA ────────────────────────────────────── */
 

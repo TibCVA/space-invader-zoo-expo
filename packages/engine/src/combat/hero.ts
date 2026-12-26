@@ -157,9 +157,13 @@ export function heroCombatBonuses(hero: HeroInstance | null): HeroCombatBonuses 
   return out;
 }
 
-/** Le relevé d'un camp, figé à l'ouverture du combat. `humeur` : moral et fortune lus sur la fiche du héros. */
-export function campDeCombat(hero: HeroInstance | null, humeur?: { moral: number; fortune: number }): CampDeCombat {
+/**
+ * Le relevé d'un camp, figé à l'ouverture du combat. `humeur` : moral et fortune lus sur la fiche du
+ * héros ; `effets` : ce que le combat ne sait pas lire seul, parures complètes et semaine en cours.
+ */
+export function campDeCombat(hero: HeroInstance | null, humeur?: { moral: number; fortune: number }, effets: readonly SkillEffect[] = []): CampDeCombat {
   const b = heroCombatBonuses(hero);
+  for (const e of effets) applyEffect(b, e);
   return {
     assautBp: b.firstStrikeBp,
     defenseBp: b.defenseBp,
@@ -181,5 +185,5 @@ export function deploymentRows(bonuses: HeroCombatBonuses, hero: HeroInstance | 
       if (s.skill === 'tactique') rows = 2 + (s.rank >= 2 ? 1 : 0);
     }
   }
-  return rows < 2 ? 2 : rows > 3 ? 3 : rows;
+  return Math.max(2, Math.min(4, rows));
 }

@@ -40,7 +40,8 @@ import {
   unitMaxHp,
 } from './units.js';
 import { applyDamage } from './damage.js';
-import { creatureDef, spellDef } from './content.js';
+import { coutDuSort } from '../cout-sort.js';
+import { creatureDef, heroDef, spellDef } from './content.js';
 import { heroCombatBonuses } from './hero.js';
 import { pushLog } from './log.js';
 import { baseRetaliations } from './order.js';
@@ -52,6 +53,8 @@ export interface CastCheck {
   error?: string;
   spell?: SpellDef;
   hero?: HeroInstance;
+  /** mana réellement demandé, remise de spécialité comprise */
+  cout?: number;
 }
 
 /* ─────────────────────────────── Validation ─────────────────────────────── */
@@ -77,10 +80,11 @@ export function canCastSpell(
   if (!hero.spells.includes(spellId)) {
     return { ok: false, error: 'Le héros ne connaît pas ce sort.' };
   }
-  if (hero.mana < spell.cost) {
-    return { ok: false, error: `Mana insuffisant : ${spell.cost} requis, ${hero.mana} disponible.` };
+  const cout = coutDuSort(heroDef(hero.def)?.specialty, spell);
+  if (hero.mana < cout) {
+    return { ok: false, error: `Mana insuffisant : ${cout} requis, ${hero.mana} disponible.` };
   }
-  return { ok: true, spell, hero };
+  return { ok: true, spell, hero, cout };
 }
 
 /* ───────────────────────────── Puissance magique ────────────────────────── */
@@ -186,7 +190,8 @@ export function castCombatSpell(
   const power = spellPowerOf(hero);
   const enemySide: 0 | 1 = side === 0 ? 1 : 0;
 
-  hero.mana -= spell.cost;
+  const cout = check.cout ?? spell.cost;
+  hero.mana -= cout;
   const player = playerOfSide(combat, side);
   if (player) combat.spellCastThisRound[player] = true;
 
@@ -203,11 +208,13 @@ export function castCombatSpell(
 
   journal(`Le héros lance « ${spell.name} ».`, {
     sort: spell.id,
-    cout: spell.cost,
+    cout,
     mana: hero.mana,
   });
 
   const units = spellTargets(combat, spell, side, target);
+  /* Un sort de tout le champ bénit les siens et n'entrave que les autres. */
+  const concernes = (faveur: boolean): CombatUnit[] => (spell.target === 'battlefield' ? units.filter((u) => (u.side === side) === faveur) : units);
   let totalDamage = 0;
   let totalHealed = 0;
 
@@ -249,7 +256,7 @@ export function castCombatSpell(
       case 'buff':
       case 'debuff': {
         const sign = effect.kind === 'buff' ? 1 : -1;
-        for (const u of units) {
+        for (const u of concernes(effect.kind === 'buff')) {
           addEffect(u, {
             id: `sort:${spell.id}:${effect.stat}`,
             kind: effect.kind,
@@ -266,7 +273,7 @@ export function castCombatSpell(
         break;
       }
       case 'shield': {
-        for (const u of units) {
+        for (const u of concernes(true)) {
           addEffect(u, {
             id: FX.shield,
             kind: 'shield',
@@ -278,7 +285,7 @@ export function castCombatSpell(
         break;
       }
       case 'root': {
-        for (const u of units) {
+        for (const u of concernes(false)) {
           addEffect(u, {
             id: FX.root,
             kind: 'root',
@@ -291,7 +298,7 @@ export function castCombatSpell(
         break;
       }
       case 'blind': {
-        for (const u of units) {
+        for (const u of concernes(false)) {
           addEffect(u, {
             id: FX.blind,
             kind: 'blind',
@@ -568,7 +575,7 @@ export function suggestSpell(
     const spell = spellDef(id);
     if (!spell) continue;
     if (spell.scope !== 'combat' && spell.scope !== 'les_deux') continue;
-    if (hero.mana < spell.cost) continue;
+    if (hero.mana < coutDuSort(heroDef(hero.def)?.specialty, spell)) continue;
 
     for (const effect of spell.effects) {
       const cand = scoreEffect(state, combat, side, enemySide, spell, effect, power);

@@ -30,6 +30,7 @@ import {
   type TownUid,
 } from '../types.js';
 import { nextInt } from '../rng.js';
+import { quitterCite } from './cites.js';
 import { HERO_DOWN_DAYS } from './constants.js';
 import { content, worldModule, type CombatModulePack } from './registry.js';
 import { mergeDelta } from './util.js';
@@ -441,7 +442,6 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
       });
     }
     if (defenderHero) events.push(...defeatHero(state, defenderHero.uid));
-    if (town && attackerHero) events.push(...captureAfterSiege(state, town.uid, attackerHero.owner));
   } else {
     const xp = Math.max(10, Math.trunc(powerOf(combat.units, 0) / 8));
     if (defenderHero) events.push(...worldMod.grantXp(state, defenderHero, xp));
@@ -453,27 +453,6 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
   return events;
 }
 
-function captureAfterSiege(state: GameState, townUid: TownUid, by: PlayerId): GameEvent[] {
-  const town = state.towns[townUid];
-  if (!town) return [];
-  const previous = town.owner;
-  if (previous && state.players[previous]) {
-    const list = state.players[previous].towns;
-    const at = list.indexOf(townUid);
-    if (at >= 0) list.splice(at, 1);
-  }
-  town.owner = by;
-  town.charter = null;
-  town.builtThisTurn = true;
-  town.garrisonHero = null;
-  const p = state.players[by];
-  if (p && !p.towns.includes(townUid)) {
-    p.towns.push(townUid);
-    p.towns.sort();
-  }
-  return [{ type: 'TownCaptured', town: townUid, by }];
-}
-
 /** Un héros vaincu perd son armée et redevient disponible après deux jours. */
 export function defeatHero(state: GameState, uid: HeroUid): GameEvent[] {
   const hero = state.heroes[uid];
@@ -482,7 +461,7 @@ export function defeatHero(state: GameState, uid: HeroUid): GameEvent[] {
   hero.path = null;
   hero.movement = 0;
   hero.downUntilTurn = state.turn + HERO_DOWN_DAYS;
-  hero.inTown = null;
+  quitterCite(state, hero);
 
   const p = state.players[hero.owner];
   if (p && p.towns.length > 0) {

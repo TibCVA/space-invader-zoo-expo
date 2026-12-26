@@ -33,6 +33,7 @@ import {
   UPKEEP_POWER_PER_ECU,
   VILLAGE_INCOME_ECUS,
 } from './constants.js';
+import { coutDuSort } from '../cout-sort.js';
 import { content, worldModule } from './registry.js';
 import {
   applyBp,
@@ -72,7 +73,7 @@ function effectsOf(state: GameState, hero: HeroInstance): SkillEffect[] {
   }
 }
 
-/** Meilleur ratio d'un effet donné parmi les héros d'un joueur, en BP. */
+/** Le meilleur héros d'un joueur pour un effet donné, tout ce qu'il porte additionné, en BP. */
 function bestHeroBp(
   state: GameState,
   player: PlayerId,
@@ -85,14 +86,9 @@ function bestHeroBp(
   for (const uid of p.heroes) {
     const hero = state.heroes[uid];
     if (!hero) continue;
-    for (const e of effectsOf(state, hero)) {
-      if (e.kind !== kind) continue;
-      if (kind === 'build_cost_bp') {
-        if (e.bp < best) best = e.bp;
-      } else if (e.bp > best) {
-        best = e.bp;
-      }
-    }
+    let bp = 10000;
+    for (const e of effectsOf(state, hero)) if (e.kind === kind) bp += e.bp - 10000;
+    best = kind === 'build_cost_bp' ? Math.min(best, bp) : Math.max(best, bp);
   }
   return best;
 }
@@ -649,14 +645,5 @@ export function spellCostFor(
   hero: { def: string },
   spell: { id: string; school: string; cost: number },
 ): number {
-  let cost = spell.cost;
-  const hdef = content().HEROES[hero.def];
-  if (hdef) {
-    if (hdef.specialty.kind === 'spell' && hdef.specialty.spell === spell.id) {
-      cost = Math.max(1, Math.trunc((cost * hdef.specialty.costBp) / 10000));
-    } else if (hdef.specialty.kind === 'school' && hdef.specialty.school === spell.school) {
-      cost = Math.max(1, Math.trunc((cost * hdef.specialty.costBp) / 10000));
-    }
-  }
-  return cost;
+  return coutDuSort(content().HEROES[hero.def]?.specialty, spell);
 }

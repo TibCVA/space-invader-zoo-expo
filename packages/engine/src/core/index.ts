@@ -93,12 +93,13 @@ export {
   townAtCell,
   heroAtCell,
   isFootprintBlocked,
+  affronterLaGarde,
   executeMove,
-  captureTown,
   terrainUnder,
   baseTerrainCost,
 } from './movement.js';
 export type { MoveOutcome } from './movement.js';
+export { captureTown, entrerEnCite, ouvrirLaGuilde, quitterCite, sortsDeLaGuilde } from './cites.js';
 export {
   pathDayCount,
   invalidateWorldCache,

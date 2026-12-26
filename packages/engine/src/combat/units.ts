@@ -84,6 +84,8 @@ export const COMBAT_TUNING = {
   /** Sièges. */
   wallSegmentHp: 900,
   gateHp: 700,
+  /** Solidité des murs et de la porte : palissade, rempart, tours de guet, château. */
+  wallTierBp: [4500, 7500, 10000, 13000],
   towerHp: 600,
   towerDamage: 42,
   siegeRangedPenaltyBp: -2500,

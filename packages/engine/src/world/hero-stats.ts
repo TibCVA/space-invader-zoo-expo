@@ -42,9 +42,10 @@ import {
   content,
 } from '../core/index.js';
 import { effetsDeSpecialiste } from '../combat/hero.js';
-import { artifactEffects, artifactPrimary } from './artifacts.js';
+import { artifactEffects, artifactPrimary, setProgress } from './artifacts.js';
 import { combineEffectBp, sumEffect } from './common.js';
 import { weatherHeroModifiers } from './weather.js';
+import { effetsDeSemaine } from './week-events.js';
 
 /* ── Réglages ───────────────────────────────────────────────────────────── */
 
@@ -238,6 +239,7 @@ export function activeEffects(state: GameState, hero: HeroInstance): SkillEffect
   out.push(...artifactEffects(hero));
   out.push(...specialtyEffects(hero));
   out.push(...buildingEffects(state, hero));
+  out.push(...effetsDeSemaine(state));
   /* Les bénédictions de visite — oratoires, fontaines — encore en cours. Les
      expirées sont ignorées ici et balayées au changement de jour : la lecture
      ne mute jamais l'état, c'est la règle de toutes les fiches. */
@@ -247,6 +249,11 @@ export function activeEffects(state: GameState, hero: HeroInstance): SkillEffect
     }
   }
   return out;
+}
+
+/** Ce que le combat ne sait pas lire sur la fiche : les parures complètes et la semaine en cours. */
+export function effetsDeBataille(state: GameState, hero: HeroInstance | null): SkillEffect[] {
+  return [...(hero ? setProgress(hero).flatMap((s) => s.effects) : []), ...effetsDeSemaine(state)];
 }
 
 /* ── Fiche complète ─────────────────────────────────────────────────────── */

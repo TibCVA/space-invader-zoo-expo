@@ -1,6 +1,6 @@
 /**
- * Conséquences d'un combat : pertes, expérience, butin, capture de cité,
- * défaite du héros.
+ * Conséquences d'un combat : pertes, expérience, butin, défaite du héros.
+ * La cité prise change de main dans le noyau (`core/apply.conclure`).
  *
  * Règle du document maître (§12.7) — un héros vaincu perd son armée, ses
  * artefacts non liés, et reste indisponible deux jours.
@@ -227,25 +227,6 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
   }
 
   combat.loot = { resources: lootResources, artifacts: lootArtifacts, xp };
-
-  /* --- capture de cité --- */
-  if (town && winner === 0 && combat.attacker.player) {
-    const by = combat.attacker.player;
-    const previous = town.owner;
-    if (previous !== by) {
-      if (previous) {
-        const prev = state.players[previous];
-        if (prev) prev.towns = prev.towns.filter((t) => t !== town.uid);
-      }
-      town.owner = by;
-      town.visitingHero = null;
-      town.garrisonHero = null;
-      town.builtThisTurn = true;
-      const newOwner = state.players[by];
-      if (newOwner && !newOwner.towns.includes(town.uid)) newOwner.towns.push(town.uid);
-      events.push({ type: 'TownCaptured', town: town.uid, by });
-    }
-  }
 
   /* --- journal --- */
   events.push({

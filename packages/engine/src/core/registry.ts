@@ -191,11 +191,25 @@ export interface WorldModulePack {
    * mesuré, séquence complète, avant ce correctif.
    */
   drawTavernOffers(state: GameState, player: PlayerId): string[];
+  /** Ce qu'un camp apporte au combat en plus de sa fiche : parures complètes, semaine en cours. */
+  effetsDeBataille?(state: GameState, hero: HeroInstance | null): SkillEffect[];
+  /** Le réseau des bornes : verdict motivé, puis passage. */
+  canUseBorne(state: GameState, hero: HeroInstance, target: MapObject): { ok: boolean; reason?: string };
+  useBorne(state: GameState, world: WorldMap, hero: HeroInstance, target: MapObject): GameEvent[];
   /** Rencontres de la route (absentes du monde de secours). */
+  /** Avant de tirer l'épée contre une garde : écoute-t-elle ? `attente` : le joueur doit répondre. */
+  parlementer?(state: GameState, hero: HeroInstance, obj: MapObject): { events: GameEvent[]; issue: 'combat' | 'attente' | 'passe' };
   tenterRencontre?(state: GameState, world: WorldMap, hero: HeroInstance, pas: number): GameEvent[];
   refusRencontre?(state: GameState, hero: HeroInstance, choix: number): string | null;
   repondreRencontre?(state: GameState, world: WorldMap, hero: HeroInstance, choix: number): GameEvent[];
   oublierRencontres?(state: GameState): void;
+}
+
+/** Ce que le combat doit savoir d'une cité : le palier de ses murs, ses tours, son habillage. */
+export interface PlaceForte {
+  walls: number;
+  towers: number;
+  faction: FactionId;
 }
 
 /** Contrat de `packages/engine/src/combat/index.ts` (docs/02-API.md). */
@@ -203,15 +217,16 @@ export interface CombatModulePack {
   startCombat(
     state: GameState,
     params: {
-      attacker: { player: PlayerId; hero: HeroUid | null; army: (ArmyStack | null)[]; humeur?: { moral: number; fortune: number } };
+      attacker: { player: PlayerId; hero: HeroUid | null; army: (ArmyStack | null)[]; humeur?: { moral: number; fortune: number }; effets?: readonly SkillEffect[] };
       defender: {
         player: PlayerId | null;
         hero: HeroUid | null;
         town: TownUid | null;
         army: (ArmyStack | null)[];
         humeur?: { moral: number; fortune: number };
-        /** Tours de la place forte qui tirent au siège ; absent : le défaut. */
-        towers?: number;
+        effets?: readonly SkillEffect[];
+        /** Place forte assiégée ; absente : le rempart par défaut. */
+        place?: PlaceForte;
       };
       terrain: Terrain;
       region: RegionId;

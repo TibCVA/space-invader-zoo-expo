@@ -82,7 +82,7 @@ export function pavoise(kind: MapObjectKind): boolean {
  *     `data.townUid`. Il passe AVANT l'objet de carte, et c'est ce qui a été
  *     corrigé : `visitSettlement` est le seul chemin du moteur qui recopie le
  *     maître dans l'objet, alors que trois autres écrivent `town.owner` seuls —
- *     `captureTown` (`core/movement.ts`) pour une cité vide où l'on entre, la
+ *     `captureTown` (`core/cites.ts`) pour une cité vide où l'on entre, la
  *     victoire de siège (`combat/outcome.ts`), et la sécession d'une cité
  *     révoltée (`world/gabelle.ts`), qui rend la place à personne. Lire l'objet
  *     d'abord faisait donc flotter la couleur du maître PRÉCÉDENT juste après

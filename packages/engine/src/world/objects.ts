@@ -42,6 +42,8 @@ import {
   BORNE_COST_MOVEMENT,
   SEALS_REQUIRED,
   captureTown,
+  entrerEnCite,
+  quitterCite,
   chebyshev,
   clampInt,
   content,
@@ -80,7 +82,8 @@ import {
   visited,
   weeklyUsesLeft,
 } from './common.js';
-import { attemptParley, parleyChance, stackNames } from './diplomacy.js';
+import { affaireDuLieu, lieuesAVendre, recruesPossibles } from './affaires.js';
+import { stackNames } from './diplomacy.js';
 import { heroStats, refreshDerived, skillRank } from './hero-stats.js';
 import { grantXp } from './leveling.js';
 import { savoirDuCoffre } from './rencontres.js';
@@ -430,7 +433,7 @@ export function useBorne(
 
   hero.at = { col: to.entrance.col, row: to.entrance.row };
   hero.path = null;
-  hero.inTown = null;
+  quitterCite(state, hero);
 
   events.push({
     type: 'HeroMoved',
@@ -701,11 +704,22 @@ export function visitObject(
   world: WorldMap,
   hero: HeroInstance,
   obj: MapObject,
+  /** le joueur a dit oui : tout, ou la moitié des recrues */
+  accord?: 'tout' | 'moitie',
 ): GameEvent[] {
   // Toujours travailler sur l'exemplaire vivant de l'état, jamais sur la copie
   // figée de la `WorldMap`.
   const live = state.objects[obj.uid] ?? obj;
   const owner = hero.owner;
+
+  if (!accord && !hero.rencontre && state.players[owner]?.kind === 'humain') {
+    const affaire = live.kind === 'cartographe' && lieuesAVendre(state, world.region, hero, live, world.cols) === 0 ? null : affaireDuLieu(state, hero, live);
+    if (affaire) {
+      hero.rencontre = affaire.id;
+      const prise = live.kind === 'demeure' ? prendreLaDemeure(hero, live) : [];
+      return [...prise, { type: 'EncounterMet', hero: hero.uid, encounter: affaire.id }];
+    }
+  }
 
   switch (live.kind) {
     case 'ressource':
@@ -748,7 +762,7 @@ export function visitObject(
     case 'moulin':
       return visitMoulin(state, hero, live);
     case 'demeure':
-      return visitDemeure(state, hero, live);
+      return visitDemeure(state, hero, live, accord === 'moitie');
     case 'banque':
       return visitBanque(state, hero, live);
     case 'monolithe':
@@ -1296,9 +1310,14 @@ function visitSettlement(state: GameState, hero: HeroInstance, obj: MapObject): 
     ];
   }
 
+  const hote = town.visitingHero ? state.heroes[town.visitingHero] : undefined;
+  if (town.garrison.some((s) => s && s.count > 0) || (hote && hote.uid !== hero.uid)) {
+    return [notice(hero.owner, `${town.name} garde ses portes closes : reculez d’un pas et donnez l’assaut.`, 'warn')];
+  }
+
   const previous = town.owner;
   const events: GameEvent[] = [];
-  events.push(...captureTown(state, town, hero.owner));
+  events.push(...captureTown(state, town, hero.owner), ...entrerEnCite(state, hero, town));
   obj.owner = hero.owner;
   markVisited(obj, hero.owner);
 
@@ -1451,22 +1470,7 @@ function visitGuard(state: GameState, hero: HeroInstance, obj: MapObject): GameE
     ];
   }
 
-  const chance = parleyChance(state, hero, alive);
-  if (chance.totalBp <= 0) {
-    return [
-      notice(
-        hero.owner,
-        `${stackNames(alive)} barrent le passage, piques en avant. Aucune parole ne portera.`,
-        'warn',
-      ),
-    ];
-  }
-  const result = attemptParley(state, hero, obj);
-  const events: GameEvent[] = [...result.events];
-  if (result.outcome.kind !== 'combat') {
-    events.push(visited(hero, obj, `parole_${result.outcome.kind}`));
-  }
-  return events;
+  return [notice(hero.owner, `${stackNames(alive)} barrent le passage, piques en avant.`, 'warn')];
 }
 
 /* ═══════════ Le catalogue de la densification (lot 1.2) ═══════════════════
@@ -1601,7 +1605,7 @@ function visitFontaine(state: GameState, hero: HeroInstance, obj: MapObject): Ga
      répondent toujours quelque chose. */
   let valeur = nextInt(state.rng, -1, 3);
   if (valeur === 0) valeur = 1;
-  const finDeSemaine = state.turn + (8 - dayOf(state.turn));
+  const finDeSemaine = state.turn + (7 - dayOf(state.turn));
   poserBenediction(state, hero, {
     kind: 'fortune',
     value: valeur,
@@ -1654,64 +1658,47 @@ function visitMoulin(state: GameState, hero: HeroInstance, obj: MapObject): Game
 
 /* — Demeures franches — */
 
-function visitDemeure(state: GameState, hero: HeroInstance, obj: MapObject): GameEvent[] {
+/** La demeure passe sous bannière : elle enverra ses recrues chaque semaine. */
+function prendreLaDemeure(hero: HeroInstance, obj: MapObject): GameEvent[] {
+  const nouvelle = obj.owner !== hero.owner;
+  obj.owner = hero.owner;
+  markVisited(obj, hero.owner);
+  const def = content().CREATURES[dataString(obj, 'creature') ?? ''];
+  if (!nouvelle || !def) return [];
+  return [
+    notice(hero.owner, `${objectName(obj, 'La demeure')} passe sous votre bannière : ses ${def.namePlural} viendront grossir vos rangs chaque semaine.`, 'info'),
+  ];
+}
+
+function visitDemeure(state: GameState, hero: HeroInstance, obj: MapObject, moitie: boolean): GameEvent[] {
   const creature = dataString(obj, 'creature');
   const def = creature ? content().CREATURES[creature] : undefined;
   if (!creature || !def) {
     return [notice(hero.owner, `${objectName(obj, 'La demeure')} est abandonnée depuis des années.`, 'info')];
   }
-  const events: GameEvent[] = [];
-  if (obj.owner !== hero.owner) {
-    obj.owner = hero.owner;
-    events.push(
-      notice(
-        hero.owner,
-        `${objectName(obj, 'La demeure')} passe sous votre bannière : ses ${def.namePlural} ` +
-          `viendront grossir vos rangs chaque semaine.`,
-        'info',
-      ),
-    );
-  }
-  markVisited(obj, hero.owner);
+  const events = prendreLaDemeure(hero, obj);
   const stock = dataInt(obj, 'stock', 0);
+  const nom = (n: number): string => `${n} ${n > 1 ? def.namePlural : def.name}`;
   if (stock <= 0) {
-    events.push(notice(hero.owner, `Personne à enrôler cette semaine : la relève grandit encore.`, 'info'));
-    events.push(visited(hero, obj, 'demeure_vide'));
-    return events;
+    return [...events, notice(hero.owner, 'Personne à enrôler cette semaine : la relève grandit encore.', 'info'), visited(hero, obj, 'demeure_vide')];
   }
-  /* On enrôle tout ce que le trésor peut payer et que l'armée peut loger. */
-  let possibles = stock;
-  while (possibles > 0 && !canPay(state, hero.owner, recruitCost(creature, possibles))) possibles--;
-  if (possibles <= 0 || !armySlotsFree(hero.army, creature)) {
-    events.push(
-      notice(
-        hero.owner,
-        possibles <= 0
-          ? `${String(stock)} ${stock > 1 ? def.namePlural : def.name} attendent, mais le trésor ne suit pas.`
-          : `${String(stock)} ${stock > 1 ? def.namePlural : def.name} attendent, mais l'armée n'a plus un rang de libre.`,
-        'warn',
-      ),
-    );
-    events.push(visited(hero, obj, 'demeure_pleine'));
-    return events;
+  const possibles = recruesPossibles(state, hero, obj);
+  const n = moitie ? Math.trunc(possibles / 2) : possibles;
+  if (n <= 0) {
+    const raison = armySlotsFree(hero.army, creature) ? 'mais le trésor ne suit pas' : 'mais l’armée n’a plus un rang de libre';
+    return [...events, notice(hero.owner, `${nom(stock)} ${stock > 1 ? 'attendent' : 'attend'}, ${raison}.`, 'warn'), visited(hero, obj, 'demeure_pleine')];
   }
-  const cost = recruitCost(creature, possibles);
-  const negatif: Partial<Resources> = {};
-  for (const [k, v] of Object.entries(cost)) negatif[k as ResourceKey] = -(v ?? 0);
-  addToArmy(hero.army, creature, possibles);
-  obj.data.stock = stock - possibles;
-  events.push(...giveResources(state, hero.owner, negatif, 'demeure'));
-  events.push(
-    notice(
-      hero.owner,
-      `${String(possibles)} ${possibles > 1 ? def.namePlural : def.name} rejoignent ${heroName(hero)} ` +
-        `contre ${describeDelta(cost)}.`,
-      'info',
-    ),
-  );
-  events.push(...grantXp(state, hero, 0));
-  events.push(visited(hero, obj, 'demeure_enrolement'));
-  return events;
+  const cost = recruitCost(creature, n);
+  const debit: Partial<Resources> = {};
+  for (const [k, v] of Object.entries(cost)) debit[k as ResourceKey] = -(v ?? 0);
+  addToArmy(hero.army, creature, n);
+  obj.data.stock = stock - n;
+  return [
+    ...events,
+    ...giveResources(state, hero.owner, debit, 'demeure'),
+    notice(hero.owner, `${nom(n)} ${n > 1 ? 'rejoignent' : 'rejoint'} ${heroName(hero)} contre ${describeDelta(cost)}.`, 'info'),
+    visited(hero, obj, 'demeure_enrolement'),
+  ];
 }
 
 /* — Banques (repaires gardés) — */
@@ -1765,6 +1752,7 @@ function visitMonolithe(
   }
   hero.at = { col: jumeau.entrance.col, row: jumeau.entrance.row };
   hero.path = null;
+  quitterCite(state, hero);
   markVisited(jumeau, hero.owner);
   revealFog(state, world, hero.owner, hero.at, heroStats(state, hero).vision);
   return [
@@ -1878,6 +1866,9 @@ function visitCartographe(
       notice(hero.owner, `Vous possédez déjà les cartes de ${objectName(obj, 'ce cartographe')}.`, 'info'),
       visited(hero, obj, 'cartographe_deja'),
     ];
+  }
+  if (lieuesAVendre(state, world.region, hero, obj, world.cols) === 0) {
+    return [notice(hero.owner, 'Le cartographe regarde vos cartes, puis les siennes. « Vous en savez déjà plus que moi. » Il ne vous prend rien.', 'info')];
   }
   const prix = dataInt(obj, 'prix', OBJECT_TUNING.cartographePrix);
   if (!canPay(state, hero.owner, { ecus: prix })) {

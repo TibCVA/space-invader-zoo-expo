@@ -734,6 +734,8 @@ export function fallbackWorldModule(): WorldModulePack {
     checkVictory,
     weeklyEvent,
     drawTavernOffers,
+    canUseBorne: () => ({ ok: false, reason: 'Les bornes dorment encore.' }),
+    useBorne: () => [],
   };
 }
 

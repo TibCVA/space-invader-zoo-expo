@@ -289,6 +289,8 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
       true,
     );
     if (!owner) {
+      for (const id of [...startingBuildings(faction), 'palissade', 'rempart']) if (content().BUILDINGS[id]) town.built.push(id);
+      town.built.sort();
       town.garrison[0] = { creature: `${faction}_t3`, count: 16 };
       town.garrison[1] = { creature: `${faction}_t2`, count: 22 };
     }
@@ -301,14 +303,11 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
     if (obj.kind !== 'village') continue;
     const townUid = obj.data.townUid as TownUid | undefined;
     if (!townUid || towns[townUid]) continue;
-    towns[townUid] = makeTown(
-      townUid,
-      (obj.data.name as string) ?? townUid,
-      'granit',
-      null,
-      obj.at,
-      false,
-    );
+    const village = makeTown(townUid, (obj.data.name as string) ?? townUid, 'granit', null, obj.at, false);
+    /* La garde plantée par la carte tient les murs : restée sur le lieu, elle laissait la place vide. */
+    for (const s of obj.guard ?? []) addToArmy(village.garrison, s.creature, s.count);
+    delete obj.guard;
+    towns[townUid] = village;
   }
 
   // 4. Joueurs, ressources et héros.

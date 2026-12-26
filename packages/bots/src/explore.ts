@@ -33,6 +33,8 @@ import {
   type MapObject,
   type ResourceKey,
   type WorldMap,
+  townFortification,
+  type TownState,
 } from '@auvergne/engine';
 
 import { armyPowerOf, considerEngagement, profileArmy, type EngagementKind } from './army.js';
@@ -231,6 +233,13 @@ export interface RankOptions {
 /** Temps perdu à chaque arrêt, en points de marche : évite de courir après trois sous. */
 const ARRET = 350;
 
+/** Celui qui mènera la défense de la place : le visiteur, avec la garnison derrière lui. */
+function capitaineDe(state: GameState, town: TownState): HeroInstance | null {
+  const uid = town.visitingHero ?? town.garrisonHero;
+  const h = uid ? state.heroes[uid] : undefined;
+  return h && h.owner === town.owner && h.inTown === town.uid ? h : null;
+}
+
 export function rankTargets(
   state: GameState,
   world: WorldMap,
@@ -257,6 +266,7 @@ export function rankTargets(
     garde: readonly (ArmyStack | null)[] | null,
     engagement: EngagementKind,
     gardeSupposee = 0,
+    place: TownState | null = null,
   ): void => {
     if (options.claimed.has(`${t.at.col},${t.at.row}`) || sameCell(t.at, hero.at)) return;
     let cout = champ[t.at.row * world.cols + t.at.col];
@@ -273,10 +283,10 @@ export function rankTargets(
     if (garde) guard = armyPowerOf(garde);
     if (guard > 0) {
       const defenseur = garde
-        ? profileArmy(garde, t.enemyHero ? state.heroes[t.enemyHero] : null)
+        ? profileArmy(garde, t.enemyHero ? state.heroes[t.enemyHero] : place ? capitaineDe(state, place) : null)
         : { hp: Math.trunc(guard / 18), rawDamage: Math.trunc(guard / 26), attack: 10, defense: 10, initiative: 10, shooterBp: 0, power: guard, stacks: 1 };
-      const siege = engagement === 'siege';
-      const verdict = considerEngagement(profil, defenseur, engagement, profile, { siege, walls: siege ? 1 : 0 });
+      const walls = place ? townFortification(place).walls : 0;
+      const verdict = considerEngagement(profil, defenseur, engagement, profile, { siege: walls > 0, walls });
       if (!verdict.go) return;
       gain += prixDeVictoire(guard, tete) - bp(bp(nous, verdict.lossBp), profile.explore.riskBp);
     }
@@ -301,14 +311,15 @@ export function rankTargets(
       { kind: 'bourg', at: town.at, object: null, town: town.uid, enemyHero: null, gain: (town.isCapital ? 14000 : 6000) + town.built.length * 300 },
       garde,
       'siege',
-      garde ? 0 : town.isCapital ? 7800 : 0,
+      garde ? 0 : town.isCapital ? 7800 : 5700,
+      town,
     );
   }
 
   const treve = state.turn <= treveJusquau(state);
   for (const { town, fresh } of view.enemyTowns) {
     if (town.isCapital && treve) continue;
-    const capitaine = town.garrisonHero ? state.heroes[town.garrisonHero] : null;
+    const capitaine = capitaineDe(state, town);
     const garde = fresh ? [...town.garrison, ...(capitaine ? capitaine.army : [])] : null;
     /* La dernière cité adverse vaut la partie : la curée grossit à mesure qu'elles tombent. */
     const curee = Math.max(0, 4 - view.enemyTowns.length) * 8000;
@@ -317,11 +328,13 @@ export function rankTargets(
       garde,
       'siege',
       garde ? 0 : estimateGarrison(state, town.isCapital, semaine),
+      town,
     );
   }
 
   for (const ennemi of view.enemyHeroes) {
-    if (ennemi.inTown && treve) continue;
+    /* Un héros logé en cité se bat derrière ses murs : c'est la cité qu'on vise. */
+    if (ennemi.inTown) continue;
     noter({ kind: 'heros', at: ennemi.at, object: null, town: null, enemyHero: ennemi.uid, gain: (armyPowerOf(ennemi.army) > 400 ? 2500 : 500) + ennemi.level * 200 + Math.trunc(armyPowerOf(ennemi.army) / 3) }, ennemi.army, 'duel');
   }
 

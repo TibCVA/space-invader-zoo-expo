@@ -340,7 +340,7 @@ describe('deux emplacements de la même créature', () => {
     const state = partie();
     const heros = state.heroes[state.players.P1.heroes[0]];
     const chabreloche = lieuNomme('Chabreloche');
-    const garde = state.objects[chabreloche.uid].guard ?? [];
+    const garde = Object.values(state.towns).find((t) => t.name === 'Chabreloche')!.garrison;
     const fiche = ficheDuLieu(state, chabreloche, regardAveugle(state, heros));
 
     expect(fiche.piles.length).toBe(2);
@@ -454,7 +454,9 @@ describe('fiche d’une cité', () => {
     const state = partie();
     const cite = Object.values(state.towns).find((t) => t.owner === null)!;
     const gardien = state.heroes[state.players.P2.heroes[0]];
-    cite.garrisonHero = gardien.uid;
+    cite.owner = gardien.owner;
+    cite.visitingHero = gardien.uid;
+    gardien.inTown = cite.uid;
     const regard: Regard = {
       moi: 'P1',
       fog: (() => {
@@ -467,7 +469,7 @@ describe('fiche d’une cité', () => {
     };
     const fiche = ficheDeLaCite(state, cite, regard);
     expect(fiche.force!.min).toBe(armyPower([...cite.garrison, ...gardien.army]));
-    expect(fiche.notes.join(' ')).toContain('garnison');
+    expect(fiche.notes.join(' ')).toContain('mènera la défense');
   });
 
   it('dit qu’une cité neutre est neutre', () => {

@@ -25,6 +25,7 @@ import { gabelleIncome, gabelleReport } from './gabelle.js';
 import { checkVictory, claimRemaining, startClaim, scoreOf } from './victory.js';
 import { weeklyEvent, currentWeekEvent } from './week-events.js';
 import { castAdventureSpell, checkFord, revealRadius } from './spells-adventure.js';
+import { parlementer } from './affaires.js';
 import { parleyChance } from './diplomacy.js';
 import { LEDGER_UID, treasuryHolder } from './common.js';
 
@@ -133,7 +134,7 @@ describe('visites de carte', () => {
     state.players.P1.resources.sel = 10;
     const reputationBefore = state.players.P1.reputation;
     const ecusBefore = state.players.P1.resources.ecus;
-    const done = visitObject(state, world, hero, quest);
+    const done = visitObject(state, world, hero, quest, 'tout');
 
     expect(state.players.P1.resources.sel).toBe(4); // le péage est payé
     expect(state.players.P1.resources.ecus).toBeGreaterThan(ecusBefore);
@@ -609,7 +610,7 @@ describe('diplomatie', () => {
   });
 
   it('incorpore la compagnie ralliée dans l’armée du héros', () => {
-    const { state, world } = fixture();
+    const { state } = fixture();
     const hero = state.heroes[state.players.P1.heroes[0]];
     hero.skills = [{ skill: 'diplomatie', rank: 3 }];
     state.players.P1.reputation = 25;
@@ -625,9 +626,9 @@ describe('diplomatie', () => {
       camp.guard = [{ creature: 'granit_t2', count: 4 }];
       camp.spent = false;
       hero.army = [{ creature: 'granit_t1', count: 40 }, null, null, null, null, null, null];
-      const events = visitObject(state, world, hero, camp);
-      const story = texts(events);
-      if (/rejoignent la colonne|bannière derrière la vôtre|solde/.test(story)) joined = true;
+      /* L'ordinateur tranche sur-le-champ ; le joueur, lui, voit une fenêtre (regles.test.ts). */
+      state.players.P1.kind = 'ia';
+      joined = /rejoignent la colonne/.test(texts(parlementer(state, hero, camp).events));
     }
     expect(joined).toBe(true);
   });
@@ -678,6 +679,10 @@ describe('intégration au noyau', () => {
          PRÉCISÉMENT la collision de noms que cette sentinelle surveille, et
          elle a rougi au moment du correctif : c'est son travail. */
       'drawTavernOffers',
+      'effetsDeBataille',
+      'canUseBorne',
+      'useBorne',
+      'parlementer',
       'tenterRencontre',
       'refusRencontre',
       'repondreRencontre',

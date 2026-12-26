@@ -22,6 +22,7 @@ import {
   type GameState,
   type ResourceKey,
   type Resources,
+  type SkillEffect,
 } from '../types.js';
 import { pickWeighted } from '../rng.js';
 import { MAX_UNREST as UNREST_CEILING, clampInt, content } from '../core/index.js';
@@ -148,6 +149,15 @@ export function weekModifierValue(state: GameState, kind: string): number {
   return total;
 }
 
+/** Les effets de la semaine qui pèsent sur chaque héros ; le reste (croissance, dons, agitation) s'applique au jour 1. */
+export function effetsDeSemaine(state: GameState): SkillEffect[] {
+  return effectsOf(weekEventOf(currentWeekEvent(state))).filter((e) => EFFETS_PORTES.has(e.kind)).map((e) => ({ ...e }) as SkillEffect);
+}
+
+const EFFETS_PORTES: ReadonlySet<string> = new Set([
+  'movement', 'movement_bp', 'vision', 'morale', 'fortune', 'mana_regen', 'income_bp', 'trade_bp', 'build_cost_bp', 'terrain_cost_bp', 'defense_bp', 'flank_bp',
+]);
+
 /* ── Tirage ─────────────────────────────────────────────────────────────── */
 
 /** Tire l'événement de la semaine. Consomme le PRNG de l'état. */
@@ -210,7 +220,7 @@ export function weeklyEvent(state: GameState): GameEvent[] {
 /**
  * Applique les effets ponctuels d'un événement de semaine.
  * Les ratios durables ne sont pas appliqués ici : ils sont lus à la demande
- * par `weekModifierBp`, ce qui évite tout double comptage.
+ * dans les effets actifs de chaque héros (`effetsDeSemaine`), ce qui évite tout double comptage.
  */
 export function applyWeekEffects(state: GameState, def: WeekEventDef): GameEvent[] {
   const events: GameEvent[] = [];

@@ -12,7 +12,6 @@ import type {
   CombatState,
   CombatUnit,
   CreatureDef,
-  FactionId,
   GameEvent,
   GameState,
   HeroInstance,
@@ -20,9 +19,11 @@ import type {
   HexCoord,
   PlayerId,
   RegionId,
+  SkillEffect,
   Terrain,
   TownUid,
 } from '../types.js';
+import type { PlaceForte } from '../core/registry.js';
 import { HEX_COLS, HEX_ROWS } from '../types.js';
 import { nextInt, shuffle } from '../rng.js';
 import { hexEquals, inBounds } from './hex.js';
@@ -39,7 +40,6 @@ import { buildInitiativeOrder, recomputeMoraleAndFortune } from './order.js';
 import {
   buildSiegeField,
   SIEGE_MOAT_COL,
-  SIEGE_TOWERS_DEFAUT,
   SIEGE_WALL_COL,
 } from './siege.js';
 import { pushLog } from './log.js';
@@ -50,6 +50,8 @@ export interface CombatSideSetup {
   army: (ArmyStack | null)[];
   /** moral et fortune de la fiche du héros : temps qu'il fait, bénédictions, humeur du pays */
   humeur?: { moral: number; fortune: number };
+  /** effets que le combat ne sait pas lire seul : parures complètes, semaine en cours */
+  effets?: readonly SkillEffect[];
 }
 
 export interface CombatDefenderSetup {
@@ -58,13 +60,10 @@ export interface CombatDefenderSetup {
   town: TownUid | null;
   army: (ArmyStack | null)[];
   humeur?: { moral: number; fortune: number };
-  /**
-   * Tours de la place forte qui tirent pendant le siège — deux avec les
-   * Tours de guet, trois avec la Citadelle, quatre avec le Château. Le
-   * combat ne connaît pas les cités : c'est le noyau qui lit la chaîne
-   * défensive (`townFortification`) et la transmet. Absent : le défaut.
-   */
-  towers?: number;
+  /** effets que le combat ne sait pas lire seul : parures complètes, semaine en cours */
+  effets?: readonly SkillEffect[];
+  /** Le combat ne connaît pas les cités : c'est le noyau qui dit la place forte. */
+  place?: PlaceForte;
 }
 
 export interface StartCombatParams {
@@ -92,13 +91,13 @@ const ROW_LAYOUT: readonly (readonly number[])[] = [
   [0, 2, 3, 5, 7, 8, 10],
 ];
 
-/** Colonne de base d'un camp, en fonction des rangées de Tactique. */
+/** Colonne de base d'un camp : une rangée gagnée avec la Tactique, deux avec sa maîtrise. */
 export function deployColumn(side: 0 | 1, rows: number, large: boolean, siege: boolean): number {
   if (siege) {
     if (side === 1) return large ? SIEGE_WALL_COL + 2 : SIEGE_WALL_COL + 3;
     return large ? 1 : 0;
   }
-  const advance = rows - 2; // 0 sans Tactique, 1 avec Tactique experte
+  const advance = rows - 2;
   if (side === 0) return (large ? 1 : 0) + advance;
   return HEX_COLS - 1 - (large ? 1 : 0) - advance;
 }
@@ -300,19 +299,6 @@ function deploySide(
 
 /* ─────────────────────────────── Ouverture ──────────────────────────────── */
 
-/** Faction dominante d'une armée, pour l'habillage du siège. */
-function armyFaction(army: (ArmyStack | null)[]): FactionId {
-  for (const s of army) {
-    if (!s || s.count <= 0) continue;
-    try {
-      return creatureDef(s.creature).faction;
-    } catch {
-      continue;
-    }
-  }
-  return 'granit';
-}
-
 /**
  * Ouvre un combat et l'installe dans l'état (`state.combat`, `phase = combat`).
  * Retourne l'état de combat créé.
@@ -350,11 +336,7 @@ export function startCombat(state: GameState, params: StartCombatParams): Combat
   };
 
   if (params.siege) {
-    buildSiegeField(
-      combat,
-      armyFaction(params.defender.army),
-      params.defender.towers ?? SIEGE_TOWERS_DEFAUT,
-    );
+    buildSiegeField(combat, params.defender.place);
   } else {
     scatterObstacles(state, combat);
   }
@@ -364,8 +346,8 @@ export function startCombat(state: GameState, params: StartCombatParams): Combat
 
   const capitaine = (uid: HeroUid | null): HeroInstance | null => (uid ? (state.heroes[uid] ?? null) : null);
   combat.camps = [
-    campDeCombat(capitaine(params.attacker.hero), params.attacker.humeur),
-    campDeCombat(capitaine(params.defender.hero), params.defender.humeur),
+    campDeCombat(capitaine(params.attacker.hero), params.attacker.humeur, params.attacker.effets),
+    campDeCombat(capitaine(params.defender.hero), params.defender.humeur, params.defender.effets),
   ];
   updateOathFormations(combat);
   applyForestMemory(combat);

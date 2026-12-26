@@ -9,6 +9,7 @@
 export * from './types.js';
 export * from './rng.js';
 export * from './hash.js';
+export { coutDuSort } from './cout-sort.js';
 export * from './core/index.js';
 export * from './combat/index.js';
 export * from './world/index.js';

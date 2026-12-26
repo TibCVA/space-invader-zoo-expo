@@ -17,10 +17,12 @@ import {
   type WorldMap,
 } from '../types.js';
 import { createRng, nextInt, pickWeighted } from '../rng.js';
-import { addToArmy, content, revealFog, terrainAt } from '../core/index.js';
+import { addToArmy, affronterLaGarde, content, revealFog, terrainAt } from '../core/index.js';
+import { affaireDuLieu, enrolerLaCompagnie, offreDeLaCompagnie } from './affaires.js';
 import { acquireArtifact } from './artifacts.js';
-import { canPay, giveResources, ledgerInt, ledgerString, setLedgerInt, setLedgerString } from './common.js';
+import { canPay, dataBag, giveResources, ledgerInt, ledgerString, setLedgerInt, setLedgerString } from './common.js';
 import { grantXp } from './leveling.js';
+import { visitObject } from './objects.js';
 
 /** Jours sans rencontre avant que la route ne redevienne bavarde, puis certitude. */
 export const RENCONTRE = { repos: 2, certitude: 5, chance: 38, pasMinimum: 3, premierJour: 2 } as const;
@@ -46,7 +48,14 @@ function choixDuCoffre(ecus: number): RencontreDef {
   };
 }
 
-export function rencontreDef(id: string): RencontreDef | null {
+/** La scène à montrer. Un lieu payant ou une compagnie se relisent dans l'état : leur prix peut avoir changé. */
+export function rencontreDef(id: string, state?: GameState, hero?: HeroInstance): RencontreDef | null {
+  const affaire = /^(lieu|solde):([^:]+)(?::(\d+))?$/.exec(id);
+  if (affaire) {
+    const obj = state?.objects[affaire[2]!];
+    if (!state || !hero || !obj) return null;
+    return affaire[1] === 'lieu' ? affaireDuLieu(state, hero, obj) : offreDeLaCompagnie(state, hero, obj, Number(affaire[3] ?? 0));
+  }
   const coffre = /^coffre:(\d+)$/.exec(id);
   if (coffre) return choixDuCoffre(Number(coffre[1]));
   return defs().find((r) => r.id === id) ?? null;
@@ -88,7 +97,7 @@ export function tenterRencontre(state: GameState, world: WorldMap, hero: HeroIns
 
 /** Motif de refus d'un choix, ou `null` s'il est possible. */
 export function refusRencontre(state: GameState, hero: HeroInstance, choix: number): string | null {
-  const d = hero.rencontre ? rencontreDef(hero.rencontre) : null;
+  const d = hero.rencontre ? rencontreDef(hero.rencontre, state, hero) : null;
   if (!d) return 'Personne n’attend de réponse sur cette route.';
   const c = d.choix[choix];
   if (!c) return 'Cette réponse n’existe pas.';
@@ -97,8 +106,9 @@ export function refusRencontre(state: GameState, hero: HeroInstance, choix: numb
 }
 
 export function repondreRencontre(state: GameState, world: WorldMap, hero: HeroInstance, choix: number): GameEvent[] {
-  const d = rencontreDef(hero.rencontre!)!;
+  const d = rencontreDef(hero.rencontre!, state, hero)!;
   const c = d.choix[choix]!;
+  if (/^(lieu|solde):/.test(d.id)) return conclureUneAffaire(state, world, hero, d, choix);
   const events: GameEvent[] = [];
   if (c.prix) {
     const moins: Partial<Resources> = {};
@@ -112,6 +122,23 @@ export function repondreRencontre(state: GameState, world: WorldMap, hero: HeroI
   events.push({ type: 'EncounterResolved', hero: hero.uid, encounter: d.id, text: issue.texte, effect: e });
   events.push(...appliquer(state, world, hero, d.id, e, r));
   return events;
+}
+
+/** Le joueur a tranché : on paie et l'on visite, on accueille, on se bat, ou l'on passe son chemin. */
+function conclureUneAffaire(state: GameState, world: WorldMap, hero: HeroInstance, d: RencontreDef, choix: number): GameEvent[] {
+  const [genre, uid, solde] = d.id.split(':');
+  const obj = state.objects[uid!]!;
+  delete hero.rencontre;
+  const events: GameEvent[] = [{ type: 'EncounterResolved', hero: hero.uid, encounter: d.id, text: '', effect: {} }];
+  if (genre === 'solde') {
+    if (choix > 0) return [...events, ...affronterLaGarde(state, world, hero, obj)];
+    return [...events, ...enrolerLaCompagnie(state, hero, obj, Number(solde ?? 0)), ...visitObject(state, world, hero, obj)];
+  }
+  if (choix === d.choix.length - 1) {
+    dataBag(obj, 'refus')[hero.owner] = true;
+    return events;
+  }
+  return [...events, ...visitObject(state, world, hero, obj, choix === 0 ? 'tout' : 'moitie')];
 }
 
 function appliquer(state: GameState, world: WorldMap, hero: HeroInstance, id: string, e: RencontreEffet, r: RngState): GameEvent[] {
@@ -163,6 +190,7 @@ export function oublierRencontres(state: GameState): void {
     const coffre = /^coffre:(\d+)$/.exec(h.rencontre);
     /* Un coffre resté ouvert n'est pas perdu : faute de réponse, on a gardé l'or. */
     if (coffre) giveResources(state, h.owner, { ecus: Number(coffre[1]) }, 'coffre');
-    delete h.rencontre;
+    /* Une compagnie qui a posé son prix attend la réponse : on ne lui passe pas sous le nez. */
+    if (!h.rencontre.startsWith('solde:')) delete h.rencontre;
   }
 }

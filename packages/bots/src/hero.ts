@@ -258,9 +258,6 @@ export function planGarrisonTransfers(
   const hero = state.heroes[uid];
   if (!hero || hero.owner !== view.player) return [];
   if (hero.downUntilTurn > state.turn) return [];
-  // `town.visitingHero` survit au départ du héros (bogue moteur nº 1) : sans
-  // cette vérification on échangerait des troupes avec un héros absent, et le
-  // moteur refuserait chaque commande.
   if (hero.inTown !== town.uid && !sameCell(hero.at, town.at)) return [];
 
   const floor = plancherDeGarnison(state, view, profile, town);

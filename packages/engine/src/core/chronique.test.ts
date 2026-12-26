@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from './apply.js';
-import { captureTown } from './movement.js';
+import { captureTown } from './cites.js';
 import { journalFromEvents } from './turn.js';
 import { newGame } from './test-helpers.js';
 

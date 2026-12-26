@@ -11,11 +11,11 @@ import type {
   CombatObstacle,
   CombatState,
   CombatUnit,
-  FactionId,
   GameEvent,
   GameState,
   HexCoord,
 } from '../types.js';
+import type { PlaceForte } from '../core/registry.js';
 import { HEX_ROWS } from '../types.js';
 import { hexDistance, hexEquals, inBounds } from './hex.js';
 import { COMBAT_TUNING, livingUnits, unitLabel, unitDef } from './units.js';
@@ -45,8 +45,8 @@ export const SIEGE_TOWERS: readonly HexCoord[] = [
   { col: 13, row: 3 },
 ];
 
-/** Nombre de tours posées par défaut, sans place forte connue. */
-export const SIEGE_TOWERS_DEFAUT = 2;
+/** Le rempart d'une bataille ouverte sans cité connue (bancs d'essai). */
+const PLACE_PAR_DEFAUT: PlaceForte = { walls: 3, towers: 2, faction: 'granit' };
 
 /** Lignes couvertes par chacun des trois segments de mur. */
 export const SIEGE_SEGMENT_ROWS: readonly (readonly number[])[] = [
@@ -119,15 +119,14 @@ export function isGateOpen(combat: CombatState): boolean {
  * Installe la place forte. `faction` détermine l'habillage : fossé et pierre de
  * taille pour la Châtellenie, haie vive et mur de racines pour l'Ermitage.
  */
-export function buildSiegeField(
-  combat: CombatState,
-  faction: FactionId,
-  tours: number = SIEGE_TOWERS_DEFAUT,
-): void {
+export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_PAR_DEFAUT): void {
   const obstacles: CombatObstacle[] = [];
-  const wallHp = faction === 'granit'
-    ? COMBAT_TUNING.wallSegmentHp
-    : Math.floor((COMBAT_TUNING.wallSegmentHp * 8500) / 10000);
+  const { faction, walls, towers } = place;
+  /* Une palissade n'est pas un rempart : la solidité suit le palier bâti. */
+  const palier = COMBAT_TUNING.wallTierBp[Math.max(0, Math.min(3, walls - 1))];
+  const solide = (hp: number): number => Math.floor((hp * palier) / 10000);
+  const wallHp = solide(faction === 'granit' ? COMBAT_TUNING.wallSegmentHp : Math.floor((COMBAT_TUNING.wallSegmentHp * 8500) / 10000));
+  const gateHp = solide(COMBAT_TUNING.gateHp);
 
   for (let s = 0; s < SIEGE_SEGMENT_ROWS.length; s++) {
     for (const at of segmentHexes(s)) {
@@ -136,6 +135,7 @@ export function buildSiegeField(
         kind: 'mur',
         state: 0,
         hp: wallHp,
+        hpMax: wallHp,
         blocksMove: true,
         blocksSight: true,
       });
@@ -146,25 +146,27 @@ export function buildSiegeField(
     at: { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW },
     kind: 'porte',
     state: 0,
-    hp: COMBAT_TUNING.gateHp,
+    hp: gateHp,
+    hpMax: gateHp,
     blocksMove: true,
     blocksSight: true,
   });
 
-  const posees = Math.max(0, Math.min(SIEGE_TOWERS.length, Math.trunc(tours)));
+  const posees = Math.max(0, Math.min(SIEGE_TOWERS.length, Math.trunc(towers)));
   for (const at of SIEGE_TOWERS.slice(0, posees)) {
     obstacles.push({
       at: { col: at.col, row: at.row },
       kind: 'tour',
       state: 0,
       hp: COMBAT_TUNING.towerHp,
+      hpMax: COMBAT_TUNING.towerHp,
       blocksMove: true,
       blocksSight: false,
     });
   }
 
-  // Fossé / haie vive devant le rempart, interrompu devant la porte.
-  for (let row = 0; row < HEX_ROWS; row++) {
+  // Fossé / haie vive devant le rempart, interrompu devant la porte ; une palissade n'en a pas.
+  for (let row = 0; walls >= 2 && row < HEX_ROWS; row++) {
     if (row === SIEGE_GATE_ROW) continue;
     obstacles.push({
       at: { col: SIEGE_MOAT_COL, row },
@@ -246,11 +248,8 @@ export function damageFortification(
   }
 
   const maxHp =
-    target.kind === 'porte'
-      ? COMBAT_TUNING.gateHp
-      : target.kind === 'tour'
-        ? COMBAT_TUNING.towerHp
-        : COMBAT_TUNING.wallSegmentHp;
+    target.hpMax ??
+    (target.kind === 'porte' ? COMBAT_TUNING.gateHp : target.kind === 'tour' ? COMBAT_TUNING.towerHp : COMBAT_TUNING.wallSegmentHp);
 
   const before = target.hp ?? 0;
   const after = Math.max(0, before - damage);

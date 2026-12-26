@@ -37,6 +37,7 @@ import {
   revealFog,
   sameCoord,
   terrainAt,
+  quitterCite,
 } from '../core/index.js';
 import {
   combineEffectBp,
@@ -324,7 +325,7 @@ function applyMovement(
     if (ford.ok && ford.landing) {
       hero.at = { col: ford.landing.col, row: ford.landing.row };
       hero.path = null;
-      hero.inTown = null;
+      quitterCite(state, hero);
       const cells = revealFog(
         state,
         world,
@@ -434,7 +435,7 @@ function applyTeleport(
 
   hero.at = { col: target.col, row: target.row };
   hero.path = null;
-  hero.inTown = null;
+  quitterCite(state, hero);
 
   const events: GameEvent[] = [];
   const cells = revealFog(

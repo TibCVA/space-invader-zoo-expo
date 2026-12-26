@@ -738,6 +738,8 @@ export interface CombatObstacle {
   /** pour les sièges : 0=intact, 1=fissuré, 2=effondré */
   state?: 0 | 1 | 2;
   hp?: number;
+  /** solidité à neuf, dont dépend l'état fissuré ; absente des combats anciens */
+  hpMax?: number;
   blocksMove: boolean;
   blocksSight: boolean;
 }

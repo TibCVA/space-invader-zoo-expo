@@ -34,9 +34,12 @@
 
 import type { WorldModulePack } from '../core/index.js';
 
-import { activeEffects, heroStats, skillRank } from './hero-stats.js';
+import { parlementer } from './affaires.js';
+export { affaireDuLieu, parlementer } from './affaires.js';
+import { activeEffects, effetsDeBataille, heroStats, skillRank } from './hero-stats.js';
+export { effetsDeBataille } from './hero-stats.js';
 import { applyLevelChoice, grantXp, xpForLevel } from './leveling.js';
-import { drawTavernOffers, visitObject } from './objects.js';
+import { canUseBorne, drawTavernOffers, useBorne, visitObject } from './objects.js';
 import { castAdventureSpell } from './spells-adventure.js';
 import { advanceWeather, weatherModifiers } from './weather.js';
 import { gabelleIncome } from './gabelle.js';
@@ -76,6 +79,10 @@ export function worldModulePack(): WorldModulePack {
     checkVictory,
     weeklyEvent,
     drawTavernOffers,
+    effetsDeBataille,
+    canUseBorne,
+    useBorne,
+    parlementer,
     tenterRencontre,
     refusRencontre,
     repondreRencontre,
@@ -313,6 +320,7 @@ export {
   weekEventOf,
   weekEventTable,
   weekGrowthBp,
+  effetsDeSemaine,
   weekModifierBp,
   weekModifierValue,
   weekSummary,

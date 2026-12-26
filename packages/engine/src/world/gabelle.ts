@@ -27,7 +27,7 @@ import type {
   TownState,
 } from '../types.js';
 import { nextChance, nextInt } from '../rng.js';
-import { MAX_UNREST as UNREST_CEILING, clampInt } from '../core/index.js';
+import { MAX_UNREST as UNREST_CEILING, clampInt, quitterCite } from '../core/index.js';
 import {
   allObjects,
   giveResources,
@@ -448,6 +448,8 @@ function runRevolt(state: GameState, holder: PlayerId): GameEvent[] {
     if (at >= 0) p.towns.splice(at, 1);
     town.owner = null;
     town.garrisonHero = null;
+    const hote = town.visitingHero ? state.heroes[town.visitingHero] : undefined;
+    if (hote) quitterCite(state, hote);
     town.visitingHero = null;
     town.charter = null;
     town.unrest = GABELLE_TUNING.revoltUnrestAfter;

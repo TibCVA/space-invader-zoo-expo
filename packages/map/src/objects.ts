@@ -1891,6 +1891,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
   /* 9 — Équilibrage économique des départs. */
   const startValues = balanceStarts(b, rng, ctx, caches);
 
+  unParPays(b);
   return { objects: b.objects, startValues };
 }
 
@@ -2578,7 +2579,7 @@ function seedDensification(
       b,
       'demeure',
       at,
-      { creature, stock: 0, name: NOMS_DEMEURES[tier] ?? 'Demeure franche' },
+      { creature, stock: 0 },
       gardeDemeure ? { guard: gardeDemeure } : {},
     );
   }
@@ -2763,13 +2764,48 @@ function seedDensification(
   }, startDist, { kind: 'marche_noir', data: {} });
 }
 
-const NOMS_DEMEURES: Readonly<Record<number, string>> = {
-  1: 'Hameau des journaliers',
-  2: 'Bureau de la gabelle',
-  3: 'Butte de tir',
-  4: 'Atelier des brodeuses',
-  5: 'Soue fortifiée',
+/** Une demeure porte le nom de ce qu'elle abrite : on sait qui l'on recrute avant d'entrer. */
+const NOMS_DEMEURES: Readonly<Record<string, string>> = {
+  granit_t1: 'Hameau des journaliers',
+  granit_t2: 'Bureau de la gabelle',
+  granit_t3: 'Butte des arbalétriers',
+  granit_t4: 'Atelier des grenadières',
+  granit_t5: 'Soue fortifiée',
+  granit_t6: 'Commanderie de campagne',
+  granit_t7: 'Aire des griffons',
+  ermitage_t1: 'Halte des pèlerins',
+  ermitage_t2: 'Chêne aux hulottes',
+  ermitage_t3: 'Tanière des loups',
+  ermitage_t4: 'Loge des veneurs',
+  ermitage_t5: 'Clairière aux cerfs',
+  ermitage_t6: 'Cercle des colosses',
+  ermitage_t7: 'Gour de la vouivre',
 };
+
+/**
+ * Deux demeures jumelles dans un même pays ne disent rien au joueur : même silhouette, mêmes recrues.
+ * Passe finale, sans aucun tirage — un dé de plus déplacerait tous les lieux des parties en cours :
+ * chaque doublon prend l'autre clan au même rang, sinon le couple libre au rang le plus proche.
+ */
+function unParPays(b: Builder): void {
+  const prises = new Set<string>();
+  for (const o of b.objects) {
+    if (o.kind !== 'demeure') continue;
+    const pays = b.ctx.region[o.at.row * COLS + o.at.col];
+    const [clan, t] = String(o.data.creature).split('_t') as [Faction, string];
+    const rang = Number(t);
+    const autre: Faction = clan === 'granit' ? 'ermitage' : 'granit';
+    const choix = [1, 2, 3, 4, 5]
+      .flatMap((r) => [[clan, r], [autre, r]] as const)
+      .sort((x, y) => Math.abs(x[1] - rang) - Math.abs(y[1] - rang) || Number(x[0] !== clan) - Number(y[0] !== clan));
+    const libre = choix.find(([f, r]) => !prises.has(`${pays}:${f}_t${r}`)) ?? ([clan, rang] as const);
+    const creature = `${libre[0]}_t${libre[1]}`;
+    prises.add(`${pays}:${creature}`);
+    if (creature !== o.data.creature && o.guard) for (const s of o.guard) s.creature = s.creature.replace(/^(granit|ermitage)/, libre[0]);
+    o.data.creature = creature;
+    o.data.name = NOMS_DEMEURES[creature] ?? 'Demeure franche';
+  }
+}
 
 const NOMS_REPAIRES = [
   'Repaire des brigands',

@@ -29,6 +29,7 @@ import { gameConfig } from './config.js';
 import { content, worldModule } from './registry.js';
 import { addToArmy, canBuild, playerIncomeOf, stablesBonus, upkeepOf, weeklyGrowth } from './economy.js';
 import { applyBuildingGrants } from './economy.js';
+import { entrerEnCite, ouvrirLaGuilde, rendreLesChambres } from './cites.js';
 import { recomputeVisibility, revealFog } from './fog.js';
 import { weekEventGrowthBp } from './fallback-world.js';
 import { applyBp, isPassable, mergeDelta, RESOURCE_LABELS } from './util.js';
@@ -209,7 +210,6 @@ export function advanceDay(state: GameState, world: WorldMap): GameEvent[] {
   // 6. Victoire.
   events.push(...worldModule().checkVictory(state));
 
-  journalFromEvents(state, events);
   return events;
 }
 
@@ -363,7 +363,7 @@ function maisonTresorHolder(state: GameState): PlayerId | null {
  * laisser sans un homme là où il est tombé offrait à l'ennemi de le rebattre tous les deux jours.
  * Rend le nom de la cité, ou `null` si la bannière n'en a plus.
  */
-function rentrerAuBercail(state: GameState, world: WorldMap, hero: HeroInstance): string | null {
+function rentrerAuBercail(state: GameState, world: WorldMap, hero: HeroInstance, events: GameEvent[]): string | null {
   if (hero.army.every((s) => !s || s.count <= 0)) {
     for (const s of content().hero(hero.def).start.army) addToArmy(hero.army, s.creature, s.count);
   }
@@ -373,9 +373,8 @@ function rentrerAuBercail(state: GameState, world: WorldMap, hero: HeroInstance)
     .sort((a, b) => Number(b.isCapital) - Number(a.isCapital) || (a.uid < b.uid ? -1 : 1));
   const libre = cites.find((t) => !t.visitingHero || t.visitingHero === hero.uid);
   if (libre) {
-    libre.visitingHero = hero.uid;
-    hero.inTown = libre.uid;
     hero.at = { col: libre.at.col, row: libre.at.row };
+    events.push(...entrerEnCite(state, hero, libre));
     return libre.name;
   }
   const cite = cites[0];
@@ -399,9 +398,11 @@ function rentrerAuBercail(state: GameState, world: WorldMap, hero: HeroInstance)
 
 /** Points de marche, mana, drapeaux de construction et retours de héros. */
 function resetDaily(state: GameState, world: WorldMap, events: GameEvent[]): void {
+  rendreLesChambres(state);
   for (const uid of Object.keys(state.towns).sort()) {
     const town = state.towns[uid];
     town.builtThisTurn = false;
+    events.push(...ouvrirLaGuilde(state, town));
     if (town.unrest > 0 && town.charter === 'spirituelle') {
       town.unrest = Math.max(0, town.unrest - 2);
     } else if (town.unrest > 0) {
@@ -417,7 +418,7 @@ function resetDaily(state: GameState, world: WorldMap, events: GameEvent[]): voi
     }
     if (hero.downUntilTurn === state.turn) {
       hero.downUntilTurn = 0;
-      const cite = rentrerAuBercail(state, world, hero);
+      const cite = rentrerAuBercail(state, world, hero, events);
       events.push({
         type: 'Notice',
         player: hero.owner,
@@ -485,6 +486,7 @@ export function processBuildQueues(state: GameState): GameEvent[] {
         text: `${def ? def.name : entry.building} s’élève à ${town.name}.`,
         severity: 'info',
       });
+      events.push(...ouvrirLaGuilde(state, town));
     }
     p.buildQueue = remaining;
   }

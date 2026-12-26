@@ -14,18 +14,17 @@ import {
   type HeroInstance,
   type MapCoord,
   type MapObject,
-  type PlayerId,
   type SkillEffect,
   type Terrain,
   type TownState,
-  type TownUid,
   type WeatherKind,
   type WorldMap,
 } from '../types.js';
+import { captureTown, entrerEnCite, moralDeLaPlace, quitterCite, rangerLaGarnison } from './cites.js';
 import { townFortification } from './economy.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, WEATHER_FALLBACK, WEATHER_TERRAIN_PENALTY } from './constants.js';
 import { treveJusquau } from './config.js';
-import { combatModule, worldModule } from './registry.js';
+import { combatModule, worldModule, type CombatModulePack } from './registry.js';
 import { revealFog } from './fog.js';
 import {
   applyBp,
@@ -202,30 +201,62 @@ function armyIsEmpty(army: (ArmyStack | null)[]): boolean {
   return true;
 }
 
+/** Moral, fortune et effets d'un camp, avec ou sans capitaine. */
+function etatDuCamp(state: GameState, h: HeroInstance | null, moral = 0): { humeur: { moral: number; fortune: number }; effets: SkillEffect[] } {
+  const m = worldModule();
+  const s = h ? m.heroStats(state, h) : null;
+  return { humeur: { moral: s?.morale ?? moral, fortune: s?.fortune ?? 0 }, effets: m.effetsDeBataille?.(state, h) ?? [] };
+}
+
 function startCombatWith(
   state: GameState,
   world: WorldMap,
   hero: HeroInstance,
-  defender: {
-    player: PlayerId | null;
-    hero: string | null;
-    town: string | null;
-    army: (ArmyStack | null)[];
-  },
-  siege: boolean,
+  defenseur: { hero: HeroInstance } | { garde: MapObject },
 ): GameEvent[] {
-  /* Le combat ne connaît pas les cités : c'est ici qu'on lit la place forte
-     du défenseur pour savoir combien de tours tireront (Tours de guet 2,
-     Citadelle 3, Château 4). */
-  const place = defender.town ? state.towns[defender.town as TownUid] : undefined;
-  const humeur = (h: HeroInstance | undefined): { humeur?: { moral: number; fortune: number } } => {
-    if (!h) return {};
-    const s = worldModule().heroStats(state, h);
-    return { humeur: { moral: s.morale, fortune: s.fortune } };
-  };
+  const chef = 'hero' in defenseur ? defenseur.hero : null;
+  return ouvrir(state, world, hero, {
+    player: chef?.owner ?? null,
+    hero: chef?.uid ?? null,
+    town: null,
+    army: 'hero' in defenseur ? stacksOf(defenseur.hero.army) : guardArmy(defenseur.garde),
+    ...etatDuCamp(state, chef),
+  });
+}
+
+/**
+ * L'assaut d'une cité. Le visiteur en prend le commandement, garnison comprise ; ses murs, ses
+ * tours et son moral comptent selon ce qui est bâti. Sans palissade, on se bat devant les portes.
+ */
+function assieger(state: GameState, world: WorldMap, hero: HeroInstance, town: TownState, chef: HeroInstance | null): GameEvent[] {
+  if (chef) rangerLaGarnison(chef, town);
+  const fort = townFortification(town);
+  return ouvrir(
+    state,
+    world,
+    hero,
+    {
+      player: town.owner,
+      hero: chef?.uid ?? null,
+      town: town.uid,
+      army: stacksOf(chef ? chef.army : town.garrison),
+      ...etatDuCamp(state, chef, moralDeLaPlace(town)),
+      place: { ...fort, faction: town.faction },
+    },
+    fort.walls > 0,
+  );
+}
+
+function ouvrir(
+  state: GameState,
+  world: WorldMap,
+  hero: HeroInstance,
+  defender: Parameters<CombatModulePack['startCombat']>[1]['defender'],
+  siege = false,
+): GameEvent[] {
   const combat = combatModule().startCombat(state, {
-    attacker: { player: hero.owner, hero: hero.uid, army: stacksOf(hero.army), ...humeur(hero) },
-    defender: { ...defender, ...humeur(defender.hero ? state.heroes[defender.hero] : undefined), ...(place ? { towers: townFortification(place).towers } : {}) },
+    attacker: { player: hero.owner, hero: hero.uid, army: stacksOf(hero.army), ...etatDuCamp(state, hero) },
+    defender,
     terrain: terrainAt(world, hero.at.col, hero.at.row),
     region: regionAt(world, hero.at.col, hero.at.row),
     siege,
@@ -233,6 +264,11 @@ function startCombatWith(
   state.combat = combat;
   state.phase = 'combat';
   return [{ type: 'CombatStarted', combat: combat.id }];
+}
+
+/** On tire l'épée contre la garde d'un lieu. */
+export function affronterLaGarde(state: GameState, world: WorldMap, hero: HeroInstance, garde: MapObject): GameEvent[] {
+  return startCombatWith(state, world, hero, { garde });
 }
 
 /**
@@ -291,7 +327,7 @@ export function executeMove(
     costSpent += cost;
     hero.facing = facingOf(hero.at, next);
     hero.at = { col: next.col, row: next.row };
-    hero.inTown = null;
+    quitterCite(state, hero);
     steps.push({ col: next.col, row: next.row });
 
     const revealed = revealFog(state, world, hero.owner, hero.at, ctx.vision);
@@ -300,91 +336,48 @@ export function executeMove(
     }
 
     // ── Rencontres ────────────────────────────────────────────────────────
-    if (blocker && blocker.owner !== hero.owner) {
-      events.push(
-        ...startCombatWith(
-          state,
-          world,
-          hero,
-          {
-            player: blocker.owner,
-            hero: blocker.uid,
-            town: null,
-            army: stacksOf(blocker.army),
-          },
-          false,
-        ),
-      );
+    if (blocker && blocker.owner !== hero.owner && blocker.inTown !== place?.uid) {
+      events.push(...startCombatWith(state, world, hero, { hero: blocker }));
       combatStarted = true;
       stopped = `Rencontre avec un héros adverse.`;
       i++;
       break;
     }
 
-    const town = townAtCell(state, next);
-    if (town) {
-      if (town.owner === hero.owner) {
-        hero.inTown = town.uid;
-        town.visitingHero = hero.uid;
-        stopped = null;
-        i++;
-        break;
-      }
-      const defenders: (ArmyStack | null)[] = stacksOf(town.garrison);
-      const gh = town.garrisonHero ? state.heroes[town.garrisonHero] : null;
-      if (gh) {
-        for (let s = 0; s < gh.army.length; s++) {
-          if (defenders[s] === null || defenders[s] === undefined) defenders[s] = gh.army[s];
-        }
-      }
-      if (armyIsEmpty(defenders)) {
-        events.push(...captureTown(state, town, hero.owner));
-        stopped = null;
-        hero.inTown = town.uid;
-        town.visitingHero = hero.uid;
-        i++;
-        break;
-      }
-      events.push(
-        ...startCombatWith(
-          state,
-          world,
-          hero,
-          {
-            player: town.owner,
-            hero: town.garrisonHero,
-            town: town.uid,
-            army: defenders,
-          },
-          true,
-        ),
-      );
-      combatStarted = true;
-      stopped = `Siège de ${town.name}.`;
+    if (place) {
+      stopped = null;
       i++;
+      if (place.owner !== hero.owner) {
+        const chef = blocker ?? (place.garrisonHero ? (state.heroes[place.garrisonHero] ?? null) : null);
+        if (!armyIsEmpty(place.garrison) || (chef && !armyIsEmpty(chef.army))) {
+          events.push(...assieger(state, world, hero, place, chef));
+          combatStarted = true;
+          stopped = `Siège de ${place.name}.`;
+          break;
+        }
+        events.push(...captureTown(state, place, hero.owner));
+      }
+      events.push(...entrerEnCite(state, hero, place));
       break;
     }
 
     const obj = objectAtCell(state, world, next);
     if (obj && sameCoord(obj.entrance, next)) {
       if (obj.guard && obj.guard.length > 0 && !armyIsEmpty(guardArmy(obj))) {
-        events.push(
-          ...startCombatWith(
-            state,
-            world,
-            hero,
-            { player: null, hero: null, town: null, army: guardArmy(obj) },
-            false,
-          ),
-        );
-        combatStarted = true;
-        stopped = 'Une garde neutre barre le passage.';
-        i++;
-        break;
+        const parole = worldModule().parlementer?.(state, hero, obj) ?? { events: [], issue: 'combat' };
+        events.push(...parole.events);
+        if (parole.issue !== 'passe') {
+          if (parole.issue === 'combat') events.push(...affronterLaGarde(state, world, hero, obj));
+          combatStarted = parole.issue === 'combat';
+          stopped = combatStarted ? 'Une garde neutre barre le passage.' : null;
+          i++;
+          break;
+        }
       }
       /* En chemin, on ne s'arrête que pour du neuf : un camp vidé, une doléance déjà lue ou un
          lieu à soi se longent sans cérémonie. Qui veut y retourner y va exprès. */
-      const connu = obj.spent || obj.owner === hero.owner || (obj.visitedBy ?? []).includes(hero.owner);
+      const refus = obj.data.refus as Record<string, boolean> | undefined;
+      const connu = obj.spent || obj.owner === hero.owner || (obj.visitedBy ?? []).includes(hero.owner) || refus?.[hero.owner] === true;
       if (connu && i < path.length - 1) continue;
       const visitEvents = worldModule().visitObject(state, world, hero, obj);
       events.push(...visitEvents);
@@ -405,38 +398,6 @@ export function executeMove(
     events.push({ type: 'HeroBlocked', hero: hero.uid, reason: stopped });
   }
   return { events, steps, costSpent, stopped, combatStarted };
-}
-
-/** Passe une cité sous une nouvelle bannière (capture sans combat). */
-export function captureTown(state: GameState, town: TownState, by: PlayerId): GameEvent[] {
-  const events: GameEvent[] = [];
-  const previous = town.owner;
-  if (previous && state.players[previous]) {
-    const list = state.players[previous].towns;
-    const at = list.indexOf(town.uid);
-    if (at >= 0) list.splice(at, 1);
-  }
-  town.owner = by;
-  town.builtThisTurn = true;
-  town.garrisonHero = null;
-  if (previous !== by) town.charter = null;
-  const p = state.players[by];
-  if (p && !p.towns.includes(town.uid)) {
-    p.towns.push(town.uid);
-    p.towns.sort();
-  }
-  events.push({ type: 'TownCaptured', town: town.uid, by });
-  /* La manchette de la chronique : une place qui change de bannière est un
-     fait PUBLIC — le drapeau se voit sur la carte de quiconque a exploré la
-     région, et le joueur par correspondance doit l'apprendre en revenant. */
-  events.push({
-    type: 'Notice',
-    player: by,
-    text: `${town.name} passe sous la bannière de ${state.players[by]?.name ?? by}.`,
-    severity: 'warn',
-    portee: 'publique',
-  });
-  return events;
 }
 
 /** Terrain nommé sous un héros, utile aux modules de combat. */
