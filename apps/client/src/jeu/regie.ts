@@ -3,10 +3,12 @@
  * événements du moteur dans l'ordre et à une allure que l'œil suit, et dit à
  * l'interface ce qu'il faut montrer. Aucune règle ici.
  */
+import { bruit, connait } from '../logique/bruits.js';
 import { allureChoisie } from '../logique/rythme.js';
-import { replique, type Occasion } from '@auvergne/content';
+import { replique, SPELLS, type Occasion } from '@auvergne/content';
 import { applyCombatAction, dayOf, fogAt, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
-import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroUid, MapCoord, PlayerId, Resources, TownUid, WorldMap } from '@auvergne/engine';
+import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
+import type { Vector3 } from 'three';
 import type { SceneAventure } from '../carte/aventure.js';
 import type { SceneCite } from '../cite/scene.js';
 import type { SonCombat } from '../combat/effets.js';
@@ -20,6 +22,7 @@ import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, 
 import type { DispatchResult } from '../state/types.js';
 import { magasin } from '../ui/magasin.js';
 import { enRechargement } from '../rechargement.js';
+import { envoler } from './envol.js';
 import { relever } from './exploits.js';
 import { raconter, type Annonce } from './recits.js';
 
@@ -49,6 +52,8 @@ export interface EtatRegie {
   /** à qui passer l'appareil, en partie sur un seul écran */
   passation: PlayerId | null;
   gains: { clef: number; x: number; y: number; delta: Partial<Resources> }[];
+  /** le trésor tel qu'on le montre : il attend que le butin y tombe */
+  caisse: Resources | null;
   attente: string | null;
   /** le décor 3D de l'accueil est prêt */
   decor: boolean;
@@ -62,6 +67,9 @@ const titreDuJour = (t: number): string => (dayOf(t) === 1 ? `Semaine ${weekOf(t
 /** Ce qui distingue deux moments d'une bataille. */
 const empreinte = (c: CombatState | null): string => (c ? JSON.stringify([c.round, c.activeIndex, c.order, c.units]) : '');
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
+/** Teinte et bruit de chaque école, sur la carte. */
+const ECOLES = { braises: [0xff7a22, 'flamme'], sources: [0x4fb8ff, 'vague'], brumes: [0xb9a8ff, 'spectre'], racines: [0x7ed04a, 'ronces'] } as const;
 
 /** En attendant les bruits enregistrés, chaque son de bataille a son plus proche parent. */
 const BRUITS: Record<SonCombat, Parameters<typeof jouerEffet>[0]> = {
@@ -71,7 +79,7 @@ const BRUITS: Record<SonCombat, Parameters<typeof jouerEffet>[0]> = {
 };
 
 export class Regie {
-  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, bilan: null, cite: null, passation: null, gains: [], attente: null, decor: false, fin: null, parole: null });
+  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null });
   carte: SceneAventure | null = null;
   combat: SceneCombat | null = null;
   cite: SceneCite | null = null;
@@ -226,10 +234,14 @@ export class Regie {
     let sonne = 0;
     c.evenements.pas = (_h, terrain) => {
       const t = performance.now();
-      if (t - sonne < 170) return;
+      /* chaussée, roche ou pont : le fer claque ; ailleurs, c'est le galop sur la terre */
+      const dur = terrain === 0 || terrain === 6 || terrain === 7;
+      if (t - sonne < (!dur && connait('galop') ? 420 : 170)) return;
       sonne = t;
-      jouerEffet(terrain === 6 || terrain === 0 ? 'pas_pierre' : 'pas_terre');
+      bruit(dur ? 'pas_pierre' : 'galop');
     };
+    c.evenements.bruit = bruit;
+    c.evenements.touche = (o, en) => this.recettes.get(o)?.forEach((e) => this.encaisser(e, en));
   }
 
   premierHeros(g: GameState, j: PlayerId): HeroUid | null {
@@ -262,6 +274,7 @@ export class Regie {
     } finally {
       this.deroule = false;
       this.poser({ occupe: false });
+      if (!this.envols) this.poser({ caisse: null });
     }
     this.caler();
     this.accueillirNouvelles();
@@ -318,8 +331,8 @@ export class Regie {
   caler(): void {
     const { game: g, localPlayer: moi, selection, pathPreview, world } = getState();
     const c = this.carte;
-    /* pendant qu'on raconte un tour, la carte montre le passé : ce qui suit la mettrait à la fin */
-    if (!g || !moi || !c || !world || this.deroule) return;
+    /* pendant qu'on raconte un tour, la carte montre le passé : ce qui suit la mettrait à la fin ; sous un bilan, elle attend qu'on la voie */
+    if (!g || !moi || !c || !world || this.deroule || this.etat.lire().bilan) return;
     c.synchroniser(g, moi);
     /* la main vient d'arriver, d'où que vienne la nouvelle : un héros est prêt, et on le regarde */
     if (g.activePlayer !== moi) this.tourPris = '';
@@ -352,6 +365,8 @@ export class Regie {
     const { game: g, localPlayer: moi, world } = getState();
     const c = this.carte;
     if (!g || !moi || !c || !world) return;
+    if (this.etat.lire().lieu === 'carte') this.poser({ caisse: this.avantGains(g.players[moi]!.resources, evs, moi) });
+    this.touches.clear();
     const dernierPas = evs.reduce((k, e, i) => (e.type === 'HeroMoved' ? i : k), -1);
     for (let i = 0; i < evs.length; i++) {
       /* on a changé de partie pendant l'animation : la suite parle d'un autre pays */
@@ -368,7 +383,8 @@ export class Regie {
             c.montrerChemin(null);
             this.portee = null;
             if (mien && e.path.length > 5) this.parler(e.hero, 'marche');
-            await c.marcher(e.hero, e.path, { suivre: true, rapide: mien ? this.hate : this.hate * 0.6 });
+            const visites = this.releverRecettes(evs, i);
+            await c.marcher(e.hero, e.path, { suivre: true, rapide: mien ? this.hate : this.hate * 0.6, apres: g, visites });
             /* tant qu'une marche reste à montrer, les autres pions ne sautent pas à leur arrivée */
             if (i >= dernierPas) c.synchroniser(g, moi);
             if (mien && h && h.movement < 100 && !g.combat) this.parler(e.hero, 'fatigue');
@@ -377,7 +393,7 @@ export class Regie {
         }
         case 'ResourcesChanged':
           if (e.player === moi && surCarte) {
-            this.flotter(e.delta, e.reason);
+            this.encaisser(e);
             const s = getState().selection;
             if (s?.kind === 'heros' && (e.delta.ecus ?? 0) >= 500 && g.activePlayer === moi) this.parler(s.uid, 'tresor');
           }
@@ -410,12 +426,16 @@ export class Regie {
         }
         case 'CombatStarted':
           break;
+        case 'ObjectVisited':
+          if (surCarte && !this.touches.has(e.object) && fogAt(g, moi, world, g.objects[e.object]!.entrance) === 2) c.saluer(e.object);
+          /* le coffre s'ouvre, puis on choisit */
+          if (e.result === 'coffre_choix' && g.heroes[e.hero]?.owner === moi) await this.souffler(700);
+          break;
         case 'GameEnded':
           this.finir(e.winner === moi, e.reason);
           break;
         case 'BuildingBuilt':
           if (g.towns[e.town]?.owner === moi) {
-            jouerEffet('construction');
             await this.cite?.batir?.(e.building, g);
           }
           break;
@@ -428,9 +448,8 @@ export class Regie {
       const a = raconter(evs, i, g, moi);
       if (a) {
         if (a.son) jouerEffet(a.son);
-        if (surCarte && a.recolte) c.recolter(a.recolte.at, a.recolte.couleur);
         this.annoncer(a);
-        if (surCarte) await pause(a.longue ? 900 : 420);
+        if (surCarte) await this.souffler(a.longue ? 900 : 420);
       }
     }
     if (g.combat) await pause(250);
@@ -471,17 +490,98 @@ export class Regie {
     setTimeout(() => this.poser({ annonces: this.etat.lire().annonces.filter((x) => x.clef !== a.clef) }), a.longue ? 4400 : 2600);
   }
 
-  private flotter(delta: Partial<Resources>, _raison: string): void {
+  /** Un clic pendant qu'on raconte : tout va trois fois plus vite, et la vignette ne retient plus. */
+  presser(): void {
+    this.carte?.presserLePas();
+    this.cite?.presser();
+    this.couper?.();
+  }
+  private couper: (() => void) | null = null;
+  private souffler(ms: number): Promise<void> {
+    return new Promise((r) => {
+      const t = setTimeout(r, ms);
+      this.couper = () => {
+        clearTimeout(t);
+        r();
+      };
+    });
+  }
+
+  /** ce que rapporte chaque lieu touché pendant la marche en cours */
+  private recettes = new Map<ObjectUid, Gain[]>();
+  private readonly touches = new Set<ObjectUid>();
+  private readonly encaisses = new WeakSet<Gain>();
+  private envols = 0;
+  private releverRecettes(evs: readonly GameEvent[], i: number): ReadonlySet<ObjectUid> {
+    this.recettes = new Map();
+    this.touches.clear();
+    let l: Gain[] = [];
+    for (let k = i + 1; k < evs.length && evs[k]!.type !== 'HeroMoved'; k++) {
+      const e = evs[k]!;
+      if (e.type === 'ResourcesChanged') l.push(e);
+      else if (e.type === 'ObjectVisited') {
+        this.recettes.set(e.object, l);
+        this.touches.add(e.object);
+        l = [];
+      }
+    }
+    return new Set(this.touches);
+  }
+
+  /** Le trésor d'avant ces nouvelles : il montera quand le butin y tombera. */
+  private avantGains(r: Resources, evs: readonly GameEvent[], moi: PlayerId): Resources {
+    const c = { ...r };
+    for (const e of evs) if (e.type === 'ResourcesChanged' && e.player === moi) for (const k of Object.keys(e.delta) as ResourceKey[]) c[k] -= e.delta[k] ?? 0;
+    return c;
+  }
+
+  /** Ajoute un gain au trésor montré ; sur la carte, il y vole depuis le lieu qui le donne. */
+  private encaisser(e: Gain, en?: Vector3): void {
+    const { localPlayer: moi, game: g } = getState();
+    if (e.player !== moi || this.encaisses.has(e)) return;
+    this.encaisses.add(e);
+    const d = this.carte && g?.activePlayer === moi ? this.flotter(e.delta, en) : null;
+    for (const [k, v] of Object.entries(e.delta) as [ResourceKey, number][]) {
+      if (!v) continue;
+      const poser = (): void => {
+        const { caisse } = this.etat.lire();
+        if (caisse) this.poser({ caisse: { ...caisse, [k]: caisse[k] + v } });
+      };
+      if (!d || v < 0) {
+        poser();
+        continue;
+      }
+      this.envols++;
+      envoler(k, k === 'ecus' ? Math.min(9, 4 + Math.floor(v / 400)) : Math.min(7, 1 + v), d.x, d.y, () => {
+        poser();
+        jouerEffet('piece');
+        if (!--this.envols && !this.deroule) this.poser({ caisse: null });
+      });
+    }
+  }
+
+  private flotter(delta: Partial<Resources>, en?: Vector3): { x: number; y: number } | null {
     const s = getState();
     const h = s.selection?.kind === 'heros' ? s.game?.heroes[s.selection.uid] : null;
-    if (!h || !this.carte || !Object.values(delta).some((v) => (v ?? 0) > 0) || s.game?.activePlayer !== s.localPlayer) return;
-    const p = this.carte.point(h.at);
-    p.y += 1.5;
+    if (!this.carte || (!en && !h) || !Object.values(delta).some((v) => (v ?? 0) > 0)) return null;
+    const p = en?.clone() ?? this.carte.point(h!.at);
+    p.y += en ? 0.5 : 1.5;
     const q = this.carte.ecran(p);
-    if (!q) return;
+    if (!q) return null;
     const g = { clef: clefs++, ...q, delta };
     this.poser({ gains: [...this.etat.lire().gains, g] });
     setTimeout(() => this.poser({ gains: this.etat.lire().gains.filter((x) => x.clef !== g.clef) }), 1700);
+    return q;
+  }
+
+  /** Un sort de voyage : l'ordre part, et le cercle de son école s'ouvre sous le héros. */
+  incanter(c: Extract<Command, { type: 'CastAdventureSpell' }>): void {
+    const [teinte, son] = ECOLES[SPELLS[c.spell]!.school];
+    if (this.carte) this.carte.magie = teinte;
+    const r = dispatch(c);
+    if (!r.ok) return;
+    this.carte?.incanter(c.hero, teinte, c.target);
+    bruit(son);
   }
 
   jeu(): GameState | null {
@@ -644,19 +744,24 @@ export class Regie {
   }
 
   async fermerBilan(): Promise<void> {
-    this.poser({ bilan: null });
+    this.poser({ bilan: null, occupe: true });
     demarrerTheme('aventure');
     if (this.etat.lire().lieu === 'combat') {
       await this.moteur.voiler(1, 0.35);
       this.quitterCombat();
       this.poser({ lieu: 'carte', combat: null });
       if (this.carte) this.moteur.montrer(this.carte);
-      this.caler();
       const { game: g, selection: q } = getState();
       const h = q?.kind === 'heros' ? g?.heroes[q.uid] : null;
       if (h) this.carte?.cam.placer(h.at.col + 0.5, h.at.row + 0.5);
-      await this.moteur.voiler(0, 0.5);
-    }
+      const lever = this.moteur.voiler(0, 0.5);
+      /* le gardien battu tombe sous nos yeux, pas derrière le voile */
+      await pause(280);
+      this.caler();
+      await lever;
+    } else this.caler();
+    if (this.carte?.enChute) await this.souffler(900);
+    this.poser({ occupe: false });
     void this.suivre();
   }
 
@@ -676,9 +781,20 @@ export class Regie {
     this.poser({ occupe: true });
     /* derrière les murs, la carte n'est plus dessinée : aucune marche ne doit y rester suspendue */
     this.carte?.acheverLesMarches();
-    jouerEffet('page');
     demarrerTheme(t.faction === 'granit' ? 'cite_granit' : 'cite_ermitage');
-    await this.moteur.voiler(1, 0.3);
+    /* venu par la carte, on fond sur la porte qui s'ouvre ; venu par l'interface, on y est tout de suite */
+    const parLaPorte = this.parLaPorte === uid && this.etat.lire().lieu === 'carte';
+    this.parLaPorte = null;
+    const recul = this.carte?.cam.recul;
+    if (parLaPorte) {
+      void this.carte?.plonger(uid);
+      await this.souffler(560);
+    } else jouerEffet('page');
+    await this.moteur.voiler(1, parLaPorte ? 0.24 : 0.3);
+    if (parLaPorte) {
+      this.carte?.cam.interrompre();
+      this.carte?.cam.placer(t.at.col + 0.5, t.at.row + 0.5, recul);
+    }
     this.cite?.liberer();
     this.cite = null;
     try {
@@ -706,6 +822,7 @@ export class Regie {
       this.poser({ occupe: false });
       return this.suivreRoute();
     }
+    this.cite.evenements.bruit = bruit;
     this.poser({ lieu: 'cite', cite: uid });
     this.carte?.acheverLesMarches();
     this.moteur.montrer(this.cite);
@@ -733,7 +850,9 @@ export class Regie {
     else if (this.etat.lire().lieu === 'cite') await this.sortirDeCite();
   }
 
-  allerEnCite(uid: TownUid): void {
+  private parLaPorte: TownUid | null = null;
+  allerEnCite(uid: TownUid, parLaPorte = false): void {
+    this.parLaPorte = parLaPorte ? uid : null;
     navigate({ name: 'partie-cite', uid });
   }
 

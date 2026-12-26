@@ -568,7 +568,7 @@ export function commandeDeSort(
   hero: HeroInstance,
   sort: OffreSort,
   cible: MapCoord | null,
-): Command {
+): Extract<Command, { type: 'CastAdventureSpell' }> {
   return {
     type: 'CastAdventureSpell',
     hero: hero.uid,

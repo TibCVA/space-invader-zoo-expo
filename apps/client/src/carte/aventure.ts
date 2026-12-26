@@ -1,11 +1,14 @@
 /** La carte d'aventure : le pays, ses lieux, ses héros, et ce qui s'y passe. */
 import * as THREE from 'three';
-import { estGrandeQuete } from '@auvergne/engine';
-import type { GameState, HeroInstance, HeroUid, MapCoord, MapObject, ObjectUid, PlayerId, WorldMap } from '@auvergne/engine';
+import { chebyshev, estGrandeQuete, sameCoord } from '@auvergne/engine';
+import type { GameState, HeroInstance, HeroUid, MapCoord, MapObject, ObjectUid, PlayerId, TownUid, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from './camera.js';
+import { Effets } from './effets.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
 import { lieu, type Lieu } from './lieux.js';
 import { construireRelief, type Relief } from './relief.js';
+import { PASSAGE, RAMASSES, Seuils } from './seuils.js';
+import type { Bruit } from '../logique/bruits.js';
 import { allure, dureeMarche } from '../logique/rythme.js';
 import { peindreLavis, peindreParchemin } from './parchemin.js';
 import { chargerSols, construireEau, construireParchemin, Terrain } from './terrain.js';
@@ -15,7 +18,7 @@ import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
 import { Figurine } from '../rendu/figurine.js';
 import { charger, exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
-import { Particules } from '../rendu/particules.js';
+import { Particules, type Emission } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
 
 export interface Cible {
@@ -28,6 +31,17 @@ export interface EvenementsCarte {
   clic?(c: Cible, bouton: number): void;
   survol?(c: Cible | null, x: number, y: number): void;
   pas?(h: HeroUid, terrain: number): void;
+  bruit?(b: Bruit): void;
+  /** un héros touche un lieu, à ce point du pays */
+  touche?(o: ObjectUid, en: THREE.Vector3): void;
+}
+
+export interface Marche {
+  suivre: boolean;
+  rapide?: number;
+  /** la partie telle qu'elle est après cette marche, et les lieux que le héros y a visités */
+  apres?: GameState;
+  visites?: ReadonlySet<ObjectUid>;
 }
 
 interface Pose {
@@ -37,21 +51,57 @@ interface Pose {
   figurine: Figurine | null;
   taille: number;
   clef: string;
+  /** place de son drapeau, à qui il est, et jusqu'où il est hissé */
+  rang: number;
+  maitre: string | null;
+  leve: number;
+}
+
+interface Depart {
+  o: MapObject;
+  groupe: THREE.Group;
+  t: number;
+  duree: number;
+  y: number;
 }
 
 interface Jeton {
   groupe: THREE.Group;
   fig: Figurine | null;
   banniere: THREE.Mesh;
-  clef: string;
+  at: MapCoord | null;
   pos: THREE.Vector3;
   cap: number;
   enMarche: boolean;
 }
 
 const HAUT = new THREE.Vector3(0, 1, 0);
+const [MAT, PT, ECH, TON] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Color()];
+const BIAIS = new THREE.Quaternion().setFromAxisAngle(HAUT, 0.35);
 /** Ce qu'on ramasse en passant : une case libre suffit. */
 const MENUS: ReadonlySet<MapObject['kind']> = new Set(['ressource', 'garde', 'coffre', 'artefact', 'caravane']);
+/** Où le héros s'arrête, depuis le centre du lieu : à côté de l'entrée, jamais devant ; derrière ce qu'il ramasse, face à qui garde. */
+const HALTES: Partial<Record<MapObject['kind'], readonly [number, number]>> = { ville: [1.05, 1.7], village: [0.95, 1.2], maison_tresor: [1.15, 1.05], coffre: [0.68, -0.4], artefact: [0.68, -0.4], garde: [1, 0.1] };
+
+/** Ce que soulèvent les sabots, terrain par terrain (indices du moteur). */
+type Foulee = Omit<Emission, 'en'>;
+const terre = (couleur: number, nombre = 7): Foulee => ({ grain: 'poussiere', nombre, couleur, duree: 0.9, taille: 0.34 });
+const brins = (couleur: number, couleur2: number): Foulee => ({ grain: 'feuille', nombre: 9, couleur, couleur2, vitesse: 0.9, gravite: -3.2, duree: 0.75, taille: 0.062 });
+const SOLS: Readonly<Record<number, readonly Foulee[]>> = {
+  0: [terre(0xb8ad98, 4), { grain: 'etincelle', nombre: 5, couleur: 0xffa040, vitesse: 1.1, gravite: -4, duree: 0.35, taille: 0.05 }],
+  1: [terre(0xb08e5c)],
+  2: [brins(0x7d9a3c, 0xb0b860), terre(0x9a8a58, 4)],
+  3: [brins(0x9a6a2c, 0x6d7a34), terre(0x7a6444, 4)],
+  4: [terre(0x9c948a)],
+  5: [
+    { grain: 'eau', nombre: 14, couleur: 0xcfe4ee, vitesse: 0.8, gravite: -4.5, duree: 0.5, taille: 0.09 },
+    { grain: 'etincelle', nombre: 16, couleur: 0x4f7488, couleur2: 0x8fb4c4, vitesse: 1, gravite: -5.5, duree: 0.55, taille: 0.055 },
+  ],
+  6: [terre(0xb4aea4, 5)],
+  7: [terre(0xa8895c, 3)],
+  9: [brins(0x9a5f86, 0x8a8a4c), terre(0x8a7460, 4)],
+};
+const NEIGE: readonly Foulee[] = [terre(0xeef4fa, 9), { grain: 'etincelle', nombre: 8, couleur: 0x8fa4b8, vitesse: 0.9, gravite: -4, duree: 0.5, taille: 0.05 }];
 
 /** Drap d'étendard : ondule sous le vent, teinté à la couleur de la maison. */
 function matiereDrap(): THREE.MeshStandardMaterial {
@@ -81,6 +131,12 @@ export class SceneAventure implements Tableau {
   actif = true;
   /** on presse le pas (un clic pendant la marche) */
   private presse = 1;
+  private readonly effets: Effets;
+  private readonly seuils: Seuils;
+  /** ce que les héros emportent, et ce qui tombe : plus un lieu, mais encore un spectacle */
+  private readonly departs = new Set<Depart>();
+  private readonly mourants = new Set<Figurine>();
+  private readonly hissages = new Set<Pose>();
 
   private tournee = 0;
   private battement = 0;
@@ -122,6 +178,8 @@ export class SceneAventure implements Tableau {
     this.miniParchemin = peindreParchemin(monde, relief, 4, false);
     this.particules = new Particules(2600, moteur.qualite.particules);
     this.scene.add(this.particules.points);
+    this.effets = new Effets(this.scene);
+    this.seuils = new Seuils(this.effets, this.particules, (b) => this.evenements.bruit?.(b));
 
     const n = monde.cols * monde.rows;
     this.brumeCible = new Uint8Array(n * 2);
@@ -408,14 +466,14 @@ export class SceneAventure implements Tableau {
     const presents = new Set<ObjectUid>();
     for (const o of Object.values(g.objects)) {
       if (o.kind === 'obstacle') continue;
-      if (o.spent && (o.kind === 'ressource' || o.kind === 'artefact' || o.kind === 'coffre' || o.kind === 'garde' || o.kind === 'caravane' || o.kind === 'garde_frontiere')) continue;
+      if (o.spent && RAMASSES.has(o.kind)) continue;
       presents.add(o.uid);
       for (const c of o.kind === 'garde' ? [o.at] : [...o.footprint, o.entrance]) this.parCase.set(c.row * this.monde.cols + c.col, o.uid);
-      this.poserObjet(g, o);
+      this.poserObjet(g, o, immediat);
     }
     for (const [uid, p] of this.poses) if (!presents.has(uid)) this.retirer(uid, p, !immediat);
     this.synchroniserHeros(g, vu);
-    this.majDrapeaux(g);
+    this.majDrapeaux(g, immediat || change);
     this.ambiance.meteo = g.weather.current;
     this.pluie.visible = g.weather.current === 'pluie' || g.weather.current === 'givre';
     this.ambiance.appliquer();
@@ -456,12 +514,21 @@ export class SceneAventure implements Tableau {
     this.brumeTex.needsUpdate = true;
   }
 
-  private poserObjet(g: GameState, o: MapObject): void {
+  private poserObjet(g: GameState, o: MapObject, immediat: boolean): void {
     const ville = o.kind === 'ville' || o.kind === 'village' ? g.towns[String(o.data['townUid'])] : null;
     const garde = !ville ? [...(o.guard ?? [])].sort((a, b) => Number(b.creature.match(/t(\d)/)?.[1] ?? 0) - Number(a.creature.match(/t(\d)/)?.[1] ?? 0))[0]?.creature : null;
     const clef = `${o.kind}|${ville?.faction ?? ''}|${garde ?? ''}`;
     const deja = this.poses.get(o.uid);
     if (deja && deja.clef === clef) {
+      deja.objet = o;
+      return;
+    }
+    /* le lieu reste, sa garde tombe */
+    if (deja && !garde && deja.clef.startsWith(clef)) {
+      if (deja.figurine && !immediat && deja.groupe.visible) this.abattre(deja.figurine);
+      else deja.figurine?.liberer();
+      deja.figurine = null;
+      deja.clef = clef;
       deja.objet = o;
       return;
     }
@@ -473,7 +540,7 @@ export class SceneAventure implements Tableau {
     groupe.visible = false;
     this.scene.add(groupe);
     const taille = l.pieces.reduce((m, p) => Math.max(m, (p.h ? p.t * 0.7 : p.t) + Math.abs(p.x ?? 0)), 0.9);
-    const pose: Pose = { objet: o, lieu: l, groupe, figurine: null, taille, clef };
+    const pose: Pose = { objet: o, lieu: l, groupe, figurine: null, taille, clef, rang: -1, maitre: null, leve: 1 };
     this.poses.set(o.uid, pose);
     const tour = (((Number(o.uid.replace(/\D/g, '')) || 0) * 37) % 100) / 100 - 0.5;
     for (const p of l.pieces)
@@ -509,37 +576,93 @@ export class SceneAventure implements Tableau {
     }
   }
 
-  private readonly mourants = new Set<Pose>();
+  /** Un garde tombe : il faut l'animer jusqu'au bout de sa chute. */
+  private abattre(f: Figurine): void {
+    this.mourants.add(f);
+    this.seuils.abattre(f.groupe.getWorldPosition(new THREE.Vector3()));
+    void f.jouer('mort').then(() => {
+      this.mourants.delete(f);
+      f.liberer();
+      f.groupe.removeFromParent();
+    });
+  }
+
+  /** Un gardien est en train de tomber : on le laisse finir avant de parler d'autre chose. */
+  get enChute(): boolean {
+    return this.mourants.size > 0;
+  }
 
   private retirer(uid: ObjectUid, p: Pose, effet: boolean): void {
     this.poses.delete(uid);
+    this.hissages.delete(p);
     if (this.survole === p) this.survole = null;
-    if (effet && p.groupe.visible) {
-      const en = p.groupe.position.clone().add(new THREE.Vector3(0, 0.4, 0));
-      if (p.figurine) {
-        /* il n'est plus un lieu, mais il faut encore l'animer jusqu'au bout de sa chute */
-        this.mourants.add(p);
-        void p.figurine.jouer('mort').then(() => {
-          this.mourants.delete(p);
-          p.figurine?.liberer();
-          p.groupe.removeFromParent();
-        });
-        return;
-      }
-      this.particules.emettre({ grain: 'eclat', en, nombre: 18, couleur: 0xffd36b, couleur2: 0xfff2c0, rayon: 0.35, vitesse: 0.9, gravite: -0.6, duree: 1, taille: 0.22 });
-      const d = performance.now();
-      const monte = (): void => {
-        const t = (performance.now() - d) / 420;
-        p.groupe.scale.setScalar(Math.max(0.001, 1 - t * t));
-        p.groupe.position.y += 0.02;
-        if (t < 1) requestAnimationFrame(monte);
-        else p.groupe.removeFromParent();
-      };
-      monte();
-    } else {
+    if (!effet || !p.groupe.visible) {
       p.figurine?.liberer();
       p.groupe.removeFromParent();
+      return;
     }
+    if (p.figurine) this.abattre(p.figurine);
+    else this.seuils.emporter(p.objet, p.groupe);
+    /* la place se libère : le héros s'y range */
+    this.effets.puis(1, () => {
+      for (const j of this.jetons.values()) if (!j.enMarche && j.at && sameCoord(j.at, p.objet.entrance)) j.pos.copy(this.point(j.at));
+    });
+    this.departs.add({ o: p.objet, groupe: p.groupe, t: 0, duree: p.figurine ? 1.8 : p.objet.kind === 'coffre' || p.objet.kind === 'artefact' ? 1.15 : 0.55, y: p.groupe.position.y });
+  }
+
+  private animerDeparts(dt: number): void {
+    for (const d of this.departs) {
+      d.t = Math.min(1, d.t + dt / d.duree);
+      const k = d.t;
+      const g = d.groupe;
+      if (d.o.kind === 'artefact') {
+        /* il monte dans la lumière, et s'y fond */
+        g.position.y = d.y + 1.15 * (1 - (1 - k) ** 3);
+        g.scale.setScalar((1 + Math.sin(k * Math.PI) * 0.45) * (1 - THREE.MathUtils.smoothstep(k, 0.7, 1)) + 0.001);
+      } else if (d.o.kind === 'garde_frontiere') {
+        g.position.y = d.y - k * k * 1.2;
+        g.rotation.z = Math.sin(k * 34) * 0.05 * (1 - k);
+      } else if (d.o.kind !== 'coffre' && d.o.kind !== 'garde') {
+        g.position.y = d.y + Math.sin(k * 1.9) * 0.75;
+        g.scale.setScalar((1 + Math.sin(k * Math.PI) * 0.5) * (1 - k ** 4) + 0.001);
+      }
+      if (k < 1) continue;
+      this.departs.delete(d);
+      g.removeFromParent();
+    }
+  }
+
+  private poseEn(c: MapCoord): Pose | null {
+    const u = this.parCase.get(c.row * this.monde.cols + c.col);
+    return (u && this.poses.get(u)) || null;
+  }
+
+  /** Le héros touche la case : ce qu'elle porte s'ouvre, résonne ou se laisse prendre. */
+  private toucher(c: MapCoord, m: Marche, fin: boolean): void {
+    const p = this.poseEn(c);
+    /* un lieu qui se défend n'ouvre qu'après la bataille */
+    if (!p || p.objet.kind === 'garde' || !(m.visites?.has(p.objet.uid) || (fin && !m.apres?.combat))) return;
+    const en = p.groupe.position.clone().setY(p.groupe.position.y + p.lieu.haut * 0.6);
+    if (!RAMASSES.has(p.objet.kind)) this.seuils.toucher(p.objet, p.groupe, p.taille);
+    else if (m.apres?.objects[p.objet.uid]?.spent) this.retirer(p.objet.uid, p, true);
+    else return;
+    if (fin && m.suivre && p.objet.kind !== 'ressource' && document.documentElement.dataset['animations'] !== 'reduites') this.cam.pencher(p.objet.kind === 'coffre' ? 1.4 : 1);
+    this.evenements.touche?.(p.objet.uid, en);
+  }
+
+  /** Le même geste, sans marche : on était déjà sur place, ou l'on sort d'un combat. */
+  saluer(uid: ObjectUid): void {
+    const p = this.poses.get(uid);
+    if (p?.groupe.visible) this.toucher(p.objet.entrance, { suivre: false }, true);
+  }
+
+  /** On fond sur la porte d'une cité, qui s'ouvre. */
+  plonger(uid: TownUid): Promise<void> {
+    const p = [...this.poses.values()].find((q) => q.objet.data['townUid'] === uid);
+    if (!p) return Promise.resolve();
+    const { x, z } = p.groupe.position;
+    this.seuils.toucher(p.objet, p.groupe, p.taille);
+    return this.cam.voler(x, z + (p.objet.kind === 'ville' ? 0.8 : 0.1), 3.8, 0.8);
   }
 
   /* ───────────────── Drapeaux ───────────────── */
@@ -573,34 +696,65 @@ export class SceneAventure implements Tableau {
       .catch(() => undefined);
   }
 
-  private majDrapeaux(g: GameState): void {
+  private majDrapeaux(g: GameState, immediat: boolean): void {
     const { mats, draps } = this.drapeaux;
     let i = 0;
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion().setFromAxisAngle(HAUT, 0.35);
     for (const p of this.poses.values()) {
-      const f = p.lieu.drapeau;
-      if (!f || i >= 220) continue;
+      p.rang = -1;
+      if (!p.lieu.drapeau || i >= 220) continue;
       const o = p.objet;
       const ville = o.kind === 'ville' || o.kind === 'village' ? g.towns[String(o.data['townUid'])] : null;
-      const proprio = ville ? ville.owner : (o.owner ?? (o.kind === 'sceau' ? (Object.entries(g.seals).find(([k]) => k === o.data['seal'])?.[1].owner ?? null) : null));
-      if (!proprio && !ville) continue;
+      const maitre = ville ? ville.owner : (o.owner ?? (o.kind === 'sceau' ? (Object.entries(g.seals).find(([k]) => k === o.data['seal'])?.[1].owner ?? null) : null));
       const c = p.groupe.position;
-      const cell = Math.floor(c.z) * this.monde.cols + Math.floor(c.x);
-      if (!this.explore(cell)) continue;
-      const h = o.kind === 'ville' ? 1.7 : o.kind === 'village' ? 1.45 : 1.05;
-      const x = c.x + f[0];
-      const z = c.z + f[2];
-      const y = this.relief.hauteur(x, z);
-      mats.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, h, 1)));
-      const s = o.kind === 'ville' ? 1.5 : 1.1;
-      draps.setMatrixAt(i, m.compose(new THREE.Vector3(x, y + h - 0.14 * s, z), q, new THREE.Vector3(s, s, s)));
-      draps.setColorAt(i, new THREE.Color(proprio ? (g.players[proprio]?.color ?? '#888') : '#8c8a82'));
-      i++;
+      const connu = this.explore(Math.floor(c.z) * this.monde.cols + Math.floor(c.x));
+      if (maitre !== p.maitre && maitre && !immediat && connu && p.groupe.visible) {
+        p.leve = 0;
+        this.hissages.add(p);
+      }
+      p.maitre = maitre;
+      if ((!maitre && !ville) || !connu) continue;
+      draps.setColorAt(i, new THREE.Color(maitre ? (g.players[maitre]?.color ?? '#888') : '#8c8a82'));
+      p.rang = i++;
+      this.hisser(p);
     }
     mats.count = draps.count = i;
     mats.instanceMatrix.needsUpdate = draps.instanceMatrix.needsUpdate = true;
     if (draps.instanceColor) draps.instanceColor.needsUpdate = true;
+  }
+
+  /** La hampe se plante, puis le drap monte et se déploie. */
+  private hisser(p: Pose): void {
+    const o = p.objet;
+    const f = p.lieu.drapeau!;
+    const h = o.kind === 'ville' ? 1.7 : o.kind === 'village' ? 1.45 : 1.05;
+    const s = o.kind === 'ville' ? 1.5 : 1.1;
+    const x = p.groupe.position.x + f[0];
+    const z = p.groupe.position.z + f[2];
+    const y = this.relief.hauteur(x, z);
+    const mat = THREE.MathUtils.smoothstep(p.leve, 0, 0.3);
+    const drap = THREE.MathUtils.smootherstep(p.leve, 0.25, 1);
+    MAT.compose(PT.set(x, y, z), BIAIS, ECH.set(1, h * mat + 0.001, 1));
+    this.drapeaux.mats.setMatrixAt(p.rang, MAT);
+    /* il dépasse un peu la hampe avant de s'y poser */
+    const k = s * (0.2 + 0.8 * drap + Math.sin(drap * Math.PI) * 0.35);
+    MAT.compose(PT.set(x, y + (h - 0.14 * s) * (0.18 + 0.82 * drap) * mat, z), BIAIS, ECH.set(k * Math.max(0.001, drap), k * mat + 0.001, k));
+    this.drapeaux.draps.setMatrixAt(p.rang, MAT);
+  }
+
+  private animerDrapeaux(dt: number): void {
+    if (!this.hissages.size) return;
+    for (const p of this.hissages) {
+      p.leve = Math.min(1, p.leve + dt / 0.95);
+      if (p.rang >= 0) this.hisser(p);
+      if (p.leve < 1) continue;
+      this.hissages.delete(p);
+      if (p.rang < 0) continue;
+      this.drapeaux.draps.getColorAt(p.rang, TON);
+      const f = p.lieu.drapeau!;
+      const en = p.groupe.position.clone().add(new THREE.Vector3(f[0] + 0.2, p.objet.kind === 'ville' ? 1.6 : 1, f[2]));
+      this.particules.emettre({ grain: 'eclat', en, nombre: 26, couleur: TON, couleur2: 0xfff2c8, rayon: 0.2, vitesse: 1.4, gravite: -1.2, duree: 0.9, taille: 0.24 });
+    }
+    this.drapeaux.mats.instanceMatrix.needsUpdate = this.drapeaux.draps.instanceMatrix.needsUpdate = true;
   }
 
   /* ───────────────── Héros ───────────────── */
@@ -626,8 +780,7 @@ export class SceneAventure implements Tableau {
         drap.position.set(-0.2, 0.25, -0.22);
         groupe.add(drap);
         this.scene.add(groupe);
-        j = { groupe, fig: null, banniere: toile, clef: '', pos: this.point(h.at), cap: 0.5, enMarche: false };
-        groupe.position.copy(j.pos);
+        j = { groupe, fig: null, banniere: toile, at: null, pos: new THREE.Vector3(), cap: 0.5, enMarche: false };
         this.jetons.set(h.uid, j);
         const jet = j;
         const faction = g.players[h.owner]?.faction ?? 'granit';
@@ -642,8 +795,11 @@ export class SceneAventure implements Tableau {
         }).catch(() => undefined);
       }
       if (!j.enMarche) {
-        j.pos.copy(this.point(h.at));
-        j.groupe.position.copy(j.pos);
+        if (!j.at || !sameCoord(j.at, h.at)) {
+          j.pos.copy(this.appui(h.at, j.at));
+          j.at = h.at;
+          j.groupe.position.copy(j.pos);
+        }
       }
       const i = h.at.row * this.monde.cols + h.at.col;
       const visible = h.downUntilTurn <= g.turn && (h.owner === vu || this.brumeCible[i * 2 + 1]! > 0);
@@ -662,11 +818,36 @@ export class SceneAventure implements Tableau {
     if (j && centrer) void this.cam.voler(j.groupe.position.x, j.groupe.position.z);
   }
 
+  /** Où se tient un héros dans sa case : au bord du seuil, pour qu'on voie le lieu et sa porte. */
+  private appui(c: MapCoord, de: MapCoord | null, halte = true): THREE.Vector3 {
+    const q = this.poseEn(c);
+    const ecart = q && HALTES[q.objet.kind];
+    if (!q || (MENUS.has(q.objet.kind) && !(ecart && halte))) return this.point(c);
+    const o = q.groupe.position;
+    const [dx, dz] = ecart ?? [0.95, 0.5];
+    let x = halte ? 0 : c.col + 0.5;
+    const z = o.z + dz;
+    if (halte) {
+      const libre = (cote: number): boolean => {
+        const [a, b] = [Math.floor(o.x + cote * dx), Math.floor(z)];
+        const i = b * this.monde.cols + a;
+        const u = this.parCase.get(i);
+        return this.monde.terrain[i] !== 7 && this.monde.terrain[i] !== 8 && (!u || u === q.objet.uid);
+      };
+      /* le drapeau flotte à gauche, la garde veille à droite ; un gardien, on l'aborde du côté d'où l'on vient */
+      const cote = q.objet.kind === 'garde' ? (de && de.col > c.col ? 1 : -1) : q.figurine || (!q.lieu.drapeau && de && de.col < c.col) ? -1 : 1;
+      x = o.x + dx * (libre(cote) || !libre(-cote) ? cote : -cote);
+    }
+    return new THREE.Vector3(x, this.hauteurMarche(x, z), z);
+  }
+
   /** Fait marcher un héros case après case, à une allure que l'œil suit. */
-  async marcher(uid: HeroUid, chemin: readonly MapCoord[], o: { suivre: boolean; rapide?: number } = { suivre: true }): Promise<void> {
+  async marcher(uid: HeroUid, chemin: readonly MapCoord[], o: Marche = { suivre: true }): Promise<void> {
     const j = this.jetons.get(uid);
     if (!j || !chemin.length) return;
-    const pts = [j.groupe.position.clone(), ...chemin.map((c) => this.point(c))];
+    const fin = chemin[chemin.length - 1]!;
+    if (j.at && chemin.length === 1 && chebyshev(j.at, fin) > 1) return this.passer(uid, j, fin, o);
+    const pts = [j.groupe.position.clone(), ...chemin.map((c, i) => this.appui(c, chemin[i - 1] ?? j.at, i === chemin.length - 1))];
     j.enMarche = true;
     if (j.fig) {
       j.fig.marche = true;
@@ -681,6 +862,8 @@ export class SceneAventure implements Tableau {
     await new Promise<void>((fin) => {
       let t = 0;
       let dernierPas = -1;
+      let foulee = 0;
+      let touchees = 0;
       this.marches.set(uid, (dt) => {
         t = Math.min(1, t + (dt * this.presse) / duree);
         const lisse = allure(t, n);
@@ -699,7 +882,12 @@ export class SceneAventure implements Tableau {
           const c = chemin[Math.min(n - 1, pas)]!;
           this.evenements.pas?.(uid, this.monde.terrain[c.row * this.monde.cols + c.col]!);
         }
-        if (Math.random() < dt * 14) this.particules.emettre({ grain: 'poussiere', en: p.clone().add(new THREE.Vector3(0, 0.05, 0)), nombre: 2, couleur: 0x9c8a68, rayon: 0.15, vitesse: 0.25, gravite: 0.1, duree: 0.8, taille: 0.22 });
+        if (Math.floor(lisse * n * 2.5) > foulee) {
+          foulee = Math.floor(lisse * n * 2.5);
+          this.fouler(p, tan);
+        }
+        /* la porte s'ouvre un peu avant qu'on y soit */
+        while (touchees < n && lisse * n > touchees + 0.45) this.toucher(chemin[touchees++]!, o, touchees === n);
         if (t >= 1) {
           this.marches.delete(uid);
           fin();
@@ -707,9 +895,70 @@ export class SceneAventure implements Tableau {
       });
     });
     j.enMarche = false;
+    j.at = fin;
+    j.pos.copy(pts[pts.length - 1]!);
+    /* il fait face à la porte */
+    const q = this.poseEn(fin);
+    if (q && (q.lieu.pieces.length || q.figurine)) j.cap = Math.atan2(q.groupe.position.x - j.pos.x, q.groupe.position.z - j.pos.z);
     if (j.fig) j.fig.marche = false;
     if (o.suivre) this.cam.suivi = null;
   }
+
+  /** Les sabots marquent le sol : poussière, brins d'herbe, éclaboussures ou neige. */
+  private fouler(p: THREE.Vector3, tan: THREE.Vector3): void {
+    const t = this.monde.terrain[Math.floor(p.z) * this.monde.cols + Math.floor(p.x)]!;
+    for (const s of communs.uGivre.value > 0.4 && t !== 7 ? NEIGE : (SOLS[t] ?? SOLS[1]!)) {
+      const vers = tan.clone().multiplyScalar(s.gravite ? -0.8 : -0.35).setY(s.gravite ? 1.3 : 0.2);
+      this.particules.emettre({ rayon: 0.16, vitesse: 0.35, gravite: 0.1, ...s, en: p.clone().addScaledVector(tan, -0.2).setY(p.y + 0.05), vers });
+    }
+  }
+
+  /** teinte du prochain passage : celle de l'école quand un sort l'ouvre */
+  magie = PASSAGE;
+  /** Borne, monolithe ou sort : on disparaît ici, on reparaît là-bas. */
+  private async passer(uid: HeroUid, j: Jeton, c: MapCoord, o: Marche): Promise<void> {
+    const g = j.groupe;
+    const vers = this.appui(c, null);
+    const teinte = this.magie;
+    this.magie = PASSAGE;
+    j.enMarche = true;
+    this.presse = 1;
+    this.seuils.passage(g.position, teinte);
+    const la = o.suivre ? 0.95 : 0.5;
+    await new Promise<void>((fin) => {
+      let t = 0;
+      this.marches.set(uid, (dt) => {
+        const avant = t;
+        t += dt * this.presse;
+        /* il s'étire en un trait de lumière, puis se rassemble */
+        const k = t < la ? Math.max(0, 1 - t / 0.35) : Math.min(1, (t - la) / 0.3);
+        g.scale.set(Math.max(0.001, k * k), 1 + (1 - k) * 1.1, Math.max(0.001, k * k));
+        if (avant < 0.35 && t >= 0.35 && o.suivre) void this.cam.voler(vers.x, vers.z, undefined, 0.55 / this.presse);
+        if (avant < la && t >= la) {
+          const f = this.vu ? o.apres?.players[this.vu]?.fog : null;
+          if (f) this.reveler(f, false);
+          g.position.copy(vers);
+          this.seuils.passage(vers, teinte);
+        }
+        if (t < la + 0.3) return;
+        this.marches.delete(uid);
+        fin();
+      });
+    });
+    g.scale.setScalar(1);
+    j.enMarche = false;
+    j.at = c;
+    j.pos.copy(vers);
+  }
+
+  /** Un sort de voyage : le cercle de son école s'ouvre sous le héros. */
+  incanter(uid: HeroUid, couleur: number, cible?: MapCoord): void {
+    const j = this.jetons.get(uid);
+    if (!j?.groupe.visible) return;
+    this.seuils.cercle(j.groupe.position, couleur);
+    if (cible) this.seuils.cercle(this.point(cible), couleur);
+  }
+
   private readonly marches = new Map<HeroUid, (dt: number) => void>();
 
   /** On quitte la carte : chacun est rendu à destination, et personne n'attend plus une marche. */
@@ -717,9 +966,9 @@ export class SceneAventure implements Tableau {
     for (const m of [...this.marches.values()]) m(1e6);
   }
 
-  /** Un clic pendant la marche : on arrive trois fois plus vite, sans rien sauter. */
+  /** Un clic pendant la marche ou un effet : on y est trois fois plus vite, sans rien sauter. */
   presserLePas(): void {
-    if (this.marches.size) this.presse = 3;
+    this.presse = 3;
   }
 
   /* ───────────────── Chemins et portée ───────────────── */
@@ -816,11 +1065,6 @@ export class SceneAventure implements Tableau {
   }
   private vitesseHeure = 0.12;
 
-  recolter(en: MapCoord, couleur: number): void {
-    const p = this.point(en).add(new THREE.Vector3(0, 0.5, 0));
-    this.particules.emettre({ grain: 'eclat', en: p, nombre: 26, couleur, couleur2: 0xfff0c0, rayon: 0.4, vitesse: 1.1, gravite: -0.8, duree: 1.1, taille: 0.26 });
-  }
-
   /* ───────────────── Boucle ───────────────── */
 
   taille(_l: number, _h: number): void {
@@ -830,7 +1074,12 @@ export class SceneAventure implements Tableau {
   }
 
   animer(dt: number, temps: number): void {
+    const vif = dt * this.presse;
     for (const f of [...this.marches.values()]) f(dt);
+    this.effets.animer(vif);
+    this.animerDeparts(vif);
+    this.animerDrapeaux(vif);
+    if (this.presse > 1 && !this.marches.size && !this.effets.actifs && !this.hissages.size) this.presse = 1;
     this.cam.animer(dt, temps);
     /* la boussole tourne : les dessins nous suivent du regard */
     if (Math.abs(vue.azimut - this.tournee) > 0.002 || (vue.azimut !== 0 && ++this.battement % 30 === 0)) {
@@ -874,7 +1123,7 @@ export class SceneAventure implements Tableau {
       if (p === this.survole) p.figurine?.lisere(0xffd27a, 0.9);
       else p.figurine?.lisere(0xffd27a, 0);
     }
-    for (const p of this.mourants) p.figurine?.animer(dt);
+    for (const f of this.mourants) f.animer(vif);
     if (temps > this.prochaineFumee) {
       this.prochaineFumee = temps + 0.16;
       for (const p of this.poses.values()) {
@@ -886,6 +1135,7 @@ export class SceneAventure implements Tableau {
     }
     for (const [uid, j] of this.jetons) {
       if (!j.groupe.visible) continue;
+      if (!j.enMarche && j.groupe.position.distanceToSquared(j.pos) > 1e-5) j.groupe.position.lerp(j.pos, Math.min(1, dt * 5));
       j.fig?.animer(dt);
       j.fig?.orienter(j.cap);
       const choisi = uid === this.selection;
@@ -911,7 +1161,9 @@ export class SceneAventure implements Tableau {
   liberer(): void {
     this.acheverLesMarches();
     this.debranche();
-    for (const p of [...this.poses.values(), ...this.mourants]) p.figurine?.liberer();
+    for (const p of this.poses.values()) p.figurine?.liberer();
+    for (const f of this.mourants) f.liberer();
+    this.effets.liberer();
     for (const j of this.jetons.values()) j.fig?.liberer();
     this.terrain.liberer();
     this.foret.liberer();

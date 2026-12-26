@@ -116,6 +116,8 @@ export async function exemplaire(nom: string, envergure: number, o: { parHauteur
   mesh.scale.setScalar(k);
   mesh.castShadow = true;
   mesh.receiveShadow = !m.peint;
+  mesh.name = nom;
   mesh.userData['peint'] = m.peint;
+  mesh.userData['relief'] = m.relief;
   return mesh;
 }

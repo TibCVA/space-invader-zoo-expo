@@ -5,7 +5,7 @@ import { buildWorld } from '@auvergne/map';
 import type { MapObject } from '@auvergne/engine';
 import { describe, expect, it } from 'vitest';
 import { imageDuLieu } from '../jeu/recits.js';
-import { lieu } from './lieux.js';
+import { lieu, PORTES } from './lieux.js';
 
 const PUBLIC = new URL('../../public', import.meta.url).pathname;
 const fichier = (m: string): boolean => ['carte', 'decor', 'batiments'].some((d) => existsSync(`${PUBLIC}/img/${d}/${m}.webp`));
@@ -36,6 +36,14 @@ describe('les lieux de la carte', () => {
       const image = imageDuLieu(o);
       expect(existsSync(PUBLIC + image), image).toBe(true);
       if (['mine', 'banque', 'demeure'].includes(o.kind)) expect(image).toContain(`/${l.pieces[0]!.m}.webp`);
+    }
+  });
+
+  it('chaque porte est peinte sur un dessin qui existe, et tient dans son cadre', () => {
+    for (const [m, [g, b, l, h]] of Object.entries(PORTES)) {
+      expect(fichier(m), m).toBe(true);
+      expect(Math.min(g, b, l, h), m).toBeGreaterThan(0);
+      expect(Math.max(g + l, b + h), m).toBeLessThan(1);
     }
   });
 });
