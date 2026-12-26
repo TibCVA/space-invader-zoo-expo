@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { anecdoteDe, BUILDINGS, HEROES } from '@auvergne/content';
 import { computePath, canBuild, dayOf, heroStats, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
-import type { GameState, HeroInstance, HeroUid, MapObject, PlayerId, TownState, WorldMap } from '@auvergne/engine';
+import type { GameState, HeroInstance, HeroUid, MapObject, PlayerId, TownState, TownUid, WorldMap } from '@auvergne/engine';
 import type { Cible } from '../carte/aventure.js';
 import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
@@ -212,6 +212,13 @@ function partir(): void {
   confirmerChemin();
 }
 
+/** On entre par la porte peinte : l'étiquette du lieu ne reste pas en travers. */
+function franchir(cite: TownUid): void {
+  cacherBulle();
+  poserEtiquette(null);
+  regie().allerEnCite(cite, true);
+}
+
 function agirSurPlace(g: GameState, h: HeroInstance): void {
   const o = Object.values(g.objects).find((x) => sameCoord(x.entrance, h.at) && revisiteDe(g, h, x).possible);
   if (o) dispatch({ type: 'HeroInteract', hero: h.uid, object: o.uid });
@@ -244,7 +251,7 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
   }
   if (q.heros && q.heros.owner === moi) {
     if (q.heros.uid === mien?.uid) {
-      if (q.heros.inTown) regie().allerEnCite(q.heros.inTown, true);
+      if (q.heros.inTown) franchir(q.heros.inTown);
       else volet('heros');
     } else if (mien && chemin && sameCoord(chemin.to, q.case)) partir();
     else {
@@ -255,7 +262,7 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
   }
   const cite = q.objet?.kind === 'ville' || q.objet?.kind === 'village' ? g.towns[String(q.objet.data['townUid'])] : null;
   if (cite?.owner === moi && (!mien || sameCoord(mien.at, q.case))) {
-    regie().allerEnCite(cite.uid, true);
+    franchir(cite.uid);
     return;
   }
   if (!mien || g.activePlayer !== moi) {

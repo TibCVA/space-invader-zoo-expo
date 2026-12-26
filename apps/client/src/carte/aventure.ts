@@ -559,7 +559,8 @@ export class SceneAventure implements Tableau {
       const seul = o.kind === 'garde';
       void Figurine.creer(garde, { ...mo, hauteur: (0.62 + mo.hauteur * 0.3) * (seul ? 1 : 0.8) })
         .then((f) => {
-          if (this.poses.get(o.uid) !== pose) {
+          /* battue avant d'être dessinée, la garde ne revient pas */
+          if (this.poses.get(o.uid) !== pose || pose.clef !== clef) {
             f.liberer();
             return;
           }
@@ -841,6 +842,22 @@ export class SceneAventure implements Tableau {
     return new THREE.Vector3(x, this.hauteurMarche(x, z), z);
   }
 
+  /** Un rival ne se montre que là où l'on voit ; les nôtres, toujours. */
+  private paraitre(uid: HeroUid, j: Jeton): boolean {
+    const { x, z } = j.groupe.position;
+    return (j.groupe.visible = this.etat?.heroes[uid]?.owner === this.vu || this.brumeCible[(Math.floor(z) * this.monde.cols + Math.floor(x)) * 2 + 1]! > 0);
+  }
+
+  /** Des pas que personne n'a vus : le pion est déjà au bout. */
+  deplacer(uid: HeroUid, c: MapCoord): void {
+    const j = this.jetons.get(uid);
+    if (!j || j.enMarche) return;
+    j.pos.copy(this.appui(c, j.at));
+    j.at = c;
+    j.groupe.position.copy(j.pos);
+    this.paraitre(uid, j);
+  }
+
   /** Fait marcher un héros case après case, à une allure que l'œil suit. */
   async marcher(uid: HeroUid, chemin: readonly MapCoord[], o: Marche = { suivre: true }): Promise<void> {
     const j = this.jetons.get(uid);
@@ -871,6 +888,7 @@ export class SceneAventure implements Tableau {
         const tan = courbe.getTangent(lisse);
         p.y = this.hauteurMarche(p.x, p.z);
         j.groupe.position.copy(p);
+        const vu = this.paraitre(uid, j);
         const cap = Math.atan2(tan.x, tan.z);
         let d = cap - j.cap;
         while (d > Math.PI) d -= 2 * Math.PI;
@@ -880,14 +898,14 @@ export class SceneAventure implements Tableau {
         if (pas !== dernierPas) {
           dernierPas = pas;
           const c = chemin[Math.min(n - 1, pas)]!;
-          this.evenements.pas?.(uid, this.monde.terrain[c.row * this.monde.cols + c.col]!);
+          if (vu) this.evenements.pas?.(uid, this.monde.terrain[c.row * this.monde.cols + c.col]!);
         }
         if (Math.floor(lisse * n * 2.5) > foulee) {
           foulee = Math.floor(lisse * n * 2.5);
-          this.fouler(p, tan);
+          if (vu) this.fouler(p, tan);
         }
         /* la porte s'ouvre un peu avant qu'on y soit */
-        while (touchees < n && lisse * n > touchees + 0.45) this.toucher(chemin[touchees++]!, o, touchees === n);
+        for (; touchees < n && lisse * n > touchees + 0.45; touchees++) if (vu) this.toucher(chemin[touchees]!, o, touchees === n - 1);
         if (t >= 1) {
           this.marches.delete(uid);
           fin();
@@ -913,17 +931,17 @@ export class SceneAventure implements Tableau {
     }
   }
 
-  /** teinte du prochain passage : celle de l'école quand un sort l'ouvre */
-  magie = PASSAGE;
+  /** teinte du prochain passage : celle de l'école quand un sort l'ouvre, sinon celle des bornes */
+  magie: number | null = null;
   /** Borne, monolithe ou sort : on disparaît ici, on reparaît là-bas. */
   private async passer(uid: HeroUid, j: Jeton, c: MapCoord, o: Marche): Promise<void> {
     const g = j.groupe;
     const vers = this.appui(c, null);
-    const teinte = this.magie;
-    this.magie = PASSAGE;
+    const teinte = this.magie ?? PASSAGE;
+    this.magie = null;
     j.enMarche = true;
     this.presse = 1;
-    this.seuils.passage(g.position, teinte);
+    if (g.visible) this.seuils.passage(g.position, teinte);
     const la = o.suivre ? 0.95 : 0.5;
     await new Promise<void>((fin) => {
       let t = 0;
@@ -938,7 +956,7 @@ export class SceneAventure implements Tableau {
           const f = this.vu ? o.apres?.players[this.vu]?.fog : null;
           if (f) this.reveler(f, false);
           g.position.copy(vers);
-          this.seuils.passage(vers, teinte);
+          if (this.paraitre(uid, j)) this.seuils.passage(vers, teinte);
         }
         if (t < la + 0.3) return;
         this.marches.delete(uid);
