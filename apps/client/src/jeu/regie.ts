@@ -13,6 +13,7 @@ import type { SceneCombat } from '../combat/scene.js';
 import { demarrerTheme, jouerEffet, reglerAmbiance } from '../landing/audio-bridge.js';
 import { campDuJoueur, type Camp } from '../logique/combat.js';
 import { casesAtteignables } from '../logique/portee.js';
+import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
 import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, selectionner, subscribe } from '../state/store.js';
@@ -492,6 +493,9 @@ export class Regie {
     if (campDuJoueur(g.combat, moi) === null) return;
     /* en ligne, c'est la maison qui a la main qui mène l'affrontement */
     if (this.enLigne && g.activePlayer !== moi) return;
+    /* la garnison d'en face n'est parfois connue ici que de loin : on attend celle du serveur,
+       dont la réponse rappelle cette fonction, sous peine de fêter une victoire qui n'a pas eu lieu */
+    if (this.enLigne && envoisEnVol() > 0) return;
     jouerEffet('alerte');
     this.poser({ prelude: g.combat });
   }

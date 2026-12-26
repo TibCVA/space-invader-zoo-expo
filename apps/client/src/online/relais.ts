@@ -12,15 +12,16 @@
  *     simultanés porteraient la même séquence, et le second serait refusé.
  *  2. **L'état du serveur n'est adopté que file vide.** Avant, il ignore les
  *     ordres encore en file : l'adopter ferait reculer l'écran.
- *  3. **Une coupure ne perd rien.** L'ordre garde sa place et sa clef
- *     d'idempotence, et repart au retour du réseau. Seul un refus définitif
- *     vide la file ; on relit alors l'état du serveur, qui fait foi.
+ *  3. **Une coupure ne perd rien, une page fermée non plus.** L'ordre garde sa
+ *     place et sa clef d'idempotence, et repart au retour du réseau ou à la
+ *     réouverture. Seul un refus définitif vide la file ; on relit alors
+ *     l'état du serveur, qui fait foi.
  */
 
 import type { Command } from '@auvergne/engine';
 import type { PartyStatePayload } from '@auvergne/protocol';
 import { magasin } from '../ui/magasin.js';
-import { ErreurPartie, estTemporaire, lireEtat } from './api.js';
+import { ErreurPartie, envoyerCommande, estTemporaire, lireEtat } from './api.js';
 import { MESSAGE_CONFLIT, attenteRetrait, envoyerCommandeFiable, nouvelleCleIdempotence } from './commandes.js';
 
 /** Ce qu'il faut savoir pour parler au serveur d'une partie en cours. */
@@ -111,6 +112,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', reessayer);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') reessayer();
+    else toutExpedier();
   });
 }
 
@@ -130,33 +132,59 @@ function sommeil(ms: number): Promise<void> {
 
 /**
  * Un téléphone ferme volontiers une page laissée en arrière-plan. Les ordres
- * pas encore partis sont donc notés sur l'appareil, avec la séquence sur
- * laquelle ils ont été donnés.
+ * pas encore confirmés sont donc notés sur l'appareil, avec leur clef et la
+ * séquence à laquelle partait le premier ; chacun la fait avancer d'un cran.
  */
 const clefDeFile = (code: string): string => `forez.ordres.${code}`;
 
 function noterFile(c: Courrier): void {
   try {
     if (c.file.length === 0) localStorage.removeItem(clefDeFile(c.code));
-    else localStorage.setItem(clefDeFile(c.code), JSON.stringify({ seq: c.seq, commandes: c.file.map((o) => o.commande) }));
+    else localStorage.setItem(clefDeFile(c.code), JSON.stringify({ seq: c.seq, ordres: c.file }));
   } catch {
     /* Stockage refusé : la file vit au moins le temps de la page. */
   }
 }
 
+/** Clef des ordres repris d'une page fermée : le serveur reconnaît ainsi ceux qu'il a déjà. */
+const clefs = new WeakMap<Command, string>();
+
 /**
- * Les ordres restés en plan à la fermeture de la page, à rejouer. Rien si la
- * partie a avancé depuis : ils ne s'appliquent qu'à l'état où ils ont été donnés.
+ * Les ordres restés en plan à la fermeture de la page, à rejouer à l'écran. Si
+ * la partie a avancé depuis, autant d'entre eux sont sans doute déjà arrivés :
+ * ceux-là repartent tels quels, et le serveur dira si c'étaient bien eux.
  */
-export function ordresOublies(code: string, seq: number): Command[] {
-  if (tournees.has(code)) return [];
+export function ordresOublies(): Command[] {
+  const c = contexte;
+  if (c === null || c.enRoute) return [];
+  const notes = notesDe(c.code);
+  if (notes === null || notes.seq > c.seq) return [];
+  const arrives = c.seq - notes.seq;
+  c.file = notes.ordres.slice(0, arrives);
+  c.seq = notes.seq;
+  noterFile(c);
+  if (c.file.length > 0) void porter(c);
+  const suite = notes.ordres.slice(arrives);
+  for (const o of suite) clefs.set(o.commande, o.cle);
+  return suite.map((o) => o.commande);
+}
+
+function notesDe(code: string): { seq: number; ordres: Ordre[] } | null {
   try {
-    const lu = JSON.parse(localStorage.getItem(clefDeFile(code)) ?? 'null') as { seq?: number; commandes?: Command[] } | null;
-    localStorage.removeItem(clefDeFile(code));
-    return lu?.seq === seq && Array.isArray(lu.commandes) ? lu.commandes : [];
+    const lu = JSON.parse(localStorage.getItem(clefDeFile(code)) ?? 'null') as { seq?: number; ordres?: Ordre[] } | null;
+    return typeof lu?.seq === 'number' && Array.isArray(lu.ordres) ? { seq: lu.seq, ordres: lu.ordres } : null;
   } catch {
-    return [];
+    return null; // stockage refusé, ou notes abîmées
   }
+}
+
+/**
+ * La page se cache, peut-être pour de bon : tout part d'un coup, sans attendre
+ * les réponses. Sans risque : le serveur refuse une séquence qui ne suit pas,
+ * et la tournée ordinaire, si la page vit encore, renverra les mêmes clefs.
+ */
+export function toutExpedier(): void {
+  for (const c of tournees.values()) c.file.forEach((o, i) => void envoyerCommande(c.code, o.commande, o.cle, c.seq + i).catch(() => undefined));
 }
 
 /* ═══════════════════════════════ L'envoi ═════════════════════════════════ */
@@ -168,7 +196,7 @@ export function ordresOublies(code: string, seq: number): Command[] {
 export function transmettre(commande: Command): boolean {
   const c = contexte;
   if (c === null) return false;
-  c.file.push({ commande, cle: nouvelleCleIdempotence() });
+  c.file.push({ commande, cle: clefs.get(commande) ?? nouvelleCleIdempotence() });
   noterFile(c);
   if (c.enRoute) reessayer();
   else void porter(c);
@@ -194,7 +222,9 @@ async function porter(c: Courrier): Promise<void> {
     panne.poser({ enAttente: false });
     if (r.issue === 'applique') {
       c.file.shift();
-      c.seq = r.charge.seq;
+      /* Au renvoi d'un ordre déjà reçu, la séquence du serveur compte aussi ce qui l'a suivi :
+         la suite s'annonce à SA place, et sera refusée si un autre a joué entre-temps. */
+      c.seq = c.file.length === 0 ? r.charge.seq : c.seq + 1;
       noterFile(c);
       const { journal, toursIa, etat } = r.charge;
       if (c.file.length === 0) echo = { journal, toursIa, avertissement: null, refus: null, etat };

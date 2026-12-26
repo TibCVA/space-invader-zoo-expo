@@ -1,7 +1,7 @@
 /** Le lien privé : la clef est rangée, l'adresse nettoyée, et rien n'est écrasé sans accord. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jetonDe, lienDePartage, lienPrive, retenirJeton } from './online/api.js';
-import { lireAdresse, parseRoute } from './router.js';
+import { lireAdresse, navigate, parseRoute, route, subscribeRoute } from './router.js';
 
 const CODE = 'FOREZ-7K2P';
 const [A, B] = ['a'.repeat(32), 'b'.repeat(32)];
@@ -43,5 +43,19 @@ describe('le lien privé', () => {
     l.hash = new URL(lienPrive(CODE)!).hash;
     expect(l.hash).toBe(`#/en-ligne/${CODE}/${A}`);
     expect(parseRoute(lireAdresse())).toEqual({ name: 'en-ligne-partie', code: CODE });
+  });
+});
+
+describe('changer d’écran', () => {
+  it('est su dès le retour de navigate, sans attendre l’événement du navigateur', () => {
+    ouvrir('#/');
+    navigate({ name: 'partie' });
+    const vues: string[] = [];
+    const fin = subscribeRoute(() => vues.push(route().name));
+    /* « Sauver et quitter » vide la partie à la ligne suivante : l'écran doit déjà être l'accueil */
+    navigate({ name: 'accueil' });
+    fin();
+    expect(route().name).toBe('accueil');
+    expect(vues).toEqual(['accueil']);
   });
 });

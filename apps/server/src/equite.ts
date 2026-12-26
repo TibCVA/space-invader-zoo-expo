@@ -6,26 +6,34 @@
  *
  * Mais le navigateur joue chaque ordre chez lui avant la réponse. Un masque
  * trop fort lui ferait annoncer des sottises — une maison éteinte, une fausse
- * victoire. D'où trois choix :
+ * victoire. D'où quatre choix :
  *
  *  - un héros hors de vue reste compté, sans rien d'autre que son nom : une
  *    bannière sans héros ni cité passerait pour vaincue ;
  *  - une garnison connue de loin se donne en ordre de grandeur, celui-là même
  *    qu'affiche la fiche d'inspection ;
+ *  - un lieu jamais vu est servi comme au premier jour, sans trace de passage :
+ *    c'est ce qu'il est presque toujours, et ce que le moteur local peut supposer
+ *    de mieux ;
  *  - le hasard à venir se cache aux bannières qui attendent, pas à celle qui
  *    joue : les coups d'une bataille, le butin et les choix de niveau
  *    s'affichent avant la réponse, et seraient tous faux.
  */
+import { CREATURES } from '@auvergne/content';
 import {
+  LEDGER_UID,
   VICTORY_TUNING,
   emptyResources,
   scoreOf,
+  weekOf,
   type ArmyStack,
   type GameState,
   type HeroInstance,
   type MapCoord,
+  type MapObject,
   type PlayerId,
   type TownState,
+  type WorldMap,
 } from '@auvergne/engine';
 import { journalServi } from './chronique.js';
 
@@ -35,8 +43,12 @@ const SOUS_LES_YEUX = 2;
 /** Planchers des effectifs vus de loin (« une bande de », « une horde de »…). */
 const PALIERS = [1000, 500, 250, 100, 50, 20, 10, 5, 1];
 
+/** Qui tient une cité, un Sceau ou la Maison du Trésor se crie aux quatre portes. */
+const PUBLICS: readonly MapObject['kind'][] = ['ville', 'village', 'sceau', 'maison_tresor'];
+
 /** Masque sur place un état fraîchement relu du stockage. */
-export function masquerPour(state: GameState, moi: PlayerId, cols: number): void {
+export function masquerPour(state: GameState, moi: PlayerId, world: WorldMap): void {
+  const { cols } = world;
   state.journal = journalServi(state.journal, moi);
   const rivaux = Object.values(state.players).filter((p) => p.id !== moi);
   for (const p of rivaux) p.fog = new Uint8Array(p.fog.length);
@@ -73,6 +85,8 @@ export function masquerPour(state: GameState, moi: PlayerId, cols: number): void
     }
   }
 
+  masquerLieux(state, rivaux.flatMap((p) => [p.id, ...p.heroes]), world, vu);
+
   rivaux.forEach((p, i) => {
     p.buildQueue = [];
     p.tavernOffers = [];
@@ -82,6 +96,43 @@ export function masquerPour(state: GameState, moi: PlayerId, cols: number): void
     const manque = Math.max(0, renoms[i] - scoreOf(state, p.id));
     p.resources.ecus = manque * VICTORY_TUNING.scoreTreasureDivisor;
   });
+}
+
+/** Efface des lieux de la carte, et du registre du monde, les pas des rivaux. */
+function masquerLieux(state: GameState, rivaux: string[], world: WorldMap, vu: (at: MapCoord) => number): void {
+  const tus = new Set(rivaux);
+  for (const modele of world.objects) {
+    const o = state.objects[modele.uid];
+    if (o === undefined) continue;
+    if (vu(o.at) === 0 && vu(o.entrance) === 0 && !PUBLICS.includes(o.kind)) {
+      const neuf = structuredClone(modele);
+      if (o.kind === 'demeure') neuf.data.stock = recrues(neuf, weekOf(state.turn) - 1);
+      state.objects[o.uid] = neuf;
+      tus.add(o.uid);
+      continue;
+    }
+    const visiteurs = o.visitedBy?.filter((p) => !tus.has(p)) ?? [];
+    if (visiteurs.length > 0) o.visitedBy = visiteurs;
+    else delete o.visitedBy;
+    // Lecteurs, élèves, pèlerins : des tables rangées par bannière ou par héros.
+    for (const [nom, table] of Object.entries(o.data)) {
+      if (typeof table !== 'object' || table === null || Array.isArray(table)) continue;
+      for (const r of rivaux) delete (table as Record<string, unknown>)[r];
+      if ('honore' in table && Array.isArray(table.honore)) table.honore = table.honore.filter((p) => !tus.has(String(p)));
+      if (Object.keys(table).length === 0) delete o.data[nom];
+    }
+  }
+  const registre = state.objects[LEDGER_UID]?.data ?? {};
+  for (const clef of Object.keys(registre)) {
+    // Le compte à rebours d'une victoire, lui, est public.
+    if (!clef.startsWith('victoire.') && clef.split('.').some((m) => tus.has(m))) delete registre[clef];
+  }
+}
+
+/** Les recrues d'une demeure que personne n'a visitée : elles s'y pressent quatre semaines, pas plus. */
+function recrues(demeure: MapObject, semaines: number): unknown {
+  const croissance = CREATURES[String(demeure.data.creature)]?.growth;
+  return croissance === undefined ? demeure.data.stock : Number(demeure.data.stock ?? 0) + croissance * Math.min(semaines, 4);
 }
 
 function masquerCite(state: GameState, t: TownState, connue: boolean): void {

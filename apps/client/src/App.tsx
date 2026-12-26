@@ -41,6 +41,7 @@ function Ecrans(): ReactElement {
   useEffect(() => {
     cacherBulle();
     if (!enPartie) {
+      repris.current = false;
       if (lieu === 'menu') void regie().accueillir();
       return;
     }

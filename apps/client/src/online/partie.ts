@@ -168,7 +168,7 @@ export async function installerPartieEnLigne(charge: PartyStatePayload): Promise
   chargerPartie({ state, world, setup, localPlayer: charge.monSlot as PlayerId, enLigne: code });
   chroniquer(charge, state, true);
   /* la page s'était fermée avec des ordres encore en poche : on les redonne */
-  for (const commande of ordresOublies(code, charge.seq)) if (!dispatch(commande).ok) break;
+  for (const commande of ordresOublies()) if (!dispatch(commande).ok) break;
 }
 
 /** Remplace l'état affiché par celui du serveur, s'il est plus frais et si aucun ordre n'attend. */

@@ -106,6 +106,7 @@ import {
   describe,
   emptySeat,
   estConfiee,
+  oublierAppareils,
   seatOfIdentity,
   seatOfToken,
   type AiProfile,
@@ -122,6 +123,9 @@ import {
  * main — une partie ne peut pas se dérouler toute seule dans une requête HTTP.
  */
 const MAX_TOURS_IA = 8;
+
+/** Appareils retenus par partie : un navigateur qui refuse les cookies en semble un neuf à chaque visite. */
+const MAX_APPAREILS = 50;
 
 /** Nombre d'essais pour tirer un code de partie libre. */
 const ESSAIS_CODE = 24;
@@ -268,6 +272,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
 
   app.get(`${PARTIES_API.racine}/:code`, async (request, reply) => {
     const party = await charger(ctx, request);
+    await retenirAppareil(ctx, party, request);
     return reply
       .header('cache-control', 'no-store')
       .send(salonPublic(party, request, jetonDe(request)));
@@ -465,6 +470,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
     const party = await charger(ctx, request);
     const seat = maBanniere(party, request);
     if (party.etat === null) fail('partie_non_lancee', MESSAGES_PARTIE.nonLancee);
+    await retenirAppareil(ctx, party, request);
     const world = await mondes.de(party);
 
     const depuis = query.value.depuis === undefined ? -1 : Number.parseInt(query.value.depuis, 10);
@@ -473,7 +479,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       return reply.code(304).header('cache-control', 'no-store').send();
     }
 
-    return reply.header('cache-control', 'no-store').send(etatPublic(party, seat.slot, world.cols));
+    return reply.header('cache-control', 'no-store').send(etatPublic(party, seat.slot, world));
   });
 
   /* ── Le monde figé ────────────────────────────────────────────────────── */
@@ -519,7 +525,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
         if (deja.joueur !== seat.slot) fail('jeton_invalide', MESSAGES_PARTIE.cleAutreJoueur);
         return {
           statut: 200,
-          corps: reponseCommande(p, seat.slot, world.cols, true, deja.journal, deja.toursIa),
+          corps: reponseCommande(p, seat.slot, world, true, deja.journal, deja.toursIa),
         };
       }
 
@@ -535,7 +541,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
               seq: p.seq,
               seqAttendu,
             }),
-            etat: etatPublic(p, seat.slot, world.cols),
+            etat: etatPublic(p, seat.slot, world),
           },
         };
       }
@@ -607,7 +613,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
 
       return {
         statut: 200,
-        corps: reponseCommande(p, seat.slot, world.cols, false, journal, tours.joues),
+        corps: reponseCommande(p, seat.slot, world, false, journal, tours.joues),
       };
     });
 
@@ -622,6 +628,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
     const party = await verrou(code, async () => {
       const p = await charger(ctx, request);
       const seat = maBanniere(p, request);
+      oublierAppareils(p, seat.slot);
 
       if (p.statut === 'salon') {
         // Avant le lancement, quitter libère simplement la bannière. Le `seq`
@@ -880,6 +887,28 @@ function maBanniere(party: StoredParty, request: FastifyRequest): StoredSeat {
   fail('jeton_invalide', MESSAGES_PARTIE.jetonManquant);
 }
 
+/**
+ * Un appareil entré par le lien privé n'a pour lui que la clef de la bannière.
+ * On retient qu'il la tient : sans cela, la partie manquerait à SES parties en
+ * cours, et il ne la retrouverait plus le jour où son stockage s'efface.
+ */
+async function retenirAppareil(
+  ctx: ServerContext,
+  vue: StoredParty,
+  request: FastifyRequest,
+): Promise<void> {
+  const seat = seatOfToken(vue, jetonDe(request));
+  if (seat === null || seatOfIdentity(vue, request.identity)?.slot === seat.slot) return;
+  if (Object.keys(vue.appareils ?? {}).length >= MAX_APPAREILS) return;
+  await verrou(vue.code, async () => {
+    const p = await charger(ctx, request);
+    const tenue = seatOfToken(p, jetonDe(request));
+    if (tenue === null) return;
+    p.appareils = { ...p.appareils, [request.identity]: tenue.slot };
+    await ecrire(ctx, p, request);
+  }).catch(() => undefined); // déjà consigné, et ce n'est pas une raison de refuser la lecture
+}
+
 /** Vrai si le demandeur est l'hôte : par son jeton d'hôte ou par son identité. */
 function estHote(party: StoredParty, request: FastifyRequest): boolean {
   const presente = jetonDe(request);
@@ -935,7 +964,10 @@ function refuserTriche(state: GameState, commande: Command, moi: PlayerId): void
   const mien = combat.attacker.player === moi ? 0 : 1;
   const pile = activeUnit(combat);
   if (pile === null || pile.side === mien) return;
-  if (!isDeepStrictEqual(commande.action, chooseCombatAction(state, combat))) {
+  /* Le choix passe par le même JSON que l'ordre reçu : une invocation porte « target: undefined »,
+     clef qui ne survit pas au voyage, et l'on refuserait à jamais le seul coup permis. */
+  const attendu: unknown = JSON.parse(JSON.stringify(chooseCombatAction(state, combat)));
+  if (!isDeepStrictEqual(commande.action, attendu)) {
     fail('commande_refusee', MESSAGES_PARTIE.troupesDenFace);
   }
 }
@@ -1238,9 +1270,9 @@ function salonPublic(
  * savoir. L'empreinte renvoyée reste celle de l'état autoritaire : le client ne
  * doit pas la recalculer sur ce qu'il reçoit.
  */
-function etatPublic(party: StoredParty, moi: PlayerId, cols: number): PartyStatePayload {
+function etatPublic(party: StoredParty, moi: PlayerId, world: WorldMap): PartyStatePayload {
   const state = deserializeState(party.etat ?? '{}');
-  masquerPour(state, moi, cols);
+  masquerPour(state, moi, world);
 
   const mien = party.joueurs.find((s) => s.slot === moi) ?? null;
   return {
@@ -1264,7 +1296,7 @@ function etatPublic(party: StoredParty, moi: PlayerId, cols: number): PartyState
 function reponseCommande(
   party: StoredParty,
   moi: PlayerId,
-  cols: number,
+  world: WorldMap,
   rejeu: boolean,
   journal: string[],
   toursIa: PlayerId[],
@@ -1277,6 +1309,6 @@ function reponseCommande(
     monTour: party.statut === 'en_cours' && party.activePlayer === moi,
     journal,
     toursIa,
-    etat: etatPublic(party, moi, cols),
+    etat: etatPublic(party, moi, world),
   };
 }

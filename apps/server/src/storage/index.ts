@@ -48,6 +48,7 @@ export {
   SNAPSHOT_EVERY,
   emptySeat,
   estConfiee,
+  oublierAppareils,
   seatOfIdentity,
   seatOfToken,
   sortParties,

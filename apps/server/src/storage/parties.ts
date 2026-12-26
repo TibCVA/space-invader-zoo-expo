@@ -103,6 +103,8 @@ export interface StoredParty {
   activePlayer: PlayerId | null;
   versions: SaveVersions;
   joueurs: StoredSeat[];
+  /** Les autres appareils entrés par un lien privé : identité anonyme → bannière tenue. */
+  appareils?: Record<string, PlayerId>;
   /** État courant, `null` tant que le salon n'a pas été levé. */
   etat: string | null;
   hash: string | null;
@@ -135,7 +137,7 @@ export interface PartyStore {
   getWorld(code: string): Promise<Uint8Array | null>;
   /** Remplace intégralement une partie existante. */
   putParty(party: StoredParty): Promise<void>;
-  /** Les parties où cette identité tient au moins une bannière, ou est hôte. */
+  /** Les parties où cette identité tient une bannière, sur cet appareil ou un autre, ou est hôte. */
   listPartiesOf(identity: string): Promise<StoredParty[]>;
   /** Compteur global, pour la page de diagnostic. */
   countParties(): Promise<number>;
@@ -181,11 +183,18 @@ export function seatOfToken(party: StoredParty, jeton: string | null): StoredSea
 
 /**
  * Retrouve la bannière d'une identité anonyme, y compris confiée à
- * l'ordinateur : son cousin absent garde ses droits dessus.
+ * l'ordinateur : son cousin absent garde ses droits dessus. Le dernier lien
+ * privé ouvert sur l'appareil l'emporte sur la bannière prise au salon.
  */
 export function seatOfIdentity(party: StoredParty, identity: string): StoredSeat | null {
   if (identity.length === 0) return null;
-  return party.joueurs.find((s) => s.identite === identity) ?? null;
+  const slot = party.appareils?.[identity];
+  return party.joueurs.find((s) => (slot === undefined ? s.identite === identity : s.slot === slot)) ?? null;
+}
+
+/** La bannière est rendue : aucun de ses appareils n'y a plus accès. */
+export function oublierAppareils(party: StoredParty, slot: PlayerId): void {
+  party.appareils = Object.fromEntries(Object.entries(party.appareils ?? {}).filter(([, s]) => s !== slot));
 }
 
 /**

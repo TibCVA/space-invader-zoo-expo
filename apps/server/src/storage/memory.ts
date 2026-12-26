@@ -10,6 +10,7 @@
  */
 import type { Profile, SaveSlot } from '@auvergne/protocol';
 import {
+  seatOfIdentity,
   sortParties,
   sortSlots,
   type PartyPulse,
@@ -151,8 +152,7 @@ export class MemoryStorage implements Storage {
   async listPartiesOf(identity: string): Promise<StoredParty[]> {
     const out: StoredParty[] = [];
     for (const party of this.parties.values()) {
-      const tenue = party.joueurs.some((s) => s.identite === identity);
-      if (tenue || party.hote === identity) out.push(clone(party));
+      if (seatOfIdentity(party, identity) !== null || party.hote === identity) out.push(clone(party));
     }
     return sortParties(out);
   }
