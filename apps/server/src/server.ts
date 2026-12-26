@@ -1,5 +1,5 @@
 /**
- * Serveur HTTP — Les Contes du Forez.
+ * Serveur HTTP — Les Comtes du Forez.
  *
  * Un seul service Railway sert l'interface compilée et l'API de sauvegarde.
  * Ses obligations, tirées du brief et de `docs/90-DOCUMENT-MAITRE.md` §18.5 :

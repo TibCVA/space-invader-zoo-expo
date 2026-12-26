@@ -1,4 +1,4 @@
-# Bible artistique — Les Contes du Forez
+# Bible artistique — Les Comtes du Forez
 
 > Formule : **enluminure vivante + naturalisme romantique + 2,5D isométrique**.
 > Ni photoréalisme, ni caricature. Le repère mental : une page de manuscrit

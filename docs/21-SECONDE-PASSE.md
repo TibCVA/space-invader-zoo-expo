@@ -9,7 +9,8 @@
 - [ ] Vérification automatique : l'emprise de chaque ouvrage, à chaque niveau de défense, tient dans sa terrasse.
 
 ## 2. Nom du jeu
-- [x] Ne plus l'appeler « Heroes of Might and Magic ». Nom retenu : **Les Contes du Forez**.
+- [x] Ne plus l'appeler « Heroes of Might and Magic ». Nom retenu : **Les Comtes du Forez** (« Comtes », pas « Contes » : confirmé
+      par le propriétaire).
       Changé : titre, logo, menu, chargement, image de partage, textes du serveur, documentation.
 
 ## 3. Carte : plein de choses à faire à chaque tour

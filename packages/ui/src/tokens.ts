@@ -1,5 +1,5 @@
 /**
- * Jetons de design — Les Contes du Forez.
+ * Jetons de design — Les Comtes du Forez.
  *
  * Source unique de vérité pour les couleurs, les espacements, les rayons, les
  * ombres, les durées, les courbes, les plans, les points de rupture et les

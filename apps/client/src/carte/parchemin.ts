@@ -395,7 +395,7 @@ export function peindreParchemin(monde: WorldMap, r: Relief, E: number, canaux =
     }
     for (const n of NOTES) ecrire(c, k, n, E, main, k.rouge);
     roseDesVents(c, k, (monde.cols - 9) * E, (monde.rows - 10) * E, 4.6 * E);
-    ecrire(c, k, { texte: 'LES CONTES DU FOREZ', x: monde.cols / 2, y: -6.2, corps: 3.6, espace: 0.6 }, E, capitale, k.brune, false);
+    ecrire(c, k, { texte: 'LES COMTES DU FOREZ', x: monde.cols / 2, y: -6.2, corps: 3.6, espace: 0.6 }, E, capitale, k.brune, false);
     ecrire(c, k, { texte: 'Carte véridique du comté, dressée par douze cousins qui n’étaient d’accord sur rien', x: monde.cols / 2, y: monde.rows + 5.4, corps: 2, espace: 0 }, E, main, k.brune, false);
   }
   c.restore();

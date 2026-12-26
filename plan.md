@@ -1,4 +1,4 @@
-# Plan — Les Contes du Forez
+# Plan — Les Comtes du Forez
 
 Plan vivant du projet. Mis à jour à chaque lot. Les règles détaillées vivent dans
 `docs/` ; ce fichier dit **où on en est** et **ce qui vient ensuite**.

@@ -187,7 +187,7 @@ function anomalyLine(anomaly: Anomaly): string {
 export function renderBalance(report: BalanceReport): string {
   const out: string[] = [];
   out.push(`${RULE}\n`);
-  out.push("RAPPORT D’ÉQUILIBRAGE — Les Contes du Forez\n");
+  out.push("RAPPORT D’ÉQUILIBRAGE — Les Comtes du Forez\n");
   out.push(`${RULE}\n`);
   out.push(
     `${plural(report.games, 'partie')} simulée${report.games > 1 ? 's' : ''} · ` +

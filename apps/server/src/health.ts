@@ -225,7 +225,7 @@ export function renderDiagnosticPage(d: DiagnosticData): string {
   const attention = d.base === 'memoire' || d.clientCompile === null;
   const corps = `
 <header>
-  <p class="chapeau">Les Contes du Forez</p>
+  <p class="chapeau">Les Comtes du Forez</p>
   <h1>Diagnostic du service</h1>
   <p><span class="etat ${attention ? 'etat--attention' : 'etat--ok'}"><span class="pastille"></span>${
     attention ? 'Service actif, points de vigilance' : 'Service pleinement opérationnel'
@@ -316,5 +316,5 @@ ${
     API.health,
   )}</code> · Versions du contenu : <code>${escapeHtml(API.contentVersion)}</code>.</p>
 </footer>`;
-  return htmlDocument('Diagnostic — Les Contes du Forez', corps);
+  return htmlDocument('Diagnostic — Les Comtes du Forez', corps);
 }

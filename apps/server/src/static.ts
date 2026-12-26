@@ -236,7 +236,7 @@ function sendMissingClient(
 export function renderMissingClientPage(ctx: ServerContext): string {
   const corps = `
 <header>
-  <p class="chapeau">Les Contes du Forez</p>
+  <p class="chapeau">Les Comtes du Forez</p>
   <h1>L’interface n’est pas encore compilée</h1>
   <p><span class="etat etat--attention"><span class="pastille"></span>API disponible · interface absente</span></p>
 </header>
@@ -273,5 +273,5 @@ répondent normalement. En revanche, le dossier du client compilé
     ctx.versions.moteur,
   )} · contenu ${escapeHtml(ctx.versions.contenu)} · carte ${escapeHtml(ctx.versions.carte)}.</p>
 </footer>`;
-  return htmlDocument('Interface non compilée — Les Contes du Forez', corps);
+  return htmlDocument('Interface non compilée — Les Comtes du Forez', corps);
 }

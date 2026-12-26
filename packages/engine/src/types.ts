@@ -1,5 +1,5 @@
 /**
- * CONTRAT DE DONNÉES DU MOTEUR — Les Contes du Forez
+ * CONTRAT DE DONNÉES DU MOTEUR — Les Comtes du Forez
  *
  * Ce fichier est le contrat partagé par TOUS les paquets. Il ne dépend d'aucun
  * runtime (ni DOM, ni Node, ni React, ni PixiJS).

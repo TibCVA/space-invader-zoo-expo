@@ -2,7 +2,7 @@
   "name": "hmm-auvergne",
   "private": true,
   "version": "1.0.0",
-  "description": "Les Contes du Forez",
+  "description": "Les Comtes du Forez",
   "packageManager": "pnpm@10.33.0",
   "engines": {
     "node": ">=22"

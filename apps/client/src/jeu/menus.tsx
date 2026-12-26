@@ -87,7 +87,7 @@ export function Accueil(): ReactElement {
   return (
     <main className="accueil">
       <div className="enseigne">
-        <h1><img src="/img/teaser/logo.webp" alt="Les Contes du Forez" width={1382} height={460} /></h1>
+        <h1><img src="/img/teaser/logo.webp" alt="Les Comtes du Forez" width={1382} height={460} /></h1>
         <p className="sous-titre">Deux clans, douze cousins, un comté.</p>
         <nav className="menu">
           {peut ? <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => { regie().patienter('On retrouve votre place…'); void reprendre().then((ok) => { if (ok) return; regie().patienter(null); poserNotice('Cette partie n’a pas pu être relue.'); }); }}>Reprendre</Bouton> : null}

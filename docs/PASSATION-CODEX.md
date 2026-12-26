@@ -1,4 +1,4 @@
-# PASSATION — « Les Contes du Forez »
+# PASSATION — « Les Comtes du Forez »
 
 > Rapport de passation à l'agent qui reprend la main (« codex »).
 > Rédigé le 21/08/2026 sur `fec15b7` ; MIS À JOUR le 25/08/2026 sur la
