@@ -1,0 +1,86 @@
+/** Déplacer, fusionner, échanger ou diviser des troupes : un clic pour prendre, un clic pour poser. */
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { CREATURES } from '@auvergne/content';
+import type { ArmyStack, GameState } from '@auvergne/engine';
+import { bornerEmport, echangeDePiles, type PileDesignee, type RangeeDArmee } from '../screens/heros-actions.js';
+import { dispatch, poserNotice } from '../state/store.js';
+import { Bouton, Creature, Curseur, Fenetre, FicheCreature, Icon, sonner } from '../ui/bases.js';
+
+const meme = (a: PileDesignee | null, b: PileDesignee): boolean => Boolean(a && a.slot === b.slot && a.ref.uid === b.ref.uid && a.ref.kind === b.ref.kind);
+
+export function Troupes({ rangees, tetes, verrou }: { g: GameState; rangees: readonly RangeeDArmee[]; tetes?: readonly ReactNode[]; verrou?: boolean }): ReactElement {
+  const [pris, prendre] = useState<PileDesignee | null>(null);
+  const [division, diviser] = useState<{ de: PileDesignee; vers: PileDesignee; pile: ArmyStack } | null>(null);
+  const [mode, setMode] = useState<'deplacer' | 'diviser'>('deplacer');
+  const pileDe = (p: PileDesignee): ArmyStack | null => rangees.find((r) => r.ref.uid === p.ref.uid && r.ref.kind === p.ref.kind)?.piles[p.slot] ?? null;
+
+  const poser = (de: PileDesignee, vers: PileDesignee, n?: number): void => {
+    const e = echangeDePiles(rangees, de, vers, n);
+    prendre(null);
+    setMode('deplacer');
+    if (e.quoi === 'refus') poserNotice(e.raison);
+    else if (e.quoi === 'commande') {
+      if (e.videLeHeros) return poserNotice('Un héros ne marche pas seul : laissez-lui au moins une troupe.');
+      if (dispatch(e.commande).ok) sonner('recrutement');
+    }
+  };
+  const cliquer = (p: PileDesignee): void => {
+    if (verrou) return;
+    const pile = pileDe(p);
+    if (!pris) {
+      if (pile) {
+        sonner('clic');
+        prendre(p);
+      }
+      return;
+    }
+    if (meme(pris, p)) return prendre(null);
+    const source = pileDe(pris);
+    if (mode === 'diviser' && source && source.count > 1 && (!pile || pile.creature === source.creature)) diviser({ de: pris, vers: p, pile: source });
+    else poser(pris, p);
+  };
+  const source = pris ? pileDe(pris) : null;
+  return (
+    <div className="garnisons-corps" style={{ display: 'grid', gap: 7 }}>
+      {rangees.map((r, i) => (
+        <div className="ligne" key={`${r.ref.kind}${r.ref.uid}`} style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+          {tetes?.[i] ?? null}
+          <div className="armee">
+            {Array.from({ length: 7 }, (_, k) => {
+              const p = { ref: r.ref, slot: k };
+              return <Creature key={k} pile={r.piles[k] ?? null} choisi={meme(pris, p)} onClick={() => cliquer(p)} aide={r.piles[k] ? <FicheCreature id={r.piles[k]!.creature} compte={r.piles[k]!.count} /> : pris ? 'Poser ici' : `${r.titre} : place libre`} />;
+            })}
+          </div>
+        </div>
+      ))}
+      {source ? (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className="petit">
+            <b className="ton-or">{CREATURES[source.creature]?.namePlural}</b> : {mode === 'diviser' ? 'cliquez la place où en détacher une partie.' : 'cliquez une autre place pour les déplacer.'}
+          </span>
+          {source.count > 1 ? (
+            <Bouton taille="mini" onClick={() => setMode(mode === 'diviser' ? 'deplacer' : 'diviser')} genre={mode === 'diviser' ? 'or' : ''}>
+              <Icon name="fleche" size={16} /> Diviser
+            </Bouton>
+          ) : null}
+        </div>
+      ) : null}
+      {division ? <Division {...division} fermer={() => { diviser(null); prendre(null); setMode('deplacer'); }} valider={(n) => { diviser(null); poser(division.de, division.vers, n); }} /> : null}
+    </div>
+  );
+}
+
+function Division({ pile, fermer, valider }: { pile: ArmyStack; fermer: () => void; valider: (n: number) => void }): ReactElement {
+  const [n, setN] = useState(Math.floor(pile.count / 2));
+  const v = bornerEmport(pile.count, n);
+  return (
+    <Fenetre titre="Diviser la troupe" onFermer={fermer} large={430} pied={<Bouton genre="or" onClick={() => valider(v)}>Diviser</Bouton>}>
+      <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', padding: '8px 0' }}>
+        <Creature pile={{ creature: pile.creature, count: pile.count - v }} taille={86} />
+        <Icon name="fleche" size={34} />
+        <Creature pile={{ creature: pile.creature, count: v }} taille={86} />
+      </div>
+      <Curseur nom="Combien en détacher" min={1} max={Math.max(1, pile.count - 1)} valeur={v} onChange={setN} />
+    </Fenetre>
+  );
+}

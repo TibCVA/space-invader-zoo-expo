@@ -210,6 +210,11 @@ export async function demarrerPartie(setup: GameSetup): Promise<void> {
   planifierSauvegarde('Nouvelle partie');
 }
 
+/** Partie jouée à plusieurs sur le même écran : l'appareil passe à une autre bannière. */
+export function passerLAppareil(joueur: PlayerId): void {
+  poser({ localPlayer: joueur, selection: null, pathPreview: null, panel: null });
+}
+
 /** Vide le magasin (retour à l'accueil, abandon d'une démonstration). */
 export function quitterPartie(): void {
   autosave.annuler();

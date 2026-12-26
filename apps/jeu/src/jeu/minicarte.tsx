@@ -1,0 +1,117 @@
+/** La mini-carte : le pays connu, les bannières, et ce que regarde la caméra. */
+import { useEffect, useRef, type ReactElement } from 'react';
+import type { GameState, PlayerId, WorldMap } from '@auvergne/engine';
+import { proprietaireLieu } from '../carte/pavois.js';
+import { renderForezMinimap } from '../landing/minimap.js';
+import { couleurDe } from '../ui/bases.js';
+import { regie } from './regie.js';
+
+export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; moi: PlayerId }): ReactElement {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const fond = useRef<HTMLCanvasElement | null>(null);
+  const etat = useRef({ g, moi });
+  etat.current = { g, moi };
+  const E = 4;
+
+  useEffect(() => {
+    const cv = document.createElement('canvas');
+    cv.width = monde.cols * E;
+    cv.height = monde.rows * E;
+    fond.current = cv;
+    const c = cv.getContext('2d')!;
+    c.imageSmoothingEnabled = true;
+    c.drawImage(renderForezMinimap().canvas, 0, 0, cv.width, cv.height);
+    const v = document.createElement('canvas');
+    v.width = monde.cols;
+    v.height = monde.rows;
+    const vc = v.getContext('2d')!;
+    const im = vc.createImageData(monde.cols, monde.rows);
+    const fog = g.players[moi]?.fog;
+    for (let i = 0; i < monde.cols * monde.rows; i++) {
+      const f = fog ? fog[i]! : 2;
+      im.data[i * 4] = 16;
+      im.data[i * 4 + 1] = 20;
+      im.data[i * 4 + 2] = 30;
+      im.data[i * 4 + 3] = f === 0 ? 244 : f === 1 ? 80 : 0;
+    }
+    vc.putImageData(im, 0, 0);
+    c.drawImage(v, 0, 0, cv.width, cv.height);
+    const connu = (col: number, row: number): boolean => !fog || fog[row * monde.cols + col]! > 0;
+    for (const o of Object.values(g.objects)) {
+      if (!connu(o.at.col, o.at.row) || o.spent) continue;
+      const p = proprietaireLieu(g, o);
+      const [x, y] = [(o.at.col + 0.5) * E, (o.at.row + 0.5) * E];
+      if (o.kind === 'ville') {
+        c.fillStyle = '#05080c';
+        c.fillRect(x - 9, y - 9, 18, 18);
+        c.fillStyle = p ? couleurDe(p) : '#c4ccd4';
+        c.fillRect(x - 7, y - 7, 14, 14);
+        c.strokeStyle = '#ffe9b4';
+        c.lineWidth = 1.5;
+        c.strokeRect(x - 7, y - 7, 14, 14);
+      } else if (p) {
+        c.fillStyle = '#05080c';
+        c.fillRect(x - 4.5, y - 4.5, 9, 9);
+        c.fillStyle = couleurDe(p);
+        c.fillRect(x - 3.2, y - 3.2, 6.4, 6.4);
+      } else if (o.kind === 'sceau' || o.kind === 'maison_tresor') {
+        c.fillStyle = '#ffd879';
+        c.beginPath();
+        c.arc(x, y, 5, 0, 7);
+        c.fill();
+      }
+    }
+    for (const h of Object.values(g.heroes)) {
+      if (h.owner !== moi && (!fog || fog[h.at.row * monde.cols + h.at.col] !== 2)) continue;
+      const [x, y] = [(h.at.col + 0.5) * E, (h.at.row + 0.5) * E];
+      c.beginPath();
+      c.moveTo(x, y - 9);
+      c.lineTo(x + 7, y);
+      c.lineTo(x, y + 9);
+      c.lineTo(x - 7, y);
+      c.closePath();
+      c.fillStyle = couleurDe(h.owner);
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = h.owner === moi ? '#fff6da' : '#05080c';
+      c.stroke();
+    }
+  }, [g, monde, moi]);
+
+  useEffect(() => {
+    const dessiner = (): void => {
+      const cv = ref.current;
+      const cam = regie().carte?.cam;
+      if (!cv || !fond.current || !cam) return;
+      const c = cv.getContext('2d')!;
+      c.drawImage(fond.current, 0, 0);
+      const l = cam.recul * 0.62 * cam.camera.aspect * E;
+      const h = cam.recul * 0.72 * E;
+      c.save();
+      c.translate(cam.cible.x * E, cam.cible.z * E);
+      c.rotate(-cam.azimut);
+      c.strokeStyle = '#fff6da';
+      c.lineWidth = 3;
+      c.shadowColor = '#000';
+      c.shadowBlur = 5;
+      c.strokeRect(-l / 2, -h / 2, l, h);
+      c.restore();
+    };
+    dessiner();
+    const t = setInterval(dessiner, 120);
+    return () => clearInterval(t);
+  }, []);
+
+  const aller = (e: React.PointerEvent<HTMLCanvasElement>): void => {
+    if (e.buttons === 0 && e.type !== 'pointerdown') return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const cam = regie().carte?.cam;
+    cam?.interrompre();
+    cam?.placer(((e.clientX - r.left) / r.width) * monde.cols, ((e.clientY - r.top) / r.height) * monde.rows);
+  };
+  return (
+    <div className="tuile mini">
+      <canvas ref={ref} width={monde.cols * E} height={monde.rows * E} onPointerDown={aller} onPointerMove={aller} aria-label="Mini-carte" />
+    </div>
+  );
+}
