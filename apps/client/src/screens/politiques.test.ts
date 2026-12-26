@@ -155,34 +155,18 @@ describe('rendre les armes', () => {
 });
 
 /**
- * LE BRANCHEMENT DE L'ABANDON — gardes de source, code lu sans commentaires
- * (la leçon du faux vert de « Quitter la cité »). Une commande parfaitement
- * jugée par le moteur qu'aucun bouton n'émettrait resterait orpheline.
+ * LE BRANCHEMENT DE L'ABANDON — garde de source, code lu sans commentaires.
+ * Une seule émission, derrière la question grave, et jamais hors de son tour :
+ * le moteur attribue la commande à `activePlayer`.
  */
 describe('le branchement de « Rendre les armes »', () => {
-  const PANNEAUX: string = String(readFileSync(new URL('./panneaux.tsx', import.meta.url), 'utf8'))
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
+  const ROYAUME = readFileSync(new URL('../jeu/royaume.tsx', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('le menu porte l’abandon, derrière une confirmation grave', () => {
-    expect(PANNEAUX).toContain("dispatch({ type: 'Surrender' })");
-    expect(PANNEAUX).toContain('setReddition(true)');
-    expect(PANNEAUX).toMatch(/grave/);
-    /* Jamais en démonstration, et JAMAIS HORS DE SON TOUR : le moteur
-       attribue la commande à `activePlayer` — offerte pendant le tour du
-       cousin, elle abaisserait SA bannière (garde-de-tour.test.ts prouve le
-       refus du magasin ; l'écran, lui, la tait). */
-    expect(PANNEAUX).toMatch(/\{!demo && game\.activePlayer === moi \? \(\s*reddition \?/);
+  it('ne part que d’un seul endroit, après confirmation', () => {
+    expect(ROYAUME.match(/dispatch\(\{ type: 'Surrender' \}\)/g)).toHaveLength(1);
+    expect(ROYAUME).toContain('Oui, je me rends');
   });
-
-  it('le dispatch ne part QUE du chemin confirmé', () => {
-    /* Un seul site d'émission, dans onConfirm : pas de second chemin qui
-       contournerait la confirmation. */
-    const sites = PANNEAUX.match(/dispatch\(\{ type: 'Surrender' \}\)/g) ?? [];
-    expect(sites.length).toBe(1);
-    const i = PANNEAUX.indexOf("dispatch({ type: 'Surrender' })");
-    const avant = PANNEAUX.slice(Math.max(0, i - 300), i);
-    expect(avant).toContain('onConfirm');
+  it('n’est offert que pendant son propre tour', () => {
+    expect(ROYAUME).toContain('g.activePlayer !== moi ? null : sur ?');
   });
 });

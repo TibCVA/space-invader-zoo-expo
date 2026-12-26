@@ -1,9 +1,9 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { RENCONTRES } from './rencontres.js';
 
-const racine = ['apps/client/public', 'apps/jeu/public'].map((d) => fileURLToPath(new URL(`../../../${d}`, import.meta.url))).find((d) => existsSync(d) && readdirSync(d).length)!;
+const racine = fileURLToPath(new URL('../../../apps/client/public', import.meta.url));
 
 describe('les rencontres de la route', () => {
   it('sont nombreuses, distinctes, et leurs images existent', () => {

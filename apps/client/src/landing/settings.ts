@@ -7,14 +7,15 @@
  * de données sur `<html>`, ce que la feuille de style et la scène lisent.
  */
 
-import type { SceneQuality } from './scene.js';
+/** Finesse du rendu : « auto » choisit d'après l'appareil. */
+export type Finesse = 'auto' | 'eco' | 'moyen' | 'haut' | 'ultra';
 
 export interface GameSettings {
   /** volumes par bus, de 0 à 100 */
   musique: number;
   effets: number;
   ambiance: number;
-  qualite: SceneQuality;
+  qualite: Finesse;
   /** échelle du texte, de 85 à 140 (pour cent) */
   echelleTexte: number;
   contrasteRenforce: boolean;
@@ -44,7 +45,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   musique: 62,
   effets: 78,
   ambiance: 54,
-  qualite: 'haute',
+  qualite: 'auto',
   echelleTexte: 100,
   contrasteRenforce: false,
   animations: 'auto',
@@ -60,8 +61,8 @@ function clampInt(value: unknown, lo: number, hi: number, fallback: number): num
   return n < lo ? lo : n > hi ? hi : n;
 }
 
-function asQuality(value: unknown): SceneQuality {
-  return value === 'basse' || value === 'moyenne' || value === 'haute' ? value : DEFAULT_SETTINGS.qualite;
+function asQuality(value: unknown): Finesse {
+  return value === 'eco' || value === 'moyen' || value === 'haut' || value === 'ultra' ? value : 'auto';
 }
 
 /** Lit les réglages enregistrés, en tolérant un stockage absent ou abîmé. */

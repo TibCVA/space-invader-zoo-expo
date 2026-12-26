@@ -60,7 +60,7 @@ import type {
 } from '@auvergne/engine';
 import { CREATURES, HEROES } from '@auvergne/content';
 import { OBJECT_KIND_LABELS } from '@auvergne/engine';
-import { proprietaireLieu, rangBanniere } from '../render/pavois.js';
+import { proprietaireLieu, rangBanniere } from '../carte/pavois.js';
 import { nombre } from './format.js';
 
 /* ═════════════════════════ 1. Les paquets flous ═══════════════════════════ */

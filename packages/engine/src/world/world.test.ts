@@ -678,6 +678,10 @@ describe('intégration au noyau', () => {
          PRÉCISÉMENT la collision de noms que cette sentinelle surveille, et
          elle a rougi au moment du correctif : c'est son travail. */
       'drawTavernOffers',
+      'tenterRencontre',
+      'refusRencontre',
+      'repondreRencontre',
+      'oublierRencontres',
       'worldModulePack',
     ];
     for (const name of contract) {

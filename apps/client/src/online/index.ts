@@ -14,26 +14,11 @@
  * | `session.ts`    | la boucle d'interrogation, une session par code |
  * | `commandes.ts`  | l'envoi rejouable, à clef d'idempotence stable |
  * | `rappels.ts`    | titre d'onglet, notification locale, bandeau d'accueil |
- * | `choix.tsx`     | les champs de composition d'une bannière |
- * | `salle.tsx`     | `#/en-ligne` — créer ou rejoindre, et mes parties |
- * | `salon.tsx`     | `#/en-ligne/:code` — salon puis salle d'attente |
  * | `partie.ts`     | entrée dans la partie : l'état distant devient l'état local |
  *
  * Aucune règle de jeu n'est écrite dans ce module : le serveur est
  * autoritaire, le client n'envoie que des intentions.
- *
- * La feuille de style est chargée ici, une seule fois, comme `screens/index.ts`
- * le fait pour les écrans de jeu.
  */
-
-import './online.css';
-
-/* ── Écrans ─────────────────────────────────────────────────────────────── */
-
-export { BandeauMesParties, BoutonPrevenir, CreationEnLigne, EcranEnLigne } from './salle.js';
-export type { BandeauMesPartiesProps, CreationEnLigneProps } from './salle.js';
-export { EcranSalon } from './salon.js';
-export type { EcranSalonProps } from './salon.js';
 
 /* ── Rappels « c'est ton tour » ─────────────────────────────────────────── */
 
@@ -120,23 +105,6 @@ export {
   useSessionDe,
 } from './session.js';
 export type { ConditionsPoll, EtatSession, OptionsSession } from './session.js';
-
-/* ── Choix d'une bannière ───────────────────────────────────────────────── */
-
-export {
-  CompteurBannieres,
-  DUREES,
-  FormulaireBanniere,
-  PROFILS_IA,
-  Segments,
-  VICTOIRES,
-  libelleDepart,
-  libelleFaction,
-  libelleProfil,
-  premierDepartLibre,
-  premierHerosLibre,
-} from './choix.js';
-export type { ChoixBanniere, DureePartie, ProfilIa, VictoirePartie } from './choix.js';
 
 /* ── Entrée en jeu ──────────────────────────────────────────────────────── */
 

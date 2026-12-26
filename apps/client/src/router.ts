@@ -11,6 +11,7 @@
  * `route()` renvoie **la même référence** tant que le fragment n'a pas changé.
  */
 
+import { useSyncExternalStore } from 'react';
 import type { HeroUid, TownUid } from '@auvergne/engine';
 
 /* ─────────────────────────────── Le modèle ──────────────────────────────── */
@@ -318,4 +319,9 @@ export function navigate(cible: Route | string, remplacer = false): void {
 export function goBack(): void {
   if (typeof history !== 'undefined' && history.length > 1) history.back();
   else navigate({ name: 'accueil' });
+}
+
+/** La route courante, dans un composant React. */
+export function useRoute(): Route {
+  return useSyncExternalStore(subscribeRoute, route, route);
 }

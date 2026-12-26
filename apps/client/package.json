@@ -1,6 +1,6 @@
 {
   "name": "@auvergne/client",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -17,17 +17,17 @@
     "@auvergne/map": "workspace:*",
     "@auvergne/protocol": "workspace:*",
     "@auvergne/ui": "workspace:*",
-    "@fontsource/alegreya": "^5.3.0",
     "@fontsource/alegreya-sans": "^5.3.0",
     "@fontsource/cinzel": "^5.3.0",
     "@fontsource/eb-garamond": "^5.3.0",
-    "pixi.js": "^8.19.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.0.5",
     "vite": "^8.2.1"
   }
