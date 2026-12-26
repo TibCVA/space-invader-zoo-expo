@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { ARTIFACTS, HEROES, SPELLS } from '@auvergne/content';
-import { activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellTargets, unitDef, unitLabel } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellPowerOf, spellTargets, unitDef, unitLabel } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
 import { actionAttaque, actionDuMoteur, apercu, approches, campDuJoueur, effetsVisibles, meilleureApproche, menaces, moteurJoue, peutTirer, type Apercu, type Approche, type Camp } from '../logique/combat.js';
 import { capacite } from '../logique/mots.js';
+import { effetsSort } from '../logique/effets.js';
 import { difficulteDe, LIBELLES_DIFFICULTE, TONS_DIFFICULTE } from '../screens/estimation.js';
 import { nombre, pluriel } from '../screens/format.js';
 import { getState, poserNotice, useApp } from '../state/store.js';
@@ -324,7 +325,7 @@ function Chef({ g, c, camp }: { g: GameState | null; c: CombatState; camp: Camp 
   const cite = camp === 1 && c.defender.town ? g.towns[c.defender.town]?.name : null;
   return (
     <div className={`tuile chef ${camp === 0 ? 'g' : 'd'}`}>
-      {h ? <Portrait heros={h.def} niveau={h.level} taille={undefined} couleur={couleurDe(h.owner)} aide={s ? <><strong>{HEROES[h.def]?.name}</strong><div className="petit">Vaillance {s.vaillance}, garde {s.garde}, mystique {s.mystique}, savoir {s.savoir}</div></> : null} /> : <Icon name="cite" size={40} />}
+      {h ? <Portrait heros={h.def} niveau={h.level} taille={undefined} couleur={couleurDe(h.owner)} aide={s ? <><strong>{HEROES[h.def]?.name}</strong><div className="petit">Vaillance {s.vaillance}, garde {s.garde}, mystique {s.mystique}, savoir {s.savoir}</div></> : null} /> : <img className="blason-cite" src="/img/carte/ville.webp" alt="" />}
       <div className="txt">
         <div className="ton-or">{h ? HEROES[h.def]?.name : (cite ?? 'Garnison')}</div>
         <div className="petit doux">
@@ -433,11 +434,11 @@ function Sorts({ g, c, camp, fermer, prendre }: { g: GameState; c: CombatState; 
           {l.map((s) => {
             const k = canCastSpell(g, c, camp, s.id);
             return (
-              <button key={s.id} type="button" className="tuile sort" disabled={!k.ok} onClick={() => { sonner('sort'); prendre(s); }}>
-                <Icon name={s.icon} size={52} />
+              <button key={s.id} type="button" className="tuile sort" disabled={!k.ok} onClick={() => { sonner('sort'); prendre(s); }} {...bulle(<><strong>{s.name}</strong><div className="conte petit">{s.description}</div></>)}>
+                <span className="fond-sort"><Icon name={s.icon} size={52} /></span>
                 <strong>{s.name}</strong>
-                <span className="petit doux">{s.description}</span>
-                <span className="petit ton-bleu">{s.cost} mana</span>
+                <span className="effet">{effetsSort(s, spellPowerOf(h))}</span>
+                <span className="mana"><Icon name="goutte" size={16} /> {s.cost}</span>
                 {!k.ok ? <span className="petit ton-rouge">{k.error}</span> : null}
               </button>
             );
@@ -476,9 +477,9 @@ export function Prelude(): ReactElement | null {
         </>
       }
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, alignItems: 'start' }}>
+      <div className="face-a-face">
         <Camp1 g={g} c={c} camp={0} />
-        <div style={{ font: '700 1.5em var(--titre)', color: '#e2b456', alignSelf: 'center' }}>contre</div>
+        <div className="contre">contre</div>
         <Camp1 g={g} c={c} camp={1} />
       </div>
       <p style={{ textAlign: 'center', marginTop: 14 }}>
@@ -497,10 +498,10 @@ function Camp1({ g, c, camp }: { g: GameState; c: CombatState; camp: Camp }): Re
           <Portrait heros={h.def} niveau={h.level} taille={92} couleur={couleurDe(h.owner)} />
         </div>
       ) : (
-        <Icon name={c.defender.town ? 'cite' : 'combat'} size={76} />
+        c.defender.town ? <img src="/img/carte/ville.webp" alt="" style={{ height: 92, objectFit: 'contain' }} /> : <Icon name="combat" size={76} />
       )}
       <h4 style={{ color: '#ffe3a0', margin: '6px 0 8px' }}>{h ? HEROES[h.def]?.name : c.defender.town ? g.towns[c.defender.town]?.name : j ? g.players[j]?.name : 'Gardiens des lieux'}</h4>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', '--t': '54px' } as never}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
         {c.units.filter((u) => u.side === camp).map((u) => (
           <Creature key={u.uid} pile={{ creature: u.creature, count: u.count }} aide={<FicheCreature id={u.creature} compte={u.count} />} />
         ))}
@@ -531,6 +532,7 @@ export function BilanDeBataille(): ReactElement | null {
       pied={<Bouton genre="or" onClick={() => void regie().fermerBilan()} id="fermer-bilan">{b.gagne ? 'En avant' : 'Hélas'}</Bouton>}
     >
       <p className="conte" style={{ textAlign: 'center', marginBottom: 14 }}>{(b.gagne ? PHRASES_GAGNE : PHRASES_PERDU)[n % 4]}</p>
+      {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} revient à la taverne dans {HERO_DOWN_DAYS} jours, vexé mais entier.</p> : null}
       <Pertes b={b} camp={b.camp} titre="Vos pertes" />
       <Pertes b={b} camp={b.camp === 0 ? 1 : 0} titre="Pertes adverses" />
       {b.gagne && (xp > 0 || b.apres.loot) ? (

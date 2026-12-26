@@ -732,7 +732,9 @@ export interface CombatEffect {
 
 export interface CombatObstacle {
   at: HexCoord;
-  kind: 'rocher' | 'souche' | 'ronce' | 'mur' | 'porte' | 'tour' | 'fosse';
+  kind: 'rocher' | 'souche' | 'ronce' | 'mur' | 'porte' | 'tour' | 'fosse' | 'braise';
+  /** braises : part de la troupe (en %) laissée à la traversée */
+  brulure?: number;
   /** pour les sièges : 0=intact, 1=fissuré, 2=effondré */
   state?: 0 | 1 | 2;
   hp?: number;

@@ -182,16 +182,16 @@ export function buildSiegeField(
 export function hazardAt(combat: CombatState, at: HexCoord): CombatObstacle | null {
   for (const o of combat.obstacles) {
     if (!hexEquals(o.at, at)) continue;
-    if (o.kind === 'fosse' || o.kind === 'ronce') return o;
+    if (o.kind === 'fosse' || o.kind === 'ronce' || o.kind === 'braise') return o;
   }
   return null;
 }
 
 /** Dégâts subis en traversant le fossé ou la haie vive. */
-export function hazardDamage(unit: CombatUnit): number {
+export function hazardDamage(unit: CombatUnit, brulure?: number): number {
   const def = unitDef(unit);
   if (def.flying) return 0;
-  return Math.max(1, Math.floor((unit.count * def.hp * 400) / 10000));
+  return Math.max(1, Math.floor((unit.count * def.hp * (brulure ? brulure * 100 : 400)) / 10000));
 }
 
 /* ──────────────────────────── Dégâts aux ouvrages ───────────────────────── */

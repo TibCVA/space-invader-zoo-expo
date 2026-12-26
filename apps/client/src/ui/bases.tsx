@@ -30,6 +30,8 @@ export interface Bulle {
   onContextMenu(e: React.MouseEvent): void;
 }
 let montrer: (c: ReactNode, x: number, y: number) => void = () => undefined;
+/** l'élément qui porte la bulle : s'il quitte l'écran, elle le suit */
+let porteur: Element | null = null;
 let minuteur = 0;
 let doigt = false;
 export function cacherBulle(): void {
@@ -39,9 +41,14 @@ export function cacherBulle(): void {
 export function bulle(contenu: ReactNode | (() => ReactNode)): Bulle {
   const lire = (): ReactNode => (typeof contenu === 'function' ? contenu() : contenu);
   const viser = (e: React.PointerEvent, delai: number): void => {
-    const r = e.currentTarget.getBoundingClientRect();
+    const el = e.currentTarget;
     clearTimeout(minuteur);
-    minuteur = window.setTimeout(() => montrer(lire(), r.left + r.width / 2, r.top), delai);
+    minuteur = window.setTimeout(() => {
+      if (!el.isConnected) return;
+      porteur = el;
+      const r = el.getBoundingClientRect();
+      montrer(lire(), r.left + r.width / 2, r.top);
+    }, delai);
   };
   return {
     onPointerEnter: (e) => {
@@ -69,6 +76,13 @@ export function HoteDeBulle(): ReactElement | null {
       montrer = () => undefined;
     };
   }, []);
+  useEffect(() => {
+    if (!b) return;
+    const t = setInterval(() => {
+      if (porteur && !porteur.isConnected) poser(null);
+    }, 120);
+    return () => clearInterval(t);
+  }, [b]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !b) return;

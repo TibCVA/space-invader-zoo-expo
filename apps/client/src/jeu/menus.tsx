@@ -213,7 +213,7 @@ export function NouvellePartie(): ReactElement {
         <div>
           <div className="section">
             <h3>Les adversaires</h3>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               {[2, 3, 4, 5].map((n) => (
                 <Bouton key={n} taille="mini" genre={sieges.length === n ? 'or' : ''} onClick={() => { setSieges((l) => dresser(n, l)); setActif(0); }}>
                   {n} maisons

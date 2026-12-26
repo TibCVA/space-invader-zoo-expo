@@ -48,6 +48,19 @@ const ECOLES: Record<string, [number, number]> = { braises: [0xff7a22, 0xffd27a]
 const texte = (d: CombatLogEntry['detail'], k: string): string | null => (typeof d?.[k] === 'string' ? (d[k] as string) : null);
 const nombre = (d: CombatLogEntry['detail'], k: string): number | null => (typeof d?.[k] === 'number' ? (d[k] as number) : null);
 
+/** Le dernier mot utile d'une ligne de journal : « 6 Loups sont entravés » donne « Entravés ». */
+function court(t: string): string {
+  const est = /(?:est|sont) (\p{L}+)/u.exec(t);
+  const m = est ? est[1]! : (t.split(/[:.!(]/)[0] ?? '').replace(/^\d+ (?:\p{Lu}[\p{L}'’-]*(?: (?:des?|du|de la|au|d['’]\p{L}+))? ?)+/u, '').trim();
+  const mots = m.split(' ');
+  let s = '';
+  for (const x of mots) {
+    if ((s + ' ' + x).length > 26) break;
+    s += (s ? ' ' : '') + x;
+  }
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 export class SceneCombat implements Tableau {
   readonly scene = new THREE.Scene();
   readonly cam: CameraStrategie;
@@ -259,6 +272,7 @@ export class SceneCombat implements Tableau {
     await Promise.all(attente);
   }
   private pierre!: THREE.MeshStandardMaterial;
+  private granit: THREE.MeshStandardMaterial | null = null;
 
   private dresserMur(o: CombatObstacle): void {
     const clef = `${o.at.col},${o.at.row}`;
@@ -308,7 +322,8 @@ export class SceneCombat implements Tableau {
       const clef = `${o.at.col},${o.at.row}`;
       const m = this.murs.get(clef);
       if (!m) {
-        if (o.kind === 'mur' || o.kind === 'rocher') this.dresserMurMagique(o, clef);
+        if (o.kind === 'braise') this.allumer(o, clef);
+        else if (o.kind !== 'porte' && o.kind !== 'tour' && o.kind !== 'fosse') this.dresserPierreLevee(o, clef);
         continue;
       }
       if ((o.kind === 'mur' || o.kind === 'porte') && m.etat !== (o.state ?? 0)) {
@@ -329,13 +344,69 @@ export class SceneCombat implements Tableau {
       }
   }
 
-  private dresserMurMagique(o: CombatObstacle, clef: string): void {
-    const g = new THREE.Mesh(geoRempart(RANG, 0, o.at.row), this.pierre);
-    g.position.copy(centreHex(o.at, this.y0 - 0.7));
-    g.castShadow = true;
+  /** Pierre levée : un menhir sort de terre. */
+  private dresserPierreLevee(o: CombatObstacle, clef: string): void {
+    const n = o.at.row * 7 + o.at.col;
+    const geo = new THREE.CylinderGeometry(0.09, 0.2, 0.76 + (n % 3) * 0.09, 7, 3);
+    const q = geo.attributes['position']!;
+    for (let i = 0; i < q.count; i++) {
+      const t = Math.sin(q.getX(i) * 31 + q.getY(i) * 17 + n) * 0.028;
+      q.setXYZ(i, q.getX(i) + t, q.getY(i) + t * 0.6, q.getZ(i) * 0.72 - t);
+    }
+    geo.computeVertexNormals();
+    const g = new THREE.Group();
+    this.granit ??= matierePierre({ teinte: 0x8f8c84, assise: 90, mousse: 0.9 });
+    const m = new THREE.Mesh(geo, this.granit);
+    m.position.y = 0.36;
+    m.rotation.set(((n % 5) - 2) * 0.035, n, ((n % 3) - 1) * 0.06);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+    const p = centreHex(o.at, this.y0);
+    g.position.copy(p);
     this.scene.add(g);
     this.murs.set(clef, { groupe: g, etat: o.state ?? 0 });
-    void this.tween(0.6, (k) => (g.position.y = this.y0 - 0.7 * (1 - k)));
+    this.particules.emettre({ grain: 'poussiere', en: p, nombre: 18, couleur: 0xa89c84, rayon: 0.2, vitesse: 0.5, gravite: 0.1, duree: 1.3, taille: 0.45 });
+    void this.tween(0.55, (k) => (g.position.y = this.y0 - 1.05 * (1 - k)));
+  }
+
+  /** Mur de braises : un lit de charbons, des flammes, une lueur. */
+  private allumer(o: CombatObstacle, clef: string): void {
+    const g = new THREE.Group();
+    const lit = new THREE.Mesh(
+      new THREE.PlaneGeometry(PAS * 1.02, RANG * 1.2).rotateX(-Math.PI / 2),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -5,
+        polygonOffsetUnits: -5,
+        uniforms: { uT: communs.uT, n: { value: o.at.row * 3.7 } },
+        vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: /* glsl */ `varying vec2 v; uniform float uT,n; float h(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); }
+          void main(){ vec2 p=v*3.6+n; vec2 c=floor(p); float m=9.,id=0.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 q=c+vec2(x,y); vec2 r=q+.5+.38*(vec2(h(q),h(q+7.))-.5); float d=distance(p,r); if(d<m){ m=d; id=h(q+3.); } }
+          float bord=smoothstep(1.,.62,length(v)); float charbon=smoothstep(.5,.3,m); float vie=.55+.45*sin(uT*(1.6+id*2.4)+id*30.);
+          vec3 f=mix(vec3(1.5,.36,.05),vec3(.045,.032,.03),charbon*(1.-.5*vie)); gl_FragColor=vec4(f,bord*.95); }`,
+      }),
+    );
+    lit.position.y = 0.014;
+    g.add(lit);
+    const p = centreHex(o.at, this.y0);
+    g.position.copy(p);
+    this.scene.add(g);
+    this.murs.set(clef, { groupe: g, etat: o.state ?? 0 });
+    this.particules.emettre({ grain: 'magie', en: p, nombre: 16, couleur: 0xe0540c, couleur2: 0xffb040, rayon: 0.2, vitesse: 0.5, vers: new THREE.Vector3(0, 1, 0), gravite: 0.6, duree: 0.8, taille: 0.16 });
+    let t = 0;
+    this.taches.add((dt) => {
+      if (!g.parent) return false;
+      t += dt;
+      if (t > 0.09) {
+        t = 0;
+        const en = p.clone().add(new THREE.Vector3((Math.random() - 0.5) * PAS * 0.8, 0.03, (Math.random() - 0.5) * RANG * 0.8));
+        this.particules.emettre({ grain: 'magie', en, nombre: 1, couleur: 0xc23c08, couleur2: 0xf08a20, rayon: 0.03, vitesse: 0.05, vers: new THREE.Vector3(0, 0.7, 0), gravite: 0.5, duree: 0.6, taille: 0.13 });
+        if (Math.random() < 0.12) this.particules.emettre({ grain: 'fumee', en, nombre: 1, couleur: 0x4a4440, rayon: 0.03, vitesse: 0.05, vers: new THREE.Vector3(0, 0.45, 0), duree: 1.3, taille: 0.26 });
+      }
+      return true;
+    });
   }
 
   /* ───────────────── Piles ───────────────── */
@@ -457,9 +528,14 @@ export class SceneCombat implements Tableau {
         }
       } else if (e.kind === 'sort') await this.sort(e);
       else if (e.kind === 'capacite') {
-        if (p?.fig) {
+        const blesse = this.piles.get(texte(d, 'cible') ?? '') ?? p;
+        const pris = nombre(d, 'degats') ?? 0;
+        if (blesse && pris > 0) {
+          this.encaisser(blesse, null, pris, nombre(d, 'pertes') ?? 0);
+          await this.attendre(0.45);
+        } else if (p?.fig) {
           this.eclore(p, 0xffd27a, 0xfff2cc);
-          this.mention(p, e.text.split(/[:.!]/)[0]!.slice(0, 34), 'or');
+          this.mention(p, court(e.text), 'or');
           await p.fig.jouer('sort', undefined, this.vitesse);
         }
       } else if (e.kind === 'moral' || e.kind === 'fortune') {
@@ -473,11 +549,11 @@ export class SceneCombat implements Tableau {
         const col = nombre(d, 'colonne');
         const row = nombre(d, 'ligne');
         if (col !== null && row !== null) await this.marcher(p, { col, row });
-        else if (e.text.includes('se met en défense')) {
+        else if (/se met(tent)? en défense/.test(e.text)) {
           this.mention(p, 'En garde', 'bleu');
           this.eclore(p, 0x8fc4ff, 0xe8f4ff);
           await this.attendre(0.42);
-        } else if (e.text.includes('patiente')) {
+        } else if (/patiente(nt)?\b/.test(e.text)) {
           this.mention(p, 'Attend', 'gris');
           await this.attendre(0.3);
         }
@@ -548,8 +624,8 @@ export class SceneCombat implements Tableau {
       }, this.vitesse);
       return;
     }
-    const tir = e.text.includes('tire sur') || a.groupe.position.distanceTo(c.groupe.position) > PAS * 2.6;
-    const riposte = e.text.includes('riposte contre');
+    const tir = /tire(nt)? sur/.test(e.text) || a.groupe.position.distanceTo(c.groupe.position) > PAS * 2.6;
+    const riposte = /riposte(nt)? contre/.test(e.text);
     this.regarder(a, c.groupe.position);
     if (!tir) this.regarder(c, a.groupe.position);
     await this.attendre(0.16);
@@ -667,7 +743,11 @@ export class SceneCombat implements Tableau {
     this.flash.position.copy(haut).add(new THREE.Vector3(0, 0.5, 0.3));
     this.flash.intensity = 6;
     this.cercle(p, c1);
-    this.mention(c, e.text.split(/[:.(]/)[0]!.slice(0, 40), 'bleu');
+    if (degats <= 0) {
+      const soin = /récupère(nt)? (\d+)/.exec(e.text);
+      const dit = soin ? `+${soin[2]} vie` : court(e.text);
+      if (dit) this.mention(c, dit, soin ? 'vert' : 'bleu');
+    }
     await this.attendre(0.75);
   }
 

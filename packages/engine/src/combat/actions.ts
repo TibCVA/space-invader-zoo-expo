@@ -8,6 +8,7 @@
 
 import type {
   CombatAction,
+  CombatObstacle,
   CombatState,
   CombatUnit,
   GameEvent,
@@ -29,6 +30,8 @@ import {
   removeEffect,
   unitDef,
   unitLabel,
+  unitVerb,
+  unitEst,
   unitsAdjacent,
   updateOathFormations,
 } from './units.js';
@@ -152,7 +155,7 @@ function checkNegativeMorale(
     combat,
     events,
     'moral',
-    `${unitLabel(unit)} flotte : elle perd de l'initiative et ne peut pas user de sa capacité.`,
+    `${unitLabel(unit)} ${unitVerb(unit, 'flotte', 'flottent')} : moins d'initiative, et pas de capacité ce tour-ci.`,
     { unite: unit.uid, moral: unit.morale },
   );
 }
@@ -193,7 +196,7 @@ function finishActivation(
         combat,
         events,
         'moral',
-        `Élan ! ${unitLabel(unit)} repart : ${half} ${half > 1 ? 'hexagones' : 'hexagone'} et une attaque.`,
+        `Élan ! ${unitLabel(unit)} ${unitVerb(unit, 'repart', 'repartent')} : ${half} ${half > 1 ? 'hexagones' : 'hexagone'} et une attaque.`,
         { unite: unit.uid, moral: unit.morale, mouvement: half },
       );
       return;
@@ -242,7 +245,7 @@ function moveAlong(
   unit.hasMoved = true;
   removeEffect(unit, FX.elan);
 
-  pushLog(combat, events, 'info', `${unitLabel(unit)} se déplace.`, {
+  pushLog(combat, events, 'info', `${unitLabel(unit)} ${unitVerb(unit, 'se déplace', 'se déplacent')}.`, {
     unite: unit.uid,
     colonne: dest.col,
     ligne: dest.row,
@@ -250,20 +253,21 @@ function moveAlong(
   });
 
   // Fossé / haie vive : dégâts à la traversée (siège).
-  let hazardHit = false;
+  let hazardHit: CombatObstacle | null = null;
   for (const step of path) {
     if (hexEquals(step, path[0])) continue;
-    if (hazardAt(combat, step)) hazardHit = true;
+    const h = hazardAt(combat, step);
+    if (h && (h.brulure ?? 0) >= (hazardHit?.brulure ?? 0)) hazardHit = h;
   }
   if (hazardHit) {
-    const dmg = hazardDamage(unit);
+    const dmg = hazardDamage(unit, hazardHit.brulure);
     if (dmg > 0) {
       const res = applyDamage(unit, dmg);
       pushLog(
         combat,
         events,
         'capacite',
-        `${unitLabel(unit)} franchit le fossé et y laisse ${res.kills} ${res.kills > 1 ? 'créatures' : 'créature'}.`,
+        `${unitLabel(unit)} ${unitVerb(unit, 'franchit', 'franchissent')} ${hazardHit.kind === 'braise' ? 'les braises' : hazardHit.kind === 'ronce' ? 'la haie vive' : 'le fossé'} et y ${unitVerb(unit, 'laisse', 'laissent')} ${res.kills} ${res.kills > 1 ? 'créatures' : 'créature'}.`,
         { unite: unit.uid, degats: dmg, pertes: res.kills },
       );
     }
@@ -351,7 +355,7 @@ function attackFortification(
   const bp = 10000 + (siege ? siege.bp : 0) + bonuses.siegeDamageBp;
   const damage = Math.floor((unit.count * roll * bp) / 10000);
 
-  pushLog(combat, events, 'attaque', `${unitLabel(unit)} frappe l'ouvrage.`, {
+  pushLog(combat, events, 'attaque', `${unitLabel(unit)} ${unitVerb(unit, 'frappe', 'frappent')} l'ouvrage.`, {
     unite: unit.uid,
     degats: damage,
   });
@@ -404,7 +408,7 @@ function doWait(
     return { events, ok: false, error: 'Cette pile a déjà attendu ce round.' };
   }
   unitWaits(combat, unit);
-  pushLog(combat, events, 'info', `${unitLabel(unit)} patiente.`, { unite: unit.uid });
+  pushLog(combat, events, 'info', `${unitLabel(unit)} ${unitVerb(unit, 'patiente', 'patientent')}.`, { unite: unit.uid });
   if (activeUnit(combat) === null) endActivation(state, combat, events);
   return { events, ok: true };
 }
@@ -416,7 +420,7 @@ function doDefend(
   events: GameEvent[],
 ): CombatActionResult {
   unit.defending = true;
-  pushLog(combat, events, 'info', `${unitLabel(unit)} se met en défense.`, { unite: unit.uid });
+  pushLog(combat, events, 'info', `${unitLabel(unit)} ${unitVerb(unit, 'se met', 'se mettent')} en défense.`, { unite: unit.uid });
   endActivation(state, combat, events);
   return { events, ok: true };
 }
@@ -516,7 +520,11 @@ export function resolveAttack(
 
   const before = target.count;
   const res = applyDamage(target, damage);
-  const verb = opts.ranged ? 'tire sur' : retaliation ? 'riposte contre' : 'frappe';
+  const verb = opts.ranged
+    ? unitVerb(attacker, 'tire sur', 'tirent sur')
+    : retaliation
+      ? unitVerb(attacker, 'riposte contre', 'ripostent contre')
+      : unitVerb(attacker, 'frappe', 'frappent');
   pushLog(
     combat,
     events,
@@ -531,7 +539,7 @@ export function resolveAttack(
     },
   );
   if (!target.alive) {
-    pushLog(combat, events, 'mort', `${labelBefore(target, before)} est anéantie.`, {
+    pushLog(combat, events, 'mort', `${labelBefore(target, before)} ${unitEst(target, 'anéanti', before)}.`, {
       cible: target.uid,
     });
   }

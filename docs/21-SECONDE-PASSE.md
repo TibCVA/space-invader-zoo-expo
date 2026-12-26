@@ -53,3 +53,19 @@
 
 ## 10. Le plaisir d'abord
 - [ ] Se mettre à la place des joueurs : rigolo, très accessible, très addictif.
+
+## 11. Bande-annonce (tout à la fin, après les deux passes)
+- [ ] 45 secondes à 1 minute, niveau Gamescom / Blizzard, faite comme par des professionnels, épique façon
+      Seigneur des Anneaux, qui donne furieusement envie de jouer. À regarder deux ou trois fois avant de livrer.
+- [ ] À montrer : des cousins et des cousines qui luttent entre eux dans le Forez ; le nom du jeu ;
+      Arconsat, Chabreloche, le lac ; certains personnages avec leurs caractères ; la 3D et les différents
+      environnements ; les héros ; les créatures ; la dynamique des combats ; le côté historique ; les quêtes.
+- [ ] À dire : seul contre la machine ou à plusieurs au tour par tour ; sur iPhone ou sur ordinateur.
+- [ ] Musique qui va bien. Images tirées du vrai jeu.
+- [ ] Citer **tous** les noms avec leur caractère, dans cet ordre, un commentaire et un effet pour chacun, en
+      donnant l'impression qu'il y a plein de monde : Paul, Thibaut, Loïc, Anastasia, Clotilde, Mathieu,
+      Mathilde, Roxane, Thomas, Agathe, Caroline, Alice.
+- [ ] Deux familles, ou plutôt **deux clans**.
+- [ ] Les lieux, très important : **Chabreloche** et **le lac** (les deux plus importants), Viscomtat, Arconsat,
+      **Cervières et son trésor** (la quête incroyable), **les Trois Rochers** (quête importante aussi).
+- [ ] Conséquence pour le jeu lui-même : ces douze cousins, ces lieux et ces deux quêtes doivent exister et compter.

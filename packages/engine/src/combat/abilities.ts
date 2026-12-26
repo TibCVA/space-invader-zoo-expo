@@ -39,6 +39,8 @@ import {
   unitAt,
   unitDef,
   unitLabel,
+  unitVerb,
+  unitEst,
   unitsAdjacent,
 } from './units.js';
 import { applyDamage, damageForRoll, planDamage, rollFortune } from './damage.js';
@@ -187,8 +189,8 @@ export function useAbility(
         events,
         'capacite',
         purified > 0
-          ? `${unitLabel(unit)} dissipe ${purified} ${purified > 1 ? 'effets néfastes' : 'effet néfaste'}.`
-          : `${unitLabel(unit)} entonne la purification : rien à dissiper.`,
+          ? `${unitLabel(unit)} ${unitVerb(unit, 'dissipe', 'dissipent')} ${purified} ${purified > 1 ? 'effets néfastes' : 'effet néfaste'}.`
+          : `${unitLabel(unit)} ${unitVerb(unit, 'entonne', 'entonnent')} la purification : rien à dissiper.`,
         { unite: unit.uid, effets: purified },
       );
       return { ok: true };
@@ -200,10 +202,10 @@ export function useAbility(
         events,
         'fortune',
         bp > 0
-          ? `${unitLabel(unit)} annonce une fortune favorable pour le prochain coup.`
+          ? `${unitLabel(unit)} ${unitVerb(unit, 'annonce', 'annoncent')} une fortune favorable pour le prochain coup.`
           : bp < 0
-            ? `${unitLabel(unit)} annonce une fortune contraire pour le prochain coup.`
-            : `${unitLabel(unit)} n'annonce aucun présage particulier.`,
+            ? `${unitLabel(unit)} ${unitVerb(unit, 'annonce', 'annoncent')} une fortune contraire pour le prochain coup.`
+            : `${unitLabel(unit)} ${unitVerb(unit, "n'annonce", "n'annoncent")} aucun présage particulier.`,
         { unite: unit.uid, presage: bp },
       );
       return { ok: true };
@@ -232,7 +234,7 @@ function throwBoulder(
       const siege = abilityOf(unitDef(unit), 'siege_bonus');
       const total = siege ? Math.floor((damage * (10000 + siege.bp)) / 10000) : damage;
       consumeBoulder(unit);
-      pushLog(combat, events, 'capacite', `${unitLabel(unit)} arrache un bloc et le lance.`, {
+      pushLog(combat, events, 'capacite', `${unitLabel(unit)} ${unitVerb(unit, 'arrache un bloc et le lance', 'arrachent un bloc et le lancent')}.`, {
         unite: unit.uid,
         degats: total,
       });
@@ -353,7 +355,7 @@ export function knockback(
       combat,
       events,
       'capacite',
-      `${unitLabel(target)} tient la ligne : le Serment de Pierre absorbe le choc.`,
+      `${unitLabel(target)} ${unitVerb(target, 'tient', 'tiennent')} la ligne : le Serment de Pierre absorbe le choc.`,
       { cible: target.uid },
     );
     return false;
@@ -364,7 +366,7 @@ export function knockback(
   if (!canStand(combat, target, dest)) return false;
   target.at = dest;
   target.facing = (dir + 3) % 6;
-  pushLog(combat, events, 'capacite', `${unitLabel(target)} est repoussée d'un hexagone.`, {
+  pushLog(combat, events, 'capacite', `${unitLabel(target)} ${unitEst(target, 'repoussé')} d'un hexagone.`, {
     cible: target.uid,
     colonne: dest.col,
     ligne: dest.row,

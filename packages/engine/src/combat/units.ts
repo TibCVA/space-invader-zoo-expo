@@ -642,3 +642,16 @@ export function unitLabel(unit: CombatUnit): string {
   const def = unitDef(unit);
   return `${unit.count} ${unit.count > 1 ? def.namePlural : def.name}`;
 }
+
+const FEMININES = /^(?:Grenadière|Dame|Chouette|Vouivre)s?\b/;
+
+/** « 3 Loups frappent », « 1 Loup frappe » : le verbe suit l'effectif. */
+export function unitVerb(unit: CombatUnit, un: string, plusieurs: string, effectif = unit.count): string {
+  return effectif > 1 ? plusieurs : un;
+}
+
+/** « sont aveuglées », « est aveuglé » : participe accordé en genre et en nombre. */
+export function unitEst(unit: CombatUnit, participe: string, effectif = unit.count): string {
+  const p = effectif > 1;
+  return `${p ? 'sont' : 'est'} ${participe}${FEMININES.test(unitDef(unit).name) ? 'e' : ''}${p ? 's' : ''}`;
+}

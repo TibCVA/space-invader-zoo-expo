@@ -35,6 +35,8 @@ import {
   unitAt,
   unitDef,
   unitLabel,
+  unitVerb,
+  unitEst,
   unitMaxHp,
 } from './units.js';
 import { applyDamage } from './damage.js';
@@ -216,7 +218,7 @@ export function castCombatSpell(
           const res = applyDamage(u, dmg);
           totalDamage += dmg;
           journal(
-            `${unitLabel(u)} subit ${dmg} points de dégâts (${effect.element}).`,
+            `${unitLabel(u)} ${unitVerb(u, 'subit', 'subissent')} ${dmg} points de dégâts (${effect.element}).`,
             { cible: u.uid, degats: dmg, pertes: res.kills },
           );
         }
@@ -232,7 +234,7 @@ export function castCombatSpell(
             journal(
               res.resurrected > 0
                 ? `${unitLabel(u)} : ${res.resurrected} ${res.resurrected > 1 ? 'créatures se relèvent' : 'créature se relève'}.`
-                : `${unitLabel(u)} récupère ${res.healed} points de vie.`,
+                : `${unitLabel(u)} ${unitVerb(u, 'récupère', 'récupèrent')} ${res.healed} points de vie.`,
               { cible: u.uid, soin: res.healed, releves: res.resurrected },
             );
           }
@@ -279,7 +281,7 @@ export function castCombatSpell(
             turnsLeft: effect.turns,
             source: spell.name,
           });
-          journal(`${unitLabel(u)} est entravée.`, { cible: u.uid });
+          journal(`${unitLabel(u)} ${unitEst(u, 'entravé')}.`, { cible: u.uid });
         }
         break;
       }
@@ -292,7 +294,7 @@ export function castCombatSpell(
             turnsLeft: effect.turns,
             source: spell.name,
           });
-          journal(`${unitLabel(u)} est aveuglée.`, { cible: u.uid });
+          journal(`${unitLabel(u)} ${unitEst(u, 'aveuglé')}.`, { cible: u.uid });
         }
         break;
       }
@@ -300,7 +302,7 @@ export function castCombatSpell(
         for (const u of units) {
           const removed = cleanseUnit(u);
           if (removed > 0) {
-            journal(`${unitLabel(u)} est purifiée.`, {
+            journal(`${unitLabel(u)} ${unitEst(u, 'purifié')}.`, {
               cible: u.uid,
               effets: removed,
             });
@@ -324,7 +326,7 @@ export function castCombatSpell(
           const u = units[0];
           if (canStand(combat, u, target)) {
             u.at = { col: target.col, row: target.row };
-            journal(`${unitLabel(u)} est transportée ailleurs.`, {
+            journal(`${unitLabel(u)} ${unitEst(u, 'transporté')} ailleurs.`, {
               cible: u.uid,
               colonne: target.col,
               ligne: target.row,
@@ -359,9 +361,9 @@ export function castCombatSpell(
       }
       case 'wall': {
         if (target && typeof target !== 'string') {
-          const placed = raiseMagicWall(combat, target, effect.hexes, effect.turns);
+          const placed = raiseMagicWall(combat, target, effect.hexes, effect.turns, effect.damage > 0 ? Math.min(30, effect.damage + power) : 0);
           journal(
-            `Un obstacle magique se dresse sur ${placed} ${placed > 1 ? 'hexagones' : 'hexagone'}.`,
+            `${effect.damage > 0 ? 'Un mur de braises brûle' : 'Une pierre levée barre le passage'} sur ${placed} ${placed > 1 ? 'hexagones' : 'hexagone'}.`,
             { hexagones: placed, rounds: effect.turns },
           );
         }
@@ -498,6 +500,8 @@ export function raiseMagicWall(
   center: HexCoord,
   hexes: number,
   turns: number,
+  /** part de la troupe brûlée à la traversée, en % ; 0 = mur plein */
+  brulure = 0,
 ): number {
   let placed = 0;
   const half = Math.floor(hexes / 2);
@@ -508,11 +512,12 @@ export function raiseMagicWall(
     if (combat.obstacles.some((o) => o.at.col === h.col && o.at.row === h.row)) continue;
     combat.obstacles.push({
       at: h,
-      kind: 'ronce',
+      kind: brulure > 0 ? 'braise' : 'rocher',
       state: 0,
       hp: turns,
-      blocksMove: true,
+      blocksMove: brulure <= 0,
       blocksSight: false,
+      ...(brulure > 0 ? { brulure } : {}),
     });
     placed++;
   }
@@ -523,7 +528,7 @@ export function raiseMagicWall(
 export function tickMagicWalls(combat: CombatState): void {
   for (let i = combat.obstacles.length - 1; i >= 0; i--) {
     const o = combat.obstacles[i];
-    if (o.kind !== 'ronce' || o.hp === undefined) continue;
+    if ((o.kind !== 'rocher' && o.kind !== 'braise' && o.kind !== 'ronce') || o.hp === undefined) continue;
     o.hp--;
     if (o.hp <= 0) combat.obstacles.splice(i, 1);
   }

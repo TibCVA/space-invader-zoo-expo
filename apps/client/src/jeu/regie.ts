@@ -3,7 +3,7 @@
  * événements du moteur dans l'ordre et à une allure que l'œil suit, et dit à
  * l'interface ce qu'il faut montrer. Aucune règle ici.
  */
-import { applyCombatAction, dayOf, fogAt, sameCoord, weekOf } from '@auvergne/engine';
+import { applyCombatAction, dayOf, fogAt, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, GameEvent, GameState, HeroUid, MapCoord, PlayerId, Resources, TownUid } from '@auvergne/engine';
 import type { SceneAventure } from '../carte/aventure.js';
 import type { SceneCite } from '../cite/scene.js';
@@ -154,7 +154,10 @@ export class Regie {
 
   private demarrerJour(g: GameState, moi: PlayerId): void {
     if (g.activePlayer !== moi) {
-      this.poser({ attente: g.players[g.activePlayer]?.name ?? null });
+      const autre = g.players[g.activePlayer];
+      this.poser({ attente: autre?.name ?? null });
+      /* à plusieurs sur le même écran, le sort peut donner la main à un autre */
+      if (autre?.kind === 'humain' && !this.enLigne) this.poser({ passation: g.activePlayer });
       return;
     }
     this.poser({ attente: null, jour: { titre: titreDuJour(g.turn), sous: g.turn === 1 ? 'Le comté attend un maître. Ce sera vous, ou l’un des autres.' : '', clef: clefs++ } });
@@ -391,7 +394,7 @@ export class Regie {
     const r = dispatch({ type: 'AutoResolveCombat' });
     if (!r.ok) return;
     this.poser({ prelude: null });
-    this.conclure(avant, this.issue(r, avant), camp, r.events);
+    this.conclure(g, avant, this.issue(r, avant), camp, r.events);
     this.quitterCombat();
   }
 
@@ -457,7 +460,7 @@ export class Regie {
     if (apres.finished) {
       const camp = campDuJoueur(avant, s.localPlayer!) ?? 0;
       await scene.victoire(apres.winner ?? 0);
-      this.conclure(avant, apres, camp, r.events);
+      this.conclure(g, avant, apres, camp, r.events);
     }
     this.poser({ occupe: false });
     return true;
@@ -469,10 +472,14 @@ export class Regie {
     if (!g?.combat || !moi) return;
     const avant = g.combat;
     const r = dispatch({ type: 'AutoResolveCombat' });
-    if (r.ok) this.conclure(avant, this.issue(r, avant), campDuJoueur(avant, moi) ?? 0, r.events);
+    if (r.ok) this.conclure(g, avant, this.issue(r, avant), campDuJoueur(avant, moi) ?? 0, r.events);
   }
 
-  private conclure(avant: CombatState, apres: CombatState, camp: Camp, evenements: readonly GameEvent[]): void {
+  private conclure(monde: GameState, avant: CombatState, fin: CombatState, camp: Camp, evenements: readonly GameEvent[]): void {
+    /* l'état public referme le combat aussitôt : on rejoue la résolution pour connaître le butin */
+    const copie = structuredClone({ ...monde, combat: fin });
+    const apres = copie.combat;
+    resolveCombatOutcome(copie);
     const gagne = apres.winner === camp;
     demarrerTheme(gagne ? 'victoire' : 'defaite');
     jouerEffet(gagne ? 'victoire' : 'defaite');

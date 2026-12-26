@@ -32,6 +32,7 @@ import {
   tickEffects,
   unitDef,
   unitLabel,
+  unitVerb,
   unitsAdjacent,
   unitTotalHp,
   updateOathFormations,
@@ -245,7 +246,7 @@ function applyHealAuras(state: GameState, combat: CombatState, events: GameEvent
           combat,
           events,
           'capacite',
-          `${unitLabel(healer)} apaise ${unitLabel(ally)} (${res.healed} points de vie).`,
+          `${unitLabel(healer)} ${unitVerb(healer, 'apaise', 'apaisent')} ${unitLabel(ally)} (${res.healed} points de vie).`,
           { soigneur: healer.uid, cible: ally.uid, soin: res.healed },
         );
       }
@@ -260,7 +261,7 @@ function applyHealAuras(state: GameState, combat: CombatState, events: GameEvent
             combat,
             events,
             'capacite',
-            `${unitLabel(healer)} purifie ${unitLabel(ally)}.`,
+            `${unitLabel(healer)} ${unitVerb(healer, 'purifie', 'purifient')} ${unitLabel(ally)}.`,
             { soigneur: healer.uid, cible: ally.uid, effets: removed },
           );
         }

@@ -67,12 +67,14 @@ export class Grille {
       polygonOffset: true,
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
-      uniforms: { uT: communs.uT, uNuit: communs.uNuit, uR: { value: PAS / 2 } },
+      uniforms: { uT: communs.uT, uNuit: communs.uNuit, uGivre: communs.uGivre, uR: { value: PAS / 2 } },
       vertexShader: 'attribute vec4 teinte; attribute float bord; varying vec4 vT; varying float vB; varying vec2 vP; void main(){ vT=teinte; vB=bord; vP=position.xz; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }',
-      fragmentShader: /* glsl */ `varying vec4 vT; varying float vB; varying vec2 vP; uniform float uT,uR,uNuit;
+      fragmentShader: /* glsl */ `varying vec4 vT; varying float vB; varying vec2 vP; uniform float uT,uR,uNuit,uGivre;
         void main(){ vec2 p=abs(vP); float d=max(p.x,p.x*.5+p.y*.8660254); float r=uR*.965; if(d>r) discard; float aa=fwidth(d)*1.2;
           float li=smoothstep(r-.016-aa,r-.004,d); float hal=smoothstep(r*.55,r,d); float puls=.88+.12*sin(uT*3.4);
-          float a=vT.a*(.55+.75*hal*hal)*puls+vB*li; vec3 c=vT.rgb*(1.+vB*li*.7); gl_FragColor=vec4(c*mix(1.,.75,uNuit),clamp(a,0.,1.)); }`,
+          float a=vT.a*(.55+.75*hal*hal)*puls+vB*li; vec3 c=vT.rgb*(1.+vB*li*.7);
+          /* sur la neige, la lumière ne se voit pas : on teinte au lieu d'éclairer */
+          c=mix(c,c*c*vec3(.42,.5,.42),uGivre); a*=1.+uGivre*.9; gl_FragColor=vec4(c*mix(1.,.75,uNuit),clamp(a,0.,1.)); }`,
     });
     this.mesh = new THREE.InstancedMesh(g, m, N);
     const mat = new THREE.Matrix4();

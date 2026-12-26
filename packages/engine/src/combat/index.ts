@@ -114,6 +114,8 @@ export {
   unitDistance,
   unitHexes,
   unitLabel,
+  unitVerb,
+  unitEst,
   unitMaxHp,
   unitTotalHp,
   unitValue,
