@@ -89,7 +89,7 @@ export function Royaume({ fermer }: { fermer: () => void }): ReactElement | null
       ) : o === 'rivaux' ? (
         <>
           <p className="petit doux">
-            Victoire : {NOMS_VICTOIRE[v.mode] ?? v.mode}. Il reste {v.weeksLeft} semaines.
+            Victoire : {NOMS_VICTOIRE[v.mode] ?? v.mode}.
           </p>
           <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8 }}>
             <thead>
@@ -168,8 +168,9 @@ export function MenuPartie({ fermer }: { fermer: () => void }): ReactElement {
   const moi = useApp((s) => s.localPlayer);
   const enLigne = regie().enLigne;
   const partir = (): void => {
-    void viderSauvegarde().finally(() => {
-      navigate('#/');
+    /* un téléphone qui rechigne à écrire ne retient personne : la partie est déjà gardée à chaque coup */
+    void Promise.race([viderSauvegarde(), new Promise((r) => setTimeout(r, 1500))]).finally(() => {
+      navigate('#/', true);
       regie().quitter();
       quitterPartie();
     });

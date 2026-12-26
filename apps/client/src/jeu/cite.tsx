@@ -99,7 +99,7 @@ function Cite({ g, moi, t }: { g: GameState; moi: NonNullable<GameState['activeP
   };
   const chantiers = offresBatiments(g, t).filter((o) => o.possible).length;
   const recrues = offresRecrues(g, t).reduce((a, o) => a + Math.min(o.disponibles, o.abordables), 0);
-  const niveau = visiteur?.pendingLevelUp && visiteur.owner === moi;
+  const niveau = visiteur?.pendingLevelUp && visiteur.owner === moi && main;
 
   return (
     <>

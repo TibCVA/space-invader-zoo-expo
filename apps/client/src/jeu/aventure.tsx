@@ -129,7 +129,7 @@ export function EcranAventure(): ReactElement | null {
   if (!joueur) return null;
   const h = sel?.kind === 'heros' ? (g.heroes[sel.uid] ?? null) : null;
   const mien = h && h.owner === moi ? h : null;
-  const niveau = occupe ? null : joueur.heroes.map((u) => g.heroes[u]).find((x) => x?.pendingLevelUp);
+  const niveau = occupe || g.activePlayer !== moi ? null : joueur.heroes.map((u) => g.heroes[u]).find((x) => x?.pendingLevelUp);
   const aMoi = g.activePlayer === moi;
   const route = occupe || niveau ? null : joueur.heroes.find((u) => g.heroes[u]?.rencontre);
 
@@ -181,6 +181,7 @@ export function EcranAventure(): ReactElement | null {
 function vueLarge(): void {
   const c = regie().carte?.cam;
   if (!c) return;
+  c.redresser();
   void c.voler(c.cible.x, c.cible.z, c.recul > 30 ? 15 : 42, 0.8);
 }
 
