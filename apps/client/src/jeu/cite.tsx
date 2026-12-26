@@ -129,7 +129,7 @@ function Cite({ g, moi, t }: { g: GameState; moi: NonNullable<GameState['activeP
         <div className="cite-bas">
           <Attente g={g} t={t} main={main} ouvrir={(id) => { setAccent(id); ouvrir('recruter'); }} />
           <div className="tuile garnisons">
-            <Troupes g={g} rangees={rangees} verrou={!main} tetes={[<span key="g" className="portrait" style={{ width: 50, height: 50, display: 'grid', placeItems: 'center' }} {...bulle('La garnison tient les murs quand vous n’y êtes pas.')}><Icon name="tour" size={32} /></span>, ...(visiteur && visiteur.owner === moi ? [<Portrait key="v" heros={visiteur.def} niveau={visiteur.level} taille={50} couleur={couleurDe(visiteur.owner)} onClick={() => ouvrir('heros')} aide={`${HEROES[visiteur.def]?.name}, en visite`} />] : [])]} />
+            <Troupes g={g} rangees={rangees} verrou={!main} tetes={[<span key="g" className="portrait" style={{ width: 'var(--t)', height: 'var(--t)', display: 'grid', placeItems: 'center' }} {...bulle('La garnison tient les murs quand vous n’y êtes pas.')}><Icon name="tour" size={32} /></span>, ...(visiteur && visiteur.owner === moi ? [<Portrait key="v" heros={visiteur.def} niveau={visiteur.level} taille={50} couleur={couleurDe(visiteur.owner)} onClick={() => ouvrir('heros')} aide={`${HEROES[visiteur.def]?.name}, en visite`} />] : [])]} />
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {mienne.length > 1 ? <Icone nom="chevron" titre="Cité suivante" touche="→" onClick={() => voisine(1)} /> : null}

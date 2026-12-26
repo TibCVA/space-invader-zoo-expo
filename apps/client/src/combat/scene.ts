@@ -83,6 +83,8 @@ export class SceneCombat implements Tableau {
   private activeUid: string | null = null;
   private debranche: () => void;
   private portrait = false;
+  /** téléphone couché : peu de hauteur, beaucoup de largeur */
+  private bas = false;
   private tournee = 0;
   private battement = 0;
   private libere = false;
@@ -876,7 +878,7 @@ export class SceneCombat implements Tableau {
     const v = Math.tan((c.fov * Math.PI) / 360);
     const l = this.portrait ? 12.2 * RANG : 16.6 * PAS;
     const p = this.portrait ? 16 * PAS : 11.6 * RANG;
-    return THREE.MathUtils.clamp(Math.max(l / 2 / (v * c.aspect), (p * 0.8) / 2 / (v * 0.8)) + 0.6, 6, 15);
+    return THREE.MathUtils.clamp(Math.max(l / 2 / (v * c.aspect), (p * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
   }
 
   /** Ouverture : on survole les deux armées, puis on prend du champ. */
@@ -904,6 +906,7 @@ export class SceneCombat implements Tableau {
 
   taille(l: number, h: number): void {
     const portrait = l / h < 0.8;
+    this.bas = !portrait && h <= 480;
     this.camera.fov = portrait ? 38 : 30;
     this.camera.updateProjectionMatrix();
     this.particules.taille(this.moteur.rendu.domElement.height, this.camera.fov);
@@ -916,6 +919,8 @@ export class SceneCombat implements Tableau {
     }
     /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
     if (portrait) this.camera.setViewOffset(l, h, 0, h * 0.05, l, h);
+    /* téléphone couché : l'ordre de passage mange le haut, les ordres sont sur le côté */
+    else if (this.bas) this.camera.setViewOffset(l, h, 0, -h * 0.03, l, h);
     else this.camera.clearViewOffset();
     this.cam.max = this.cadrage() * 1.15;
     this.recadrer();
