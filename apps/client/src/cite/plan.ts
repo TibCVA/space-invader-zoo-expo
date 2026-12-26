@@ -1,129 +1,169 @@
-/** Le plan des deux cités : un petit pays dessiné à la main, et la place de chaque bâtiment. */
-import { TERRAINS, type BuildingId, type FactionId, type Terrain, type WorldMap } from '@auvergne/engine';
-import { bruit2 } from '../carte/relief.js';
-
-export const COLS = 44;
-export const ROWS = 38;
-export const CX = 22;
+/**
+ * Le plan des cités : deux bourgs peints, chacun en largeur et en hauteur, et la
+ * place de chaque ouvrage sur sa terrasse. Tout est en pixels de la peinture :
+ * `x, y` = le pied du bâtiment, `w` = sa largeur.
+ */
+import type { BuildingId, FactionId } from '@auvergne/engine';
 
 export interface Place {
   x: number;
-  z: number;
-  /** largeur du bâtiment */
-  t: number;
-  r?: number;
+  y: number;
+  w: number;
   fumee?: boolean;
 }
 
-const COMMUN: Record<string, Place> = {
-  hotel: { x: 22.2, z: 11.8, t: 4.9 },
-  marche: { x: 23.6, z: 16.6, t: 2.81 },
-  taverne: { x: 20.4, z: 20, t: 2.68, r: 0.2, fumee: true },
-  forge: { x: 16.9, z: 19.9, t: 2.56, r: 0.3, fumee: true },
-  ecuries: { x: 24.8, z: 20.1, t: 2.81, r: -0.15 },
-  halle_sel: { x: 15.4, z: 25.2, t: 2.93, r: 0.3 },
-  caravanserail: { x: 28.4, z: 25.3, t: 3.05, r: -0.3, fumee: true },
-};
-const PLANS: Record<FactionId, Record<string, Place>> = {
+export interface Plan {
+  /** dimensions de la peinture */
+  l: number;
+  h: number;
+  places: Record<string, Place>;
+  /** ouvrages de défense : dessin, place, premier niveau où il paraît */
+  murs: { dessin: string; p: Place; des: number; jusque?: number }[];
+  garnison: { taille: number; en: [number, number][] };
+  sentiers: { taille: number; pts: [number, number][] }[];
+  cheminees: [number, number][];
+  /** où tournent les oiseaux : point de la peinture et profondeur */
+  vols: { x: number; y: number; z: number; r: number }[];
+}
+
+const feu = (x: number, y: number, w: number): Place => ({ x, y, w, fumee: true });
+const ici = (x: number, y: number, w: number): Place => ({ x, y, w });
+
+const PLANS: Record<string, Plan> = {
   granit: {
-    ...COMMUN,
-    guilde: { x: 17.9, z: 12.2, t: 2.81, r: 0.15 },
-    capitaine: { x: 27.2, z: 16.2, t: 2.68, r: -0.2 },
-    granit_atelier_fildor: { x: 16.5, z: 16, t: 2.81, r: 0.25 },
-    granit_porte_farges: { x: 22, z: 23.3, t: 3.05 },
-    demeure_1: { x: 28.4, z: 20.4, t: 2.68, r: -0.3 },
-    demeure_2: { x: 13.2, z: 20.4, t: 2.68, r: 0.4 },
-    demeure_3: { x: 20, z: 16.2, t: 2.44, r: 0.2 },
-    demeure_4: { x: 30.9, z: 16.4, t: 2.93, r: -0.4 },
-    demeure_5: { x: 12.8, z: 15.8, t: 3.05, r: 0.45 },
-    demeure_6: { x: 26.9, z: 11.9, t: 3.42, r: -0.2 },
-    demeure_7: { x: 13.6, z: 11.6, t: 3.66, r: 0.35 },
+    l: 2048,
+    h: 1152,
+    places: {
+      hotel: ici(1420, 562, 450), guilde: ici(1212, 280, 235), demeure_7: ici(1112, 196, 200), demeure_6: ici(893, 392, 300), demeure_5: ici(655, 668, 290), taverne: feu(790, 476, 165),
+      demeure_3: ici(1185, 428, 190), demeure_4: ici(1098, 526, 215), marche: ici(935, 770, 215), granit_atelier_fildor: ici(1075, 712, 190), forge: feu(1185, 835, 235), demeure_2: ici(1255, 632, 220),
+      capitaine: ici(1705, 590, 205), ecuries: ici(1560, 692, 225), demeure_1: feu(455, 800, 195), halle_sel: ici(300, 888, 255), caravanserail: feu(560, 962, 290), granit_porte_farges: ici(1005, 1000, 380),
+    },
+    murs: [
+      { dessin: 'tours', p: ici(1005, 1000, 330), des: 1 },
+      { dessin: 'tour-0', p: ici(112, 842, 150), des: 2 },
+      { dessin: 'tour-0', p: ici(688, 1082, 180), des: 2 },
+      { dessin: 'tour-3', p: ici(1392, 818, 165), des: 3 },
+      { dessin: 'tour-3', p: ici(436, 1022, 175), des: 3 },
+      { dessin: 'tour-0', p: ici(1795, 505, 135), des: 4 },
+      { dessin: 'tour-3', p: ici(722, 372, 120), des: 4 },
+    ],
+    garnison: { taille: 74, en: [[905, 1062], [968, 1078], [842, 1090], [1034, 1070], [780, 1120], [908, 1118], [1092, 1048]] },
+    sentiers: [
+      { taille: 40, pts: [[690, 742], [820, 664], [935, 598], [1018, 566]] },
+      { taille: 50, pts: [[235, 936], [410, 868], [640, 900], [770, 905]] },
+      { taille: 46, pts: [[880, 812], [1060, 786], [1270, 732]] },
+      { taille: 32, pts: [[840, 418], [930, 440], [985, 500]] },
+      { taille: 38, pts: [[1290, 690], [1420, 640], [1600, 575]] },
+    ],
+    cheminees: [[745, 480], [1105, 455], [1235, 520], [1555, 575]],
+    vols: [{ x: 420, y: 330, z: 48, r: 5 }, { x: 1720, y: 330, z: 55, r: 4 }],
+  },
+  'granit-portrait': {
+    l: 1152,
+    h: 2048,
+    places: {
+      hotel: ici(858, 878, 390), guilde: ici(742, 592, 185), demeure_7: ici(675, 482, 185), demeure_6: ici(500, 698, 235), demeure_5: ici(318, 948, 240), taverne: feu(470, 775, 140),
+      demeure_3: ici(708, 704, 150), demeure_4: ici(628, 806, 185), marche: ici(520, 1095, 205), granit_atelier_fildor: ici(612, 1000, 175), forge: feu(700, 1112, 205), demeure_2: ici(700, 922, 190),
+      capitaine: ici(982, 898, 145), ecuries: ici(945, 985, 195), demeure_1: feu(330, 1205, 170), halle_sel: ici(232, 1290, 215), caravanserail: feu(420, 1372, 240), granit_porte_farges: ici(640, 1402, 310),
+    },
+    murs: [
+      { dessin: 'tours', p: ici(640, 1402, 275), des: 1 },
+      { dessin: 'tour-0', p: ici(140, 1250, 120), des: 2 },
+      { dessin: 'tour-0', p: ici(405, 1505, 150), des: 2 },
+      { dessin: 'tour-3', p: ici(832, 1182, 140), des: 3 },
+      { dessin: 'tour-3', p: ici(212, 1408, 145), des: 3 },
+      { dessin: 'tour-0', p: ici(1078, 780, 110), des: 4 },
+      { dessin: 'tour-3', p: ici(372, 690, 105), des: 4 },
+    ],
+    garnison: { taille: 66, en: [[600, 1462], [668, 1456], [545, 1500], [615, 1530], [500, 1545], [560, 1585], [680, 1510]] },
+    sentiers: [
+      { taille: 36, pts: [[350, 1040], [450, 960], [560, 885]] },
+      { taille: 44, pts: [[190, 1340], [320, 1290], [470, 1300]] },
+      { taille: 42, pts: [[500, 1150], [640, 1160], [780, 1120]] },
+    ],
+    cheminees: [[330, 800], [700, 660], [995, 720]],
+    vols: [{ x: 300, y: 420, z: 48, r: 4 }],
   },
   ermitage: {
-    ...COMMUN,
-    guilde: { x: 17.8, z: 12.2, t: 2.81, r: 0.15 },
-    ermitage_scriptorium: { x: 26.7, z: 12, t: 2.93, r: -0.2 },
-    ermitage_source: { x: 27.4, z: 16.4, t: 2.81, r: -0.2 },
-    ermitage_clairiere: { x: 19.6, z: 16.1, t: 2.68, r: 0.1 },
-    ermitage_mur_racines: { x: 22, z: 23.3, t: 3.17 },
-    capitaine: { x: 31.2, z: 16.6, t: 2.56, r: -0.3 },
-    demeure_1: { x: 28.4, z: 20.4, t: 2.68, r: -0.3 },
-    demeure_2: { x: 13.2, z: 20.4, t: 2.68, r: 0.4 },
-    demeure_3: { x: 16.1, z: 16, t: 2.68, r: 0.25 },
-    demeure_4: { x: 31.5, z: 12.8, t: 2.93, r: -0.4 },
-    demeure_5: { x: 12.4, z: 15.8, t: 2.93, r: 0.45 },
-    demeure_6: { x: 13.6, z: 11.6, t: 3.42, r: 0.3 },
-    demeure_7: { x: 31.6, z: 20.9, t: 3.42, r: -0.4 },
+    l: 2048,
+    h: 1152,
+    places: {
+      hotel: ici(985, 355, 372), guilde: ici(705, 428, 280), demeure_7: ici(1590, 870, 400), demeure_6: ici(380, 1000, 390), demeure_5: ici(610, 680, 320), demeure_4: ici(1690, 438, 235), demeure_3: feu(395, 700, 195),
+      demeure_2: ici(1270, 446, 185), demeure_1: feu(800, 665, 165), marche: ici(1015, 588, 195), taverne: feu(1140, 590, 195), forge: feu(830, 828, 205), ecuries: ici(990, 835, 205), ermitage_scriptorium: ici(640, 972, 235),
+      halle_sel: ici(545, 870, 195), ermitage_source: ici(1470, 722, 185), ermitage_clairiere: feu(1800, 868, 215), ermitage_mur_racines: ici(870, 1090, 400), capitaine: ici(545, 520, 190), caravanserail: feu(1420, 1085, 265),
+    },
+    murs: [
+      { dessin: 'palissade', p: ici(870, 1085, 330), des: 0, jusque: 0 },
+      { dessin: 'tours', p: ici(870, 1090, 320), des: 1 },
+      { dessin: 'tour-3', p: ici(152, 905, 165), des: 2 },
+      { dessin: 'tour-3', p: ici(1885, 720, 160), des: 2 },
+      { dessin: 'tour-0', p: ici(1345, 330, 115), des: 3 },
+      { dessin: 'tour-0', p: ici(395, 470, 125), des: 3 },
+      { dessin: 'tour-3', p: ici(1690, 1100, 185), des: 4 },
+      { dessin: 'tour-0', p: ici(1590, 590, 118), des: 4 },
+    ],
+    garnison: { taille: 60, en: [[262, 1048], [334, 1062], [406, 1068], [478, 1066], [550, 1056], [618, 1040], [200, 1026]] },
+    sentiers: [
+      { taille: 48, pts: [[300, 905], [500, 920], [720, 900]] },
+      { taille: 40, pts: [[700, 700], [790, 730], [880, 760], [1060, 780]] },
+      { taille: 40, pts: [[1215, 598], [1320, 650], [1440, 700]] },
+      { taille: 34, pts: [[640, 440], [760, 510], [900, 540]] },
+    ],
+    cheminees: [],
+    vols: [{ x: 1180, y: 150, z: 36, r: 3 }],
+  },
+  'ermitage-portrait': {
+    l: 1152,
+    h: 2048,
+    places: {
+      hotel: ici(555, 655, 370), guilde: ici(365, 752, 215), demeure_7: ici(900, 1210, 300), demeure_6: ici(232, 1330, 246), demeure_5: ici(320, 1035, 260), demeure_4: ici(955, 800, 188), demeure_3: feu(455, 985, 150),
+      demeure_2: ici(765, 782, 160), demeure_1: feu(212, 990, 135), marche: ici(535, 890, 155), taverne: feu(655, 892, 150), forge: feu(465, 1155, 165), ecuries: ici(600, 1165, 165), ermitage_scriptorium: ici(408, 1322, 185),
+      halle_sel: ici(265, 1190, 165), ermitage_source: ici(845, 1045, 150), ermitage_clairiere: feu(980, 952, 145), ermitage_mur_racines: ici(560, 1390, 330), capitaine: ici(196, 858, 150), caravanserail: feu(850, 1395, 215),
+    },
+    murs: [
+      { dessin: 'palissade', p: ici(560, 1385, 280), des: 0, jusque: 0 },
+      { dessin: 'tours', p: ici(560, 1390, 275), des: 1 },
+      { dessin: 'tour-3', p: ici(150, 1168, 112), des: 2 },
+      { dessin: 'tour-3', p: ici(1000, 1345, 130), des: 2 },
+      { dessin: 'tour-0', p: ici(900, 640, 100), des: 3 },
+      { dessin: 'tour-0', p: ici(190, 720, 105), des: 3 },
+      { dessin: 'tour-3', p: ici(985, 655, 100), des: 4 },
+    ],
+    garnison: { taille: 58, en: [[150, 1384], [212, 1398], [274, 1400], [336, 1394], [398, 1386], [180, 1442], [246, 1448]] },
+    sentiers: [
+      { taille: 40, pts: [[130, 1230], [260, 1240], [420, 1235]] },
+      { taille: 36, pts: [[420, 1060], [500, 1090], [620, 1100]] },
+      { taille: 36, pts: [[700, 925], [780, 970], [870, 1010]] },
+    ],
+    cheminees: [],
+    vols: [{ x: 760, y: 420, z: 36, r: 2.6 }],
   },
 };
 
-/** Emplacement d'un bâtiment ; `null` pour les ouvrages de défense, qui font le tour. */
-export function placeDe(id: BuildingId, f: FactionId): Place | null {
-  const p = PLANS[f];
-  if (/^hotel_ville|_capitole$/.test(id)) return p['hotel']!;
-  if (id.startsWith('guilde')) return p['guilde']!;
-  const d = id.match(/_(?:demeure|amelioration)_(\d)$/);
-  if (d) return p[`demeure_${d[1]}`] ?? null;
-  return p[id] ?? null;
+export function planDe(f: FactionId, portrait: boolean): Plan {
+  return PLANS[portrait ? `${f}-portrait` : f]!;
 }
 
-/** Modèle (ou dessin) d'un bâtiment. */
+export const DEFENSES = ['palissade', 'rempart', 'tours', 'citadelle', 'chateau'];
+
+/** Emplacement d'un bâtiment (clef du plan) ; `null` pour les ouvrages de défense, qui font le tour. */
+export function placeDe(id: BuildingId): string | null {
+  if (/^hotel_ville|_capitole$/.test(id)) return 'hotel';
+  if (id.startsWith('guilde')) return 'guilde';
+  const d = id.match(/_(?:demeure|amelioration)_(\d)$/);
+  if (d) return `demeure_${d[1]}`;
+  return DEFENSES.includes(id) ? null : id;
+}
+
+/** Part de l'emplacement occupée : un hôtel de ville grandit de niveau en niveau. */
+export function carrure(id: BuildingId): number {
+  const n = Number(id.match(/^(?:hotel_ville|guilde)_(\d)$/)?.[1] ?? 0);
+  if (id.startsWith('hotel_ville')) return [0, 0.62, 0.74, 0.84][n] ?? 1;
+  if (id.startsWith('guilde')) return 0.62 + n * 0.076;
+  return /_amelioration_/.test(id) ? 1.07 : 1;
+}
+
+/** Dessin d'un bâtiment. */
 export function modeleDe(id: BuildingId): string {
   return id.replace(/_amelioration_/, '_demeure_').replace(/^(citadelle|chateau)$/, 'tours').replace(/_/g, '-');
-}
-
-export const REMPART: readonly [number, number][] = [[10.4, 12.6], [9.9, 17], [11.2, 21.4], [15.6, 23.1], [20.6, 23.4], [23.4, 23.4], [28.6, 23.1], [33.2, 21.8], [34.4, 17], [34, 12.6]];
-
-const S = (a: number, b: number, v: number): number => {
-  const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
-
-export function hauteurPlan(f: FactionId, x: number, z: number): number {
-  const cote = S(12.5, 19, Math.abs(x - CX));
-  const fond = S(9, 1, z);
-  const ondule = (bruit2(x * 0.22, z * 0.22) - 0.5) * 1.2;
-  if (f === 'granit') {
-    const terrasses = 0.5 * S(23.2, 22, z) + 0.75 * S(18.8, 17.6, z) + 1.15 * S(14.8, 13.4, z);
-    return terrasses * (1 - cote * 0.75) + fond * 5.2 + cote * (0.6 + fond * 2) + ondule * (0.2 + cote + fond) - S(24.4, 27, z) * 0.5;
-  }
-  const terrasses = 0.25 * S(23.2, 22, z) + 0.35 * S(18.6, 17.4, z) + 0.6 * S(14.6, 13.4, z);
-  return terrasses + fond * 3.4 + cote * 1.7 + ondule * (0.25 + cote + fond) - S(24.4, 27, z) * 0.4;
-}
-
-export function pays(f: FactionId): WorldMap {
-  const n = COLS * ROWS;
-  const terrain = new Uint8Array(n);
-  const elevation = new Int16Array(n);
-  const flags = new Uint16Array(n);
-  const T = (t: Terrain): number => TERRAINS.indexOf(t);
-  const eau = (c: number, r: number): boolean => {
-    const z = 28 + Math.round(Math.sin(c * 0.33 + (f === 'granit' ? 0 : 2)) * 1.1);
-    if (r === z || (r > Math.min(z, 28 + Math.round(Math.sin((c - 1) * 0.33 + (f === 'granit' ? 0 : 2)) * 1.1)) && r < z)) return true;
-    return f === 'ermitage' && ((c - 27.6) ** 2 / 3 + (r - 18.2) ** 2 < 1.1);
-  };
-  for (let r = 0; r < ROWS; r++)
-    for (let c = 0; c < COLS; c++) {
-      const i = r * COLS + c;
-      const x = c + 0.5;
-      const z = r + 0.5;
-      elevation[i] = Math.round(500 + 38 * hauteurPlan(f, x, z));
-      const dehors = Math.abs(x - CX) > 12.8 || z < 9.2 || z > 30;
-      const b = bruit2(x * 0.5 + 9, z * 0.5);
-      let t: Terrain = 'prairie';
-      if (dehors) t = z > 30 ? (b > 0.62 ? 'foret' : 'prairie') : z < 3.5 && f === 'granit' ? (b > 0.5 ? 'rocher' : 'lande') : b > (f === 'granit' ? 0.34 : 0.12) ? 'foret' : f === 'granit' ? 'lande' : 'foret';
-      /* rue de la porte à la place, puis la montée au donjon */
-      const rue = (c === 21 || c === 22) && r >= 18 && r < 36;
-      const place = r >= 17 && r <= 18 && c >= 19 && c <= 25;
-      const montee = c === 22 && r >= 13 && r < 18;
-      const ruelle = (r === 22 && c >= 13 && c <= 30) || (r === 14 && c >= 14 && c <= 30) || (r === 18 && c >= 13 && c <= 31);
-      if (rue || montee) t = f === 'granit' ? 'route' : 'chemin';
-      else if (place || ruelle) t = 'chemin';
-      if (eau(c, r)) {
-        t = rue ? 'route' : 'eau';
-        if (rue) flags[i] = 4;
-      }
-      terrain[i] = T(t);
-    }
-  return { cols: COLS, rows: ROWS, terrain, elevation, flags, region: new Uint8Array(n), slope: new Uint8Array(n), objectAt: new Uint32Array(n), objects: [], anchors: [] };
 }

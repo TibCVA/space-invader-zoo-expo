@@ -1,421 +1,420 @@
-/** La cité vue de sa rive : le bourg, ses murs, ses fumées, et ce qui s'y bâtit. */
+/** La cité : la peinture dépliée, ses ouvrages posés sur leurs terrasses, et le petit monde qui y passe. */
 import * as THREE from 'three';
 import type { BuildingId, FactionId, GameState, TownState } from '@auvergne/engine';
-import { geoRempart, geoTour, matiereArdoise, matiereBois, matierePierre } from '../combat/murs.js';
-import { brancherGestes, CameraStrategie } from '../carte/camera.js';
-import { chargerFeuillage, uPercee, Vegetation } from '../carte/foret.js';
-import { alea, construireRelief, type Relief } from '../carte/relief.js';
-import { chargerSols, construireEau, Terrain } from '../carte/terrain.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { morphologie } from '../rendu/bestiaire.js';
 import { communs } from '../rendu/communs.js';
 import { Figurine } from '../rendu/figurine.js';
-import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
-import { construireMaisons, semer } from './maisons.js';
-import { COLS, CX, modeleDe, pays, placeDe, REMPART, ROWS, type Place } from './plan.js';
+import { brancher, CameraDiorama, pixel } from './camera.js';
+import { Diorama, eclairer, type Lumiere } from './diorama.js';
+import { DUREE_CHANTIER, Ouvrage } from './ouvrage.js';
+import { carrure, DEFENSES, modeleDe, placeDe, type Place } from './plan.js';
 
 export interface EvenementsCite {
   clic?(id: BuildingId | null): void;
   survol?(id: BuildingId | null): void;
 }
 
-interface Ouvrage {
-  id: BuildingId;
-  groupe: THREE.Group;
-  place: Place;
-  haut: number;
-  naissance: number;
+interface Passant {
+  f: Figurine;
+  ombre: THREE.Mesh;
+  pts: THREE.Vector3[];
+  long: number[];
+  total: number;
+  s: number;
+  sens: number;
+  attente: number;
+  allure: number;
 }
 
-const DEFENSES = ['palissade', 'rempart', 'tours', 'citadelle', 'chateau'];
 const V = THREE.Vector3;
 
 export class SceneCite implements Tableau {
   readonly scene = new THREE.Scene();
-  readonly cam: CameraStrategie;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly cam = new CameraDiorama();
+  readonly camera = this.cam.camera;
   readonly ambiance: Ambiance;
   readonly particules: Particules;
   evenements: EvenementsCite = {};
   actif = true;
   /** accueil : la caméra flâne toute seule */
   flanerie = false;
+  private readonly lumiere: Lumiere = {
+    uTeinte: { value: new THREE.Color(1, 1, 1) },
+    uJour: { value: new V(-0.6, 0.6, 0.5) },
+    uAir: { value: new THREE.Color(0xaebfd2) },
+    uFeux: { value: 0 },
+    uNuages: { value: 0.3 },
+    uT: communs.uT,
+    uAspect: { value: 16 / 9 },
+  };
+  private diorama!: Diorama;
   private readonly ouvrages = new Map<string, Ouvrage>();
-  private readonly enceinte = new THREE.Group();
-  private niveauEnceinte = -1;
-  private readonly soldats: Figurine[] = [];
+  /** profondeur de chaque pied, rendue croissante du bas vers le haut de l'image */
+  private etages: { y: number; z: number }[] = [];
+  private soldats: { f: Figurine; ombre: THREE.Mesh }[] = [];
   private clefSoldats = '';
-  /** un ouvrage particulier tient lieu de porte */
-  private porteOuvragee = false;
-  private fantome: { groupe: THREE.Object3D; id: BuildingId } | null = null;
+  private passants: Passant[] = [];
+  private fantome: Ouvrage | null = null;
+  private fantomeVoulu: BuildingId | null = null;
   private survole: string | null = null;
   private libere = false;
-  private portrait = false;
-  private debranche: () => void;
-  private readonly brume: THREE.DataTexture;
-  private readonly projecteur = new THREE.SpotLight(0xffe2a0, 0, 14, 0.36, 0.8, 1.2);
+  private ville: TownState;
+  private couleur = '#c9a24a';
+  private readonly debranche: () => void;
+  private bascule: Promise<void> | null = null;
 
   private constructor(
     readonly moteur: Moteur,
-    readonly faction: FactionId,
-    private readonly relief: Relief,
-    private readonly terrain: Terrain,
-    private readonly foret: Vegetation,
+    t: TownState,
+    readonly heure: number,
   ) {
-    this.cam = new CameraStrategie(27, { x0: CX - 7, x1: CX + 7, z0: 13.5, z1: 21.5 }, () => relief.hauteur(CX, 18) * 0.7);
-    this.cam.min = 9;
-    this.cam.max = 38;
-    this.cam.incl = [0.3, 0.44];
-    this.camera = this.cam.camera;
-    this.camera.near = 0.2;
-    this.camera.far = 220;
-    this.ambiance = new Ambiance(moteur.rendu, this.scene, moteur.qualite.ombres);
-    this.particules = new Particules(1800, moteur.qualite.particules);
-    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief), this.particules.points, this.enceinte, this.projecteur, this.projecteur.target);
-    this.brume = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
-    this.brume.needsUpdate = true;
-    this.debranche = brancherGestes(
+    this.ville = t;
+    this.ambiance = new Ambiance(moteur.rendu, this.scene, 256);
+    this.ambiance.dome.visible = false;
+    this.ambiance.soleil.castShadow = false;
+    this.particules = new Particules(1600, moteur.qualite.particules);
+    this.particules.points.renderOrder = 50;
+    this.scene.add(this.particules.points);
+    this.scene.background = new THREE.Color(0x05070a);
+    eclairer(this.lumiere, t.faction, heure);
+    this.debranche = brancher(
       moteur.canevas,
       this.cam,
-      (x, y) => this.rayon(x, y).intersectPlane(new THREE.Plane(new V(0, 1, 0), -1), new V()),
       {
         clic: (x, y) => this.evenements.clic?.(this.cibler(x, y)),
         survol: (x, y) => this.viserAu(this.cibler(x, y)),
         quitter: () => this.viserAu(null),
       },
-      () => this.actif && moteur.tableau === this,
+      () => this.actif && !this.flanerie && moteur.tableau === this,
     );
   }
 
+  get faction(): FactionId {
+    return this.ville.faction;
+  }
+
   static async creer(moteur: Moteur, t: TownState, g: GameState | null, heure = 0.3): Promise<SceneCite> {
-    const monde = pays(t.faction);
-    const socles: { col: number; row: number; r: number }[] = [];
-    const libres = new Set<number>();
-    const libre = (x: number, z: number, r: number): void => {
-      for (let a = Math.floor(x - r); a <= x + r; a++) for (let b = Math.floor(z - r); b <= z + r; b++) if (a >= 0 && b >= 0 && a < COLS && b < ROWS) libres.add(b * COLS + a);
-    };
-    for (const id of ['hotel_ville_1', 'taverne', 'marche', 'forge', 'ecuries', 'halle_sel', 'caravanserail', 'capitaine', 'guilde_1', 'granit_atelier_fildor', 'granit_porte_farges', 'ermitage_source', 'ermitage_scriptorium', 'ermitage_clairiere', 'ermitage_mur_racines', ...[1, 2, 3, 4, 5, 6, 7].map((i) => `${t.faction}_demeure_${i}`)]) {
-      const p = placeDe(id, t.faction);
-      if (!p) continue;
-      socles.push({ col: p.x, row: p.z, r: p.t * 0.6 });
-      libre(p.x, p.z, p.t * 0.55);
-    }
-    for (const q of semer(t.faction, socles.map((k) => ({ x: k.col, z: k.row, t: k.r / 0.6 })))) libre(q.x, q.z, 0.3);
-    /* rien ne doit pousser devant le bourg */
-    for (let z = 21; z < 34; z++) libre(CX, z, 9 + (z - 21) * 0.5);
-    const relief = construireRelief(monde, socles);
-    const [sols, feuilles] = await Promise.all([chargerSols(moteur.qualite), chargerFeuillage(moteur.qualite)]);
-    const foret = new Vegetation(monde, relief, moteur.qualite, feuilles, libres, (x, z) => z > 9 && z < 23.5 && Math.abs(x - CX) < 11.5 && t.faction === 'granit');
-    const s = new SceneCite(moteur, t.faction, relief, new Terrain(relief, sols), foret);
-    s.ambiance.heure = Math.min(0.8, heure);
+    const s = new SceneCite(moteur, t, THREE.MathUtils.clamp(heure, 0, 1));
+    s.ambiance.heure = s.heure;
     s.ambiance.meteo = g?.weather.current ?? 'eclaircie';
-    const pris = socles.map((q) => ({ x: q.col, z: q.row, t: q.r / 0.6 }));
-    const maisons = semer(t.faction, pris);
-    s.bourg = construireMaisons(t.faction, maisons, (x, z) => relief.hauteur(x, z) - 0.02);
-    s.scene.add(s.bourg);
-    await s.synchroniser(t);
-    s.decor();
+    s.couleur = (t.owner && g?.players[t.owner]?.color) || '#c9a24a';
+    await s.monter(moteur.canevas.clientWidth < moteur.canevas.clientHeight);
     s.taille(moteur.canevas.clientWidth, moteur.canevas.clientHeight);
+    s.entree();
     return s;
   }
 
+  /** Dresse le décor dans le bon sens, puis tout ce qui s'y pose. */
+  private async monter(portrait: boolean): Promise<void> {
+    const q = this.moteur.qualite;
+    const d = await Diorama.creer(this.faction, portrait, this.heure, this.lumiere, { anisotropie: q.anisotropie, fin: q.nom === 'haut' || q.nom === 'ultra' });
+    if (this.libere) return d.liberer();
+    this.diorama?.liberer();
+    this.diorama = d;
+    this.lumiere.uAspect.value = d.aspect;
+    for (const o of this.ouvrages.values()) o.liberer();
+    this.ouvrages.clear();
+    this.clefSoldats = '';
+    this.sonder();
+    this.cam.regler(d.aspect, this.etages[Math.floor(this.etages.length / 2)]?.z ?? 28);
+    this.scene.add(d.groupe);
+    await this.synchroniser(this.ville);
+    void this.peupler();
+  }
+
+  /** Arrivée : on s'approche un peu de la place. */
+  private entree(): void {
+    this.cam.viser(0.5, 0.5, 1);
+    this.cam.poser();
+  }
+
   activer(post: PostTraitement): void {
-    communs.uCarteBrume.value = this.brume;
-    communs.uCarteTaille.value.set(COLS, ROWS);
-    communs.uAirPortee.value = 105;
-    uPercee.value.z = 0;
-    Object.assign(post.etalonnage, { saturation: 1.14, contraste: 1.06, halo: 0.65, vignette: 0.38, maquette: 0.4 });
+    communs.uAirPortee.value = 900;
+    Object.assign(post.etalonnage, { saturation: 1.04, contraste: 1, halo: 0.45, vignette: 0.2, maquette: 0, peinture: 1, occlusion: false, exposition: 1 + this.lumiere.uFeux.value * 0.22 });
     this.ambiance.appliquer();
+    communs.uGivre.value = 0;
   }
 
   /* ───────────────── Bâtiments ───────────────── */
 
-  /** Un seul bâtiment par emplacement : le dernier de sa lignée. */
-  private debout(t: TownState): Map<string, BuildingId> {
-    const out = new Map<string, BuildingId>();
-    const rang = (id: string): number => (/_capitole$/.test(id) ? 9 : /_amelioration_/.test(id) ? 5 : Number(id.match(/(\d)$/)?.[1] ?? 0));
-    for (const id of t.built) {
-      const p = placeDe(id, t.faction);
-      if (!p) continue;
-      const clef = `${p.x},${p.z}`;
-      const deja = out.get(clef);
-      if (!deja || rang(id) >= rang(deja) || /_amelioration_/.test(id)) out.set(clef, id);
+  /** Deux pieds à la même hauteur d'image sont à la même distance : on lisse la carte de profondeur dans ce sens. */
+  private sonder(): void {
+    const d = this.diorama;
+    const l = [...Object.values(d.plan.places), ...d.plan.murs.map((m) => m.p)].map((p) => ({ y: p.y, z: d.point(p.x, p.y - p.w * 0.06).z })).sort((a, b) => a.y - b.y);
+    const blocs: { z: number; n: number }[] = [];
+    for (const e of l) {
+      blocs.push({ z: e.z, n: 1 });
+      while (blocs.length > 1 && blocs[blocs.length - 1]!.z > blocs[blocs.length - 2]!.z) {
+        const b = blocs.pop()!;
+        const a = blocs[blocs.length - 1]!;
+        a.z = (a.z * a.n + b.z * b.n) / (a.n + b.n);
+        a.n += b.n;
+      }
     }
+    let i = 0;
+    for (const b of blocs) for (let k = 0; k < b.n; k++) l[i]!.z = b.z - i++ * 0.012;
+    this.etages = l;
+  }
+
+  private etage(y: number): number {
+    const l = this.etages;
+    let i = 0;
+    while (i < l.length - 1 && l[i + 1]!.y <= y) i++;
+    return l[i]!.z;
+  }
+
+  /** Un seul bâtiment par emplacement : le dernier de sa lignée. Les murs suivent leur niveau. */
+  private debout(t: TownState): Map<string, { id: BuildingId; dessin: string; p: Place }> {
+    const out = new Map<string, { id: BuildingId; dessin: string; p: Place }>();
+    const plan = this.diorama.plan;
+    const rang = (id: string): number => (/_capitole$/.test(id) ? 9 : /_amelioration_/.test(id) ? 5 : Number(id.match(/^(?:hotel_ville|guilde)_(\d)$/)?.[1] ?? 0));
+    for (const id of t.built) {
+      const clef = placeDe(id);
+      const p = clef ? plan.places[clef] : null;
+      if (!clef || !p) continue;
+      const deja = out.get(clef);
+      if (!deja || rang(id) >= rang(deja.id)) out.set(clef, { id, dessin: modeleDe(id), p });
+    }
+    const n = Math.max(-1, ...t.built.map((b) => DEFENSES.indexOf(b)));
+    const porte = out.has('granit_porte_farges') || out.has('ermitage_mur_racines');
+    if (n >= 0)
+      plan.murs.forEach((m, i) => {
+        if (n < m.des || n > (m.jusque ?? 9) || (porte && /tours|palissade/.test(m.dessin))) return;
+        out.set(`mur-${i}`, { id: DEFENSES[n]!, dessin: m.dessin, p: m.p });
+      });
     return out;
   }
 
-  private bourg: THREE.Group | null = null;
-  private chapelle: THREE.Object3D | null = null;
-  /** Avant l'hôtel de ville, une chapelle tient lieu de centre du monde. */
-  private async tenirPlace(t: TownState): Promise<void> {
-    const vide = !t.built.some((b) => /^hotel_ville|_capitole$/.test(b));
-    if (!vide) {
-      this.chapelle?.removeFromParent();
-      this.chapelle = null;
-      return;
-    }
-    if (this.chapelle) return;
-    const m = await exemplaire('chapelle-0', 3, { habit: { lueur: 2.4 } }).catch(() => null);
-    if (!m || this.chapelle || this.libere) return;
-    const p = placeDe('hotel_ville_1', this.faction)!;
-    m.position.set(p.x, this.relief.hauteur(p.x, p.z) - 0.03, p.z);
-    this.chapelle = m;
-    this.scene.add(m);
+  private async dresser(id: BuildingId, dessin: string, p: Place, opacite = 1): Promise<Ouvrage> {
+    const { plan } = this.diorama;
+    const { p: pos, z } = this.diorama.point(p.x, p.y, this.etage(p.y));
+    const o = await Ouvrage.dresser(id, dessin, { large: p.w * carrure(id) * pixel(z, plan.h), lumiere: this.lumiere, pied: new THREE.Vector2(p.x / plan.l, 1 - p.y / plan.h), rang: p.y * 0.001 + (opacite < 1 ? 5 : 0), opacite });
+    o.groupe.position.copy(pos);
+    return o;
   }
 
   async synchroniser(t: TownState): Promise<void> {
-    (this.bourg?.userData['peupler'] as ((k: number) => void) | undefined)?.(Math.min(1, 0.3 + t.built.length * 0.045));
-    void this.tenirPlace(t);
+    this.ville = t;
+    if (!this.diorama) return;
+    const d = this.diorama;
     const voulus = this.debout(t);
     for (const [clef, o] of this.ouvrages)
-      if (voulus.get(clef) !== o.id) {
-        o.groupe.removeFromParent();
-        this.ouvrages.delete(clef);
+      if (voulus.get(clef)?.id !== o.id) {
+        /* l'ancien reste debout tant que le nouveau n'est pas prêt */
+        if (!voulus.has(clef)) {
+          o.liberer();
+          this.ouvrages.delete(clef);
+        }
       }
     await Promise.all(
-      [...voulus].map(async ([clef, id]) => {
-        if (this.ouvrages.get(clef)?.id === id) return;
-        const place = placeDe(id, this.faction)!;
-        const m = await this.dresser(id, place).catch(() => null);
-        if (!m || this.libere) return;
-        this.ouvrages.get(clef)?.groupe.removeFromParent();
-        this.scene.add(m.groupe);
-        this.ouvrages.set(clef, { id, place, naissance: 0, ...m });
+      [...voulus].map(async ([clef, v]) => {
+        if (this.ouvrages.get(clef)?.id === v.id) return;
+        const o = await this.dresser(v.id, v.dessin, v.p).catch(() => null);
+        if (!o) return;
+        if (this.libere || this.diorama !== d || this.ouvrages.get(clef)?.id === v.id) return o.liberer();
+        if (/_amelioration_/.test(v.id)) o.pavoiser(this.couleur);
+        this.ouvrages.get(clef)?.liberer();
+        this.scene.add(o.groupe);
+        o.groupe.updateMatrixWorld(true);
+        this.ouvrages.set(clef, o);
       }),
     );
-    const n = Math.max(-1, ...t.built.map((b) => DEFENSES.indexOf(b)));
-    const porte = t.built.some((b) => /porte_farges|mur_racines/.test(b));
-    if (n !== this.niveauEnceinte || porte !== this.porteOuvragee) {
-      this.porteOuvragee = porte;
-      this.fortifier(n);
-    }
     void this.ranger(t);
   }
 
-  private async dresser(id: BuildingId, p: Place): Promise<{ groupe: THREE.Group; haut: number }> {
-    const plus = /_amelioration_/.test(id) ? 1.1 : /_capitole$/.test(id) ? 1.14 : 1;
-    const m = await exemplaire(modeleDe(id), p.t * plus, { habit: { lueur: 2.6 } });
-    const groupe = new THREE.Group();
-    m.geometry.computeBoundingBox();
-    const haut = m.geometry.boundingBox!.max.y * m.scale.y;
-    m.rotation.y = m.userData['peint'] ? 0 : (p.r ?? 0);
-    groupe.add(m);
-    if (/_amelioration_|_capitole$/.test(id)) groupe.add(this.oriflammes(p.t, haut));
-    groupe.position.set(p.x, this.relief.hauteur(p.x, p.z) - 0.03, p.z);
-    return { groupe, haut };
+  /* ───────────────── Le petit monde ───────────────── */
+
+  private pastille(l: number): THREE.Mesh {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(l, l * 0.42), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 vUv; void main(){ gl_FragColor=vec4(.01,.012,.02,smoothstep(1.,.2,length(vUv))*.6); }' }));
+    m.rotation.x = -0.35;
+    m.position.set(l * 0.06, 0.02, -0.02);
+    m.renderOrder = 5;
+    return m;
   }
 
-  private oriflammes(t: number, h: number): THREE.Group {
-    const g = new THREE.Group();
-    const bois = new THREE.MeshStandardMaterial({ color: 0x4a3420, roughness: 0.8 });
-    const drap = new THREE.MeshStandardMaterial({ color: this.faction === 'granit' ? 0x4a1019 : 0x15331f, side: THREE.DoubleSide, roughness: 0.7, emissive: 0x100804 });
-    for (const s of t > 4 ? [-1, 1] : [1]) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.026, h * 0.56, 6), bois);
-      m.position.set(s * t * 0.4, h * 0.28, t * 0.3);
-      const d = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.42), drap);
-      d.position.set(s * t * 0.4 + 0.1, h * 0.56 - 0.24, t * 0.3);
-      m.castShadow = d.castShadow = true;
-      g.add(m, d);
-    }
-    return g;
-  }
-
-  /** L'enceinte suit le terrain : pieux, puis murs, puis tours, puis château. */
-  private fortifier(n: number): void {
-    this.niveauEnceinte = n;
-    this.enceinte.clear();
-    if (n < 0) return;
-    const pierre = matierePierre({ teinte: this.faction === 'granit' ? 0x9b968c : 0x7c8066, mousse: this.faction === 'granit' ? 0.45 : 0.95 });
-    const toit = matiereArdoise(this.faction === 'granit' ? 0x46505c : 0x54452a, false);
-    const ajouter = (m: THREE.Mesh, x: number, y: number, z: number): THREE.Mesh => {
-      m.position.set(x, y, z);
-      m.castShadow = m.receiveShadow = true;
-      this.enceinte.add(m);
-      return m;
-    };
-    const k = [1, 1.05, 1.15, 1.35, 1.55][n]!;
-    const pieux: THREE.Matrix4[] = [];
-    for (let i = 0; i < REMPART.length - 1; i++) {
-      if (i === 4) continue;
-      const [ax, az] = REMPART[i]!;
-      const [bx, bz] = REMPART[i + 1]!;
-      const l = Math.hypot(bx - ax, bz - az);
-      const cap = Math.atan2(bx - ax, bz - az);
-      if (n === 0) {
-        const nb = Math.round(l / 0.13);
-        for (let j = 0; j < nb; j++) {
-          const x = ax + ((bx - ax) * (j + 0.5)) / nb;
-          const z = az + ((bz - az) * (j + 0.5)) / nb;
-          const h = 0.72 + alea(i, j) * 0.14;
-          pieux.push(new THREE.Matrix4().compose(new V(x, this.relief.hauteur(x, z) - 0.05, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((alea(j, i, 2) - 0.5) * 0.08, alea(i, j, 3) * 6, (alea(j, i, 4) - 0.5) * 0.08)), new V(1, h, 1)));
-        }
-      } else {
-        const nb = Math.max(1, Math.round(l / 1.1));
-        for (let j = 0; j < nb; j++) {
-          const x = ax + ((bx - ax) * (j + 0.5)) / nb;
-          const z = az + ((bz - az) * (j + 0.5)) / nb;
-          const m = ajouter(new THREE.Mesh(geoRempart((l / nb) * 1.03, 0, i * 7 + j), pierre), x, this.relief.hauteur(x, z) - 0.12, z);
-          m.rotation.y = cap + (i < 4 ? Math.PI : 0) + Math.PI;
-          m.scale.set(1.15, k, 1);
-        }
-      }
-    }
-    if (n === 0) {
-      const g = new THREE.CylinderGeometry(0.052, 0.06, 1, 7).translate(0, 0.5, 0);
-      const pointe = g.attributes['position'] as THREE.BufferAttribute;
-      for (let i = 0; i < pointe.count; i++) if (pointe.getY(i) > 0.99) pointe.setY(i, Math.hypot(pointe.getX(i), pointe.getZ(i)) < 0.01 ? 1.16 : 0.98);
-      const m = new THREE.InstancedMesh(g, matiereBois(false), pieux.length);
-      pieux.forEach((q, i) => m.setMatrixAt(i, q));
-      m.castShadow = m.receiveShadow = true;
-      this.enceinte.add(m);
-    }
-    const sommets = n >= 2 ? REMPART.map((_, i) => i) : n === 1 ? [4, 5] : [];
-    for (const i of sommets) {
-      const [x, z] = REMPART[i]!;
-      const porte = i === 4 || i === 5;
-      const h = (porte ? 1.35 : 1.2) * k;
-      const r = (porte ? 0.34 : 0.3) * (n >= 3 ? 1.18 : 1);
-      const y = this.relief.hauteur(x, z) - 0.15;
-      ajouter(new THREE.Mesh(geoTour(r, h), pierre), x, y, z);
-      if (n >= 3 || porte) ajouter(new THREE.Mesh(new THREE.ConeGeometry(r * 1.45, r * 2.3, 16), toit), x, y + h + 0.17 + r * 1.15, z);
-      if (n >= 4) {
-        const d = this.oriflammes(0.1, 1.4);
-        d.position.set(x, y + h + r * 1.7, z - 0.03);
-        this.enceinte.add(d);
-      }
-    }
-    if (n >= 1 && !this.porteOuvragee) {
-      const [x, z] = [22, 23.4];
-      const y = this.relief.hauteur(x, z);
-      ajouter(new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.42 * k, 0.4), pierre), x, y + 1.02 * k, z);
-    }
-  }
-
-  /** La garnison prend l'air sur la place. */
+  /** La garnison prend l'air devant les murs. */
   private async ranger(t: TownState): Promise<void> {
-    const piles = t.garrison.filter((s) => s && s.count > 0);
-    const clef = piles.map((s) => s!.creature).join();
+    const piles = t.garrison.filter((s) => s && s.count > 0).map((s) => s!.creature);
+    const clef = piles.join();
     if (clef === this.clefSoldats) return;
     this.clefSoldats = clef;
-    for (const f of this.soldats.splice(0)) {
-      f.groupe.removeFromParent();
+    for (const { f, ombre } of this.soldats.splice(0)) {
+      ombre.geometry.dispose();
+      (ombre.material as THREE.Material).dispose();
       f.liberer();
     }
-    let i = 0;
-    for (const s of piles) {
-      const rang = i++;
-      const m = morphologie(s!.creature);
-      const f = await Figurine.creer(s!.creature, { ...m, hauteur: Math.min(1.1, m.hauteur * 0.95) }, false).catch(() => null);
-      if (!f) continue;
-      if (this.libere || this.clefSoldats !== clef) return f.liberer();
-      const x = CX + (rang % 2 ? 1 : -1) * (1.25 + Math.floor(rang / 2) * 0.95);
-      const z = 22.2 - (rang % 2) * 0.1 + 2.9;
-      f.groupe.position.set(x, this.relief.hauteur(x, z), z);
-      f.orienter((alea(rang, 3) - 0.5) * 0.9);
-      this.scene.add(f.groupe);
-      this.soldats.push(f);
-    }
+    const d = this.diorama;
+    const { taille, en } = d.plan.garnison;
+    await Promise.all(
+      piles.slice(0, en.length).map(async (nom, i) => {
+        const [x, y] = en[i]!;
+        const { p, z } = d.point(x, y);
+        const m = morphologie(nom);
+        const f = await Figurine.creer(nom, { ...m, hauteur: taille * pixel(z, d.plan.h) * Math.min(1.5, Math.max(0.85, m.hauteur)) }, true).catch(() => null);
+        if (!f) return;
+        if (this.libere || this.clefSoldats !== clef || this.diorama !== d) return f.liberer();
+        f.livree(this.couleur);
+        f.peindre(this.lumiere.uTeinte.value);
+        f.groupe.position.copy(p);
+        f.orienter(i % 2 ? -1 : 1);
+        const ombre = this.pastille(f.hauteur * 0.95);
+        f.groupe.add(ombre);
+        this.scene.add(f.groupe);
+        this.soldats.push({ f, ombre });
+      }),
+    );
   }
 
-  /** Maisons, puits, fermes : le bourg vit autour des grands ouvrages. */
-  private decor(): void {
-    const g = this.faction === 'granit';
-    const l: [string, number, number, number, number][] = g
-      ? [['ferme-0', 9.2, 25.6, 1.8, 0.5], ['ferme-1', 35, 25.4, 1.8, -0.5], ['chapelle-0', 32.4, 27.4, 1.5, -0.4], ['moulin-0', 11.6, 28.2, 1.7, 0.5], ['croix-0', 24.6, 25.4, 0.7, 0], ['muret-0', 25.6, 26.4, 1.2, 0.2], ['muret-1', 18.2, 27.4, 1.2, -0.2], ['ferme-2', 7, 20.6, 1.7, 0.9], ['ferme-3', 37.2, 20.4, 1.7, -0.9]]
-      : [['ferme-2', 9.4, 25.6, 1.7, 0.5], ['croix-1', 24.6, 25.3, 0.7, 0], ['borne-0', 19.4, 25.6, 0.7, 0], ['souche-0', 25.8, 26.4, 0.7, 0], ['souche-1', 17.6, 26.8, 0.7, 0], ['rocher-1', 33.4, 26, 1.4, 0]];
-    for (const [nom, x, z, t, r] of l)
-      void exemplaire(nom, t, { habit: { lueur: 2.4 } })
-        .then((m) => {
-          if (this.libere) return;
-          m.position.set(x, this.relief.hauteur(x, z) - 0.02, z);
-          m.rotation.y = m.userData['peint'] ? 0 : r;
-          this.scene.add(m);
-        })
-        .catch(() => undefined);
+  /** Des gens du bourg vont et viennent sur les chemins. */
+  private async peupler(): Promise<void> {
+    const d = this.diorama;
+    for (const p of this.passants.splice(0)) {
+      p.ombre.geometry.dispose();
+      p.f.liberer();
+    }
+    const nom = `${this.faction}_t1`;
+    const actifs = Math.min(d.plan.sentiers.length, 1 + Math.floor(this.ville.built.length / 4));
+    await Promise.all(
+      d.plan.sentiers.slice(0, actifs).map(async (s, i) => {
+        const pts: THREE.Vector3[] = [];
+        for (let k = 0; k < s.pts.length - 1; k++)
+          for (let j = 0; j < 6; j++) {
+            const [a, b] = [s.pts[k]!, s.pts[k + 1]!];
+            pts.push(d.point(a[0] + ((b[0] - a[0]) * j) / 6, a[1] + ((b[1] - a[1]) * j) / 6).p);
+          }
+        const fin = s.pts[s.pts.length - 1]!;
+        pts.push(d.point(fin[0], fin[1]).p);
+        const long = [0];
+        for (let k = 1; k < pts.length; k++) long.push(long[k - 1]! + pts[k]!.distanceTo(pts[k - 1]!));
+        const h = s.taille * pixel(d.point(s.pts[0]![0], s.pts[0]![1]).z, d.plan.h);
+        const f = await Figurine.creer(nom, { ...morphologie(nom), hauteur: h }, true).catch(() => null);
+        if (!f) return;
+        if (this.libere || this.diorama !== d) return f.liberer();
+        f.livree(this.couleur);
+        f.peindre(this.lumiere.uTeinte.value);
+        f.allonger(7);
+        const ombre = this.pastille(h * 0.9);
+        f.groupe.add(ombre);
+        this.scene.add(f.groupe);
+        const total = long[long.length - 1]!;
+        this.passants.push({ f, ombre, pts, long, total, s: total * ((i * 0.37) % 1), sens: i % 2 ? -1 : 1, attente: i * 1.3, allure: h * 0.42 });
+      }),
+    );
   }
+
+  private promener(p: Passant, dt: number): void {
+    if (p.attente > 0) {
+      p.attente -= dt;
+      p.f.marche = false;
+    } else {
+      p.f.marche = true;
+      p.s += p.sens * p.allure * dt;
+      if (p.s <= 0 || p.s >= p.total) {
+        p.s = Math.min(p.total, Math.max(0, p.s));
+        p.sens *= -1;
+        p.attente = 2 + Math.random() * 5;
+      }
+    }
+    let i = 1;
+    while (i < p.long.length - 1 && p.long[i]! < p.s) i++;
+    const [a, b] = [p.pts[i - 1]!, p.pts[i]!];
+    p.f.groupe.position.lerpVectors(a, b, (p.s - p.long[i - 1]!) / Math.max(1e-6, p.long[i]! - p.long[i - 1]!));
+    p.f.orienter((b.x - a.x) * p.sens > 0 ? 1 : -1);
+    p.f.animer(dt);
+  }
+
+  /* ───────────────── Chantiers ───────────────── */
 
   /** L'ouvrage sort de terre sous les yeux du joueur. */
   async batir(id: BuildingId, g: GameState): Promise<void> {
-    const t = Object.values(g.towns).find((x) => x.faction === this.faction && x.built.includes(id));
+    const t = g.towns[this.ville.uid];
     if (!t || this.libere) return;
     this.previsualiser(null);
     await this.synchroniser(t);
-    const o = [...this.ouvrages.values()].find((x) => x.id === id);
-    const p = o ? new V(o.place.x, this.relief.hauteur(o.place.x, o.place.z), o.place.z) : new V(22, this.relief.hauteur(22, 23.4), 23.4);
-    if (o) {
-      o.naissance = 1.5;
-      o.groupe.scale.y = 0.01;
+    const neufs = [...this.ouvrages.values()].filter((x) => x.id === id);
+    if (!neufs.length) return;
+    const o = neufs[0]!;
+    this.cadrer(o);
+    for (const x of neufs) {
+      x.naissance = DUREE_CHANTIER;
+      x.bati = 0;
     }
-    for (let i = 0; i < 5; i++) {
-      this.particules.emettre({ grain: 'poussiere', en: p.clone(), nombre: 26, couleur: 0xb7a27c, rayon: 1, vitesse: 0.9, gravite: 0.1, duree: 1.5, taille: 0.6 });
-      await new Promise((r) => setTimeout(r, 230));
+    const l = o.large;
+    for (let i = 0; i < 8; i++) {
+      for (const x of neufs) {
+        const p = x.groupe.position.clone().add(new V(0, 0.05 * l, 0.1 * l));
+        this.particules.emettre({ grain: 'poussiere', en: p, nombre: 14, couleur: 0x9a8a70, rayon: l * 0.34, vitesse: l * 0.12, gravite: 0.1, duree: 1.4, taille: l * 0.2 });
+        this.particules.emettre({ grain: 'etincelle', en: p.clone().add(new V(0, l * 0.8 * (i / 8), 0)), nombre: 7, couleur: 0xffb54a, rayon: l * 0.3, vitesse: l * 0.12, gravite: -l * 0.2, duree: 0.9, taille: l * 0.03 });
+      }
+      await new Promise((r) => setTimeout(r, (DUREE_CHANTIER * 1000) / 9));
     }
-    this.particules.emettre({ grain: 'eclat', en: p.clone().add(new V(0, 1.2, 0)), nombre: 40, couleur: 0xffd27a, couleur2: 0xfff2cc, rayon: 0.9, vitesse: 1.2, gravite: -0.7, duree: 1.4, taille: 0.2 });
+    for (const x of neufs) this.particules.emettre({ grain: 'eclat', en: x.groupe.position.clone().add(new V(0, l * 0.45, l * 0.1)), nombre: 34, couleur: 0xffd27a, couleur2: 0xfff2cc, rayon: l * 0.42, vitesse: l * 0.14, gravite: -0.2, duree: 1.3, taille: l * 0.07 });
+  }
+
+  /** Amène un ouvrage au centre de l'image s'il en est loin. */
+  private cadrer(o: Ouvrage): void {
+    const e = [...this.debout(this.ville).values()].find((x) => x.id === o.id);
+    if (!e) return;
+    const { l, h } = this.diorama.plan;
+    this.cam.viser(e.p.x / l, 1 - (e.p.y - e.p.w * 0.4) / h, Math.max(1.35, this.cam.s), 1.1);
   }
 
   /** Avant d'ouvrir la bourse : l'ouvrage apparaît en transparence à sa place. */
   previsualiser(id: BuildingId | null): void {
-    if (this.fantome?.id === id) return;
-    this.fantome?.groupe.removeFromParent();
+    if (this.fantomeVoulu === id) return;
+    this.fantomeVoulu = id;
+    this.fantome?.liberer();
     this.fantome = null;
-    const p = id ? placeDe(id, this.faction) : null;
-    this.projecteur.intensity = p ? 60 : 0;
-    if (!id || !p) return;
-    const y = this.relief.hauteur(p.x, p.z);
-    this.projecteur.position.set(p.x, y + 8, p.z + 3);
-    this.projecteur.target.position.set(p.x, y, p.z);
-    const groupe = new THREE.Group();
-    this.fantome = { groupe, id };
-    this.scene.add(groupe);
-    void exemplaire(modeleDe(id), p.t).then((m) => {
-      if (this.fantome?.groupe !== groupe) return;
-      const mat = (m.material as THREE.MeshStandardMaterial).clone();
-      mat.transparent = true;
-      mat.opacity = 0.55;
-      mat.emissive = new THREE.Color(0x3a2c10);
-      m.material = mat;
-      m.castShadow = false;
-      m.position.set(p.x, y, p.z);
-      m.rotation.y = m.userData['peint'] ? 0 : (p.r ?? 0);
-      groupe.add(m);
-    });
+    if (!id) return;
+    const clef = placeDe(id);
+    const n = DEFENSES.indexOf(id);
+    const mur = this.diorama.plan.murs.find((m) => m.des === n);
+    const p = clef ? this.diorama.plan.places[clef] : mur?.p;
+    if (!p) return;
+    const { l, h } = this.diorama.plan;
+    /* un peu haut dans l'image : la fiche occupe le bas */
+    const s = Math.max(1.5, this.cam.s);
+    this.cam.viser(p.x / l, 1 - (p.y - p.w * 0.4) / h - 0.2 / s, s, 0.9);
+    void this.dresser(id, clef ? modeleDe(id) : mur!.dessin, p, 0.8)
+      .then((o) => {
+        if (this.fantomeVoulu !== id || this.libere) return o.liberer();
+        this.fantome = o;
+        this.scene.add(o.groupe);
+      })
+      .catch(() => undefined);
   }
 
   /* ───────────────── Visée ───────────────── */
 
-  private rayon(x: number, y: number): THREE.Ray {
-    const r = this.moteur.canevas.getBoundingClientRect();
-    const o = this.camera.position.clone();
-    return new THREE.Ray(o, new V(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1, 0.5).unproject(this.camera).sub(o).normalize());
+  /** Au doigt, on pardonne : on cherche aussi tout autour du point touché. */
+  private cibler(x: number, y: number): BuildingId | null {
+    const id = this.sous(x, y);
+    if (id || !matchMedia('(pointer: coarse)').matches) return id;
+    for (const r of [10, 20]) for (let a = 0; a < 6.28; a += 0.785) {
+      const q = this.sous(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      if (q) return q;
+    }
+    return null;
   }
 
-  private cibler(x: number, y: number): BuildingId | null {
-    const ray = this.rayon(x, y);
-    const t = new V();
-    let d = Infinity;
-    let id: BuildingId | null = null;
-    for (const o of this.ouvrages.values()) {
-      const c = o.groupe.position;
-      const r = o.place.t * 0.42;
-      const i = ray.intersectBox(new THREE.Box3(new V(c.x - r, c.y, c.z - r * 0.7), new V(c.x + r, c.y + o.haut * 0.92, c.z + r * 0.7)), t);
-      if (i && i.distanceTo(ray.origin) < d) {
-        d = i.distanceTo(ray.origin);
-        id = o.id;
-      }
-    }
-    if (!id && this.niveauEnceinte >= 0) {
-      const p = ray.intersectPlane(new THREE.Plane(new V(0, 0, 1), -23.3), new V());
-      if (p && p.y > 0 && p.y < 1.6 && Math.abs(p.x - CX) < 8) id = DEFENSES[this.niveauEnceinte]!;
-    }
-    return id;
+  private sous(x: number, y: number): BuildingId | null {
+    const r = this.moteur.canevas.getBoundingClientRect();
+    const o = this.camera.position.clone();
+    const ray = new THREE.Ray(o, new V(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2, 0.5).unproject(this.camera).sub(o).normalize());
+    /* du plus proche au plus lointain : le premier dessin touché l'emporte */
+    const l = [...this.ouvrages.values()].sort((a, b) => a.groupe.position.y - b.groupe.position.y || b.groupe.position.z - a.groupe.position.z);
+    l.sort((a, b) => o.distanceTo(a.groupe.position) - o.distanceTo(b.groupe.position));
+    return l.find((q) => q.touche(ray))?.id ?? null;
   }
 
   private viserAu(id: BuildingId | null): void {
     if (this.survole === id) return;
     this.survole = id;
+    for (const o of this.ouvrages.values()) o.allume = o.id === id;
     this.moteur.canevas.style.cursor = id ? 'pointer' : '';
     this.evenements.survol?.(id);
   }
@@ -423,73 +422,92 @@ export class SceneCite implements Tableau {
   /** Où poser l'étiquette d'un bâtiment, à l'écran. */
   ancre(id: BuildingId): { x: number; y: number } | null {
     const o = [...this.ouvrages.values()].find((x) => x.id === id);
-    const p = o ? o.groupe.position.clone().add(new V(0, o.haut + 0.15, 0)) : DEFENSES.includes(id) ? new V(22, this.relief.hauteur(22, 23.4) + 2.4, 23.4) : null;
-    if (!p) return null;
-    p.project(this.camera);
-    return { x: ((p.x + 1) / 2) * this.moteur.canevas.clientWidth, y: ((1 - p.y) / 2) * this.moteur.canevas.clientHeight };
+    if (!o) return null;
+    const p = o.sommet(0.02).project(this.camera);
+    return { x: ((p.x + 1) / 2) * this.moteur.canevas.clientWidth, y: Math.max(78, ((1 - p.y) / 2) * this.moteur.canevas.clientHeight) };
   }
 
   /* ───────────────── Boucle ───────────────── */
 
   taille(l: number, h: number): void {
-    const a = l / h;
-    this.portrait = a < 0.8;
-    this.camera.fov = this.portrait ? 44 : 27;
-    this.camera.updateProjectionMatrix();
-    this.particules.taille(this.moteur.rendu.domElement.height, this.camera.fov);
-    const v = Math.tan((this.camera.fov * Math.PI) / 360);
-    const recul = THREE.MathUtils.clamp((this.portrait ? 7 : 12.4) / (v * a), 12, 38);
-    this.cam.max = recul * 1.08;
-    this.cam.placer(CX, this.portrait ? 18 : 17.4, recul);
+    const portrait = l < h;
+    if (this.diorama && portrait !== this.diorama.portrait && !this.bascule)
+      this.bascule = this.monter(portrait).then(() => {
+        this.bascule = null;
+        this.cam.cadre(this.moteur.canevas.clientWidth / this.moteur.canevas.clientHeight, this.moteur.canevas.clientHeight);
+        this.entree();
+      });
+    this.cam.cadre(l / h, h);
+    this.cam.poser();
   }
 
+  private readonly hasard = { fumee: 0, vie: 0 };
+
   animer(dt: number, temps: number): void {
-    if (this.flanerie) {
-      this.cam.azimutBase(Math.sin(temps * 0.05) * 0.34);
-      this.cam.placer(CX + (this.portrait ? 0 : -1.6) + Math.sin(temps * 0.037) * 1.6, 15.6 + Math.sin(temps * 0.029) * 1.2, (this.portrait ? 21 : 17) + Math.sin(temps * 0.043) * 2.2);
-    }
-    this.cam.animer(dt, temps);
-    const e = this.moteur.post.etalonnage;
-    e.exposition = this.ambiance.exposition;
-    e.foyer = this.cam.recul;
-    this.ambiance.portee = 20;
-    this.ambiance.suivre(this.cam.cible);
-    for (const o of this.ouvrages.values()) {
-      if (o.naissance > 0) {
-        o.naissance = Math.max(0, o.naissance - dt);
-        const k = 1 - o.naissance / 1.5;
-        o.groupe.scale.y = Math.max(0.01, k < 0.85 ? (k / 0.85) * 1.05 : 1.05 - ((k - 0.85) / 0.15) * 0.05);
-      }
-      if (o.place.fumee && Math.random() < dt * 5) this.particules.emettre({ grain: 'fumee', en: o.groupe.position.clone().add(new V(o.place.t * 0.18, o.haut * 0.92, 0)), nombre: 1, couleur: 0xb9b2a8, rayon: 0.05, vitesse: 0.08, vers: new V(0.12, 0.42, 0), duree: 3.4, taille: 0.5 });
-    }
-    if (Math.random() < dt * (this.faction === 'ermitage' ? 5 : 1.4)) this.particules.emettre({ grain: this.faction === 'ermitage' ? 'magie' : 'feuille', en: new V(CX + (Math.random() - 0.5) * 20, 1 + Math.random() * 3, 12 + Math.random() * 12), nombre: 1, couleur: this.faction === 'ermitage' ? 0xd8ff9a : 0xb87a3a, rayon: 0.3, vitesse: 0.12, vers: new V(0.2, this.faction === 'ermitage' ? 0.1 : -0.2, 0), duree: 4, taille: this.faction === 'ermitage' ? 0.09 : 0.14 });
-    if (this.fantome) this.fantome.groupe.position.y = Math.sin(temps * 2.4) * 0.03;
-    for (const f of this.soldats) f.animer(dt);
-    this.terrain.ajuster(this.cam.cible, this.cam.recul);
-    this.foret.ajuster(this.cam.cible, this.cam.recul);
+    if (this.flanerie) this.cam.viser(0.52 + Math.sin(temps * 0.05) * 0.16, 0.5 + Math.sin(temps * 0.037) * 0.12, 1.32 + Math.sin(temps * 0.043) * 0.16);
+    this.cam.animer(dt);
+    this.particules.taille(this.moteur.rendu.domElement.height, this.cam.champ);
+    for (const o of this.ouvrages.values()) o.animer(dt);
+    this.fantome?.animer(dt);
+    if (this.fantome) this.fantome.opacite = 0.72 + Math.sin(temps * 3) * 0.1;
+    for (const p of this.passants) this.promener(p, dt);
+    for (const { f } of this.soldats) f.animer(dt);
+    this.fumer(dt);
     this.particules.envoyer();
+  }
+
+  /** Cheminées, feuilles qui tombent, lucioles du soir. */
+  private fumer(dt: number): void {
+    const plan = this.diorama.plan;
+    const h = this.hasard;
+    h.fumee += dt * 5;
+    while (h.fumee > 1) {
+      h.fumee--;
+      const actives = [...this.ouvrages].filter(([c]) => plan.places[c]?.fumee);
+      const i = Math.floor(Math.random() * (actives.length + plan.cheminees.length));
+      if (i < actives.length) {
+        const o = actives[i]![1];
+        const p = o.sommet(-0.1).add(new V(o.large * 0.14, 0, 0));
+        this.particules.emettre({ grain: 'fumee', en: p, nombre: 1, couleur: 0x8d8a86, rayon: o.large * 0.01, vitesse: 0.05, vers: new V(o.large * 0.06, o.large * 0.17, 0), duree: 3.2, taille: o.large * 0.1 });
+      } else if (plan.cheminees[i - actives.length]) {
+        const [x, y] = plan.cheminees[i - actives.length]!;
+        const { p, z } = this.diorama.point(x, y);
+        const u = pixel(z, plan.h) * 60;
+        this.particules.emettre({ grain: 'fumee', en: p.addScaledVector(new V(0, 0.34, 0.94), 0.8), nombre: 1, couleur: 0x86847f, rayon: 0.04, vitesse: 0.05, vers: new V(u * 0.12, u * 0.45, 0), duree: 3.4, taille: u * 0.22 });
+      }
+    }
+    h.vie += dt * (this.faction === 'ermitage' ? 5 : 1.6);
+    while (h.vie > 1) {
+      h.vie--;
+      const [x, y] = [Math.random() * plan.l, (0.25 + Math.random() * 0.7) * plan.h];
+      const { p, z } = this.diorama.point(x, y);
+      const u = pixel(z, plan.h);
+      const soir = this.lumiere.uFeux.value;
+      if (this.faction === 'ermitage' && Math.random() < 0.35 + soir * 0.6) this.particules.emettre({ grain: 'magie', en: p.addScaledVector(new V(0, 0.34, 0.94), 1), nombre: 1, couleur: 0x7f9440, couleur2: 0x9c8640, rayon: 0.2, vitesse: 0.16, vers: new V(0.1, 0.12, 0), duree: 3.6, taille: u * (5 + soir * 3) });
+      else this.particules.emettre({ grain: 'feuille', en: p.add(new V(0, u * 90, 0)), nombre: 1, couleur: this.faction === 'ermitage' ? 0x4d6a24 : 0x7a4a1c, couleur2: 0x9a6a22, rayon: 0.2, vitesse: 0.12, vers: new V(0.5, -0.42, 0), duree: 4, taille: u * 7 });
+    }
   }
 
   liberer(): void {
     this.libere = true;
     this.debranche();
-    for (const f of this.soldats) f.liberer();
-    this.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh && m.parent === this.enceinte) m.geometry.dispose();
-    });
-    this.terrain.liberer();
-    this.foret.liberer();
+    for (const o of this.ouvrages.values()) o.liberer();
+    this.fantome?.liberer();
+    for (const p of [...this.soldats, ...this.passants]) {
+      p.ombre.geometry.dispose();
+      p.f.liberer();
+    }
+    this.diorama?.liberer();
     this.particules.liberer();
     this.ambiance.liberer();
-    this.brume.dispose();
     this.moteur.canevas.style.cursor = '';
   }
 }
 
 /** La cité de l'accueil : tout y est bâti, personne n'y est chez soi. */
 export function vitrine(faction: FactionId): TownState {
-  const commun = ['hotel_ville_1', 'hotel_ville_2', 'hotel_ville_3', 'taverne', 'marche', 'halle_sel', 'caravanserail', 'capitaine', 'forge', 'ecuries', 'guilde_1', 'guilde_2', 'guilde_3', 'palissade', 'rempart', 'tours', 'citadelle', 'chateau'];
+  const commun = ['hotel_ville_1', 'hotel_ville_2', 'hotel_ville_3', 'taverne', 'marche', 'halle_sel', 'caravanserail', 'capitaine', 'forge', 'ecuries', 'guilde_1', 'guilde_2', 'guilde_3', 'guilde_4', 'guilde_5', 'palissade', 'rempart', 'tours', 'citadelle', 'chateau'];
   const propres = faction === 'granit' ? ['granit_atelier_fildor', 'granit_porte_farges', 'granit_capitole'] : ['ermitage_source', 'ermitage_scriptorium', 'ermitage_clairiere', 'ermitage_mur_racines', 'ermitage_capitole'];
   return { uid: 'vitrine', name: '', faction, owner: 'P1', at: { col: 0, row: 0 }, built: [...commun, ...propres, ...[1, 2, 3, 4, 5, 6, 7].map((i) => `${faction}_demeure_${i}`)], builtThisTurn: false, available: {}, garrison: [], visitingHero: null, garrisonHero: null, spells: [], charter: null, isCapital: true, unrest: 0 };
 }
+

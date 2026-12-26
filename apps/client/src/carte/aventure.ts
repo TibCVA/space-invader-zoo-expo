@@ -234,7 +234,7 @@ export class SceneAventure implements Tableau {
     communs.uCarteBrume.value = this.brumeTex;
     communs.uCarteTaille.value.set(this.monde.cols, this.monde.rows);
     communs.uAirPortee.value = 95;
-    Object.assign(post.etalonnage, { saturation: 1.1, contraste: 1.05, halo: 0.5, vignette: 0.32, maquette: 0.65 });
+    Object.assign(post.etalonnage, { saturation: 1.1, contraste: 1.05, halo: 0.5, vignette: 0.32, maquette: 0.65, peinture: 0, occlusion: true });
     this.ambiance.appliquer();
   }
 

@@ -209,12 +209,32 @@ function Batir({ g, t, main, accent, fermer }: { g: GameState; t: TownState; mai
     dispatch({ type: 'BuildInTown', town: t.uid, building: o.id });
   };
   const d = vu ? BUILDINGS[vu.id] : accent ? BUILDINGS[accent] : null;
+  /* l'ouvrage choisi se dresse en transparence à sa place, dans la cité */
+  useEffect(() => {
+    const c = regie().cite;
+    c?.previsualiser(vu?.id ?? null);
+    return () => c?.previsualiser(null);
+  }, [vu]);
+  if (vu && d)
+    return (
+      <Fenetre key="apercu" basse titre={vu.nom} onFermer={() => voir(null)} large={620} pied={<><Bouton onClick={() => voir(null)}>Voir autre chose</Bouton><Bouton id="confirmer-batir" genre="or" icone="marteau" inactif={!main ? true : vu.possible ? false : (vu.refus ?? true)} son="construction" onClick={() => batir(vu)}>Bâtir</Bouton></>}>
+        <div className="apercu">
+          <img src={imgBatiment(vu.id)} alt="" />
+          <div>
+            <p className="conte petit">{d.description}</p>
+            <p className="ton-vert" style={{ margin: '5px 0' }}>{apport(vu.id)}</p>
+            <Cout cout={vu.cout} avoir={avoir} />
+            {vu.refus ? <p className="petit ton-rouge" style={{ marginTop: 5 }}>{vu.refus}</p> : null}
+          </div>
+        </div>
+      </Fenetre>
+    );
   return (
-    <Fenetre titre={`Bâtir à ${t.name}`} icone={<Icon name="marteau" size={34} />} onFermer={fermer} large={1000}>
+    <Fenetre key="liste" titre={`Bâtir à ${t.name}`} icone={<Icon name="marteau" size={34} />} onFermer={fermer} large={1000}>
       <p className="petit doux" style={{ marginBottom: 10 }}>
         {t.builtThisTurn ? 'Les compagnons ont fini leur journée : un seul ouvrage par jour. Revenez demain.' : 'Un ouvrage par jour. Choisissez bien, les compagnons détestent les hésitants.'}
       </p>
-      {accent && d && !vu ? (
+      {accent && d ? (
         <div className="tuile ecu fait" style={{ marginBottom: 14, cursor: 'default' }}>
           <img src={imgBatiment(accent)} alt="" />
           <div>
@@ -256,19 +276,6 @@ function Batir({ g, t, main, accent, fermer }: { g: GameState; t: TownState; mai
           ))}
         </div>
       </details>
-      {vu && d ? (
-        <Fenetre titre={vu.nom} onFermer={() => voir(null)} large={520} pied={<><Bouton onClick={() => voir(null)}>Plus tard</Bouton><Bouton id="confirmer-batir" genre="or" icone="marteau" inactif={!main ? true : vu.possible ? false : (vu.refus ?? true)} son="construction" onClick={() => batir(vu)}>Bâtir</Bouton></>}>
-          <div style={{ textAlign: 'center' }}>
-            <img src={imgBatiment(vu.id)} alt="" style={{ height: 210, maxWidth: '100%', objectFit: 'contain', filter: 'drop-shadow(0 10px 16px #000)' }} />
-            <p className="conte">{d.description}</p>
-            <p className="ton-vert" style={{ margin: '8px 0' }}>{apport(vu.id)}</p>
-            <div style={{ display: 'flex', justifyContent: 'center', fontSize: '1.15em' }}>
-              <Cout cout={vu.cout} avoir={avoir} />
-            </div>
-            {vu.refus ? <p className="ton-rouge" style={{ marginTop: 8 }}>{vu.refus}</p> : null}
-          </div>
-        </Fenetre>
-      ) : null}
     </Fenetre>
   );
 }

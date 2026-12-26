@@ -126,9 +126,10 @@ export class Moteur {
     }
     t.animer(dt, this.temps);
     if (this.cadence > 1 && ++this.rang % this.cadence) return;
+    /* mesurer d'abord : changer de résolution vide le canevas, il faut redessiner aussitôt */
+    this.mesurer(brut);
     this.rendu.info.reset();
     this.post.rendre(t.scene, t.camera, this.temps);
-    this.mesurer(brut);
   }
 
   /** Résolution dynamique : on baisse d'un cran si l'image peine, on remonte quand elle respire. */

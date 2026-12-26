@@ -178,7 +178,7 @@ export class SceneCombat implements Tableau {
     communs.uCarteTaille.value.set(COLS, ROWS);
     communs.uAirPortee.value = 46;
     uPercee.value.z = 0;
-    Object.assign(post.etalonnage, { saturation: 1.12, contraste: 1.07, halo: 0.6, vignette: 0.4, maquette: 0.5 });
+    Object.assign(post.etalonnage, { saturation: 1.12, contraste: 1.07, halo: 0.6, vignette: 0.4, maquette: 0.5, peinture: 0, occlusion: true });
     this.ambiance.appliquer();
   }
 

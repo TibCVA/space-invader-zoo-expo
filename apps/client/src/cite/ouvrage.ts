@@ -1,0 +1,197 @@
+/** Un ouvrage de la cité : sa peinture en relief, posée au sol avec son ombre et ses fanions. */
+import * as THREE from 'three';
+import type { BuildingId } from '@auvergne/engine';
+import { communs } from '../rendu/communs.js';
+import { charger, RELIEF } from '../rendu/modeles.js';
+import { PLONGEE } from './camera.js';
+import { GLSL_CIEL, type Lumiere } from './diorama.js';
+
+/** pied du dessin, en part de la hauteur de l'image */
+const PIED = 0.035;
+
+interface Silhouette {
+  /** opacité, 64 × 64, première ligne en haut */
+  a: Uint8Array;
+  haut: number;
+  gauche: number;
+  droite: number;
+}
+const silhouettes = new WeakMap<THREE.Texture, Silhouette>();
+function silhouette(t: THREE.Texture): Silhouette {
+  let s = silhouettes.get(t);
+  if (s) return s;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.drawImage(t.image as HTMLImageElement, 0, 0, 64, 64);
+  const px = x.getImageData(0, 0, 64, 64).data;
+  const a = new Uint8Array(4096);
+  let [haut, gauche, droite] = [63, 63, 0];
+  for (let i = 0; i < 4096; i++) {
+    a[i] = px[i * 4 + 3]!;
+    if (a[i]! < 120) continue;
+    haut = Math.min(haut, i >> 6);
+    gauche = Math.min(gauche, i & 63);
+    droite = Math.max(droite, i & 63);
+  }
+  s = { a, haut: haut / 64, gauche: gauche / 64, droite: (droite + 1) / 64 };
+  silhouettes.set(t, s);
+  return s;
+}
+
+const plan = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+
+export class Ouvrage {
+  readonly groupe = new THREE.Group();
+  naissance = 0;
+  private survol = 0;
+  allume = false;
+  private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly u: Record<string, THREE.IUniform>;
+  private readonly forme: Silhouette;
+
+  private constructor(
+    readonly id: BuildingId,
+    geo: THREE.BufferGeometry,
+    map: THREE.Texture,
+    relief: THREE.Texture | undefined,
+    /** largeur dans le monde */
+    readonly large: number,
+    lumiere: Lumiere,
+    pied: THREE.Vector2,
+    rang: number,
+    opacite: number,
+  ) {
+    this.forme = silhouette(map);
+    this.u = { ...(lumiere as unknown as Record<string, THREE.IUniform>), map: { value: map }, uRelief: { value: relief ?? null }, uBosse: { value: relief ? 0.24 : 0 }, uPied: { value: pied }, uSurvol: { value: 0 }, uBati: { value: 1 }, uOpacite: { value: opacite }, uNuit: communs.uNuit };
+    const m = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: opacite >= 1,
+      uniforms: this.u,
+      vertexShader: /* glsl */ `varying vec2 vToile; uniform sampler2D uRelief; uniform float uBosse; void main(){ vToile=uv; vec2 r=texture2D(uRelief,uv).rg; vec3 p=position+vec3(0.,${Math.sin(PLONGEE).toFixed(4)},${Math.cos(PLONGEE).toFixed(4)})*(r.r-.5)*uBosse*smoothstep(0.,.5,r.g); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+      fragmentShader: /* glsl */ `varying vec2 vToile; uniform sampler2D map,uRelief; uniform vec2 uPied; uniform float uSurvol,uBati,uOpacite,uNuit; ${GLSL_CIEL}
+        void main(){ vec2 p=vToile; vec4 t=texture2D(map,p);
+          /* bannières peintes : le rouge vif flotte */
+          float dr=smoothstep(.12,.3,t.r-max(t.g,t.b)*1.7)*smoothstep(.45,.75,p.y); if(dr>.01) t=mix(t,texture2D(map,p+vec2(sin(uT*3.4+p.x*46.)*.0016,sin(uT*4.1+p.x*60.)*.0042)),dr);
+          vec2 r=texture2D(uRelief,p).rg; float w=fwidth(t.a)*.7+.02; float a=smoothstep(.5-w,.5+w,t.a);
+          float ras=1.-smoothstep(.03,.24,p.y); a*=mix(1.,smoothstep(.03,.34,r.g+(bruit(p*46.)-.5)*.16),ras);
+          float front=uBati*1.12-.06; float g=p.y+(bruit(p*24.)-.5)*.09; if(uBati<1.){ if(g>front) discard; }
+          vec3 c=t.rgb/max(t.a,.75); a*=1.-smoothstep(.012,.05,c.b-1.25*max(c.r,c.g))*smoothstep(.55,.4,p.y);
+          if(a<.02) discard; c*=mix(.5,1.,smoothstep(0.,.3,r.g)); 
+          vec2 e=vec2(1./150.,0.); vec2 d=vec2(texture2D(uRelief,p+e.xy).r-texture2D(uRelief,p-e.xy).r,texture2D(uRelief,p+e.yx).r-texture2D(uRelief,p-e.yx).r); vec3 n=normalize(vec3(-clamp(d,-.2,.2)*3.4,1.));
+          float jour=dot(n,uJour); float l=dot(c,vec3(.3,.59,.11));
+          vec3 o=mix(vec3(l),c,.94)*uTeinte*(.8+.42*jour);
+          o*=ombreNuage(uPied); o*=mix(.66,1.,smoothstep(0.,.2,p.y));
+          float ch=smoothstep(.45,.8,c.r)*smoothstep(.3,.5,c.r-c.b)*smoothstep(.31,.43,1.-c.g/max(c.r,.01)); float ve=smoothstep(.12,.4,min(c.g,c.b)-c.r); float vac=.85+.3*bruit(vec2(uT*4.+p.x*9.,p.y*9.+uPied.x*50.));
+          o+=c*vec3(1.,.72,.42)*ch*vac*(.08+uFeux*1.9)+c*ve*(.15+uFeux*1.1)*(.8+.3*sin(uT*1.7+p.y*14.));
+          o=mix(o,uAir,.05); o*=mix(vec3(1.),vec3(.62,.7,.92),uNuit*.7);
+          float bo=1.-smoothstep(.02,.3,r.g); o=o*(1.+uSurvol*.28)+vec3(1.,.74,.3)*bo*uSurvol*.7;
+          if(uBati<1.) o+=vec3(1.,.62,.2)*smoothstep(.07,0.,front-g)*2.6;
+          if(uOpacite<1.) o=mix(o,vec3(1.,.82,.45),.22+bo*.6);
+          gl_FragColor=vec4(o,a*uOpacite); }`,
+    });
+    this.mesh = new THREE.Mesh(geo, m);
+    this.mesh.scale.setScalar(large);
+    this.mesh.renderOrder = 10 + rang;
+    this.groupe.add(this.mesh);
+    if (opacite >= 1) this.groupe.add(this.ombre(lumiere, rang));
+  }
+
+  static async dresser(id: BuildingId, dessin: string, o: { large: number; lumiere: Lumiere; pied: THREE.Vector2; rang: number; opacite?: number }): Promise<Ouvrage> {
+    const m = await charger(dessin, { horsCarte: true });
+    return new Ouvrage(id, m.geometrie, m.matiere.map!, m.relief, o.large, o.lumiere, o.pied, o.rang, o.opacite ?? 1);
+  }
+
+  /** Assise et ombre portée, à l'opposé du soleil. */
+  private ombre(lumiere: Lumiere, rang: number): THREE.Mesh {
+    const f = this.forme;
+    const l = (f.droite - f.gauche) * this.large;
+    const m = new THREE.Mesh(
+      plan,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uJour: lumiere.uJour, uNuages: lumiere.uNuages } as unknown as Record<string, THREE.IUniform>,
+        vertexShader: 'varying vec2 vUv; void main(){ vUv=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: /* glsl */ `varying vec2 vUv; uniform vec3 uJour; void main(){ vec2 s=vec2(-uJour.x*.2,.02); float a=smoothstep(1.,.35,length((vUv-vec2(0.,-.15))/vec2(.66,.52)))*.72; float b=smoothstep(1.,.3,length((vUv-s-vec2(0.,-.02))/vec2(.76,.66)))*.42; a=max(a,b); gl_FragColor=vec4(vec3(.012,.014,.022),a); }`,
+      }),
+    );
+    m.rotation.x = -PLONGEE;
+    m.scale.set(l * 1.5, l * 0.5, 1);
+    m.position.set(((f.gauche + f.droite) / 2 - 0.5) * this.large, -l * 0.23, -l * 0.02);
+    m.renderOrder = 10 + rang - 0.0004;
+    return m;
+  }
+
+  /** Deux fanions aux couleurs du joueur : l'ouvrage a été agrandi. */
+  pavoiser(couleur: THREE.ColorRepresentation): void {
+    const h = this.large * 0.26;
+    const g = new THREE.PlaneGeometry(1, 1, 10, 2).translate(0.5, 0, 0);
+    const c = new THREE.Color(couleur);
+    for (const x of [this.forme.gauche + 0.05, this.forme.droite - 0.05]) {
+      const hampe = new THREE.Mesh(new THREE.CylinderGeometry(this.large * 0.006, this.large * 0.008, h, 5), new THREE.ShaderMaterial({ uniforms: { uTeinte: this.u['uTeinte']! }, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 uTeinte; void main(){ gl_FragColor=vec4(uTeinte*vec3(.09,.055,.03),1.); }' }));
+      const drap = new THREE.Mesh(
+        g,
+        new THREE.ShaderMaterial({
+          side: THREE.DoubleSide,
+          uniforms: { uT: communs.uT, uTeinte: this.u['uTeinte']!, uC: { value: c }, uG: { value: x * 9 } },
+          vertexShader: 'varying vec2 vUv; varying float vO; uniform float uT,uG; void main(){ vUv=uv; vec3 p=position; float o=sin(uT*4.2-p.x*7.+uG); p.y=p.y*(1.-p.x*.55)+o*.13*p.x-p.x*.16; p.z+=o*.2*p.x; vO=cos(uT*4.2-p.x*7.+uG); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
+          fragmentShader: 'varying vec2 vUv; varying float vO; uniform vec3 uC,uTeinte; void main(){ vec3 c=uC*(.62+.3*vO*vUv.x); c=mix(c,vec3(.75,.55,.22),step(.86,abs(vUv.y*2.-1.))*.8); gl_FragColor=vec4(c*uTeinte,1.); }',
+        }),
+      );
+      const px = (x - 0.5) * this.large;
+      hampe.position.set(px, h * 0.5 + this.large * 0.06, this.large * 0.14);
+      drap.position.set(px, h * 0.88 + this.large * 0.06, this.large * 0.14);
+      drap.scale.set(this.large * 0.1, this.large * 0.055, this.large * 0.08);
+      this.groupe.add(hampe, drap);
+    }
+  }
+
+  set bati(k: number) {
+    this.u['uBati']!.value = k;
+  }
+  set opacite(k: number) {
+    this.u['uOpacite']!.value = k;
+  }
+
+  /** Sommet du dessin, dans le monde : là se pose l'étiquette. */
+  sommet(marge = 0): THREE.Vector3 {
+    return this.mesh.localToWorld(new THREE.Vector3((this.forme.gauche + this.forme.droite) / 2 - 0.5, 0, 0)).add(new THREE.Vector3(0, Math.cos(PLONGEE), -Math.sin(PLONGEE)).multiplyScalar((1 - PIED - this.forme.haut + marge) * this.large));
+  }
+
+  /** Le rayon touche-t-il le dessin, et non le vide autour ? */
+  touche(ray: THREE.Ray): boolean {
+    const n = new THREE.Vector3(0, Math.sin(PLONGEE), Math.cos(PLONGEE));
+    const o = this.groupe.position;
+    const q = ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, o), new THREE.Vector3());
+    if (!q) return false;
+    q.sub(o);
+    const u = q.x / this.large + 0.5;
+    const v = q.dot(new THREE.Vector3(0, Math.cos(PLONGEE), -Math.sin(PLONGEE))) / this.large + PIED;
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+    const [i, j] = [Math.floor(u * 64), Math.floor((1 - v) * 64)];
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((this.forme.a[Math.min(63, Math.max(0, j + b)) * 64 + Math.min(63, Math.max(0, i + a))] ?? 0) > 110) return true;
+    return false;
+  }
+
+  animer(dt: number): void {
+    this.survol += ((this.allume ? 1 : 0) - this.survol) * Math.min(1, dt * 10);
+    this.u['uSurvol']!.value = this.survol;
+    if (this.naissance > 0) {
+      this.naissance = Math.max(0, this.naissance - dt);
+      this.bati = 1 - this.naissance / DUREE_CHANTIER;
+    }
+  }
+
+  liberer(): void {
+    this.groupe.removeFromParent();
+    this.groupe.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      (m.material as THREE.Material).dispose();
+      if (m !== this.mesh && m.geometry !== plan) m.geometry.dispose();
+    });
+  }
+}
+
+export const DUREE_CHANTIER = 2.2;

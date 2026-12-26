@@ -25,6 +25,10 @@ export interface Etalonnage {
   maquette: number;
   /** distance de mise au point, en unités du monde */
   foyer: number;
+  /** 0 = pellicule (scènes éclairées), 1 = image déjà peinte, à rendre telle quelle */
+  peinture: number;
+  /** ombres de contact calculées à l'écran */
+  occlusion: boolean;
   /** fondu vers une couleur (transitions) */
   voile: number;
   couleurVoile: THREE.Color;
@@ -41,6 +45,8 @@ export class PostTraitement {
     vignette: 0.34,
     maquette: 0.6,
     foyer: 20,
+    peinture: 0,
+    occlusion: true,
     voile: 0,
     couleurVoile: new THREE.Color(0x07090d),
   };
@@ -66,7 +72,7 @@ export class PostTraitement {
     this.scene.add(this.quad);
     this.mBas = passe(
       /* glsl */ `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float premier;
-      vec3 lis(vec2 o){ vec3 c=min(texture2D(t,vUv+o*px).rgb,vec3(30.)); if(premier>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.75,1.9,l); c/=1.+.06*l; } return c; }
+      vec3 lis(vec2 o){ vec3 c=min(texture2D(t,vUv+o*px).rgb,vec3(30.)); if(!(c.r+c.g+c.b<1e3)) c=vec3(0.); if(premier>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.75,1.9,l); c/=1.+.06*l; } return c; }
       void main(){ vec3 c=lis(vec2(0.))*4.; c+=lis(vec2(-1.,-1.))+lis(vec2(1.,-1.))+lis(vec2(-1.,1.))+lis(vec2(1.,1.)); gl_FragColor=vec4(c/8.,1.); }`,
       { t: { value: null }, px: { value: new THREE.Vector2() }, premier: { value: 0 } },
     );
@@ -97,26 +103,26 @@ export class PostTraitement {
       { t: { value: null }, tz: { value: null }, zf: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() } },
     );
     this.mFin = passe(
-      /* glsl */ `varying vec2 vUv; uniform sampler2D t,tb,tf,tao; uniform float expo,sat,con,halo,vig,maq,foyer,voile,temps; uniform vec3 cOmb,cLum,cVoile; uniform vec2 px; ${profondeur}
+      /* glsl */ `varying vec2 vUv; uniform sampler2D t,tb,tf,tao; uniform float expo,sat,con,halo,vig,maq,foyer,voile,temps,peint,occ; uniform vec3 cOmb,cLum,cVoile; uniform vec2 px; ${profondeur}
       vec3 filmique(vec3 x){ x=max(vec3(0.),x); const mat3 I=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777); const mat3 O=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
         x=I*x; vec3 a=x*(x+.0245786)-.000090537; vec3 b=x*(.983729*x+.432951)+.238081; return clamp(O*(a/b),0.,1.); }
       void main(){ vec3 c=texture2D(t,vUv).rgb;
         #ifdef AO
-        float ao=texture2D(tao,vUv).r; float lumi=dot(c,vec3(.3,.6,.1)); c*=mix(ao,1.,smoothstep(.8,2.5,lumi));
+        float ao=mix(1.,texture2D(tao,vUv).r,occ); float lumi=dot(c,vec3(.3,.6,.1)); c*=mix(ao,1.,smoothstep(.8,2.5,lumi));
         #endif
         #ifdef FLOU
         float z=prof(vUv); float f=clamp(abs(z-foyer)/foyer*1.5-.28,0.,1.)*maq; f=max(f,maq*smoothstep(.34,.56,abs(vUv.y-.47))*.55);
         if(f>.01){ vec3 b=vec3(0.); float r=f*3.2; b+=texture2D(t,vUv+px*r*vec2(.9,.3)).rgb+texture2D(t,vUv+px*r*vec2(-.3,.9)).rgb+texture2D(t,vUv+px*r*vec2(-.9,-.3)).rgb+texture2D(t,vUv+px*r*vec2(.3,-.9)).rgb;
           b+=texture2D(t,vUv+px*r*vec2(.4,-.25)).rgb+texture2D(t,vUv+px*r*vec2(-.4,.25)).rgb; c=mix(c,(b+c)/7.,smoothstep(0.,.35,f)); }
         #endif
-        c+=texture2D(tb,vUv).rgb*halo; c*=expo; c=filmique(c*1.18);
+        c+=texture2D(tb,vUv).rgb*halo; c*=expo; { vec3 d=min(c,vec3(.72))+.28*(1.-exp(-max(c-.72,0.)/.28)); c=mix(filmique(c*1.18),d,peint); }
         float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat); c*=mix(cOmb,cLum,smoothstep(.05,.8,l)); c=(c-.42)*con+.42;
         vec2 d=(vUv-.5)*vec2(1.,.9); c*=1.-vig*smoothstep(.12,.62,dot(d,d)*1.9);
         c=pow(max(c,0.),vec3(1./2.2)); c+=(fract(sin(dot(vUv*1e3+temps,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;
         gl_FragColor=vec4(mix(c,cVoile,voile),1.); }`,
       {
         t: { value: null }, tb: { value: null }, tf: { value: null }, tao: { value: null }, tz: { value: null }, zf: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() },
-        expo: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, halo: { value: 0.5 }, vig: { value: 0.3 }, maq: { value: 0 }, foyer: { value: 20 }, voile: { value: 0 }, temps: { value: 0 },
+        expo: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, halo: { value: 0.5 }, vig: { value: 0.3 }, maq: { value: 0 }, foyer: { value: 20 }, voile: { value: 0 }, temps: { value: 0 }, peint: { value: 0 }, occ: { value: 1 },
         cOmb: { value: new THREE.Color() }, cLum: { value: new THREE.Color() }, cVoile: { value: new THREE.Color() },
       },
       { ...(q.ao ? { AO: 1 } : {}), ...(q.flou ? { FLOU: 1 } : {}) },
@@ -157,7 +163,7 @@ export class PostTraitement {
     const ombresAuto = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false;
     const zf = new THREE.Vector2(camera.near, camera.far);
-    if (this.ao && this.aoFlou) {
+    if (this.ao && this.aoFlou && this.etalonnage.occlusion) {
       const u = this.mAo.uniforms;
       const ty = Math.tan((camera.fov * Math.PI) / 360);
       u['tz']!.value = this.cible.depthTexture;
@@ -200,6 +206,8 @@ export class PostTraitement {
     f['halo']!.value = e.halo;
     f['vig']!.value = e.vignette;
     f['maq']!.value = e.maquette;
+    f['peint']!.value = e.peinture;
+    f['occ']!.value = e.occlusion ? 1 : 0;
     f['foyer']!.value = e.foyer;
     f['voile']!.value = e.voile;
     f['temps']!.value = temps % 10;
