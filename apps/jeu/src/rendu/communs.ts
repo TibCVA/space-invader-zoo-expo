@@ -40,7 +40,7 @@ vec3 couvrir(vec3 c, vec3 w, float dist){
   float air=1.-exp(-pow(dist/uAirPortee,2.2)*uAirDensite); float bas=smoothstep(6.,0.,w.y)*.1*uAirDensite; vec3 vers=normalize(w-cameraPosition); float dor=pow(max(dot(vers,uSoleilDir),0.),6.);
   c=mix(c,uBrumeAir*(.62+.5*dor)+uSoleilCol*dor*.06,clamp(air+bas*smoothstep(8.,40.,dist),0.,.92));
   #ifndef SANS_CARTE
-  vec2 b=lireBrume(w.xz); float g=dot(c,vec3(.3,.59,.11)); c=mix(mix(vec3(g),c,.45)*vec3(.6,.65,.76),c,b.g*.85+.15); c*=smoothstep(0.02,.75,b.r)*.88+.12;
+  vec2 b=lireBrume(w.xz); float g=dot(c,vec3(.3,.59,.11)); c=mix(mix(vec3(g),c,.45)*vec3(.6,.65,.76),c,b.g*.85+.15); c=mix(vec3(.13,.165,.25)*(1.-uNuit*.6),c,smoothstep(0.02,.8,b.r));
   #endif
   return c; }
 `;

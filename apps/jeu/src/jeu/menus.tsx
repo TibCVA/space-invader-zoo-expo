@@ -222,7 +222,7 @@ export function NouvellePartie(): ReactElement {
             </div>
             {sieges.map((x, i) =>
               i === 0 ? null : (
-                <div key={i} className="tuile" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 8, marginBottom: 7 }}>
+                <div key={i} className="tuile rival">
                   <img src={imgHeros(x.hero)} alt="" style={{ width: 48, height: 56, objectFit: 'cover', objectPosition: '50% 10%', borderRadius: 6, border: `2px solid ${couleurDe(IDS[i])}` }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="ton-or" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</div>

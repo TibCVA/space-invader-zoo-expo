@@ -113,7 +113,7 @@ export class Terrain {
         couche(sol,5.,xz,.9,pe.r,.72,.9);
         float mouille=clamp(smoothstep(.72,.42,dEau)+uMouille*.55+ma.b*.35,0.,1.); sol.c*=mix(1.,.5,mouille); sol.r=mix(sol.r,.32,mouille*.8);
         sol.c*=mix(1.,.62,pe.a); sol.c*=.9+.2*grand;
-        if(uPorteeForce>.001){ vec2 pu=xz/uCarteTaille; float po=texture2D(uPortee,pu).r; float bord=smoothstep(.38,.5,po)*smoothstep(.66,.54,po); sol.c=mix(sol.c,sol.c*1.22+vec3(.05,.045,.02),smoothstep(.5,.6,po)*uPorteeForce); sol.c=mix(sol.c,vec3(1.,.78,.3),bord*.75*uPorteeForce); }
+        if(uPorteeForce>.001){ vec2 pu=xz/uCarteTaille; float po=texture2D(uPortee,pu).r; float bord=smoothstep(.42,.5,po)*smoothstep(.6,.52,po)*smoothstep(.5,.95,texture2D(uCarteBrume,pu).r); sol.c=mix(sol.c,sol.c*1.22+vec3(.05,.045,.02),smoothstep(.5,.6,po)*uPorteeForce); sol.c=mix(sol.c,vec3(1.,.78,.3),bord*.55*uPorteeForce); }
         diffuseColor.rgb=sol.c;`,
       fragRugosite: 'roughnessFactor=sol.r;',
       fragNormale: /* glsl */ `{ vec3 nn=normalize(nMonde+vec3(sol.n.x,0.,-sol.n.y)*.9); normal=normalize((viewMatrix*vec4(nn,0.)).xyz); }`,
@@ -267,16 +267,28 @@ export function construireNuages(r: Relief): THREE.Mesh {
   g.rotateX(-Math.PI / 2);
   g.translate(r.cols / 2, 0, r.rows / 2);
   const p = g.attributes['position'] as THREE.BufferAttribute;
+  /* une nappe douce posée sur les sommets : sans pentes raides, la houle ne file pas en traînées */
+  const w = nx + 1;
+  let h = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
     const z = p.getZ(i);
     const cx = Math.min(r.cols - 0.5, Math.max(0.5, x));
     const cz = Math.min(r.rows - 0.5, Math.max(0.5, z));
     const dehors = Math.hypot(x - cx, z - cz);
-    let h = 0;
-    for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]] as const) h = Math.max(h, r.hauteur(Math.min(r.cols, Math.max(0, cx + a)), Math.min(r.rows, Math.max(0, cz + b))));
-    p.setY(i, h * Math.exp(-dehors * 0.05) + 3 * (1 - Math.exp(-dehors * 0.05)));
+    h[i] = r.hauteur(cx, cz) * Math.exp(-dehors * 0.05) + 3 * (1 - Math.exp(-dehors * 0.05));
   }
+  const passe = (agreger: (a: number, b: number, c: number) => number, tours: number): void => {
+    for (let t = 0; t < tours; t++)
+      for (const pas2 of [1, w]) {
+        const o = new Float32Array(h.length);
+        for (let i = 0; i < h.length; i++) o[i] = agreger(h[Math.max(0, i - pas2)]!, h[i]!, h[Math.min(h.length - 1, i + pas2)]!);
+        h = o;
+      }
+  };
+  passe((q, c, d) => Math.max(q, c, d), 2);
+  passe((q, c, d) => (q + c * 2 + d) / 4, 6);
+  for (let i = 0; i < p.count; i++) p.setY(i, h[i]!);
   g.computeVertexNormals();
   const m = habiller(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, depthWrite: true, envMapIntensity: 0.9 }), {
     neige: false,

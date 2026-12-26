@@ -114,7 +114,8 @@ export class SceneCite implements Tableau {
     s.ambiance.meteo = g?.weather.current ?? 'eclaircie';
     const pris = socles.map((q) => ({ x: q.col, z: q.row, t: q.r / 0.6 }));
     const maisons = semer(t.faction, pris);
-    s.scene.add(construireMaisons(t.faction, maisons, (x, z) => relief.hauteur(x, z) - 0.02));
+    s.bourg = construireMaisons(t.faction, maisons, (x, z) => relief.hauteur(x, z) - 0.02);
+    s.scene.add(s.bourg);
     await s.synchroniser(t);
     s.decor();
     s.taille(moteur.canevas.clientWidth, moteur.canevas.clientHeight);
@@ -124,7 +125,7 @@ export class SceneCite implements Tableau {
   activer(post: PostTraitement): void {
     communs.uCarteBrume.value = this.brume;
     communs.uCarteTaille.value.set(COLS, ROWS);
-    communs.uAirPortee.value = 60;
+    communs.uAirPortee.value = 105;
     uPercee.value.z = 0;
     Object.assign(post.etalonnage, { saturation: 1.14, contraste: 1.06, halo: 0.65, vignette: 0.38, maquette: 0.4 });
     this.ambiance.appliquer();
@@ -146,7 +147,28 @@ export class SceneCite implements Tableau {
     return out;
   }
 
+  private bourg: THREE.Group | null = null;
+  private chapelle: THREE.Object3D | null = null;
+  /** Avant l'hôtel de ville, une chapelle tient lieu de centre du monde. */
+  private async tenirPlace(t: TownState): Promise<void> {
+    const vide = !t.built.some((b) => /^hotel_ville|_capitole$/.test(b));
+    if (!vide) {
+      this.chapelle?.removeFromParent();
+      this.chapelle = null;
+      return;
+    }
+    if (this.chapelle) return;
+    const m = await exemplaire('chapelle-0', 3, { habit: { lueur: 2.4 } }).catch(() => null);
+    if (!m || this.chapelle || this.libere) return;
+    const p = placeDe('hotel_ville_1', this.faction)!;
+    m.position.set(p.x, this.relief.hauteur(p.x, p.z) - 0.03, p.z);
+    this.chapelle = m;
+    this.scene.add(m);
+  }
+
   async synchroniser(t: TownState): Promise<void> {
+    (this.bourg?.userData['peupler'] as ((k: number) => void) | undefined)?.(Math.min(1, 0.3 + t.built.length * 0.045));
+    void this.tenirPlace(t);
     const voulus = this.debout(t);
     for (const [clef, o] of this.ouvrages)
       if (voulus.get(clef) !== o.id) {

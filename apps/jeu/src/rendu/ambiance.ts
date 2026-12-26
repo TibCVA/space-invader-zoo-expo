@@ -73,7 +73,7 @@ export class Ambiance {
         float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
         float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+17.; a*=.5; } return s; }
-        void main(){ vec3 d=normalize(vD); float y=d.y; vec3 c=mix(hor,zen,pow(clamp(y,0.,1.),.55)); c=mix(c,sol,smoothstep(0.,-.12,y));
+        void main(){ vec3 d=normalize(vD); float y=d.y; vec3 c=mix(hor,zen,pow(clamp(y,0.,1.),.55)); c=mix(c,mix(hor,sol,.12)*.92,smoothstep(0.,-.16,y));
           float s=max(dot(d,sun),0.); c+=cs*(pow(s,900.)*18.+pow(s,24.)*.35+pow(s,5.)*.14);
           if(y>.02){ vec2 p=d.xz/(y+.16)*1.3+uT*.006; float f=fbm(p); float k=smoothstep(.52-gris*.3,.86-gris*.3,f)*smoothstep(.02,.2,y); float e=fbm(p+sun.xz*.18); vec3 nu=mix(hor*1.15+cs*.12,zen*.6+hor*.25,smoothstep(.35,.8,e)); c=mix(c,nu,k*.85);
             vec2 g=d.xz/(1.+y)*90.; float et=step(.985,h(floor(g)))*smoothstep(.5,.05,length(fract(g)-.5)); c+=et*nuit*(1.-k)*.9; }

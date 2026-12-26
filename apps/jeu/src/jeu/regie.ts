@@ -16,6 +16,7 @@ import { navigate, route } from '../router.js';
 import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, selectionner, subscribe } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { magasin } from '../ui/magasin.js';
+import { relaisActif } from '../online/relais.js';
 import { relever } from './exploits.js';
 import { raconter, type Annonce } from './recits.js';
 
@@ -351,7 +352,7 @@ export class Regie {
   }
 
   get enLigne(): boolean {
-    return getState().slotId === null && !getState().demo;
+    return relaisActif() !== null;
   }
 
   accepterPassation(): void {
@@ -487,6 +488,9 @@ export class Regie {
       this.poser({ lieu: 'carte', combat: null });
       if (this.carte) this.moteur.montrer(this.carte);
       this.caler();
+      const { game: g, selection: q } = getState();
+      const h = q?.kind === 'heros' ? g?.heroes[q.uid] : null;
+      if (h) this.carte?.cam.placer(h.at.col + 0.5, h.at.row + 0.5);
       await this.moteur.voiler(0, 0.5);
     }
     void this.suivre();

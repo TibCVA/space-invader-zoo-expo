@@ -105,6 +105,10 @@ export class Moteur {
     this.boucleId = 0;
   }
 
+  /** Une image dessinée sur n : les vérifications automatiques, sans carte graphique, en ont besoin. */
+  cadence = 1;
+  private rang = 0;
+
   image(dt: number, brut = dt): void {
     const t = this.tableau;
     if (!t) return;
@@ -121,6 +125,7 @@ export class Moteur {
       }
     }
     t.animer(dt, this.temps);
+    if (this.cadence > 1 && ++this.rang % this.cadence) return;
     this.rendu.info.reset();
     this.post.rendre(t.scene, t.camera, this.temps);
     this.mesurer(brut);

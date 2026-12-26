@@ -104,7 +104,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       const la = occ.get(k);
       if (cible && k === hexKey(cible.at)) return 'visee';
       if (k === de) return 'approche';
-      if (la && la.uid === u?.uid && !fini) return 'actif';
+      if (la && la.uid === u?.uid && !fini && !occupe) return 'actif';
       if (mode.m === 'sort') {
         if (la && visables.has(la.uid)) return k === fv ? 'visee' : 'sort';
         return k === fv && (mode.sort.target === 'hex' || mode.sort.target === 'line') ? 'sort' : 'rien';
@@ -117,7 +117,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     });
     const sv = visee?.u ?? (vers ? (occ.get(hexKey(vers))?.uid ?? null) : null);
     s.designer(fini ? null : (u?.uid ?? null), sv, sv ? findUnit(c, sv)?.side !== camp : false);
-  }, [c, u, portee, cibles, visee, vers, mode, visables, peril, camp, fini]);
+  }, [c, u, portee, cibles, visee, vers, mode, visables, peril, camp, fini, occupe]);
 
   /* gestes */
   const etat = useRef({ c, u, aMoi, mode, cibles, portee, visee, camp, visables });

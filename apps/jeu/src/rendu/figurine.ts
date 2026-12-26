@@ -5,7 +5,7 @@
  * charger, un coût processeur nul, et la même matière pour toutes les poses.
  */
 import * as THREE from 'three';
-import { charger, type Modele } from './modeles.js';
+import { charger, RELIEF, type Modele } from './modeles.js';
 import { communs, habiller } from './communs.js';
 
 export type Allure = 'bipede' | 'robe' | 'quadrupede' | 'cavalier' | 'aile' | 'rapace' | 'serpent' | 'colosse';
@@ -63,6 +63,28 @@ const CORPS: Record<Allure, string> = {
     p.y+=abs(sin(uPhase))*.022*uMarche+vie*.01*buste; p.z+=uAssaut*.1;`,
 };
 
+/**
+ * Marionnettes : les peintures s'animent dans leur plan. `o` : point de la toile
+ * (x −0,5..0,5, l'avant à droite ; y 0..1), `r` : sa position animée, `pr` : sa
+ * profondeur, qui distingue la patte proche de la patte lointaine.
+ */
+const PANTIN_COMMUN = /* glsl */ `float pivoter=0.; float cape=smoothstep(-.06,-.34,o.x)*smoothstep(.1,.3,o.y); r+=vec2(sin(uT*2.6+o.y*8.),sin(uT*2.1+o.x*10.))*.011*cape*(1.+uMarche*1.8)*uVivant;`;
+const PATTES = /* glsl */ `float jambe=smoothstep(.42,.08,o.y); float pas=(o.x>0.?0.:2.3); float s=mix(-1.,1.,smoothstep(.38,.62,pr)); r.x+=sin(uPhase+pas)*s*.085*jambe*uMarche; r.y+=max(0.,cos(uPhase+pas)*s)*.055*jambe*uMarche; r.y+=abs(sin(uPhase))*.045*uMarche;`;
+const PANTINS: Record<Allure, string> = {
+  bipede: `float jambe=smoothstep(.42,.06,o.y); float c=o.x>0.?0.:3.1416; r.x+=sin(uPhase+c)*.07*jambe*uMarche; r.y+=max(0.,cos(uPhase+c))*.06*jambe*uMarche+abs(sin(uPhase))*.03*uMarche;
+    float buste=smoothstep(.3,.75,o.y); r.x+=(uMarche*.045+uAssaut*.15-uCoup*.13-uTir*.035+sin(uPhase)*.012*uMarche)*buste; r.y+=vie*.009*buste-abs(uAssaut)*.03*buste;
+    float bras=smoothstep(.05,.24,o.x)*smoothstep(.28,.45,o.y)*smoothstep(.98,.8,o.y); r+=vec2(uAssaut*.12-uTir*.05,uAssaut*-.03+vie*.006)*bras; r.x+=uAssaut*.09;`,
+  robe: `float bas=smoothstep(.45,.0,o.y); r.x+=(sin(uPhase*.6+o.y*7.)*.03*uMarche+sin(uT*1.5+o.x*9.)*.006)*bas; r.y+=abs(sin(uPhase))*.018*uMarche; float buste=smoothstep(.3,.75,o.y); r.x+=(uMarche*.05+uAssaut*.13-uCoup*.12)*buste; r.y+=vie*.01*buste;
+    float bras=smoothstep(.05,.22,o.x)*smoothstep(.3,.5,o.y); r+=vec2(uAssaut*.1,uTir*.07+uAssaut*.02)*bras; r.x+=uAssaut*.07;`,
+  quadrupede: PATTES + `pivoter=sin(uPhase+.8)*.045*uMarche-uAssaut*.2+uCoup*.12; float tete=smoothstep(.12,.36,o.x)*smoothstep(.3,.55,o.y); r+=vec2(uAssaut*.07,vie*.012-uAssaut*.05+sin(uPhase)*.012*uMarche)*tete; float queue=smoothstep(-.18,-.44,o.x); r.y+=sin(uT*2.3+o.x*9.)*.02*queue; r.y+=vie*.006*smoothstep(.2,.7,o.y); r.x+=uAssaut*.2;`,
+  cavalier: PATTES + `pivoter=sin(uPhase+.8)*.05*uMarche-uAssaut*.17+uCoup*.1; float haut=smoothstep(.5,.78,o.y); r.x+=(uAssaut*.09-uCoup*.12+sin(uPhase+.5)*.014*uMarche)*haut; r.y+=vie*.007*haut; float lance=smoothstep(.16,.42,o.x)*haut; r+=vec2(uAssaut*.09,-uAssaut*.05)*lance; r.x+=uAssaut*.24;`,
+  aile: `float al=smoothstep(.46,.8,o.y)*smoothstep(.16,-.14,o.x); float bat=sin(uT*(2.6+uMarche*5.4))*(.045+.24*uMarche+.2*uAssaut)*uVivant*max(uVol,.45); vec2 ep=o-vec2(.02,.5); r+=vec2(-ep.y,ep.x)*bat*al; r.y+=bat*.18*al; float queue=smoothstep(-.16,-.46,o.x)*smoothstep(.55,.3,o.y); r+=vec2(0.,sin(uT*1.9+o.x*8.)*.022)*queue;
+    float tete=smoothstep(.08,.32,o.x)*smoothstep(.45,.68,o.y); r+=vec2(uAssaut*.1-uCoup*.05,vie*.012-uAssaut*.05)*tete; pivoter=-uAssaut*.24+uCoup*.12-.08*uMarche; r.y+=(.15+.045*sin(uT*4.))*uMarche*uVol+vie*.006; r.x+=uAssaut*.2;`,
+  rapace: `float al=smoothstep(.42,.75,o.y)*smoothstep(.14,-.12,o.x); float bat=sin(uT*(3.+uMarche*7.))*(.05+.32*uMarche+.26*uAssaut)*uVivant; vec2 ep=o-vec2(.02,.46); r+=vec2(-ep.y,ep.x)*bat*al; r.y+=bat*.2*al; pivoter=-uAssaut*.35+uCoup*.15; r.y+=(.2+.05*sin(uT*5.))*uMarche+vie*.008; r.x+=uAssaut*.24;`,
+  serpent: `float h=smoothstep(.15,.95,o.y); r.x+=sin(uT*1.4+o.y*5.)*.022*h*uVivant+sin(uPhase*.8+o.y*6.)*.05*uMarche; r.y+=sin(uT*1.1+o.x*6.)*.01*h; float gueule=h*smoothstep(-.1,.3,o.x); r+=vec2(uAssaut*.24-uCoup*.12,-uAssaut*.1+vie*.012)*gueule; r.x+=uAssaut*.1; pivoter=uCoup*.08;`,
+  colosse: `float jambe=smoothstep(.42,.06,o.y); float c=o.x>0.?0.:3.1416; r.x+=sin(uPhase+c)*.055*jambe*uMarche; r.y+=max(0.,cos(uPhase+c))*.045*jambe*uMarche+abs(sin(uPhase))*.025*uMarche; pivoter=sin(uPhase)*.045*uMarche-uAssaut*.12+uCoup*.08; float bras=smoothstep(.1,.3,o.x)*smoothstep(.25,.5,o.y); r+=vec2(uAssaut*.12,-uAssaut*.16-uTir*.12+vie*.01)*bras; float buste=smoothstep(.3,.8,o.y); r.y+=vie*.012*buste; r.x+=uAssaut*(.08+.08*buste);`,
+};
+
 interface Uniformes {
   uH: THREE.IUniform<number>;
   uGraine: THREE.IUniform<number>;
@@ -77,6 +99,8 @@ interface Uniformes {
   uBoite: THREE.IUniform<THREE.Vector3>;
   uEclat: THREE.IUniform<THREE.Vector4>;
   uLisere: THREE.IUniform<THREE.Vector4>;
+  uRelief: THREE.IUniform<THREE.Texture | null>;
+  uBosse: THREE.IUniform<number>;
 }
 
 export type Geste = 'assaut' | 'tir' | 'coup' | 'mort' | 'sort' | 'joie';
@@ -118,20 +142,23 @@ export class Figurine {
       uBoite: { value: t.clone().divideScalar(t.y) },
       uEclat: { value: new THREE.Vector4(1, 1, 1, 0) },
       uLisere: { value: new THREE.Vector4(1, 0.8, 0.3, 0) },
+      uRelief: { value: m.relief ?? null },
+      uBosse: { value: 0.2 },
     };
     const mat = m.matiere.clone();
     const sommet = m.peint
-      ? 'vHaut=position.y;'
+      ? /* glsl */ `{ float vie=sin(uT*1.9+uGraine); vec2 o=vec2(uv.x-.5,uv.y); vec2 r=o; float pr=texture2D(uRelief,uv).r; ${PANTIN_COMMUN} ${PANTINS[morpho.allure]} { vec2 c=vec2(0.,.12); float a=pivoter; r=mat2(cos(a),sin(a),-sin(a),cos(a))*(r-c)+c; } vec2 dl=r-o; transformed+=vec3(dl.x,0.,0.)+HAUT_T*dl.y; vHaut=uv.y; } ${RELIEF.sommet}`
       : /* glsl */ `{ float H=uH; vec3 p=position/H; vec3 n=objectNormal; vHaut=p.y; float vie=sin(uT*1.9+uGraine)*uVivant; ${CORPS[morpho.allure]} transformed=p*H; }`;
     const habit = {
       horsCarte,
       neige: false as const,
       uniforms: this.u as unknown as Record<string, THREE.IUniform>,
-      sommetDecl: DECL,
+      sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}` : DECL,
       sommet,
-      fragDecl: 'uniform float uMort; uniform vec4 uEclat,uLisere; varying float vHaut; float bordMort;',
-      fragCouleur: /* glsl */ `bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } diffuseColor.rgb=mix(pow(diffuseColor.rgb,vec3(.86))*1.22,uEclat.rgb,uEclat.a*.75);`,
-      fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; { vec3 vv=normalize(cameraPosition-vMonde); float fr=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4); totalEmissiveRadiance+=uLisere.rgb*fr*uLisere.a*1.6+uSoleilCol*fr*.05; }`,
+      ...(m.peint ? { fragNormale: RELIEF.fragNormale } : {}),
+      fragDecl: (m.peint ? RELIEF.fragDecl : '') + 'uniform float uMort; uniform vec4 uEclat,uLisere; varying float vHaut; float bordMort;',
+      fragCouleur: /* glsl */ `bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } ${m.peint ? '{ float mn=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)); float mx=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)); float pou=smoothstep(.08,.24,mn)*(1.-smoothstep(.14,.36,mx-mn))*smoothstep(.27,.13,vToile.y); if(pou>.2) discard; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.095,.055),pou*.9); }' : ''} diffuseColor.rgb=mix(pow(diffuseColor.rgb,vec3(.9))*1.08,uEclat.rgb,uEclat.a*.75);`,
+      fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; { vec3 vv=normalize(cameraPosition-vMonde); float fr=${m.peint ? 'pow(1.-texture2D(uRelief,vToile).g,1.6)' : 'pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4)'}; totalEmissiveRadiance+=uLisere.rgb*fr*uLisere.a*1.6+uSoleilCol*fr*.05; }`,
     };
     if (!m.peint) mat.metalness = 0.35;
     habiller(mat, habit);

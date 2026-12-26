@@ -75,6 +75,9 @@ export function construireMaisons(f: FactionId, l: readonly Maison[], hauteur: (
   vitre.onBeforeRender = () => {
     vitre.emissiveIntensity = 0.12 + communs.uNuit.value * 3.4;
   };
+  /* du cœur du bourg vers les faubourgs : la cité grandit avec ses ouvrages */
+  l = [...l].sort((a, b) => Math.hypot(a.x - 22, (a.z - 17.5) * 1.3) - Math.hypot(b.x - 22, (b.z - 17.5) * 1.3));
+  const suites: { im: THREE.InstancedMesh; rangs: number[] }[] = [];
   const formes = [patrons(0.95, 0.62, 0.42, 1.05), patrons(1.25, 0.7, 0.62, 1), patrons(0.75, 0.66, 0.74, 1.25)];
   formes.forEach((p, i) => {
     const mien = l.filter((m) => m.genre === i);
@@ -84,9 +87,14 @@ export function construireMaisons(f: FactionId, l: readonly Maison[], hauteur: (
       const im = new THREE.InstancedMesh(geo, m, mien.length);
       mien.forEach((q, j) => im.setMatrixAt(j, mat.compose(new THREE.Vector3(q.x, hauteur(q.x, q.z), q.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), q.r), new THREE.Vector3(q.k, q.k * (0.92 + alea(j, i) * 0.2), q.k))));
       im.castShadow = im.receiveShadow = true;
+      suites.push({ im, rangs: mien.map((q) => l.indexOf(q)) });
       g.add(im);
     }
   });
+  g.userData['peupler'] = (part: number): void => {
+    const n = Math.ceil(l.length * part);
+    for (const { im, rangs } of suites) im.count = rangs.filter((r) => r < n).length;
+  };
   return g;
 }
 

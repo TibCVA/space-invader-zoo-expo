@@ -29,10 +29,12 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
     const fog = g.players[moi]?.fog;
     for (let i = 0; i < monde.cols * monde.rows; i++) {
       const f = fog ? fog[i]! : 2;
-      im.data[i * 4] = 16;
-      im.data[i * 4 + 1] = 20;
-      im.data[i * 4 + 2] = 30;
-      im.data[i * 4 + 3] = f === 0 ? 244 : f === 1 ? 80 : 0;
+      /* l'inconnu : un vieux parchemin, où l'on devine le pays */
+      const grain = ((i * 7919) % 13) - 6;
+      im.data[i * 4] = f === 0 ? 92 + grain : 20;
+      im.data[i * 4 + 1] = f === 0 ? 74 + grain : 24;
+      im.data[i * 4 + 2] = f === 0 ? 48 + grain : 32;
+      im.data[i * 4 + 3] = f === 0 ? 206 : f === 1 ? 70 : 0;
     }
     vc.putImageData(im, 0, 0);
     c.drawImage(v, 0, 0, cv.width, cv.height);
@@ -110,7 +112,7 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
     cam?.placer(((e.clientX - r.left) / r.width) * monde.cols, ((e.clientY - r.top) / r.height) * monde.rows);
   };
   return (
-    <div className="tuile mini">
+    <div className="tuile minicarte">
       <canvas ref={ref} width={monde.cols * E} height={monde.rows * E} onPointerDown={aller} onPointerMove={aller} aria-label="Mini-carte" />
     </div>
   );

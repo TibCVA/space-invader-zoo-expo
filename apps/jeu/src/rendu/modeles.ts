@@ -14,6 +14,8 @@ export interface Modele {
   /** boîte du modèle, posé au sol, centré */
   readonly boite: THREE.Box3;
   readonly peint: boolean;
+  /** profondeur (rouge) et épaisseur (vert) d'un dessin peint */
+  readonly relief?: THREE.Texture;
 }
 
 /** `r` : quart de tour à appliquer pour que l'avant regarde +Z ; `m` : version mobile */
@@ -49,18 +51,57 @@ function dessin(nom: string): string {
   return LIEUX.test(nom) ? `/img/carte/${nom}.webp` : `/img/batiments/${nom}.webp`;
 }
 
+/** Inclinaison des peintures vers le spectateur. */
+const PENTE = 0.35;
+const [CP, SP] = [Math.cos(PENTE).toFixed(4), Math.sin(PENTE).toFixed(4)];
+let neutre: THREE.DataTexture | null = null;
+function plat(): THREE.Texture {
+  if (!neutre) {
+    neutre = new THREE.DataTexture(new Uint8Array([128, 255, 0, 255]), 1, 1);
+    neutre.needsUpdate = true;
+  }
+  return neutre;
+}
+
+/** GLSL des peintures en relief : la profondeur soulève la toile, le soleil fait le reste. */
+export const RELIEF = {
+  sommetDecl: /* glsl */ `uniform sampler2D uRelief; uniform float uBosse; varying vec2 vToile; varying vec3 vAxeX,vAxeY,vAxeZ; const vec3 HAUT_T=vec3(0.,${CP},-${SP}); const vec3 FACE_T=vec3(0.,${SP},${CP});`,
+  sommet: /* glsl */ `{ vToile=uv; vec2 rl=texture2D(uRelief,uv).rg; transformed+=FACE_T*(rl.r-.5)*uBosse*smoothstep(0.,.5,rl.g); vAxeX=normalMatrix*vec3(1.,0.,0.); vAxeY=normalMatrix*HAUT_T; vAxeZ=normalMatrix*FACE_T; }`,
+  fragDecl: /* glsl */ `uniform sampler2D uRelief; varying vec2 vToile; varying vec3 vAxeX,vAxeY,vAxeZ; float lumT(vec3 c){ return dot(c,vec3(.3,.59,.11)); }`,
+  fragNormale: /* glsl */ `{ vec2 e=vec2(1./160.,0.); vec2 gx=texture2D(uRelief,vToile+e.xy).rg-texture2D(uRelief,vToile-e.xy).rg; vec2 gy=texture2D(uRelief,vToile+e.yx).rg-texture2D(uRelief,vToile-e.yx).rg;
+    vec2 f=vec2(1./420.,0.); float lx=lumT(texture2D(map,vToile+f.xy).rgb)-lumT(texture2D(map,vToile-f.xy).rgb); float ly=lumT(texture2D(map,vToile+f.yx).rgb)-lumT(texture2D(map,vToile-f.yx).rgb);
+    vec3 nt=normalize(vec3(-(clamp(gx.x,-.25,.25)*2.2+gx.y*1.1+lx*.55),-(clamp(gy.x,-.25,.25)*2.2+gy.y*1.1+ly*.55)+.55,.85));
+    normal=normalize(vAxeX*nt.x+vAxeY*nt.y+vAxeZ*nt.z); }`,
+} as const;
+
 function planche(url: string, habit: Habit): Promise<Modele> {
-  return new THREE.TextureLoader().loadAsync(url).then((t) => {
+  const c = new THREE.TextureLoader();
+  return Promise.all([c.loadAsync(url), c.loadAsync(url.replace(/([^/]+)$/, 'relief/$1')).catch(() => null)]).then(([t, r]) => {
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
     const img = t.image as HTMLImageElement;
     const l = img.width / Math.max(img.width, img.height);
     const h = img.height / Math.max(img.width, img.height);
-    const g = new THREE.PlaneGeometry(l, h);
-    g.rotateX(-0.35);
+    const n = r ? (mobile ? 36 : 60) : 1;
+    const g = new THREE.PlaneGeometry(l, h, Math.max(1, Math.round(n * l)), Math.max(1, Math.round(n * h)));
+    g.rotateX(-PENTE);
     g.translate(0, h * 0.47, 0);
-    const n = g.attributes['normal'] as THREE.BufferAttribute;
-    for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.8, 0.6);
-    return { geometrie: g, matiere: habiller(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }), { ...habit, lueur: undefined }), boite: new THREE.Box3(new THREE.Vector3(-l / 2, 0, -0.1), new THREE.Vector3(l / 2, h, 0.1)), peint: true };
+    const nor = g.attributes['normal'] as THREE.BufferAttribute;
+    for (let i = 0; i < nor.count; i++) nor.setXYZ(i, 0, 0.8, 0.6);
+    const relief = r ?? plat();
+    const batiment = /batiments|carte|decor/.test(url);
+    const m = habiller(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.82 }), {
+      ...habit,
+      lueur: undefined,
+      uniforms: { uRelief: { value: relief }, uBosse: { value: r ? (batiment ? 0.3 : 0.2) : 0 } },
+      sommetDecl: RELIEF.sommetDecl,
+      sommet: RELIEF.sommet,
+      fragDecl: RELIEF.fragDecl,
+      fragNormale: r ? RELIEF.fragNormale : undefined,
+      /* fenêtres et foyers peints : ce qui est chaud et vif s'allume avec la nuit */
+      fragEmission: batiment ? '{ vec3 q=diffuseColor.rgb; float ch=smoothstep(.32,.7,q.r)*smoothstep(.12,.4,q.r-q.b)*smoothstep(.02,.2,q.r-q.g*.8); totalEmissiveRadiance+=vec3(1.,.5,.16)*ch*(.06+uNuit*1.5); }' : undefined,
+    });
+    return { geometrie: g, matiere: m, boite: new THREE.Box3(new THREE.Vector3(-l / 2, 0, -0.1), new THREE.Vector3(l / 2, h, 0.1)), peint: true, relief };
   });
 }
 

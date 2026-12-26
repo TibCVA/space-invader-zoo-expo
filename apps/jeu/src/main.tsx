@@ -24,6 +24,9 @@ const reveil = (): void => eveillerAudio();
 addEventListener('pointerdown', reveil, { once: true });
 addEventListener('keydown', reveil, { once: true });
 
+/* prise d'essai pour les vérifications automatiques, absente du jeu livré */
+if (import.meta.env.DEV) void Promise.all([import('./state/store.js'), import('./jeu/regie.js'), import('@auvergne/engine'), import('@auvergne/map')]).then(([magasin, r, moteur, carte]) => Object.assign(window, { essai: { magasin, regie: r.regie, moteur, carte } }));
+
 const hote = document.getElementById('root')!;
 const canevas = document.createElement('canvas');
 canevas.id = 'scene';
