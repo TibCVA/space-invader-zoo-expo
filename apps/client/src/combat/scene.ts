@@ -825,10 +825,16 @@ export class SceneCombat implements Tableau {
 
     if (blesses.length) {
       if (id === 'braises_4') {
-        const loin = this.coeur(blesses.at(-1)!.p);
-        const bout = main.clone().lerp(loin, 1 + 0.9 / Math.max(0.5, main.distanceTo(loin)));
-        const long = main.distanceTo(bout);
-        await f.lance(main, bout, blesses.map((b) => ({ k: main.distanceTo(this.coeur(b.p)) / long, passe: () => { f.exploser(this.coeur(b.p), 0.5); frapper(b); } })));
+        /* la barre entre par le bord du champ, sur la rangée visée : la main du héros l'allume là-bas */
+        const row = blesses.at(-1)!.p.hex.row;
+        const y = this.y0 + 0.62;
+        const de = centreHex({ col: camp === 0 ? -1 : 15, row }, y);
+        blesses.sort((a, b) => a.p.groupe.position.distanceToSquared(de) - b.p.groupe.position.distanceToSquared(de));
+        const loin = blesses.at(-1)!.p.groupe.position.clone().setY(y);
+        const bout = loin.clone().add(loin.clone().sub(de).normalize().multiplyScalar(0.9));
+        const long = de.distanceTo(bout);
+        await f.filer(main, de, c);
+        await f.lance(de, bout, blesses.map((b) => ({ k: b.p.groupe.position.clone().setY(y).distanceTo(de) / long, passe: () => { f.exploser(this.coeur(b.p), 0.5); frapper(b); } })));
       } else if (id === 'braises_6') await cascade(0.2, async (b) => {
         await f.marteau(b.p.groupe.position);
         f.exploser(this.coeur(b.p), 0.95);
