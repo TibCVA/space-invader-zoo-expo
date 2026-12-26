@@ -113,7 +113,7 @@ export class Terrain {
         couche(sol,5.,xz,.9,pe.r,.72,.9);
         float mouille=clamp(smoothstep(.72,.42,dEau)+uMouille*.55+ma.b*.35,0.,1.); sol.c*=mix(1.,.5,mouille); sol.r=mix(sol.r,.32,mouille*.8);
         sol.c*=mix(1.,.62,pe.a); sol.c*=.9+.2*grand;
-        if(uPorteeForce>.001){ vec2 pu=xz/uCarteTaille; float po=texture2D(uPortee,pu).r; float bord=smoothstep(.42,.5,po)*smoothstep(.6,.52,po)*smoothstep(.5,.95,texture2D(uCarteBrume,pu).r); sol.c=mix(sol.c,sol.c*1.22+vec3(.05,.045,.02),smoothstep(.5,.6,po)*uPorteeForce); sol.c=mix(sol.c,vec3(1.,.78,.3),bord*.55*uPorteeForce); }
+        if(uPorteeForce>.001){ vec2 pu=xz/uCarteTaille; float po=texture2D(uPortee,pu).r; float fp=fwidth(po)+.0006; float bord=(1.-smoothstep(.6,1.7,abs(po-.5)/fp))*smoothstep(.0,.03,fp)*smoothstep(.5,.95,texture2D(uCarteBrume,pu).r); sol.c=mix(sol.c,sol.c*1.16+vec3(.03,.027,.012),smoothstep(.5,.62,po)*uPorteeForce); sol.c=mix(sol.c,vec3(.95,.74,.3),bord*.7*uPorteeForce); }
         diffuseColor.rgb=sol.c;`,
       fragRugosite: 'roughnessFactor=sol.r;',
       fragNormale: /* glsl */ `{ vec3 nn=normalize(nMonde+vec3(sol.n.x,0.,-sol.n.y)*.9); normal=normalize((viewMatrix*vec4(nn,0.)).xyz); }`,

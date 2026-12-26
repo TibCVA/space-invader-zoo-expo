@@ -53,7 +53,7 @@ export interface Habit {
   /** masque de lueur (fenêtres, runes) : intensité */
   lueur?: number;
   /** neige sur les faces tournées vers le ciel */
-  neige?: boolean;
+  neige?: boolean | 'poudre';
   /** effondre les sommets situés sous la brume (arbres, herbes) */
   masquer?: boolean;
   uniforms?: Record<string, THREE.IUniform>;
@@ -109,7 +109,7 @@ export function habiller<M extends THREE.MeshStandardMaterial | THREE.MeshPhysic
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>\n${h.fragNormale ?? ''}
-          ${h.neige === false ? '' : `{ vec3 nm=inverseTransformDirection(normal,viewMatrix); float ng=uGivre*smoothstep(.45,.85,nm.y+(bruit(vMonde.xz*3.)-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.88,.95),ng*.8); }`}`,
+          ${h.neige === false ? '' : `{ vec3 nm=inverseTransformDirection(normal,viewMatrix); float ng=uGivre*${h.neige === 'poudre' ? 'smoothstep(.86,1.,nm.y+(bruit(vMonde.xz*5.)-.5)*.16)*.42' : 'smoothstep(.5,.86,nm.y*.62+bruits(vMonde.xz*.42)*.5+(bruit(vMonde.xz*4.)-.5)*.16-.12)*.72'}; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.77,.86),ng); }`}`,
         )
         .replace(
           '#include <emissivemap_fragment>',

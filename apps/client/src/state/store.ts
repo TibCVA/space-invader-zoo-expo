@@ -493,7 +493,7 @@ export function previsualiserChemin(hero: HeroUid, to: MapCoord): boolean {
 
   const stats = heroStats(game, instance);
   const jours = pathDays(trouve.costs, instance.movement, stats.movementMax);
-  const aujourdhui = jours.length > 0 ? (jours[0] ?? trouve.path.length) : trouve.path.length;
+  const aujourdhui = jours.filter((j) => j === 0).length;
 
   const preview: PathPreview = {
     hero,

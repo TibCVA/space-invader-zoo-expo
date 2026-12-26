@@ -34,6 +34,8 @@ export function EcranAventure(): ReactElement | null {
   const occupe = utiliser(regie().etat, (e) => e.occupe);
   const lieu = utiliser(regie().etat, (e) => e.lieu);
   const attente = utiliser(regie().etat, (e) => e.attente);
+  /* la scène naît pendant le chargement : on ne branche les clics qu'une fois la carte dressée */
+  const pret = utiliser(regie().etat, (e) => e.chargement === null);
   const [volet, setVolet] = useState<Volet>(null);
   const [vise, viser] = useState<Regarde | null>(null);
   const [cibler, setCibler] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export function EcranAventure(): ReactElement | null {
       c.evenements.clic = undefined;
       c.evenements.survol = undefined;
     };
-  }, [lieu]);
+  }, [lieu, pret]);
 
   useEffect(() => {
     regie().caler();
@@ -378,7 +380,7 @@ function BarreHeros({ g, h, aMoi, chemin, ouvrir }: { g: GameState; h: HeroInsta
   const d = HEROES[h.def];
   const s = heroStats(g, h);
   const ici = Object.values(g.objects).find((o) => sameCoord(o.entrance, h.at) && revisiteDe(g, h, o).possible);
-  const jours = chemin ? Math.max(1, chemin.days.length) : 0;
+  const jours = chemin ? (chemin.days.at(-1) ?? 0) + 1 : 0;
   return (
     <div className="tuile barre-heros" id="barre-heros">
       <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} onClick={() => ouvrir('heros')} aide="Ouvrir la fiche du héros (I)" />

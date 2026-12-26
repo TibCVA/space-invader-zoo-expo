@@ -2673,7 +2673,7 @@
    "categorie": "creature",
    "largeur": 512,
    "hauteur": 512,
-   "octets": 127990
+   "octets": 140680
   },
   {
    "clef": "creature_ermitage_t3",
@@ -2849,7 +2849,7 @@
    "categorie": "creature",
    "largeur": 512,
    "hauteur": 512,
-   "octets": 103316
+   "octets": 114818
   },
   {
    "clef": "creature_granit_t7",
@@ -2865,7 +2865,7 @@
    "categorie": "creature",
    "largeur": 512,
    "hauteur": 512,
-   "octets": 123160
+   "octets": 136830
   }
  ]
 }

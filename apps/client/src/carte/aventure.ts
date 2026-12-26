@@ -130,7 +130,7 @@ export class SceneAventure implements Tableau {
     const lum = (c: number, k: number): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, depthWrite: false, toneMapped: false });
     const gf = new THREE.ConeGeometry(0.13, 0.24, 4);
     gf.rotateX(Math.PI);
-    this.fleche = new THREE.Mesh(gf, lum(0xffc862, 2));
+    this.fleche = new THREE.Mesh(gf, lum(0xffc862, 1.05));
     this.fleche.visible = false;
     this.scene.add(this.fleche);
 
@@ -576,12 +576,13 @@ export class SceneAventure implements Tableau {
         this.jetons.set(h.uid, j);
         const jet = j;
         const faction = g.players[h.owner]?.faction ?? 'granit';
-        void Figurine.creer(faction === 'granit' ? 'granit_t6' : 'ermitage_t5', { allure: faction === 'granit' ? 'cavalier' : 'quadrupede', hauteur: faction === 'granit' ? 1.15 : 1.1 }).then((f) => {
+        void Figurine.creer(faction === 'granit' ? 'granit_t6_up' : 'granit_t6', { allure: 'cavalier', hauteur: 1.5 }).then((f) => {
           if (this.jetons.get(h.uid) !== jet) {
             f.liberer();
             return;
           }
           jet.fig = f;
+          f.livree(g.players[h.owner]?.color ?? '#999');
           jet.groupe.add(f.groupe);
         }).catch(() => undefined);
       }
@@ -789,7 +790,7 @@ export class SceneAventure implements Tableau {
       for (const p of this.poses.values()) {
         const f = p.lieu.fumee;
         if (!f || !p.groupe.visible || Math.random() > 0.5 || this.cam.recul > 34) continue;
-        this.particules.emettre({ grain: 'fumee', en: p.groupe.position.clone().add(new THREE.Vector3(f[0], f[1], f[2])), nombre: 1, couleur: 0xb8b4ae, rayon: 0.04, vitesse: 0.05, vers: new THREE.Vector3(0.18 * communs.uVent.value, 0.42, 0.04), gravite: 0.02, duree: 3.2, taille: 0.42 });
+        this.particules.emettre({ grain: 'fumee', en: p.groupe.position.clone().add(new THREE.Vector3(f[0], f[1], f[2])), nombre: 1, couleur: 0x99958f, rayon: 0.03, vitesse: 0.04, vers: new THREE.Vector3(0.2 * communs.uVent.value, 0.42, 0.04), gravite: 0.02, duree: 2.4, taille: 0.2 });
       }
       if (communs.uVent.value > 1.5 && this.brumeCible[(Math.floor(cible.z) * this.monde.cols + Math.floor(cible.x)) * 2]) this.particules.emettre({ grain: 'feuille', en: cible.clone().add(new THREE.Vector3((Math.random() - 0.7) * 14, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 12)), nombre: 1, couleur: 0xc9822e, couleur2: 0x8a9a3c, vers: new THREE.Vector3(2.4, -0.2, 0.5), duree: 4, taille: 0.1 });
     }
@@ -802,7 +803,7 @@ export class SceneAventure implements Tableau {
       if (choisi) {
         const p = j.groupe.position;
         this.terrain.uAnneau.value.set(p.x, p.z, 0.62, 1);
-        this.fleche.position.set(p.x, p.y + 1.75 + Math.sin(temps * 4) * 0.08, p.z);
+        this.fleche.position.set(p.x, p.y + 2.05 + Math.sin(temps * 4) * 0.08, p.z);
         this.fleche.rotation.y = temps * 2;
       }
     }
