@@ -48,6 +48,9 @@ const BUS_HEADROOM: Readonly<Record<BusName, number>> = Object.freeze({
   ambiance: 0.4,
 });
 
+/** Gain de sortie : le limiteur laisse passer des crêtes sur les gros coups, on leur garde cette marge. */
+const SORTIE = 0.7;
+
 /** Niveau de retour de réverbération par bus. */
 const BUS_WET_RETURN: Readonly<Record<BusName, number>> = Object.freeze({
   musique: 0.62,
@@ -268,6 +271,8 @@ export interface AudioGraph {
   now(): number;
   volumes(): BusVolumes;
   setBusVolume(bus: BusName, value0to100: number): void;
+  /** Baisse la musique à `fond` (0–1) sous un gros coup ; elle revient seule après `tenue` secondes. */
+  abaisser(fond: number, tenue: number): void;
   /** Coupe la sortie en douceur (onglet en arrière-plan). */
   mute(fadeMs?: number): void;
   /** Rétablit la sortie en douceur. */
@@ -281,7 +286,7 @@ export interface AudioGraph {
 /**
  * Construit le graphe complet. Renvoie `null` si WebAudio est indisponible ou
  * si la création échoue : l'appelant bascule alors en mode silencieux.
- * Doit être appelé depuis un geste utilisateur.
+ * Construit hors d'un geste, il reste suspendu jusqu'au `resume()` d'un geste.
  */
 export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph | null> {
   const Ctor = audioContextCtor();
@@ -297,7 +302,7 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
   try {
     // --- Sortie : compresseur de programme puis limiteur de crête. ---------
     const master = ctx.createGain();
-    master.gain.value = 0.92;
+    master.gain.value = SORTIE;
 
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -16;
@@ -336,13 +341,17 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
     const wet = {} as Record<BusName, GainNode>;
     const volume = {} as Record<BusName, GainNode>;
     const current: BusVolumes = { ...volumes };
+    // Entre la musique et la somme : s'efface sous les gros coups sans toucher au réglage du joueur.
+    const sourdine = ctx.createGain();
+    sourdine.gain.value = 1;
+    sourdine.connect(sum);
 
     for (let i = 0; i < BUS_NAMES.length; i += 1) {
       const name = BUS_NAMES[i] as BusName;
 
       const busVolume = ctx.createGain();
       busVolume.gain.value = volumeToGain(current[name]) * BUS_HEADROOM[name];
-      busVolume.connect(sum);
+      busVolume.connect(name === 'musique' ? sourdine : sum);
       volume[name] = busVolume;
 
       const dryIn = ctx.createGain();
@@ -404,6 +413,12 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
         node.gain.linearRampToValueAtTime(target, t + 0.06);
         saveVolumes({ ...current });
       },
+      abaisser(fond, tenue) {
+        const t = ctx.currentTime;
+        sourdine.gain.cancelScheduledValues(t);
+        sourdine.gain.setTargetAtTime(fond, t, 0.025);
+        sourdine.gain.setTargetAtTime(1, t + tenue, 0.45);
+      },
       mute(fadeMs = 220) {
         const t = ctx.currentTime;
         master.gain.cancelScheduledValues(t);
@@ -414,7 +429,7 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
         const t = ctx.currentTime;
         master.gain.cancelScheduledValues(t);
         master.gain.setValueAtTime(master.gain.value, t);
-        master.gain.linearRampToValueAtTime(0.92, t + Math.max(0.02, fadeMs / 1000));
+        master.gain.linearRampToValueAtTime(SORTIE, t + Math.max(0.02, fadeMs / 1000));
       },
       async resume() {
         try {
@@ -438,12 +453,6 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
         }
       },
     };
-
-    try {
-      if (ctx.state !== 'running') await ctx.resume();
-    } catch {
-      /* certains navigateurs refusent hors geste : init() sera rappelé. */
-    }
 
     return graph;
   } catch {

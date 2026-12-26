@@ -1,8 +1,8 @@
 /**
  * Moteur audio — façade publique.
  *
- * Contrat imposé par `docs/02-API.md`. Tout est synthétisé en WebAudio :
- * aucun fichier son, aucun échantillon, aucune dépendance.
+ * Contrat imposé par `docs/02-API.md`. Musique, ambiances et interface sont
+ * synthétisées en WebAudio ; les bruits du monde sont enregistrés (`prises.ts`).
  *
  * Trois garanties tenues par cette classe :
  *  1. **Aucune exception ne remonte à l'appelant.** Si WebAudio est absent,
@@ -31,11 +31,11 @@ import {
 } from './context.js';
 import { AmbienceController, type AmbienceKey } from './ambience.js';
 import { Composer } from './composer.js';
-import { SfxPlayer, type SfxKey } from './sfx.js';
+import { SfxPlayer, type OptionsEffet, type SfxKey } from './sfx.js';
 import type { Intensity, ThemeKey } from './themes.js';
 import type { RegionId } from '@auvergne/engine';
 
-export type { SfxKey } from './sfx.js';
+export type { OptionsEffet, SfxKey } from './sfx.js';
 export type { AmbienceKey } from './ambience.js';
 export type { BusName, BusVolumes } from './context.js';
 export type { Intensity, ThemeKey, ThemeDef, RegionColour } from './themes.js';
@@ -131,12 +131,13 @@ export class AudioEngine {
 
   /**
    * Crée l'`AudioContext` et démarre le moteur.
-   * **Doit être appelé depuis un geste utilisateur.** Idempotent, et sûr à
-   * rappeler : si le contexte a été suspendu par le navigateur, il reprend.
+   * **À rappeler à chaque geste du joueur** : c'est le geste qui met le contexte
+   * en route, la première fois comme après une coupure du navigateur.
    */
   async init(): Promise<void> {
     if (this.graph) {
       await this.graph.resume();
+      this.demarrer(this.graph);
       return;
     }
     if (this.initPromise) return this.initPromise;
@@ -158,19 +159,11 @@ export class AudioEngine {
       }
       this.graph = graph;
       this.silent = false;
-      this.composer = new Composer(graph);
       this.sfxPlayer = new SfxPlayer(graph);
-      this.ambienceController = new AmbienceController(graph);
       this.bindListeners();
-
-      // Consignes reçues avant l'initialisation.
-      this.composer.setIntensity(this.pending.intensity);
-      if (this.pending.theme) {
-        this.composer.play(this.pending.theme.key, this.pending.theme.region, 1800);
-      }
-      if (this.pending.ambience && this.pending.ambience !== 'aucune') {
-        this.ambienceController.set(this.pending.ambience, 3000);
-      }
+      // Sans attendre : hors d'un geste, `resume()` reste en suspens, et `init()`
+      // doit pouvoir être rappelé par le geste qui le débloquera.
+      void graph.resume().then(() => this.demarrer(graph));
     })();
 
     try {
@@ -179,6 +172,23 @@ export class AudioEngine {
       this.silent = true;
     } finally {
       this.initPromise = null;
+    }
+  }
+
+  /** Une fois le contexte en route : musique, ambiance, enregistrements. Idempotent. */
+  private demarrer(graph: AudioGraph): void {
+    if (this.composer || this.graph !== graph) return;
+    this.composer = new Composer(graph);
+    this.ambienceController = new AmbienceController(graph);
+    void this.sfxPlayer?.charger();
+
+    // Consignes reçues avant le premier geste.
+    this.composer.setIntensity(this.pending.intensity);
+    if (this.pending.theme) {
+      this.composer.play(this.pending.theme.key, this.pending.theme.region, 1800);
+    }
+    if (this.pending.ambience && this.pending.ambience !== 'aucune') {
+      this.ambienceController.set(this.pending.ambience, 3000);
     }
   }
 
@@ -213,11 +223,11 @@ export class AudioEngine {
     }
   }
 
-  /** Joue un effet. Coût négligeable, jusqu'à douze effets simultanés. */
-  sfx(key: SfxKey): void {
+  /** Joue un effet. Coût négligeable, jusqu'à douze effets simultanés, gros coups en plus. */
+  sfx(key: SfxKey, options?: OptionsEffet): void {
     if (!this.sfxPlayer || this.hidden) return;
     try {
-      this.sfxPlayer.play(key);
+      this.sfxPlayer.play(key, options);
     } catch {
       /* rien ne doit remonter */
     }

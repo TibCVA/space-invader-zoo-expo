@@ -72,8 +72,8 @@ const FACADE_AUDIO: MoteurAudio = {
   stopTheme(fadeMs): void {
     differer((m) => m.stopTheme(fadeMs));
   },
-  sfx(key): void {
-    differer((m) => m.sfx(key));
+  sfx(key, options): void {
+    differer((m) => m.sfx(key, options));
   },
   ambience(key): void {
     differer((m) => m.ambience(key));

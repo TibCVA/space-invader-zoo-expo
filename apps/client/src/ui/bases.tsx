@@ -5,15 +5,15 @@ import { CREATURES, HEROES } from '@auvergne/content';
 import { RESOURCE_KEYS } from '@auvergne/engine';
 import type { ArmyStack, CreatureId, HeroId, ResourceKey, Resources } from '@auvergne/engine';
 import { Icon, banners } from '@auvergne/ui';
-import { eveillerAudio, jouerEffet, type CleEffet } from '../landing/audio-bridge.js';
+import { eveillerAudio, jouerEffet, type CleEffet, type OptionsEffet } from '../landing/audio-bridge.js';
 import { capacite } from '../logique/mots.js';
 import { nombre } from '../screens/format.js';
 
 const style = (v: Record<string, string | number>): CSSProperties => v as CSSProperties;
 
-export function sonner(s: CleEffet): void {
+export function sonner(s: CleEffet, options?: OptionsEffet): void {
   eveillerAudio();
-  jouerEffet(s);
+  jouerEffet(s, options);
 }
 
 /* ── Infobulles ──────────────────────────────────────────────────────────── */

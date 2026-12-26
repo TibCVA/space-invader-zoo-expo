@@ -15,27 +15,11 @@
  *     typecheck ni la construction.
  */
 
-export type BusAudio = 'musique' | 'effets' | 'ambiance';
+import type { OptionsEffet, SfxKey as CleEffet } from '../audio/sfx.js';
 
-export type CleEffet =
-  | 'clic'
-  | 'clic_lourd'
-  | 'page'
-  | 'piece'
-  | 'construction'
-  | 'recrutement'
-  | 'pas_terre'
-  | 'pas_pierre'
-  | 'epee'
-  | 'arc'
-  | 'impact'
-  | 'mort'
-  | 'sort'
-  | 'victoire'
-  | 'defaite'
-  | 'alerte'
-  | 'borne'
-  | 'niveau';
+export type { CleEffet, OptionsEffet };
+
+export type BusAudio = 'musique' | 'effets' | 'ambiance';
 
 export type CleTheme =
   | 'accueil'
@@ -52,7 +36,7 @@ export interface MoteurAudio {
   setBus(bus: BusAudio, volume0to100: number): void;
   playTheme(theme: CleTheme): void;
   stopTheme(fadeMs?: number): void;
-  sfx(key: CleEffet): void;
+  sfx(key: CleEffet, options?: OptionsEffet): void;
   ambience(key: 'foret' | 'riviere' | 'vent' | 'foire' | 'cloches' | 'aucune'): void;
   readonly ready: boolean;
 }
@@ -130,10 +114,10 @@ export function eveillerAudio(): void {
 }
 
 /** Joue un effet ; ne lève jamais, n'attend jamais. */
-export function jouerEffet(key: CleEffet): void {
+export function jouerEffet(key: CleEffet, options?: OptionsEffet): void {
   void moteurAudio().then((moteur) => {
     try {
-      moteur?.sfx(key);
+      moteur?.sfx(key, options);
     } catch {
       /* Un effet muet ne doit jamais interrompre une interaction. */
     }
