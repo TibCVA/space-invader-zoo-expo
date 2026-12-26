@@ -70,6 +70,8 @@ export interface EtatSession {
   attente: string | null;
   /** message français d'un refus du serveur, ou `null` */
   erreur: string | null;
+  /** code stable de ce refus */
+  codeErreur: string | null;
   /** le serveur n'a pas répondu au dernier pouls */
   horsLigne: boolean;
   majLe: string | null;
@@ -90,6 +92,7 @@ function etatVide(code: string): EtatSession {
     monTour: false,
     attente: null,
     erreur: null,
+    codeErreur: null,
     horsLigne: false,
     majLe: null,
     revision: 0,
@@ -140,9 +143,10 @@ export class SessionPartie {
   private readonly estVisible: () => boolean;
   private readonly surGeste = (): void => this.signalerGeste();
   private readonly surVisibilite = (): void => {
-    if (this.estVisible()) this.signalerGeste();
+    if (this.estVisible()) this.revenir();
     else this.reprogrammer();
   };
+  private readonly surRetour = (): void => this.revenir();
 
   constructor(code: string, options: OptionsSession = {}) {
     this.code = normaliserCode(code);
@@ -183,7 +187,8 @@ export class SessionPartie {
     if (typeof window !== 'undefined') {
       window.addEventListener('pointerdown', this.surGeste, { passive: true });
       window.addEventListener('keydown', this.surGeste, { passive: true });
-      window.addEventListener('focus', this.surGeste);
+      window.addEventListener('focus', this.surRetour);
+      window.addEventListener('online', this.surRetour);
     }
     void this.rafraichir(true);
   }
@@ -202,22 +207,39 @@ export class SessionPartie {
     if (typeof window !== 'undefined') {
       window.removeEventListener('pointerdown', this.surGeste);
       window.removeEventListener('keydown', this.surGeste);
-      window.removeEventListener('focus', this.surGeste);
+      window.removeEventListener('focus', this.surRetour);
+      window.removeEventListener('online', this.surRetour);
     }
     oublierPartie(this.code);
   }
 
-  /** Un geste du joueur : on repart au rythme vif. */
+  /**
+   * Un geste du joueur. Le minuteur déjà posé n'est pas touché : le repousser à
+   * chaque clic ferait taire le pouls de qui explore sa carte en attendant.
+   */
   signalerGeste(): void {
+    const dormait = this.maintenant() - this.dernierGeste >= POLL_INTERVALS.inactiviteMs;
     this.dernierGeste = this.maintenant();
-    this.reprogrammer();
+    if (dormait) void this.rafraichir(false);
+  }
+
+  /**
+   * On revient à la page, ou le réseau revient : on prend des nouvelles même
+   * si c'est notre tour, car on a pu jouer depuis un autre appareil.
+   */
+  private revenir(): void {
+    this.dernierGeste = this.maintenant();
+    void this.rafraichir(false);
   }
 
   /** Le rythme courant, tel que la boucle le voit. `null` : on ne demande rien. */
   rythmeCourant(): number | null {
+    const { etat, monTour, horsLigne } = this.instantane;
+    if (etat?.statut === 'terminee') return null;
     return rythmePoll({
       visible: this.estVisible(),
-      monTour: this.instantane.monTour,
+      /* sans réponse, on ne sait plus à qui est le tour : on continue de demander */
+      monTour: monTour && !horsLigne,
       inactiviteMs: this.maintenant() - this.dernierGeste,
     });
   }
@@ -274,48 +296,18 @@ export class SessionPartie {
   }
 
   private async chargerSalon(): Promise<void> {
-    const salon = await lireSalon(this.code);
-    const attendu = nomDe(salon.activePlayer, salon.joueurs);
-    this.poser({
-      salon,
-      chargement: false,
-      statut: salon.statut,
-      activePlayer: salon.activePlayer,
-      monSlot: salon.monSlot,
-      majLe: salon.majLe,
-      attente:
-        salon.statut === 'en_cours' && salon.monSlot !== salon.activePlayer
-          ? libelleAttente(attendu)
-          : null,
-      erreur: null,
-    });
+    this.adopterSalon(await lireSalon(this.code));
   }
 
   private async chargerEtat(premier: boolean): Promise<void> {
-    const statut = this.instantane.statut;
-    if (statut === 'salon') {
+    if (this.instantane.statut === 'salon') {
       /* Rien à télécharger : la partie n'a pas encore d'état. */
       this.poser({ seq: this.instantane.salon?.seq ?? this.instantane.seq, monTour: false });
       marquerMonTour(this.code, false);
       return;
     }
-    const depuis = premier ? undefined : Math.max(0, this.instantane.seq);
-    const etat = await lireEtat(this.code, depuis);
-    if (etat === null) return;
-    const attendu = nomDe(etat.activePlayer, etat.joueurs, this.instantane.salon?.joueurs);
-    this.poser({
-      etat,
-      chargement: false,
-      seq: etat.seq,
-      statut: etat.statut,
-      activePlayer: etat.activePlayer,
-      monSlot: etat.monSlot,
-      monTour: etat.monTour,
-      majLe: etat.updatedAt,
-      attente: etat.statut === 'en_cours' && !etat.monTour ? libelleAttente(attendu) : null,
-      erreur: null,
-    });
-    marquerMonTour(this.code, etat.monTour && etat.statut === 'en_cours', this.code);
+    const etat = await lireEtat(this.code, premier ? undefined : Math.max(0, this.instantane.seq));
+    if (etat !== null) this.adopterEtat(etat);
   }
 
   private signalerErreur(cause: unknown): void {
@@ -324,7 +316,7 @@ export class SessionPartie {
       return;
     }
     if (cause instanceof ErreurPartie) {
-      this.poser({ erreur: cause.message, chargement: false, horsLigne: false });
+      this.poser({ erreur: cause.message, codeErreur: cause.code, chargement: false, horsLigne: false });
       return;
     }
     this.poser({
@@ -334,8 +326,9 @@ export class SessionPartie {
   }
 
   /**
-   * Adopte un état reçu autrement que par la boucle : réponse d'une commande,
-   * état joint à un `409`. Évite un aller-retour et remet la boucle d'aplomb.
+   * Adopte un état, d'où qu'il vienne : la boucle, la réponse à une commande,
+   * un `409`. Un état plus vieux est ignoré : une réponse lente pourrait sinon
+   * faire croire que c'est encore notre tour, et le pouls s'arrêterait là.
    */
   adopterEtat(etat: PartyStatePayload): void {
     if (etat.seq < this.instantane.seq) return;
@@ -351,9 +344,11 @@ export class SessionPartie {
       majLe: etat.updatedAt,
       attente: etat.statut === 'en_cours' && !etat.monTour ? libelleAttente(attendu) : null,
       erreur: null,
+      codeErreur: null,
       horsLigne: false,
     });
-    marquerMonTour(this.code, etat.monTour && etat.statut === 'en_cours', this.code);
+    marquerMonTour(this.code, etat.monTour && etat.statut === 'en_cours');
+    this.reprogrammer();
   }
 
   /** Adopte un salon fraîchement obtenu (rejoindre, modifier, lancer). */
@@ -371,6 +366,7 @@ export class SessionPartie {
           ? libelleAttente(attendu)
           : null,
       erreur: null,
+      codeErreur: null,
       horsLigne: false,
     });
   }

@@ -8,7 +8,7 @@
  * `PostgresStorage` n'est pas testé ici faute de base dans l'environnement de
  * compilation ; sa migration est en revanche vérifiée au démarrage réel.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,6 +35,7 @@ import {
 } from './index.js';
 import { MemoryStorage } from './memory.js';
 import { FileStorage } from './file.js';
+import { PostgresStorage } from './postgres.js';
 import { testSetup } from '../testkit.js';
 
 const NOW = '2026-08-17T09:00:00.000Z';
@@ -411,6 +412,26 @@ function contratDeStockage(nom: string, fabrique: () => Promise<Storage>): void 
       expect(await storage.countParties()).toBe(1);
     });
 
+    it('rend le pouls d’une partie, à jour après chaque écriture', async () => {
+      const partie = partieStockee();
+      await storage.createParty(partie);
+      expect(await storage.getPulse('FOREZ-7K2P')).toEqual({ seq: 3, activePlayer: null, majLe: NOW });
+      await storage.putParty({ ...partie, seq: 4, activePlayer: 'P2' });
+      expect(await storage.getPulse('FOREZ-7K2P')).toEqual({ seq: 4, activePlayer: 'P2', majLe: NOW });
+      expect(await storage.getPulse('FOREZ-0000')).toBeNull();
+    });
+
+    it('garde le monde d’une partie, octet pour octet', async () => {
+      await storage.createParty(partieStockee());
+      expect(await storage.getWorld('FOREZ-7K2P')).toBeNull();
+      const monde = Uint8Array.from({ length: 512 }, (_, i) => i % 256);
+      await storage.putWorld('FOREZ-7K2P', monde);
+      expect([...((await storage.getWorld('FOREZ-7K2P')) ?? [])]).toEqual([...monde]);
+      // Le monde n'est pas une partie : il ne compte pas, et ne se liste pas.
+      expect(await storage.countParties()).toBe(1);
+      expect(await storage.listPartiesOf(IDENTITE)).toHaveLength(1);
+    });
+
     it('retrouve les parties d’une identité, par bannière ou par hôte', async () => {
       await storage.createParty(partieStockee());
 
@@ -544,22 +565,50 @@ describe('createStorage', () => {
     }
   });
 
-  it('retombe sur le fichier quand PostgreSQL est injoignable, sans divulguer l’URL', async () => {
+  // Avant, une base muette faisait écrire les parties sur le disque du
+  // conteneur, effacé à la mise en ligne suivante.
+  it('attend PostgreSQL injoignable sans se rabattre sur des fichiers, ni divulguer l’URL', async () => {
     const racine = await mkdtemp(join(tmpdir(), 'forez-pg-'));
     try {
       const { storage, notes } = await createStorage({
         databaseUrl: 'postgresql://forez:motdepasse@127.0.0.1:1/forez',
         dataDir: racine,
       });
-      expect(storage.kind).toBe('fichier');
+      expect(storage.kind).toBe('postgres');
+      expect(storage.pret).toBe(false);
+      await expect(storage.getParty('FOREZ-7K2P')).rejects.toThrow('ne répond pas');
       const texte = notes.join(' ');
       expect(texte).toContain('PostgreSQL indisponible');
       expect(texte).not.toContain('motdepasse');
+      expect(await readdir(racine)).toEqual([]);
       await storage.close();
     } finally {
       await rm(racine, { recursive: true, force: true });
     }
   }, 30_000);
+
+  it('rappelle la base jusqu’à la joindre', async () => {
+    vi.useFakeTimers();
+    try {
+      const storage = new PostgresStorage('postgresql://forez@127.0.0.1:1/forez');
+      const init = vi.spyOn(storage, 'init').mockRejectedValueOnce(new Error('muette')).mockResolvedValueOnce();
+      const notes: string[] = [];
+      storage.insister((n) => notes.push(n));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(init).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(init).toHaveBeenCalledTimes(2);
+      expect(notes).toEqual([
+        'PostgreSQL toujours indisponible : muette.',
+        'PostgreSQL enfin connecté, migrations appliquées.',
+      ]);
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(init).toHaveBeenCalledTimes(2);
+      await storage.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('respecte le stockage mémoire imposé', async () => {
     const { storage, notes } = await createStorage({

@@ -7,9 +7,13 @@
  *  2. **fichier JSON** (`file.ts`) dans `.data/`, écriture atomique ;
  *  3. **mémoire** (`memory.ts`) si le disque est en lecture seule.
  *
- * Le brief impose que le jeu reste jouable sans base de données (§2, règle 8) :
- * une panne de PostgreSQL fait basculer sur le repli fichier, et une panne du
- * disque fait basculer sur la mémoire. Le service répond toujours.
+ * Le jeu reste jouable sans base de données (§2, règle 8) : sans
+ * `DATABASE_URL`, on écrit des fichiers, et si le disque refuse, en mémoire.
+ *
+ * Mais une base **configurée** ne se remplace jamais : le disque d'un conteneur
+ * est effacé à chaque mise en ligne, et une partie qui s'y poserait le temps
+ * d'une panne disparaîtrait. Tant que la base ne répond pas, le stockage refuse
+ * (503) et réessaie ; `/health` répond toujours.
  *
  * La politique d'emplacements (12 manuels + 3 automatiques rotatifs) et les
  * quotas (24 Mo par sauvegarde, 200 Mo par identité) sont décrits ici, une
@@ -28,6 +32,7 @@ import type { PartyStore } from './parties.js';
 
 export type {
   AiProfile,
+  PartyPulse,
   PartySetup,
   PartyStatus,
   PartyStore,
@@ -42,6 +47,7 @@ export {
   SEAT_IDS,
   SNAPSHOT_EVERY,
   emptySeat,
+  estConfiee,
   seatOfIdentity,
   seatOfToken,
   sortParties,
@@ -109,6 +115,8 @@ export interface Storage extends PartyStore {
   readonly kind: StorageKind;
   /** Libellé français affiché dans le diagnostic. */
   readonly label: string;
+  /** Faux tant qu'une base configurée ne répond pas : tout accès échoue. */
+  readonly pret: boolean;
 
   /** Prépare le stockage (migrations idempotentes, création des dossiers). */
   init(): Promise<void>;
@@ -268,11 +276,13 @@ export interface StorageOptions {
   dataDir: string;
   /** Impose le stockage mémoire (tests, disque en lecture seule connu). */
   forceMemory?: boolean;
+  /** Reçoit les nouvelles d'une base qu'on rappelle en arrière-plan. */
+  journaliser?: (note: string) => void;
 }
 
 /**
- * Choisit et prépare le stockage. Ne lève jamais : en dernier recours, le
- * stockage mémoire garantit que `/health` répond et que le jeu reste jouable.
+ * Choisit et prépare le stockage. Ne lève jamais : `/health` doit répondre
+ * même base absente ou disque refusé.
  */
 export async function createStorage(options: StorageOptions): Promise<StorageSelection> {
   const notes: string[] = [];
@@ -286,18 +296,24 @@ export async function createStorage(options: StorageOptions): Promise<StorageSel
   }
 
   if (options.databaseUrl !== null) {
+    const { PostgresStorage } = await import('./postgres.js');
+    const storage = new PostgresStorage(options.databaseUrl);
     try {
-      const { PostgresStorage } = await import('./postgres.js');
-      const storage = new PostgresStorage(options.databaseUrl);
       await storage.init();
       notes.push('PostgreSQL connecté, migrations appliquées.');
-      return { storage, notes };
     } catch (err) {
-      notes.push(`PostgreSQL indisponible : ${describe(err)}. Repli sur le stockage fichier.`);
+      notes.push(
+        `PostgreSQL indisponible : ${describe(err)}. Les sauvegardes et les parties attendent son retour.`,
+      );
+      storage.insister((note) => {
+        // Une seule ligne de suivi : des heures de panne ne gonflent pas la page.
+        notes[1] = note;
+        options.journaliser?.(note);
+      });
     }
-  } else {
-    notes.push('Aucune base de données configurée : stockage fichier.');
+    return { storage, notes };
   }
+  notes.push('Aucune base de données configurée : stockage fichier.');
 
   try {
     const { FileStorage } = await import('./file.js');

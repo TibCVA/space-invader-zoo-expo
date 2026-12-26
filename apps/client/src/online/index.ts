@@ -78,10 +78,10 @@ export type { Transport } from './api.js';
 export {
   ATTENTE_BASE_MS,
   ATTENTE_MAX_MS,
+  MESSAGE_CONFLIT,
   TENTATIVES_MAX,
   attenteRetrait,
   envoyerCommandeFiable,
-  messageConflit,
   nouvelleCleIdempotence,
 } from './commandes.js';
 export type {

@@ -63,6 +63,7 @@ export const MESSAGES = {
     'Trop de requêtes envoyées en peu de temps. Patientez quelques secondes avant de réessayer.',
   chargeTropLourde: 'La sauvegarde dépasse la taille autorisée de 24 Mo.',
   routeIntrouvable: "Cette adresse n'existe pas sur ce serveur.",
+  fichierIntrouvable: "Ce fichier n'existe plus : le jeu a sans doute été mis à jour. Rechargez la page.",
   erreurInterne:
     "Une erreur interne est survenue. Elle a été consignée côté serveur ; aucune donnée n'a été perdue.",
 } as const;

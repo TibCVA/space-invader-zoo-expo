@@ -85,6 +85,7 @@ export function registerHealth(app: FastifyInstance, ctx: ServerContext): void {
       version: ctx.versions.application,
       uptime: uptimeSeconds(ctx),
       base: ctx.storage.kind,
+      ...(ctx.storage.pret ? {} : { stockage: 'en_attente' }),
       commit: ctx.config.commit,
     };
     return reply.header('cache-control', 'no-store').send(payload);
@@ -222,7 +223,7 @@ const BASE_LABELS: Record<HealthPayload['base'], string> = {
 
 /** Rend la page de diagnostic. Aucune valeur d'environnement n'y figure. */
 export function renderDiagnosticPage(d: DiagnosticData): string {
-  const attention = d.base === 'memoire' || d.clientCompile === null;
+  const attention = d.base === 'memoire' || d.clientCompile === null || d.compteurs === null;
   const corps = `
 <header>
   <p class="chapeau">Les Comtes du Forez</p>

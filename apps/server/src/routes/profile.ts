@@ -93,13 +93,16 @@ export function registerProfileRoutes(app: FastifyInstance, ctx: ServerContext):
  * Lit le profil enregistré. Un profil corrompu (schéma obsolète, écriture
  * partielle) est traité comme absent plutôt que de faire échouer la requête :
  * mieux vaut des réglages par défaut qu'un écran d'options inaccessible.
+ *
+ * Un stockage muet, lui, se dit : pris pour « jamais enregistré », il ferait
+ * écraser les vrais réglages par ceux d'origine à la première modification.
  */
 async function read(ctx: ServerContext, identity: string): Promise<Profile | null> {
   let brut: unknown;
   try {
     brut = await ctx.storage.getProfile(identity);
   } catch {
-    return null;
+    throw new HttpError('stockage_indisponible', MESSAGES.stockageIndisponible);
   }
   if (brut === null || brut === undefined) return null;
   const controle = ProfileSchema.safeParse(brut);

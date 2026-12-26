@@ -25,8 +25,10 @@ import {
   base64ToBytes,
   bytesToBase64,
   deserializeState,
+  deserializeWorld,
   roundTripPreservesHash,
   serializeState,
+  serializeWorld,
   stateHash,
   summarizeState,
   utf8Length,
@@ -305,6 +307,22 @@ describe('contrôles et refus', () => {
     const state = freshGame(2) as unknown as Record<string, unknown>;
     state.turn = Number.POSITIVE_INFINITY;
     expect(() => serializeState(state as unknown as GameState)).toThrow(/non finie/);
+  });
+});
+
+describe('le monde figé', () => {
+  it('revient à l’identique, types compris, et donne la même partie', () => {
+    const relu = deserializeWorld(serializeWorld(world));
+    expect(relu).toEqual(world);
+    expect(relu.elevation).toBeInstanceOf(Int16Array);
+    expect(createGame(setupFor(2), relu).hash).toBe(createGame(setupFor(2), world).hash);
+  });
+
+  it('refuse un monde tronqué, en français', () => {
+    const tronque = { ...world, flags: new Uint16Array(12) };
+    expect(() => deserializeWorld(serializeWorld(tronque))).toThrow(/flags/);
+    expect(() => deserializeWorld('{}')).toThrow(/dimensions/);
+    expect(() => deserializeWorld('<html>')).toThrow(/JSON/);
   });
 });
 

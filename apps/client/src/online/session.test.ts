@@ -8,10 +8,10 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { POLL_INTERVALS, TITRE_MON_TOUR } from '@auvergne/protocol';
+import { POLL_INTERVALS } from '@auvergne/protocol';
 import { SessionPartie, rythmePoll } from './session.js';
 import { installerTransport } from './api.js';
-import { partiesEnAttente, reinitialiserRappels, titreDocument } from './rappels.js';
+import { TITRE_A_VOUS, partiesEnAttente, reinitialiserRappels, titreDocument } from './rappels.js';
 
 describe('rythmePoll', () => {
   it("n'interroge pas quand c'est mon tour : rien ne peut changer sans moi", () => {
@@ -204,7 +204,7 @@ describe('titreDocument', () => {
   });
 
   it('bascule sur le titre du protocole dès qu’une partie attend', () => {
-    expect(titreDocument('Accueil', 1)).toBe(TITRE_MON_TOUR);
-    expect(titreDocument('Accueil', 4)).toBe(TITRE_MON_TOUR);
+    expect(titreDocument('Accueil', 1)).toBe(TITRE_A_VOUS);
+    expect(titreDocument('Accueil', 4)).toBe(TITRE_A_VOUS);
   });
 });

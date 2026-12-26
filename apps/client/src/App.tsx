@@ -1,5 +1,5 @@
 /** L'adresse choisit l'écran ; la régie s'occupe du reste. */
-import { Component, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { EcranAventure } from './jeu/aventure.js';
 import { Codex } from './jeu/codex.js';
 import { BilanDeBataille, EcranCombat, Prelude } from './jeu/combat.js';
@@ -9,7 +9,8 @@ import { EnLigne, Salon } from './jeu/enligne.js';
 import { Guide } from './jeu/guide.js';
 import { Accueil, NouvellePartie, Options, PartiesGardees, reprendre } from './jeu/menus.js';
 import { regie } from './jeu/regie.js';
-import { SuiviEnLigne } from './jeu/suivi.js';
+import { Rupture, SuiviEnLigne } from './jeu/suivi.js';
+import { abonnerRappels, partiesEnAttente, titreDocument } from './online/rappels.js';
 import { navigate, useRoute } from './router.js';
 import { useApp } from './state/store.js';
 import { Bouton, cacherBulle, HoteDeBulle } from './ui/bases.js';
@@ -24,6 +25,8 @@ export function App({ panne }: { panne: string | null }): ReactElement {
   );
 }
 
+const TITRE = document.title;
+
 function Ecrans(): ReactElement {
   const r = useRoute();
   const jeu = useApp((s) => s.game !== null);
@@ -32,6 +35,8 @@ function Ecrans(): ReactElement {
   const lieu = utiliser(regie().etat, (e) => e.lieu);
   const enPartie = r.name.startsWith('partie');
   const repris = useRef(false);
+  const attentes = useSyncExternalStore(abonnerRappels, partiesEnAttente);
+  useEffect(() => void (document.title = titreDocument(TITRE, attentes)), [attentes]);
 
   useEffect(() => {
     cacherBulle();
@@ -43,11 +48,8 @@ function Ecrans(): ReactElement {
       /* page rechargée en pleine partie : on la retrouve là où elle était */
       if (!repris.current) {
         repris.current = true;
-        regie().patienter('On retrouve votre place…');
         void reprendre().then((ok) => {
-          if (ok) return;
-          regie().patienter(null);
-          navigate({ name: 'accueil' }, true);
+          if (!ok) navigate({ name: 'accueil' }, true);
         });
       }
       return;
@@ -71,7 +73,6 @@ function Ecrans(): ReactElement {
           <Guide />
           <FinDePartie />
           <Passation />
-          <SuiviEnLigne />
         </>
       ) : null}
       {enPartie ? <Annonces /> : null}
@@ -82,7 +83,9 @@ function Ecrans(): ReactElement {
       {r.name === 'codex' ? <Codex /> : null}
       {r.name === 'en-ligne' ? <EnLigne /> : null}
       {r.name === 'en-ligne-partie' ? <Salon code={r.code} /> : null}
+      <SuiviEnLigne />
       <Chargement />
+      <Rupture />
       <Avis />
       <HoteDeBulle />
     </>

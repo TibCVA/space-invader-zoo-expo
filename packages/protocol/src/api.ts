@@ -109,6 +109,7 @@ export const ERROR_CODES = [
   'sequence_perimee',
   'commande_refusee',
   'reserve_a_l_hote',
+  'trop_tot',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -153,6 +154,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   sequence_perimee: 409,
   commande_refusee: 422,
   reserve_a_l_hote: 403,
+  trop_tot: 409,
 };
 
 /** Fabrique une enveloppe d'erreur normalisée. */
@@ -174,6 +176,8 @@ export interface HealthPayload {
   uptime: number;
   /** Nature du stockage réellement actif. */
   base: 'postgres' | 'fichier' | 'memoire';
+  /** Présent seulement tant que la base ne répond pas : ni sauvegarde ni partie en ligne. */
+  stockage?: 'en_attente';
   /** Empreinte de révision, ou `'inconnu'` si l'environnement ne la fournit pas. */
   commit: string;
 }
