@@ -26,7 +26,8 @@ import { geoRempart, geoTour, matiereArdoise, matiereBois, matierePierre } from 
 export interface EvenementsCombat {
   clic?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, bouton: number): void;
   survol?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, x: number, y: number): void;
-  son?(s: SonCombat, volume?: number): void;
+  /** `cote` : de -1 (à gauche) à 1 (à droite) */
+  son?(s: SonCombat, volume: number, cote: number): void;
   journal?(e: CombatLogEntry): void;
 }
 
@@ -128,7 +129,7 @@ export class SceneCombat implements Tableau {
       sol: this.y0,
       tween: (d, f, doux) => this.tween(d, f, doux),
       attendre: (d) => this.attendre(d),
-      son: (x, v) => this.evenements.son?.(x, v),
+      son: (x, v, ou) => this.bruit(x, v, ou),
     });
     this.debranche = brancherGestes(
       moteur.canevas,
@@ -530,7 +531,7 @@ export class SceneCombat implements Tableau {
         if (p) {
           const bon = /^(Élan|Fortune !)/.test(e.text);
           this.mention(p, e.kind === 'moral' ? (bon ? 'Élan !' : 'Flottement…') : bon ? 'Fortune !' : 'Malchance…', bon ? 'or' : 'gris');
-          this.evenements.son?.(bon ? 'faveur' : 'malefice', 0.6);
+          this.bruit(bon ? 'faveur' : 'malefice', 0.6, p.groupe.position);
           this.eclore(p, bon ? OR : [0xc8d4e0, 0x74869a, 0x2a3038]);
           await this.attendre(0.5);
         }
@@ -540,7 +541,7 @@ export class SceneCombat implements Tableau {
         if (col !== null && row !== null) await this.marcher(p, { col, row });
         else if (/se met(tent)? en défense/.test(e.text)) {
           this.mention(p, 'En garde', 'bleu');
-          this.evenements.son?.('lame', 0.45);
+          this.bruit('lame', 0.45, p.groupe.position);
           this.eclore(p, [0xf0f8ff, 0x7fb8ff, 0x22303c]);
           await this.attendre(0.42);
         } else if (/patiente(nt)?\b/.test(e.text)) {
@@ -557,7 +558,7 @@ export class SceneCombat implements Tableau {
     for (const e of l) {
       const m = this.piles.get(texte(e.detail, 'cible') ?? '');
       if (!m || m.morte) continue;
-      this.evenements.son?.('mort');
+      this.bruit('mort', 1, m.groupe.position);
       this.compter(m, 0);
       this.enterrer(m);
       const p = m.groupe.position.clone().add(new THREE.Vector3(0, 0.15, 0));
@@ -585,7 +586,7 @@ export class SceneCombat implements Tableau {
         await this.effets.rocher(this.main(p, en), en, 0.15);
       } else if (/venin/i.test(e.text)) {
         this.effets.maudire(blesse.groupe.position, blesse.h, VENIN);
-        this.evenements.son?.('malefice', 0.7);
+        this.bruit('malefice', 0.7, blesse.groupe.position);
       } else if (/souffle/i.test(e.text)) this.effets.exploser(en, 0.5, VENIN);
       else if (/braises/i.test(e.text)) this.effets.brasier(blesse.groupe.position, 0.2, 5, FEU, 0.8);
       this.encaisser(blesse, null, pris, nombre(d, 'pertes') ?? 0);
@@ -606,7 +607,7 @@ export class SceneCombat implements Tableau {
     const cible = c ?? p;
     if (!cible) return;
     const soin = nombre(d, 'soin');
-    this.evenements.son?.(soin ? 'soin' : 'faveur', 0.6);
+    this.bruit(soin ? 'soin' : 'faveur', 0.6, cible.groupe.position);
     this.eclore(cible, soin ? ECOLES['sources']! : OR);
     this.mention(cible, soin ? `+${soin} vie` : court(e.text), soin ? 'vert' : 'or');
     if (p?.fig) await p.fig.jouer('sort', undefined, this.vitesse);
@@ -630,7 +631,7 @@ export class SceneCombat implements Tableau {
     const { allure: port } = morphologie(p.creature);
     const sabots = port === 'cavalier' || /_t5/.test(p.creature);
     const lourd = port === 'colosse';
-    if (vol) this.evenements.son?.('ailes');
+    if (vol) this.bruit('ailes', 1, p.groupe.position);
     let der = -1;
     await this.tween(dureeTroupe(vol ? Math.max(1, l.length - 1) : n, vol), (x) => {
       const k = allure(x, n);
@@ -643,7 +644,7 @@ export class SceneCombat implements Tableau {
       if (pas !== der) {
         der = pas;
         if (!vol) {
-          this.evenements.son?.(sabots ? 'galop' : lourd ? 'masse' : 'pas', lourd ? 0.45 : 0.7);
+          this.bruit(sabots ? 'galop' : lourd ? 'masse' : 'pas', lourd ? 0.45 : 0.7, p.groupe.position);
           if (lourd) this.cam.secouer(0.014);
           this.particules.emettre({ grain: 'poussiere', en: q.clone().add(new THREE.Vector3(0, 0.03, 0)), nombre: 4, couleur: 0xa89878, rayon: 0.1, vitesse: 0.2, gravite: 0.05, duree: 0.8, taille: 0.17 });
         }
@@ -709,7 +710,7 @@ export class SceneCombat implements Tableau {
     /* la vouivre crache de sa place ; les autres vont au corps */
     const vers = de.clone().lerp(c.groupe.position, a.creature.startsWith('ermitage_t7') ? -0.12 : 0.34);
     const charge = /_t5|granit_t6/.test(a.creature);
-    this.evenements.son?.(charge ? 'galop' : a.creature.startsWith('ermitage_t7') ? 'clameur' : 'lame', 0.8);
+    this.bruit(charge ? 'galop' : a.creature.startsWith('ermitage_t7') ? 'clameur' : 'lame', 0.8, a.groupe.position);
     void this.tween(0.3, (k) => {
       a.groupe.position.lerpVectors(de, vers, k);
       if (charge) this.particules.emettre({ grain: 'poussiere', en: a.groupe.position.clone().add(new THREE.Vector3(0, 0.05, 0)), nombre: 2, couleur: 0xa89878, rayon: 0.12, vitesse: 0.4, duree: 0.9, taille: 0.26 });
@@ -738,16 +739,16 @@ export class SceneCombat implements Tableau {
     } else if (port === 'colosse') f.fracasser(c.groupe.position.clone().setY(this.y0 + 0.1), 0.8);
     else if (port === 'cavalier') {
       f.transpercer(de, en, 1, ACIER);
-      this.evenements.son?.('masse');
+      this.bruit('masse', 1, c.groupe.position);
     } else if (port === 'aile' || port === 'rapace' || a.creature.startsWith('ermitage_t3')) {
       f.entailler(de, en, port === 'aile' ? 0.8 : 0.58, a.camp === 0 ? OR : [0xffffff, 0xff7a5a, 0], true);
-      this.evenements.son?.('griffe');
+      this.bruit('griffe', 1, c.groupe.position);
       /* le Griffon Couronné commande à l'orage de Pamole */
       if (a.creature === 'granit_t7_up') await f.foudre(en.clone().add(new THREE.Vector3(-0.5, 3.4, -0.9)), c.groupe.position.clone().setY(this.y0 + 0.05), [0xffffff, 0x6fb0ff, 0x1c2230]);
     } else if (a.creature.startsWith('granit_t5')) f.fracasser(c.groupe.position.clone().setY(this.y0 + 0.1), 0.45, 'masse');
     else {
       f.entailler(de, en, 0.58, a.creature.includes('t4') ? OR : a.creature.startsWith('ermitage_t5') ? ECOLES['sources']! : ACIER);
-      if (port === 'robe') this.evenements.son?.('masse', 0.6);
+      if (port === 'robe') this.bruit('masse', 0.6, c.groupe.position);
     }
     if (port !== 'colosse') await this.attendre(0.07);
   }
@@ -767,7 +768,7 @@ export class SceneCombat implements Tableau {
     const p = c.groupe.position.clone().add(new THREE.Vector3(0, c.h * 0.55, 0));
     const sens = a ? c.groupe.position.clone().sub(a.groupe.position).setY(0).normalize() : new THREE.Vector3();
     const gros = Math.min(1, degats / 160);
-    this.evenements.son?.('impact');
+    this.bruit('impact', 1, c.groupe.position);
     void c.fig?.jouer('coup', undefined, this.vitesse);
     c.fig?.eclat(0xffe6c0, 0.85);
     this.effets.flash(p, 0.36 + gros * 0.42, ACIER, 0.15);
@@ -796,7 +797,7 @@ export class SceneCombat implements Tableau {
     const nom = /«\s*(.+?)\s*»/.exec(tete.text)?.[1] ?? '';
     const c = ECOLES[texte(tete.detail, 'ecole') ?? ''] ?? SPECTRE;
     const f = this.effets;
-    const son = (s: SonCombat, v?: number): void => this.evenements.son?.(s, v);
+    const son = (s: SonCombat, v?: number): void => this.bruit(s, v);
     const h = this.heros[camp];
     const main = h ? h.groupe.position.clone().add(new THREE.Vector3(camp === 0 ? 0.25 : -0.25, 0.82, 0)) : new THREE.Vector3(CX + (camp === 0 ? -1 : 1) * PAS * 7.5, this.y0 + 2.6, CZ - RANG * 5);
     if (nom) this.clamer(nom, c[1]);
@@ -1057,12 +1058,19 @@ export class SceneCombat implements Tableau {
     return THREE.MathUtils.clamp(Math.max(l / 2 / (v * c.aspect), (p * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
   }
 
-  /** Ouverture : on survole les deux armées, puis on prend du champ. */
+  /** Un bruit vient du côté où l'œil voit le coup. */
+  private bruit(s: SonCombat, volume = 1, ou?: THREE.Vector3): void {
+    this.evenements.son?.(s, volume, ou ? THREE.MathUtils.clamp(ou.clone().project(this.camera).x, -1, 1) * 0.7 : 0);
+  }
+
+  /** Ouverture : on survole les deux armées, qui se défient, puis on prend du champ. */
   async ouverture(): Promise<void> {
     const r = this.cadrage();
     this.cam.placer(CX - 2.4, CZ + 0.4, 4.6);
     const repos = this.cam.incl[0];
     this.cam.incl[0] = 0.3;
+    this.evenements.son?.('clameur', 0.7, -0.6);
+    void this.attendre(1.2).then(() => this.evenements.son?.('clameur', 0.7, 0.6));
     await this.cam.voler(CX + 2.2, CZ + 0.4, 4.8, 1.5);
     this.cam.incl[0] = repos;
     await this.cam.voler(CX, CZ + (this.portrait ? 0 : 0.25), r, 1.1);
@@ -1075,6 +1083,7 @@ export class SceneCombat implements Tableau {
   async victoire(camp: 0 | 1): Promise<void> {
     const g = livingUnits(this.combat, camp);
     for (const u of g) void this.piles.get(u.uid)?.fig?.jouer('joie');
+    this.evenements.son?.('clameur', 0.9, 0);
     this.grille.mesh.visible = false;
     const p = g[0] ? centreHex(g[0].at) : new THREE.Vector3(CX, 0, CZ);
     await this.cam.voler(p.x, p.z, 4.6, 1.4);

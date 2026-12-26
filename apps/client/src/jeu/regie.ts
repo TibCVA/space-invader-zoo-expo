@@ -11,7 +11,6 @@ import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, Gam
 import type { Vector3 } from 'three';
 import type { SceneAventure } from '../carte/aventure.js';
 import type { SceneCite } from '../cite/scene.js';
-import type { SonCombat } from '../combat/effets.js';
 import type { SceneCombat } from '../combat/scene.js';
 import { demarrerTheme, jouerEffet, reglerAmbiance } from '../landing/audio-bridge.js';
 import { campDuJoueur, type Camp } from '../logique/combat.js';
@@ -70,13 +69,6 @@ const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
 /** Teinte et bruit de chaque école, sur la carte. */
 const ECOLES = { braises: [0xff7a22, 'flamme'], sources: [0x4fb8ff, 'vague'], brumes: [0xb9a8ff, 'spectre'], racines: [0x7ed04a, 'ronces'] } as const;
-
-/** En attendant les bruits enregistrés, chaque son de bataille a son plus proche parent. */
-const BRUITS: Record<SonCombat, Parameters<typeof jouerEffet>[0]> = {
-  corde: 'arc', sifflement: 'arc', fleche: 'impact', lancer: 'arc', fracas: 'construction', lame: 'epee', griffe: 'epee', masse: 'impact', impact: 'impact',
-  flamme: 'sort', explosion: 'construction', tonnerre: 'construction', vague: 'sort', givre: 'sort', ronces: 'construction', spectre: 'sort', soin: 'sort', faveur: 'sort', malefice: 'sort',
-  mort: 'mort', clameur: 'epee', pas: 'pas_terre', galop: 'pas_terre', ailes: 'pas_terre',
-};
 
 export class Regie {
   readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null });
@@ -685,7 +677,7 @@ export class Regie {
       return poserNotice('Le champ de bataille n’a pas pu se charger. Réessayez, ou laissez faire vos capitaines.');
     }
     this.combat.vitesse = this.vitesse;
-    this.combat.evenements.son = (s) => jouerEffet(BRUITS[s]);
+    this.combat.evenements.son = (s, volume, pan) => jouerEffet(s, { volume, pan });
     document.body.append(this.combat.etiquettes);
     this.poser({ lieu: 'combat', combat: g.combat, chargement: null });
     this.moteur.montrer(this.combat);

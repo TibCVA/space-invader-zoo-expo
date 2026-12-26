@@ -161,7 +161,8 @@ async function enLigne() {
     await entreMathilde();
     await b.rendre();
     await tourDe(['P1']);
-    if (await a.voit('#entrer-partie >> text=Entrer', 20_000)) await a.clic('#entrer-partie');
+    exige(await a.voit('#entrer-partie >> text=Entrer', 120_000), 'l’écran de Paul dit que c’est à lui');
+    await a.clic('#entrer-partie');
   }
   exige(await a.enJeu(), 'Paul est parti sans attendre le troisième, et il joue');
   await a.page.waitForTimeout(1500);

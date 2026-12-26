@@ -25,7 +25,8 @@ export interface Theatre {
   sol: number;
   tween(duree: number, f: (k: number) => void, doux?: boolean): Promise<void>;
   attendre(s: number): Promise<void>;
-  son(s: SonCombat, volume?: number): void;
+  /** `ou` : d'où vient le bruit, pour qu'on l'entende du bon côté */
+  son(s: SonCombat, volume?: number, ou?: THREE.Vector3): void;
 }
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -311,7 +312,7 @@ export class Effets {
   /** BOUM. */
   exploser(p: THREE.Vector3, r: number, c: Palette = FEU, son: SonCombat | null = 'explosion'): void {
     const { particules, cam } = this.t;
-    if (son) this.t.son(son, Math.min(1, 0.55 + r * 0.45));
+    if (son) this.t.son(son, Math.min(1, 0.55 + r * 0.45), p);
     this.flash(p, r * 1.9, c, 0.2);
     void this.peindre('explosion', p, { r: r * 1.35, duree: 0.95, c, avance: r * 0.7 });
     void this.t.attendre(0.05).then(() => this.peindre('explosion', p.clone().add(V(alea(-0.3, 0.3) * r, r * 0.35, 0)), { r: r * 0.85, duree: 1.1, c, avance: r * 0.8 }));
@@ -331,7 +332,7 @@ export class Effets {
   fracasser(p: THREE.Vector3, r: number, son: SonCombat = 'fracas'): void {
     const { particules, cam } = this.t;
     const c: Palette = [0xfff4dc, 0xd8c39a, 0x3a3228];
-    this.t.son(son, Math.min(1, 0.6 + r * 0.4));
+    this.t.son(son, Math.min(1, 0.6 + r * 0.4), p);
     this.flash(p, r * 1.3, c, 0.16);
     this.onde(p, r * 2, c, 0.5);
     this.trace(p, r * 0.8, [0, 0, 0x2a2118], 5);
@@ -405,8 +406,8 @@ export class Effets {
     const mire = pied.clone().setY(this.t.sol + h * 0.5);
     this.viser(de, mire, haut, o.couleur, duree);
     await this.t.attendre(0.26);
-    this.t.son('corde');
-    this.t.son('sifflement', 0.7);
+    this.t.son('corde', 1, de);
+    this.t.son('sifflement', 0.7, de);
     this.t.particules.emettre({ grain: 'poussiere', en: de, nombre: 5, couleur: 0xe8dcc0, rayon: 0.05, vitesse: 0.5, duree: 0.4, taille: 0.14 });
     const mesh = this.fleches[o.carreau ? 1 : 0]!;
     const c: Palette = [0xfff4d0, o.couleur, 0];
@@ -427,7 +428,7 @@ export class Effets {
         mesh.setMatrixAt(rang, ici.matrix);
         mesh.instanceMatrix.needsUpdate = true;
       });
-      if (i % 2 === 0) this.t.son('fleche', 0.75);
+      if (i % 2 === 0) this.t.son('fleche', 0.75, but);
       this.t.particules.emettre({ grain: fiche ? 'poussiere' : 'etincelle', en: but, nombre: fiche ? 5 : 6, couleur: fiche ? 0xa89878 : 0xffe0a0, couleur2: 0xffffff, rayon: 0.03, vitesse: fiche ? 0.5 : 1.3, gravite: fiche ? 0 : -4, duree: 0.4, taille: fiche ? 0.16 : 0.05 });
       /* fichée au sol, elle attend un peu ; dans la troupe, elle disparaît avec elle */
       void this.t.attendre(fiche ? 2.4 : 0.5).then(() => {
@@ -443,7 +444,7 @@ export class Effets {
     const s = vers.clone().sub(de);
     const vif = new THREE.Color(c[1]).multiplyScalar(0.3);
     const clair = new THREE.Color(c[0]).multiplyScalar(0.3);
-    this.t.son('flamme');
+    this.t.son('flamme', 1, de);
     let t = 0;
     await this.t.tween(0.5, (k) => {
       this.eclairer(de.clone().addScaledVector(s, k), c[1], 6);
@@ -469,7 +470,7 @@ export class Effets {
       g.scale.setScalar(k);
       g.rotation.z = -0.5 * k;
     });
-    this.t.son('lancer');
+    this.t.son('lancer', 1, vers);
     await this.t.tween(0.2, (k) => {
       g.position.y = y + 1.5 * (1 - k * k * k);
       g.rotation.z = -0.5 + 0.5 * k;
@@ -492,7 +493,7 @@ export class Effets {
     const duree = 0.6 + d * 0.1;
     this.viser(de, vers, haut, 0xffc27a, duree);
     await this.t.attendre(0.22);
-    this.t.son('lancer');
+    this.t.son('lancer', 1, de);
     const g = new THREE.IcosahedronGeometry(r, 1);
     const q = g.attributes['position']!;
     for (let i = 0; i < q.count; i++) {
@@ -527,7 +528,7 @@ export class Effets {
       this.t.particules.emettre({ grain: 'magie', en: de, nombre: 18, couleur: c[1], couleur2: c[0], rayon: 0.32, vitesse: 0.1, duree: 0.4, taille: 0.09 });
       await this.peindre('boule', de, { r: r * 1.3, duree: o.charge ?? 0.34, c, graine: g, avance: 0.1, suit: (m, k) => (m as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>).material.uniforms['uCadre']!.value.setScalar(r * (0.2 + k * 1.1)) });
     }
-    this.t.son(o.son ?? 'flamme');
+    this.t.son(o.son ?? 'flamme', 1, de);
     let boule: THREE.Mesh | null = null;
     void this.peindre('boule', de, { r: r * 1.3, duree, c, graine: g, avance: 0.1, suit: (m) => (boule = m) });
     let t = 0;
@@ -546,7 +547,7 @@ export class Effets {
     this.viser(de, vers, 0.02, FEU[1], 0.5);
     this.t.particules.emettre({ grain: 'magie', en: de, nombre: 26, couleur: FEU[1], couleur2: FEU[0], rayon: 0.35, vitesse: 0.1, duree: 0.45, taille: 0.1 });
     await this.t.attendre(0.36);
-    this.t.son('flamme');
+    this.t.son('flamme', 1, de);
     const reste = [...jalons].sort((a, b) => a.k - b.k);
     await this.voler(de, vers, 0.02, 0.4 + d * 0.09, { large: 0.13, c: FEU, long: 0.45 }, (p, s, k) => {
       this.eclairer(p, FEU[1], 7);
@@ -601,7 +602,7 @@ export class Effets {
     /* le traceur : faible, mais il montre le trajet */
     await this.t.tween(0.16 + d * 0.022, (k) => regler(k, 0.3), false);
     /* le coup */
-    this.t.son('tonnerre');
+    this.t.son('tonnerre', 1, vers);
     tracer();
     regler(1, 1.5);
     this.eblouir = Math.max(this.eblouir, 0.5);
@@ -637,7 +638,7 @@ export class Effets {
 
   /** Des ronces crèvent le sol, serrent, puis se rétractent. */
   ronces(p: THREE.Vector3, h: number, duree = 1.7): void {
-    this.t.son('ronces');
+    this.t.son('ronces', 1, p);
     this.trace(p, 0.42, [0, 0, 0x241a10], 4);
     this.t.cam.secouer(0.035);
     this.t.particules.emettre({ grain: 'feuille', en: V(p.x, this.t.sol + 0.05, p.z), nombre: 26, couleur: 0x5a4630, couleur2: 0x54802c, rayon: 0.2, vitesse: 1.3, vers: V(0, 1.6, 0), gravite: -6, duree: 0.9, taille: 0.07 });
