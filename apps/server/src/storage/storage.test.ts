@@ -5,13 +5,14 @@
  * `MemoryStorage` et `FileStorage` sont soumis à la **même** batterie de
  * tests : c'est la seule façon de garantir qu'une bascule PostgreSQL →
  * fichier → mémoire ne change pas le comportement observé par le joueur.
- * `PostgresStorage` n'est pas testé ici faute de base dans l'environnement de
- * compilation ; sa migration est en revanche vérifiée au démarrage réel.
+ * `PostgresStorage` passe la même batterie dès qu'on lui prête une base LOCALE,
+ * qui sera vidée : `ESSAI_PG=postgresql://forez@127.0.0.1:5432/essai npx vitest run apps/server/src/storage`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import pg from 'pg';
 import {
   AUTOSAVE_SLOTS,
   MANUAL_SLOTS,
@@ -379,6 +380,16 @@ function contratDeStockage(nom: string, fabrique: () => Promise<Storage>): void 
       expect(await storage.getParty('FOREZ-0000')).toBeNull();
     });
 
+    it('garde ce qu’un absent apprendra à son retour', async () => {
+      const partie = partieStockee();
+      partie.joueurs[0]!.avis = [{ quoi: 'passe', par: 'Paul', jour: 3, le: NOW }];
+      await storage.createParty(partie);
+      expect((await storage.getParty('FOREZ-7K2P'))?.joueurs[0]?.avis).toEqual(partie.joueurs[0]!.avis);
+      partie.joueurs[0]!.avis = [];
+      await storage.putParty(partie);
+      expect((await storage.getParty('FOREZ-7K2P'))?.joueurs[0]?.avis ?? []).toEqual([]);
+    });
+
     it('refuse deux parties sous le même code', async () => {
       await storage.createParty(partieStockee());
       await expect(storage.createParty(partieStockee())).rejects.toThrow();
@@ -449,6 +460,33 @@ function contratDeStockage(nom: string, fabrique: () => Promise<Storage>): void 
       await storage.putParty({ ...partieStockee(), appareils: {} });
       expect(await storage.listPartiesOf(telephone)).toEqual([]);
     });
+  });
+}
+
+/** Base jetable, et seulement sur cette machine : chaque essai repart d'un schéma vide. */
+const PG = /@127\.0\.0\.1:/.test(process.env.ESSAI_PG ?? '') ? process.env.ESSAI_PG! : null;
+const sql = async (...requetes: string[]): Promise<void> => {
+  const c = new pg.Client({ connectionString: PG! });
+  await c.connect();
+  for (const r of requetes) await c.query(r);
+  await c.end();
+};
+if (PG) {
+  contratDeStockage('postgres', async () => {
+    await sql('DROP SCHEMA public CASCADE', 'CREATE SCHEMA public');
+    return new PostgresStorage(PG);
+  });
+  it('postgres : une base d’avant se met à jour toute seule, parties comprises', async () => {
+    await sql('DROP SCHEMA public CASCADE', 'CREATE SCHEMA public');
+    let s = new PostgresStorage(PG);
+    await s.init();
+    await s.createParty(partieStockee());
+    await s.close();
+    await sql('ALTER TABLE parties DROP COLUMN appareils', 'ALTER TABLE partie_joueurs DROP COLUMN avis');
+    s = new PostgresStorage(PG);
+    await s.init();
+    expect(await s.getParty('FOREZ-7K2P')).toMatchObject({ appareils: {}, etat: ETAT_TEXTE });
+    await s.close();
   });
 }
 

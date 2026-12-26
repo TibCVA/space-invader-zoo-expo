@@ -11,6 +11,7 @@
  * téléphone ; on passe son tour avec accord ; elle l'apprend à son retour ; elle
  * part, quelqu'un prend la place d'un ordinateur, elle revient.
  *
+ * En mémoire par défaut ; ESSAI_PG=postgresql://… pour jouer sur une vraie base.
  * Une erreur de console, une violation de la CSP ou une réponse 5xx fait échouer.
  */
 import { spawn } from 'node:child_process';
@@ -28,7 +29,7 @@ if (images) mkdirSync(images, { recursive: true });
 
 const port = await portLibre();
 const base = `http://127.0.0.1:${port}`;
-const serveur = spawn('node', ['apps/server/dist/server.js'], { cwd: RACINE, stdio: 'ignore', env: { ...process.env, PORT: String(port), AUVERGNE_STORAGE: 'memory', DATABASE_URL: '' } });
+const serveur = spawn('node', ['apps/server/dist/server.js'], { cwd: RACINE, stdio: 'ignore', env: { ...process.env, PORT: String(port), ...(process.env.ESSAI_PG ? { DATABASE_URL: process.env.ESSAI_PG } : { AUVERGNE_STORAGE: 'memory', DATABASE_URL: '' }) } });
 let echecs = 0;
 const exige = (ok, texte) => {
   console.log(`  ${ok ? '✓' : '✗'} ${texte}`);
