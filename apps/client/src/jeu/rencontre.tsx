@@ -1,10 +1,11 @@
 /** Une rencontre sur la route : un visage, un embarras, et vos bonnes manières. */
 import { useState, type ReactElement } from 'react';
-import { rencontreDef } from '@auvergne/engine';
+import { aventuresEnCours, rencontreDef } from '@auvergne/engine';
 import type { HeroUid, RencontreEffet, Resources } from '@auvergne/engine';
 import { nombre, signe } from '../screens/format.js';
 import { dispatch, poserNotice, useApp } from '../state/store.js';
 import { Bouton, Cout, Fenetre, Icon, sonner } from '../ui/bases.js';
+import { nomArtefact } from './recits.js';
 import { regie } from './regie.js';
 
 interface Suite {
@@ -13,20 +14,30 @@ interface Suite {
   texte: string;
   effet: RencontreEffet;
   delta: Partial<Resources>;
+  /** l'histoire dont cette scène était une étape */
+  aventure?: string;
 }
 
 export function Rencontre({ uid }: { uid: HeroUid | null }): ReactElement | null {
   const g = useApp((s) => s.game);
+  const monde = useApp((s) => s.world);
   const moi = useApp((s) => s.localPlayer);
   const [suite, setSuite] = useState<Suite | null>(null);
   if (!g || !moi) return null;
-  if (suite)
+  if (suite) {
+    const etape = monde && suite.aventure ? aventuresEnCours(g, monde, moi).find((a) => a.id === suite.aventure) : null;
     return (
       <Cadre titre={suite.titre} image={suite.image} pied={<Bouton id="rencontre-suite" genre="or" onClick={() => { setSuite(null); regie().caler(); }}>Reprendre la route</Bouton>}>
         <p style={{ fontSize: '1.08em', lineHeight: 1.55 }}>{suite.texte}</p>
         <Effets e={suite.effet} delta={suite.delta} />
+        {etape ? (
+          <p className="ton-or" style={{ marginTop: 14 }} data-suite>
+            <Icon name="parchemin" size={18} /> {etape.but}
+          </p>
+        ) : null}
       </Cadre>
     );
+  }
   const h = uid ? g.heroes[uid] : null;
   const d = h?.rencontre ? rencontreDef(h.rencontre, g, h) : null;
   if (!h || !d) return null;
@@ -38,10 +49,10 @@ export function Rencontre({ uid }: { uid: HeroUid | null }): ReactElement | null
     if (e?.type !== 'EncounterResolved') return;
     const delta: Partial<Resources> = {};
     for (const x of r.events) if (x.type === 'ResourcesChanged' && x.player === moi) for (const [k, v] of Object.entries(x.delta)) delta[k as keyof Resources] = (delta[k as keyof Resources] ?? 0) + (v ?? 0);
-    sonner(e.effect.moral && e.effect.moral < 0 ? 'alerte' : 'piece');
+    sonner(e.effect.objet ? 'victoire' : e.effect.moral && e.effect.moral < 0 ? 'alerte' : 'piece');
     /* Un coffre ou une affaire n'a pas de suite à lire : on a choisi, on repart. */
     if (/^(coffre|lieu|solde):/.test(d.id)) return regie().caler();
-    setSuite({ titre: d.titre, image: d.image, texte: e.text, effet: e.effect, delta });
+    setSuite({ titre: d.titre, image: d.image, texte: e.text, effet: e.effect, delta, ...(d.id.startsWith('aventure:') ? { aventure: d.id.split(':')[1]! } : {}) });
   };
   return (
     <Cadre titre={d.titre} image={d.image}>
@@ -91,6 +102,7 @@ function Effets({ e, delta }: { e: RencontreEffet; delta: Partial<Resources> }):
   if (e.moral) l.push(['moral', `Moral ${signe(e.moral)} pour une semaine`, e.moral > 0]);
   if (e.fortune) l.push(['fortune', `Fortune ${signe(e.fortune)} pour une semaine`, e.fortune > 0]);
   if (e.troupes) l.push(['epee', 'De nouvelles recrues rejoignent l’armée', true]);
+  if (e.objet) l.push(['etoile', `${nomArtefact(e.objet)} : l’objet est à vous`, true]);
   if (e.artefact) l.push(['etoile', 'Un artefact rejoint la besace', true]);
   if (e.vision) l.push(['oeil', 'La carte s’éclaire alentour', true]);
   return (

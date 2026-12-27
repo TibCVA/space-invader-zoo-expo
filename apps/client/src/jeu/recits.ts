@@ -87,7 +87,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     case 'ObjectVisited': {
       const h = g.heroes[e.hero];
       const o = g.objects[e.object];
-      if (!h || h.owner !== moi || !o || e.result === 'coffre_choix') return null;
+      if (!h || h.owner !== moi || !o || e.result === 'coffre_choix' || e.result === 'dame') return null;
       const textes: string[] = [];
       const delta: Partial<Resources> = {};
       const lire = (x: GameEvent): boolean => {

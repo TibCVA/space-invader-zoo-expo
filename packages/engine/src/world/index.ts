@@ -205,6 +205,12 @@ export {
 } from './artifacts.js';
 export type { EquipVerdict, SetProgress, WornArtifact } from './artifacts.js';
 
+export { aventuresEnCours } from './aventures.js';
+export type { AventureEnCours } from './aventures.js';
+export { dameAttend } from './dames.js';
+export { butsProches, herosDebout, laissezPasser } from './et-maintenant.js';
+export type { ButProche, Depart, LaissezPasser } from './et-maintenant.js';
+
 export { MORCEAUX_REQUIS, estGrandeQuete, grandesQuetes, morceauxLus } from './grandes-quetes.js';
 export type { GrandeQuete } from './grandes-quetes.js';
 
