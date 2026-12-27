@@ -279,7 +279,8 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'sel_bergere', at: c(5, 35), resource: 'sel', amount: 2, label: 'Grenier à sel de la Bergère', ring: 2 },
   { key: 'fer_puridet', at: c(44, 48), resource: 'fer', amount: 2, label: 'Minière de Puridet', ring: 2 },
   { key: 'essence_moere', at: c(99, 4), resource: 'essence', amount: 2, label: 'Brûlerie de Moere', ring: 2 },
-  { key: 'fildor_pradel', at: c(16, 7), resource: 'filDor', amount: 2, label: 'Filature de Pradel', ring: 2 },
+  /* À deux jours d'Arconsat, du bon côté de la porte du Bois Roubi : son seul fil d'or tant que la porte tient. */
+  { key: 'fildor_goutte', at: c(39, 13), resource: 'filDor', amount: 2, label: 'Filature de la Goutte', ring: 2 },
   // Futaies de Viscomtat
   { key: 'bois_cheix_blanc', at: c(62, 131), resource: 'bois', amount: 2, label: 'Coupe du Cheix Blanc', ring: 2 },
   { key: 'granit_chabany', at: c(10, 124), resource: 'granit', amount: 2, label: 'Carrière de Chabany', ring: 2 },
