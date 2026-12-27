@@ -1,18 +1,14 @@
 /**
- * Miniature du Forez — le vrai relief, peint depuis `buildTerrain()`.
+ * Miniature du Forez — le vrai relief, peint depuis le monde de la partie.
  *
  * La carte n'est pas une illustration : c'est le champ d'altitude réel du
  * massif des Bois Noirs, ombragé par la lumière unique du nord-ouest
  * (azimut 315°, élévation 38°) et coloré par biome. Le calcul coûte une
- * dizaine de millisecondes et n'est fait **qu'une fois** par session : le
- * canvas obtenu est mémorisé au niveau du module.
- *
- * Rien ici ne mute la carte : `buildTerrain()` renvoie le cache de
- * `@auvergne/map`, que l'on se contente de lire.
+ * dizaine de millisecondes et n'est fait **qu'une fois** par pays : le
+ * canvas obtenu est mémorisé au niveau du module, et le monde n'est que lu.
  */
 
-import { buildTerrain } from '@auvergne/map';
-import { TERRAINS } from '@auvergne/engine';
+import { TERRAINS, type WorldMap } from '@auvergne/engine';
 import { C, context2d, mix, rgb, shade, surface, tint } from './paint.js';
 import { clamp, fbm2, makeNoise2D } from './noise.js';
 
@@ -28,29 +24,24 @@ const TERRAIN_COLORS: Readonly<Record<string, string>> = {
   eau: mix(C.bleuProfond, C.bleuBrume, 0.28),
 };
 
-export interface MinimapRender {
-  canvas: HTMLCanvasElement;
-  cols: number;
-  rows: number;
-}
-
-let cache: MinimapRender | null = null;
+const faites = new WeakMap<WorldMap, HTMLCanvasElement>();
 
 /** Lumière unique : vecteur vers le soleil, azimut 315°, élévation 38°. */
 const LX = -0.5573;
 const LY = -0.5573;
 const LZ = 0.6157;
-/** Taille d'une case en mètres (grille du Forez). */
+/** Taille d'une case en mètres, pour l'ombrage : le relief est forcé d'un bon double, quelle que soit la grille. */
 const CELL_M = 48;
 
 /**
  * Peint la carte entière, une case par pixel. Trois strates conformes à la
  * loi n°1 : teinte de biome, ombrage de relief, grain de matière.
  */
-export function renderForezMinimap(): MinimapRender {
-  if (cache) return cache;
-  const build = buildTerrain();
-  const { cols, rows, terrain, elevation } = build;
+export function renderForezMinimap(monde: WorldMap): HTMLCanvasElement {
+  const faite = faites.get(monde);
+  if (faite) return faite;
+  const { cols, rows, terrain, elevation, metresParCase = 108.5 } = monde;
+  const pas = (2 * CELL_M * metresParCase) / 108.5;
   const canvas = surface(cols, rows);
   const ctx = context2d(canvas);
   const image = ctx.createImageData(cols, rows);
@@ -77,8 +68,8 @@ export function renderForezMinimap(): MinimapRender {
       const east = elevation[i + (col < cols - 1 ? 1 : 0)];
       const north = elevation[i - (row > 0 ? cols : 0)];
       const south = elevation[i + (row < rows - 1 ? cols : 0)];
-      const dzdx = (east - west) / (2 * CELL_M);
-      const dzdy = (south - north) / (2 * CELL_M);
+      const dzdx = (east - west) / pas;
+      const dzdy = (south - north) / pas;
       const len = Math.sqrt(dzdx * dzdx + dzdy * dzdy + 1);
       const lambert = clamp((-dzdx * LX - dzdy * LY + LZ) / len, 0, 1);
       /* Étalement du contraste : le relief doux du Forez doit rester lisible. */
@@ -111,6 +102,6 @@ export function renderForezMinimap(): MinimapRender {
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, cols, rows);
 
-  cache = { canvas, cols, rows };
-  return cache;
+  faites.set(monde, canvas);
+  return canvas;
 }

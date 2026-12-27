@@ -1,7 +1,7 @@
 /** La mini-carte : le pays connu, les bannières, et ce que regarde la caméra. */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { GameState, PlayerId, WorldMap } from '@auvergne/engine';
-import { MARGE } from '../carte/parchemin.js';
+import { finesseMini, MARGE } from '../carte/parchemin.js';
 import { proprietaireLieu } from '../carte/pavois.js';
 import { renderForezMinimap } from '../landing/minimap.js';
 import { couleurDe } from '../ui/bases.js';
@@ -12,17 +12,25 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
   const fond = useRef<HTMLCanvasElement | null>(null);
   const etat = useRef({ g, moi });
   etat.current = { g, moi };
-  const E = 4;
+  const E = finesseMini(monde);
   const [papier, setPapier] = useState<HTMLCanvasElement | null>(null);
+  /* sur téléphone elle est masquée : rien ne se peint pour personne */
+  const [montree, setMontree] = useState(false);
+  useEffect(() => {
+    const o = new ResizeObserver(([e]) => setMontree(e!.contentRect.width > 0));
+    o.observe(ref.current!);
+    return () => o.disconnect();
+  }, []);
 
   useEffect(() => {
+    if (!montree) return;
     const cv = document.createElement('canvas');
-    cv.width = monde.cols * E;
-    cv.height = monde.rows * E;
+    cv.width = Math.round(monde.cols * E);
+    cv.height = Math.round(monde.rows * E);
     fond.current = cv;
     const c = cv.getContext('2d')!;
     c.imageSmoothingEnabled = true;
-    c.drawImage(renderForezMinimap().canvas, 0, 0, cv.width, cv.height);
+    c.drawImage(renderForezMinimap(monde), 0, 0, cv.width, cv.height);
     const fog = g.players[moi]?.fog;
     /** un calque d'une case par pixel, agrandi en douceur à la taille de la carte */
     const calque = (couleur: string, garder: (f: number) => boolean): HTMLCanvasElement => {
@@ -93,9 +101,10 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
       c.strokeStyle = h.owner === moi ? '#fff6da' : '#05080c';
       c.stroke();
     }
-  }, [g, monde, moi, papier]);
+  }, [g, monde, moi, papier, montree, E]);
 
   useEffect(() => {
+    if (!montree) return;
     const dessiner = (): void => {
       const cv = ref.current;
       const cam = regie().carte?.cam;
@@ -118,7 +127,7 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
     dessiner();
     const t = setInterval(dessiner, 120);
     return () => clearInterval(t);
-  }, []);
+  }, [montree, E]);
 
   const aller = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     if (e.buttons === 0 && e.type !== 'pointerdown') return;
@@ -129,7 +138,7 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
   };
   return (
     <div className="tuile minicarte">
-      <canvas ref={ref} width={monde.cols * E} height={monde.rows * E} onPointerDown={aller} onPointerMove={aller} aria-label="Mini-carte" />
+      <canvas ref={ref} width={Math.round(monde.cols * E)} height={Math.round(monde.rows * E)} onPointerDown={aller} onPointerMove={aller} aria-label="Mini-carte" />
     </div>
   );
 }

@@ -228,7 +228,7 @@ export class SceneAventure implements Tableau {
     const gc = new THREE.ShapeGeometry(s);
     gc.rotateX(-Math.PI / 2);
     gc.rotateY(Math.PI);
-    this.marques = new THREE.InstancedMesh(gc, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, opacity: 0.95, side: THREE.DoubleSide, toneMapped: false }), 260);
+    this.marques = new THREE.InstancedMesh(gc, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, opacity: 0.95, side: THREE.DoubleSide, toneMapped: false }), 2 * (monde.cols + monde.rows));
     this.marques.count = 0;
     this.marques.frustumCulled = false;
     this.marques.renderOrder = 7;
@@ -768,8 +768,9 @@ export class SceneAventure implements Tableau {
   /* ───────────────── Drapeaux ───────────────── */
 
   private async poserDrapeaux(): Promise<void> {
-    const mats = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.02, 1, 5).translate(0, 0.5, 0), habiller(new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.8 })), 220);
-    const draps = new THREE.InstancedMesh(geoDrap(0.42, 0.26), matiereDrap(), 220);
+    const place = this.monde.objects.length;
+    const mats = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.02, 1, 5).translate(0, 0.5, 0), habiller(new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.8 })), place);
+    const draps = new THREE.InstancedMesh(geoDrap(0.42, 0.26), matiereDrap(), place);
     for (const m of [mats, draps]) {
       m.castShadow = true;
       m.frustumCulled = false;
@@ -785,7 +786,7 @@ export class SceneAventure implements Tableau {
     let i = 0;
     for (const p of this.poses.values()) {
       p.rang = -1;
-      if (!p.lieu.drapeau || i >= 220) continue;
+      if (!p.lieu.drapeau) continue;
       const o = p.objet;
       const ville = o.kind === 'ville' || o.kind === 'village' ? g.towns[String(o.data['townUid'])] : null;
       const maitre = ville ? ville.owner : (o.owner ?? (o.kind === 'sceau' ? (Object.entries(g.seals).find(([k]) => k === o.data['seal'])?.[1].owner ?? null) : null));
@@ -1087,7 +1088,7 @@ export class SceneAventure implements Tableau {
     const mat = new THREE.Matrix4();
     const auj = new THREE.Color(0xffd060).multiplyScalar(1.25);
     const tard = new THREE.Color(0xe0572e).multiplyScalar(0.95);
-    const n = Math.min(chemin.length, 259);
+    const n = Math.min(chemin.length, m.instanceMatrix.count);
     for (let i = 0; i < n; i++) {
       const p = this.point(chemin[i]!);
       const s = this.point(chemin[Math.min(chemin.length - 1, i + 1)]!);
