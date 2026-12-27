@@ -359,6 +359,9 @@ describe('les Sceaux et le Grand Livre', () => {
       g = r.state;
     }
     expect([g.turn, g.activePlayer, chef(g).rencontre]).toEqual([61, 'P1', 'grand_livre']);
+    /* un tour passé sans répondre ne referme pas le livre */
+    const passe = applyCommand(g, { type: 'EndTurn' }, monde);
+    expect(chef(passe.state).rencontre).toBe('grand_livre');
     expect(repondre(relire(g), 1).texte).toContain('La page suivante est blanche');
   });
 

@@ -278,7 +278,8 @@ export function oublierRencontres(state: GameState): void {
     const coffre = /^coffre:(\d+)$/.exec(h.rencontre);
     /* Un coffre resté ouvert n'est pas perdu : faute de réponse, on a gardé l'or. */
     if (coffre) giveResources(state, h.owner, { ecus: Number(coffre[1]) }, 'coffre');
-    /* Une compagnie qui a posé son prix attend la réponse : on ne lui passe pas sous le nez. */
-    if (!h.rencontre.startsWith('solde:')) delete h.rencontre;
+    /* Une compagnie qui a posé son prix attend la réponse : on ne lui passe pas sous le nez.
+       Le Grand Livre non plus ne se referme pas : la page n'est lue qu'une fois dans la partie. */
+    if (!h.rencontre.startsWith('solde:') && h.rencontre !== 'grand_livre') delete h.rencontre;
   }
 }
