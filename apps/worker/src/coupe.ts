@@ -28,7 +28,7 @@
  * de capacité un. Le théorème de Menger fait le reste : le flot maximal vaut la
  * coupe minimale, donc le nombre de chemins case-disjoints.
  */
-import { START_POSITIONS, type StartKey } from '@auvergne/map';
+import type { StartPosition } from '@auvergne/engine';
 
 /** Capacité d'une arête qu'on ne coupe jamais : les liaisons entre voisins. */
 const INFINI = 1 << 20;
@@ -289,14 +289,15 @@ export function coupesEntreCapitales(
   praticable: Uint8Array,
   cols: number,
   rows: number,
+  departs: readonly StartPosition[],
   plafond = 64,
 ): CoupeEntreCapitales[] {
-  const keys = Object.keys(START_POSITIONS).sort() as StartKey[];
+  const tries = [...departs].sort((x, y) => (x.key < y.key ? -1 : 1));
   const out: CoupeEntreCapitales[] = [];
-  for (let i = 0; i < keys.length; i++) {
-    for (let j = i + 1; j < keys.length; j++) {
-      const de = START_POSITIONS[keys[i]];
-      const a = START_POSITIONS[keys[j]];
+  for (let i = 0; i < tries.length; i++) {
+    for (let j = i + 1; j < tries.length; j++) {
+      const de = tries[i];
+      const a = tries[j];
       out.push({
         de: de.label,
         a: a.label,

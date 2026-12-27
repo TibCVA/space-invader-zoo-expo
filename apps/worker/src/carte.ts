@@ -1,9 +1,10 @@
 /**
  * Ce que vaut la carte, en nombres.
  *
- *   npx tsx tools/mesure-carte.ts            → graine de démonstration
- *   npx tsx tools/mesure-carte.ts 12345      → une autre graine
- *   npx tsx tools/mesure-carte.ts --json     → sortie machine
+ *   npx tsx src/carte.ts                → graine de démonstration, carte du jour
+ *   npx tsx src/carte.ts 12345          → une autre graine
+ *   npx tsx src/carte.ts --carte 5      → la grande carte
+ *   npx tsx src/carte.ts --json         → sortie machine
  *
  * Pourquoi cet outil existe. Le reproche fait à la carte — « vide, chemins trop
  * limités, rien à faire » — était juste, mais chacun l'exprimait autrement et
@@ -50,21 +51,15 @@
  * deviendront des assertions dans `packages/map/src/objects.test.ts`.
  */
 import {
-  buildTerrain,
-  buildWorld,
-  COLS,
   ECART_MINIMAL,
   REGION_LABELS,
-  ROWS,
-  START_POSITIONS,
   TIER_POWER,
   cleEspacement,
-  startEconomy,
-  integriteDesMurs,
   objectValue,
   type MurMesure,
 } from '@auvergne/map';
-import { REGIONS } from '@auvergne/engine';
+import { REGIONS, type StartPosition } from '@auvergne/engine';
+import { DU_JOUR, carteDe, carteNumero, type Carte } from './cartes.js';
 import { coupesEntreCapitales, type CoupeEntreCapitales } from './coupe.js';
 import {
   BASE_MOVEMENT,
@@ -139,6 +134,7 @@ function centile(xs: number[], p: number): number {
 /* ─────────────────────────────────── Mesures ─────────────────────────────── */
 
 export interface Rapport {
+  carte: string;
   graine: number;
   cellules: number;
   praticables: number;
@@ -369,12 +365,15 @@ function glaner(
  * nombres : le passage de la carte à la taille d'une XL les a tous fait bouger
  * en silence, et il a fallu les redécouvrir un par un.
  */
-export function mesurer(graine: number): Rapport {
-  const w = buildWorld(graine) as unknown as {
+export function mesurer(graine: number, carte: Carte = carteNumero(DU_JOUR)): Rapport {
+  const departs = Object.values(carte.START_POSITIONS);
+  const w = carte.buildWorld(graine) as unknown as {
     cols: number;
     rows: number;
     terrain: Uint8Array | Int8Array;
     flags: Uint8Array | Int32Array;
+    region: Uint8Array;
+    elevation: Int16Array;
     objects: {
       kind: string;
       at: { col: number; row: number };
@@ -384,8 +383,7 @@ export function mesurer(graine: number): Rapport {
       data: Record<string, unknown>;
     }[];
   };
-  const cols = w.cols || COLS;
-  const rows = w.rows || ROWS;
+  const { cols, rows } = w;
   const n = cols * rows;
 
   /* Terrains et praticabilité. Seule l'eau sans pont est bloquante aujourd'hui ;
@@ -475,7 +473,7 @@ export function mesurer(graine: number): Rapport {
     }
     const vu = new Uint8Array(n);
     const fileL = new Int32Array(n);
-    for (const s of Object.values(START_POSITIONS)) {
+    for (const s of departs) {
       vu.fill(0);
       let t = 0;
       let q = 0;
@@ -582,7 +580,7 @@ export function mesurer(graine: number): Rapport {
   const { composantes, articulations, goulets } = tarjan(praticable, cols, rows);
   /* Et la grandeur qui dit vraiment si la carte a un front : combien de cases
      il faut boucher pour couper une capitale d'une autre. */
-  const coupes = coupesEntreCapitales(praticable, cols, rows);
+  const coupes = coupesEntreCapitales(praticable, cols, rows, departs);
 
   /* Le héros glaneur, depuis chaque départ de joueur. */
   const objetIndex = new Int32Array(n).fill(-1);
@@ -593,7 +591,7 @@ export function mesurer(graine: number): Rapport {
       if (i >= 0 && i < n && objetIndex[i] < 0) objetIndex[i] = k;
     }
   });
-  const glanage = Object.values(START_POSITIONS).map((s) =>
+  const glanage = departs.map((s) =>
     glaner(praticable, w.terrain, cols, rows, objetIndex, s.at, s.label),
   );
 
@@ -605,7 +603,6 @@ export function mesurer(graine: number): Rapport {
    */
   const isolement: Rapport['isolement'] = [];
   {
-    const departs = Object.values(START_POSITIONS);
     const UNE_SEMAINE = BASE_MOVEMENT * 7;
     for (const s of departs) {
       const champ = champDeMarche(praticable, w.terrain, cols, rows, s.at);
@@ -633,17 +630,15 @@ export function mesurer(graine: number): Rapport {
   }
 
   /* L'équité économique des cinq départs, telle que la passe la laisse. */
-  const eco = startEconomy(graine);
-  const economie = Object.entries(START_POSITIONS).map(([key, s]) => ({
-    depart: s.label,
-    valeur: eco[key as keyof typeof eco] ?? 0,
-  }));
+  const eco = carte.startEconomy?.(graine);
+  const economie = eco ? departs.map((s) => ({ depart: s.label, valeur: eco[s.key] })) : [];
   economie.sort((a, b) => b.valeur - a.valeur);
   const hautEco = economie.length ? economie[0].valeur : 0;
   const basEco = economie.length ? economie[economie.length - 1].valeur : 0;
   const ecart = hautEco > 0 ? Math.round((10000 * (hautEco - basEco)) / hautEco) : 0;
 
   return {
+    carte: carte.MAP_VERSION,
     graine,
     cellules: n,
     praticables,
@@ -663,29 +658,12 @@ export function mesurer(graine: number): Rapport {
     articulations,
     goulets,
     coupes,
-    /* `WorldMap.terrain` est déclaré comme une union de tableaux d'octets pour
-       les sérialisations ; ici il est bien un `Uint8Array`. */
-    /* `WorldMap` déclare ses tableaux en unions pour les sérialisations ; ici
-       ce sont bien un `Uint8Array` et un `Uint16Array`. */
-    /* `WorldMap` déclare ses tableaux en unions pour les sérialisations, et ne
-       porte pas l'élévation : on la reprend au terrain fixe, qui est le même. */
-    murs: integriteDesMurs(
-      Uint8Array.from(w.terrain),
-      Uint16Array.from(w.flags),
-      buildTerrain().elevation,
-    ),
+    murs: carte.integriteDesMurs?.(Uint8Array.from(w.terrain), Uint16Array.from(w.flags), w.elevation) ?? [],
     composantes,
     gardes,
     gardesBloquants,
     terreLibre: librePar,
-    /* `WorldMap` ne porte pas les cantons : on les reprend au terrain fixe, qui
-       est le même pour toutes les graines. */
-    repartition: mesurerRepartition(
-      { objects: w.objects, region: buildTerrain().region },
-      praticable,
-      cols,
-      rows,
-    ),
+    repartition: mesurerRepartition(w, praticable, cols, rows, departs),
     glanage,
     economie,
     ecartEconomique: ecart,
@@ -898,13 +876,13 @@ export interface Repartition {
 }
 
 /** Distance minimale d'un objet à l'un des cinq départs, en cases. */
-function distanceAuxDeparts(praticable: Uint8Array, cols: number, rows: number): Int32Array {
+function distanceAuxDeparts(praticable: Uint8Array, cols: number, rows: number, departs: readonly StartPosition[]): Int32Array {
   const n = cols * rows;
   const d = new Int32Array(n).fill(-1);
   const file = new Int32Array(n);
   let tete = 0;
   let queue = 0;
-  for (const s of Object.values(START_POSITIONS)) {
+  for (const s of departs) {
     const i = s.at.row * cols + s.at.col;
     if (i < 0 || i >= n || d[i] === 0) continue;
     d[i] = 0;
@@ -972,6 +950,7 @@ function mesurerRepartition(
   praticable: Uint8Array,
   cols: number,
   rows: number,
+  departs: readonly StartPosition[],
 ): Repartition {
   /* — Voisinage : la plus courte distance entre deux lieux de MÊME CLEF — */
   const parNature = new Map<string, { col: number; row: number; ecrit: boolean }[]>();
@@ -1099,7 +1078,7 @@ function mesurerRepartition(
   });
 
   /* — La garde en fonction de l'éloignement du départ le plus proche — */
-  const dist = distanceAuxDeparts(praticable, cols, rows);
+  const dist = distanceAuxDeparts(praticable, cols, rows, departs);
   const tranchesDist: { nom: string; min: number; max: number }[] = [
     { nom: 'à moins de 12 cases', min: 0, max: 12 },
     { nom: '12 à 25 cases', min: 12, max: 25 },
@@ -1169,7 +1148,7 @@ function ligne(label: string, valeur: string, cible?: string): void {
 }
 
 function imprimer(r: Rapport): void {
-  console.log(`\n╔═ Carte, graine ${r.graine} ═══════════════════════════════════════════`);
+  console.log(`\n╔═ Carte ${r.carte}, graine ${r.graine} ═══════════════════════════════════════════`);
 
   console.log('\n▸ Surface');
   ligne('cellules', String(r.cellules));
@@ -1220,13 +1199,15 @@ function imprimer(r: Rapport): void {
     );
   }
 
-  console.log('\n▸ Équité économique des cinq départs');
-  for (const e of r.economie) ligne(`  ${e.depart}`, `${String(e.valeur)} écus accessibles`);
-  ligne(
-    'écart entre le plus riche et le plus pauvre',
-    `${(r.ecartEconomique / 100).toFixed(2)} %`,
-    'cible ≤ 3.00 %',
-  );
+  if (r.economie.length > 0) {
+    console.log('\n▸ Équité économique des cinq départs');
+    for (const e of r.economie) ligne(`  ${e.depart}`, `${String(e.valeur)} écus accessibles`);
+    ligne(
+      'écart entre le plus riche et le plus pauvre',
+      `${(r.ecartEconomique / 100).toFixed(2)} %`,
+      'cible ≤ 3.00 %',
+    );
+  }
 
   console.log('\n▸ Structure — zones et goulets');
   ligne('composantes praticables', String(r.composantes));
@@ -1345,10 +1326,11 @@ function estPointDEntree(): boolean {
 
 if (estPointDEntree()) {
   const args = process.argv.slice(2);
+  const carte = carteDe(args);
   const json = args.includes('--json');
   const graine = Number(args.find((a) => /^\d+$/.test(a)) ?? GRAINE_DEMO);
 
-  const rapport = mesurer(graine);
+  const rapport = mesurer(graine, carte);
   if (json) console.log(JSON.stringify(rapport, null, 2));
   else imprimer(rapport);
 }

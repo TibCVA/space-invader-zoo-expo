@@ -3,6 +3,7 @@
  *
  *   npx tsx src/carte-image.ts             → carte.png dans le dossier courant
  *   npx tsx src/carte-image.ts /tmp/x.png  → ailleurs
+ *   npx tsx src/carte-image.ts --carte 5   → la grande carte
  *
  * Pourquoi cet outil existe. Le tableau de bord donne des nombres, et les
  * captures du client donnent une vue zoomée de quarante cases sur vingt : ni
@@ -20,8 +21,9 @@ import { deflateSync } from 'node:zlib';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { buildWorld, COLS, ROWS, START_POSITIONS } from '@auvergne/map';
 import { CELL_PASSABLE, CELL_ROAD, TERRAINS } from '@auvergne/engine';
+
+import { carteDe } from './cartes.js';
 
 /** Un pixel par case, agrandi : à 4 l'image fait 452 × 736, lisible à l'œil. */
 const ZOOM = 4;
@@ -90,14 +92,17 @@ function crc32(buf: Buffer): number {
 }
 
 function main(): void {
-  const sortie = resolve(process.argv[2] ?? 'carte.png');
-  const w = buildWorld(20250816);
+  const args = process.argv.slice(2);
+  const carte = carteDe(args);
+  const sortie = resolve(args[0] ?? 'carte.png');
+  const w = carte.buildWorld(20250816);
+  const { cols: COLS, rows: ROWS } = w;
   const largeur = COLS * ZOOM;
   const hauteur = ROWS * ZOOM;
   const rgb = new Uint8Array(largeur * hauteur * 3);
 
   const capitales = new Set(
-    Object.values(START_POSITIONS).map((s) => s.at.row * COLS + s.at.col),
+    Object.values(carte.START_POSITIONS).map((s) => s.at.row * COLS + s.at.col),
   );
 
   for (let row = 0; row < ROWS; row++) {
