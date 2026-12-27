@@ -1,14 +1,14 @@
 /** L'écran de campagne : ressources, héros, mini-carte, fiches, fin de tour. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { anecdoteDe, BUILDINGS, HEROES } from '@auvergne/content';
+import { anecdoteDe, BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
 import { HERO_RECALL_COST, computePath, canBuild, dayOf, heroStats, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
-import type { GameState, HeroInstance, HeroUid, MapObject, PlayerId, TownState, TownUid, WorldMap } from '@auvergne/engine';
+import type { ArmyStack, GameState, HeroInstance, HeroUid, MapObject, PlayerId, ResourceKey, Resources, TownState, TownUid, WorldMap } from '@auvergne/engine';
 import type { Cible } from '../carte/aventure.js';
-import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
-import { utiliser } from '../ui/magasin.js';
+import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, imgCreature, imgHeros, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
+import { magasin, useTelephone, utiliser } from '../ui/magasin.js';
 import { reseauDepuisLaBorne } from '../screens/bornes.js';
 import { ficheDeLaCite, ficheDuHeros, ficheDuLieu, ficheDuTerrain, LIBELLES_DIFFICULTE, sousTitreDe, TONS_DIFFICULTE, type Fiche, type Regard } from '../screens/estimation.js';
-import { nombre } from '../screens/format.js';
+import { nombre, pluriel } from '../screens/format.js';
 import { herosDisponibles, prochainHeros } from '../screens/heros-actions.js';
 import { revisiteDe } from '../screens/visite.js';
 import { annulerChemin, confirmerChemin, dispatch, previsualiserChemin, selectionner, useApp } from '../state/store.js';
@@ -43,6 +43,7 @@ export function EcranAventure(): ReactElement | null {
   const [vise, viser] = useState<Regarde | null>(null);
   const [cibler, setCibler] = useState<string | null>(null);
   const visible = lieu === 'carte';
+  const telephone = useTelephone();
 
   /* clics sur la carte */
   const etat = useRef({ g, moi, sel, chemin, occupe, cibler });
@@ -50,7 +51,10 @@ export function EcranAventure(): ReactElement | null {
   useEffect(() => {
     const c = regie().carte;
     if (!c) return;
-    c.evenements.clic = (q, bouton) => surClic(q, bouton, etat.current, viser, setVolet, setCibler);
+    c.evenements.clic = (q, bouton) => {
+      ouvrirTiroir('');
+      surClic(q, bouton, etat.current, viser, setVolet, setCibler);
+    };
     let dernier = '';
     c.evenements.survol = (q, x, y) => {
       const clef = q ? `${q.objet?.uid ?? q.heros?.uid ?? ''}` : '';
@@ -102,6 +106,7 @@ export function EcranAventure(): ReactElement | null {
           if (etat.current.chemin && !(e.target instanceof HTMLButtonElement)) partir();
           break;
         case 'escape':
+          ouvrirTiroir('');
           annulerChemin();
           viser(null);
           setCibler(null);
@@ -148,8 +153,8 @@ export function EcranAventure(): ReactElement | null {
 
   return (
     <>
-      <div className="hud">
-        <Tete g={g} moi={moi} />
+      <div className="hud pays">
+        {telephone ? <Entete g={g} moi={moi} /> : <Tete g={g} moi={moi} />}
         <div className="outils">
           <Icone nom="menu" titre="Menu" aide="Sauvegarder, options, retour à l’accueil." onClick={() => setVolet('menu')} />
           <Icone nom="banniere" titre="Royaume" touche="R" aide="Vos cités, vos héros, vos revenus et vos rivaux." onClick={() => setVolet('royaume')} />
@@ -172,7 +177,7 @@ export function EcranAventure(): ReactElement | null {
             })}
           </div>
         </aside>
-        {mien ? <BarreHeros g={g} h={mien} aMoi={aMoi && !occupe} chemin={chemin?.hero === mien.uid ? chemin : null} ouvrir={setVolet} /> : tombe ? <BarreVaincu g={g} h={tombe} aMoi={aMoi && !occupe} /> : null}
+        {mien ? <BarreHeros g={g} h={mien} aMoi={aMoi && !occupe} chemin={chemin?.hero === mien.uid ? chemin : null} ouvrir={setVolet} telephone={telephone} /> : tombe ? <BarreVaincu g={g} h={tombe} aMoi={aMoi && !occupe} /> : null}
         <FinDuTour g={g} moi={moi} occupe={occupe} attente={attente} table={enLigne ? () => setVolet('table') : null} />
         {vise ? <Carnet g={g} monde={monde} moi={moi} h={mien} vise={vise} fermer={() => viser(null)} /> : null}
         {cibler ? <div className="consigne">Choisissez une destination sur la carte, ou appuyez sur Échap.</div> : null}
@@ -290,61 +295,68 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
 
 /* ───────────────── Tête : trésor et calendrier ───────────────── */
 
+/** Le trésor montré : il attend que le butin y tombe. */
+const useTresor = (g: GameState, moi: PlayerId): { montre: Resources; revenu: Partial<Resources> } => ({
+  montre: utiliser(regie().etat, (e) => e.caisse) ?? g.players[moi]!.resources,
+  revenu: useMemo(() => playerIncomeOf(g, moi), [g, moi]),
+});
+
+const aideDe = (k: ResourceKey, reserve: number, revenu: number | undefined): ReactElement => (
+  <>
+    <strong>{NOMS_RESSOURCES[k]}</strong>
+    <div>
+      {nombre(reserve)} en réserve
+      {revenu ? <span className="ton-vert"> · +{nombre(revenu)} par jour</span> : null}
+    </div>
+    <div className="petit doux">{USAGE[k]}</div>
+  </>
+);
+
 export function Tete({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement {
-  const p = g.players[moi]!;
-  const montre = utiliser(regie().etat, (e) => e.caisse) ?? p.resources;
-  const revenu = useMemo(() => playerIncomeOf(g, moi), [g, moi]);
-  const semaine = weekSummary(g);
+  const { montre, revenu } = useTresor(g, moi);
   return (
     <div className="tuile tete">
       {RESSOURCES.map((k) => (
-        <span
-          key={k}
-          className="res"
-          data-res={k}
-          {...bulle(
-            <>
-              <strong>{NOMS_RESSOURCES[k]}</strong>
-              <div>
-                {nombre(p.resources[k])} en réserve
-                {revenu[k] ? <span className="ton-vert"> · +{nombre(revenu[k]!)} par jour</span> : null}
-              </div>
-              <div className="petit doux">{USAGE[k]}</div>
-            </>,
-          )}
-        >
+        <span key={k} className="res" data-res={k} {...bulle(aideDe(k, g.players[moi]!.resources[k], revenu[k]))}>
           <Icon name={`ressource_${k}`} size={22} />
           <span>{nombre(montre[k])}</span>
           {revenu[k] ? <small>+{nombre(revenu[k]!)}</small> : null}
         </span>
       ))}
-      <button
-        type="button"
-        className="date"
-        {...bulle(
-          <>
-            <strong>
-              Semaine {weekOf(g.turn)}, jour {dayOf(g.turn)}
-            </strong>
-            <div className="petit">Les demeures se repeuplent chaque lundi (jour 1).</div>
-            {semaine.name ? (
-              <div className="petit ton-or">
-                {semaine.name} : <span className="doux">{semaine.text}</span>
-              </div>
-            ) : null}
-            <hr className="filet" />
-            <strong>{weatherName(g.weather.current)}</strong>
-            <div className="petit doux">{weatherStory(g.weather.current)}</div>
-            <div className="petit">{forecastSentence(g)}</div>
-          </>,
-        )}
-      >
-        <span>
-          Sem. {weekOf(g.turn)} · J{dayOf(g.turn)}
-        </span>
-        <span className="petit doux">{weatherName(g.weather.current)}</span>
-      </button>
+      <Calendrier g={g} classe="date" />
     </div>
+  );
+}
+
+function Calendrier({ g, classe }: { g: GameState; classe: string }): ReactElement {
+  const semaine = weekSummary(g);
+  return (
+    <button
+      type="button"
+      className={classe}
+      {...bulle(
+        <>
+          <strong>
+            Semaine {weekOf(g.turn)}, jour {dayOf(g.turn)}
+          </strong>
+          <div className="petit">Les demeures se repeuplent chaque lundi (jour 1).</div>
+          {semaine.name ? (
+            <div className="petit ton-or">
+              {semaine.name} : <span className="doux">{semaine.text}</span>
+            </div>
+          ) : null}
+          <hr className="filet" />
+          <strong>{weatherName(g.weather.current)}</strong>
+          <div className="petit doux">{weatherStory(g.weather.current)}</div>
+          <div className="petit">{forecastSentence(g)}</div>
+        </>,
+      )}
+    >
+      <span>
+        Sem. {weekOf(g.turn)} · J{dayOf(g.turn)}
+      </span>
+      <span className="petit doux">{weatherName(g.weather.current)}</span>
+    </button>
   );
 }
 const USAGE: Record<string, string> = {
@@ -356,6 +368,135 @@ const USAGE: Record<string, string> = {
   essence: 'La sève des Bois Noirs. Les Ermites en sont friands.',
   filDor: 'La fierté des passementières. Les créatures légendaires n’acceptent rien d’autre.',
 };
+
+/* ───────────────── Au téléphone : trésor et troupe dans leur tiroir ───────────────── */
+
+type Tiroir = 'tresor' | 'troupe' | '';
+const CLEF_TIROIR = 'auvergne.tiroir.v1';
+/** Un seul s'ouvre à la fois : la carte garde la plus grande part de l'écran. */
+const tiroirs = magasin<{ ouvert: Tiroir }>({ ouvert: tiroirGarde() });
+
+function tiroirGarde(): Tiroir {
+  try {
+    const t = localStorage.getItem(CLEF_TIROIR);
+    return t === 'tresor' || t === 'troupe' ? t : '';
+  } catch {
+    return '';
+  }
+}
+
+function ouvrirTiroir(ouvert: Tiroir): void {
+  if (tiroirs.lire().ouvert === ouvert) return;
+  tiroirs.poser({ ouvert });
+  try {
+    localStorage.setItem(CLEF_TIROIR, ouvert);
+  } catch {
+    /* sans importance */
+  }
+}
+
+/** Publie la hauteur d'une pièce : fin du tour, fiche et conseil s'écartent quand elle s'ouvre. */
+const publierHauteur = (variable: string) => (el: HTMLElement | null): (() => void) | undefined => {
+  if (!el) return undefined;
+  const { style: racine } = document.documentElement;
+  const o = new ResizeObserver(() => racine.setProperty(variable, `${el.offsetHeight}px`));
+  o.observe(el);
+  return () => {
+    o.disconnect();
+    racine.removeProperty(variable);
+  };
+};
+const mesurerBarre = publierHauteur('--barre');
+const mesurerTresor = publierHauteur('--tresor');
+
+function BoutonTiroir({ de, image, valeur, nom, titre }: { de: 'tresor' | 'troupe'; image: string; valeur: string; nom: string; titre: string }): ReactElement {
+  const ouvert = utiliser(tiroirs, (t) => t.ouvert === de);
+  return (
+    <button
+      type="button"
+      id={`bouton-${de}`}
+      className="tiroir"
+      aria-label={titre}
+      aria-expanded={ouvert}
+      aria-controls={de}
+      onClick={() => {
+        cacherBulle();
+        sonner('clic');
+        ouvrirTiroir(ouvert ? '' : de);
+      }}
+    >
+      <img src={image} alt="" draggable={false} />
+      <span>
+        <b>{valeur}</b>
+        <small>{nom}</small>
+      </span>
+      <Icon name="chevron" size={16} />
+    </button>
+  );
+}
+
+/** Tiroir fermé, la ressource qui vient de tomber se montre un instant sur le bouton ; puis l'or reprend sa place. */
+function useDernierGain(r: Resources): ResourceKey {
+  const [montree, montrer] = useState<ResourceKey>('ecus');
+  const avant = useRef(r);
+  const neuves = useRef(new Set<ResourceKey>());
+  useEffect(() => {
+    for (const k of RESSOURCES) if (r[k] > avant.current[k]) neuves.current.add(k);
+    avant.current = r;
+    /* le revenu du matin tombe partout à la fois : là, rien à montrer en particulier */
+    const seule = setTimeout(() => {
+      const [k, autre] = neuves.current;
+      neuves.current.clear();
+      if (k && !autre) montrer(k);
+    }, 150);
+    const fin = setTimeout(() => montrer('ecus'), 2800);
+    return () => {
+      clearTimeout(seule);
+      clearTimeout(fin);
+    };
+  }, [r]);
+  return montree;
+}
+
+function Entete({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement {
+  const { montre, revenu } = useTresor(g, moi);
+  const ouvert = utiliser(tiroirs, (t) => t.ouvert === 'tresor');
+  const k = useDernierGain(montre);
+  return (
+    <div className="entete">
+      <BoutonTiroir de="tresor" image={`/img/carte/ressource-${k}.webp`} valeur={nombre(montre[k])} nom={k === 'ecus' ? 'Trésor' : NOMS_RESSOURCES[k].replace(' sylvestre', '')} titre={`Trésor : ${nombre(montre.ecus)} écus`} />
+      <Calendrier g={g} classe="tuile date" />
+      {ouvert ? (
+        <div className="tuile tresor" id="tresor" ref={mesurerTresor}>
+          {RESSOURCES.map((x) => (
+            <div key={x} data-res={x} {...bulle(aideDe(x, g.players[moi]!.resources[x], revenu[x]))}>
+              <img src={`/img/carte/ressource-${x}.webp`} alt="" draggable={false} />
+              <span>
+                <b>{nombre(montre[x])}</b>{' '}
+                {revenu[x] ? <i>+{nombre(revenu[x]!)}{x === 'ecus' ? ' par jour' : ''}</i> : null}
+                <small>{NOMS_RESSOURCES[x]}</small>
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const pilesDe = (h: HeroInstance): ArmyStack[] => h.army.filter((p): p is ArmyStack => Boolean(p && p.count > 0));
+
+function BoutonTroupe({ h }: { h: HeroInstance }): ReactElement {
+  const piles = pilesDe(h);
+  const total = piles.reduce((n, p) => n + p.count, 0);
+  /* le tiroir s'ouvre sur ses images, pas sur des cases vides */
+  const especes = piles.map((p) => p.creature).join();
+  useEffect(() => {
+    for (const c of especes.split(',')) if (c) new Image().src = imgCreature(c);
+  }, [especes]);
+  const meilleure = piles.reduce<ArmyStack | null>((a, p) => (a && CREATURES[a.creature]!.tier >= CREATURES[p.creature]!.tier ? a : p), null);
+  return <BoutonTiroir de="troupe" image={meilleure ? imgCreature(meilleure.creature) : imgHeros(h.def)} valeur={total > 9999 ? `${Math.floor(total / 1000)}k` : nombre(total)} nom="Troupe" titre={`Troupe : ${pluriel(total, 'créature')}`} />;
+}
 
 /* ───────────────── Jetons de droite ───────────────── */
 
@@ -419,7 +560,7 @@ function BarreVaincu({ g, h, aMoi }: { g: GameState; h: HeroInstance; aMoi: bool
   const cite = p.towns[0];
   const autre = herosDisponibles(g, h.owner)[0];
   return (
-    <div className="tuile barre-heros vaincu" id="barre-vaincu" role="status">
+    <div className="tuile barre-heros vaincu" id="barre-vaincu" role="status" ref={mesurerBarre}>
       <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} />
       <div className="recit">
         <h3>{nom} a été vaincu</h3>
@@ -441,14 +582,15 @@ function BarreVaincu({ g, h, aMoi }: { g: GameState; h: HeroInstance; aMoi: bool
   );
 }
 
-function BarreHeros({ g, h, aMoi, chemin, ouvrir }: { g: GameState; h: HeroInstance; aMoi: boolean; chemin: { days: readonly number[]; path: readonly unknown[]; reachableToday: number } | null; ouvrir: (v: Volet) => void }): ReactElement {
+function BarreHeros({ g, h, aMoi, chemin, ouvrir, telephone }: { g: GameState; h: HeroInstance; aMoi: boolean; telephone: boolean; chemin: { days: readonly number[]; path: readonly unknown[]; reachableToday: number } | null; ouvrir: (v: Volet) => void }): ReactElement {
   const d = HEROES[h.def];
   const s = heroStats(g, h);
   const ici = Object.values(g.objects).find((o) => sameCoord(o.entrance, h.at) && revisiteDe(g, h, o).possible);
   const parole = utiliser(regie().etat, (e) => e.parole);
   const jours = chemin ? (chemin.days.at(-1) ?? 0) + 1 : 0;
+  const ouverte = utiliser(tiroirs, (t) => t.ouvert === 'troupe') && telephone;
   return (
-    <div className="tuile barre-heros" id="barre-heros">
+    <div className="tuile barre-heros" id="barre-heros" ref={mesurerBarre}>
       {parole?.heros === h.uid ? <p key={parole.clef} className="parole" role="status">{parole.texte}</p> : null}
       <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} onClick={() => ouvrir('heros')} aide="Ouvrir la fiche du héros (I)" />
       <div className="qui">
@@ -463,13 +605,19 @@ function BarreHeros({ g, h, aMoi, chemin, ouvrir }: { g: GameState; h: HeroInsta
           </div>
         </div>
       </div>
-      <Armee piles={h.army} />
+      {telephone ? null : <Armee piles={h.army} />}
       <div className="actions">
+        {telephone ? <BoutonTroupe h={h} /> : null}
         <Icone id="bouton-partir" nom="pas" titre={chemin ? `En route ! ${jours > 1 ? `(${jours} jours)` : '(aujourd’hui)'}` : 'En route'} touche="Entrée" aide={chemin ? 'Ou cliquez une seconde fois sur la destination.' : 'Cliquez d’abord une destination sur la carte.'} inactif={!chemin || !aMoi} presse={Boolean(chemin)} onClick={partir} />
         <Icone nom="livre" titre="Grimoire" touche="G" aide="Les sorts à lancer sur la carte." onClick={() => ouvrir('sorts')} />
         <Icone nom="oeil" titre={ici ? `Agir ici : ${nomDuLieu(ici)}` : 'Agir sur place'} touche="Espace" aide={ici ? 'Interagir de nouveau avec ce lieu.' : 'Rien à faire là où se tient le héros.'} inactif={!ici || !aMoi} onClick={() => agirSurPlace(g, h)} />
         <Icone nom="bouclier" titre="Fiche du héros" touche="I" aide="Caractéristiques, artefacts, compétences, armée." onClick={() => ouvrir('heros')} />
       </div>
+      {ouverte ? (
+        <div className="troupe" id="troupe">
+          {pilesDe(h).map((p, i) => <Creature key={i} pile={p} />)}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -481,7 +629,9 @@ function FinDuTour({ g, moi, occupe, attente, table }: { g: GameState; moi: Play
   const mien = g.activePlayer === moi;
   const libres = g.players[moi]!.heroes.map((u) => g.heroes[u]).filter((h): h is HeroInstance => Boolean(h && h.movement >= 100 && !h.inTown));
   const niveau = g.players[moi]!.heroes.some((u) => g.heroes[u]?.pendingLevelUp);
-  useEffect(() => setDemande(false), [g.turn, g.activePlayer]);
+  /* un tiroir ouvert prend la place de la question */
+  const tiroir = utiliser(tiroirs, (t) => t.ouvert);
+  useEffect(() => setDemande(false), [g.turn, g.activePlayer, tiroir]);
   const finir = (): void => {
     setDemande(false);
     sonner('page');
@@ -513,6 +663,7 @@ function FinDuTour({ g, moi, occupe, attente, table }: { g: GameState; moi: Play
           onClick={() => {
             if (libres.length && !demande) {
               sonner('clic');
+              ouvrirTiroir('');
               setDemande(true);
             } else finir();
           }}
