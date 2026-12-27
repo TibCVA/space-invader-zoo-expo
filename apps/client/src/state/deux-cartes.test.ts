@@ -6,7 +6,7 @@ import { buildWorld } from '@auvergne/map';
 import { CARTE_DU_JOUR } from '@auvergne/map/versions';
 import { SaveUploadSchema, serializeState, serializeWorld, stateHash } from '@auvergne/protocol';
 import { setupDePapier } from '../online/serveur-de-papier.js';
-import { carteNeuve, decrireEmplacement, ecrireLocal, garderLeMonde, lireLocal, mondeDe, type Sauvegarde } from './persistence.js';
+import { carteNeuve, decrireEmplacement, ecrireLocal, estUnEssai, garderLeMonde, lireLocal, mondeDe, type Sauvegarde } from './persistence.js';
 import { chargerPartie, demarrerPartie, dispatch, getState, reinitialiser, viderSauvegarde } from './store.js';
 
 vi.mock('../jeu/regie.js', () => ({ regie: () => ({ patienter: () => undefined }) }));
@@ -114,7 +114,7 @@ describe('une partie sur la grande carte', () => {
     expect(gardee.commands).toEqual([{ type: 'MoveHero', ...pas }]);
     expect(SaveUploadSchema.safeParse(gardee).success).toBe(true);
     await viderSauvegarde();
-    expect(envois.length > 0).toBe(CARTE_DU_JOUR === GRANDE);
+    expect(envois.length > 0).toBe(!estUnEssai(GRANDE));
 
     reinitialiser();
     expect(await reprendre()).toBe(true);

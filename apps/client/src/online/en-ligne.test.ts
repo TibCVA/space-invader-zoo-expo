@@ -6,7 +6,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activeUnit, chooseCombatAction, computePath, createGame, startCombat, type GameSetup, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
-import { buildWorld } from '@auvergne/map';
+import { construireMonde } from '@auvergne/map/versions';
 import { POLL_INTERVALS } from '@auvergne/protocol';
 import { ecrireLocal, lireLocal } from '../state/persistence.js';
 import { chargerPartie, dispatch, getState, quitterPartie, reinitialiser, selectionner } from '../state/store.js';
@@ -22,10 +22,10 @@ let setup: GameSetup;
 let s: ReturnType<typeof serveurDePapier>;
 const autres: string[] = [];
 
-beforeAll(() => {
+beforeAll(async () => {
   bootstrapEngine();
   setup = setupDePapier();
-  world = buildWorld(setup.seed);
+  world = await construireMonde(setup.mapVersion, setup.seed);
 });
 
 beforeEach(() => {

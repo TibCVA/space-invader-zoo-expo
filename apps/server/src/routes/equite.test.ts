@@ -18,7 +18,7 @@ import {
   type WorldMap,
 } from '@auvergne/engine';
 import { runBotTurn } from '@auvergne/bots';
-import { buildWorld } from '@auvergne/map';
+import { MAP_VERSION, buildWorld } from '@auvergne/map';
 import {
   PARTIES_API,
   deserializeState,
@@ -42,6 +42,7 @@ beforeEach(async () => {
     clientDirOverride: null,
     commit: 'essai0000',
   });
+  built.ctx.versions.carte = MAP_VERSION; // celle de `buildWorld`, dont ces épreuves relisent les cases
 });
 
 afterEach(async () => {

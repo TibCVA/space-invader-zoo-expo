@@ -2,16 +2,16 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame, type GameSetup, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
-import { buildWorld } from '@auvergne/map';
+import { construireMonde } from '@auvergne/map/versions';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import { decrireEmplacement, ecrireLocal, garderLeMonde, mondeDe, partieReprenable } from './persistence.js';
 import { chargerPartie, dispatch, getState, reinitialiser, resteUnHumain } from './store.js';
 
 const setup: GameSetup = { ...setupDePapier() };
 let world: WorldMap;
-beforeAll(() => {
+beforeAll(async () => {
   bootstrapEngine();
-  world = buildWorld(setup.seed);
+  world = await construireMonde(setup.mapVersion, setup.seed);
 });
 beforeEach(() => {
   const boite = new Map<string, string>();

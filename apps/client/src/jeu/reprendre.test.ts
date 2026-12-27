@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
-import { buildWorld } from '@auvergne/map';
+import { construireMonde } from '@auvergne/map/versions';
 import { installerTransport } from '../online/api.js';
 import { installerPartieEnLigne } from '../online/partie.js';
 import { CODE, serveurDePapier, setupDePapier } from '../online/serveur-de-papier.js';
@@ -16,9 +16,9 @@ let world: WorldMap;
 let s: ReturnType<typeof serveurDePapier>;
 let reprendre: () => Promise<boolean>;
 
-beforeAll(() => {
+beforeAll(async () => {
   bootstrapEngine();
-  world = buildWorld(setup.seed);
+  world = await construireMonde(setup.mapVersion, setup.seed);
 });
 beforeEach(async () => {
   const boite = new Map<string, string>();
