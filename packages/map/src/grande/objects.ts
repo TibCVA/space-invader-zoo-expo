@@ -23,6 +23,7 @@ import {
 } from '@auvergne/engine';
 import { anchorCell } from './anchors.js';
 import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
+import { passagesDuPays, toutSeRejoint } from './passages.js';
 import { LIEUX_DITS } from './lieux-dits.js';
 import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS } from './starts.js';
 
@@ -136,7 +137,7 @@ const BORNE_SITES: readonly SiteSpec[] = [
   { key: 'borne_hermitage', kind: 'borne', at: c(64, 165), label: "Borne de l'Hermitage", clear: 1 },
   { key: 'borne_vollore', kind: 'borne', at: c(39, 171), label: 'Borne de Vollore', clear: 1 },
   { key: 'borne_renaudie', kind: 'borne', at: c(80, 231), label: 'Borne de la Marche', clear: 1 },
-  { key: 'borne_saint_thomas', kind: 'borne', at: c(114, 25), label: 'Borne de Saint-Thomas', clear: 1 },
+  { key: 'borne_saint_thomas', kind: 'borne', at: c(112, 25), label: 'Borne de Saint-Thomas', clear: 1 },
   { key: 'borne_cornillon', kind: 'borne', at: c(39, 78), label: 'Borne de Cornillon', clear: 1 },
   { key: 'borne_salles', kind: 'borne', at: c(151, 78), label: 'Borne des Salles', clear: 1 },
   { key: 'borne_mousset', kind: 'borne', at: c(63, 146), label: 'Borne de Mousset', clear: 1 },
@@ -1547,10 +1548,10 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
   const COL_SITES = [
     { key: 'col_sagnes', at: anchorCell('col_sagnes'), label: 'Col des Sagnes' },
     { key: 'col_st_thomas', at: anchorCell('col_st_thomas'), label: 'Col Saint-Thomas' },
-    { key: 'col_pertuis', at: c(26, 136), label: 'Col du Pertuis' },
-    { key: 'pas_mousset', at: c(61, 150), label: 'Pas de Mousset' },
+    { key: 'col_pertuis', at: c(22, 140), label: 'Col du Pertuis' },
+    { key: 'pas_mousset', at: c(62, 150), label: 'Pas de Mousset' },
     { key: 'col_reculon', at: c(100, 210), label: 'Col du Reculon' },
-    { key: 'col_loge', at: c(142, 228), label: 'Col de la Loge' },
+    { key: 'col_loge', at: c(142, 232), label: 'Col de la Loge' },
   ] as const;
   for (const s of COL_SITES) {
     const at = snap(b, s.at, 3) ?? s.at;
@@ -1833,67 +1834,62 @@ function seedPiles(b: Builder, rng: RngState, caches: Record<1 | 2 | 3, number[]
   }
 }
 
+/** Trente postes semés, à six cases au moins l’un de l’autre. */
+const POSTES_SEMES = 30;
+const ECART_POSTES = 6;
+/** Un passage nommé se tient une fois : pas de second verrou dans le même couloir. */
+const ECART_PASSAGE_NOMME = 16;
+
 function seedGuards(
   b: Builder,
   rng: RngState,
   ctx: ObjectContext,
   startDist: Uint16Array,
 ): void {
-  /* Deux compagnies, deux métiers. */
-  const postes: number[] = [];
+  /* Deux compagnies, deux métiers : le poste tient un passage, l'errante garde son butin. */
   const lisieres: number[] = [];
   for (let row = 6; row < ROWS - 6; row++) {
     for (let col = 6; col < COLS - 6; col++) {
       const i = row * COLS + col;
-      if (b.occupied[i] === 1) continue;
-      if (!passable(ctx, i)) continue;
-      /* Jamais sur l'eau. Un tablier de pont et un gué sont praticables et portent la voie : ils passaient donc
-         les deux filtres ci-dessus, et c'est ainsi que deux postes de garde se sont retrouvés plantés au milieu
-         d'une rivière. */
-      if (TERRAINS[ctx.terrain[i]] === 'eau') continue;
-      if (startDist[i] < 6) continue;
-      const onRoad = (ctx.flags[i] & CELL_ROAD) !== 0;
-      if (onRoad) {
-        /* Transition d'anneau : un voisin de voie est d'un anneau différent. */
-        const ring = ringAt(startDist, col, row);
-        let transition = false;
-        for (let dr = -1; dr <= 1 && !transition; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            if (!dr && !dc) continue;
-            const j = (row + dr) * COLS + (col + dc);
-            if ((ctx.flags[j] & CELL_ROAD) === 0) continue;
-            if (ringAt(startDist, col + dc, row + dr) !== ring) {
-              transition = true;
-              break;
-            }
-          }
-        }
-        if (transition) postes.push(i);
-      } else if ((ctx.flags[i] & CELL_EDGE) !== 0) {
-        lisieres.push(i);
-      }
+      if (b.occupied[i] === 1 || !passable(ctx, i) || startDist[i] < 6) continue;
+      /* Jamais sur l'eau : un tablier de pont et un gué sont praticables et portent la voie. */
+      if (TERRAINS[ctx.terrain[i]] === 'eau' || (ctx.flags[i] & CELL_ROAD) !== 0) continue;
+      if ((ctx.flags[i] & CELL_EDGE) !== 0) lisieres.push(i);
     }
   }
-  shuffle(rng, postes);
   shuffle(rng, lisieres);
 
-  /* L'écart entre gardes se mesure sur la mémoire GLOBALE, pas sur la liste de ce seul semeur. */
+  /* — Les postes : trente, là où les éviter coûte le plus cher. À passage égal, le sort choisit, et l'on ne ferme
+       jamais le dernier chemin entre deux capitales. — */
+  const passages = passagesDuPays(ctx).filter((p) => startDist[p.i] >= 6);
+  shuffle(rng, passages);
+  passages.sort((x, y) => y.classe - x.classe);
+  const tenues = new Set<number>();
+  for (const o of b.objects) {
+    const e = idx(o.entrance.col, o.entrance.row);
+    if (o.kind === 'garde') tenues.add(e);
+    for (const f of o.footprint) if (idx(f.col, f.row) !== e) tenues.add(idx(f.col, f.row));
+  }
+  const nommes = b.objects.filter((o) => o.data.poste === true).map((o) => o.at);
   const postesPris: MapCoord[] = [];
-  const entrePostes = (col: number, row: number, min: number): boolean => {
-    for (const t of postesPris) {
-      if (Math.max(Math.abs(t.col - col), Math.abs(t.row - row)) < min) return false;
-    }
-    return true;
-  };
-
-  /* — Les postes : jusqu'à 45, espacés, forts comme la zone qu'ils ferment — */
+  const pres = (l: readonly MapCoord[], col: number, row: number, ecart: number): boolean =>
+    l.some((t) => Math.max(Math.abs(t.col - col), Math.abs(t.row - row)) < ecart);
   let posts = 0;
-  for (const i of postes) {
-    if (posts >= 45) break;
+  for (const { i } of passages) {
+    if (posts >= POSTES_SEMES) break;
     const col = i % COLS;
     const row = (i / COLS) | 0;
-    if (!entrePostes(col, row, 5)) continue;
+    if (b.occupied[i] === 1) continue;
+    if (pres(nommes, col, row, ECART_PASSAGE_NOMME) || pres(postesPris, col, row, ECART_POSTES)) continue;
     if (!assezLoin(b, 'garde', {}, col, row)) continue;
+    const flancs = flancsDe(b, ctx, col, row);
+    if (flancs.length < 2) continue;
+    const emprise = [i, ...flancs.map((f) => idx(f.col, f.row))];
+    for (const e of emprise) tenues.add(e);
+    if (!toutSeRejoint(ctx, START_KEYS.map((k) => idx(START_POSITIONS[k].at.col, START_POSITIONS[k].at.row)), tenues)) {
+      for (const e of emprise) tenues.delete(e);
+      continue;
+    }
     /* Le poste est fort comme le PLUS RUDE de ses deux côtés : on paie la
        zone où l'on entre, pas celle d'où l'on vient. */
     let ring = ringAt(startDist, col, row);
@@ -1903,17 +1899,13 @@ function seedGuards(
         if (r2 > ring) ring = r2;
       }
     }
-    const flancs = flancsDe(b, ctx, col, row);
     const troupe = guardFor(rng, ring, 3, poidsDeGarde('garde', {}), maisonDe(b, { col, row }, {}));
     const obj = place(
       b,
       'garde',
       { col, row },
       { ring, poste: true, name: nomDeCompagnie(rng, troupe) },
-      {
-        guard: troupe,
-        footprint: [{ col, row }, ...flancs],
-      },
+      { guard: troupe, footprint: [{ col, row }, ...flancs] },
     );
     if (obj) {
       postesPris.push({ col, row });

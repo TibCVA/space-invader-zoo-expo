@@ -6,6 +6,7 @@ import { integriteDesMurs } from './barrieres.js';
 import { buildTerrain, buildWorld } from './build.js';
 import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
 import { PORTES, TIER_POWER } from './objects.js';
+import { detourImpose } from './passages.js';
 import { START_KEYS, START_POSITIONS } from './starts.js';
 import { franchissable } from './terrain.js';
 
@@ -215,6 +216,18 @@ describe.each(GRAINES)('grande carte : les postes tiennent les voies, graine %d'
       expect(p.guard?.length, p.uid).toBeGreaterThan(0);
     }
     expect(postes.filter((p) => p.footprint.length === 3).length * 4).toBeGreaterThanOrEqual(postes.length * 3);
+  });
+
+  it('tient vraiment les passages : 400 points de détour à chaque col, et au poste du milieu', () => {
+    const detour = (o: MapObject): number => {
+      const e = idx(o.entrance.col, o.entrance.row);
+      return detourImpose(w, e, o.footprint.map((f) => idx(f.col, f.row)).filter((i) => i !== e));
+    };
+    const cols = postes.filter((o) => o.data['col']);
+    expect(cols).toHaveLength(6);
+    for (const o of cols) expect(detour(o), String(o.data['name'])).toBeGreaterThanOrEqual(400);
+    const tous = postes.map(detour).sort((a, b) => a - b);
+    expect(tous[tous.length >> 1]).toBeGreaterThan(400);
   });
 
   it('coûte un combat ou un détour, sans jamais emmurer personne', () => {
