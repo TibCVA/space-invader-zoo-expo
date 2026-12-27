@@ -50,6 +50,11 @@ export class CameraStrategie {
     this.inertie.set(0, 0);
   }
 
+  /** en plein vol : ce qui défile n'a pas à être prêt d'un coup */
+  get enVol(): boolean {
+    return this.vol !== null;
+  }
+
   /** Vol en arc vers un point. */
   voler(x: number, z: number, recul = this.reculVoulu, duree = 0.9): Promise<void> {
     this.suivi = null;

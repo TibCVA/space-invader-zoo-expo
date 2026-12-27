@@ -1248,8 +1248,9 @@ export class SceneAventure implements Tableau {
     /* par paliers : tant qu'elle ne change pas, le bord des ombres ne bouge pas d'un point quand on zoome */
     a.portee = Math.min(46, 13 * 1.25 ** Math.max(0, Math.ceil(Math.log((this.cam.recul * 1.15) / 13) / Math.log(1.25))));
     a.suivre(this.cam.cible);
-    /* le regard a sauté ailleurs : tout ce qu'il y voit doit être prêt ; sinon le pays se plante en marchant */
-    const bond = dt === 0 || this.regardee.distanceTo(this.cam.cible) > 8;
+    /* le regard a sauté ailleurs : tout ce qu'il y voit doit être prêt ; en marche ou en vol, le pays se plante à mesure */
+    const saut = this.regardee.distanceTo(this.cam.cible);
+    const bond = dt === 0 || saut === Infinity || (saut > 8 && !this.cam.enVol);
     this.regardee.copy(this.cam.cible);
     this.terrain.ajuster(this.cam.cible, this.cam.recul, this.ouvertes);
     const occupe = this.parchemin.ajuster(this.camera, this.cam.cible, bond);
