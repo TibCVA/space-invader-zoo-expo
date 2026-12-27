@@ -41,7 +41,7 @@ interface GrandeDemeure {
 
 /** Quatre demeures des deux derniers rangs, qu'on ne trouve nulle part ailleurs sur la carte. */
 export const GRANDES_DEMEURES: readonly GrandeDemeure[] = [
-  { at: c(146, 1), creature: 'granit_t6', lieu: 'de Chabaud' },
+  { at: c(146, 2), creature: 'granit_t6', lieu: 'de Chabaud' },
   { at: c(69, 174), creature: 'granit_t7', lieu: 'de la Forêt de la Bourletie' },
   { at: c(3, 198), creature: 'ermitage_t7', lieu: 'de Couzon' },
   { at: c(157, 247), creature: 'ermitage_t6', lieu: 'de la Loge Neuve' },

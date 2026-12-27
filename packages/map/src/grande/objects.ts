@@ -1137,8 +1137,11 @@ function passable(ctx: ObjectContext, i: number): boolean {
   return (ctx.flags[i] & CELL_PASSABLE) !== 0;
 }
 
+/** Les deux dernières rangées avant le bord de la carte : un lieu y tiendrait à moitié dans le vide. */
+const auBordDuMonde = (col: number, row: number): boolean => Math.min(col, row, COLS - 1 - col, ROWS - 1 - row) < 2;
+
 function isFree(b: Builder, col: number, row: number): boolean {
-  if (col < 1 || row < 1 || col >= COLS - 1 || row >= ROWS - 1) return false;
+  if (auBordDuMonde(col, row)) return false;
   const i = idx(col, row);
   if (b.occupied[i] === 1) return false;
   /* Jamais sur un pont. */
@@ -2025,7 +2028,7 @@ function seedGuards(
   const semerPetite = (champ: Int32Array, de: number, a: number, rang: number): boolean => {
     const proches: number[] = [];
     for (let i = 0; i < CELLS; i++) {
-      if (champ[i] >= de && champ[i] <= a && passable(ctx, i) && TERRAINS[ctx.terrain[i]] !== 'eau' && (ctx.flags[i] & CELL_ROAD) === 0) proches.push(i);
+      if (champ[i] >= de && champ[i] <= a && !auBordDuMonde(i % COLS, (i / COLS) | 0) && passable(ctx, i) && TERRAINS[ctx.terrain[i]] !== 'eau' && (ctx.flags[i] & CELL_ROAD) === 0) proches.push(i);
     }
     for (let essais = 0; essais < 200 && proches.length > 0; essais++) {
       const i = proches[nextInt(rng, 0, proches.length - 1)];
@@ -2773,6 +2776,7 @@ function seedCouverture(b: Builder, rng: RngState, ctx: ObjectContext): void {
             break;
           }
           if (
+            !auBordDuMonde(col, row) &&
             passable(ctx, i) &&
             (ctx.flags[i] & CELL_ROAD) === 0 &&
             TERRAINS[ctx.terrain[i]] !== 'eau'

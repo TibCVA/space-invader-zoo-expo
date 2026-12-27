@@ -49,10 +49,11 @@ describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
     expect(buildObjects(ctx, graine).manques).toEqual({});
   });
 
-  it('pose chaque empreinte au sec, sans chevauchement, l’entrée praticable', () => {
+  it('pose chaque empreinte au sec, loin du bord de la carte, sans chevauchement, l’entrée praticable', () => {
     const pris = new Uint8Array(CELLS);
     lieux.forEach((o, k) => {
       expect(o.footprint, nom(o)).toContainEqual(o.entrance);
+      expect(Math.min(o.at.col, o.at.row, COLS - 1 - o.at.col, ROWS - 1 - o.at.row), nom(o)).toBeGreaterThanOrEqual(2);
       expect(w.flags[idx(o.entrance.col, o.entrance.row)] & CELL_PASSABLE, nom(o)).not.toBe(0);
       for (const f of o.footprint) {
         const i = idx(f.col, f.row);
