@@ -244,7 +244,7 @@ export const RENCONTRES_GRANDE: readonly RencontreDef[] = [
     choix: [
       { texte: 'Lui acheter un conseil', prix: { ecus: 400 }, issues: [{ poids: 1, texte: '« Ne payez jamais pour un conseil. » Vous ouvrez la bouche. Il lève un doigt : c’était le conseil. Il faut reconnaître qu’il est bon.', effet: { xp: 700 } }] },
       { texte: 'Entrer au capital', prix: { ecus: 600 }, issues: [
-        { poids: 2, texte: 'Le soir même, il vous rend le double, et vous explique comment pendant trois heures. Vous n’avez rien compris, mais vous êtes payé.', effet: { ressources: { ecus: 1300 } } },
+        { poids: 2, texte: 'Le soir même, vous avez gagné de l’argent, et Paul vous explique comment pendant trois heures. Vous n’avez rien compris, mais vous êtes payé.', effet: { ressources: { ecus: 1300 } } },
         { poids: 1, texte: 'Le cabinet a fermé à midi. Paul préside la liquidation, et vous remet votre part : la table.', effet: { ressources: { bois: 6 }, xp: 150 } },
       ] },
       { texte: 'Être son premier client, gratuitement', issues: [{ poids: 1, texte: 'Il vous remercie de votre confiance et vous nomme directeur. Vous n’avez pas de salaire, mais vous avez un titre, et la troupe vous l’envie.', effet: { moral: 1 } }] },
@@ -265,7 +265,7 @@ export const RENCONTRES_GRANDE: readonly RencontreDef[] = [
     choix: [
       { texte: 'Chercher avec lui', issues: [{ poids: 1, texte: 'Vous retrouvez un gant, un cheval qui attendait, et le sel. Il est si content pour le cheval qu’il oublie le reste.', effet: { ressources: { sel: 5 }, marche: -200 } }] },
       { texte: 'Lui prendre un peu de sa monnaie', prix: { ecus: 300 }, issues: [
-        { poids: 3, texte: 'Il dépose dans votre main quelque chose que vous ne voyez pas. « Ne la secouez pas. » Le lendemain, un marchand très sérieux vous en offre mille écus.', effet: { ressources: { ecus: 1000 } } },
+        { poids: 3, texte: 'Il dépose dans votre main quelque chose que vous ne voyez pas. « Ne la secouez pas. » Le lendemain, un marchand très sérieux vous la rachète fort cher. Il ne la voit pas non plus.', effet: { ressources: { ecus: 1000 } } },
         { poids: 1, texte: 'Elle est bien là, dit-il. Elle vient seulement de baisser.', effet: { fortune: 1, xp: 200 } },
       ] },
       { texte: 'Lui donner un mouchoir', issues: [{ poids: 1, texte: 'Il se mouche, remercie, et vous le rend. C’est l’intention qui compte. Vous vous le répétez pendant une lieue, et la troupe avec vous, en riant.', effet: { moral: 1 } }] },
@@ -288,7 +288,7 @@ export const RENCONTRES_GRANDE: readonly RencontreDef[] = [
     texte: 'Clotilde vous dépasse en courant, s’arrête, revient, et trotte sur place le temps de vous parler. « Cette troupe est pâle. Je l’emmène faire un tour. Un petit. »',
     choix: [
       { texte: 'Accepter le petit tour', issues: [{ poids: 1, texte: 'Le petit tour faisait cinq lieues. Au retour, personne ne parle, mais tout le monde est étrangement fier.', effet: { moral: 2, marche: -500 } }] },
-      { texte: 'Lui montrer les blessés', prix: { essence: 1 }, issues: [{ poids: 1, texte: 'Elle recoud, elle gronde, elle compte. Il y en a dix de plus qu’en arrivant : quand elle a fini les vôtres, elle va en chercher.', effet: { troupes: { rang: 2, nombre: 10 } } }] },
+      { texte: 'Lui montrer les blessés', prix: { essence: 1 }, issues: [{ poids: 1, texte: 'Elle recoud, elle gronde, elle compte. Il y en a plus qu’en arrivant : quand elle a fini les vôtres, elle va en chercher.', effet: { troupes: { rang: 2, nombre: 10 } } }] },
       { texte: 'Assurer que tout va bien', issues: [{ poids: 1, texte: 'Elle vous prend le pouls sans répondre. « Du sommeil et des carottes. » Vous n’avez pas eu le sommeil, mais elle a laissé les carottes, et une leçon d’anatomie.', effet: { xp: 500 } }] },
     ],
   },
@@ -420,7 +420,7 @@ export const RENCONTRES_GRANDE: readonly RencontreDef[] = [
     id: 'lieudit_bois_de_fetus', pres: { col: 37, row: 258 }, titre: 'Au Bois de Fétus', image: '/img/decor/buisson-1.webp',
     texte: 'Le Bois de Fétus porte bien son nom : les arbres vous arrivent au genou. Un bûcheron s’avance entre les cimes, une paire de ciseaux à la main. « C’est pour une coupe ? »',
     choix: [
-      { texte: '« Une coupe. »', prix: { ecus: 200 }, issues: [{ poids: 1, texte: 'Il travaille deux heures, recule, plisse les yeux, égalise. Il vous livre onze stères de très petit bois, et la nuque dégagée.', effet: { ressources: { bois: 11 } } }] },
+      { texte: '« Une coupe. »', prix: { ecus: 200 }, issues: [{ poids: 1, texte: 'Il travaille deux heures, recule, plisse les yeux, égalise. Il vous livre une charretée de très petit bois, et la nuque dégagée.', effet: { ressources: { bois: 11 } } }] },
       { texte: 'Se cacher dans la forêt', issues: [{ poids: 1, texte: 'Toute une armée accroupie derrière des arbres de deux pieds. On n’a jamais été aussi mal caché, ni aussi soudé.', effet: { moral: 2 } }] },
     ],
   },

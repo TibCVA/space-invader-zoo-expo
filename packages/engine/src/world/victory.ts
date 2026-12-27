@@ -526,7 +526,9 @@ export function checkVictory(state: GameState): GameEvent[] {
         notice(
           null,
           `${p.name} tient la Maison du Trésor depuis trois semaines. Le Grand Livre porte désormais son nom, ` +
-            `mais la règle de cette partie exige autre chose qu’un titre.`,
+            (estGrandeCarte(state) && ledgerString(state, CLEF_DU_GRAND_LIVRE) === null
+              ? `et le greffier sort la caisse. Pour le comté, en revanche, il faudra encore prendre les cités.`
+              : `mais la règle de cette partie exige autre chose qu’un titre.`),
           'warn',
         ),
       );
