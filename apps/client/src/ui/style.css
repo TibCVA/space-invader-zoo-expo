@@ -493,6 +493,7 @@ body:has(.fiche) .guide,body:has(.voile) .guide,body:has(.fin .tuile) .guide{dis
 .r-points{display:flex;gap:3px;margin:0 auto}.r-points button{width:26px;height:34px;border:0;background:none;cursor:pointer;display:grid;place-items:center;padding:0}.r-points button::after{content:"";width:11px;height:11px;border-radius:50%;background:#5b5140;transition:.25s}.r-points button[aria-selected=true]::after{background:#ffd27a;box-shadow:0 0 12px #ffb84a;transform:scale(1.35)}
 [data-animations=reduites] .regle *{animation:none!important}
 .jour .medaillon{margin:0 auto 10px;display:block}
+.jour:has(.medaillon){animation-duration:4.5s}
 @media (max-width:900px) and (min-height:481px),(max-width:599px){
   .clans>.preside,.preside{gap:10px;padding:4px 16px 4px 4px;font-size:.9em}.preside .medaillon{width:58px!important;height:58px!important}.clans>.preside{grid-row:auto;order:-2;justify-self:stretch;max-width:none}
   .accueil>.preside{left:calc(12px + var(--hg));right:calc(12px + var(--hd));top:calc(12px + var(--ht));bottom:auto;max-width:none}
