@@ -973,6 +973,8 @@ interface Builder {
     familles: Map<string, number[]>;
     /** Coût de marche depuis chaque départ, dans l'ordre de `START_KEYS`. */
     champs: Int32Array[];
+    /** Le même, tant que les portes et les cols sont tenus. Avant leur pose, c'est `champs`. */
+    fermes: Int32Array[];
   };
   /** Ce qu'on a voulu poser et qui n'a pas trouvé sa place, par famille : un manque ne se tait plus. */
   manques: Record<string, number>;
@@ -1019,14 +1021,15 @@ const risque = (garde: readonly ArmyStack[] | undefined): number => Math.max(200
 
 /** Crédite TOUS les départs qui peuvent atteindre ce lieu, chacun selon sa distance : en valeur, et en nombre. */
 function crediter(b: Builder, obj: MapObject): void {
-  const { attribue, champs, familles } = b.repartiteur;
+  const { attribue, champs, fermes, familles } = b.repartiteur;
   const i = obj.at.row * COLS + obj.at.col;
   const net = Math.trunc((objectValue(obj) * risque(obj.guard)) / 10000);
   const cle = cleEspacement(obj.kind, obj.data);
   let compte = familles.get(cle);
   if (!compte) familles.set(cle, (compte = START_KEYS.map(() => 0)));
   for (let k = 0; k < START_KEYS.length; k++) {
-    const part = portee(champs[k][i]);
+    /* La partie se joue moitié portes closes, moitié portes forcées : ce qui dort derrière une porte compte à demi. */
+    const part = Math.trunc((portee(champs[k][i]) + portee(fermes[k][i])) / 2);
     attribue[k] += Math.trunc((net * part) / 10000);
     compte[k] += part;
   }
@@ -1291,6 +1294,30 @@ function startOwnerField(champs: readonly Int32Array[]): Int8Array {
   return field;
 }
 
+/**
+ * Les portes et les cols sont posés : le répartiteur apprend ce que chaque départ atteint sans en forcer aucun, et
+ * refait ses comptes. Sans cela il croit tout le pays ouvert, et sert les départs derrière des portes closes.
+ */
+function compterLesPortes(b: Builder): void {
+  const { repartiteur: r, ctx } = b;
+  const flags = ctx.flags.slice();
+  for (const o of b.objects) {
+    if (o.kind !== 'garde' || o.data.poste !== true) continue;
+    for (const f of o.footprint) {
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const [col, row] = [f.col + dc, f.row + dr];
+        if (col >= 0 && row >= 0 && col < COLS && row < ROWS) flags[idx(col, row)] &= ~CELL_PASSABLE;
+      }
+    }
+  }
+  r.fermes = START_KEYS.map((k) => costFieldFrom({ ...ctx, flags }, START_POSITIONS[k].at, HORIZONS[2]));
+  const loin = HORIZONS[2] * 2;
+  r.proprio = startOwnerField(r.champs.map((champ, k) => champ.map((v, i) => (v > loin ? v : v + Math.min(r.fermes[k][i], loin)))));
+  r.attribue.fill(0);
+  r.familles.clear();
+  for (const o of b.objects) crediter(b, o);
+}
+
 function ringAt(startDist: Uint16Array, col: number, row: number): 1 | 2 | 3 {
   const mt = anchorCell('maison_tresor');
   const dTresor = Math.max(Math.abs(mt.col - col), Math.abs(mt.row - row));
@@ -1512,6 +1539,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
       attribue: START_KEYS.map(() => 0),
       familles: new Map(),
       champs,
+      fermes: champs,
     },
     manques: {},
     noms: new Set(),
@@ -1641,6 +1669,8 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
       },
     );
   }
+
+  compterLesPortes(b);
 
   /* La pierre et le Sceau de Pamole font un site : ce voisinage est un choix d'auteur, d'où la marque `fixe`. */
   const pamole = anchorCell('pamole');
