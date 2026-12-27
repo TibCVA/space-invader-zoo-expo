@@ -4,7 +4,7 @@ import { TERRAINS, type Terrain as Nature, type WorldMap } from '@auvergne/engin
 import * as essences from './arbres.js';
 import type { Detail } from './arbres.js';
 import { alea, bruit2, type Relief } from './relief.js';
-import { habiller } from '../rendu/communs.js';
+import { habiller, retenir } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
 
 const TUILE = 16;
@@ -70,7 +70,7 @@ export function coussin(cu: number, cv: number, cartes: number, l: number, h: nu
   return geometrie(p);
 }
 
-let atlas: Promise<THREE.Texture> | null = null;
+const atlas = new Map<string, Promise<THREE.Texture>>();
 /** la planche des arbres, chargée en même temps que celle des herbes */
 let ramures: THREE.Texture | null = null;
 export function chargerFeuillage(q: Qualite): Promise<THREE.Texture> {
@@ -80,10 +80,11 @@ export function chargerFeuillage(q: Qualite): Promise<THREE.Texture> {
       t.anisotropy = Math.min(4, q.anisotropie);
       return t;
     });
-  return (atlas ??= Promise.all([lire('/tex/feuillage.webp'), lire('/tex/arbres.webp')]).then(([herbes, arbres]) => {
+  return retenir(atlas, 'feuillage', async () => {
+    const [herbes, arbres] = await Promise.all([lire('/tex/feuillage.webp'), lire('/tex/arbres.webp')]);
     ramures = arbres;
     return herbes;
-  }));
+  });
 }
 
 /** Emplacement du héros suivi : les arbres s'écartent pour ne jamais le cacher. */

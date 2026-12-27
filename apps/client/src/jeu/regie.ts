@@ -17,10 +17,11 @@ import { casesAtteignables } from '../logique/portee.js';
 import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
+import { derniereEnLigne, partieReprenable } from '../state/persistence.js';
 import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, resteUnHumain, selectionner, subscribe } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { magasin } from '../ui/magasin.js';
-import { enRechargement } from '../rechargement.js';
+import { enRechargement, sansRecharger } from '../rechargement.js';
 import { envoler } from './envol.js';
 import { relever } from './exploits.js';
 import { raconter, type Annonce } from './recits.js';
@@ -108,6 +109,8 @@ export class Regie {
       return;
     }
     this.vitrineEnCours = true;
+    /* une partie attend : c'est elle qu'on vient rouvrir */
+    if (derniereEnLigne() !== null || partieReprenable()) this.devancer();
     try {
       const { SceneCite, vitrine } = await import('../cite/scene.js');
       const faction = new Date().getDate() % 2 ? 'granit' : 'ermitage';
@@ -124,7 +127,13 @@ export class Regie {
       /* pas de cité derrière le menu : la toile peinte suffit */
     } finally {
       this.vitrineEnCours = false;
+      this.devancer();
     }
+  }
+  private avance: Promise<unknown> | null = null;
+  /** Va chercher la carte sans attendre qu'on la demande. */
+  devancer(): void {
+    this.avance ??= sansRecharger(() => import('../carte/avance.js').then((m) => m.devancerLaCarte(this.moteur.qualite)));
   }
   private fermerVitrine(): void {
     if (!this.vitrine) return;
@@ -155,6 +164,7 @@ export class Regie {
         if (await enRechargement()) return;
         this.poser({ lieu: 'menu', chargement: null });
         navigate({ name: 'accueil' }, true);
+        if (this.vitrine) this.moteur.montrer(this.vitrine);
         poserNotice('La carte n’a pas pu se charger. Votre partie est en sûreté : touchez « Reprendre » pour réessayer.');
         return;
       }
@@ -176,6 +186,7 @@ export class Regie {
     this.jourVu = '';
     this.poser({ lieu: 'carte', chargement: { texte: 'On relève le cadastre du Forez…', k: 0.05 }, bilan: null, combat: null, prelude: null, annonces: [], cite: null, fin: null });
     await pause(30);
+    this.moteur.reposer();
     this.carte?.liberer();
     this.carte = null;
     const { SceneAventure } = await import('../carte/aventure.js');
@@ -194,11 +205,17 @@ export class Regie {
     this.poser({ chargement: { texte: 'On chauffe la soupe…', k: 0.94 } });
     /* châteaux et héros sont posés avant que le rideau ne se lève ; un réseau lent ne le retient pas longtemps */
     await (await import('../rendu/modeles.js')).modelesPrets(7000);
+    await this.moteur.appreter(carte);
     this.moteur.montrer(carte);
     this.fermerVitrine();
     void carte.cam.voler(ou.col + 0.5, ou.row + 0.5, 15, 2.4);
     this.poser({ chargement: null });
     this.demarrerJour(game, moi);
+    void pause(6000).then(() => {
+      if (this.carte !== carte) return;
+      const c = this.moteur.canevas;
+      return sansRecharger(() => import('../carte/avance.js').then((m) => m.devancerLaSuite(this.moteur.qualite, game.players[moi]?.faction ?? 'granit', c.clientWidth < c.clientHeight, carte.ambiance.heure)));
+    });
   }
 
   /** dernier jour annoncé : il ne l'est qu'une fois, que la nouvelle vienne du moteur ou du serveur */
@@ -635,6 +652,36 @@ export class Regie {
     if (this.enLigne && envoisEnVol() > 0) return;
     jouerEffet('alerte');
     this.poser({ prelude: g.combat });
+    /* l'annonce se déploie d'abord ; le champ de bataille se prépare pendant qu'on la lit */
+    void pause(450).then(() => {
+      const { game, world } = getState();
+      if (this.etat.lire().prelude && game?.combat && world) void this.dresserLeChamp(game, world).catch(() => undefined);
+    });
+  }
+
+  private champ: { clef: string; scene: Promise<SceneCombat> } | null = null;
+  /** Monte la bataille et la répète hors de vue ; la même n'est montée qu'une fois. */
+  private dresserLeChamp(g: GameState, world: WorldMap): Promise<SceneCombat> {
+    const clef = empreinte(g.combat);
+    if (this.champ?.clef === clef) return this.champ.scene;
+    this.oublierLeChamp();
+    const heure = this.carte?.heureVoulue ?? 0.3;
+    const monter = async (): Promise<SceneCombat> => {
+      const { SceneCombat } = await import('../combat/scene.js');
+      const s = await SceneCombat.creer(this.moteur, world, g, heure);
+      await this.moteur.appreter(s, () => this.champ === champ);
+      return s;
+    };
+    const champ: { clef: string; scene: Promise<SceneCombat> } = { clef, scene: monter() };
+    this.champ = champ;
+    /* manqué : la prochaine demande recommence */
+    champ.scene.catch(() => this.champ === champ && (this.champ = null));
+    return champ.scene;
+  }
+  /** L'affrontement s'est réglé autrement : ce qu'on avait préparé s'en va. */
+  private oublierLeChamp(): void {
+    void this.champ?.scene.then((s) => s.liberer(), () => undefined);
+    this.champ = null;
   }
 
   private enOrdre = false;
@@ -686,19 +733,27 @@ export class Regie {
     if (!g?.combat || !world) return;
     this.poser({ prelude: null, occupe: true });
     demarrerTheme('combat');
+    const montee = this.dresserLeChamp(g, world);
+    montee.catch(() => undefined);
     await this.moteur.voiler(1, 0.4);
-    this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } });
-    await pause(30);
-    this.quitterCombat();
+    this.moteur.reposer();
+    this.fermerLeChamp();
+    /* le champ est d'ordinaire prêt : on n'annonce que ce qui fait vraiment attendre */
+    const patience = setTimeout(() => this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
     try {
-      const { SceneCombat } = await import('../combat/scene.js');
-      this.combat = await SceneCombat.creer(this.moteur, world, g, this.carte?.ambiance.heure ?? 0.3);
+      const scene = await montee;
+      /* partie quittée pendant qu'on dégageait le terrain : la scène est déjà rendue */
+      if (this.champ?.scene !== montee) return this.moteur.voiler(0, 0.3);
+      this.combat = scene;
+      this.champ = null;
     } catch {
-      if (await enRechargement()) return;
+      if (this.etat.lire().lieu === 'menu' || (await enRechargement())) return;
       if (this.carte) this.moteur.montrer(this.carte);
       this.poser({ lieu: 'carte', combat: null, prelude: getState().game?.combat ?? null, occupe: false, chargement: null });
       await this.moteur.voiler(0, 0.4);
       return poserNotice('Le champ de bataille n’a pas pu se charger. Réessayez, ou laissez faire vos capitaines.');
+    } finally {
+      clearTimeout(patience);
     }
     this.combat.vitesse = this.vitesse;
     this.combat.evenements.son = (s, volume, pan) => jouerEffet(s, { volume, pan });
@@ -790,6 +845,10 @@ export class Regie {
   }
 
   private quitterCombat(): void {
+    this.oublierLeChamp();
+    this.fermerLeChamp();
+  }
+  private fermerLeChamp(): void {
     this.combat?.etiquettes.remove();
     this.combat?.liberer();
     this.combat = null;
@@ -811,9 +870,9 @@ export class Regie {
     this.parLaPorte = null;
     const recul = this.carte?.cam.recul;
     const dresser = async (): Promise<SceneCite> => (await import('../cite/scene.js')).SceneCite.creer(this.moteur, t, g, this.carte?.ambiance.heure ?? 0.3);
-    /* la cité se monte pendant qu'on fond sur sa porte : le détour ne coûte pas d'attente */
-    const montee = parLaPorte ? dresser() : null;
-    montee?.catch(() => undefined);
+    /* la cité se monte pendant qu'on fond sur sa porte, ou que le voile tombe */
+    const montee = dresser();
+    montee.catch(() => undefined);
     if (parLaPorte) {
       void this.carte?.plonger(uid);
       await this.souffler(560);
@@ -826,7 +885,7 @@ export class Regie {
     this.cite?.liberer();
     this.cite = null;
     try {
-      this.cite = await (montee ?? dresser());
+      this.cite = await montee;
     } catch {
       if (await enRechargement()) return;
       if (this.carte) this.moteur.montrer(this.carte);

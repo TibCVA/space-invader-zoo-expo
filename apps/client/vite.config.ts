@@ -1,11 +1,68 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync } from 'node:zlib';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
+/**
+ * Chaque dessin, texture, modèle ou bruitage porte dans son adresse l'empreinte
+ * de son dossier : `/img/carte/x.webp` devient `/f/1a2b3c4d/img/carte/x.webp`.
+ * Le téléphone peut alors tout garder un an ; une retouche change l'empreinte,
+ * donc l'adresse. Le serveur retire l'empreinte avant de chercher le fichier.
+ * Seul le code du client est concerné : les adresses écrites par le moteur
+ * entrent dans les parties sauvegardées et ne doivent pas bouger.
+ */
+function empreintes(): Plugin {
+  const vues = new Map<string, string>();
+  const empreinte = (dossier: string): string => {
+    let e = vues.get(dossier);
+    if (!e) {
+      const h = createHash('sha256');
+      const racine = join(r('./public'), dossier);
+      for (const f of readdirSync(racine, { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => join(x.parentPath, x.name)).sort()) h.update(f.slice(racine.length)).update(readFileSync(f));
+      vues.set(dossier, (e = h.digest('hex').slice(0, 8)));
+    }
+    return e;
+  };
+  return {
+    name: 'empreintes',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.startsWith(r('./src/')) || !/\.(tsx?|css)$/.test(id)) return null;
+      const signe = code.replace(/(['"`(])\/((?:img|tex|modeles|son)(?:\/[\w-]+)*)\//g, (_, avant: string, dossier: string) => `${avant}/f/${empreinte(dossier)}/${dossier}/`);
+      return signe === code ? null : { code: signe, map: null };
+    },
+    configurePreviewServer(s) {
+      s.middlewares.use((q, _, suite) => {
+        q.url = q.url?.replace(/^\/f\/[0-9a-f]{8}\//, '/');
+        suite();
+      });
+    },
+    /* le serveur n'accorde un an de garde qu'aux empreintes de cette construction */
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'empreintes.json', source: JSON.stringify([...vues.values()]) });
+    },
+  };
+}
+
+/** Le code est serré au maximum une fois pour toutes, plutôt qu'à la hâte à chaque visite. */
+function serrer(): Plugin {
+  return {
+    name: 'serrer',
+    apply: 'build',
+    writeBundle(o, lot) {
+      for (const f of Object.keys(lot)) if (/\.(js|css)$/.test(f)) writeFileSync(join(o.dir!, `${f}.br`), brotliCompressSync(readFileSync(join(o.dir!, f))));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), empreintes(), serrer()],
   resolve: {
     alias: {
       '@auvergne/engine': r('../../packages/engine/src/index.ts'),

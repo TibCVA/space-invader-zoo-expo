@@ -203,8 +203,14 @@ export class SceneCombat implements Tableau {
         s.heros[cote < 0 ? 0 : 1] = f;
       });
     }
-    await Promise.all([s.synchroniser(c, true), s.effets.prechauffer(moteur.rendu)]);
+    await s.synchroniser(c, true);
     return s;
+  }
+
+  repeter(debut: boolean): THREE.Object3D[] {
+    if (debut) this.scene.add(this.effets.coulisses);
+    else this.effets.coulisses.removeFromParent();
+    return [this.scene];
   }
 
   activer(post: PostTraitement): void {

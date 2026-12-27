@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { FactionId } from '@auvergne/engine';
-import { communs, GLSL_BRUIT } from '../rendu/communs.js';
+import { communs, GLSL_BRUIT, lireToile } from '../rendu/communs.js';
 import { deplier } from './camera.js';
 import { planDe, type Plan } from './plan.js';
 
@@ -66,7 +66,12 @@ export function eclairer(l: Lumiere, f: FactionId, h: number): void {
   l.uFeux.value = m(a.feux, b.feux);
 }
 
-async function lireProfondeur(url: string): Promise<{ l: number; h: number; d: Float32Array }> {
+interface Releve {
+  l: number;
+  h: number;
+  d: Float32Array;
+}
+async function lireProfondeur(url: string): Promise<Releve> {
   const img = await new THREE.ImageLoader().loadAsync(url);
   const c = document.createElement('canvas');
   const l = (c.width = Math.round(img.width / 2));
@@ -92,18 +97,63 @@ async function lireProfondeur(url: string): Promise<{ l: number; h: number; d: F
   return { l, h, d };
 }
 
+/** Les toiles d'une cité à cette heure : un ciel, ou deux que l'on fond, puis ce qui leur donne du relief. */
+export function toilesDe(f: FactionId, portrait: boolean, heure: number): { ciels: string[]; masque: string; profondeur: string } {
+  const s = portrait ? '-portrait' : '';
+  const p = palette(heure);
+  const ciel = (h: Heure): string => `/img/cites/${f}-${h}${s}.webp`;
+  return { ciels: p.k >= 1 ? [ciel(p.vers)] : p.k > 0 ? [ciel(p.de), ciel(p.vers)] : [ciel(p.de)], masque: `/img/cites/profondeur/${f}${s}-masque.webp`, profondeur: `/img/cites/profondeur/${f}${s}.webp` };
+}
+
+interface Lot {
+  readonly clef: string;
+  readonly toiles: Promise<{ a: THREE.Texture; b: THREE.Texture | null; masque: THREE.Texture; relief: Releve }>;
+  usages: number;
+}
+/** Les toiles de la dernière cité vue restent montées : on y revient souvent, et aussitôt. */
+let dernier: Lot | null = null;
+function emprunter(f: FactionId, portrait: boolean, heure: number, anisotropie: number): Lot {
+  const { ciels, masque, profondeur } = toilesDe(f, portrait, heure);
+  const clef = [...ciels, masque].join();
+  if (dernier?.clef !== clef) {
+    const lire = async (): Lot['toiles'] => {
+      const [a, b, m, relief] = await Promise.all([lireToile(ciels[0]!), ciels[1] ? lireToile(ciels[1]) : null, lireToile(masque), lireProfondeur(profondeur)]);
+      for (const t of [a, b, m]) if (t) t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+      for (const t of [a, b])
+        if (t) {
+          t.colorSpace = THREE.SRGBColorSpace;
+          t.anisotropy = anisotropie;
+        }
+      return { a, b, masque: m, relief };
+    };
+    const lot: Lot = { clef, toiles: lire(), usages: 0 };
+    lot.toiles.catch(() => dernier === lot && (dernier = null));
+    const avant = dernier;
+    dernier = lot;
+    if (avant && !avant.usages) jeter(avant);
+  }
+  dernier!.usages++;
+  return dernier!;
+}
+function rendre(l: Lot): void {
+  if (!--l.usages && l !== dernier) jeter(l);
+}
+function jeter(l: Lot): void {
+  void l.toiles.then((t) => [t.a, t.b, t.masque].forEach((x) => x?.dispose()), () => undefined);
+}
+
 export class Diorama {
   readonly groupe = new THREE.Group();
   readonly plan: Plan;
   readonly aspect: number;
   private readonly matiere: THREE.ShaderMaterial;
   private readonly rayons: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private readonly textures: THREE.Texture[] = [];
+  private lot: Lot | null = null;
 
   private constructor(
     readonly faction: FactionId,
     readonly portrait: boolean,
-    private readonly prof: { l: number; h: number; d: Float32Array },
+    private readonly prof: Releve,
     readonly lumiere: Lumiere,
     a: THREE.Texture,
     b: THREE.Texture,
@@ -113,7 +163,6 @@ export class Diorama {
   ) {
     this.plan = planDe(faction, portrait);
     this.aspect = this.plan.l / this.plan.h;
-    this.textures.push(a, b, masque);
     this.matiere = new THREE.ShaderMaterial({
       uniforms: { ...lumiere, uA: { value: a }, uB: { value: b }, uK: { value: k }, uMasque: { value: masque }, uNuit: communs.uNuit } as unknown as Record<string, THREE.IUniform>,
       /* les fonds reculent un peu dans la profondeur : rien de peint ne mord sur un bâtiment */
@@ -188,24 +237,11 @@ export class Diorama {
   }
 
   static async creer(f: FactionId, portrait: boolean, heure: number, lumiere: Lumiere, o: { anisotropie: number; fin: boolean }): Promise<Diorama> {
-    const s = portrait ? '-portrait' : '';
     const p = palette(heure);
-    const c = new THREE.TextureLoader();
-    const image = (h: Heure): Promise<THREE.Texture> => c.loadAsync(`/img/cites/${f}-${h}${s}.webp`);
-    const [a, b, m, d] = await Promise.all([
-      image(p.k >= 1 ? p.vers : p.de),
-      p.k > 0 && p.k < 1 ? image(p.vers) : null,
-      c.loadAsync(`/img/cites/profondeur/${f}${s}-masque.webp`),
-      lireProfondeur(`/img/cites/profondeur/${f}${s}.webp`),
-    ]);
-    for (const t of [a, b])
-      if (t) {
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
-        t.anisotropy = o.anisotropie;
-      }
-    m.wrapS = m.wrapT = THREE.MirroredRepeatWrapping;
-    const r = new Diorama(f, portrait, d, lumiere, a, b ?? a, m, b ? p.k : 0, o.fin);
+    const lot = emprunter(f, portrait, heure, o.anisotropie);
+    const { a, b, masque, relief } = await lot.toiles;
+    const r = new Diorama(f, portrait, relief, lumiere, a, b ?? a, masque, b ? p.k : 0, o.fin);
+    r.lot = lot;
     const u = r.rayons.material.uniforms;
     const matin = 1 - THREE.MathUtils.smoothstep(heure, 0.1, 0.45);
     u['uForce']!.value = f === 'ermitage' ? 0.05 + matin * 0.12 - THREE.MathUtils.smoothstep(heure, 0.6, 0.75) * 0.05 : matin * 0.12;
@@ -275,6 +311,7 @@ export class Diorama {
       m.geometry.dispose();
       (m.material as THREE.Material).dispose();
     });
-    for (const t of new Set(this.textures)) t.dispose();
+    if (this.lot) rendre(this.lot);
+    this.lot = null;
   }
 }

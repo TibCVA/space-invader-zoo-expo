@@ -223,20 +223,20 @@ export class Effets {
       return m;
     });
     t.scene.add(this.groupe);
+    this.garnir();
   }
 
-  /** Compile tout d'avance : le premier sort ne doit pas accrocher. */
-  async prechauffer(rendu: THREE.WebGLRenderer): Promise<void> {
-    const g = new THREE.Group();
+  /** Tout ce qu'un sort peut montrer : posé dans la scène le temps d'une répétition, pour que le premier n'accroche pas. */
+  readonly coulisses = new THREE.Group();
+  private garnir(): void {
     for (const p of Object.keys(PEINTURES) as Peinture[]) {
       const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(PEINTURES[p][0] === SOL ? PLAN_SOL : PLAN, toile(p));
-      g.add(m);
+      this.coulisses.add(m);
       this.libres.set(p, [m]);
     }
-    const r = new Ruban(2, 0, 0.01, 0, 0);
-    g.add(r.mesh, new THREE.Mesh(this.fleches[0]!.geometry, this.fleches[0]!.material));
-    await Promise.all([g, this.groupe].map((x) => rendu.compileAsync(x, this.t.camera, this.t.scene).catch(() => undefined)));
+    this.coulisses.add(this.essai.mesh, new THREE.Mesh(this.fleches[0]!.geometry, this.fleches[0]!.material));
   }
+  private readonly essai = new Ruban(2, 0, 0.01, 0, 0);
 
   animer(dt: number, dtJeu = dt): void {
     for (const f of this.feux) {
@@ -255,6 +255,7 @@ export class Effets {
     this.groupe.removeFromParent();
     this.blocs.liberer();
     this.filantes.liberer();
+    this.essai.liberer();
     for (const l of this.libres.values()) for (const m of l) m.material.dispose();
     for (const m of this.fleches) {
       m.geometry.dispose();

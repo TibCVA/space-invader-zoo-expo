@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { batisse, ficheBatie } from './batisse.js';
-import { habiller, type Habit } from './communs.js';
+import { habiller, retenir, toile, type Habit } from './communs.js';
 
 export interface Modele {
   readonly geometrie: THREE.BufferGeometry;
@@ -58,8 +58,7 @@ export const RELIEF = {
 } as const;
 
 function planche(url: string, habit: Habit): Promise<Modele> {
-  const c = new THREE.TextureLoader();
-  return Promise.all([c.loadAsync(url), c.loadAsync(url.replace(/([^/]+)$/, 'relief/$1')).catch(() => null)]).then(([t, r]) => {
+  return Promise.all([toile(url), toile(url.replace(/([^/]+)$/, 'relief/$1')).catch(() => null)]).then(([t, r]) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     const img = t.image as HTMLImageElement;
@@ -90,13 +89,7 @@ function planche(url: string, habit: Habit): Promise<Modele> {
 }
 
 export function charger(nom: string, habit: Habit = {}): Promise<Modele> {
-  const clef = `${nom}|${JSON.stringify(habit)}`;
-  let p = cache.get(clef);
-  if (!p) {
-    p = planche(dessin(nom), habit);
-    cache.set(clef, p);
-  }
-  return p;
+  return retenir(cache, `${nom}|${JSON.stringify(habit)}`, () => planche(dessin(nom), habit));
 }
 
 /** Attend que les dessins demandés soient là, sans jamais retenir le joueur plus longtemps que `ms`. */

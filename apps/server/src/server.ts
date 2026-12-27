@@ -46,7 +46,7 @@ import { registerContentRoutes } from './routes/content.js';
 import { registerPartyRoutes } from './routes/parties.js';
 import { registerProfileRoutes } from './routes/profile.js';
 import { registerSaveRoutes } from './routes/saves.js';
-import { registerStatic } from './static.js';
+import { registerStatic, sansEmpreinte } from './static.js';
 import { createStorage, describe, scrubSecrets, type Storage } from './storage/index.js';
 
 /** Limite de corps des routes ordinaires. Les sauvegardes relèvent leur seuil. */
@@ -73,6 +73,8 @@ export async function buildServer(
     trustProxy: config.trustProxy,
     bodyLimit: DEFAULT_BODY_LIMIT,
     routerOptions: { ignoreTrailingSlash: true, caseSensitive: true },
+    // `/f/1a2b3c4d/img/…` : l'empreinte ne sert qu'aux caches (voir `static.ts`).
+    rewriteUrl: (req) => sansEmpreinte(req.url ?? '/'),
     // Un identifiant de requête court suffit à corréler les lignes de journal.
     genReqId: () => randomUUID().slice(0, 8),
   });

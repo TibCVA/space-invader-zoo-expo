@@ -23,6 +23,24 @@ async function essayer(): Promise<boolean> {
   }
 }
 
+let avances = 0;
+/** Prend de l'avance sans conséquence : un morceau qui manque ici ne recharge pas la page, la vraie demande s'en chargera. */
+export async function sansRecharger(faire: () => Promise<unknown>): Promise<void> {
+  avances++;
+  try {
+    await faire();
+  } catch {
+    /* rien n'était encore attendu */
+  } finally {
+    avances--;
+  }
+}
+
+/** Un morceau du jeu manque à l'appel. */
+export function morceauManquant(): void {
+  if (!avances) void rechargerUneFois();
+}
+
 export function rechargerUneFois(): Promise<boolean> {
   enCours ??= essayer().finally(() => (enCours = null));
   return enCours;

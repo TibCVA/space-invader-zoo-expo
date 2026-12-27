@@ -9,6 +9,8 @@
  * Politique de cache :
  *  - `/assets/*` porte une empreinte dans son nom (Vite) → cache d'un an,
  *    `immutable` ;
+ *  - `/f/<empreinte>/img|tex|modeles|son/…` : même régime, l'empreinte est celle
+ *    du dossier (`apps/client/vite.config.ts`), et doit être de cette version ;
  *  - `index.html` ne doit jamais être mis en cache, sinon un déploiement ne
  *    serait visible qu'après expiration ;
  *  - les polices `@fontsource` embarquées suivent le régime des assets.
@@ -25,6 +27,19 @@ import { MODULE_DIR } from './config.js';
 import type { ServerContext } from './context.js';
 import { escapeHtml, htmlDocument } from './health.js';
 import type { StoredParty } from './storage/index.js';
+
+const EMPREINTE = /^\/f\/([0-9a-f]{8})\//;
+/** L'adresse du fichier, sans l'empreinte qui la rend unique aux yeux des caches. */
+export const sansEmpreinte = (url: string): string => url.replace(EMPREINTE, '/');
+
+/** Les empreintes de la version servie : une page d'une autre version ne doit rien garder un an sous un nom périmé. */
+function empreintesConnues(clientDir: string): ReadonlySet<string> {
+  try {
+    return new Set(JSON.parse(readFileSync(join(clientDir, 'empreintes.json'), 'utf8')) as string[]);
+  } catch {
+    return new Set();
+  }
+}
 
 /** Un an, en secondes. */
 const CACHE_LONG = 60 * 60 * 24 * 365;
@@ -92,6 +107,7 @@ export async function registerStatic(
      fonction : `sendIndex` la reverrait `string | null`. On la fige ici. */
   const racineClient: string = clientDir;
 
+  const connues = empreintesConnues(racineClient);
   await app.register(fastifyStatic, {
     root: clientDir,
     prefix: '/',
@@ -101,6 +117,8 @@ export async function registerStatic(
     index: false,
     etag: true,
     lastModified: true,
+    /* le code est déjà serré à la construction : `index-….js.br` à côté de `index-….js` */
+    preCompressed: true,
     setHeaders(reply, path) {
       /* Un modèle 3D est un gzip : dit tel quel, le greffon de compression n'y touche pas. En « octet-stream »,
          il le laissait passer en l'annonçant brotli, et le navigateur refusait le fichier. */
@@ -109,7 +127,7 @@ export async function registerStatic(
         reply.header('cache-control', 'no-cache, must-revalidate');
         return;
       }
-      if (isFingerprinted(path)) {
+      if (isFingerprinted(path) || connues.has(EMPREINTE.exec(reply.request.originalUrl)?.[1] ?? '')) {
         reply.header('cache-control', `public, max-age=${CACHE_LONG}, immutable`);
         return;
       }
@@ -239,12 +257,9 @@ function indexPour(clientDir: string, origine: string): string | null {
   }
 }
 
-/** Vrai si le nom de fichier porte une empreinte de contenu (Vite). */
+/** Vrai si le nom de fichier porte une empreinte de contenu : Vite les range tous là. `garde-frontiere.webp`, lui, n'en porte pas. */
 export function isFingerprinted(path: string): boolean {
-  return (
-    /\/assets\//.test(path) ||
-    /-[A-Za-z0-9_]{8,}\.(js|css|woff2?|png|jpg|jpeg|webp|svg|ttf)$/.test(path)
-  );
+  return /\/assets\//.test(path);
 }
 
 /** Vrai si le client demande une page HTML (navigation) plutôt qu'une API. */

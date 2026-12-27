@@ -12,6 +12,8 @@ export interface Tableau {
   /** avance d'une image ; `dt` en secondes, borné */
   animer(dt: number, temps: number): void;
   taille?(l: number, h: number): void;
+  /** une répétition commence, ou finit : on sort, puis on range, ce que la scène ne montrera que plus tard ; rend ce qui se dessine même hors du champ */
+  repeter?(debut: boolean): readonly THREE.Object3D[];
   activer?(post: PostTraitement): void;
   liberer(): void;
 }
@@ -76,12 +78,84 @@ export class Moteur {
 
   montrer(t: Tableau): void {
     this.tableau = t;
+    this.treve = 1;
     t.activer?.(this.post);
     const l = this.canevas.clientWidth || innerWidth;
     const h = this.canevas.clientHeight || innerHeight;
     t.camera.aspect = l / h;
     t.camera.updateProjectionMatrix();
     t.taille?.(l, h);
+  }
+
+  /** Plus rien à dessiner derrière un rideau opaque : toute la machine va à la scène qui se prépare. */
+  reposer(): void {
+    this.tableau = null;
+  }
+
+  /**
+   * Répète une scène hors de vue : ses programmes se compilent, ses images montent sur la carte graphique,
+   * et rien n'en paraît. Quand on la montrera, elle sera prête. `utile` : la réponse intéresse-t-elle encore ?
+   */
+  async appreter(t: Tableau, utile: () => boolean = () => true): Promise<void> {
+    this.entrevoir(t, () => this.rendu.compile(t.scene, t.camera));
+    /* la compilation se fait à côté : on attend qu'elle finisse, sans rien bloquer */
+    const limite = performance.now() + 5000;
+    const prets = (): boolean => (this.rendu.info.programs ?? []).every((p) => (p as unknown as { isReady(): boolean }).isReady());
+    do await new Promise((r) => setTimeout(r, 30));
+    while (utile() && !prets() && performance.now() < limite);
+    if (utile()) this.entrevoir(t, () => this.post.repeter(t.scene, t.camera));
+  }
+
+  /** Le temps d'un geste, la scène est en place, entière ; puis celle du joueur revient. */
+  private entrevoir(t: Tableau, geste: () => void): void {
+    const avant = this.tableau;
+    const etalonnage = { ...this.post.etalonnage };
+    const caches: THREE.Object3D[] = [];
+    this.montrer(t);
+    t.animer(0, this.temps);
+    for (const g of t.repeter?.(true) ?? [])
+      g.traverse((o) => {
+        if (o.frustumCulled) caches.push(o);
+        o.frustumCulled = false;
+      });
+    try {
+      geste();
+      this.garder();
+    } finally {
+      for (const o of caches) o.frustumCulled = true;
+      t.repeter?.(false);
+      Object.assign(this.post.etalonnage, etalonnage);
+      this.tableau = null;
+      if (avant) this.montrer(avant);
+      this.dernier = 0;
+    }
+  }
+
+  private readonly gardes = new WeakSet<object>();
+  private readonly textes = new Set<string>();
+  private vus = 0;
+  /**
+   * Three détruit un programme de dessin avec la dernière matière qui s'en sert : chaque bataille, chaque
+   * entrée en cité recompilait donc les siens. On en retient un usage de plus, et la première matière de
+   * chaque texte écrit à la main, qui lui donne son numéro : ce qui a servi une fois resservira.
+   */
+  private garder(): void {
+    const l = this.rendu.info.programs ?? [];
+    if (l.length === this.vus) return;
+    this.vus = l.length;
+    for (const p of l as unknown as { usedTimes: number }[]) {
+      if (this.gardes.has(p)) continue;
+      this.gardes.add(p);
+      p.usedTimes++;
+    }
+    this.tableau?.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (!m?.isShaderMaterial) return;
+      const texte = m.vertexShader + m.fragmentShader;
+      if (this.textes.has(texte)) return;
+      this.textes.add(texte);
+      m.dispose = () => undefined;
+    });
   }
 
   /** Voile l'image (0 = clair, 1 = voilé) en `duree` secondes. */
@@ -137,19 +211,23 @@ export class Moteur {
     this.rendu.shadowMap.autoUpdate = this.qualite.ombres > 1536 || (this.ombre = !this.ombre);
     this.rendu.info.reset();
     this.post.rendre(t.scene, t.camera, this.temps);
+    this.garder();
   }
 
   /** Le décor du menu, arrêté sur sa dernière image parce que la machine peinait : le menu, lui, répond. */
   private fige: Tableau | null = null;
   private peine = 0;
   private acoup = false;
+  /** secondes pendant lesquelles une scène qui vient de paraître n'est pas jugée */
+  private treve = 0;
 
   /** Résolution dynamique : on baisse d'un cran si l'image peine, on remonte quand elle respire. */
   private mesurer(brut: number): void {
     /* un à-coup isolé (une scène qu'on charge) ne dit rien ; deux de suite, si */
-    const isole = brut > 0.5 && !this.acoup;
-    this.acoup = brut > 0.5;
-    if (isole) return;
+    const isole = brut > 0.15 && !this.acoup;
+    this.acoup = brut > 0.15;
+    this.treve -= brut;
+    if (isole || this.treve > 0) return;
     this.cumul += brut;
     this.images++;
     if (this.cumul < 1) return;

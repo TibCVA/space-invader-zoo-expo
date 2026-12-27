@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Pierres } from './ponts.js';
 import { FIN, type Relief } from './relief.js';
 import { MARGE } from './parchemin.js';
-import { habiller } from '../rendu/communs.js';
+import { habiller, retenir } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
 
 const TUILE = 16;
@@ -44,13 +44,16 @@ export interface Sols {
   couleur: THREE.DataArrayTexture;
   relief: THREE.DataArrayTexture;
 }
-let sols: Promise<Sols> | null = null;
+const sols = new Map<string, Promise<Sols>>();
 /** téléphones et petites cartes : une seule projection par paroi, ni caustiques ni second reflet */
 let leger = false;
 export function chargerSols(q: Qualite): Promise<Sols> {
   leger = q.nom === 'eco' || q.nom === 'moyen';
   const s = q.texturesFines ? '' : '-m';
-  return (sols ??= Promise.all([planche(`/tex/sols-couleur${s}.webp`, true, q.anisotropie), planche(`/tex/sols-relief${s}.webp`, false, q.anisotropie)]).then(([couleur, relief]) => ({ couleur, relief })));
+  return retenir(sols, s, async () => {
+    const [couleur, relief] = await Promise.all([planche(`/tex/sols-couleur${s}.webp`, true, q.anisotropie), planche(`/tex/sols-relief${s}.webp`, false, q.anisotropie)]);
+    return { couleur, relief };
+  });
 }
 
 export const GLSL_SOLS = /* glsl */ `

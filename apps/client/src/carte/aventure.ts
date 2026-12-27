@@ -159,7 +159,8 @@ export class SceneAventure implements Tableau {
   private readonly marques: THREE.InstancedMesh;
   private readonly destination: THREE.Group;
   private selection: HeroUid | null = null;
-  private heureVoulue = 0.2;
+  /** l'heure où la course du soleil s'arrêtera : celle qu'il est, une fois la marche finie */
+  heureVoulue = 0.2;
   private etat: GameState | null = null;
   private vu: PlayerId | null = null;
   private debranche: () => void;
@@ -330,6 +331,23 @@ export class SceneAventure implements Tableau {
     communs.uAirPortee.value = 95;
     Object.assign(post.etalonnage, { saturation: 1.1, contraste: 1.05, halo: 0.5, vignette: 0.32, maquette: 0.65, peinture: 0, occlusion: true });
     this.ambiance.appliquer();
+  }
+
+  private repetes: { g: THREE.Object3D; vu: boolean }[] = [];
+  /** Un lieu de chaque sorte monte d'avance, même caché par la brume : on les découvrira sans que la marche trébuche. */
+  repeter(debut: boolean): THREE.Object3D[] {
+    if (debut) {
+      const formes = new Set<THREE.BufferGeometry>();
+      this.repetes = [...this.poses.values()]
+        .filter((p) => {
+          const n = formes.size;
+          p.groupe.traverse((o) => void ((o as THREE.Mesh).isMesh && formes.add((o as THREE.Mesh).geometry)));
+          return formes.size > n;
+        })
+        .map((p) => ({ g: p.groupe, vu: p.groupe.visible }));
+    }
+    for (const { g, vu } of this.repetes) g.visible = debut || vu;
+    return this.repetes.map((r) => r.g);
   }
 
   /* ───────────────── Géométrie ───────────────── */
@@ -1088,7 +1106,9 @@ export class SceneAventure implements Tableau {
   /** L'heure suit les pas des héros : on part au matin, on arrive le soir. */
   reglerHeure(h: number, immediat = false): void {
     this.heureVoulue = h;
-    if (immediat) this.ambiance.heure = h;
+    if (!immediat) return;
+    this.ambiance.heure = h;
+    this.ambiance.appliquer(true);
   }
 
   /** La nuit tombe, les fenêtres s'allument, l'aube revient. */
@@ -1132,6 +1152,7 @@ export class SceneAventure implements Tableau {
       a.heure += Math.sign(this.heureVoulue - a.heure) * Math.min(Math.abs(this.heureVoulue - a.heure), dt * this.vitesseHeure);
       a.appliquer();
     }
+    a.tisser();
     const e = this.moteur.post.etalonnage;
     e.exposition = a.exposition;
     e.saturation = a.sature * 1.04;

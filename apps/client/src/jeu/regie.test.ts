@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.stubGlobal('location', l);
   vi.stubGlobal('history', { replaceState: (_a: unknown, _b: string, u: string) => void (l.hash = u.slice(u.indexOf('#'))) });
   vi.stubGlobal('document', { body: { append: () => undefined } });
-  regie = new Regie({ montrer: () => undefined, voiler: () => Promise.resolve() } as unknown as Moteur);
+  regie = new Regie({ montrer: () => undefined, reposer: () => undefined, appreter: () => Promise.resolve(), voiler: () => Promise.resolve() } as unknown as Moteur);
 });
 afterEach(() => {
   reinitialiser();
@@ -130,6 +130,27 @@ describe('ce qui arrive du serveur', () => {
     expect(etat().prelude!.units[0]!.count).toBe(12);
     couperRelais();
     installerTransport(null);
+  });
+
+  /** les champs montés par la régie de cet essai : celles des essais précédents écoutent encore le magasin */
+  const champs = (): Promise<{ liberer: () => void }>[] =>
+    (scenes.combat.mock.calls as unknown[][]).flatMap(([m], i) => (m === regie.moteur ? [scenes.combat.mock.results[i]!.value as Promise<{ liberer: () => void }>] : []));
+
+  it('le champ de bataille se prépare pendant l’annonce, une seule fois', async () => {
+    await ouvrir((g) => bataille(g));
+    await vi.waitFor(() => expect(champs()).toHaveLength(1), { timeout: 2000 });
+    expect(etat().lieu).toBe('carte');
+    await regie.livrer();
+    expect(etat().lieu).toBe('combat');
+    expect(champs()).toHaveLength(1);
+  });
+
+  it('réglé sans être mené, le champ préparé est rendu', async () => {
+    await ouvrir((g) => bataille(g));
+    await vi.waitFor(() => expect(champs()).toHaveLength(1), { timeout: 2000 });
+    const rendue = vi.spyOn(await champs()[0]!, 'liberer');
+    regie.deleguer();
+    await vi.waitFor(() => expect(rendue).toHaveBeenCalledTimes(1));
   });
 
   it('en pleine bataille, l’écran suit celle du serveur', async () => {

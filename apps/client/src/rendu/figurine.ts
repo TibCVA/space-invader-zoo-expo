@@ -109,6 +109,9 @@ export type Geste = 'assaut' | 'tir' | 'coup' | 'mort' | 'sort' | 'joie';
 
 const temps = communs.uT;
 
+/** La toile d'une créature, telle qu'une figurine la demande. */
+export const peinture = (nom: string, horsCarte = false): Promise<Modele> => charger(nom, { neige: false, horsCarte });
+
 export class Figurine {
   readonly groupe = new THREE.Group();
   readonly mesh: THREE.Mesh;
@@ -190,7 +193,7 @@ export class Figurine {
   }
 
   static async creer(nom: string, morpho: Morphologie, horsCarte = false): Promise<Figurine> {
-    return new Figurine(await charger(nom, { neige: false, horsCarte }), morpho, horsCarte);
+    return new Figurine(await peinture(nom, horsCarte), morpho, horsCarte);
   }
 
   /** Joue un geste ; la promesse se résout à sa fin, `surImpact` au moment du contact. */

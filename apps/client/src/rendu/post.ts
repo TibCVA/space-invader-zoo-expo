@@ -166,6 +166,15 @@ export class PostTraitement {
     this.rendu.render(this.scene, this.cam);
   }
 
+  /** La scène seule, dans la toile de travail : l'image suivante la recouvrira. */
+  repeter(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+    const r = this.rendu;
+    r.shadowMap.autoUpdate = true;
+    r.setRenderTarget(this.cible);
+    r.render(scene, camera);
+    r.setRenderTarget(null);
+  }
+
   rendre(scene: THREE.Scene, camera: THREE.PerspectiveCamera, temps: number): void {
     const r = this.rendu;
     const auto = r.autoClear;

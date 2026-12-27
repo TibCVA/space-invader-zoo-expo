@@ -43,6 +43,8 @@ function Ecrans(): ReactElement {
 
   useEffect(() => {
     cacherBulle();
+    /* qui choisit son cousin, ou rouvre une partie, va voir la carte : elle se met en route tout de suite */
+    if (r.name === 'nouvelle-partie' || (enPartie && !jeu)) regie().devancer();
     if (!enPartie) {
       repris.current = false;
       if (lieu === 'menu') void regie().accueillir();

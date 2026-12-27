@@ -13,7 +13,7 @@ import { App } from './App.js';
 import { eveillerAudio } from './landing/audio-bridge.js';
 import { applySettings, loadSettings } from './landing/settings.js';
 import { monterRegie } from './jeu/regie.js';
-import { rechargerUneFois } from './rechargement.js';
+import { morceauManquant } from './rechargement.js';
 import { reglerMatieres } from './rendu/batisse.js';
 import { reglerModeles } from './rendu/modeles.js';
 import { brancherAudio } from './son.js';
@@ -25,7 +25,7 @@ applySettings(loadSettings());
    on réessaie à chaque fois, car un appel téléphonique peut couper le son en route */
 for (const geste of ['pointerdown', 'pointerup', 'keydown']) addEventListener(geste, eveillerAudio);
 /* un morceau du jeu a disparu du serveur : une nouvelle version est en ligne */
-addEventListener('vite:preloadError', () => void rechargerUneFois());
+addEventListener('vite:preloadError', morceauManquant);
 
 /* prise d'essai pour les vérifications automatiques, absente du jeu livré */
 if (import.meta.env.DEV) void Promise.all([import('./state/store.js'), import('./jeu/regie.js'), import('@auvergne/engine'), import('@auvergne/map')]).then(([magasin, r, moteur, carte]) => Object.assign(window, { essai: { magasin, regie: r.regie, moteur, carte } }));

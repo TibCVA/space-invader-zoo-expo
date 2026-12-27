@@ -338,6 +338,28 @@ describe('service du client', () => {
     }
   });
 
+  it('garde un an une image signée de cette version, une heure seulement si la signature vient d’ailleurs', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'forez-dist-'));
+    await mkdir(join(dist, 'img'));
+    await writeFile(join(dist, 'index.html'), '<!doctype html>');
+    await writeFile(join(dist, 'img', 'a.webp'), 'a');
+    await writeFile(join(dist, 'empreintes.json'), '["0a1b2c3d"]');
+    const frais = await startTestServer({ clientDir: dist });
+    try {
+      const garde = async (url: string): Promise<string> => {
+        const r = await frais.call({ method: 'GET', url });
+        expect(r.statusCode).toBe(200);
+        return String(r.headers['cache-control']);
+      };
+      expect(await garde('/f/0a1b2c3d/img/a.webp')).toContain('immutable');
+      expect(await garde('/f/deadbeef/img/a.webp')).toBe('public, max-age=3600');
+      expect(await garde('/img/a.webp')).toBe('public, max-age=3600');
+    } finally {
+      await frais.stop();
+      await rm(dist, { recursive: true, force: true });
+    }
+  });
+
   it('sert index.html et retombe dessus pour une route du client', async () => {
     const frais = await startTestServer({ clientDir: null });
     try {

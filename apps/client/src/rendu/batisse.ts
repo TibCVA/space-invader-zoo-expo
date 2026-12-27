@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import fiches from './batis.json';
-import { habiller } from './communs.js';
+import { habiller, retenir } from './communs.js';
 
 /** Une porte du modèle, en mètres de l'atelier : milieu du seuil, largeur, hauteur, cap. */
 export type PorteBatie = readonly [number, number, number, number, number, number];
@@ -24,6 +24,7 @@ const FICHES = fiches as unknown as Readonly<Record<string, FicheBatie | undefin
 
 /** La fiche d'un modèle en volume, ou rien s'il n'existe encore qu'en peinture. */
 export const ficheBatie = (nom: string): FicheBatie | undefined => FICHES[nom];
+export const NOMS_BATIS: readonly string[] = Object.keys(FICHES);
 
 const COTE = 4;
 let fines = true;
@@ -76,16 +77,13 @@ const FRAG_NORMALE = /* glsl */ `if(vSorte.x!=13.){ vec3 p1=dFdx(-vViewPosition)
 const uSouplesse = { value: 0.12 };
 type Matieres = { m: THREE.MeshStandardMaterial; ombre: THREE.MeshDepthMaterial };
 const matieres = new Map<boolean, Promise<Matieres>>();
-let toiles: Promise<[THREE.DataArrayTexture, THREE.DataArrayTexture]> | null = null;
+const toiles = new Map<string, Promise<[THREE.DataArrayTexture, THREE.DataArrayTexture]>>();
 
 /** La matière commune à tous les lieux ; `horsCarte` ignore le brouillard des terres inconnues. */
 export function matiereBatie(horsCarte = false): Promise<Matieres> {
-  const deja = matieres.get(horsCarte);
-  if (deja) return deja;
-  const p = (async () => {
+  return retenir(matieres, horsCarte, async () => {
     const s = fines ? 'fine' : 'simple';
-    toiles ??= Promise.all([couches(`/modeles/matieres-${s}.webp`, true), couches(`/modeles/reliefs-${s}.webp`, false)]);
-    const [c, r] = await toiles;
+    const [c, r] = await retenir(toiles, s, () => Promise.all([couches(`/modeles/matieres-${s}.webp`, true), couches(`/modeles/reliefs-${s}.webp`, false)]));
     const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse };
     const m = habiller(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }), {
       neige: false,
@@ -110,9 +108,7 @@ export function matiereBatie(horsCarte = false): Promise<Matieres> {
     };
     ombre.customProgramCacheKey = () => 'ombre-batie';
     return { m, ombre };
-  })();
-  matieres.set(horsCarte, p);
-  return p;
+  });
 }
 
 /** Un lieu prêt à poser, à l'échelle 1 (mètres de l'atelier), avec ses pièces articulées. */
@@ -183,14 +179,9 @@ export function lireModele(b: ArrayBuffer): THREE.BufferGeometry {
 
 /** La géométrie d'un lieu, en mètres de l'atelier. */
 export function geometrieBatie(nom: string): Promise<THREE.BufferGeometry> {
-  let p = cache.get(nom);
-  if (!p) {
-    p = (async () => {
-      const rep = await fetch(`/modeles/${nom}.bin?v=${FICHES[nom]?.v ?? ''}`);
-      if (!rep.ok || !rep.body) throw new Error(`Modèle absent : ${nom}`);
-      return lireModele(await new Response(rep.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-    })();
-    cache.set(nom, p);
-  }
-  return p;
+  return retenir(cache, nom, async () => {
+    const rep = await fetch(`/modeles/${nom}.bin?v=${FICHES[nom]?.v ?? ''}`);
+    if (!rep.ok || !rep.body) throw new Error(`Modèle absent : ${nom}`);
+    return lireModele(await new Response(rep.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  });
 }

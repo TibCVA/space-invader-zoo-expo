@@ -40,6 +40,15 @@ const METEO: Record<WeatherKind, { soleil: number; gris: number; brume: number }
   givre: { soleil: 0.85, gris: 0.35, brume: 1.3 },
 };
 
+/** Les passes de filtrage du ciel, telles que Three les enchaîne (version figée dans package.json). */
+interface Filtre {
+  _allocateTarget?: () => THREE.WebGLRenderTarget;
+  _cubeMapGenerator?: { render?: (vers: THREE.WebGLRenderTarget, rang: number, m: THREE.ShaderMaterial) => void };
+}
+
+/** Un ciel vide n'éclaire rien, et toujours de la même façon : les cités peintes partagent le leur. */
+let vide: THREE.WebGLRenderTarget | null = null;
+
 export class Ambiance {
   readonly soleil = new THREE.DirectionalLight(0xffffff, 4);
   readonly ciel = new THREE.HemisphereLight(0xffffff, 0x444422, 1);
@@ -55,6 +64,9 @@ export class Ambiance {
   private readonly pmrem: THREE.PMREMGenerator;
   private env: THREE.WebGLRenderTarget | null = null;
   private clefEnv = '';
+  private clefVoulue = '';
+  /** ce qu'il reste à filtrer du nouveau ciel, une part par image */
+  private passes: (() => void)[] = [];
   private readonly sceneCiel = new THREE.Scene();
   private readonly dir = new THREE.Vector3();
 
@@ -94,8 +106,8 @@ export class Ambiance {
     scene.add(s, s.target, this.ciel, this.dome);
   }
 
-  /** Recalcule la lumière ; à appeler quand l'heure ou le temps changent. */
-  appliquer(): void {
+  /** Recalcule la lumière ; à appeler quand l'heure ou le temps changent. `net` : tout de suite, reflets compris. */
+  appliquer(net = false): void {
     const h = THREE.MathUtils.clamp(this.heure, 0, 1);
     let i = 0;
     while (i < CLEFS.length - 2 && h > CLEFS[i + 1]!.h) i++;
@@ -144,20 +156,66 @@ export class Ambiance {
     communs.uGivre.value = this.meteo === 'givre' ? 1 : 0;
     communs.uMouille.value = this.meteo === 'pluie' ? 1 : 0;
     communs.uVent.value = this.meteo === 'vent' ? 2.3 : 1;
-    const clef = `${Math.round(h * 24)}${this.meteo}`;
-    if (clef !== this.clefEnv) {
-      this.clefEnv = clef;
-      this.sceneCiel.add(this.dome);
-      const avant = u['cs']!.value.clone();
-      u['cs']!.value.multiplyScalar(0.25);
-      const env = this.pmrem.fromScene(this.sceneCiel, 0.02, 0.1, 200);
-      u['cs']!.value.copy(avant);
-      this.scene.add(this.dome);
-      this.scene.environment = env.texture;
+    this.clefVoulue = `${Math.round(h * 24)}${this.meteo}`;
+    if (net || !this.scene.environment) while (this.tisser());
+  }
+
+  /** Une part du ciel à filtrer, s'il en reste : à appeler à chaque image tant que l'heure peut changer. */
+  tisser(): boolean {
+    const passe = this.passes.shift();
+    if (passe) passe();
+    else if (this.clefVoulue !== this.clefEnv) {
+      this.clefEnv = this.clefVoulue;
+      this.refleter();
+    } else return false;
+    return true;
+  }
+
+  /**
+   * Le ciel tel que les matières le reflètent. Le premier est filtré d'un bloc ; les suivants, qui
+   * viennent en pleine marche, se tissent dans le même tableau en quelques images : aucune ne trébuche.
+   */
+  private refleter(): void {
+    if (!this.dome.visible) {
+      vide ??= this.pmrem.fromScene(new THREE.Scene(), 0.02, 0.1, 200);
+      this.scene.environment = vide.texture;
       this.scene.environmentIntensity = 0.8;
-      this.env?.dispose();
-      this.env = env;
+      return;
     }
+    const cs = this.dome.material.uniforms['cs']!.value as THREE.Color;
+    const avant = cs.clone();
+    cs.multiplyScalar(0.25);
+    this.sceneCiel.add(this.dome);
+    const filtre = this.pmrem as unknown as Filtre;
+    const cube = filtre._cubeMapGenerator;
+    const { env } = this;
+    const passes: (() => void)[] = [];
+    if (env && cube?.render) {
+      filtre._allocateTarget = () => env;
+      const peindre = cube.render;
+      cube.render = (vers, rang, m) => {
+        const valeurs = Object.entries(m.uniforms).map(([k, u]) => [k, u.value] as const);
+        passes.push(() => {
+          for (const [k, v] of valeurs) m.uniforms[k]!.value = v;
+          peindre.call(cube, vers, rang, m);
+        });
+      };
+      try {
+        this.pmrem.fromScene(this.sceneCiel, 0.02, 0.1, 200);
+      } finally {
+        delete filtre._allocateTarget;
+        delete cube.render;
+      }
+      /* l'adoucissement passe par le premier étage du tableau : il ne se montre pas en cours de route */
+      this.passes = [() => passes.slice(0, 3).forEach((f) => f()), ...passes.slice(3)];
+    } else {
+      this.env = this.pmrem.fromScene(this.sceneCiel, 0.02, 0.1, 200);
+      env?.dispose();
+    }
+    cs.copy(avant);
+    this.scene.add(this.dome);
+    this.scene.environment = this.env!.texture;
+    this.scene.environmentIntensity = 0.8;
   }
 
   /** Cale la carte d'ombres sur la zone regardée, au texel près pour éviter tout scintillement. */

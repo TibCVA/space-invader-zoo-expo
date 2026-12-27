@@ -61,12 +61,21 @@ export function Rencontre({ uid }: { uid: HeroUid | null }): ReactElement | null
   );
 }
 
+/** L'adresse écrite par le moteur, telle que la carte l'a déjà chargée : la construction signe les secondes, pas les premières. */
+const DOSSIERS: [RegExp, string][] = [
+  [/^\/img\/carte\//, '/img/carte/'],
+  [/^\/img\/creatures\//, '/img/creatures/'],
+  [/^\/img\/decor\//, '/img/decor/'],
+  [/^\/img\/portraits\//, '/img/portraits/'],
+];
+const signee = (u: string): string => DOSSIERS.reduce((x, [r, s]) => x.replace(r, s), u);
+
 function Cadre(p: { titre: string; image: string; children: React.ReactNode; pied?: React.ReactNode }): ReactElement {
   return (
     <Fenetre titre={p.titre} large={680} icone={<Icon name="parchemin" size={36} />} {...(p.pied ? { pied: p.pied } : {})}>
       <div className="rencontre">
         <div className="scene-r">
-          <img src={p.image} alt="" />
+          <img src={signee(p.image)} alt="" />
         </div>
         <div>{p.children}</div>
       </div>

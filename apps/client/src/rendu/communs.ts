@@ -195,3 +195,23 @@ export function habiller<M extends THREE.MeshStandardMaterial | THREE.MeshPhysic
   };
   return m;
 }
+
+/** Fait une fois, gardé ensuite ; mais un échec s'oublie : un fichier manqué par le réseau se redemande au lieu de manquer jusqu'au prochain rechargement. */
+export function retenir<K, V>(ou: Map<K, Promise<V>>, clef: K, faire: () => Promise<V>): Promise<V> {
+  const deja = ou.get(clef);
+  if (deja) return deja;
+  const p = faire();
+  ou.set(clef, p);
+  p.catch(() => ou.delete(clef));
+  return p;
+}
+
+/** Une image peinte, décodée à l'écart du jeu : la monter sur la carte graphique ne prend plus qu'un instant. */
+export async function lireToile(url: string): Promise<THREE.Texture> {
+  const t = await new THREE.TextureLoader().loadAsync(url);
+  await (t.image as HTMLImageElement).decode().catch(() => undefined);
+  return t;
+}
+const toiles = new Map<string, Promise<THREE.Texture>>();
+/** La même, lue une seule fois et partagée par toutes les matières qui la montrent. */
+export const toile = (url: string): Promise<THREE.Texture> => retenir(toiles, url, () => lireToile(url));

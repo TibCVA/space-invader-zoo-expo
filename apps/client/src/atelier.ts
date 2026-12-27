@@ -42,7 +42,7 @@ moteur.montrer(tableau);
 /** Prend une vue du groupe présent : hauteur du regard et azimut en degrés, `serre` = plus grand rapproche. */
 function vue(heure: number, haut: number, azimut: number, serre: number): ImageData {
   ambiance.heure = heure;
-  ambiance.appliquer();
+  ambiance.appliquer(true);
   communs.uNuages.value = 0;
   const b = new THREE.Box3().setFromObject(groupe);
   const c = b.getCenter(new THREE.Vector3());
