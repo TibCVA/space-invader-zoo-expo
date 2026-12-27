@@ -16,7 +16,7 @@ import { RESOURCE_VALUE, armyPower, createGame, isFootprintBlocked, isPassable, 
 import { estimateBattle, finirLeTour, profileArmy, resetBotMemory, runBotTurn } from '@auvergne/bots';
 
 import { brancher, carteDe } from './cartes.js';
-import { ecart, entete, hasard, ligne as ligneDeTableau, moyenne } from './tableau.js';
+import { ecart, entete, hasard, ligne as ligneDeTableau, moyenne, pourcent } from './tableau.js';
 
 const VOISINS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
@@ -128,7 +128,7 @@ function parDepart(): void {
   const S = carte.START_POSITIONS;
   const loin = (d: StartKey): StartKey => START_KEYS.reduce((a, b) => (distance(d, b) > distance(d, a) ? b : a));
   const distance = (a: StartKey, b: StartKey): number => Math.hypot(S[a].at.col - S[b].at.col, S[a].at.row - S[b].at.row);
-  const MESURES = ['revenu par jour (écus)', 'puissance des armées', 'niveau du meilleur héros', 'gisements tenus', 'cités et bourgs', 'ouvrages bâtis', 'lieux visités', 'combats gagnés', 'pays découvert (%)'] as const;
+  const MESURES = ['revenu par jour (écus)', 'puissance des armées', 'niveau du meilleur héros', 'gisements tenus', 'cités et bourgs', 'ouvrages bâtis', 'lieux visités', 'combats gagnés', 'cases découvertes'] as const;
   /** jour → mesure → départ → graines */
   const releves = new Map<number, number[][][]>();
   for (let n = 1; n <= Number(nb); n++) {
@@ -154,7 +154,7 @@ function parDepart(): void {
           cites.reduce((s, c) => s + c.built.length, 0),
           visites,
           victoires,
-          (100 * moi.fog.reduce((s, f) => s + (f ? 1 : 0), 0)) / moi.fog.length,
+          moi.fog.reduce((s, f) => s + (f ? 1 : 0), 0),
         ].forEach((v, m) => tableau[m]![d]!.push(v));
       }
     });
@@ -163,6 +163,6 @@ function parDepart(): void {
   for (const [jour, tableau] of releves) {
     console.log(`\n${entete(`Au soir du jour ${String(jour)}`, START_KEYS.map((k) => S[k].label))}`);
     MESURES.forEach((nom, m) => console.log(ligneDeTableau(nom, tableau[m]!)));
-    console.log(`  écart moyen des ${String(MESURES.length)} mesures : ${moyenne(tableau.map((t) => ecart(t.map(moyenne)))).toFixed(1)} %, dont le hasard ferait ${moyenne(tableau.map(hasard)).toFixed(1)} %`);
+    console.log(`  écart moyen des ${String(MESURES.length)} mesures : ${moyenne(tableau.map((t) => ecart(t.map(moyenne)))).toFixed(1)} %, dont le hasard ferait ${pourcent(moyenne(tableau.map(hasard)), 1)}`);
   }
 }

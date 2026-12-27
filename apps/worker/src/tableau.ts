@@ -24,6 +24,9 @@ export function hasard(releves: readonly (readonly number[])[]): number {
   return (100 * 2.326 * Math.sqrt(variance / n)) / m;
 }
 
+/** Une seule graine ne dit rien du hasard : un tiret plutôt qu'un NaN. */
+export const pourcent = (x: number, decimales = 0): string => (Number.isNaN(x) ? '—' : `${x.toFixed(decimales)} %`);
+
 const NOM = 34;
 const COLONNE = 16;
 export const entete = (titre: string, departs: readonly string[]): string => titre.padEnd(NOM) + departs.map((d) => d.padStart(COLONNE)).join('') + '     écart    hasard';
@@ -32,5 +35,5 @@ export const entete = (titre: string, departs: readonly string[]): string => tit
 export function ligne(nom: string, releves: readonly (readonly number[])[], moins = false): string {
   const n = (x: number): string => (x >= 100 ? Math.round(x).toString() : x.toFixed(1));
   const cases = releves.map((xs) => `${n(moyenne(xs))} (${n(moins ? Math.max(...xs) : Math.min(...xs))})`.padStart(COLONNE));
-  return `${`  ${nom}`.padEnd(NOM)}${cases.join('')}  ${`${ecart(releves.map(moyenne)).toFixed(0)} %`.padStart(8)}${`${hasard(releves).toFixed(0)} %`.padStart(10)}`;
+  return `${`  ${nom}`.padEnd(NOM)}${cases.join('')}  ${pourcent(ecart(releves.map(moyenne))).padStart(8)}${pourcent(hasard(releves)).padStart(10)}`;
 }
