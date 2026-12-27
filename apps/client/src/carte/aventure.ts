@@ -6,6 +6,7 @@ import { CameraStrategie, brancherGestes } from './camera.js';
 import { Effets } from './effets.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
 import { lieu, type Lieu } from './lieux.js';
+import { hauteurPassage } from './ponts.js';
 import { construireRelief, type Relief } from './relief.js';
 import { PASSAGE, RAMASSES, Seuils } from './seuils.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
@@ -17,7 +18,7 @@ import type { FicheBatie } from '../rendu/batisse.js';
 import { morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
 import { Figurine } from '../rendu/figurine.js';
-import { charger, exemplaire } from '../rendu/modeles.js';
+import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules, type Emission } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
@@ -349,17 +350,7 @@ export class SceneAventure implements Tableau {
   }
 
   private hauteurMarche(x: number, z: number): number {
-    let h = this.relief.hauteur(x, z);
-    for (const p of this.relief.ponts) {
-      const d = Math.hypot(p.col + 0.5 - x, p.row + 0.5 - z);
-      if (d < 0.95) h = Math.max(h, this.niveauPont(p) * THREE.MathUtils.smoothstep(0.95 - d, 0, 0.4) + h * (1 - THREE.MathUtils.smoothstep(0.95 - d, 0, 0.4)));
-    }
-    return h;
-  }
-
-  private niveauPont(p: { col: number; row: number }): number {
-    const i = Math.round((p.row + 0.5) * 4) * this.relief.hc + Math.round((p.col + 0.5) * 4);
-    return this.relief.eauNiveau[i]! + 0.36;
+    return hauteurPassage(this.relief, x, z);
   }
 
   private rayon(x: number, y: number): THREE.Ray {
@@ -720,22 +711,6 @@ export class SceneAventure implements Tableau {
     }
     draps.setColorAt(0, new THREE.Color(1, 1, 1));
     this.drapeaux = { mats, draps };
-    /* les ponts, posés une fois pour toutes */
-    await charger('pont-0', {})
-      .then((m) => {
-        if (m.peint) return;
-        const t = m.boite.getSize(new THREE.Vector3());
-        const im = new THREE.InstancedMesh(m.geometrie, m.matiere, this.relief.ponts.length);
-        const long = Math.max(t.x, t.z);
-        this.relief.ponts.forEach((p, i) => {
-          const k = 1.75 / long;
-          im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.col + 0.5, this.niveauPont(p) - t.y * k * 0.62, p.row + 0.5), new THREE.Quaternion().setFromAxisAngle(HAUT, p.angle + (t.z > t.x ? Math.PI / 2 : 0)), new THREE.Vector3(k, k, k)));
-        });
-        im.castShadow = im.receiveShadow = true;
-        im.computeBoundingSphere();
-        this.scene.add(im);
-      })
-      .catch(() => undefined);
   }
 
   private majDrapeaux(g: GameState, immediat: boolean): void {
