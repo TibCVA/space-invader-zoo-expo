@@ -629,7 +629,9 @@ function FinDuTour({ g, moi, occupe, attente, table }: { g: GameState; moi: Play
   const mien = g.activePlayer === moi;
   const libres = g.players[moi]!.heroes.map((u) => g.heroes[u]).filter((h): h is HeroInstance => Boolean(h && h.movement >= 100 && !h.inTown));
   const niveau = g.players[moi]!.heroes.some((u) => g.heroes[u]?.pendingLevelUp);
-  useEffect(() => setDemande(false), [g.turn, g.activePlayer]);
+  /* un tiroir ouvert prend la place de la question */
+  const tiroir = utiliser(tiroirs, (t) => t.ouvert);
+  useEffect(() => setDemande(false), [g.turn, g.activePlayer, tiroir]);
   const finir = (): void => {
     setDemande(false);
     sonner('page');
