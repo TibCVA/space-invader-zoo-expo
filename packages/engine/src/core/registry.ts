@@ -27,6 +27,7 @@ import type {
   ArmyStack,
   ArtifactDef,
   ArtifactId,
+  AventureDef,
   BuildingDef,
   BuildingId,
   CombatAction,
@@ -48,6 +49,7 @@ import type {
   RegionId,
   RencontreDef,
   Resources,
+  ScenesDesDames,
   SkillDef,
   SkillEffect,
   SkillId,
@@ -104,6 +106,12 @@ export interface ContentPack {
   WEEK_EVENTS: readonly WeekEventDef[];
   /** Rencontres de la route ; absentes du contenu de secours. */
   RENCONTRES?: readonly RencontreDef[];
+  /** Celles que seule la grande carte connaît : la première liste, elle, ne bouge plus. */
+  RENCONTRES_GRANDE?: readonly RencontreDef[];
+  /** Aventures à étapes de la grande carte. */
+  AVENTURES?: readonly AventureDef[];
+  /** Ce que disent Mimi et Lilette quand on repasse les voir. */
+  SCENES_DES_DAMES?: ScenesDesDames;
   NEUTRAL_GUARDS: readonly GuardTemplate[];
   creature(id: CreatureId): CreatureDef;
   hero(id: HeroId): HeroDef;
@@ -199,7 +207,7 @@ export interface WorldModulePack {
   /** Rencontres de la route (absentes du monde de secours). */
   /** Avant de tirer l'épée contre une garde : écoute-t-elle ? `attente` : le joueur doit répondre. */
   parlementer?(state: GameState, hero: HeroInstance, obj: MapObject): { events: GameEvent[]; issue: 'combat' | 'attente' | 'passe' };
-  tenterRencontre?(state: GameState, world: WorldMap, hero: HeroInstance, pas: number): GameEvent[];
+  tenterRencontre?(state: GameState, world: WorldMap, hero: HeroInstance, pas: number, trace?: readonly MapCoord[]): GameEvent[];
   refusRencontre?(state: GameState, hero: HeroInstance, choix: number): string | null;
   repondreRencontre?(state: GameState, world: WorldMap, hero: HeroInstance, choix: number): GameEvent[];
   oublierRencontres?(state: GameState): void;

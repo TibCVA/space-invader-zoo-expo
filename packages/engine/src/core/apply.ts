@@ -352,7 +352,7 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       }
       if (outcome.stopped) journal(next, player, outcome.stopped, 'info');
       if (outcome.combatStarted) invalidateWorldCache(world);
-      else events.push(...(worldModule().tenterRencontre?.(next, world, hero, outcome.steps.length) ?? []));
+      else events.push(...(worldModule().tenterRencontre?.(next, world, hero, outcome.steps.length, outcome.steps) ?? []));
       break;
     }
 

@@ -56,6 +56,8 @@ import {
   revealFog,
   sameCoord,
 } from '../core/index.js';
+import { accrocherAventure, aventureIci, clefHonneur } from './aventures.js';
+import { retenirLesCites, sceneDeLaSemaine } from './dames.js';
 import { acquireArtifact, artifactDefOf } from './artifacts.js';
 import {
   allObjects,
@@ -73,9 +75,9 @@ import {
   joinFr,
   ledgerInt,
   markVisited,
+  milliers,
   notice,
   numberWord,
-  milliers,
   objectName,
   playerName,
   pluralize,
@@ -725,6 +727,11 @@ export function visitObject(
     }
   }
 
+  /* la visite d'abord ; ensuite, si une histoire attend ici, elle se présente */
+  return [...visiter(state, world, hero, live, accord), ...accrocherAventure(state, hero, live)];
+}
+
+function visiter(state: GameState, world: WorldMap, hero: HeroInstance, live: MapObject, accord?: 'tout' | 'moitie'): GameEvent[] {
   switch (live.kind) {
     case 'ressource':
       return visitResource(state, hero, live);
@@ -783,7 +790,7 @@ export function visitObject(
       return visitMarcheNoir(state, hero, live);
     case 'obstacle':
     default:
-      return [notice(owner, 'Il n’y a rien à prendre ici, seulement du vent et des pierres.', 'info')];
+      return [notice(hero.owner, 'Il n’y a rien à prendre ici, seulement du vent et des pierres.', 'info')];
   }
 }
 
@@ -1373,7 +1380,12 @@ function visitQuest(state: GameState, world: WorldMap, hero: HeroInstance, obj: 
   const bag = dataBag(obj, 'quete');
   const honoured = Array.isArray(bag.honore) ? (bag.honore as string[]) : [];
 
+  const grande = estGrandeCarte(state);
   if (honoured.includes(hero.owner)) {
+    if (grande) {
+      const scene = aventureIci(state, hero.owner, obj) ? null : sceneDeLaSemaine(state, hero, obj);
+      return scene ? [...scene, visited(hero, obj, 'dame')] : [notice(hero.owner, 'On vous connaît, ici.', 'info'), visited(hero, obj, 'doleance_close')];
+    }
     return [
       notice(
         hero.owner,
@@ -1403,6 +1415,13 @@ function visitQuest(state: GameState, world: WorldMap, hero: HeroInstance, obj: 
   honoured.push(hero.owner);
   honoured.sort();
   bag.honore = honoured;
+  if (grande) {
+    setLedgerInt(state, clefHonneur(obj, hero.owner), state.turn);
+    if (obj.data.dame) {
+      bag.passes = [...((bag.passes as string[] | undefined) ?? []), hero.def];
+      retenirLesCites(state, hero.owner, obj);
+    }
+  }
 
   const reward: Partial<Resources> = {
     [terms.rewardResource]: withScouting(hero, terms.rewardAmount),
@@ -1771,6 +1790,9 @@ function visitMonolithe(
   hero.path = null;
   quitterCite(state, hero);
   markVisited(jumeau, hero.owner);
+  /* on arrive dans le dos de ceux qui gardaient l'autre pierre : ils n'attendaient personne par là */
+  const surpris = estGrandeCarte(state) && jumeau.guard?.length ? stackNames(jumeau.guard) : null;
+  if (surpris) delete jumeau.guard;
   revealFog(state, world, hero.owner, hero.at, heroStats(state, hero).vision);
   return [
     notice(
@@ -1779,6 +1801,7 @@ function visitMonolithe(
         `et le pays a changé autour de la jumelle.`,
       'info',
     ),
+    ...(surpris ? [notice(hero.owner, `De l’autre côté, ${surpris} regardaient dans l’autre sens. On ne garde pas une pierre d’où sortent les gens : ils plient bagage.`, 'info')] : []),
     /* Le contrat d'événements n'a pas de téléportation : un déplacement d'un
        seul pas, au coût nul, dit exactement ce que la vue doit savoir. */
     { type: 'HeroMoved', hero: hero.uid, path: [{ col: hero.at.col, row: hero.at.row }], costSpent: 0 },
@@ -1790,9 +1813,6 @@ function visitMonolithe(
 
 function visitObelisque(
   state: GameState,
-  /* on arrive dans le dos de ceux qui gardaient l'autre pierre : ils n'attendaient personne par là */
-  const surpris = estGrandeCarte(state) && jumeau.guard?.length ? stackNames(jumeau.guard) : null;
-  if (surpris) delete jumeau.guard;
   world: WorldMap,
   hero: HeroInstance,
   obj: MapObject,
@@ -1801,7 +1821,6 @@ function visitObelisque(
   if (lecteurs[hero.owner] === true) {
     return [
       notice(hero.owner, `Votre maison a déjà relevé les marques de ${objectName(obj, 'ce montjoie')}.`, 'info'),
-    ...(surpris ? [notice(hero.owner, `De l’autre côté, ${surpris} regardaient dans l’autre sens. On ne garde pas une pierre d’où sortent les gens : ils plient bagage.`, 'info')] : []),
       visited(hero, obj, 'montjoie_deja'),
     ];
   }
@@ -1836,25 +1855,6 @@ function visitTenteClef(state: GameState, hero: HeroInstance, obj: MapObject): G
   ];
 }
 
-function visitGardeFrontiere(
-  state: GameState,
-  world: WorldMap,
-  hero: HeroInstance,
-  obj: MapObject,
-): GameEvent[] {
-  const couleur = dataString(obj, 'couleur') ?? 'grenat';
-  const key = `${OBJECT_TUNING.laissezPasserLedgerKey}.${couleur}.${hero.owner}`;
-  if (obj.spent) {
-    return [notice(hero.owner, `Le poste est ouvert : la barrière pend sur son montant.`, 'info')];
-  }
-  if (ledgerInt(state, key, 0) !== 1) {
-    return [
-      notice(
-        hero.owner,
-        `Le poste de péage barre le col : « laissez-passer ${couleur}, ou demi-tour ». ` +
-          `Le bureau des passes de cette couleur se trouve quelque part sur la carte.`,
-        'warn',
-      ),
 /** Le dépôt des saisies : rien à franchir, tout à reprendre, pour qui montre le bon papier. */
 function visitDepot(state: GameState, hero: HeroInstance, obj: MapObject, couleur: string, enRegle: boolean): GameEvent[] {
   const nom = objectName(obj, 'Le dépôt des saisies');
@@ -1877,6 +1877,26 @@ function visitDepot(state: GameState, hero: HeroInstance, obj: MapObject, couleu
   ];
 }
 
+function visitGardeFrontiere(
+  state: GameState,
+  world: WorldMap,
+  hero: HeroInstance,
+  obj: MapObject,
+): GameEvent[] {
+  const couleur = dataString(obj, 'couleur') ?? 'grenat';
+  const key = `${OBJECT_TUNING.laissezPasserLedgerKey}.${couleur}.${hero.owner}`;
+  if (dataString(obj, 'bureau')) return visitDepot(state, hero, obj, couleur, ledgerInt(state, key, 0) === 1);
+  if (obj.spent) {
+    return [notice(hero.owner, `Le poste est ouvert : la barrière pend sur son montant.`, 'info')];
+  }
+  if (ledgerInt(state, key, 0) !== 1) {
+    return [
+      notice(
+        hero.owner,
+        `Le poste de péage barre le col : « laissez-passer ${couleur}, ou demi-tour ». ` +
+          `Le bureau des passes de cette couleur se trouve quelque part sur la carte.`,
+        'warn',
+      ),
       visited(hero, obj, 'peage_refus'),
     ];
   }
@@ -1885,7 +1905,6 @@ function visitDepot(state: GameState, hero: HeroInstance, obj: MapObject, couleu
      calcul de chemin doit le réapprendre immédiatement. */
   obj.footprint = [{ col: obj.entrance.col, row: obj.entrance.row }];
   invalidateWorldCache(world);
-  if (dataString(obj, 'bureau')) return visitDepot(state, hero, obj, couleur, ledgerInt(state, key, 0) === 1);
   markVisited(obj, hero.owner);
   return [
     notice(

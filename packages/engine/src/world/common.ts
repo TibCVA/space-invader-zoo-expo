@@ -127,6 +127,9 @@ export function heroName(hero: HeroInstance): string {
   return def ? def.name : hero.uid;
 }
 
+/** Nom d'un héros d'après son identifiant de contenu, qu'il soit encore de la partie ou non. */
+export const nomDuHeros = (def: string): string => content().HEROES[def]?.name ?? def;
+
 /** Nom complet d'un héros : « Thibaut, Maître des chemins ». */
 export function heroFullName(hero: HeroInstance): string {
   const def = content().HEROES[hero.def];
