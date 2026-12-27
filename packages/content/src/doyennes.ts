@@ -67,7 +67,7 @@ export const SCENES_DES_DAMES: ScenesDesDames = {
         ],
       },
       cousin: {
-        texte: '« J’ai eu la visite de {cousin}. Une mine superbe. » Mimi vous regarde de la tête aux bottes, s’arrête aux bottes, et vous avance une chaise.',
+        texte: '« J’ai eu de la visite : {cousin}. Une mine superbe. » Mimi vous regarde de la tête aux bottes, s’arrête aux bottes, et vous avance une chaise.',
         choix: [
           dire('« On a parlé de moi ? »', '« En bien. J’ai corrigé deux ou trois choses. » Elle ne dira pas lesquelles, mais elle vous ressert.'),
           dire('« Il reste de la tarte ? »', '« Non. » Elle va chercher l’autre, qu’elle avait mise de côté. « Tu ne le dis à personne. » Vous ne le dites à personne pendant presque une lieue.'),
