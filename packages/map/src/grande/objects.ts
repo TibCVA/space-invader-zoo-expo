@@ -285,7 +285,6 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'granit_chabany', at: c(10, 124), resource: 'granit', amount: 2, label: 'Carrière de Chabany', ring: 2 },
   { key: 'peage_railleres', at: c(20, 138), resource: 'ecus', amount: 350, label: 'Péage des Raillères', ring: 2 },
   { key: 'sel_pouzet', at: c(34, 76), resource: 'sel', amount: 2, label: 'Grenier à sel de Pouzet', ring: 2 },
-  { key: 'sel_bregeat', at: c(5, 54), resource: 'sel', amount: 2, label: 'Grenier à sel du Bregeat', ring: 2 },
   { key: 'fer_oule', at: c(67, 98), resource: 'fer', amount: 2, label: "Minière de l'Oule", ring: 2 },
   { key: 'fer_prades', at: c(18, 48), resource: 'fer', amount: 2, label: 'Minière des Prades', ring: 2 },
   { key: 'essence_guet', at: c(56, 62), resource: 'essence', amount: 2, label: 'Brûlerie du Roc du Guet', ring: 2 },
@@ -297,6 +296,9 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'sel_dole', at: c(129, 25), resource: 'sel', amount: 2, label: 'Grenier à sel du Bois de Dole', ring: 2 },
   { key: 'fer_gouttenoire', at: c(138, 46), resource: 'fer', amount: 2, label: 'Minière de Gouttenoire', ring: 2 },
   { key: 'essence_muron', at: c(154, 46), resource: 'essence', amount: 2, label: 'Brûlerie du Bois Muron', ring: 2 },
+  { key: 'granit_rorie', at: c(156, 62), resource: 'granit', amount: 2, label: 'Carrière de la Rorie', ring: 2 },
+  { key: 'peage_combes', at: c(123, 59), resource: 'ecus', amount: 350, label: 'Péage des Combes', ring: 2 },
+  { key: 'fer_petel', at: c(111, 64), resource: 'fer', amount: 2, label: 'Minière de la Loge Pétel', ring: 2 },
   { key: 'fildor_villeneuve', at: c(151, 31), resource: 'filDor', amount: 2, label: 'Filature de Villeneuve', ring: 2 },
   // Pays de Noirétable
   { key: 'bois_souches', at: c(117, 142), resource: 'bois', amount: 2, label: 'Coupe des Trois Souches', ring: 2 },
@@ -305,18 +307,16 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'sel_bruchet', at: c(144, 142), resource: 'sel', amount: 2, label: 'Grenier à sel du Bruchet', ring: 2 },
   { key: 'fer_clos', at: c(102, 161), resource: 'fer', amount: 2, label: 'Minière des Clos', ring: 2 },
   { key: 'essence_rambe', at: c(110, 130), resource: 'essence', amount: 2, label: 'Brûlerie du Puy de Rambe', ring: 2 },
+  { key: 'sel_os', at: c(107, 107), resource: 'sel', amount: 2, label: 'Grenier à sel des Os', ring: 2 },
+  { key: 'essence_vimort', at: c(130, 150), resource: 'essence', amount: 2, label: 'Brûlerie du Vimort', ring: 2 },
   { key: 'fildor_pra', at: c(155, 128), resource: 'filDor', amount: 2, label: 'Filature de la Pra', ring: 2 },
   // Marche de La Renaudie
   { key: 'bois_cher', at: c(123, 251), resource: 'bois', amount: 2, label: 'Coupe du Cher du Loup', ring: 2 },
   { key: 'granit_favier', at: c(54, 230), resource: 'granit', amount: 2, label: 'Carrière de Favier', ring: 2 },
-  { key: 'granit_migois', at: c(147, 234), resource: 'granit', amount: 2, label: 'Carrière du Bois de Migois', ring: 2 },
   { key: 'peage_noviche', at: c(52, 245), resource: 'ecus', amount: 350, label: 'Péage de la Noviche', ring: 2 },
-  { key: 'peage_martignies', at: c(10, 228), resource: 'ecus', amount: 350, label: 'Péage des Martignies', ring: 2 },
   { key: 'sel_vialette', at: c(30, 229), resource: 'sel', amount: 2, label: 'Grenier à sel de la Vialette', ring: 2 },
   { key: 'fer_plat', at: c(121, 216), resource: 'fer', amount: 2, label: 'Minière du Plat', ring: 2 },
-  { key: 'fer_montbout', at: c(69, 180), resource: 'fer', amount: 2, label: 'Minière de Montbout', ring: 2 },
   { key: 'essence_reculon', at: c(101, 200), resource: 'essence', amount: 2, label: 'Brûlerie du Reculon', ring: 2 },
-  { key: 'essence_dames', at: c(134, 232), resource: 'essence', amount: 2, label: 'Brûlerie du Bois des Dames', ring: 2 },
   { key: 'fildor_catherines', at: c(108, 243), resource: 'filDor', amount: 2, label: 'Filature des Catherines', ring: 2 },
 ];
 
@@ -1019,7 +1019,7 @@ function nommer(b: Builder, famille: string, at: MapCoord): string {
 /** Un butin bien tenu vaut moins tant qu'on ne peut pas le prendre : l'escompte de risque, en points de base. */
 const risque = (garde: readonly ArmyStack[] | undefined): number => Math.max(2000, 10000 - Math.trunc(guardPower(garde) / 3));
 
-/** Crédite TOUS les départs qui peuvent atteindre ce lieu, chacun selon sa distance : en valeur, et en nombre. */
+/** Crédite TOUS les départs qui peuvent atteindre ce lieu, chacun selon ses chances de le garder : en valeur, et en nombre. */
 function crediter(b: Builder, obj: MapObject): void {
   const { attribue, champs, fermes, familles } = b.repartiteur;
   const i = obj.at.row * COLS + obj.at.col;
@@ -1027,9 +1027,13 @@ function crediter(b: Builder, obj: MapObject): void {
   const cle = cleEspacement(obj.kind, obj.data);
   let compte = familles.get(cle);
   if (!compte) familles.set(cle, (compte = START_KEYS.map(() => 0)));
+  /* La partie se joue moitié portes closes, moitié portes forcées : ce qui dort derrière une porte compte à demi. */
+  const acces = START_KEYS.map((_, k) => Math.trunc((portee(champs[k][i]) + portee(fermes[k][i])) / 2));
+  const tous = Math.max(1, acces.reduce((t, a) => t + a, 0));
   for (let k = 0; k < START_KEYS.length; k++) {
-    /* La partie se joue moitié portes closes, moitié portes forcées : ce qui dort derrière une porte compte à demi. */
-    const part = Math.trunc((portee(champs[k][i]) + portee(fermes[k][i])) / 2);
+    /* Ce que d'autres convoitent, on ne le garde pas toujours : chacun compte sa part de chance. Sans cela, un coin
+       perdu que personne ne dispute vaut autant qu'un pays partagé avec un voisin, et c'est lui qui gagne. */
+    const part = Math.trunc((acces[k] * acces[k]) / tous);
     attribue[k] += Math.trunc((net * part) / 10000);
     compte[k] += part;
   }
