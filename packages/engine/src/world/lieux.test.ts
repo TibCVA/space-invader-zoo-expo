@@ -318,6 +318,52 @@ describe('le catalogue de la densification', () => {
     expect(peage.footprint.length).toBe(1);
   });
 
+  /** La même partie, sur un monde qui se dit grand. */
+  const surLaGrande = (seed = 424242) => {
+    const f = fixture(seed);
+    f.state.mapVersion = '5.0.0-essai';
+    return { ...f, hero: f.state.heroes[f.state.players.P1.heroes[0]] };
+  };
+  const porte = (h: { artifacts: object; backpack: string[] }, id: string): number => [...Object.values(h.artifacts), ...h.backpack].filter((a) => a === id).length;
+
+  it('le dépôt des saisies renvoie au bureau, puis rend tout ce qu’il tient, une seule fois', () => {
+    const { state, world, hero } = surLaGrande();
+    const data = { couleur: 'azur', name: 'Dépôt des saisies azur', bureau: 'au bureau de Mousset', ecus: 3000, artifact: 'carte_du_senechal' };
+    const depot = place(state, 'O_t_depot', 'garde_frontiere', hero.at.col, hero.at.row, { ...data });
+    const avant = state.players.P1.resources.ecus;
+    const refus = visitObject(state, world, hero, depot);
+    expect(refus.some((e) => e.type === 'Notice' && e.text.includes('au bureau de Mousset'))).toBe(true);
+    expect([depot.spent, state.players.P1.resources.ecus]).toEqual([undefined, avant]);
+
+    visitObject(state, world, hero, place(state, 'O_t_bureau', 'tente_clef', hero.at.col, hero.at.row, { couleur: 'azur' }));
+    visitObject(state, world, hero, depot);
+    expect([depot.spent, state.players.P1.resources.ecus, porte(hero, 'carte_du_senechal')]).toEqual([true, avant + 3000, 1]);
+    visitObject(state, world, hero, depot);
+    expect([state.players.P1.resources.ecus, porte(hero, 'carte_du_senechal')]).toEqual([avant + 3000, 1]);
+  });
+
+  it('un repaire vidé deux fois ne rend sa relique qu’une fois', () => {
+    const { state, world, hero } = surLaGrande();
+    const repaire = place(state, 'O_t_repaire', 'banque', hero.at.col, hero.at.row, { ecus: 2000, artifact: 'carte_du_senechal' });
+    visitObject(state, world, hero, repaire);
+    expect([porte(hero, 'carte_du_senechal'), repaire.data.artifact]).toEqual([1, undefined]);
+    repaire.spent = false; // la vermine est revenue
+    const avant = state.players.P1.resources.ecus;
+    visitObject(state, world, hero, repaire);
+    expect([state.players.P1.resources.ecus - avant, porte(hero, 'carte_du_senechal')]).toEqual([2000, 1]);
+  });
+
+  it('passer une pierre levée libère sa jumelle de sa garde', () => {
+    const { state, world, hero } = surLaGrande();
+    const garde = [{ creature: 'granit_t1', count: 20 }];
+    const [a, b] = [place(state, 'O_t_p1', 'monolithe', hero.at.col, hero.at.row, { jumeau: 'O_t_p2' }), place(state, 'O_t_p2', 'monolithe', hero.at.col + 6, hero.at.row, { jumeau: 'O_t_p1' })];
+    b.guard = garde;
+    visitObject(state, world, hero, a);
+    expect([hero.at, b.guard]).toEqual([b.entrance, undefined]);
+    visitObject(state, world, hero, b);
+    expect(hero.at).toEqual(a.entrance);
+  });
+
   it('le cartographe vend la révélation d’une région entière', () => {
     const { state, world } = fixture();
     const hero = state.heroes[state.players.P1.heroes[0]];

@@ -446,9 +446,11 @@ export function acquireArtifact(
   hero: HeroInstance,
   artifact: ArtifactId,
   autoEquip = true,
+  /** un prix qui n'existe qu'une fois : il se prend, même besace pleine */
+  unique = false,
 ): GameEvent[] {
   const def = artifactDefOf(artifact);
-  if (hero.backpack.length >= ARTIFACT_TUNING.backpackMax) {
+  if (!unique && hero.backpack.length >= ARTIFACT_TUNING.backpackMax) {
     return [
       notice(
         hero.owner,

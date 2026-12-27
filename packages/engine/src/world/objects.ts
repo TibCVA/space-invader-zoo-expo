@@ -51,6 +51,7 @@ import {
   armySlotsFree,
   invalidateWorldCache,
   isExplored,
+  estGrandeCarte,
   recruitCost,
   revealFog,
   sameCoord,
@@ -74,6 +75,7 @@ import {
   markVisited,
   notice,
   numberWord,
+  milliers,
   objectName,
   playerName,
   pluralize,
@@ -1740,7 +1742,12 @@ function visitBanque(state: GameState, hero: HeroInstance, obj: MapObject): Game
     visited(hero, obj, 'banque_videe'),
   ];
   const artifact = dataString(obj, 'artifact') as ArtifactId | null;
-  if (artifact) events.push(...acquireArtifact(state, hero, artifact));
+  if (artifact) {
+    /* la relique n'y était qu'une fois, elle se prend même besace pleine ; l'or, lui, revient avec la vermine */
+    const unique = estGrandeCarte(state);
+    if (unique) delete obj.data.artifact;
+    events.push(...acquireArtifact(state, hero, artifact, true, unique));
+  }
   return events;
 }
 
@@ -1783,6 +1790,9 @@ function visitMonolithe(
 
 function visitObelisque(
   state: GameState,
+  /* on arrive dans le dos de ceux qui gardaient l'autre pierre : ils n'attendaient personne par là */
+  const surpris = estGrandeCarte(state) && jumeau.guard?.length ? stackNames(jumeau.guard) : null;
+  if (surpris) delete jumeau.guard;
   world: WorldMap,
   hero: HeroInstance,
   obj: MapObject,
@@ -1791,6 +1801,7 @@ function visitObelisque(
   if (lecteurs[hero.owner] === true) {
     return [
       notice(hero.owner, `Votre maison a déjà relevé les marques de ${objectName(obj, 'ce montjoie')}.`, 'info'),
+    ...(surpris ? [notice(hero.owner, `De l’autre côté, ${surpris} regardaient dans l’autre sens. On ne garde pas une pierre d’où sortent les gens : ils plient bagage.`, 'info')] : []),
       visited(hero, obj, 'montjoie_deja'),
     ];
   }
@@ -1816,7 +1827,9 @@ function visitTenteClef(state: GameState, hero: HeroInstance, obj: MapObject): G
     notice(
       hero.owner,
       `Le scribe du bureau appose son sceau : votre maison porte désormais le laissez-passer ` +
-        `${couleur}. Les postes de péage de cette couleur s'ouvriront.`,
+        (estGrandeCarte(state)
+          ? `${couleur}. Au dépôt des saisies de cette couleur, il ouvre la grille.`
+          : `${couleur}. Les postes de péage de cette couleur s'ouvriront.`),
       'info',
     ),
     visited(hero, obj, 'passe_obtenu'),
@@ -1842,6 +1855,28 @@ function visitGardeFrontiere(
           `Le bureau des passes de cette couleur se trouve quelque part sur la carte.`,
         'warn',
       ),
+/** Le dépôt des saisies : rien à franchir, tout à reprendre, pour qui montre le bon papier. */
+function visitDepot(state: GameState, hero: HeroInstance, obj: MapObject, couleur: string, enRegle: boolean): GameEvent[] {
+  const nom = objectName(obj, 'Le dépôt des saisies');
+  if (obj.spent) return [notice(hero.owner, `${nom} est vide. Le garde garde quand même : personne ne lui a dit d’arrêter.`, 'info')];
+  markVisited(obj, hero.owner);
+  if (!enRegle) {
+    return [
+      notice(hero.owner, `Tout ce que la douane a saisi depuis vingt ans est là, derrière une grille. « Laissez-passer ${couleur}, s’il vous plaît. » Il se demande ici : ${dataString(obj, 'bureau')}.`, 'warn'),
+      visited(hero, obj, 'depot_refus'),
+    ];
+  }
+  obj.spent = true;
+  const artifact = dataString(obj, 'artifact') as ArtifactId | null;
+  const ecus = dataInt(obj, 'ecus', 0);
+  return [
+    ...(ecus > 0 ? giveResources(state, hero.owner, { ecus }, 'dépôt des saisies') : []),
+    notice(hero.owner, `Le garde lit le laissez-passer ${couleur} à l’endroit, puis à l’envers, et pousse la grille. ${ecus > 0 ? `${milliers(ecus)} écus saisis à des gens qui ne sont jamais revenus.` : 'Tout est à vous.'} On vous fait signer trois fois.`, 'info'),
+    ...(artifact ? acquireArtifact(state, hero, artifact, true, true) : []),
+    visited(hero, obj, 'depot_ouvert'),
+  ];
+}
+
       visited(hero, obj, 'peage_refus'),
     ];
   }
@@ -1850,6 +1885,7 @@ function visitGardeFrontiere(
      calcul de chemin doit le réapprendre immédiatement. */
   obj.footprint = [{ col: obj.entrance.col, row: obj.entrance.row }];
   invalidateWorldCache(world);
+  if (dataString(obj, 'bureau')) return visitDepot(state, hero, obj, couleur, ledgerInt(state, key, 0) === 1);
   markVisited(obj, hero.owner);
   return [
     notice(
