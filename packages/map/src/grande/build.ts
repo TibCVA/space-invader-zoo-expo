@@ -348,13 +348,6 @@ export function buildTerrain(): TerrainBuild {
   return terrainCache;
 }
 
-/** Réinitialise le cache du terrain. Réservé aux tests et aux mesures. */
-export function resetTerrainCache(): void {
-  terrainCache = null;
-  worldCache.clear();
-  economyCache.clear();
-}
-
 /* ── Monde complet ──────────────────────────────────────────────────────── */
 
 const worldCache = new Map<number, WorldMap>();
