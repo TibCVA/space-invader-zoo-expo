@@ -2347,18 +2347,7 @@ function seedDensification(
     });
   }, startDist, { kind: 'moulin', data: {} }, (i) => eau[i] <= 2);
 
-  /* — Pierres levées : 12 paires, jumelées loin l'une de l'autre — */
-  const bornes: MapObject[] = [];
-  poserEspaces(b, spots, 24, 26, (at) => {
-    const o = place(b, 'monolithe', at, { jumeau: '', name: nommer(b, 'Pierre levée', at) });
-    if (o) bornes.push(o);
-  }, startDist, { kind: 'monolithe', data: {} }, (i) => surUneHauteur(ctx, i));
-  /* Apparier la plus proche avec la plus lointaine : chaque paire raccourcit
-     vraiment la carte au lieu de relier deux voisines. */
-  bornes.sort((x, y) => idx(x.at.col, x.at.row) - idx(y.at.col, y.at.row));
-  bornes.forEach((o, k) => {
-    o.data.jumeau = bornes[bornes.length - 1 - k].uid;
-  });
+  seedPierresLevees(b, rng, ctx, startDist, spots);
 
   /* — Montjoies : 20, cartographes : 6, colporteurs : 8 — */
   poserEspaces(b, spots, 20, 30, (at) => {
@@ -2376,6 +2365,75 @@ function seedDensification(
       name: nommer(b, 'Colporteurs', at),
     });
   }, startDist, { kind: 'marche_noir', data: {} });
+}
+
+/** Six paires de pierres levées : assez pour qu'un raccourci se cherche, trop peu pour que la carte rapetisse. */
+const PAIRES_DE_PIERRES = 6;
+/** Quatre à huit jours de marche entre deux jumelles, en laissant de quoi contourner les lieux semés ensuite : en
+ *  deçà le raccourci n'en est pas un, au-delà il casse le pays. */
+const JUMELLES = [7600, 12400] as const;
+/** Loin des portes : douze cases et un jour au moins de toute capitale. */
+const PIERRE_LOIN_CASES = 12;
+/** Ce qui doit rester de la route entre deux capitales, en points de base. Les chemins semés après coup rognent
+ *  encore un peu : on vise 68 % pour en tenir 60. */
+const ROUTE_GARDEE_BP = 6800;
+const ECART_PIERRES = 20;
+
+function seedPierresLevees(b: Builder, rng: RngState, ctx: ObjectContext, startDist: Uint16Array, spots: readonly number[]): void {
+  const SANS_FIN = 0x3fffffff;
+  const capitales = START_KEYS.map((k) => START_POSITIONS[k].at);
+  const cases = capitales.map((at) => idx(at.col, at.row));
+  /* Les distances de chaque capitale, raccourcis déjà posés compris : c'est l'enchaînement qui casse un pays. */
+  const depuis = capitales.map((at) => costFieldFrom(ctx, at, SANS_FIN));
+  const avant = depuis.map((f) => cases.map((i) => f[i]));
+  const possibles = [...new Set(spots)].filter((i) => startDist[i] >= PIERRE_LOIN_CASES && depuis.every((f) => f[i] >= JOUR_DE_MARCHE && f[i] < SANS_FIN));
+  const hauteurs = possibles.filter((i) => surUneHauteur(ctx, i));
+  const convient = (i: number): boolean => {
+    const col = i % COLS;
+    const row = (i / COLS) | 0;
+    if (b.occupied[i] === 1 || !assezLoin(b, 'monolithe', {}, col, row)) return false;
+    return !(b.parCle.get('monolithe') ?? []).some((t) => Math.max(Math.abs(t.col - col), Math.abs(t.row - row)) < ECART_PIERRES);
+  };
+  const tientLePays = (x: number, y: number): boolean => {
+    for (let i = 0; i < cases.length; i++) {
+      for (let j = i + 1; j < cases.length; j++) {
+        const parLaPierre = Math.min(depuis[i][x] + depuis[j][y], depuis[i][y] + depuis[j][x]);
+        if (parLaPierre * 10000 < avant[i][j] * ROUTE_GARDEE_BP) return false;
+      }
+    }
+    return true;
+  };
+  const dresser = (i: number): MapObject | null => {
+    const at = { col: i % COLS, row: (i / COLS) | 0 };
+    const [min, max] = ringAt(startDist, at.col, at.row) === 3 ? [7000, 12000] : [4000, 7000];
+    return place(b, 'monolithe', at, { jumeau: '', name: nommer(b, 'Pierre levée', at) }, { guard: gardeEntre(rng, min, max, maisonDe(b, at, {})) });
+  };
+  for (let paire = 0; paire < PAIRES_DE_PIERRES; paire++) {
+    const cible = aServir(b, 'monolithe');
+    let essais = 0;
+    recherche: for (const chezQui of [cible, -1]) {
+      for (const x of hauteurs) {
+        if (essais >= 24) break recherche;
+        if (chezQui >= 0 && b.repartiteur.proprio[x] !== chezQui) continue;
+        if (!convient(x)) continue;
+        essais++;
+        const deX = costFieldFrom(ctx, { col: x % COLS, row: (x / COLS) | 0 }, SANS_FIN);
+        const y = hauteurs.find((i) => deX[i] >= JUMELLES[0] && deX[i] <= JUMELLES[1] && convient(i) && tientLePays(x, i));
+        if (y === undefined) continue;
+        const [une, deux] = [dresser(x), dresser(y)];
+        if (une && deux) {
+          une.data.jumeau = deux.uid;
+          deux.data.jumeau = une.uid;
+        }
+        const deY = costFieldFrom(ctx, { col: y % COLS, row: (y / COLS) | 0 }, SANS_FIN);
+        for (const f of depuis) {
+          const [parX, parY] = [f[x], f[y]];
+          for (let i = 0; i < CELLS; i++) f[i] = Math.min(f[i], parX + deY[i], parY + deX[i]);
+        }
+        break recherche;
+      }
+    }
+  }
 }
 
 /** Une demeure porte le nom de ce qu'elle abrite : on sait qui l'on recrute avant d'entrer. */

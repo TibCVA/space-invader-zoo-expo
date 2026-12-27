@@ -294,6 +294,37 @@ describe.each(GRAINES)('grande carte : les postes tiennent les voies, graine %d'
     }
   });
 
+  it('ne laisse aucune pierre levée rapetisser le pays : 60 % de la route au moins entre deux capitales', () => {
+    const pierres = w.objects.filter((o) => o.kind === 'monolithe');
+    expect(pierres.length).toBeLessThanOrEqual(12);
+    expect(pierres.length).toBeGreaterThanOrEqual(10);
+    const noeuds = [...DEPARTS, ...pierres.map((o) => o.entrance)];
+    const champs = noeuds.map((at) => marche(w, at, ferme).dist);
+    const avec = champs.map((f) => noeuds.map((at) => f[idx(at.col, at.row)]));
+    pierres.forEach((o, k) => {
+      const j = pierres.findIndex((x) => x.uid === o.data['jumeau']);
+      expect(j, 'jumelle').toBeGreaterThanOrEqual(0);
+      expect(pierres[j].data['jumeau']).toBe(o.uid);
+      expect(force(o)).toBeGreaterThanOrEqual(4000);
+      expect(force(o)).toBeLessThanOrEqual(12000);
+      expect(avec[5 + k][5 + j]).toBeGreaterThanOrEqual(4 * JOUR);
+      expect(avec[5 + k][5 + j]).toBeLessThanOrEqual(8 * JOUR);
+      DEPARTS.forEach((at, i) => {
+        expect(avec[i][5 + k], START_KEYS[i]).toBeGreaterThanOrEqual(JOUR);
+        expect(Math.max(Math.abs(o.at.col - at.col), Math.abs(o.at.row - at.row))).toBeGreaterThanOrEqual(12);
+      });
+    });
+    const sans = avec.map((l) => [...l]);
+    pierres.forEach((o, k) => (avec[5 + k][5 + pierres.findIndex((x) => x.uid === o.data['jumeau'])] = 0));
+    for (let k = 0; k < noeuds.length; k++) {
+      for (let i = 0; i < noeuds.length; i++) for (let j = 0; j < noeuds.length; j++) avec[i][j] = Math.min(avec[i][j], avec[i][k] + avec[k][j]);
+    }
+    for (let i = 0; i < 5; i++) {
+      for (let j = i + 1; j < 5; j++) expect(avec[i][j] / sans[i][j], `${START_KEYS[i]} et ${START_KEYS[j]}`).toBeGreaterThanOrEqual(0.6);
+    }
+    expect(avec[START_KEYS.indexOf('arconsat')][START_KEYS.indexOf('renaudie')]).toBeGreaterThan(8 * JOUR);
+  });
+
   it('mène un chemin à la porte de chaque mine, tous reliés à la grande route', () => {
     const vu = new Uint8Array(CELLS);
     const file: number[] = [];
