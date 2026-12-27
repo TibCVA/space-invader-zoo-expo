@@ -9,7 +9,7 @@ import {
   type MapObject,
   type MapObjectKind,
 } from '@auvergne/engine';
-import { CELLS, COLS, ROWS, T } from './grid.js';
+import { CELLS, COLS, NDC, NDR, ROWS, T } from './grid.js';
 
 /** Les natures qui méritent un chemin jusqu'à leur porte. */
 const DESSERVIS: ReadonlySet<MapObjectKind> = new Set<MapObjectKind>([
@@ -61,9 +61,6 @@ export function tracerEmbranchements(
   flags: Uint16Array,
   objects: readonly MapObject[],
 ): { lieux: number; cases: number } {
-  /* Dijkstra multi-source depuis le réseau PORTEUR DE CHAUSSÉE, pas depuis toute voie : le générateur de routes
-     laisse parfois un îlot de chemins séparé de la grande chaussée (mesuré : trois composantes de voie, dont une
-     sans route). */
   /* Les empreintes des lieux sont interdites au tracé, sauf leur entrée — exactement la règle du moteur
      (`buildStaticBlocked`) : un chemin peint à travers le flanc d'un poste de garde ou le corps d'une mine serait
      une voie visible que personne ne peut emprunter. */
@@ -159,6 +156,8 @@ export function tracerEmbranchements(
     composanteARoute.push(route);
   }
 
+  /* On part du réseau PORTEUR DE CHAUSSÉE, pas de toute voie : le générateur de routes laisse parfois un îlot de
+     chemins séparé de la grande chaussée. */
   for (let i = 0; i < CELLS; i++) {
     if (
       comp[i] >= 0 &&
@@ -220,20 +219,14 @@ export function tracerEmbranchements(
     }
   }
 
-  /* Peint la remontée de l'arbre depuis `depuis` jusqu'à la première voie. */
   let peintes = 0;
-  const peindreVers = (depuis: number): void => {
-    let i = depuis;
-    for (let garde = 0; garde < 1024 && i >= 0; garde++) {
-      if (estVoie(terrain, i)) break;
-      /* L'eau pontée reste de l'eau : le pont est déjà le chemin. La falaise
-         ne peut pas être sur le parcours, elle n'est pas praticable. */
-      if (terrain[i] !== T.eau) {
-        terrain[i] = T.chemin;
-        flags[i] = (flags[i] | CELL_PASSABLE | CELL_ROAD) & ~(CELL_BUILDABLE | CELL_CACHE);
-        peintes++;
-      }
-      i = parent[i];
+  /** Peint la suite `chaine` depuis `depuis`. L'eau pontée reste de l'eau : le pont est déjà le chemin. */
+  const peindre = (depuis: number, chaine: Int32Array): void => {
+    for (let i = depuis; i >= 0; i = chaine[i]) {
+      if (estVoie(terrain, i) || terrain[i] === T.eau) continue;
+      terrain[i] = T.chemin;
+      flags[i] = (flags[i] | CELL_PASSABLE | CELL_ROAD) & ~(CELL_BUILDABLE | CELL_CACHE);
+      peintes++;
     }
   };
 
@@ -248,19 +241,59 @@ export function tracerEmbranchements(
     if (b === undefined || dist[i] < dist[b]) meilleure.set(c, i);
   }
   for (const [, cellule] of [...meilleure.entries()].sort((a, b) => a[0] - b[0])) {
-    peindreVers(parent[cellule]);
+    peindre(parent[cellule], parent);
   }
 
-  /* 3. Les lieux. */
-  let lieux = 0;
-  for (const o of objects) {
-    if (!DESSERVIS.has(o.kind)) continue;
-    const e = o.entrance.row * COLS + o.entrance.col;
-    if (e < 0 || e >= CELLS || dist[e] < 0) continue;
-    lieux++;
-    peindreVers(e);
-  }
-  return { lieux, cases: peintes };
+  /* 3. Les lieux, du plus proche au plus lointain : chacun se raccorde à la branche qui l'arrange, déjà tracée ou
+     non. Remonter chacun l'arbre pour son compte peignait des chemins parallèles à une case l'un de l'autre. */
+  const cumul = new Int32Array(CELLS);
+  const vers = new Int32Array(CELLS);
+  const passage = new Uint16Array(CELLS);
+  let tour = 0;
+  const raccorder = (e: number): void => {
+    tour++;
+    taille = 0;
+    passage[e] = tour;
+    cumul[e] = 0;
+    vers[e] = -1;
+    pousser(e, 0);
+    let arrivee = -1;
+    let mieux = dist[e] + 1;
+    while (taille > 0 && heapKey[0] < mieux) {
+      const g = heapKey[0];
+      const i = extraire();
+      if (g > cumul[i]) continue;
+      /* La voie déjà tracée compte pour moitié : on la rejoint volontiers, sans faire un grand tour pour elle. */
+      if (estVoie(terrain, i) && dist[i] >= 0 && g + (dist[i] >> 1) < mieux) {
+        mieux = g + (dist[i] >> 1);
+        arrivee = i;
+      }
+      const col = i % COLS;
+      const row = (i / COLS) | 0;
+      for (let k = 0; k < 8; k++) {
+        const c = col + NDC[k];
+        const r = row + NDR[k];
+        if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+        const j = r * COLS + c;
+        if ((flags[j] & CELL_PASSABLE) === 0 || bloque[j] === 1) continue;
+        let pas = COUT[terrain[j]] || TERRAIN_COST.chemin;
+        if (NDC[k] && NDR[k]) pas = Math.trunc((pas * DIAG_NUM) / DIAG_DEN);
+        if (passage[j] === tour && cumul[j] <= g + pas) continue;
+        passage[j] = tour;
+        cumul[j] = g + pas;
+        vers[j] = i;
+        pousser(j, g + pas);
+      }
+    }
+    peindre(arrivee, vers);
+  };
+  const portes = objects
+    .filter((o) => DESSERVIS.has(o.kind))
+    .map((o) => o.entrance.row * COLS + o.entrance.col)
+    .filter((e) => dist[e] >= 0)
+    .sort((a, b) => dist[a] - dist[b] || a - b);
+  for (const e of portes) raccorder(e);
+  return { lieux: portes.length, cases: peintes };
 }
 
 /* Réexporté pour les tests : la liste fait partie du contrat de la carte. */
