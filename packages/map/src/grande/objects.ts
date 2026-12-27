@@ -141,7 +141,7 @@ const BORNE_SITES: readonly SiteSpec[] = [
   { key: 'borne_saint_thomas', kind: 'borne', at: c(112, 25), label: 'Borne de Saint-Thomas', clear: 1 },
   { key: 'borne_cornillon', kind: 'borne', at: c(39, 78), label: 'Borne de Cornillon', clear: 1 },
   { key: 'borne_salles', kind: 'borne', at: c(151, 78), label: 'Borne des Salles', clear: 1 },
-  { key: 'borne_mousset', kind: 'borne', at: c(63, 146), label: 'Borne de Mousset', clear: 1 },
+  { key: 'borne_mousset', kind: 'borne', at: c(59, 146), label: 'Borne de Mousset', clear: 1 },
   { key: 'borne_chatelard', kind: 'borne', at: c(113, 152), label: 'Borne du Châtelard', clear: 1 },
   { key: 'borne_chamba', kind: 'borne', at: c(122, 206), label: 'Borne de la Chamba', clear: 1 },
   { key: 'borne_loge', kind: 'borne', at: c(140, 230), label: 'Borne de la Loge', clear: 1 },
