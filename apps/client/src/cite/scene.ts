@@ -492,11 +492,16 @@ export class SceneCite implements Tableau {
   taille(l: number, h: number): void {
     const portrait = l < h;
     if (this.diorama && portrait !== this.diorama.portrait && !this.bascule)
-      this.bascule = this.monter(portrait).then(() => {
-        this.bascule = null;
-        this.cam.cadre(this.moteur.canevas.clientWidth / this.moteur.canevas.clientHeight, this.moteur.canevas.clientHeight);
-        this.entree();
-      });
+      this.bascule = this.monter(portrait).then(
+        () => {
+          this.bascule = null;
+          if (this.libere) return;
+          /* recadre, et recommence si le téléphone a encore tourné entre-temps */
+          this.taille(this.moteur.canevas.clientWidth, this.moteur.canevas.clientHeight);
+          this.entree();
+        },
+        () => void (this.bascule = null),
+      );
     this.cam.cadre(l / h, h);
     this.cam.poser();
   }

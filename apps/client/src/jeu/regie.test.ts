@@ -11,6 +11,7 @@ import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
 import { adopterEtatDuServeur, chargerPartie, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
+import { navigate } from '../router.js';
 import { Regie } from './regie.js';
 
 const scenes = vi.hoisted(() => {
@@ -247,6 +248,63 @@ describe('les portes de la cité', () => {
     expect(etat()).toMatchObject({ lieu: 'carte', cite: null, occupe: false });
     expect(libere).toHaveBeenCalled();
     expect(regie.cite).toBeNull();
+  });
+
+  it('une bataille attend : la cité ne s’ouvre pas dessous, et sa porte reste bonne à toucher', async () => {
+    await ouvrir((g) => bataille(g));
+    await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
+    scenes.cite.mockClear();
+    location.hash = `#/partie/cite/${cite()}`;
+    await regie.entrerEnCite(cite() as never);
+    expect(scenes.cite).not.toHaveBeenCalled();
+    expect(etat()).toMatchObject({ lieu: 'carte', cite: null });
+    expect(location.hash).toBe('#/partie');
+  });
+
+  it('une bataille s’annonce pendant qu’elles s’ouvrent : elle passe d’abord', async () => {
+    await ouvrir();
+    location.hash = `#/partie/cite/${cite()}`;
+    let ouvrirLesPortes: (() => void) | null = null;
+    const libere = vi.fn();
+    const carton = scenes.cite.getMockImplementation()!;
+    scenes.cite.mockImplementation(((_m: unknown, t: { uid?: string }) => (t.uid === cite() ? new Promise<object>((r) => (ouvrirLesPortes = () => r({ liberer: libere }))) : carton())) as never);
+    const entree = regie.entrerEnCite(cite() as never);
+    await vi.waitFor(() => expect(ouvrirLesPortes).not.toBeNull());
+    scenes.cite.mockImplementation(carton);
+    recevoir((g) => bataille(g));
+    await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
+    ouvrirLesPortes!();
+    await entree;
+    expect(libere).toHaveBeenCalled();
+    expect(etat()).toMatchObject({ lieu: 'carte', cite: null, occupe: false });
+    expect(location.hash).toBe('#/partie');
+    await regie.livrer();
+    expect(etat().lieu).toBe('combat');
+  });
+
+  it('touchée deux fois de suite : une seule cité reste, la dernière', async () => {
+    await ouvrir();
+    navigate(`#/partie/cite/${cite()}`);
+    const portes: (() => void)[] = [];
+    const faites: { liberer: ReturnType<typeof vi.fn>; evenements: object }[] = [];
+    const carton = scenes.cite.getMockImplementation()!;
+    scenes.cite.mockImplementation(((_m: unknown, t: { uid?: string }) => {
+      if (t.uid !== cite()) return carton();
+      const c = { liberer: vi.fn(), evenements: {} };
+      faites.push(c);
+      return new Promise((r) => portes.push(() => r(c)));
+    }) as never);
+    const premiere = regie.entrerEnCite(cite() as never);
+    await vi.waitFor(() => expect(faites).toHaveLength(1));
+    const seconde = regie.entrerEnCite(cite() as never);
+    await vi.waitFor(() => expect(faites).toHaveLength(2));
+    portes.forEach((f) => f());
+    await Promise.all([premiere, seconde]);
+    /* la première finit de se monter pour rien, et s'en va */
+    await vi.waitFor(() => expect(faites.map((c) => c.liberer.mock.calls.length).sort()).toEqual([0, 1]));
+    scenes.cite.mockImplementation(carton);
+    expect(regie.cite).toBe(faites.find((c) => !c.liberer.mock.calls.length));
+    expect(etat()).toMatchObject({ lieu: 'cite', cite: cite(), occupe: false });
   });
 });
 

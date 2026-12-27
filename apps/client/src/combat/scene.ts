@@ -1099,15 +1099,14 @@ export class SceneCombat implements Tableau {
 
   /** Ouverture : on survole les deux armées, qui se défient, puis on prend du champ. */
   async ouverture(): Promise<void> {
-    const r = this.cadrage();
     this.cam.placer(CX - 2.4, CZ + 0.4, 4.6);
-    const repos = this.cam.incl[0];
     this.cam.incl[0] = this.portrait ? 0.3 : 0.2;
     this.evenements.son?.('clameur', 0.7, -0.6);
     void this.attendre(1.2).then(() => this.evenements.son?.('clameur', 0.7, 0.6));
     await this.cam.voler(CX + 2.2, CZ + 0.4, 4.8, 1.5);
-    this.cam.incl[0] = repos;
-    await this.cam.voler(CX, CZ + (this.portrait ? 0 : 0.25), r, 1.1);
+    /* le téléphone a pu tourner pendant le survol : on se cadre sur l'écran d'à présent */
+    this.cam.incl[0] = this.portrait ? 0.62 : INCLINAISON[0];
+    await this.cam.voler(CX, CZ + (this.portrait ? 0 : 0.25), this.cadrage(), 1.1);
   }
 
   recadrer(): void {
@@ -1131,6 +1130,7 @@ export class SceneCombat implements Tableau {
     this.particules.taille(this.moteur.rendu.domElement.height, this.camera.fov);
     if (portrait !== this.portrait) {
       this.portrait = portrait;
+      this.cam.interrompre();
       this.cam.azimutBase(portrait ? -Math.PI / 2 : 0);
       this.cam.incl = portrait ? [0.62, 1.02] : [...INCLINAISON];
       this.cam.dresse = portrait ? 0.3 : 0;

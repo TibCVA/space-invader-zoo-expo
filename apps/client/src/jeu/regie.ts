@@ -177,7 +177,7 @@ export class Regie {
       }
       this.poser({ chargement: null });
     }
-    demarrerTheme('aventure');
+    if (this.etat.lire().lieu === 'carte' && !this.ouvre) demarrerTheme('aventure');
     void this.suivre();
   }
 
@@ -191,6 +191,7 @@ export class Regie {
     this.moteur.reposer();
     this.carte?.liberer();
     this.carte = null;
+    this.portee = null;
     const { SceneAventure } = await import('../carte/aventure.js');
     const etapes = ['On plante les sapins, un par un…', 'On remplit les ruisseaux…', 'On réveille les gardes…', 'On chauffe la soupe…'];
     const carte = await SceneAventure.creer(this.moteur, world, (k) => this.poser({ chargement: { texte: etapes[Math.min(3, Math.floor(k * 4))]!, k } }));
@@ -627,6 +628,14 @@ export class Regie {
   accepterPassation(): void {
     const j = this.etat.lire().passation;
     if (!j) return;
+    /* le suivant trouve sa carte, pas la cité où le précédent s'attardait */
+    if (this.etat.lire().lieu === 'cite' && this.carte) {
+      this.moteur.montrer(this.carte);
+      this.quitterCite();
+      this.poser({ lieu: 'carte', cite: null });
+      demarrerTheme('aventure');
+    }
+    if (route().name === 'partie-cite') navigate({ name: 'partie' }, true);
     passerLAppareil(j);
     this.poser({ passation: null, attente: null });
     const g = getState().game;
@@ -643,17 +652,21 @@ export class Regie {
 
   /* ───────────────── Combat ───────────────── */
 
-  private annoncerBataille(): void {
+  /** Une bataille attend le joueur de cet écran. En ligne, c'est la maison qui a la main qui mène l'affrontement. */
+  private aMener(): CombatState | null {
     const { game: g, localPlayer: moi } = getState();
-    if (!g?.combat || g.combat.finished || !moi || this.enBataille()) return;
-    if (campDuJoueur(g.combat, moi) === null) return;
-    /* en ligne, c'est la maison qui a la main qui mène l'affrontement */
-    if (this.enLigne && g.activePlayer !== moi) return;
+    if (!g?.combat || g.combat.finished || !moi || campDuJoueur(g.combat, moi) === null) return null;
+    return this.enLigne && g.activePlayer !== moi ? null : g.combat;
+  }
+
+  private annoncerBataille(): void {
+    const combat = this.aMener();
+    if (!combat || this.enBataille()) return;
     /* la garnison d'en face n'est parfois connue ici que de loin : on attend celle du serveur,
        dont la réponse rappelle cette fonction, sous peine de fêter une victoire qui n'a pas eu lieu */
     if (this.enLigne && envoisEnVol() > 0) return;
     jouerEffet('alerte');
-    this.poser({ prelude: g.combat });
+    this.poser({ prelude: combat });
     /* l'annonce se déploie d'abord ; le champ de bataille se prépare pendant qu'on la lit */
     void pause(450).then(() => {
       const { game, world } = getState();
@@ -773,7 +786,10 @@ export class Regie {
     this.combat.vitesse = this.vitesse;
     this.combat.evenements.son = (s, volume, pan) => jouerEffet(s, { volume, pan });
     document.body.append(this.combat.etiquettes);
-    this.poser({ lieu: 'combat', combat: g.combat, arene: this.etat.lire().arene + 1, chargement: null });
+    /* venu de derrière des murs : la cité se referme, et l'adresse avec elle */
+    this.quitterCite();
+    this.poser({ lieu: 'combat', cite: null, combat: g.combat, arene: this.etat.lire().arene + 1, chargement: null });
+    if (route().name === 'partie-cite') navigate({ name: 'partie' }, true);
     this.moteur.montrer(this.combat);
     await Promise.all([this.moteur.voiler(0, 0.6), this.combat.ouverture()]);
     this.poser({ occupe: false });
@@ -871,11 +887,16 @@ export class Regie {
 
   /* ───────────────── Cités ───────────────── */
 
+  /** Deux portes touchées coup sur coup : seule la dernière s'ouvre. */
+  private entreeCite = 0;
   async entrerEnCite(uid: TownUid): Promise<void> {
     const { game: g } = getState();
     const t = g?.towns[uid];
-    if (!g || !t || this.enBataille()) return;
+    if (!g || !t) return;
+    /* une bataille s'annonce ou se livre : elle passe d'abord, et l'adresse reste celle de l'écran */
+    if (this.enBataille() || this.aMener()) return navigate({ name: 'partie' }, true);
     if (this.etat.lire().cite === uid && this.cite) return;
+    const n = ++this.entreeCite;
     this.poser({ occupe: true });
     /* derrière les murs, la carte n'est plus dessinée : aucune marche ne doit y rester suspendue */
     this.carte?.acheverLesMarches();
@@ -897,23 +918,35 @@ export class Regie {
       this.carte?.cam.interrompre();
       this.carte?.cam.placer(t.at.col + 0.5, t.at.row + 0.5, recul);
     }
+    if (n !== this.entreeCite) return void montee.then((s) => s.liberer(), () => undefined);
     this.cite?.liberer();
     this.cite = null;
     try {
-      this.cite = await montee;
+      const scene = await montee;
+      if (n !== this.entreeCite) return scene.liberer();
+      this.cite = scene;
     } catch {
-      if (await enRechargement()) return;
+      if (n !== this.entreeCite || (await enRechargement())) return;
       if (this.carte) this.moteur.montrer(this.carte);
       this.poser({ lieu: 'carte', cite: null, occupe: false });
       navigate({ name: 'partie' }, true);
       await this.moteur.voiler(0, 0.4);
       return poserNotice('Les portes de la cité sont restées fermées. Réessayez dans un instant.');
     }
+    /* une bataille s'est annoncée pendant que les portes s'ouvraient */
+    if (this.enBataille()) {
+      this.quitterCite();
+      navigate({ name: 'partie' }, true);
+      if (this.ouvre || this.etat.lire().lieu === 'combat') return;
+      if (this.carte) this.moteur.montrer(this.carte);
+      this.poser({ lieu: 'carte', cite: null });
+      await this.moteur.voiler(0, 0.3);
+      return this.poser({ occupe: false });
+    }
     /* « retour » a été touché pendant que les portes s'ouvraient */
     const r = route();
     if (r.name !== 'partie-cite' || r.uid !== uid || !getState().game) {
-      this.cite?.liberer();
-      this.cite = null;
+      this.quitterCite();
       if (this.carte && this.etat.lire().lieu !== 'menu') {
         this.moteur.montrer(this.carte);
         this.poser({ lieu: 'carte', cite: null });
