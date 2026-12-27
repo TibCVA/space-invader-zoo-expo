@@ -5,9 +5,10 @@
  * serveur doit répondre 200 sur `/health` **sans aucune base de données**.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { API, PARTIES_API, PROTOCOL_VERSION, type HealthPayload } from '@auvergne/protocol';
 import { ENGINE_VERSION } from '@auvergne/engine';
@@ -369,6 +370,27 @@ describe('service du client', () => {
     });
     expect(res.statusCode).toBe(404);
     expect(res.json<{ code: string }>().code).toBe('route_introuvable');
+  });
+});
+
+describe('un modèle 3D', () => {
+  it('déjà compressé dans son fichier, part sans se dire compressé', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'forez-client-'));
+    const modele = gzipSync(Buffer.alloc(9000, 'pierre et ardoise '));
+    const gros = Buffer.concat([modele, Buffer.alloc(4000)]);
+    await mkdir(join(dist, 'modeles'));
+    await writeFile(join(dist, 'index.html'), '<!doctype html><title>Forez</title>');
+    await writeFile(join(dist, 'modeles', 'donjon.bin'), gros);
+    const serveur = await startTestServer({ clientDir: dist });
+    try {
+      const r = await serveur.call({ method: 'GET', url: '/modeles/donjon.bin', headers: { accept: '*/*', 'accept-encoding': 'gzip, deflate, br' } });
+      expect(r.statusCode).toBe(200);
+      expect(r.headers['content-encoding']).toBeUndefined();
+      expect(r.rawPayload.equals(gros)).toBe(true);
+    } finally {
+      await serveur.stop();
+      await rm(dist, { recursive: true, force: true });
+    }
   });
 });
 
