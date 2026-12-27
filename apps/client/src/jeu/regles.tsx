@@ -88,7 +88,7 @@ const PLANCHES: readonly Planche[] = [
         {JOURS.map((j, i) => (
           <li key={j} className={i === 0 ? 'lundi' : ''} style={{ animationDelay: `${i * 0.12}s` }}>
             <b>{j}</b>
-            {i === 0 ? <img src={`${CREA}granit_t6.webp`} alt="" /> : <i />}
+            {i === 0 ? <span>{['granit_t6', 'granit_t3', 'granit_t2'].map((c) => <img key={c} src={`${CREA}${c}.webp`} alt="" />)}</span> : <i />}
             <img className="sou" src={`${CARTE}ressource-ecus.webp`} alt="" />
           </li>
         ))}
@@ -96,7 +96,7 @@ const PLANCHES: readonly Planche[] = [
     ),
     points: [
       ['epee', <>Le lundi, passez à la cité : les demeures se sont <b>repeuplées</b>. Recrutez, puis donnez les troupes à un héros.</>],
-      ['marteau', <>Bâtissez une demeure avant dimanche soir : elle donne dès le lendemain.</>],
+      ['marteau', <>Une demeure neuve livre <b>aussitôt</b> ses premières troupes, puis d’autres chaque lundi.</>],
     ],
     qui: 'mimi',
     mot: 'Le lundi, tout le monde est frais. Le mardi, on en reparle.',
@@ -106,7 +106,7 @@ const PLANCHES: readonly Planche[] = [
     idee: <>Tout ce qui se voit se visite. <b>Plus on explore, plus on est riche.</b></>,
     scene: (
       <div className="r-lieux">
-        <Objet src="/img/decor/rocher-2.webp" nom="Une mine" or="rapporte chaque jour" />
+        <Objet src={`${CARTE}mine.webp`} nom="Une mine" or="rapporte chaque jour" />
         <Objet src={`${CARTE}coffre.webp`} nom="Un coffre" or="or ou expérience" />
         <Objet src={`${CARTE}artefact.webp`} nom="Un artefact" or="à porter" />
         <Objet src={`${CARTE}sanctuaire.webp`} nom="Un sanctuaire" or="un sort" />
@@ -188,7 +188,7 @@ export function Regles(): ReactElement {
           <span className="r-points" role="tablist" aria-label="Les règles">
             {PLANCHES.map((p, k) => <button key={p.titre} type="button" role="tab" aria-selected={k === i} aria-label={p.titre} onClick={() => aller(k)} />)}
           </span>
-          {i < n - 1 ? <Bouton id="regle-suivante" genre="or" onClick={() => aller(i + 1)}>Suite</Bouton> : <Bouton id="regles-jouer" genre="or" icone="banniere" onClick={() => jouer(1)}>À vous de jouer</Bouton>}
+          {i < n - 1 ? <Bouton id="regle-suivante" genre="or" onClick={() => aller(i + 1)}>Suite</Bouton> : <Bouton id="regles-jouer" genre="or" icone="banniere" onClick={() => jouer(1)}>Jouer&nbsp;!</Bouton>}
         </>
       }
     >
