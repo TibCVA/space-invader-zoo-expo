@@ -24,6 +24,7 @@ import {
   type GameEvent,
   type GameState,
   type PlayerId,
+  type PlayerState,
 } from '../types.js';
 import {
   CLAIM_DURATION_TURNS,
@@ -31,6 +32,7 @@ import {
   MASTER_HOLD_TURNS,
   SEALS_REQUIRED,
   content,
+  estGrandeCarte,
   gameConfig,
 } from '../core/index.js';
 /* Import direct plutôt que par le baril `core/index.js` : `abaisserPavois` est
@@ -38,8 +40,11 @@ import {
    contrat public du noyau (docs/02-API.md). Le sens core → world reste, lui,
    interdit et passe toujours par le registre. */
 import { abaisserPavois } from '../core/apply.js';
+import { acquireArtifact } from './artifacts.js';
+import { CLEF_DU_GRAND_LIVRE } from './grandes-quetes.js';
 import {
   alivePlayers,
+  giveResources,
   ledgerInt,
   ledgerString,
   notice,
@@ -417,6 +422,29 @@ function endGame(state: GameState, winner: PlayerId | null, reason: string): Gam
   ];
 }
 
+/** Ce que rapporte le Grand Livre à la première maison qui y met son nom, sur la grande carte. */
+const PRIX_DU_GRAND_LIVRE = { ecus: 10000, artefact: 'collier_des_serments', scene: 'grand_livre' } as const;
+
+/**
+ * Trois semaines de Maison du Trésor, sur la grande carte : le titre paie, une seule fois dans la
+ * partie. Il ne fait toujours pas gagner. Le premier capitaine debout signe et reçoit le collier.
+ */
+function signerLeGrandLivre(state: GameState, p: PlayerState): GameEvent[] {
+  if (!estGrandeCarte(state) || ledgerString(state, CLEF_DU_GRAND_LIVRE) !== null) return [];
+  const hero = p.heroes.map((u) => state.heroes[u]).find((h) => h && h.downUntilTurn <= state.turn);
+  if (!hero) return [];
+  setLedgerString(state, CLEF_DU_GRAND_LIVRE, p.id);
+  const events: GameEvent[] = [
+    ...giveResources(state, p.id, { ecus: PRIX_DU_GRAND_LIVRE.ecus }, 'le Grand Livre'),
+    ...acquireArtifact(state, hero, PRIX_DU_GRAND_LIVRE.artefact, true, true),
+  ];
+  if (p.kind === 'humain' && !hero.rencontre) {
+    hero.rencontre = PRIX_DU_GRAND_LIVRE.scene;
+    events.push({ type: 'EncounterMet', hero: hero.uid, encounter: hero.rencontre });
+  }
+  return events;
+}
+
 /**
  * Contrôle complet des conditions de victoire.
  * Signature imposée par `docs/02-API.md`.
@@ -503,6 +531,7 @@ export function checkVictory(state: GameState): GameEvent[] {
         ),
       );
     }
+    if (p) events.push(...signerLeGrandLivre(state, p));
   }
 
   // 4. Le Maître des Marches reste un titre de prestige, jamais une fin.
