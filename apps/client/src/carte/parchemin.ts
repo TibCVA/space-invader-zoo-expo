@@ -77,7 +77,7 @@ const NOTES: readonly Nom[] = [
   { texte: 'Eau excellente. Je répare. — Mathilde', x: 28, y: 52, corps: 1.15, pente: 0.04 },
 ];
 
-/** Un pays deux fois plus vaste laisse la place d'en écrire davantage. */
+/** Au-delà de tant de cases, le pays laisse la place d'en écrire davantage. */
 const VASTE = 30000;
 const PAYS_DE_PLUS: readonly Nom[] = [
   { texte: 'VALLÉE DE LA DUROLLE', x: 20, y: 11, corps: 2.2, pente: 0.09, espace: 0.7 },
@@ -103,8 +103,8 @@ const NOTES_DE_PLUS: readonly Nom[] = [
   { texte: 'Bornes à vérifier (toutes)', x: 34, y: 173, corps: 1.15, pente: -0.08 },
 ];
 
-/** Demi-largeur d'un texte, en cases, à peu de chose près. */
-const demi = (n: Nom): number => (n.texte.length * (n.corps * (n.texte === n.texte.toUpperCase() ? 0.72 : 0.42) + (n.espace ?? 0))) / 2;
+/** Demi-largeur d'un texte, en cases, à peu de chose près ; `chasse` : celle d'une lettre, pour un corps de 1. */
+const demi = (n: Nom, chasse = n.texte === n.texte.toUpperCase() ? 0.72 : 0.42): number => (n.texte.length * (n.corps * chasse + (n.espace ?? 0))) / 2;
 
 /** Ce qui s'écrit sur la carte de cette partie : ses lieux là où ils sont, les pays et les notes où il reste de la place. */
 export function ecritures(monde: WorldMap): { lieux: (Nom & { signe: Signe })[]; pays: Nom[]; notes: Nom[] } {
@@ -113,24 +113,26 @@ export function ecritures(monde: WorldMap): { lieux: (Nom & { signe: Signe })[];
     const [corps, signe] = ECRITURES[String(o.data['townUid'])] ?? ECRITURES[o.kind]!;
     return [{ texte: String(o.data['name']).replace(/'/g, '’'), x: o.at.col, y: o.at.row, corps, signe }];
   });
-  const boite = (n: Nom, haut: number, bas: number): [number, number, number, number] => [n.x - demi(n), n.y - haut, n.x + demi(n), n.y + bas];
-  /* un lieu, c'est son dessin et son nom dessous */
-  const pris = lieux.map((l) => boite(l, 2.5, 1.5 + l.corps * 1.1));
+  const vaste = monde.cols * monde.rows > VASTE;
+  /* sur la carte pour laquelle ils ont été placés à la main, les pays et les notes n'ont pas à bouger */
+  if (!vaste) return { lieux, pays: [...PAYS], notes: [...NOTES] };
+  type Boite = readonly [number, number, number, number];
+  /* un lieu, c'est son dessin et son nom dessous, en petites capitales */
+  const pris: Boite[] = lieux.map((l) => [l.x - demi(l, 0.62), l.y - 2.5, l.x + demi(l, 0.62), l.y + 1.5 + l.corps * 1.1]);
   const [kx, ky] = [monde.cols / GRILLE[0], monde.rows / GRILLE[1]];
   const placer = (l: readonly Nom[]): Nom[] =>
     l.flatMap((n) => {
       for (const d of [0, 3, -3, 6, -6, 9, -9]) {
         const ici = { ...n, x: n.x * kx, y: n.y * ky + d };
-        const h = n.corps * 0.6 + Math.abs(n.pente ?? 0) * demi(n) * 0.7;
-        const b = boite(ici, h, h);
+        const [l, h] = [demi(n), n.corps * 0.6 + Math.abs(n.pente ?? 0) * demi(n) * 0.7];
+        const b: Boite = [ici.x - l, ici.y - h, ici.x + l, ici.y + h];
         if (pris.some((q) => b[0] < q[2] && q[0] < b[2] && b[1] < q[3] && q[1] < b[3])) continue;
         pris.push(b);
         return [ici];
       }
       return [];
     });
-  const vaste = monde.cols * monde.rows > VASTE;
-  return { lieux, pays: placer(vaste ? [...PAYS, ...PAYS_DE_PLUS] : PAYS), notes: placer(vaste ? [...NOTES, ...NOTES_DE_PLUS] : NOTES) };
+  return { lieux, pays: placer([...PAYS, ...PAYS_DE_PLUS]), notes: placer([...NOTES, ...NOTES_DE_PLUS]) };
 }
 
 const surface = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => {
