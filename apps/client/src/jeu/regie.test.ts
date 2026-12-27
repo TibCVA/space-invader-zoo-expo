@@ -10,7 +10,7 @@ import { installerTransport } from '../online/api.js';
 import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
-import { adopterEtatDuServeur, chargerPartie, getState, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
+import { adopterEtatDuServeur, chargerPartie, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
 import { Regie } from './regie.js';
 
 const scenes = vi.hoisted(() => {
@@ -142,6 +142,25 @@ describe('ce qui arrive du serveur', () => {
     expect(etat().lieu).toBe('carte');
     await regie.livrer();
     expect(etat().lieu).toBe('combat');
+    expect(champs()).toHaveLength(1);
+  });
+
+  it('une nouvelle pendant que la bataille s’ouvre ne la repropose pas, et on n’y entre qu’une fois', async () => {
+    let lever: () => void = () => undefined;
+    regie.moteur.voiler = () => new Promise((r) => (lever = r));
+    await ouvrir((g) => bataille(g));
+    await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
+    const entree = regie.livrer();
+    poserNotice('Partie gardée.'); // la sauvegarde automatique, le plus souvent
+    void regie.livrer(); // un doigt impatient
+    expect(etat().prelude).toBeNull();
+    lever();
+    await vi.waitFor(() => expect(etat().lieu).toBe('combat'));
+    poserNotice('Partie gardée.');
+    expect(etat().prelude).toBeNull();
+    lever();
+    await entree;
+    expect(etat()).toMatchObject({ lieu: 'combat', prelude: null, occupe: false, arene: 1 });
     expect(champs()).toHaveLength(1);
   });
 

@@ -35,8 +35,10 @@ export function EcranCombat(): ReactElement | null {
   const lieu = utiliser(regie().etat, (e) => e.lieu);
   const occupe = utiliser(regie().etat, (e) => e.occupe);
   const bilan = utiliser(regie().etat, (e) => e.bilan);
+  const arene = utiliser(regie().etat, (e) => e.arene);
   if (lieu !== 'combat' || !c) return null;
-  return <Bataille c={c} occupe={occupe} fini={Boolean(bilan) || c.finished} />;
+  /* un autre champ, un autre écran : les gestes se branchent sur la scène qu'on a sous les yeux */
+  return <Bataille key={arene} c={c} occupe={occupe} fini={Boolean(bilan) || c.finished} />;
 }
 
 function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: boolean }): ReactElement {

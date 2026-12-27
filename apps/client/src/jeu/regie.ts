@@ -47,6 +47,8 @@ export interface EtatRegie {
   prelude: CombatState | null;
   /** ce que montre la scène de combat (en retard d'une animation sur le moteur) */
   combat: CombatState | null;
+  /** change à chaque champ de bataille dressé */
+  arene: number;
   bilan: Bilan | null;
   cite: TownUid | null;
   /** à qui passer l'appareil, en partie sur un seul écran */
@@ -72,7 +74,7 @@ type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
 const ECOLES = { braises: [0xff7a22, 'flamme'], sources: [0x4fb8ff, 'vague'], brumes: [0xb9a8ff, 'spectre'], racines: [0x7ed04a, 'ronces'] } as const;
 
 export class Regie {
-  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null });
+  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null });
   carte: SceneAventure | null = null;
   combat: SceneCombat | null = null;
   cite: SceneCite | null = null;
@@ -276,7 +278,7 @@ export class Regie {
   /* ───────────────── Suivi du magasin ───────────────── */
 
   private async suivre(): Promise<void> {
-    if (this.deroule || this.referme || this.etat.lire().chargement) return;
+    if (this.deroule || this.referme || this.ouvre || this.etat.lire().chargement) return;
     const s = getState();
     if (!s.game || !s.localPlayer) {
       if (this.etat.lire().lieu !== 'menu' && !s.game) this.quitter();
@@ -342,7 +344,7 @@ export class Regie {
 
   private enBataille(): boolean {
     const l = this.etat.lire();
-    return l.lieu === 'combat' || l.prelude !== null;
+    return this.ouvre || l.lieu === 'combat' || l.prelude !== null;
   }
 
   private tourPris = '';
@@ -728,7 +730,20 @@ export class Regie {
     };
   }
 
+  /** Une bataille s'ouvre : d'ici à ce que la main soit rendue, rien ne doit la reproposer ni l'ouvrir une seconde fois. */
+  private ouvre = false;
   async livrer(): Promise<void> {
+    if (this.ouvre) return;
+    this.ouvre = true;
+    try {
+      await this.ouvrirLaBataille();
+    } finally {
+      this.ouvre = false;
+    }
+    /* ce qui est arrivé pendant ce temps : sauvegarde faite, réponse du serveur */
+    if (this.etat.lire().lieu !== 'menu') void this.suivre();
+  }
+  private async ouvrirLaBataille(): Promise<void> {
     const { game: g, world } = getState();
     if (!g?.combat || !world) return;
     this.poser({ prelude: null, occupe: true });
@@ -758,7 +773,7 @@ export class Regie {
     this.combat.vitesse = this.vitesse;
     this.combat.evenements.son = (s, volume, pan) => jouerEffet(s, { volume, pan });
     document.body.append(this.combat.etiquettes);
-    this.poser({ lieu: 'combat', combat: g.combat, chargement: null });
+    this.poser({ lieu: 'combat', combat: g.combat, arene: this.etat.lire().arene + 1, chargement: null });
     this.moteur.montrer(this.combat);
     await Promise.all([this.moteur.voiler(0, 0.6), this.combat.ouverture()]);
     this.poser({ occupe: false });

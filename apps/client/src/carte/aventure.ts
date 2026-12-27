@@ -1,6 +1,6 @@
 /** La carte d'aventure : le pays, ses lieux, ses héros, et ce qui s'y passe. */
 import * as THREE from 'three';
-import { chebyshev, estGrandeQuete, sameCoord } from '@auvergne/engine';
+import { chebyshev, estGrandeQuete, sameCoord, visionOf } from '@auvergne/engine';
 import type { GameState, HeroInstance, HeroUid, MapCoord, MapObject, ObjectUid, PlayerId, TownUid, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from './camera.js';
 import { Effets } from './effets.js';
@@ -543,6 +543,18 @@ export class SceneAventure implements Tableau {
     } else if (neuf) this.brumeReste = 1.6;
   }
 
+  /** En marche, le pays se découvre à mesure qu'on avance : jamais un cavalier sous le parchemin. */
+  private decouvrir(at: MapCoord, fog: Uint8Array, rayon: number): void {
+    const { cols, rows } = this.monde;
+    for (let row = Math.max(0, at.row - rayon); row <= Math.min(rows - 1, at.row + rayon); row++)
+      for (let col = Math.max(0, at.col - rayon); col <= Math.min(cols - 1, at.col + rayon); col++) {
+        const i = row * cols + col;
+        if (!fog[i] || Math.hypot(col - at.col, row - at.row) > rayon + 0.5) continue;
+        if (!this.brumeCible[i * 2]) this.brumeReste = 1.6;
+        this.brumeCible[i * 2] = this.brumeCible[i * 2 + 1] = 255;
+      }
+  }
+
   private animerBrume(dt: number): void {
     communs.uBraise.value += ((this.brumeReste > 0.5 ? 1 : 0) - communs.uBraise.value) * Math.min(1, dt * 4);
     if (this.brumeReste <= 0) return;
@@ -916,6 +928,7 @@ export class SceneAventure implements Tableau {
     /* la foulée suit la vitesse au sol : un cheval ne patine pas */
     j.fig?.allonger(Math.min(21, 4.1 * (n / duree)));
     this.presse = 1;
+    const mien = o.apres && this.vu && o.apres.heroes[uid]?.owner === this.vu ? { fog: o.apres.players[this.vu]!.fog, rayon: visionOf(o.apres, uid) } : null;
     await new Promise<void>((fin) => {
       let t = 0;
       let dernierPas = -1;
@@ -938,6 +951,7 @@ export class SceneAventure implements Tableau {
         if (pas !== dernierPas) {
           dernierPas = pas;
           const c = chemin[Math.min(n - 1, pas)]!;
+          if (mien) this.decouvrir(c, mien.fog, mien.rayon);
           if (vu) this.evenements.pas?.(uid, this.monde.terrain[c.row * this.monde.cols + c.col]!);
         }
         if (Math.floor(lisse * n * 2.5) > foulee) {
