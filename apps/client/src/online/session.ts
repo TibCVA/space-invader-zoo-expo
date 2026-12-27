@@ -287,7 +287,9 @@ export class SessionPartie {
   /** `/pouls` : quelques dizaines d'octets, et `/etat` seulement si `seq` bouge. */
   private async battre(): Promise<void> {
     const battement = await pouls(this.code);
-    if (battement.seq === this.instantane.seq) {
+    /* qui regardait la table sans y être assis connaît le numéro, pas la partie */
+    const manque = this.instantane.etat === null && this.instantane.monSlot !== null && this.instantane.statut !== 'salon';
+    if (battement.seq === this.instantane.seq && !manque) {
       if (this.instantane.majLe !== battement.updatedAt) this.poser({ majLe: battement.updatedAt });
       return;
     }
@@ -306,7 +308,7 @@ export class SessionPartie {
       marquerMonTour(this.code, false);
       return;
     }
-    const etat = await lireEtat(this.code, premier ? undefined : Math.max(0, this.instantane.seq));
+    const etat = await lireEtat(this.code, premier || this.instantane.etat === null ? undefined : Math.max(0, this.instantane.seq));
     if (etat !== null) this.adopterEtat(etat);
   }
 

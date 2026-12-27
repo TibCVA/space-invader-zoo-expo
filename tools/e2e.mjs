@@ -75,7 +75,7 @@ async function cousin(nom, telephone = false) {
     for (let i = 0; i < 40 && !(await c.page.locator('#fin-du-tour:enabled').count()); i++) await c.page.waitForTimeout(500);
     await c.clic('#fin-du-tour');
     const sur = c.page.getByRole('button', { name: /Rendre la main|Finir quand même|Finir le tour/i }).first();
-    if (await sur.isVisible({ timeout: 1500 }).catch(() => false)) await sur.click();
+    if (await sur.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await sur.click();
   };
   return c;
 }
@@ -225,7 +225,9 @@ async function enLigne() {
   await a.clic('#entrer-partie');
   exige(await a.enJeu(), 'Paul rouvre le lien et retrouve sa partie');
   await a.rendre();
+  await a.photo('ligne-17-paul-a-rendu');
   exige(await b.voit('#entrer-partie >> text=Entrer', 120_000), 'la partie continue : c’est de nouveau à elle');
+  await b.photo('ligne-18-tel-a-vous');
   for (const c of [a, b, d]) propre(c);
 }
 

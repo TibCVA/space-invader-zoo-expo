@@ -85,6 +85,24 @@ describe('la main revient toute seule', () => {
     expect(vu.mock.calls.some(([u]) => String(u).includes('/etat'))).toBe(false);
   });
 
+  it('qui reprend sa maison retrouve la partie, même si personne n’a joué entre-temps', async () => {
+    let assis = false;
+    installerTransport(async (u, i) => {
+      const r = await s.transport(u, i);
+      return /parties\/[^/]+$/.test(String(u)) && !assis ? new Response(JSON.stringify({ ...((await r.clone().json()) as object), monSlot: null })) : r;
+    });
+    const session = retenirSession(CODE);
+    await passer(500);
+    expect(session.getSnapshot().etat).toBeNull();
+    expect(session.getSnapshot().seq).toBe(s.seq());
+    assis = true;
+    session.adopterSalon({ ...session.getSnapshot().salon!, monSlot: s.moi });
+    void session.rafraichir();
+    await passer(500);
+    expect(session.getSnapshot().etat).not.toBeNull();
+    expect(session.getSnapshot().monTour).toBe(true);
+  });
+
   it('explorer sa carte n’empêche pas de prendre des nouvelles', async () => {
     s.jouer({ type: 'EndTurn' });
     const session = retenirSession(CODE);
