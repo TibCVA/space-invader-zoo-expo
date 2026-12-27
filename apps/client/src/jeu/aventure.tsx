@@ -464,7 +464,7 @@ function Entete({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement {
   const k = useDernierGain(montre);
   return (
     <div className="entete">
-      <BoutonTiroir de="tresor" image={`/img/carte/ressource-${k}.webp`} valeur={nombre(montre[k])} nom="Trésor" titre={`Trésor : ${nombre(montre.ecus)} écus`} />
+      <BoutonTiroir de="tresor" image={`/img/carte/ressource-${k}.webp`} valeur={nombre(montre[k])} nom={k === 'ecus' ? 'Trésor' : NOMS_RESSOURCES[k].replace(' sylvestre', '')} titre={`Trésor : ${nombre(montre.ecus)} écus`} />
       <Calendrier g={g} classe="tuile date" />
       {ouvert ? (
         <div className="tuile tresor" id="tresor" ref={mesurerTresor}>
