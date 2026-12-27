@@ -26,6 +26,7 @@ import {
   bytesToBase64,
   deserializeState,
   deserializeWorld,
+  memeCarte,
   roundTripPreservesHash,
   serializeState,
   serializeWorld,
@@ -316,6 +317,12 @@ describe('le monde figé', () => {
     expect(relu).toEqual(world);
     expect(relu.elevation).toBeInstanceOf(Int16Array);
     expect(createGame(setupFor(2), relu).hash).toBe(createGame(setupFor(2), world).hash);
+  });
+
+  it('ne se confond pas avec celui d’une autre taille', () => {
+    const state = deserializeState(serializeState(freshGame(2)));
+    expect(memeCarte(state, world)).toBe(true);
+    expect(memeCarte(state, { ...world, cols: 160, rows: 262 })).toBe(false);
   });
 
   it('refuse un monde tronqué, en français', () => {

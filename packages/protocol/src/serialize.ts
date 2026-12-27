@@ -465,6 +465,11 @@ export function deserializeWorld(json: string): WorldMap {
   return lu as unknown as WorldMap;
 }
 
+/** Vrai si l'état est bien posé sur sa carte. Sur une autre, brouillard et héros se liraient de travers, sans une erreur. */
+export function memeCarte(state: GameState, world: WorldMap): boolean {
+  return Object.values(state.players).every((p) => p.fog.length === world.cols * world.rows);
+}
+
 /* ── Hash & intégrité ───────────────────────────────────────────────────── */
 
 /** Hash canonique d'un état, tel que le calcule le moteur. */
