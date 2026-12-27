@@ -13,6 +13,22 @@ const METRES_PAR_UNITE = 38;
 
 const IDX = Object.fromEntries(TERRAINS.map((t, i) => [t, i])) as Record<Terrain, number>;
 
+/** jusqu'où la terre se ressent d'un chemin, en cases */
+export const LARGE_VOIE = 1.3;
+
+/** Un passage sur l'eau : pont de pierre si une route y mène, pierres de gué sinon. */
+export interface Pont {
+  readonly col: number;
+  readonly row: number;
+  /** sens de la traversée (rotation autour de la verticale) */
+  readonly angle: number;
+  readonly pierre: boolean;
+  /** milieu du lit et longueur d'une rive à l'autre */
+  readonly x: number;
+  readonly z: number;
+  readonly long: number;
+}
+
 export interface Relief {
   readonly cols: number;
   readonly rows: number;
@@ -26,7 +42,13 @@ export interface Relief {
   readonly mc: number;
   readonly mr: number;
   readonly eauNiveau: Float32Array;
-  readonly ponts: { col: number; row: number; angle: number }[];
+  /** sens et vivacité du courant, deux valeurs par case */
+  readonly courant: Float32Array;
+  /** 1 au milieu d'un chemin, 0 à `LARGE_VOIE` cases et au-delà, aux points de hauteur */
+  readonly voisinage: Float32Array;
+  readonly ponts: Pont[];
+  /** terrains aplanis sous les cités et les lieux : rien ne s'y sème */
+  readonly socles: readonly { col: number; row: number; r: number }[];
   hauteur(x: number, z: number): number;
   normale(x: number, z: number): [number, number, number];
   peint(x: number, z: number, canal: 0 | 1 | 2 | 3): number;
@@ -88,7 +110,7 @@ interface Reseau {
 }
 
 /** Relie les cases voisines d'un même réseau par des segments, puis arrondit les coudes. */
-function reseau(cols: number, rows: number, est: (i: number) => boolean, lissage: number): Reseau {
+function reseau(cols: number, rows: number, est: (i: number) => boolean, lissage: number, ancre: (i: number) => boolean = () => false): Reseau {
   const noeuds = new Map<number, [number, number]>();
   const liens: [number, number][] = [];
   for (let i = 0; i < cols * rows; i++) if (est(i)) noeuds.set(i, [(i % cols) + 0.5, Math.floor(i / cols) + 0.5]);
@@ -122,7 +144,8 @@ function reseau(cols: number, rows: number, est: (i: number) => boolean, lissage
       }
       const cx = (i % cols) + 0.5;
       const cy = Math.floor(i / cols) + 0.5;
-      const lim = (q: number, c0: number): number => Math.min(c0 + 0.42, Math.max(c0 - 0.42, q));
+      const jeu = ancre(i) ? 0.1 : 0.42;
+      const lim = (q: number, c0: number): number => Math.min(c0 + jeu, Math.max(c0 - jeu, q));
       neuf.set(i, [lim(p[0] * 0.45 + (x / v.length) * 0.55, cx), lim(p[1] * 0.45 + (y / v.length) * 0.55, cy)]);
     }
     for (const [i, p] of neuf) noeuds.set(i, p);
@@ -158,6 +181,82 @@ function distances(segs: Reseau['segments'], w: number, h: number, res: number, 
   return d;
 }
 
+const HUIT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] as const;
+
+/** Une pierre par case de Voronoï : la hauteur du bloc le plus proche. */
+function bloc(x: number, y: number): number {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  let d = 9;
+  let v = 0;
+  for (let b = -1; b <= 1; b++)
+    for (let a = -1; a <= 1; a++) {
+      const px = i + a + hachage(i + a + 71, j + b) - x;
+      const py = j + b + hachage(i + a, j + b + 37) - y;
+      const e = px * px + py * py;
+      if (e < d) {
+        d = e;
+        v = hachage(i + a + 5, j + b + 11);
+      }
+    }
+  return v;
+}
+
+/** `coin` : la route saute l'eau en diagonale, entre la case voisine en colonne et la case voisine en ligne. */
+interface Traversee {
+  readonly chaussee: boolean;
+  readonly coin: readonly [number, number] | null;
+}
+
+/**
+ * Parmi les passages d'un même gué, celui que la route emprunte vraiment porte
+ * le pont ; les autres gardent leurs pierres de gué.
+ */
+function pontsDePierre(cols: number, rows: number, pont: (i: number) => boolean, eau: (i: number) => boolean, voie: (i: number) => number): Map<number, Traversee> {
+  const choisis = new Map<number, Traversee>();
+  const vus = new Set<number>();
+  for (let i = 0; i < cols * rows; i++) {
+    if (!pont(i) || vus.has(i)) continue;
+    const file = [i];
+    vus.add(i);
+    let mieux = -1;
+    let score = 0;
+    let choix: Traversee | null = null;
+    for (let q = 0; q < file.length; q++) {
+      const c = file[q]! % cols;
+      const r = Math.floor(file[q]! / cols);
+      const la = (dc: number, dr: number): number => (c + dc < 0 || c + dc >= cols || r + dr < 0 || r + dr >= rows ? -1 : (r + dr) * cols + c + dc);
+      let s = 0;
+      let g = 0;
+      let coin: Traversee['coin'] = null;
+      for (const [dc, dr] of HUIT) {
+        const j = la(dc, dr);
+        if (j < 0) continue;
+        s += voie(j);
+        g = Math.max(g, voie(j));
+        if (dc && dr && eau(j)) {
+          const v = Math.min(voie(la(dc, 0)), voie(la(0, dr)));
+          if (v > 0) {
+            coin = [dc, dr];
+            s += 10 * v;
+          }
+        }
+        if (pont(j) && !vus.has(j)) {
+          vus.add(j);
+          file.push(j);
+        }
+      }
+      if (s > score) {
+        score = s;
+        mieux = file[q]!;
+        choix = { chaussee: g === 2, coin };
+      }
+    }
+    if (choix) choisis.set(mieux, choix);
+  }
+  return choisis;
+}
+
 export function construireRelief(monde: WorldMap, socles: readonly { col: number; row: number; r: number }[] = [], clairieres: ReadonlySet<number> = new Set()): Relief {
   const { cols, rows, terrain, elevation, flags } = monde;
   const n = cols * rows;
@@ -182,20 +281,29 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
   const rocs = flou(roc, cols, rows, 0.7);
 
   /* 3. réseaux : eau (les ponts en font partie), chaussées, chemins */
-  const eau = reseau(cols, rows, (i) => est('eau')(i) || pont(i), 3);
-  const route = reseau(cols, rows, (i) => est('route')(i), 3);
-  const chemin = reseau(cols, rows, (i) => est('chemin')(i) || est('route')(i), 3);
+  const pierres = pontsDePierre(cols, rows, pont, (i) => est('eau')(i) || pont(i), (i) => (est('route')(i) ? 2 : est('chemin')(i) ? 1.5 : 0));
+  /* une route qui passe droit par le pont s'y prolonge ; en diagonale, ses deux cases se touchent déjà */
+  const droit = (i: number): Traversee | undefined => {
+    const t = pierres.get(i);
+    return t && !t.coin ? t : undefined;
+  };
+  const eau = reseau(cols, rows, (i) => est('eau')(i) || pont(i), 3, pont);
+  const route = reseau(cols, rows, (i) => est('route')(i) || droit(i)?.chaussee === true, 3, pont);
+  const chemin = reseau(cols, rows, (i) => est('chemin')(i) || est('route')(i) || droit(i) !== undefined, 3, pont);
   const pw = cols * PEINTURE;
   const ph = rows * PEINTURE;
-  const dEau = distances(eau.segments, pw, ph, PEINTURE, 2, 0.55);
+  let dEau = distances(eau.segments, pw, ph, PEINTURE, 2, 0.55);
   /* une rive n'est jamais tirée au cordeau : anses, langues de terre, largeur qui varie */
   for (let y = 0; y < ph; y++)
     for (let x = 0; x < pw; x++) {
       const i = y * pw + x;
-      if (dEau[i]! < 2) dEau[i] = Math.min(2, Math.max(0, dEau[i]! + (bruit2((x / PEINTURE) * 0.62 + 31, (y / PEINTURE) * 0.62 + 7) - 0.5) * 0.5 + (bruit2((x / PEINTURE) * 2.1, (y / PEINTURE) * 2.1 + 60) - 0.5) * 0.22));
+      if (dEau[i]! < 2) dEau[i] = Math.min(2, Math.max(0, dEau[i]! + (bruit2((x / PEINTURE) * 0.62 + 31, (y / PEINTURE) * 0.62 + 7) - 0.5) * 0.5 + (bruit2((x / PEINTURE) * 1.9, (y / PEINTURE) * 1.9 + 60) - 0.5) * 0.2));
     }
+  /* les coudes s'arrondissent : l'eau use les angles */
+  dEau = flou(dEau, pw, ph, 1.9);
+  for (let i = 0; i < dEau.length; i++) if (dEau[i]! < 0.5) dEau[i] = Math.max(0, dEau[i]! - (0.5 - dEau[i]!) * 0.35);
   const dRoute = distances(route.segments, pw, ph, PEINTURE, 0.9, 0.16);
-  const dChemin = distances(chemin.segments, pw, ph, PEINTURE, 0.8, 0.26);
+  const dChemin = distances(chemin.segments, pw, ph, PEINTURE, LARGE_VOIE, 0.26);
 
   const foret = new Float32Array(n);
   for (let i = 0; i < n; i++) foret[i] = est('foret')(i) ? (clairieres.has(i) ? 0.12 : 1) : 0;
@@ -220,10 +328,11 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
   const hr = rows * FIN + 1;
   const H = new Float32Array(hc * hr);
   const niveau = new Float32Array(hc * hr);
+  const voisinage = new Float32Array(hc * hr);
   const lit = (d: number): number => {
     /* profil de rivière : fond plat, berge douce */
-    const t = Math.min(1, Math.max(0, (d - 0.16) / 0.62));
-    return (1 - t * t * (3 - 2 * t)) * 0.62;
+    const t = Math.min(1, Math.max(0, (d - 0.18) / 0.66));
+    return (1 - t * t * (3 - 2 * t)) * 0.66;
   };
   for (let y = 0; y < hr; y++)
     for (let x = 0; x < hc; x++) {
@@ -247,9 +356,12 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
         const f = g - Math.floor(g);
         const gr = (Math.floor(g) + Math.min(1, Math.max(0, (f - 0.35) / 0.3))) * pas;
         h += (gr - h) * Math.min(0.85, k * 1.1) * plat;
+        /* et se fendent en blocs, chacun à sa hauteur */
+        h += (bloc(gx * 0.95, gy * 0.95) - 0.42) * 0.8 * Math.min(1, k * 1.4) * plat * plat;
       }
       const niv = base - 0.2 + (bi(ample, cols, rows, cx, cy) - base) * 0.12;
       niveau[y * hc + x] = niv;
+      voisinage[y * hc + x] = 1 - dChemin[pi]! / LARGE_VOIE;
       if (de < 1.6) {
         const m = Math.min(1, Math.max(0, (de - 0.5) / 1.1));
         h = (niv + 0.16) * (1 - m) + h * m - lit(de);
@@ -270,15 +382,21 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
           if (d < R) f(y * hc + x, d);
         }
     };
+    /* le lit d'une rivière voisine reste une rivière : le terre-plein s'arrête à la rive */
+    const sec = (i: number): number => {
+      const de = dEau[Math.min(ph - 1, Math.floor(i / hc) * 2) * pw + Math.min(pw - 1, (i % hc) * 2)]!;
+      const t = Math.min(1, Math.max(0, (de - 0.6) / 0.35));
+      return t * t * (3 - 2 * t);
+    };
     boucle((i, d) => {
-      const w = Math.max(0, 1 - d / R);
+      const w = Math.max(0, 1 - d / R) * (0.02 + sec(i));
       somme += H[i]! * w;
       poids += w;
     });
     const cible = somme / Math.max(poids, 1e-6);
     boucle((i, d) => {
       const t = Math.min(1, Math.max(0, (d - s.r * 0.75) / (R - s.r * 0.75)));
-      const m = 1 - t * t * (3 - 2 * t);
+      const m = (1 - t * t * (3 - 2 * t)) * sec(i);
       H[i] = H[i]! + (cible - H[i]!) * m;
     });
   }
@@ -309,21 +427,91 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
   for (let y = 0; y < mr; y++)
     for (let x = 0; x < mc; x++) for (let k = 0; k < 4; k++) matieres[(y * mc + x) * 4 + k] = 255 * bi(couches[k]!, cols, rows, (x + 0.5) / 2 - 0.5, (y + 0.5) / 2 - 0.5);
 
-  const ponts: Relief['ponts'] = [];
+  const ponts: Pont[] = [];
+  const eauEn = (x: number, z: number): number => bi(dEau, pw, ph, x * PEINTURE, z * PEINTURE);
   for (let i = 0; i < n; i++) {
     if (!pont(i)) continue;
     const c = i % cols;
     const r = Math.floor(i / cols);
-    const voie = (dc: number, dr: number): boolean => {
-      const j = (r + dr) * cols + c + dc;
-      return c + dc >= 0 && c + dc < cols && r + dr >= 0 && r + dr < rows && (est('route')(j) || est('chemin')(j) || pont(j));
+    /* on traverse l'eau de rive à rive : la pente de la distance à l'eau dit où elles sont */
+    let xx = 0;
+    let zz = 0;
+    let xz = 0;
+    for (let v = -7; v <= 7; v++)
+      for (let u = -7; u <= 7; u++) {
+        if (u * u + v * v > 50) continue;
+        const x = c + 0.5 + u / PEINTURE;
+        const z = r + 0.5 + v / PEINTURE;
+        const gx = eauEn(x + 0.1, z) - eauEn(x - 0.1, z);
+        const gz = eauEn(x, z + 0.1) - eauEn(x, z - 0.1);
+        xx += gx * gx;
+        zz += gz * gz;
+        xz += gx * gz;
+      }
+    const a = 0.5 * Math.atan2(2 * xz, xx - zz);
+    let ux = Math.cos(a);
+    let uz = Math.sin(a);
+    let mx = c + 0.5;
+    let mz = r + 0.5;
+    const coin = pierres.get(i)?.coin;
+    if (coin) {
+      mx += coin[0] / 2;
+      mz += coin[1] / 2;
+      ux = -coin[0] * Math.SQRT1_2;
+      uz = coin[1] * Math.SQRT1_2;
+    } else if (pierres.has(i)) {
+      /* la route a son mot à dire, tant qu'elle ne longe pas la rivière */
+      let vx = 0;
+      let vz = 0;
+      for (const [dc, dr] of HUIT) {
+        const j = (r + dr) * cols + c + dc;
+        if (c + dc < 0 || c + dc >= cols || r + dr < 0 || r + dr >= rows || !(est('route')(j) || est('chemin')(j))) continue;
+        const s = Math.sign(dc * ux + dr * uz) / Math.hypot(dc, dr);
+        vx += dc * s;
+        vz += dr * s;
+      }
+      const l = Math.hypot(vx, vz);
+      if (l > 0.1 && (vx * ux + vz * uz) / l > 0.45) {
+        ux += (vx / l) * 0.8;
+        uz += (vz / l) * 0.8;
+        const m = Math.hypot(ux, uz);
+        ux /= m;
+        uz /= m;
+      }
+    }
+    const rive = (s: number): number => {
+      let d = 0.3;
+      while (d < 1.15 && eauEn(mx + ux * d * s, mz + uz * d * s) < 0.66) d += 0.05;
+      return d;
     };
-    const ew = Number(voie(1, 0)) + Number(voie(-1, 0));
-    const ns = Number(voie(0, 1)) + Number(voie(0, -1));
-    const d1 = Number(voie(1, 1)) + Number(voie(-1, -1));
-    const d2 = Number(voie(1, -1)) + Number(voie(-1, 1));
-    const best = Math.max(ew, ns, d1, d2);
-    ponts.push({ col: c, row: r, angle: best === ew ? 0 : best === ns ? Math.PI / 2 : best === d1 ? -Math.PI / 4 : Math.PI / 4 });
+    const d1 = rive(1);
+    const d2 = rive(-1);
+    const m = (d1 - d2) / 2;
+    ponts.push({ col: c, row: r, angle: Math.atan2(-uz, ux), pierre: pierres.has(i), x: mx + ux * m, z: mz + uz * m, long: d1 + d2 });
+    /* la case du gué reste praticable à côté du pont : elle garde ses pierres */
+    if (coin) ponts.push({ col: c, row: r, angle: Math.atan2(-uz, ux), pierre: false, x: c + 0.5, z: r + 0.5, long: d1 + d2 });
+  }
+
+  /* 7. courant : d'une case d'eau à l'autre, du plus haut vers le plus bas */
+  const cour = [new Float32Array(n), new Float32Array(n)] as const;
+  for (let i = 0; i < n; i++) {
+    if (!est('eau')(i) && !pont(i)) continue;
+    const c = i % cols;
+    const r = Math.floor(i / cols);
+    for (const [dc, dr] of HUIT) {
+      const j = (r + dr) * cols + c + dc;
+      if (c + dc < 0 || c + dc >= cols || r + dr < 0 || r + dr >= rows || (!est('eau')(j) && !pont(j))) continue;
+      const pente = (doux[i]! - doux[j]!) * 0.6 + (ample[i]! - ample[j]!) * 1.4;
+      const s = (Math.sign(pente) * 0.35 + Math.max(-1, Math.min(1, pente * 2.5))) / Math.hypot(dc, dr);
+      cour[0][i] = cour[0][i]! + dc * s;
+      cour[1][i] = cour[1][i]! + dr * s;
+    }
+  }
+  const [cx, cz] = [flou(cour[0], cols, rows, 1), flou(cour[1], cols, rows, 1)];
+  const courant = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    courant[i * 2] = cx[i]!;
+    courant[i * 2 + 1] = cz[i]!;
   }
 
   const hauteur = (x: number, z: number): number => bi(H, hc, hr, x * FIN, z * FIN);
@@ -338,7 +526,10 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
     mc,
     mr,
     eauNiveau: niveau,
+    courant,
+    voisinage,
     ponts,
+    socles,
     hauteur,
     normale(x, z) {
       const e = 0.3;
