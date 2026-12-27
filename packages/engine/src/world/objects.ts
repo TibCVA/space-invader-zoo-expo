@@ -1764,8 +1764,14 @@ function visitBanque(state: GameState, hero: HeroInstance, obj: MapObject): Game
   if (artifact) {
     /* la relique n'y était qu'une fois, elle se prend même besace pleine ; l'or, lui, revient avec la vermine */
     const unique = estGrandeCarte(state);
-    if (unique) delete obj.data.artifact;
-    events.push(...acquireArtifact(state, hero, artifact, true, unique));
+    const prise = acquireArtifact(state, hero, artifact, true, unique);
+    if (unique) {
+      delete obj.data.artifact;
+      /* la visite se dit en dernier : la vignette lit ce qui la précède, l'or puis la pièce */
+      const vue = events.pop()!;
+      return [...events, ...prise, vue];
+    }
+    events.push(...prise);
   }
   return events;
 }
@@ -1862,7 +1868,7 @@ function visitDepot(state: GameState, hero: HeroInstance, obj: MapObject, couleu
   markVisited(obj, hero.owner);
   if (!enRegle) {
     return [
-      notice(hero.owner, `Tout ce que la douane a saisi depuis vingt ans est là, derrière une grille. « Laissez-passer ${couleur}, s’il vous plaît. » Il se demande ici : ${dataString(obj, 'bureau')}.`, 'warn'),
+      notice(hero.owner, `Tout ce que la douane a saisi depuis vingt ans est là, derrière une grille. « Laissez-passer ${couleur}, s’il vous plaît. » Il se demande ici : ${dataString(obj, 'bureau')}.`, 'info'),
       visited(hero, obj, 'depot_refus'),
     ];
   }

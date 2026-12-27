@@ -1,7 +1,7 @@
 /** Une rencontre sur la route : un visage, un embarras, et vos bonnes manières. */
 import { useState, type ReactElement } from 'react';
 import { aventuresEnCours, rencontreDef } from '@auvergne/engine';
-import type { HeroUid, RencontreEffet, Resources } from '@auvergne/engine';
+import type { GameState, HeroInstance, HeroUid, PlayerId, RencontreDef, RencontreEffet, Resources } from '@auvergne/engine';
 import { nombre, signe } from '../screens/format.js';
 import { dispatch, poserNotice, useApp } from '../state/store.js';
 import { Bouton, Cout, Fenetre, Icon, sonner } from '../ui/bases.js';
@@ -16,6 +16,21 @@ interface Suite {
   delta: Partial<Resources>;
   /** l'histoire dont cette scène était une étape */
   aventure?: string;
+}
+
+/**
+ * Qui a quelqu'un en face de lui : debout, et la scène encore à lire. Un héros tombé pendant le tour
+ * d'un autre garde sa scène, mais le moteur refuse sa réponse : la fenêtre, qui ne se ferme qu'en
+ * répondant, resterait en travers de l'écran. Il répondra quand il se relèvera.
+ */
+export function interlocuteur(g: GameState, moi: PlayerId, premier: HeroUid): { h: HeroInstance; d: RencontreDef } | null {
+  for (const u of [premier, ...(g.players[moi]?.heroes ?? [])]) {
+    const h = g.heroes[u];
+    if (!h?.rencontre || h.downUntilTurn > g.turn) continue;
+    const d = rencontreDef(h.rencontre, g, h);
+    if (d) return { h, d };
+  }
+  return null;
 }
 
 export function Rencontre({ uid }: { uid: HeroUid | null }): ReactElement | null {
@@ -38,9 +53,9 @@ export function Rencontre({ uid }: { uid: HeroUid | null }): ReactElement | null
       </Cadre>
     );
   }
-  const h = uid ? g.heroes[uid] : null;
-  const d = h?.rencontre ? rencontreDef(h.rencontre, g, h) : null;
-  if (!h || !d) return null;
+  const scene = uid ? interlocuteur(g, moi, uid) : null;
+  if (!scene) return null;
+  const { h, d } = scene;
   const avoir = g.players[moi]!.resources;
   const repondre = (i: number): void => {
     const r = dispatch({ type: 'AnswerEncounter', hero: h.uid, choice: i });

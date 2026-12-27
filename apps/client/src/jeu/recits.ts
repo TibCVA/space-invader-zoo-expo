@@ -103,7 +103,12 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       /* la pièce trouvée se nomme en tête de sa notice, juste avant ou juste après la visite */
       const relique = evs.slice(Math.max(0, i - 4), i + 6).flatMap((x) => (x.type === 'Notice' && x.player === moi ? [x.text.split(' — ')[0]!] : [])).find((n) => NOMS_D_ARTEFACTS.has(n)) ?? null;
       const { titre, image } = manchette(o, e.result, relique);
-      if (!textes.length) for (let k = i - 1; k >= 0 && k > i - 4 && !vus.has(evs[k]!); k--) lire(evs[k]!);
+      /* sinon, ce qui la précède, dans l'ordre où c'est arrivé ; une pièce trouvée remonte plus loin, jusqu'à l'or */
+      if (!textes.length) {
+        let k = i;
+        while (k > 0 && i - k < (relique ? 6 : 3) && !vus.has(evs[k - 1]!)) k--;
+        for (; k < i; k++) lire(evs[k]!);
+      }
       const clins = CLINS[e.result];
       const clin = clins && (g.turn + i) % 2 === 0 ? ` ${clins[(g.turn * 3 + i) % clins.length]!}` : '';
       const gain = Object.keys(delta).length > 0;
@@ -149,6 +154,8 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     case 'Notice':
       if (e.player !== moi && e.player !== null) return null;
       if (e.severity === 'info' && e.portee !== 'publique') return null;
+      /* une relique tirée d'un lieu : c'est la vignette du lieu, juste après, qui la montre */
+      if (NOMS_D_ARTEFACTS.has(e.text.split(' — ')[0]!) && evs.slice(i + 1, i + 4).some((x) => x.type === 'ObjectVisited')) return null;
       return poser({ titre: e.severity === 'danger' ? 'Alerte !' : 'Nouvelles du comté', texte: e.text, image: null, longue: e.text.length > 70, son: e.severity === 'danger' ? 'alerte' : 'page' });
     default:
       return null;
