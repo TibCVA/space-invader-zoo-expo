@@ -36,7 +36,11 @@ const DESSERVIS: ReadonlySet<MapObjectKind> = new Set<MapObjectKind>([
   'monolithe',
   'obelisque',
   'tente_clef',
+  'garde_frontiere',
 ]);
+
+/** On s'arrête devant, on ne passe pas dessus : le chemin mène à une case voisine, et nul autre ne le traverse. */
+const AU_BORD: ReadonlySet<MapObjectKind> = new Set<MapObjectKind>(['garde_frontiere']);
 
 /** Coût de marche par indice de terrain, dérivé du contrat (jamais recopié). */
 const COUT: readonly number[] = TERRAINS.map((t) => {
@@ -66,9 +70,21 @@ export function tracerEmbranchements(
     const e = o.entrance.row * COLS + o.entrance.col;
     for (const f of o.footprint) {
       const i = f.row * COLS + f.col;
-      if (i !== e && i >= 0 && i < CELLS) bloque[i] = 1;
+      if ((i !== e || AU_BORD.has(o.kind)) && i >= 0 && i < CELLS) bloque[i] = 1;
     }
   }
+
+  /** Les cases où peut finir le chemin d'un lieu : son entrée, ou les voisines s'il se tient au bord de la voie. */
+  const arrivees = (o: MapObject): number[] => {
+    const { col, row } = o.entrance;
+    if (!AU_BORD.has(o.kind)) return [row * COLS + col];
+    const out: number[] = [];
+    for (let k = 0; k < 8; k++) {
+      const j = (row + NDR[k]) * COLS + col + NDC[k];
+      if (bloque[j] === 0 && (flags[j] & CELL_PASSABLE) !== 0) out.push(j);
+    }
+    return out;
+  };
 
   const dist = new Int32Array(CELLS).fill(-1);
   const parent = new Int32Array(CELLS).fill(-1);
@@ -173,10 +189,11 @@ export function tracerEmbranchements(
   let restantes = 0;
   for (const o of objects) {
     if (!DESSERVIS.has(o.kind)) continue;
-    const e = o.entrance.row * COLS + o.entrance.col;
-    if (e >= 0 && e < CELLS && cible[e] === 0 && dist[e] !== 0) {
-      cible[e] = 1;
-      restantes++;
+    for (const e of arrivees(o)) {
+      if (e >= 0 && e < CELLS && cible[e] === 0 && dist[e] !== 0) {
+        cible[e] = 1;
+        restantes++;
+      }
     }
   }
   for (let i = 0; i < CELLS; i++) {
@@ -284,8 +301,8 @@ export function tracerEmbranchements(
   };
   const portes = objects
     .filter((o) => DESSERVIS.has(o.kind))
-    .map((o) => o.entrance.row * COLS + o.entrance.col)
-    .filter((e) => dist[e] >= 0)
+    .map((o) => arrivees(o).filter((e) => dist[e] >= 0).sort((x, y) => dist[x] - dist[y] || x - y)[0])
+    .filter((e) => e !== undefined)
     .sort((a, b) => dist[a] - dist[b] || a - b);
   for (const e of portes) raccorder(e);
 }

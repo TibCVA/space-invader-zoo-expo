@@ -82,11 +82,12 @@ function roadDefs(): RoadDef[] {
       /* La D 324 / D 1 d'aujourd'hui : le vieux passage Forez-Auvergne à la
          limite des deux pays, par le col Saint-Thomas (930 m). Sur la carte,
          c'est le second lien du nord — d'Arconsat vers Cervières par les
-         hauteurs — et son col est un poste gardé (lot 1.7). */
+         hauteurs, à travers la brèche du Bois Roubi — et son col est un
+         poste gardé (lot 1.7). */
       key: 'route_forez_auvergne',
       label: 'la vieille route Forez-Auvergne',
       major: false,
-      waypoints: [A('arconsat'), c(93, 17), A('col_st_thomas'), c(125, 44), A('cervieres')],
+      waypoints: [A('arconsat'), c(80, 19), c(84, 18), c(90, 17), c(93, 17), c(111, 21), A('col_st_thomas'), c(117, 22), c(125, 44), A('cervieres')],
     },
     {
       key: 'lac_sagnes',
@@ -158,7 +159,7 @@ function roadDefs(): RoadDef[] {
       key: 'viscomtat_vollore',
       label: 'le chemin de Viscomtat à Vollore',
       major: false,
-      waypoints: [A('viscomtat'), c(26, 136), A('vollore')],
+      waypoints: [A('viscomtat'), c(18, 139), c(22, 140), c(27, 141), A('vollore')],
     },
     {
       key: 'vollore_pamole',
@@ -272,7 +273,7 @@ function roadDefs(): RoadDef[] {
       key: 'chamba_loge',
       label: "la route du col de la Loge",
       major: false,
-      waypoints: [c(100, 210), A('chambonie'), A('la_chamba'), c(137, 224), c(142, 228), c(159, 232)],
+      waypoints: [c(100, 210), A('chambonie'), A('la_chamba'), c(137, 224), c(142, 228), c(142, 232), c(159, 232)],
     },
     {
       key: 'chamba_vetre',
@@ -284,7 +285,7 @@ function roadDefs(): RoadDef[] {
       key: 'vollore_mousset',
       label: "le chemin du Pas de Mousset",
       major: false,
-      waypoints: [A('vollore'), c(49, 154), c(61, 150), A('peyrotine')],
+      waypoints: [A('vollore'), c(49, 154), c(62, 150), A('peyrotine')],
     },
     {
       key: 'clavelieres',

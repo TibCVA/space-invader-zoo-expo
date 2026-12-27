@@ -62,6 +62,30 @@ const CHAINES: readonly ChaineDef[] = [
   },
 ];
 
+/**
+ * Les brèches écrites, taillées d'est en ouest, en plus des cols que la crête choisit seule. Celle du Bois Roubi rend
+ * à Arconsat le nord-est et le col Saint-Thomas, qui étaient à sept jours d'elle par le seul détour du sud.
+ */
+const BRECHES_ECRITES: readonly { col: number; row: number; longueur: number }[] = [{ col: 90, row: 17, longueur: 4 }];
+
+/**
+ * Les éperons : des rochers de part et d'autre des cols nommés qui tombaient au milieu d'un pré. Un col se
+ * serre, sinon son nom n'est qu'un décor.
+ */
+const EPERONS: readonly (readonly [number, number])[] = [
+  // Col Saint-Thomas : la dent rocheuse se prolonge au nord et au sud, le chemin passe au milieu.
+  [114, 17], [114, 18], [114, 19], [114, 20], [114, 22], [114, 23], [114, 24], [114, 25], [114, 26],
+  // Col du Pertuis, en travers de la descente vers Vollore.
+  [23, 139], [23, 140], [24, 138], [24, 139], [25, 137], [25, 138], [26, 136], [26, 137], [21, 141], [21, 140], [20, 142], [20, 141], [19, 143], [19, 142], [18, 144], [18, 143],
+  // Pas de Mousset, au bord de la tourbière qui le ferme à l'est.
+  [62, 143], [62, 144], [62, 145], [62, 146], [62, 147], [62, 148], [62, 149],
+  [62, 151], [62, 152], [62, 153], [61, 153], [61, 154], [61, 155], [61, 156], [60, 156], [60, 157], [60, 158],
+  // Col du Reculon.
+  [97, 210], [98, 210], [99, 210], [101, 210], [102, 210], [103, 210],
+  // Col de la Loge : l'est est déjà fermé par la montagne.
+  [139, 232], [140, 232], [141, 232],
+];
+
 /** Trace le faîte entre deux points : un plus-court-chemin qui paie le manque d'altitude. */
 function marcheDeCrete(
   elevation: Int16Array,
@@ -216,6 +240,8 @@ export function masqueBarrieres(elevation: Int16Array, protege: Uint8Array): Uin
       if (col >= 0 && row >= 0 && col < COLS && row < ROWS) mur[row * COLS + col] = 0;
     }
   }
+  for (const [col, row] of EPERONS) mur[row * COLS + col] = 1;
+  for (const b of BRECHES_ECRITES) mur.fill(0, b.row * COLS + b.col, b.row * COLS + b.col + b.longueur);
   for (let i = 0; i < CELLS; i++) if (protege[i] === 1) mur[i] = 0;
 
   return mur;

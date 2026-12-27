@@ -1,17 +1,23 @@
 /** Ce que la graine sème sur la grande carte : assez de lieux, bien espacés, bien gardés, et rejouables. */
 import { describe, expect, it } from 'vitest';
-import { CELL_PASSABLE, RESOURCE_KEYS, TERRAINS, type MapObject } from '@auvergne/engine';
+import { CELL_PASSABLE, CELL_ROAD, RESOURCE_KEYS, TERRAINS, type MapObject } from '@auvergne/engine';
+import { anchorCell } from './anchors.js';
 import { buildTerrain, buildWorld } from './build.js';
 import { CELLS, COLS, ROWS, idx } from './grid.js';
-import { ECART_MINIMAL, TIER_POWER, buildObjects, cleEspacement } from './objects.js';
+import { GRANDS_REPAIRES } from './grands-lieux.js';
+import { ARTIFACT_POOL, ECART_MINIMAL, TIER_POWER, buildObjects, cleEspacement, costFieldFrom } from './objects.js';
 import { METRES_PAR_CASE } from './projection.js';
 import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS } from './starts.js';
+import { distanceToWater } from './terrain.js';
 
 const GRAINES = [20250816, 7, 1234, 987654];
 const ecart = (a: MapObject, z: MapObject): number => Math.max(Math.abs(a.at.col - z.at.col), Math.abs(a.at.row - z.at.row));
 const ecrit = (o: MapObject): boolean => o.data['fixe'] === true || o.kind === 'ville' || o.kind === 'village';
 const nom = (o: MapObject): string => `${o.kind} ${String(o.data['name'] ?? '')} en ${o.at.col},${o.at.row}`;
 const force = (o: MapObject): number => (o.guard ?? []).reduce((s, p) => s + p.count * TIER_POWER[Number(p.creature.slice(-1))], 0);
+
+/** Coût de marche depuis chaque capitale, sur le terrain fixe. */
+const champs = START_KEYS.map((k) => costFieldFrom(buildTerrain(), START_POSITIONS[k].at, 0x3fffffff));
 
 describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
   const w = buildWorld(graine);
@@ -79,11 +85,12 @@ describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
     for (const r of RESOURCE_KEYS) expect(de('mine').some((o) => o.data['resource'] === r), r).toBe(true);
   });
 
-  it('dose les gardes : personne aux portes, plus fort au loin, le Trésor par-dessus tout', () => {
+  it('dose les gardes : personne aux portes, plus fort au loin, le Trésor par-dessus tout, sauf les grands repaires', () => {
     const [maison] = de('maison_tresor');
+    const grands = GRANDS_REPAIRES.map((g) => g.name);
     for (const o of lieux) {
       if (!o.guard?.length) continue;
-      if (o !== maison) expect(force(o), nom(o)).toBeLessThan(force(maison));
+      if (o !== maison && !grands.includes(String(o.data['name']))) expect(force(o), nom(o)).toBeLessThan(force(maison));
       for (const k of START_KEYS) {
         const { col, row } = START_POSITIONS[k].at;
         expect(Math.max(Math.abs(o.at.col - col), Math.abs(o.at.row - row)), nom(o)).toBeGreaterThan(5);
@@ -95,6 +102,65 @@ describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
     };
     expect(moyenne(1)).toBeLessThan(moyenne(2));
     expect(moyenne(2)).toBeLessThan(moyenne(3));
+  });
+
+  it('met chaque lieu où il a du sens : l’eau aux moulins, la vue aux montjoies, la voie aux péages', () => {
+    const eau = distanceToWater();
+    const i = (o: MapObject): number => idx(o.at.col, o.at.row);
+    const moulins = de('moulin');
+    expect(moulins.filter((o) => eau[i(o)] <= 3).length).toBeGreaterThanOrEqual(moulins.length * 0.8);
+    const voie = (o: MapObject): boolean => {
+      for (let r = -2; r <= 2; r++) for (let k = -2; k <= 2; k++) if ((buildTerrain().flags[idx(o.at.col + k, o.at.row + r)] ?? 0) & CELL_ROAD) return true;
+      return false;
+    };
+    for (const p of ['de la Noviche', 'des Martignies', 'des Mazioux']) {
+      const peage = de('mine').find((o) => o.data['name'] === `Péage ${p}`);
+      expect(peage && voie(peage), p).toBe(true);
+    }
+    /* Le point haut à six cases du lieu-dit, et non plus le lieu-dit au creux de sa vallée. */
+    for (const [nom, col, row] of [['Belvédère de Cervières', 135, 73], ['Belvédère du Grun du Mouton', 25, 240]] as const) {
+      const [o] = de('belvedere').filter((x) => x.data['name'] === nom);
+      expect(Math.max(Math.abs(o.at.col - col), Math.abs(o.at.row - row)), nom).toBeLessThanOrEqual(6);
+      expect(w.elevation[i(o)], nom).toBeGreaterThan(w.elevation[idx(col, row)] + 40);
+    }
+  });
+
+  it('ne donne jamais deux fois le même nom à une compagnie, ni un nom de pays hors de son pays', () => {
+    const noms = de('garde').map((o) => String(o.data['name']));
+    expect(noms.filter((n, i) => noms.indexOf(n) !== i)).toEqual([]);
+    for (const [nom, ancre] of [['Arbalétriers des Farges', 'porte_farges'], ['Meute des Bois Noirs', 'bois_noirs'], ['Vouivre de la Durolle', 'chabreloche']] as const) {
+      const o = de('garde').find((x) => x.data['name'] === nom);
+      const a = anchorCell(ancre);
+      if (o) expect(Math.max(Math.abs(o.at.col - a.col), Math.abs(o.at.row - a.row)), nom).toBeLessThanOrEqual(25);
+    }
+  });
+
+  it('ouvre huit grands lieux à quatre jours des capitales : quatre reliques et quatre demeures des hauts rangs', () => {
+    const repaires = de('banque').filter((o) => o.data['fixe'] === true);
+    const demeures = de('demeure').filter((o) => o.data['fixe'] === true);
+    expect(repaires).toHaveLength(4);
+    expect(demeures.map((o) => String(o.data['creature']).slice(-1)).sort()).toEqual(['6', '6', '7', '7']);
+    for (const o of [...repaires, ...demeures]) {
+      for (const f of champs) expect(f[idx(o.at.col, o.at.row)], nom(o)).toBeGreaterThanOrEqual(4 * 1800);
+    }
+    for (const o of repaires) {
+      expect(force(o), nom(o)).toBeGreaterThan(40000);
+      expect(ARTIFACT_POOL.relique, nom(o)).toContain(o.data['artifact']);
+      expect(Number(o.data['ecus'])).toBeGreaterThanOrEqual(12000);
+    }
+    for (const o of demeures) {
+      expect(force(o), nom(o)).toBeGreaterThanOrEqual(18000);
+      expect(force(o), nom(o)).toBeLessThanOrEqual(28000);
+    }
+    expect(new Set(repaires.map((o) => o.data['artifact'])).size).toBe(4);
+    expect(de('banque').filter((o) => o.data['fixe'] !== true && o.data['artifact'])).toHaveLength(6);
+  });
+
+  it('ne pose jamais un artefact réservé aux aventures', () => {
+    const poses = lieux.map((o) => o.data['artifact']);
+    for (const a of ['veste_de_mimi', 'sabots_de_montperoux', 'carnet_du_voyageur', 'gaston', 'caillou_de_la_chomette', 'collier_des_serments']) {
+      expect(poses).not.toContain(a);
+    }
   });
 
   it('garde les capitales, les bourgs, les Sceaux et le Trésor', () => {

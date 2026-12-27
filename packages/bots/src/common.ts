@@ -12,8 +12,9 @@
  *    au moins une fois (`fog >= 1`) ;
  *  - un **héros adverse** n'est connu que s'il se tient sur une case
  *    actuellement visible (`fog === 2`) ;
- *  - une **cité adverse** n'est connue que si sa case a été explorée, et sa
- *    garnison n'est lisible que si la case est visible maintenant ;
+ *  - une **cité adverse** n'est connue que si sa case a été explorée — ou, sur
+ *    la grande carte, dès qu'elle a une bannière — et sa garnison n'est lisible
+ *    que si la case est visible maintenant ;
  *  - les **ressources, la trésorerie et les plans** des autres bannières ne
  *    sont jamais lus.
  *
@@ -170,6 +171,9 @@ export interface Perception {
 /** La carte sur laquelle les réglages en cases ont été choisis : une autre taille les reçoit à proportion. */
 export const CARTE_DE_REGLAGE = { cols: 113, rows: 184 } as const;
 
+/** Le pays est-il plus grand que celui des réglages ? Tout ce qui dépend de cette réponse laisse l'ancienne carte telle quelle. */
+export const grandPays = (world: Pick<WorldMap, 'rows'>): boolean => world.rows > CARTE_DE_REGLAGE.rows;
+
 const FRONTIER_STRIDE = 4;
 /** Points de lisière gardés sur la carte de réglage : le double de pays en garde le double, aussi serrés. */
 const FRONTIER_MAX = 96;
@@ -250,8 +254,12 @@ export function perceive(state: GameState, world: WorldMap, player: PlayerId): P
      * lit sa garnison que si on la voit — l'estimation prend le relais
      * sinon (`estimateGarrison`). Savoir où frapper n'est pas savoir ce
      * qu'on y trouvera.
+     *
+     * Sur la grande carte, une place prise se sait aussi : la prise d'un bourg
+     * s'annonce à toute la table. Sans cela un vaincu survivait des centaines
+     * de jours dans deux bourgs que le meneur n'avait jamais vus.
      */
-    const publique = town.isCapital || isExploredCell(state, world, player, town.at);
+    const publique = town.isCapital || (town.owner !== null && grandPays(world)) || isExploredCell(state, world, player, town.at);
     if (!publique) continue;
     const known: KnownTown = { town, fresh: isVisibleCell(state, world, player, town.at) };
     if (town.owner === null) neutralTowns.push(known);

@@ -38,6 +38,24 @@ describe('grande carte : équité des départs', () => {
     }
   });
 
+  it('dose la garde au gain : la mine rare de la capitale à portée, jamais un rang modeste sous grosse garde', () => {
+    const force = (o: MapObject): number => (o.guard ?? []).reduce((t, p) => t + p.count * TIER_POWER[Number(p.creature.slice(-1))], 0);
+    mondes.forEach((w, g) => {
+      for (const k of START_KEYS) {
+        const { col, row } = START_POSITIONS[k].at;
+        for (const o of w.objects) {
+          if (o.kind !== 'mine' || !['fer', 'essence', 'sel', 'filDor'].includes(String(o.data['resource']))) continue;
+          if (Math.max(Math.abs(o.entrance.col - col), Math.abs(o.entrance.row - row)) > 7) continue;
+          expect(force(o), `${String(o.data['name'])}, graine ${GRAINES[g]}`).toBeLessThanOrEqual(2000);
+        }
+      }
+      for (const o of w.objects) {
+        if (o.kind !== 'demeure' || Number(String(o.data['creature']).slice(-1)) > 2) continue;
+        expect(force(o), `${String(o.data['name'])}, graine ${GRAINES[g]}`).toBeLessThanOrEqual(6000);
+      }
+    });
+  });
+
   it('met chaque ressource à trois jours de marche au plus de chaque capitale', () => {
     mondes.forEach((w, g) => {
       for (const r of RESOURCE_KEYS) {

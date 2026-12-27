@@ -38,7 +38,7 @@ import {
 } from '@auvergne/engine';
 
 import { armyPowerOf, considerEngagement, profileArmy, type EngagementKind } from './army.js';
-import { CARTE_DE_REGLAGE, bp, cells, sameCell, travelEstimate, type Perception } from './common.js';
+import { CARTE_DE_REGLAGE, bp, cells, grandPays, sameCell, travelEstimate, type Perception } from './common.js';
 import { plancherDeGarnison } from './evaluate.js';
 import { meneLaCampagne } from './hero.js';
 import type { BotProfile, ObjectiveKind } from './profiles.js';
@@ -105,6 +105,8 @@ function valeurRessource(view: Perception, key: string, amount: number): number 
 const nombre = (o: MapObject, k: string, defaut = 0): number => (typeof o.data[k] === 'number' ? Math.trunc(o.data[k] as number) : defaut);
 const sac = (o: MapObject, k: string): Record<string, unknown> => (o.data[k] && typeof o.data[k] === 'object' ? (o.data[k] as Record<string, unknown>) : {});
 
+const valeurArtefact = (o: MapObject): number => ARTEFACT[ARTIFACTS[String(o.data.artifact ?? '')]?.rarity ?? String(o.data.rarity ?? 'commun')] ?? 1200;
+
 /** Valeur brute d'un lieu pour ce héros aujourd'hui ; `null` s'il n'a plus rien à offrir. */
 function valeurDuLieu(state: GameState, view: Perception, hero: HeroInstance, o: MapObject, joursRestants: number): { gain: number; kind: TargetKind } | null {
   if (o.spent) return null;
@@ -119,10 +121,8 @@ function valeurDuLieu(state: GameState, view: Perception, hero: HeroInstance, o:
       return { gain: nombre(o, 'ecus', 1000), kind: 'butin' };
     case 'caravane':
       return { gain: valeurRessource(view, String(o.data.resource ?? 'ecus'), nombre(o, 'amount')) + nombre(o, 'ecus'), kind: 'butin' };
-    case 'artefact': {
-      const def = ARTIFACTS[String(o.data.artifact ?? '')];
-      return { gain: ARTEFACT[def ? def.rarity : String(o.data.rarity ?? 'commun')] ?? 1200, kind: 'butin' };
-    }
+    case 'artefact':
+      return { gain: valeurArtefact(o), kind: 'butin' };
     case 'moulin':
       return weeklyUsesLeft(state, `moulin.usage.${o.uid}`, 'roue', 1) > 0
         ? { gain: valeurRessource(view, String(o.data.resource ?? 'ecus'), nombre(o, 'amount', 250)), kind: 'butin' }
@@ -146,7 +146,7 @@ function valeurDuLieu(state: GameState, view: Perception, hero: HeroInstance, o:
       return { gain: Number(b.ecus ?? 0) + (b.resource ? valeurRessource(view, String(b.resource), Number(b.amount ?? 0)) : 0), kind: 'garde' };
     }
     case 'banque':
-      return { gain: nombre(o, 'ecus', 2000) + valeurRessource(view, String(o.data.resource ?? 'ecus'), nombre(o, 'amount')) + 500, kind: 'garde' };
+      return { gain: nombre(o, 'ecus', 2000) + valeurRessource(view, String(o.data.resource ?? 'ecus'), nombre(o, 'amount')) + 500 + (o.data.artifact ? valeurArtefact(o) : 0), kind: 'garde' };
     case 'sceau':
       return o.owner === moi ? null : { gain: 6000, kind: 'sceau' };
     case 'maison_tresor':
@@ -259,7 +259,8 @@ export function rankTargets(
   const nous = armyPowerOf(hero.army);
   const profil = profileArmy(hero.army, hero);
   const perDay = Math.max(1, hero.movementMax);
-  const joursRestants = Math.max(7, options.maxWeeks * 7 - state.turn);
+  /* La grande carte se joue souvent au-delà du terme prévu : une mine y vaut toujours deux semaines de rente. */
+  const joursRestants = Math.max(grandPays(world) ? 14 : 7, options.maxWeeks * 7 - state.turn);
   const foyer = view.capital ? view.capital.at : hero.at;
   const laisse = tete ? laisseSur(world, profile) : 0;
   const out: Target[] = [];
