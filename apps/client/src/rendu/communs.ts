@@ -181,7 +181,7 @@ export function habiller<M extends THREE.MeshStandardMaterial | THREE.MeshPhysic
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>\n${h.fragNormale ?? ''}
-          ${h.neige === false ? '' : `{ vec3 nm=inverseTransformDirection(normal,viewMatrix); float ng=uGivre*${h.neige === 'poudre' ? 'smoothstep(.86,1.,nm.y+(bruit(vMonde.xz*5.)-.5)*.16)*.42' : 'smoothstep(.5,.86,nm.y*.62+bruits(vMonde.xz*.42)*.5+(bruit(vMonde.xz*4.)-.5)*.16-.12)*.72'}; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.77,.86),ng); }`}`,
+          ${h.neige === false ? '' : `{ vec3 nm=inverseTransformDirection(normal,viewMatrix); float nb=bruits(vMonde.xz*.42); float ng=uGivre*${h.neige === 'poudre' ? 'smoothstep(.86,1.,nm.y+(bruit(vMonde.xz*5.)-.5)*.16)*.42' : 'smoothstep(.38,.54,nm.y*.62+(nb-.5)*.5+(bruit(vMonde.xz*9.)-.5)*.14)*.82'}; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.4,.49,.64),vec3(.62,.69,.79),nb),ng); }`}`,
         )
         .replace(
           '#include <emissivemap_fragment>',
