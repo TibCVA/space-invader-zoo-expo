@@ -2,16 +2,16 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame, type GameSetup, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
-import { buildWorld } from '@auvergne/map';
+import { construireMonde } from '@auvergne/map/versions';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import { decrireEmplacement, ecrireLocal, garderLeMonde, mondeDe, partieReprenable } from './persistence.js';
 import { chargerPartie, dispatch, getState, reinitialiser, resteUnHumain } from './store.js';
 
 const setup: GameSetup = { ...setupDePapier() };
 let world: WorldMap;
-beforeAll(() => {
+beforeAll(async () => {
   bootstrapEngine();
-  world = buildWorld(setup.seed);
+  world = await construireMonde(setup.mapVersion, setup.seed);
 });
 beforeEach(() => {
   const boite = new Map<string, string>();
@@ -27,7 +27,7 @@ describe('la carte d’une partie solo', () => {
   it('est rendue telle qu’au premier jour, même après une refonte', async () => {
     const ancien = { ...setup, mapVersion: '1.0.0-forez' };
     const hier = { ...world, elevation: world.elevation.map((v) => v + 7) } as WorldMap;
-    garderLeMonde(ancien.seed, hier);
+    garderLeMonde(ancien, hier);
     const relu = await mondeDe(ancien);
     expect(relu.elevation[500]).toBe(hier.elevation[500]);
     expect(relu.elevation).toBeInstanceOf(Int16Array);
@@ -46,7 +46,7 @@ describe('« Reprendre » au menu', () => {
     const ancien = { ...setup, mapVersion: '3.0.0-forez' };
     ranger(ancien);
     expect(partieReprenable()).toBe(false);
-    garderLeMonde(ancien.seed, world);
+    garderLeMonde(ancien, world);
     expect(partieReprenable()).toBe(true);
   });
   it('propose la partie d’aujourd’hui', () => {

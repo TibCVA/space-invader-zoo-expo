@@ -13,8 +13,6 @@ import { z } from 'zod';
 import {
   HEX_COLS,
   HEX_ROWS,
-  MAP_COLS,
-  MAP_ROWS,
   RESOURCE_KEYS,
   TERRAINS,
   type ArmyHolderRef,
@@ -117,11 +115,14 @@ export const SealIdSchema = z.enum(
   { errorMap: () => ({ message: 'Sceau inconnu.' }) },
 );
 
-/** Case de la carte d'aventure, bornée à la grille 256 × 416. */
+/** Plus grand côté admis pour une carte : le moteur, qui a le monde sous les yeux, juge du vrai bord. */
+const COTE_MAX = 512;
+
+/** Case de la carte d'aventure, quelle que soit la carte de la partie. */
 export const MapCoordSchema = z
   .object({
-    col: IntSchema.min(0, 'Colonne hors carte.').max(MAP_COLS - 1, 'Colonne hors carte.'),
-    row: IntSchema.min(0, 'Ligne hors carte.').max(MAP_ROWS - 1, 'Ligne hors carte.'),
+    col: IntSchema.min(0, 'Colonne hors carte.').max(COTE_MAX - 1, 'Colonne hors carte.'),
+    row: IntSchema.min(0, 'Ligne hors carte.').max(COTE_MAX - 1, 'Ligne hors carte.'),
   })
   .strict();
 

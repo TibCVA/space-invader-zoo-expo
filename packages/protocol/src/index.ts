@@ -171,6 +171,7 @@ export {
   deserializeState,
   deserializeWorld,
   encodeBinaries,
+  memeCarte,
   roundTripPreservesHash,
   serializeState,
   serializeWorld,

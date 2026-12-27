@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { CONTENT_VERSION, HEROES } from '@auvergne/content';
 import type { FactionId, GameSetup, HeroId, PlayerId } from '@auvergne/engine';
-import { MAP_VERSION, START_SETS, type StartKey } from '@auvergne/map';
+import { START_SETS, type StartKey } from '@auvergne/map';
 import { deserializeState, type SaveSlot } from '@auvergne/protocol';
 import { appliquerVolumes, demarrerTheme } from '../landing/audio-bridge.js';
 import { applySettings, loadSettings, saveSettings, type Finesse, type GameSettings } from '../landing/settings.js';
@@ -10,7 +10,7 @@ import { ErreurPartie, ErreurReseau, estTemporaire, lireEtat, mesPartiesSilencie
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { choisirQualite } from '../rendu/qualite.js';
 import { navigate } from '../router.js';
-import { chargerEmplacement, derniereEnLigne, effacerLocal, listerEmplacements, mondeDe, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
+import { carteNeuve, chargerEmplacement, derniereEnLigne, effacerLocal, estUnEssai, listerEmplacements, mondeDe, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
 import { chargerPartie, demarrerPartie, getState, poserNotice } from '../state/store.js';
 import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '../ui/bases.js';
 import { MimiPreside } from './dames.js';
@@ -266,7 +266,7 @@ export function NouvellePartie(): ReactElement {
     const tous = [...elus, choix, ...rivaux];
     const setup: GameSetup = {
       seed: graine(),
-      mapVersion: MAP_VERSION,
+      mapVersion: carteNeuve(),
       contentVersion: CONTENT_VERSION,
       duration: duree,
       victory: 'derniere_banniere',
@@ -284,7 +284,7 @@ export function NouvellePartie(): ReactElement {
     }, 40);
   };
   const noms = rivaux.map((r) => HEROES[r.hero]?.name ?? '');
-  const resume = [noms.length ? `Contre ${noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0]}` : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`].filter(Boolean).join(' · ');
+  const resume = [noms.length ? `Contre ${noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0]}` : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`, estUnEssai(carteNeuve()) ? 'nouvelle carte à l’essai' : null].filter(Boolean).join(' · ');
   return (
     <Page
       titre={joueurs > 1 ? `Joueur ${elus.length + 1}, qui êtes-vous ?` : 'Qui êtes-vous ?'}

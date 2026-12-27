@@ -6,7 +6,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activeUnit, chooseCombatAction, computePath, createGame, startCombat, type GameSetup, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
-import { buildWorld } from '@auvergne/map';
+import { CARTES, CARTE_DU_JOUR, construireMonde } from '@auvergne/map/versions';
 import { POLL_INTERVALS } from '@auvergne/protocol';
 import { ecrireLocal, lireLocal } from '../state/persistence.js';
 import { chargerPartie, dispatch, getState, quitterPartie, reinitialiser, selectionner } from '../state/store.js';
@@ -22,10 +22,10 @@ let setup: GameSetup;
 let s: ReturnType<typeof serveurDePapier>;
 const autres: string[] = [];
 
-beforeAll(() => {
+beforeAll(async () => {
   bootstrapEngine();
   setup = setupDePapier();
-  world = buildWorld(setup.seed);
+  world = await construireMonde(setup.mapVersion, setup.seed);
 });
 
 beforeEach(() => {
@@ -373,6 +373,20 @@ describe('le jeu a changé de version', () => {
     s = serveurDePapier({ ...setup, mapVersion: ancien }, world);
     expect(signalerRupture(await ouvrir())).toBe(true);
     expect(rupture.lire().message).toContain('carte');
+    expect(getState().game).toBeNull();
+    rupture.poser({ message: null });
+  });
+
+  it('sur l’autre carte connue : celle du serveur, sinon la même refaite ici, mais jamais une d’une autre taille', async () => {
+    const mapVersion = CARTES.find((c) => c.version !== CARTE_DU_JOUR)!.version;
+    const autre = await construireMonde(mapVersion, setup.seed);
+    s = serveurDePapier({ ...setup, mapVersion }, autre);
+    expect(await ouvrir()).toBeUndefined();
+    expect(getState().world).toEqual(autre);
+
+    reinitialiser();
+    s.monde = world;
+    expect(signalerRupture(await ouvrir())).toBe(true);
     expect(getState().game).toBeNull();
     rupture.poser({ message: null });
   });

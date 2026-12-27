@@ -41,6 +41,7 @@ import {
   type SaveSlot,
 } from '@auvergne/protocol';
 import type { GameState } from '@auvergne/engine';
+import { carteConnue } from '@auvergne/map/versions';
 import type { ServerContext } from '../context.js';
 import { HttpError, MESSAGES, fail } from '../errors.js';
 import {
@@ -78,8 +79,8 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         : metas.filter((m) => m.slot.autosave === (filtre === '1' || filtre === 'true'));
 
     return reply.header('cache-control', 'no-store').send({
-      /* une partie dont la carte a été redessinée ne s'ouvrirait plus : on ne la propose pas */
-      emplacements: garde.filter((m) => m.versions.carte === '' || versionsCompatibles(m.versions.carte, ctx.versions.carte)).map((m) => m.slot),
+      /* une partie dont on ne sait plus bâtir la carte ne s'ouvrirait plus : on ne la propose pas */
+      emplacements: garde.filter((m) => m.versions.carte === '' || carteConnue(m.versions.carte)).map((m) => m.slot),
       quota: quotaOf(metas),
     });
   });
@@ -364,7 +365,7 @@ export function checkIntegrity(
 
   const moteurOk = versionsCompatibles(moteurSauvegarde, ctx.versions.moteur);
   const contenuOk = versionsCompatibles(contenuSauvegarde, ctx.versions.contenu);
-  const carteOk = versionsCompatibles(carteSauvegarde, ctx.versions.carte);
+  const carteOk = carteConnue(carteSauvegarde);
 
   if (obtenu !== slot.hash) {
     avertissements.push(
@@ -383,7 +384,7 @@ export function checkIntegrity(
   }
   if (!carteOk) {
     avertissements.push(
-      `La carte de cette partie (${carteSauvegarde}) diffère de celle du serveur (${ctx.versions.carte}) : le relief et les objets ne coïncideraient plus.`,
+      `La carte de cette partie (${carteSauvegarde}) n'existe plus : le relief et les objets ne coïncideraient plus avec ceux d'aujourd'hui (${ctx.versions.carte}).`,
     );
   }
 

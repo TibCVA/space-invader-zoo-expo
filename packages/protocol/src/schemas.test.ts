@@ -428,6 +428,12 @@ describe('constantes et versions', () => {
 });
 
 describe('MapCoordSchema', () => {
+  it('admet le bout de la grande carte (160 × 262), et rien d’extravagant', () => {
+    expect(MapCoordSchema.safeParse({ col: 159, row: 261 }).success).toBe(true);
+    expect(MapCoordSchema.safeParse({ col: 512, row: 0 }).success).toBe(false);
+    expect(MapCoordSchema.safeParse({ col: 0, row: 512 }).success).toBe(false);
+    expect(MapCoordSchema.safeParse({ col: -1, row: 0 }).success).toBe(false);
+  });
   it('refuse une coordonnée non entière', () => {
     expect(MapCoordSchema.safeParse({ col: 1.5, row: 2 }).success).toBe(false);
   });

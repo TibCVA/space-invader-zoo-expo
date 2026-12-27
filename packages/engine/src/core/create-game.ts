@@ -1,9 +1,8 @@
 /**
  * Création d'une partie complète et jouable.
  *
- * `createGame(setup, world)` place les bannières sur les positions de départ
- * publiées par `@auvergne/map`, dote chaque joueur d'une capitale avec ses
- * bâtiments de départ, d'un héros et de son armée initiale issus de
+ * `createGame(setup, world)` place les bannières sur les capitales de la carte
+ * reçue, dote chaque joueur d'une capitale avec ses bâtiments de départ, d'un héros et de son armée initiale issus de
  * `@auvergne/content`, des ressources de sa faction, tire l'ordre des joueurs
  * avec le PRNG, prépare la météo, relève les sceaux et lève le brouillard
  * initial. L'état retourné est immédiatement jouable et haché.
@@ -33,7 +32,7 @@ import {
   TURN_ORDER_COMPENSATION_ECUS,
 } from './constants.js';
 import { encodeGameId } from './config.js';
-import { content, mapPack, worldModule, type StartKey } from './registry.js';
+import { content, mapPack, worldModule, type StartPosition } from './registry.js';
 import { addToArmy, applyBuildingGrants } from './economy.js';
 import { initialReveal, journal } from './turn.js';
 import { drawWeather } from './fallback-world.js';
@@ -55,9 +54,21 @@ function startingBuildings(faction: FactionId): string[] {
   return [`${faction}_demeure_1`, `${faction}_demeure_2`, 'taverne'];
 }
 
+type Capitale = Pick<StartPosition, 'at' | 'label' | 'townUid'>;
+
+/** Les capitales de CE monde : d'une carte à l'autre, une même cité n'est pas sur la même case. */
+function capitalesDe(world: WorldMap): Readonly<Record<string, Capitale>> {
+  const lues: Record<string, Capitale> = {};
+  for (const { kind, at, data } of world.objects) {
+    if (kind !== 'ville' || typeof data.start !== 'string') continue;
+    lues[data.start] = { at, label: data.name as string, townUid: data.townUid as TownUid };
+  }
+  return Object.keys(lues).length > 0 ? lues : mapPack().START_POSITIONS;
+}
+
 /* ── Validation ─────────────────────────────────────────────────────────── */
 
-export function validateSetup(setup: GameSetup): string[] {
+export function validateSetup(setup: GameSetup, departs: Readonly<Record<string, unknown>>): string[] {
   const errors: string[] = [];
   if (!Number.isInteger(setup.seed)) errors.push('La graine doit être un entier.');
   if (setup.players.length < 2) errors.push('Il faut au moins deux bannières.');
@@ -78,7 +89,7 @@ export function validateSetup(setup: GameSetup): string[] {
     if (!content().HEROES[p.hero]) {
       errors.push(`Héros inconnu pour ${p.id} : ${p.hero}.`);
     }
-    if (!mapPack().START_POSITIONS[p.start as StartKey]) {
+    if (!departs[p.start]) {
       errors.push(`Position de départ inconnue : ${p.start}.`);
     }
   }
@@ -196,7 +207,8 @@ function heroSpawn(world: WorldMap, town: MapCoord, taken: MapCoord[]): MapCoord
 /* ── Création ───────────────────────────────────────────────────────────── */
 
 export function createGame(setup: GameSetup, world: WorldMap): GameState {
-  const errors = validateSetup(setup);
+  const startPositions = capitalesDe(world);
+  const errors = validateSetup(setup, startPositions);
   if (errors.length > 0) {
     throw new Error(`Configuration de partie invalide : ${errors.join(' ')}`);
   }
@@ -240,7 +252,7 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
   const state: GameState = {
     engineVersion: ENGINE_VERSION,
     contentVersion: setup.contentVersion || content().CONTENT_VERSION,
-    mapVersion: setup.mapVersion || mapPack().MAP_VERSION,
+    mapVersion: setup.mapVersion || world.version || mapPack().MAP_VERSION,
     id: encodeGameId(setup),
     seed: setup.seed >>> 0,
     rng,
@@ -271,11 +283,10 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
   state.activePlayer = order[0];
 
   // 2. Cités : toutes les positions de départ existent, occupées ou non.
-  const startPositions = mapPack().START_POSITIONS;
   const claimed = new Map<string, { player: PlayerId; faction: FactionId }>();
   for (const p of setup.players) claimed.set(p.start, { player: p.id, faction: p.faction });
 
-  for (const key of (Object.keys(startPositions) as StartKey[]).sort()) {
+  for (const key of Object.keys(startPositions).sort()) {
     const sp = startPositions[key];
     const owner = claimed.get(key);
     // Les capitales inoccupées deviennent des seigneuries neutres fortifiées.
@@ -342,7 +353,7 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
     if (conf.aiProfile) player.aiProfile = conf.aiProfile;
     players[conf.id] = player;
 
-    const sp = startPositions[conf.start as StartKey];
+    const sp = startPositions[conf.start];
     const town = towns[sp.townUid];
     if (town) {
       town.owner = conf.id;

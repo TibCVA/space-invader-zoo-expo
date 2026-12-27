@@ -5,6 +5,7 @@
  */
 import { applyCommand, createGame } from '@auvergne/engine';
 import type { Command, GameSetup, GameState, PlayerId, WorldMap } from '@auvergne/engine';
+import { CARTE_DU_JOUR } from '@auvergne/map/versions';
 import { deserializeState, serializeState, serializeWorld, type PartyStatePayload } from '@auvergne/protocol';
 import type { Transport } from './api.js';
 
@@ -38,7 +39,7 @@ export interface ServeurDePapier {
 export function setupDePapier(): GameSetup {
   return {
     seed: 20260818,
-    mapVersion: '4.0.0-forez',
+    mapVersion: CARTE_DU_JOUR,
     contentVersion: '1.0.0',
     duration: 'standard',
     victory: 'derniere_banniere',

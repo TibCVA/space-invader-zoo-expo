@@ -14,7 +14,7 @@ export interface Versions {
   moteur: string;
   /** `CONTENT_VERSION` de `@auvergne/content`. */
   contenu: string;
-  /** `MAP_VERSION` de `@auvergne/map`. */
+  /** `CARTE_DU_JOUR` : celle des parties neuves. Les autres gardent la leur. */
   carte: string;
   /** `PROTOCOL_VERSION` de `@auvergne/protocol`. */
   protocole: string;

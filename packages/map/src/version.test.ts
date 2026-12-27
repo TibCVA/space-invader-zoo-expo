@@ -58,6 +58,10 @@ function signature(graine: number): string {
   return morceaux.join(';');
 }
 
+/** Tout le reste : gardes, noms et données des lieux, chaque case de chaque couche. */
+const complete = (graine: number): string =>
+  JSON.stringify(buildWorld(graine), (_, v: unknown) => (ArrayBuffer.isView(v) ? (v as Uint8Array).join() : v));
+
 describe('la version de la carte verrouille le monde semé', () => {
   it("porte un MAJEUR qui change dès que le semeur change", () => {
     /*
@@ -69,6 +73,12 @@ describe('la version de la carte verrouille le monde semé', () => {
     expect(empreinte(signature(20250816)), 'graine 20250816').toBe('9ea0918a');
     expect(empreinte(signature(7)), 'graine 7').toBe('2d51353a');
     expect(empreinte(signature(42)), 'graine 42').toBe('e81219a3');
+  });
+
+  it('et le rend entier, au bit près : une partie sans carte gardée se rouvre sur celle-ci', () => {
+    /* Depuis que deux cartes cohabitent (`versions.ts`), des parties n'ont plus que ce générateur pour
+       retrouver la leur : monter la version ne répare plus rien, une autre carte va dans un autre dossier. */
+    expect([20250816, 7, 42].map((g) => empreinte(complete(g)))).toEqual(['4373ce0e', '1e2f4a9d', 'ce17708c']);
   });
 
   it('rend deux fois le même monde pour la même graine', () => {

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { API, PARTIES_API, PROTOCOL_VERSION, type HealthPayload } from '@auvergne/protocol';
 import { ENGINE_VERSION } from '@auvergne/engine';
 import { CONTENT_VERSION } from '@auvergne/content';
-import { MAP_VERSION } from '@auvergne/map';
+import { CARTE_DU_JOUR } from '@auvergne/map/versions';
 import { startTestServer, setCookies, type TestServer } from './testkit.js';
 import { buildServer, sanitizeUrl } from './server.js';
 import { escapeHtml } from './health.js';
@@ -156,7 +156,7 @@ describe('GET /api/contenu/version', () => {
     expect(res.json()).toEqual({
       moteur: ENGINE_VERSION,
       contenu: CONTENT_VERSION,
-      carte: MAP_VERSION,
+      carte: CARTE_DU_JOUR,
       protocole: PROTOCOL_VERSION,
       compatible: true,
     });

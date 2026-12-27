@@ -10,8 +10,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CELL_PASSABLE, type GameState, type WorldMap } from '@auvergne/engine';
-import { buildWorld } from '@auvergne/map';
+import { CELL_PASSABLE, computePath, type GameState, type WorldMap } from '@auvergne/engine';
+import { MAP_VERSION, buildWorld } from '@auvergne/map';
+import { CARTE_DU_JOUR, construireMonde } from '@auvergne/map/versions';
 import {
   PARTIES_API,
   deserializeState,
@@ -94,14 +95,15 @@ describe('le monde figé avec la partie', () => {
     const r = await thibaut.appel('GET', PARTIES_API.monde(code));
     expect(r.statusCode).toBe(200);
     expect(r.headers['cache-control']).toBe('private, max-age=31536000, immutable');
-    expect(deserializeWorld(r.body)).toEqual(buildWorld(TEST_SEED));
+    const monde = await construireMonde(CARTE_DU_JOUR, TEST_SEED);
+    expect(deserializeWorld(r.body)).toEqual(monde);
 
     const serre = await thibaut.appel('GET', PARTIES_API.monde(code), undefined, {
       'accept-encoding': 'gzip, deflate, br',
     });
     expect(serre.headers['content-encoding']).toBe('gzip');
     expect(gunzipSync(serre.rawPayload).toString('utf8')).toBe(r.body);
-    expect(serre.rawPayload.length).toBeLessThan(150_000);
+    expect(serre.rawPayload.length).toBeLessThan(7 * monde.cols * monde.rows);
 
     // La carte porte le trésor enterré : elle ne se donne qu'aux joueurs.
     thibaut.jeton = '0'.repeat(32);
@@ -140,7 +142,10 @@ describe('le monde figé avec la partie', () => {
   it('refuse clairement une vieille partie dont la carte est perdue', async () => {
     const p = await partieLancee(built);
     await rm(join(dossier, 'parties', `${p.code}.monde.gz`), { force: true });
-    await mettreEnLigne('9.9.9-ailleurs');
+    await truquer(p.code, (_, party) => {
+      party.versions.carte = '1.0.0-forez'; // plus personne ne sait la bâtir
+    });
+    await mettreEnLigne();
     rebrancher(p);
 
     const refus = await p.thibaut.appel('GET', PARTIES_API.etat(p.code));
@@ -169,6 +174,67 @@ describe('le monde figé avec la partie', () => {
     await mettreEnLigne('9.9.9-ailleurs');
     rebrancher(p);
     expect((await p.thibaut.finir()).ok).toBe(true);
+  });
+});
+
+describe('deux cartes sur le même serveur', () => {
+  const GRANDE = '5.0.0-forez';
+
+  it('une partie de la petite carte, jamais figée, la retrouve même quand la grande est celle du jour', async () => {
+    built.ctx.versions.carte = MAP_VERSION;
+    const p = await partieLancee(built);
+    await rm(join(dossier, 'parties', `${p.code}.monde.gz`), { force: true });
+    await mettreEnLigne(GRANDE);
+    rebrancher(p);
+
+    expect((await p.thibaut.lire<MyPartiesPayload>(PARTIES_API.mesParties)).parties).toHaveLength(1);
+    const etat = await p.thibaut.lire<PartyStatePayload>(PARTIES_API.etat(p.code));
+    expect(deserializeState(etat.etat).mapVersion).toBe(MAP_VERSION);
+    const monde = deserializeWorld((await p.thibaut.appel('GET', PARTIES_API.monde(p.code))).body);
+    expect(monde).toEqual({ ...buildWorld(TEST_SEED), version: MAP_VERSION });
+
+    // Le protocole admet la case ; c'est le moteur qui voit qu'elle n'est pas sur cette carte.
+    const heros = deserializeState(etat.etat).players.P1.heroes[0];
+    expect((await p.thibaut.jouer({ type: 'MoveHero', hero: heros, to: { col: 150, row: 200 } })).statusCode).toBe(422);
+    expect((await p.thibaut.finir()).ok).toBe(true);
+  });
+
+  it('une partie neuve prend la grande, s’y joue au-delà de l’ancienne, et la garde si l’on revient en arrière', async () => {
+    built.ctx.versions.carte = GRANDE;
+    const p = await partieLancee(built);
+    const r = await p.thibaut.appel('GET', PARTIES_API.monde(p.code), undefined, { 'accept-encoding': 'gzip' });
+    const monde = deserializeWorld(gunzipSync(r.rawPayload).toString('utf8'));
+    expect([monde.cols, monde.rows, monde.version]).toEqual([160, 262, GRANDE]);
+
+    let to = { col: 0, row: 0 };
+    await truquer(p.code, (s) => {
+      const heros = s.heroes[s.players.P1.heroes[0]];
+      for (let i = monde.cols * monde.rows - 1; to.row === 0; i--) {
+        heros.at = { col: i % monde.cols, row: Math.floor(i / monde.cols) };
+        const but = { col: heros.at.col - 1, row: heros.at.row };
+        if (heros.at.col > 120 && monde.flags[i] & CELL_PASSABLE && !monde.objectAt[i] && !monde.objectAt[i - 1] && computePath(monde, s, heros, but)) to = but;
+      }
+    });
+    expect(to.row).toBeGreaterThan(183);
+    const { P1 } = deserializeState((await stockee(p.code)).etat ?? '').players;
+
+    await mettreEnLigne(MAP_VERSION);
+    rebrancher(p);
+    const coup = await p.thibaut.jouer({ type: 'MoveHero', hero: P1.heroes[0], to });
+    expect(coup.statusCode, coup.body.slice(0, 200)).toBe(200);
+    expect(deserializeState((await stockee(p.code)).etat ?? '').heroes[P1.heroes[0]].at).toEqual(to);
+    expect((await p.thibaut.finir()).ok).toBe(true);
+  });
+
+  it('une partie et une carte dépareillées ne se jouent pas ensemble', async () => {
+    const p = await partieLancee(built);
+    const autre = [MAP_VERSION, GRANDE].find((v) => v !== CARTE_DU_JOUR)!;
+    await built.ctx.storage.putWorld(p.code, gzipSync(serializeWorld(await construireMonde(autre, TEST_SEED))));
+    await mettreEnLigne();
+    rebrancher(p);
+    const refus = await p.thibaut.jouer({ type: 'EndTurn' });
+    expect(refus.statusCode).toBe(409);
+    expect(erreur(refus.body).erreur).toContain('ne vont pas ensemble');
   });
 });
 

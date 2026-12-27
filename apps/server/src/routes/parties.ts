@@ -82,7 +82,6 @@ import {
   type PartySeatNotice,
   type PartySeatPublic,
   type PartyStatePayload,
-  versionsCompatibles,
 } from '@auvergne/protocol';
 import {
   activeUnit,
@@ -101,6 +100,7 @@ import {
 } from '@auvergne/engine';
 import { HEROES, heroesOf } from '@auvergne/content';
 import { START_KEYS } from '@auvergne/map';
+import { carteConnue } from '@auvergne/map/versions';
 import { finirLeTour, jouerTour } from '@auvergne/bots';
 import type { ServerContext } from '../context.js';
 import { journalServi } from '../chronique.js';
@@ -255,7 +255,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
     for (const party of parties) {
       const seat = seatOfToken(party, jetons[party.code] ?? null) ?? seatOfIdentity(party, request.identity);
       if (seat === null) continue;
-      if (party.statut === 'en_cours' && !versionsCompatibles(party.versions.carte, ctx.versions.carte) && (await ctx.storage.getWorld(party.code).catch(panne)) === null) continue; // sa carte n'existe plus : elle ne s'ouvrirait pas
+      if (party.statut === 'en_cours' && !carteConnue(party.versions.carte) && (await ctx.storage.getWorld(party.code).catch(panne)) === null) continue; // sa carte n'existe plus : elle ne s'ouvrirait pas
       const monTour = party.statut === 'en_cours' && party.activePlayer === seat.slot;
       const actif =
         party.activePlayer === null
