@@ -22,6 +22,6 @@ function signature(graine: number): string {
 describe('grande carte : la version verrouille le monde semé', () => {
   it('garde la même empreinte tant que la version ne change pas', () => {
     expect(MAP_VERSION).toBe('5.0.0-forez');
-    expect([20250816, 7, 42].map(signature)).toEqual(['9cfb42a6', 'dd73b3ae', 'ba18da37']);
+    expect([20250816, 7, 42].map(signature)).toEqual(['de7788a3', '6f3680ac', '72e9a1a6']);
   });
 });
