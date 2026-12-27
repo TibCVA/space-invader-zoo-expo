@@ -13,7 +13,7 @@ import type { CleEffet } from '../landing/audio-bridge.js';
 import { allure, dureeMarche } from '../logique/rythme.js';
 import { Parchemin } from './feuilles.js';
 import { peindreMini } from './parchemin.js';
-import { chargerSols, construireEau, Terrain } from './terrain.js';
+import { chargerSols, Terrain } from './terrain.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import type { FicheBatie } from '../rendu/batisse.js';
 import { morphologie } from '../rendu/bestiaire.js';
@@ -168,7 +168,6 @@ export class SceneAventure implements Tableau {
   private survole: Pose | null = null;
   private prochaineFumee = 0;
   private readonly parchemin: Parchemin;
-  private readonly eau: THREE.Mesh;
   /** les tuiles du pays qui peuvent se voir : celles où l'on a mis le pied, et une d'avance tout autour */
   private readonly ouvertes: Uint8Array;
   private readonly regardee = new THREE.Vector3(Infinity);
@@ -186,10 +185,9 @@ export class SceneAventure implements Tableau {
     this.cam = new CameraStrategie(32, { x0: 1, x1: monde.cols - 1, z0: 1, z1: monde.rows - 1 }, sol);
     this.camera = this.cam.camera;
     this.ambiance = new Ambiance(moteur.rendu, this.scene, moteur.qualite.ombres);
-    this.eau = construireEau(relief, terrain.peinture);
     this.parchemin = new Parchemin(monde, relief, moteur.rendu, moteur.qualite.texturesFines ? 20 : 15, moteur.qualite.anisotropie);
     this.ouvertes = new Uint8Array(Math.ceil(monde.cols / TUILE) * Math.ceil(monde.rows / TUILE));
-    this.scene.add(terrain.groupe, foret.groupe, this.eau, this.parchemin.groupe);
+    this.scene.add(terrain.groupe, foret.groupe, this.parchemin.groupe);
     this.particules = new Particules(2600, moteur.qualite.particules);
     this.scene.add(this.particules.points);
     this.effets = new Effets(this.scene);
@@ -1219,8 +1217,8 @@ export class SceneAventure implements Tableau {
     const bond = dt === 0 || this.regardee.distanceTo(this.cam.cible) > 8;
     this.regardee.copy(this.cam.cible);
     this.terrain.ajuster(this.cam.cible, this.cam.recul, this.ouvertes);
-    this.foret.ajuster(this.cam.cible, this.cam.recul, this.ouvertes, bond ? Infinity : 2.5);
-    this.parchemin.ajuster(this.camera, this.cam.cible, bond);
+    const occupe = this.parchemin.ajuster(this.camera, this.cam.cible, bond);
+    this.foret.ajuster(this.cam.cible, this.cam.recul, this.ouvertes, bond ? Infinity : occupe ? 0 : 2.5);
     this.terrain.uPorteeForce.value += (this.porteeVoulue - this.terrain.uPorteeForce.value) * Math.min(1, dt * 6);
     (this.pluie.material as THREE.ShaderMaterial).uniforms['uC']!.value.copy(this.cam.cible);
     (this.pluie.material as THREE.ShaderMaterial).uniforms['uR']!.value = Math.max(14, this.cam.recul * 1.3);
@@ -1293,8 +1291,6 @@ export class SceneAventure implements Tableau {
     this.particules.liberer();
     this.ambiance.liberer();
     this.parchemin.liberer();
-    this.eau.geometry.dispose();
-    (this.eau.material as THREE.Material).dispose();
     for (const t of [this.foyers, this.brumeTex, this.porteeTex]) t.dispose();
   }
 }

@@ -419,8 +419,8 @@ export class Vegetation {
     const friches = this.tuiles.filter((t, i) => !t.rangs && (!ouvertes || ouvertes[i] === 1) && eloignement(t) <= 70 + recul).sort((a, b) => eloignement(a) - eloignement(b));
     const debut = performance.now();
     for (const t of friches) {
+      if (performance.now() - debut >= loisir) break;
       t.rangs = this.planter(t);
-      if (performance.now() - debut > loisir) break;
     }
     const [pres, mi] = this.q.nom === 'ultra' ? [22, 38] : this.q.nom === 'haut' ? [12, 25] : [0, this.q.nom === 'moyen' ? 16 : 13];
     for (const [i, t] of this.tuiles.entries()) {

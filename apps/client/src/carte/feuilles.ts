@@ -26,6 +26,8 @@ interface Encre {
   coin: THREE.Vector2;
   de: Feuille;
   vue: number;
+  /** le lavis est passé, le dessin aussi */
+  sec: boolean;
 }
 
 interface Feuille {
@@ -160,7 +162,7 @@ export class Parchemin {
     g.setAttribute('aSol', new THREE.BufferAttribute(sol, 1));
     g.setIndex(this.index);
     g.boundingSphere = f.sphere;
-    const m = new THREE.Mesh(g, f.encre?.matiere ?? this.nue);
+    const m = new THREE.Mesh(g, this.nue);
     m.renderOrder = -5;
     m.matrixAutoUpdate = false;
     this.groupe.add(m);
@@ -177,8 +179,11 @@ export class Parchemin {
     }
   }
 
-  /** Encre les feuilles que la caméra approche, une par image ; toutes celles qu'elle voit si l'on arrive d'un `bond`. */
-  ajuster(camera: THREE.PerspectiveCamera, cible: THREE.Vector3, bond: boolean): void {
+  /**
+   * Prépare les feuilles que la caméra approche, un lavis ou un dessin par image ; toutes celles qu'elle voit,
+   * d'un trait, si l'on arrive d'un `bond`. Dit si l'image a déjà eu sa part de travail.
+   */
+  ajuster(camera: THREE.PerspectiveCamera, cible: THREE.Vector3, bond: boolean): boolean {
     this.tour++;
     camera.updateMatrixWorld();
     this.cadre.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -190,21 +195,25 @@ export class Parchemin {
       f.mesh ??= this.tailler(f);
       const vue = this.cadre.intersectsSphere(f.sphere);
       if (f.encre) f.encre.vue = this.tour + (vue ? 1 : 0);
-      else if (f.papier) nues.push({ f, vue, d: f.sphere.center.distanceToSquared(cible) });
+      if (f.papier && !f.encre?.sec) nues.push({ f, vue, d: f.sphere.center.distanceToSquared(cible) });
     }
     nues.sort((a, b) => Number(b.vue) - Number(a.vue) || a.d - b.d);
     for (const { f, vue } of nues) {
       if (bond && !vue) break;
-      this.encrer(f, vue);
-      if (!bond) break;
+      const lavee = f.encre ?? this.laver(f, vue);
+      if (lavee && (bond || lavee === f.encre)) this.encrer(f, lavee);
+      f.encre = lavee;
+      if (!bond) return lavee !== null;
     }
+    return bond;
   }
 
-  private encrer(f: Feuille, vue: boolean): void {
+  /** Passe le lavis sur une encre neuve, ou reprise à la feuille la plus anciennement vue. */
+  private laver(f: Feuille, vue: boolean): Encre | null {
     let e = this.encres.length < GARDEES ? undefined : this.encres.reduce((a, b) => (b.vue < a.vue ? b : a));
-    if (e && e.vue >= this.tour) {
-      /* tout ce qu'on garde se voit : une de plus, mais jamais pour une feuille encore hors champ */
-      if (!vue) return;
+    if (e && e.vue >= this.tour + Number(vue)) {
+      /* tout ce qu'on garde sert : une de plus, mais jamais pour une feuille encore hors champ */
+      if (!vue) return null;
       e = undefined;
     }
     if (e) {
@@ -212,19 +221,24 @@ export class Parchemin {
       if (e.de.mesh) e.de.mesh.material = this.nue;
       e.de = f;
     } else this.encres.push((e = this.preparer(f)));
-    const [n, m] = [this.toile.width, (COTE + BORD * 2) * LAVIS];
+    const m = (COTE + BORD * 2) * LAVIS;
+    laver(this.monde, this.relief, (f.x - BORD) * LAVIS, (f.z - BORD) * LAVIS, m, m, e.teinte.image.data as Uint8Array);
+    e.teinte.needsUpdate = true;
+    e.coin.set(f.x, f.z);
+    e.vue = this.tour + 1;
+    e.sec = false;
+    return e;
+  }
+
+  private encrer(f: Feuille, e: Encre): void {
+    const n = this.toile.width;
     this.trait.fillStyle = '#000';
     this.trait.fillRect(0, 0, n, n);
     this.plume(this.trait, f.x * this.finesse - BAVE, f.z * this.finesse - BAVE, n, n);
-    laver(this.monde, this.relief, (f.x - BORD) * LAVIS, (f.z - BORD) * LAVIS, m, m, e.teinte.image.data as Uint8Array);
-    e.coin.set(f.x, f.z);
-    e.vue = this.tour + 1;
     /* la toile resservira : l'image monte tout de suite */
-    for (const t of [e.encre, e.teinte]) {
-      t.needsUpdate = true;
-      this.rendu.initTexture(t);
-    }
-    f.encre = e;
+    e.encre.needsUpdate = true;
+    this.rendu.initTexture(e.encre);
+    e.sec = true;
     if (f.mesh) f.mesh.material = e.matiere;
   }
 
@@ -238,7 +252,7 @@ export class Parchemin {
     teinte.minFilter = teinte.magFilter = THREE.LinearFilter;
     teinte.colorSpace = THREE.SRGBColorSpace;
     const coin = new THREE.Vector2();
-    return { encre, teinte, coin, de, vue: 0, matiere: this.papier(encre, teinte, coin) };
+    return { encre, teinte, coin, de, vue: 0, sec: false, matiere: this.papier(encre, teinte, coin) };
   }
 
   private papier(encre: THREE.Texture, teinte: THREE.Texture, coin: THREE.Vector2): THREE.MeshStandardMaterial {

@@ -215,8 +215,7 @@ export class Terrain {
   readonly uGrille = { value: 0 };
   /** anneau de sélection tracé dans le sol : centre, rayon, force */
   readonly uAnneau = { value: new THREE.Vector4(0, 0, 0.6, 0) };
-  /** chemins, eau et sous-bois, montés une seule fois : la nappe des rivières s'en sert aussi */
-  readonly peinture: THREE.Texture;
+  private readonly eau: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   private readonly tuiles: { x: number; z: number; niveaux: (THREE.Mesh | undefined)[]; semis: THREE.InstancedMesh[] | null }[] = [];
   private readonly pierres: Pierres;
   private readonly textures: THREE.Texture[] = [];
@@ -233,7 +232,7 @@ export class Terrain {
       this.textures.push(t);
       return t;
     };
-    const peinture = (this.peinture = tex(relief.peinture, relief.cols * 8, relief.rows * 8));
+    const peinture = tex(relief.peinture, relief.cols * 8, relief.rows * 8);
     peinture.generateMipmaps = true;
     peinture.minFilter = THREE.LinearMipmapLinearFilter;
     const matieres = tex(relief.matieres, relief.mc, relief.mr);
@@ -307,7 +306,8 @@ export class Terrain {
     });
     for (let z = TUILE / 2; z < relief.rows + TUILE / 2; z += TUILE) for (let x = TUILE / 2; x < relief.cols + TUILE / 2; x += TUILE) this.tuiles.push({ x, z, niveaux: [], semis: null });
     this.pierres = new Pierres(relief, s, leger);
-    for (const p of this.pierres.ponts) this.groupe.add(p);
+    this.eau = construireEau(relief, peinture);
+    this.groupe.add(...this.pierres.ponts, this.eau);
   }
 
   /** les trois finesses d'une tuile : pas des mailles, sommets par côté (jupe comprise), triangles */
@@ -384,20 +384,24 @@ export class Terrain {
       for (const m of t.semis ?? []) m.dispose();
     }
     this.pierres.liberer();
+    this.eau.geometry.dispose();
+    this.eau.material.dispose();
     for (const t of this.textures) t.dispose();
     this.matiere.dispose();
   }
 }
 
-/** La nappe des rivières, posée au niveau calculé par le relief ; `peinture` est celle du sol. */
-export function construireEau(r: Relief, peinture: THREE.Texture): THREE.Mesh {
+/** La nappe des rivières, posée au niveau calculé par le relief ; `peinture`, celle du sol, dit où sont les rives. */
+function construireEau(r: Relief, peinture: THREE.Texture): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
   const pos: number[] = [];
   const idx: number[] = [];
   const cour: number[] = [];
   const vus = new Map<number, number>();
   const W = r.hc;
   const pw = r.cols * 8;
-  const dist = (x: number, y: number): number => (r.peinture[(Math.min(r.rows * 8 - 1, y * 2) * pw + Math.min(pw - 1, x * 2)) * 4 + 2]! - 128) / 110 + 0.5;
+  const pres = new Uint8Array(W * r.hr);
+  for (let y = 0; y < r.hr; y++)
+    for (let x = 0; x < W; x++) if ((r.peinture[(Math.min(r.rows * 8 - 1, y * 2) * pw + Math.min(pw - 1, x * 2)) * 4 + 2]! - 128) / 110 + 0.5 <= 0.68) pres[y * W + x] = 1;
   const sommet = (x: number, y: number): number => {
     const k = y * W + x;
     const v = vus.get(k);
@@ -420,7 +424,8 @@ export function construireEau(r: Relief, peinture: THREE.Texture): THREE.Mesh {
   };
   for (let y = 0; y < r.hr - 1; y++)
     for (let x = 0; x < W - 1; x++) {
-      if (Math.min(dist(x, y), dist(x + 1, y + 1), dist(x + 1, y), dist(x, y + 1)) > 0.68) continue;
+      const k = y * W + x;
+      if (!(pres[k]! | pres[k + 1]! | pres[k + W]! | pres[k + W + 1]!)) continue;
       const a = sommet(x, y);
       const b = sommet(x + 1, y);
       const c = sommet(x, y + 1);

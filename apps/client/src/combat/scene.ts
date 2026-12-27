@@ -7,7 +7,7 @@ import { CameraStrategie, brancherGestes } from '../carte/camera.js';
 import { chargerFeuillage, coussin, matiereFeuillage, uPercee, Vegetation } from '../carte/foret.js';
 import { lieu } from '../carte/lieux.js';
 import { construireRelief, type Relief } from '../carte/relief.js';
-import { chargerSols, construireEau, Terrain } from '../carte/terrain.js';
+import { chargerSols, Terrain } from '../carte/terrain.js';
 import { SceneAventure } from '../carte/aventure.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { morphologie } from '../rendu/bestiaire.js';
@@ -122,7 +122,7 @@ export class SceneCombat implements Tableau {
     this.camera.near = 0.1;
     this.camera.far = 160;
     this.ambiance = new Ambiance(moteur.rendu, this.scene, moteur.qualite.ombres);
-    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief, terrain.peinture));
+    this.scene.add(terrain.groupe, foret.groupe);
     this.particules = new Particules(3600, moteur.qualite.particules);
     this.grille = new Grille(this.y0 + 0.012);
     this.contacts = new Contacts(this.y0);
