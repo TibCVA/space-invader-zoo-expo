@@ -483,6 +483,8 @@ export interface RencontreEffet {
   /** recrues de la maison : rang et nombre */
   troupes?: { rang: number; nombre: number };
   artefact?: 'commun' | 'rare';
+  /** un artefact précis, le prix d'une aventure */
+  objet?: ArtifactId;
   /** moral et fortune, pour une semaine */
   moral?: number;
   fortune?: number;
@@ -502,7 +504,71 @@ export interface RencontreDef {
   /** premier jour possible */
   des?: number;
   terrains?: readonly Terrain[];
+  /** le cousin qui passe : la scène se tait s'il est déjà de la partie */
+  cousin?: HeroId;
+  /** jamais tirée au sort : un lieu ou un titre l'appelle par son nom */
+  surCommande?: boolean;
+  /** scène à demeure : elle n'arrive qu'à quelques pas de ce lieu-dit, et à coup sûr */
+  pres?: MapCoord;
   choix: readonly RencontreChoix[];
+}
+
+/* ── Mimi et Lilette, quand on repasse les voir ── */
+
+export interface SceneDeDame {
+  texte: string;
+  choix: readonly RencontreChoix[];
+}
+/** Ce que Mimi peut remarquer de vrai chez celui qui entre. */
+export type RemarqueDeMimi = 'cite' | 'cousin' | 'armee' | 'ecus';
+export interface ScenesDesDames {
+  mimi: {
+    /** `{cite}` et `{cousin}` y sont remplacés */
+    remarques: Readonly<Record<RemarqueDeMimi, SceneDeDame>>;
+    /** les semaines où il n'y a rien à redire */
+    semaines: readonly SceneDeDame[];
+  };
+  lilette: {
+    demain: Readonly<Record<WeatherKind, string>>;
+    apres: Readonly<Record<WeatherKind, string>>;
+    /** les réponses changent d'une semaine à l'autre */
+    suites: readonly (readonly RencontreChoix[])[];
+  };
+}
+
+/* ── Aventures à étapes ── */
+
+/** Une autre façon de jouer l'étape, selon ce qui s'est passé avant. */
+export interface AventureVariante {
+  /** réponses données aux étapes précédentes, dans l'ordre ; un point accepte n'importe laquelle */
+  choix?: string;
+  /** la doléance de ce lieu est honorée par ce clan */
+  honore?: boolean;
+  texte?: string;
+  reponses?: readonly RencontreChoix[];
+}
+export interface AventureEtape {
+  /** nom exact du lieu où elle se joue */
+  lieu: string;
+  image: string;
+  /** où aller, tel que le carnet de quêtes le dit */
+  but: string;
+  texte: string;
+  choix: readonly RencontreChoix[];
+  variantes?: readonly AventureVariante[];
+  /** il faut que la doléance de ce lieu soit honorée, depuis tant de jours */
+  apres?: { doleance: string; jours: number };
+}
+export interface AventureDef {
+  id: string;
+  titre: string;
+  /** le prix, unique : le premier clan au bout l'emporte */
+  lot: ArtifactId;
+  /** la rumeur qui l'annonce, quand elle ne commence pas au premier passage */
+  rumeur?: string;
+  etapes: readonly AventureEtape[];
+  /** la dernière étape, quand un autre est passé avant : `{cousin}` dit qui */
+  tropTard: { texte: string; choix: readonly RencontreChoix[] };
 }
 
 export interface BenedictionDeVisite {

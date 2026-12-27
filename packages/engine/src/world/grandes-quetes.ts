@@ -1,17 +1,21 @@
 /**
- * Les deux grandes quêtes du pays, ouvertes à tous les clans dès le premier jour.
+ * Les grandes quêtes du pays, ouvertes à tous les clans dès le premier jour.
  *
  * — **Les Trois Rochers**, au sud du Lac. Trois blocs gardés, trois caractères. Chacun paie
  *   celui qui le touche ; le premier clan à toucher les trois emporte la Couronne.
  * — **Le Trésor de Cervières**. La carte de Guy II est déchirée, et chaque montjoie en garde un
  *   morceau. Cinq morceaux, et l'on sait où creuser. Le premier arrivé vide le trou.
+ * — **Les Sceaux des Marches**, sur la grande carte. Trois Sceaux ouvrent la Maison du Trésor ;
+ *   qui la tient vingt et un jours signe le Grand Livre. Cela ne fait pas gagner la partie,
+ *   mais cela paie (`victory.ts`).
  *
  * Ni l'une ni l'autre n'est une légende attestée : les lieux sont vrais, l'histoire est à nous.
  */
+import { CLAIM_DURATION_TURNS, SEALS_REQUIRED, estGrandeCarte } from '../core/index.js';
 import type { GameEvent, GameState, HeroInstance, MapCoord, MapObject, PlayerId, WorldMap } from '../types.js';
 import { revealFog } from '../core/fog.js';
 import { acquireArtifact } from './artifacts.js';
-import { allObjects, dataBag, giveResources, heroName, markVisited, notice, numberWord, objectName, playerName, visited } from './common.js';
+import { LEDGER_UID, allObjects, dataBag, giveResources, heroName, markVisited, notice, numberWord, objectName, playerName, visited } from './common.js';
 import { grantXp } from './leveling.js';
 
 export const MORCEAUX_REQUIS = 5;
@@ -21,6 +25,9 @@ export const CASSETTE_DE_CERVIERES = 'cassette_de_cervieres';
 const estRocher = (o: MapObject): boolean => o.kind === 'quete' && typeof o.data.rocher === 'number';
 const estTresor = (o: MapObject): boolean => o.kind === 'quete' && o.data.tresor === true;
 const aLu = (o: MapObject, p: PlayerId): boolean => dataBag(o, 'lecteurs')[p] === true;
+
+/** La même question, sans rien écrire : un écran qui regarde ne doit pas ouvrir de registre dans la partie. */
+const dejaLu = (o: MapObject, p: PlayerId): boolean => (o.data.lecteurs as Record<string, unknown> | undefined)?.[p] === true;
 
 /** Les Trois Rochers sont des quêtes d'un genre à part : `visitQuest` leur passe la main. */
 export const estGrandeQuete = (o: MapObject): boolean => estRocher(o) || estTresor(o);
@@ -158,18 +165,40 @@ export function visiterGrandeQuete(state: GameState, hero: HeroInstance, obj: Ma
 /* ── Pour l'interface et l'IA ────────────────────────────────────────────── */
 
 export interface GrandeQuete {
-  id: 'rochers' | 'tresor';
+  id: 'rochers' | 'tresor' | 'sceaux';
   titre: string;
   resume: string;
   fait: number;
   total: number;
   /** clan qui a emporté le gros lot, s'il est parti */
   gagnant: PlayerId | null;
+  /** ce que comptent `fait` et `total`, quand ce ne sont plus des étapes */
+  unite?: 'jours';
   /** où aller maintenant, d'après ce que ce joueur a le droit de savoir */
   buts: MapCoord[];
 }
 
-/** Les deux quêtes vues par un joueur ; les lieux que son brouillard cache n'y figurent pas. */
+/** Le titre inscrit au Grand Livre : le premier clan à tenir la Maison du Trésor jusqu'au bout. */
+export const CLEF_DU_GRAND_LIVRE = 'victoire.grandlivre';
+
+/** Trois Sceaux, puis vingt et un jours de tenue : le compte passe de l'un à l'autre tout seul. */
+function queteDesSceaux(state: GameState, objets: readonly MapObject[], player: PlayerId, connu: (o: MapObject) => boolean): GrandeQuete | null {
+  const maison = objets.find((o) => o.kind === 'maison_tresor');
+  const sceaux = objets.filter((o) => o.kind === 'sceau');
+  if (!maison || sceaux.length === 0) return null;
+  const gagnant = (state.objects[LEDGER_UID]?.data[CLEF_DU_GRAND_LIVRE] as PlayerId | undefined) ?? null;
+  const tenue = state.claim?.by === player ? state.claim : null;
+  const n = Math.min(SEALS_REQUIRED, state.players[player]?.seals.length ?? 0);
+  const suite =
+    tenue && !gagnant
+      ? { resume: 'La Maison du Trésor est à vous. Tenez-la jusqu’au bout du compte : le Grand Livre portera votre nom, et il paie bien.', fait: Math.min(CLAIM_DURATION_TURNS, CLAIM_DURATION_TURNS - (tenue.endsAtTurn - state.turn)), total: CLAIM_DURATION_TURNS, buts: [maison.at], unite: 'jours' as const }
+      : n >= SEALS_REQUIRED
+        ? { resume: `Vous avez les trois Sceaux. Ouvrez la Maison du Trésor, puis tenez-la ${CLAIM_DURATION_TURNS} jours.`, fait: n, total: SEALS_REQUIRED, buts: [maison.at] }
+        : { resume: `Trois Sceaux ouvrent la Maison du Trésor. Tenez-la ensuite ${CLAIM_DURATION_TURNS} jours, et le Grand Livre portera votre nom.`, fait: n, total: SEALS_REQUIRED, buts: sceaux.filter((o) => o.owner !== player && connu(o)).map((o) => o.at) };
+  return { id: 'sceaux', titre: 'Les Sceaux des Marches', gagnant, ...suite };
+}
+
+/** Les quêtes vues par un joueur ; les lieux que son brouillard cache n'y figurent pas. */
 export function grandesQuetes(state: GameState, world: WorldMap, player: PlayerId): GrandeQuete[] {
   const fog = state.players[player]?.fog;
   const connu = (o: MapObject): boolean => fog !== undefined && (fog[o.at.row * world.cols + o.at.col] ?? 0) !== 0;
@@ -182,14 +211,14 @@ export function grandesQuetes(state: GameState, world: WorldMap, player: PlayerI
       id: 'rochers',
       titre: 'Les Trois Rochers',
       resume: 'Au sud du Lac, trois rochers gardés. Touchez les trois : le premier clan emporte leur Couronne.',
-      fait: rochers.filter((o) => aLu(o, player)).length,
+      fait: rochers.filter((o) => dejaLu(o, player)).length,
       total: rochers.length,
       gagnant: (rochers[0].data.couronne as PlayerId | undefined) ?? null,
-      buts: rochers.filter((o) => !aLu(o, player) && connu(o)).map((o) => o.at),
+      buts: rochers.filter((o) => !dejaLu(o, player) && connu(o)).map((o) => o.at),
     });
   }
   if (trou) {
-    const fait = Math.min(MORCEAUX_REQUIS, morceauxLus(state, player));
+    const fait = Math.min(MORCEAUX_REQUIS, objets.filter((o) => o.kind === 'obelisque' && dejaLu(o, player)).length);
     out.push({
       id: 'tresor',
       titre: 'Le Trésor de Cervières',
@@ -197,8 +226,10 @@ export function grandesQuetes(state: GameState, world: WorldMap, player: PlayerI
       fait,
       total: MORCEAUX_REQUIS,
       gagnant: (trou.data.vide as PlayerId | undefined) ?? null,
-      buts: fait >= MORCEAUX_REQUIS ? [trou.at] : objets.filter((o) => o.kind === 'obelisque' && !aLu(o, player) && connu(o)).map((o) => o.at),
+      buts: fait >= MORCEAUX_REQUIS ? [trou.at] : objets.filter((o) => o.kind === 'obelisque' && !dejaLu(o, player) && connu(o)).map((o) => o.at),
     });
   }
+  const livre = estGrandeCarte(state) ? queteDesSceaux(state, objets, player, connu) : null;
+  if (livre) out.push(livre);
   return out;
 }

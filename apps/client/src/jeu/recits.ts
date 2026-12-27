@@ -49,7 +49,7 @@ export function imageDuLieu(o: MapObject): string {
 }
 
 /** Une porte, une pioche, une borne ou l'or qui tombe s'entendent déjà sur la carte : la vignette n'ajoute alors qu'une page tournée. */
-const SONS: Record<string, CleEffet> = { sceau_pris: 'victoire', artefact_trouve: 'niveau', benediction: 'niveau', ecole_lecon: 'niveau', demeure_enrolement: 'recrutement', rocher: 'niveau', rocher_couronne: 'victoire', tresor_trouve: 'victoire', tresor_sabot: 'clic_lourd' };
+const SONS: Record<string, CleEffet> = { sceau_pris: 'victoire', artefact_trouve: 'niveau', benediction: 'niveau', ecole_lecon: 'niveau', demeure_enrolement: 'recrutement', rocher: 'niveau', rocher_couronne: 'victoire', tresor_trouve: 'victoire', tresor_sabot: 'clic_lourd', passe_obtenu: 'niveau', depot_refus: 'clic_lourd', depot_ouvert: 'victoire' };
 
 /** Clins d'œil ajoutés de temps à autre à la phrase du moteur. */
 const CLINS: Record<string, readonly string[]> = {
@@ -68,6 +68,17 @@ const CLINS: Record<string, readonly string[]> = {
   demeure_enrolement: ['Ils ont fait leur baluchon avant la fin de votre phrase.'],
 };
 
+/** Un bureau, un dépôt, un repaire : le titre dit ce qui vient de se passer, pas seulement où. */
+function manchette(o: MapObject, result: string, relique: string | null): { titre: string; image?: string } {
+  const couleur = donnee(o, 'couleur');
+  if (result === 'passe_obtenu') return { titre: `Laissez-passer ${couleur ?? ''}`.trim() };
+  if (result === 'depot_refus') return { titre: `${nomDuLieu(o)} : grille fermée` };
+  if (relique && (result === 'depot_ouvert' || result === 'banque_videe')) return { titre: `Trouvé : ${relique}`, image: '/img/carte/artefact.webp' };
+  if (result === 'depot_ouvert') return { titre: `${nomDuLieu(o)} : grille ouverte` };
+  return { titre: nomDuLieu(o) };
+}
+const NOMS_D_ARTEFACTS: ReadonlySet<string> = new Set(Object.values(ARTIFACTS).map((a) => a.name));
+
 export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi: PlayerId): Annonce | null {
   const e = evs[i]!;
   if (vus.has(e)) return null;
@@ -76,7 +87,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     case 'ObjectVisited': {
       const h = g.heroes[e.hero];
       const o = g.objects[e.object];
-      if (!h || h.owner !== moi || !o || e.result === 'coffre_choix') return null;
+      if (!h || h.owner !== moi || !o || e.result === 'coffre_choix' || e.result === 'dame') return null;
       const textes: string[] = [];
       const delta: Partial<Resources> = {};
       const lire = (x: GameEvent): boolean => {
@@ -89,14 +100,17 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
         return true;
       };
       for (let k = i + 1; k < evs.length && lire(evs[k]!); k++);
+      /* la pièce trouvée se nomme en tête de sa notice, juste avant ou juste après la visite */
+      const relique = evs.slice(Math.max(0, i - 4), i + 6).flatMap((x) => (x.type === 'Notice' && x.player === moi ? [x.text.split(' — ')[0]!] : [])).find((n) => NOMS_D_ARTEFACTS.has(n)) ?? null;
+      const { titre, image } = manchette(o, e.result, relique);
       if (!textes.length) for (let k = i - 1; k >= 0 && k > i - 4 && !vus.has(evs[k]!); k--) lire(evs[k]!);
       const clins = CLINS[e.result];
       const clin = clins && (g.turn + i) % 2 === 0 ? ` ${clins[(g.turn * 3 + i) % clins.length]!}` : '';
       const gain = Object.keys(delta).length > 0;
       return poser({
-        titre: nomDuLieu(o),
+        titre,
         texte: (textes.join(' ') || (gain ? 'De quoi arrondir la fin de semaine.' : 'Rien de plus ici pour aujourd’hui.')) + clin,
-        image: imageDuLieu(o),
+        image: image ?? imageDuLieu(o),
         ...(gain ? { delta } : {}),
         son: SONS[e.result] ?? 'page',
         longue: textes.join(' ').length > 90 || clin !== '',

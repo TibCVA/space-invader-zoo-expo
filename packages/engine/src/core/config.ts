@@ -13,7 +13,7 @@
  * `GameState` gagnera un champ `config`.
  */
 import type { GameConfig, GameSetup, GameState } from '../types.js';
-import { DURATION_WEEKS, HERO_LIMIT, TREVE_JOURS } from './constants.js';
+import { DURATION_WEEKS, HERO_LIMIT, TREVE_JOURS, TREVE_JOURS_GRANDE } from './constants.js';
 
 const DURATIONS: GameConfig['duration'][] = ['eclair', 'standard', 'saga'];
 const VICTORIES: GameConfig['victory'][] = [
@@ -60,7 +60,15 @@ export function gameConfig(state: GameState): GameConfig {
   };
 }
 
+/**
+ * La partie se joue-t-elle sur la grande carte ? Le numéro du monde est écrit dans l'état : tout ce
+ * qui n'existe que là-bas passe par cette question, et les parties plus anciennes ne changent en rien.
+ */
+export function estGrandeCarte(state: GameState): boolean {
+  return Number.parseInt(state.mapVersion, 10) >= 5;
+}
+
 /** Dernier jour de la Trêve de Dieu, pendant laquelle les capitales sont intouchables. */
 export function treveJusquau(state: GameState): number {
-  return TREVE_JOURS[gameConfig(state).duration];
+  return (estGrandeCarte(state) ? TREVE_JOURS_GRANDE : TREVE_JOURS)[gameConfig(state).duration];
 }

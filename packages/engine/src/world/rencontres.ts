@@ -10,6 +10,7 @@ import {
   type GameEvent,
   type GameState,
   type HeroInstance,
+  type MapCoord,
   type RencontreDef,
   type RencontreEffet,
   type Resources,
@@ -17,29 +18,64 @@ import {
   type WorldMap,
 } from '../types.js';
 import { createRng, nextInt, pickWeighted } from '../rng.js';
-import { addToArmy, affronterLaGarde, content, revealFog, terrainAt } from '../core/index.js';
+import { addToArmy, affronterLaGarde, chebyshev, content, estGrandeCarte, revealFog, terrainAt } from '../core/index.js';
 import { affaireDuLieu, enrolerLaCompagnie, offreDeLaCompagnie } from './affaires.js';
 import { acquireArtifact } from './artifacts.js';
+import { accrocherAventure, avancerAventure, aventureDef, rumeurs } from './aventures.js';
 import { canPay, dataBag, giveResources, ledgerInt, ledgerString, milliers, setLedgerInt, setLedgerString } from './common.js';
+import { dameDef } from './dames.js';
 import { grantXp } from './leveling.js';
 import { visitObject } from './objects.js';
 
 /** Jours sans rencontre avant que la route ne redevienne bavarde, puis certitude. */
 export const RENCONTRE = { repos: 2, certitude: 5, chance: 38, pasMinimum: 3, premierJour: 2 } as const;
 
+/** Sur la grande carte, la route ralentit quand elle a presque tout dit, puis radote le moins possible. */
+const BIENTOT_TOUT_DIT = { restantes: 18, repos: 3, certitude: 6 } as const;
+/** Les dernières neuves se font désirer, et rien ne se redit avant ce jour, quitte à se taire. */
+const PRESQUE_TOUT_DIT = 9;
+const PREMIERE_REDITE = 90;
+const TOUT_DIT = { repos: 4, certitude: 9 } as const;
+/** Une scène à demeure se joue à tant de cases de son lieu-dit. */
+const PORTEE_D_UN_LIEU_DIT = 4;
+/** Scènes qu'on ne redit pas tout de suite, quand il faut bien recommencer. */
+const DERNIERES_VUES = 12;
+
 function defs(): readonly RencontreDef[] {
   return content().RENCONTRES ?? [];
 }
+
+/** Ce que la grande carte ajoute à la route, et les scènes qu'un lieu ou un titre appelle. */
+function defsDeLaGrande(): readonly RencontreDef[] {
+  return content().RENCONTRES_GRANDE ?? [];
+}
+
+/** Qui regarde ouvrir le coffre, sur la grande carte : l'endroit choisit, pas le hasard. */
+const TEMOINS: readonly string[] = [
+  'Une étiquette est clouée dessus : « Ne pas ouvrir. » En dessous, d’une autre main : « Pourquoi ? » Le reste de la correspondance est illisible.',
+  'Une chèvre est attachée à la poignée. Elle est de garde. Elle le prend très au sérieux, et votre manche aussi.',
+  'Deux enfants assis dessus vous le cèdent bien volontiers, moyennant un pour cent. Le plus petit a déjà préparé le reçu.',
+  'Il est posé au milieu d’un pré fauché de frais. On a soigneusement fauché autour, et personne au village ne voit de quoi vous parlez.',
+  'Un épouvantail monte la garde devant, avec une vraie hallebarde. Les corbeaux, eux, sont assis sur le couvercle.',
+  'Il a servi de banc à quatre générations. La cinquième se lève à contrecœur et vous regarde vous débrouiller avec la serrure.',
+  'Un notaire l’avait mis à l’abri pour un client. Le client est mort, le notaire aussi, et l’acte dit : « à qui se baissera ».',
+  'Quelqu’un a gravé dessus « Je reviens ». La mousse a poussé jusqu’au R.',
+  'Une poule couve dessus. Elle n’a pas d’œuf. Elle a compris avant tout le monde que c’était la bonne place.',
+  'Il a une serrure à quatre tours et pas de fond. Tout ce qu’il contenait est tombé juste en dessous, bien rangé, dans l’herbe.',
+  'Une vieille dame tricote à côté. « C’est celui de mon premier mari. Prenez, le second dit que ça encombre. »',
+];
 
 /** L'expérience qu'on gagne à distribuer un coffre plutôt qu'à l'empocher. */
 export const savoirDuCoffre = (ecus: number): number => Math.max(500, ecus - 500);
 
 /** Le coffre a un choix à proposer, comme une rencontre : `coffre:<écus>`. */
-function choixDuCoffre(ecus: number): RencontreDef {
+function choixDuCoffre(ecus: number, state?: GameState, hero?: HeroInstance): RencontreDef {
+  const paysan = 'Cerclé de fer, lourd, et sans propriétaire à portée de voix. Un paysan vous regarde. Il ne dit rien, mais il le dit fort.';
+  const temoin = state && hero && estGrandeCarte(state) ? TEMOINS[(hero.at.col * 7 + hero.at.row) % (TEMOINS.length + 1)] : undefined;
   return {
     id: `coffre:${ecus}`,
     titre: 'Un coffre sous les fougères',
-    texte: 'Cerclé de fer, lourd, et sans propriétaire à portée de voix. Un paysan vous regarde. Il ne dit rien, mais il le dit fort.',
+    texte: temoin ?? paysan,
     image: '/img/carte/coffre.webp',
     choix: [
       { texte: `Garder l’or : ${milliers(ecus)} écus.`, issues: [{ poids: 1, texte: "L'or est à vous. Le paysan aussi vous a à l'œil.", effet: { ressources: { ecus } } }] },
@@ -57,8 +93,10 @@ export function rencontreDef(id: string, state?: GameState, hero?: HeroInstance)
     return affaire[1] === 'lieu' ? affaireDuLieu(state, hero, obj) : offreDeLaCompagnie(state, hero, obj, Number(affaire[3] ?? 0));
   }
   const coffre = /^coffre:(\d+)$/.exec(id);
-  if (coffre) return choixDuCoffre(Number(coffre[1]));
-  return defs().find((r) => r.id === id) ?? null;
+  if (coffre) return choixDuCoffre(Number(coffre[1]), state, hero);
+  if (id.startsWith('aventure:')) return state && hero ? aventureDef(id, state, hero) : null;
+  if (id.startsWith('dame:')) return state ? dameDef(id, state) : null;
+  return defs().find((r) => r.id === id) ?? defsDeLaGrande().find((r) => r.id === id) ?? null;
 }
 
 function flux(state: GameState, hero: HeroInstance, sel: number): RngState {
@@ -67,10 +105,11 @@ function flux(state: GameState, hero: HeroInstance, sel: number): RngState {
   return createRng((state.seed ^ h) >>> 0, 0x5eed + sel);
 }
 
-/** Tente une rencontre après une marche de `pas` cases. */
-export function tenterRencontre(state: GameState, world: WorldMap, hero: HeroInstance, pas: number): GameEvent[] {
+/** Tente une rencontre après une marche de `pas` cases ; `trace` dit par où l'on est passé. */
+export function tenterRencontre(state: GameState, world: WorldMap, hero: HeroInstance, pas: number, trace: readonly MapCoord[] = []): GameEvent[] {
   const p = state.players[hero.owner];
   if (!p || p.kind !== 'humain' || state.phase !== 'aventure') return [];
+  if (estGrandeCarte(state)) return [...rumeurs(state, p.id), ...surLaGrandeCarte(state, world, hero, pas, trace)];
   if (pas < RENCONTRE.pasMinimum || hero.inTown || hero.rencontre || hero.pendingLevelUp) return [];
   if (state.turn < RENCONTRE.premierJour || hero.downUntilTurn > state.turn) return [];
   const clef = `rencontre.jour.${p.id}`;
@@ -93,6 +132,49 @@ export function tenterRencontre(state: GameState, world: WorldMap, hero: HeroIns
   setLedgerInt(state, clef, state.turn);
   setLedgerString(state, clefVues, [...vues, d.id].join(','));
   return [{ type: 'EncounterMet', hero: hero.uid, encounter: d.id }];
+}
+
+/**
+ * La même route, en plus long. Les scènes de la première liste y passent aussi ; s'y ajoutent les
+ * cousins qui ne jouent pas et les lieux-dits, qui racontent leur histoire à qui passe tout près.
+ */
+function surLaGrandeCarte(state: GameState, world: WorldMap, hero: HeroInstance, pas: number, trace: readonly MapCoord[]): GameEvent[] {
+  if (pas < RENCONTRE.pasMinimum || hero.inTown || hero.rencontre || hero.pendingLevelUp) return [];
+  if (state.turn < RENCONTRE.premierJour || hero.downUntilTurn > state.turn) return [];
+  const clef = `rencontre.jour.${hero.owner}`;
+  const clefVues = `rencontre.vues.${hero.owner}`;
+  const clefTours = `rencontre.tours.${hero.owner}`;
+  const depuis = state.turn - ledgerInt(state, clef, 0);
+  if (depuis < 1) return [];
+  let vues = (ledgerString(state, clefVues) ?? '').split(',').filter(Boolean);
+  const croiser = (d: RencontreDef): GameEvent[] => {
+    hero.rencontre = d.id;
+    setLedgerInt(state, clef, state.turn);
+    setLedgerString(state, clefVues, [...vues, d.id].join(','));
+    return [{ type: 'EncounterMet', hero: hero.uid, encounter: d.id }];
+  };
+
+  const grande = defsDeLaGrande();
+  const ici = grande.find((d) => d.pres && !vues.includes(d.id) && [...trace, hero.at].some((c) => chebyshev(c, d.pres!) <= PORTEE_D_UN_LIEU_DIT));
+  if (ici) return croiser(ici);
+
+  const enJeu = new Set(Object.values(state.heroes).map((h) => h.def));
+  const route = [...defs(), ...grande.filter((d) => !d.pres && !d.surCommande && !(d.cousin && enJeu.has(d.cousin)))];
+  let neuves = route.filter((d) => !vues.includes(d.id));
+  if (!neuves.length) {
+    if (state.turn < PREMIERE_REDITE) return [];
+    vues = [...vues.filter((v) => grande.some((d) => d.pres && d.id === v)), ...vues.filter((v) => route.some((d) => d.id === v)).slice(-DERNIERES_VUES)];
+    neuves = route.filter((d) => !vues.includes(d.id));
+    setLedgerInt(state, clefTours, ledgerInt(state, clefTours, 0) + 1);
+    setLedgerString(state, clefVues, vues.join(','));
+  }
+  const rythme = ledgerInt(state, clefTours, 0) > 0 || neuves.length <= PRESQUE_TOUT_DIT ? TOUT_DIT : neuves.length <= BIENTOT_TOUT_DIT.restantes ? BIENTOT_TOUT_DIT : RENCONTRE;
+  if (depuis < rythme.repos) return [];
+  const r = flux(state, hero, hero.at.col * 1000 + hero.at.row);
+  if (depuis < rythme.certitude && nextInt(r, 1, 100) > RENCONTRE.chance) return [];
+  const sol = terrainAt(world, hero.at.col, hero.at.row);
+  const possibles = neuves.filter((d) => (d.des ?? 1) <= state.turn && (!d.terrains || d.terrains.includes(sol)));
+  return possibles.length ? croiser(possibles[nextInt(r, 0, possibles.length - 1)]!) : [];
 }
 
 /** Motif de refus d'un choix, ou `null` s'il est possible. */
@@ -120,6 +202,7 @@ export function repondreRencontre(state: GameState, world: WorldMap, hero: HeroI
   delete hero.rencontre;
   const e = issue.effet ?? {};
   events.push({ type: 'EncounterResolved', hero: hero.uid, encounter: d.id, text: issue.texte, effect: e });
+  if (d.id.startsWith('aventure:')) avancerAventure(state, hero, d.id, choix);
   events.push(...appliquer(state, world, hero, d.id, e, r));
   return events;
 }
@@ -136,16 +219,20 @@ function conclureUneAffaire(state: GameState, world: WorldMap, hero: HeroInstanc
   }
   if (choix === d.choix.length - 1) {
     dataBag(obj, 'refus')[hero.owner] = true;
-    return events;
+    /* on n'achète rien, mais on écoute : l'histoire du lieu, elle, est gratuite */
+    return [...events, ...accrocherAventure(state, hero, obj)];
   }
   return [...events, ...visitObject(state, world, hero, obj, choix === 0 ? 'tout' : 'moitie')];
 }
+
+/** Un coffre, un prix ou une dame disent leur somme : elle ne grossit pas avec les semaines. */
+const SOMMES_FIXES = /^(coffre|aventure|dame|grand_livre)/;
 
 function appliquer(state: GameState, world: WorldMap, hero: HeroInstance, id: string, e: RencontreEffet, r: RngState): GameEvent[] {
   const out: GameEvent[] = [];
   if (e.ressources) {
     /* les bourses grossissent avec la partie : +20 % par semaine écoulée */
-    const k = id.startsWith('coffre:') ? 100 : 100 + 20 * (weekOf(state.turn) - 1);
+    const k = SOMMES_FIXES.test(id) ? 100 : 100 + 20 * (weekOf(state.turn) - 1);
     const delta: Partial<Resources> = {};
     for (const q of RESOURCE_KEYS) {
       const v = e.ressources[q];
@@ -178,6 +265,7 @@ function appliquer(state: GameState, world: WorldMap, hero: HeroInstance, id: st
       .sort();
     if (l.length) out.push(...acquireArtifact(state, hero, l[nextInt(r, 0, l.length - 1)]!));
   }
+  if (e.objet) out.push(...acquireArtifact(state, hero, e.objet, true, true));
   if (e.xp) out.push(...grantXp(state, hero, e.xp));
   return out;
 }
