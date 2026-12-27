@@ -9,8 +9,8 @@ import numpy as np
 
 from atelier import MATIERES, OR, Ouvrage as Etabli, trianguler, unit
 
-GRANIT, GRANIT_BLOND, CLAIR = 0xA6AFC2, 0xE2DDD2, (1.45, 1.36, 1.16)
-ARDOISE, LAUZE, VERDET = 0xB3AB9F, (0.98, 0.78, 0.5), 0x86DDB0
+GRANIT, GRANIT_BLOND, CLAIR = (1.02, 1.03, 1.1), 0xE2DDD2, (1.45, 1.36, 1.16)
+ARDOISE, LAUZE, VERDET = (0.9, 0.86, 0.84), (0.98, 0.78, 0.5), 0x86DDB0
 BLONDE, MOUSSUE = (1.35, 1.08, 0.66), (0.8, 0.76, 0.42)
 ROUGE = 0xA52330
 
