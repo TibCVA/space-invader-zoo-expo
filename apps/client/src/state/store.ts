@@ -38,7 +38,8 @@ import type {
   PlayerId,
   WorldMap,
 } from '@auvergne/engine';
-import type { SaveSlot } from '@auvergne/protocol';
+import { construireMonde } from '@auvergne/map/versions';
+import { memeCarte, type SaveSlot } from '@auvergne/protocol';
 import { jouerTourIa } from './ia.js';
 import { Autosave, SLOT_AUTO, decrireEmplacement, garderLeMonde, retenirEnLigne, serialiser } from './persistence.js';
 import type { AppState, DispatchResult, PanelKind, PathPreview, Selection } from './types.js';
@@ -155,8 +156,9 @@ export function brancherRelaisDeCommandes(relais: (command: Command) => void): v
 /** Installe une partie dans le magasin : locale, sauf si `enLigne` donne son code. */
 export function chargerPartie(chargement: ChargementPartie): void {
   const { state, world, setup, enLigne = null, slot, commands, demo = false } = chargement;
+  if (!memeCarte(state, world)) throw new Error('Cette partie ne va pas avec sa carte : elle ne peut pas être ouverte.');
   if (!demo) retenirEnLigne(enLigne);
-  if (!demo && enLigne === null) garderLeMonde(setup.seed, world);
+  if (!demo && enLigne === null) garderLeMonde(setup, world);
   const localPlayer =
     chargement.localPlayer ??
     setup.players.find((p) => p.kind === 'humain')?.id ??
@@ -214,8 +216,7 @@ export function adopterEtatDuServeur(state: GameState, setup: GameSetup): void {
  * chargement est signalé par l'écran appelant.
  */
 export async function demarrerPartie(setup: GameSetup): Promise<void> {
-  const { buildWorld } = await import('@auvergne/map');
-  const world = buildWorld(setup.seed);
+  const world = await construireMonde(setup.mapVersion, setup.seed);
   const state = createGame(setup, world);
   /* chaque partie a son emplacement au serveur : en commencer une n'efface pas la précédente */
   chargerPartie({ state, world, setup, slot: { id: `auto-${setup.seed.toString(36)}` } });

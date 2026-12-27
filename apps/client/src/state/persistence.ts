@@ -16,8 +16,8 @@
 
 import type { Command, GameSetup, GameState, WorldMap } from '@auvergne/engine';
 import { dayOf, weekOf } from '@auvergne/engine';
-import { MAP_VERSION } from '@auvergne/map';
-import { API, deserializeWorld, serializeState, serializeWorld, deserializeState, versionsCompatibles } from '@auvergne/protocol';
+import { CARTES, CARTE_DU_JOUR, carteConnue, construireMonde } from '@auvergne/map/versions';
+import { API, deserializeWorld, majorOf, serializeState, serializeWorld, deserializeState } from '@auvergne/protocol';
 import type { SaveSlot } from '@auvergne/protocol';
 
 /* ────────────────────────────── Constantes ──────────────────────────────── */
@@ -75,8 +75,17 @@ export function resumeEmplacement(slot: SaveSlot): string {
 /** Écrit la sauvegarde locale. N'échoue jamais bruyamment. */
 export function ecrireLocal(save: Sauvegarde): boolean {
   if (typeof localStorage === 'undefined') return false;
+  const texte = JSON.stringify(save);
   try {
-    localStorage.setItem(CLEF_LOCALE, JSON.stringify(save));
+    localStorage.setItem(CLEF_LOCALE, texte);
+    return true;
+  } catch {
+    /* Plus de place : la carte gardée cède la sienne, sauf si cette partie n'a qu'elle. */
+  }
+  try {
+    if (!carteConnue(save.setup.mapVersion) && mondeGarde(save.setup) !== null) return false;
+    localStorage.removeItem(CLEF_MONDE);
+    localStorage.setItem(CLEF_LOCALE, texte);
     return true;
   } catch {
     /* Quota dépassé ou stockage refusé : la partie continue en mémoire. */
@@ -115,33 +124,50 @@ export function effacerLocal(): void {
   }
 }
 
-/** La carte de la partie de cet appareil, figée au premier jour : `graine|carte`. */
+/** La carte d'une partie neuve : celle du jour, ou celle qu'on veut essayer avant les autres (`?carte=5`). */
+export function carteNeuve(): string {
+  const voulue = new URLSearchParams(location.search).get('carte');
+  return CARTES.find((c) => String(majorOf(c.version)) === voulue)?.version ?? CARTE_DU_JOUR;
+}
+
+/** Vrai pour une partie sur une carte pas encore ouverte à tous. */
+export const estUnEssai = (carte: string): boolean => majorOf(carte) > majorOf(CARTE_DU_JOUR);
+
+/** La carte de la partie de cet appareil, figée au premier jour : `graine|version|carte`. */
 const CLEF_MONDE = 'auvergne.monde.v1';
+
+/** La carte gardée pour cette partie, encore sérialisée. */
+function mondeGarde({ seed, mapVersion }: GameSetup): string | null {
+  const garde = localStorage.getItem(CLEF_MONDE);
+  const clef = `${seed}|${mapVersion}|`;
+  if (garde?.startsWith(clef)) return garde.slice(clef.length);
+  /* jusqu'à la carte 4, la version n'était pas notée : `graine|carte` */
+  return garde?.startsWith(`${seed}|{`) && majorOf(mapVersion) <= 4 ? garde.slice(garde.indexOf('|') + 1) : null;
+}
 
 /**
  * Garde la carte avec la partie. Le jeu s'améliore entre deux soirées, la carte
  * aussi : sans cela, la partie d'hier se poserait sur le relief d'aujourd'hui.
  */
-export function garderLeMonde(graine: number, monde: WorldMap): void {
+export function garderLeMonde(setup: GameSetup, monde: WorldMap): void {
   try {
-    if (localStorage.getItem(CLEF_MONDE)?.startsWith(`${graine}|`)) return;
-    localStorage.setItem(CLEF_MONDE, `${graine}|${serializeWorld(monde)}`);
+    if (mondeGarde(setup) !== null) return;
+    localStorage.setItem(CLEF_MONDE, `${setup.seed}|${setup.mapVersion}|${serializeWorld(monde)}`);
   } catch {
-    /* Plus de place : la partie se rouvrira sur la carte refaite, si elle n'a pas changé. */
+    /* Plus de place : la partie se rouvrira sur sa carte refaite. */
   }
 }
 
-/** La carte d'une partie gardée. Lève un message clair si elle a changé et n'a pas été conservée. */
+/** La carte d'une partie gardée. Lève un message clair si elle n'a pas été conservée et qu'on ne sait plus la bâtir. */
 export async function mondeDe(setup: GameSetup): Promise<WorldMap> {
   try {
-    const garde = localStorage.getItem(CLEF_MONDE);
-    if (garde?.startsWith(`${setup.seed}|`)) return deserializeWorld(garde.slice(garde.indexOf('|') + 1));
+    const garde = mondeGarde(setup);
+    if (garde !== null) return deserializeWorld(garde);
   } catch {
     /* illisible : on la refait */
   }
-  const { buildWorld } = await import('@auvergne/map');
-  if (!versionsCompatibles(setup.mapVersion, MAP_VERSION)) throw new Error('Cette partie date d’une ancienne carte du Forez : elle ne peut plus être jouée. Une neuve se lance en deux gestes.');
-  return buildWorld(setup.seed);
+  if (!carteConnue(setup.mapVersion)) throw new Error('Cette partie date d’une ancienne carte du Forez : elle ne peut plus être jouée. Une neuve se lance en deux gestes.');
+  return construireMonde(setup.mapVersion, setup.seed);
 }
 
 /** Dernière partie ouverte, quand elle est en ligne : c'est elle que « Reprendre » rouvre. */
@@ -169,7 +195,7 @@ export function derniereEnLigne(): string | null {
 export function partieReprenable(): boolean {
   const save = lireLocal();
   if (!save) return false;
-  return versionsCompatibles(save.setup.mapVersion, MAP_VERSION) || localStorage.getItem(CLEF_MONDE)?.startsWith(`${save.setup.seed}|`) === true;
+  return carteConnue(save.setup.mapVersion) || mondeGarde(save.setup) !== null;
 }
 
 /** Relit et désérialise la partie locale, ou `null`. */
@@ -290,6 +316,8 @@ export class Autosave {
     if (local) {
       this.dernier = Date.now();
     }
+    /* le serveur ne garde que trois parties : un essai en chasserait une vraie */
+    if (estUnEssai(save.setup.mapVersion)) return this.signaler(local ? 'enregistre' : 'erreur');
     this.enAttente = save;
     this.signaler('differe');
     if (this.timer) clearTimeout(this.timer);

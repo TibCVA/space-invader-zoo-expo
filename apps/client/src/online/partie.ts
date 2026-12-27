@@ -8,12 +8,13 @@
  * client — pour que les écrans de jeu existants n'aient rien à savoir du
  * réseau : ils lisent le même `AppState` que pour une partie solo.
  *
- * La carte se reconstruit depuis la graine (`buildWorld(seed)`). Elle n'est
+ * La carte se reconstruit depuis la graine (`construireMonde`). Elle n'est
  * demandée au serveur que si le jeu a changé de carte depuis le lancement.
  */
 
 import type { GameSetup, GameState, PlayerId, WorldMap } from '@auvergne/engine';
-import { GameSetupSchema, deserializeState, versionsCompatibles } from '@auvergne/protocol';
+import { CARTE_DU_JOUR, carteConnue, construireMonde } from '@auvergne/map/versions';
+import { GameSetupSchema, deserializeState, memeCarte } from '@auvergne/protocol';
 import type { PartyStatePayload } from '@auvergne/protocol';
 import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, dispatch, getState, poserNotice } from '../state/store.js';
 import { magasin } from '../ui/magasin.js';
@@ -127,13 +128,12 @@ export function signalerRupture(cause: unknown): boolean {
  * qu'il a gardée.
  */
 async function mondeDe(code: string, setup: GameSetup): Promise<WorldMap> {
-  const { buildWorld, MAP_VERSION } = await import('@auvergne/map');
-  if (setup.mapVersion === MAP_VERSION) return buildWorld(setup.seed);
+  if (setup.mapVersion === CARTE_DU_JOUR) return construireMonde(setup.mapVersion, setup.seed);
   try {
     return await lireMonde(code);
   } catch (cause) {
     if (cause instanceof ErreurReseau) throw cause;
-    if (versionsCompatibles(setup.mapVersion, MAP_VERSION)) return buildWorld(setup.seed);
+    if (carteConnue(setup.mapVersion)) return construireMonde(setup.mapVersion, setup.seed);
     throw new ErreurPartie(EXPLICATION, VERSIONS, 409);
   }
 }
@@ -162,6 +162,7 @@ export async function installerPartieEnLigne(charge: PartyStatePayload): Promise
   const setup = lireSetup(charge);
   const state = lireEtatRecu(charge);
   const world = await mondeDe(charge.code, setup);
+  if (!memeCarte(state, world)) throw new ErreurPartie(EXPLICATION, VERSIONS, 409);
   const code = charge.code;
   seqAffichee = charge.seq;
   brancherRelais({ code, seq: charge.seq, monSlot: charge.monSlot }, (echo) => surEcho(code, echo));
