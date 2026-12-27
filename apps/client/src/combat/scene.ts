@@ -1169,7 +1169,7 @@ export class SceneCombat implements Tableau {
     e.nuit = this.ambiance.nuit;
     e.foyer = this.cam.recul;
     this.eclairerContre();
-    this.ambiance.portee = 8.5;
+    this.ambiance.portee = 10;
     this.ambiance.suivre(this.cam.cible);
     this.terrain.ajuster(this.cam.cible, this.cam.recul);
     this.foret.ajuster(this.cam.cible, this.cam.recul);
