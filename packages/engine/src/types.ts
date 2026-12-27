@@ -149,6 +149,8 @@ export const BLOCK_SIZE = 32;
  * à l'exception de `objectAt` (ponts détruits, objets consommés…).
  */
 export interface WorldMap {
+  /** la carte dont ce monde est tiré (`packages/map/src/versions.ts`) ; absente des mondes d'avant */
+  version?: string;
   cols: number;
   rows: number;
   /** index dans TERRAINS */

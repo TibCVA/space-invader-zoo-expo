@@ -68,6 +68,8 @@ export default defineConfig({
       '@auvergne/engine': r('../../packages/engine/src/index.ts'),
       '@auvergne/game': r('../../packages/game/src/index.ts'),
       '@auvergne/content': r('../../packages/content/src/index.ts'),
+      '@auvergne/map/versions': r('../../packages/map/src/versions.ts'),
+      '@auvergne/map/grande/index': r('../../packages/map/src/grande/index.ts'),
       '@auvergne/map': r('../../packages/map/src/index.ts'),
       '@auvergne/bots': r('../../packages/bots/src/index.ts'),
       '@auvergne/protocol': r('../../packages/protocol/src/index.ts'),
