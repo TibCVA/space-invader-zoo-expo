@@ -21,8 +21,7 @@
  *     Les durées mesurées sont rapportées mais n'influencent rien : deux
  *     exécutions de la même graine produisent le même `hash` final.
  */
-import { bootstrapEngine } from '@auvergne/game';
-import { START_SETS, buildWorld, type StartKey } from '@auvergne/map';
+import { START_SETS, type StartKey } from '@auvergne/map';
 import { FACTIONS, HEROES } from '@auvergne/content';
 import {
   applyCommand,
@@ -42,6 +41,7 @@ import {
 } from '@auvergne/engine';
 import { BOT_PROFILE_IDS, resetBotMemory, runBotTurn, type BotProfileId } from '@auvergne/bots';
 
+import { DU_JOUR, brancher, carteNumero } from './cartes.js';
 import { renderSeries, renderGame } from './report.js';
 
 /* ── Types du rapport ────────────────────────────────────────────────────── */
@@ -103,6 +103,7 @@ export interface ThinkTiming {
 }
 
 export interface GameOutcome {
+  carte: number;
   seed: number;
   players: number;
   duration: Duration;
@@ -165,8 +166,10 @@ export interface GameOptions {
   rotation: number;
   /** ne pas rejouer les commandes sur l'état réel (deux fois plus rapide) */
   fast: boolean;
-  /** garde-fou : nombre maximal de tours joués */
-  maxTurns: number;
+  /** garde-fou : nombre maximal de tours joués, toutes bannières confondues ; absent, `plafondDeTours` */
+  maxTurns?: number;
+  /** la carte où l'on joue : 4 ou 5 */
+  carte: number;
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
@@ -177,46 +180,44 @@ export const DEFAULT_OPTIONS: GameOptions = {
   victory: 'derniere_banniere',
   rotation: 0,
   fast: false,
-  maxTurns: 900,
+  carte: DU_JOUR,
 };
+
+/**
+ * Trois cent vingt journées par bannière sur 113 × 184 cases, et d'autant plus que la carte est longue :
+ * la plus longue partie relevée en a pris 276. Un plafond trop bas laisse le classement désigner les vainqueurs.
+ */
+export const plafondDeTours = (monde: WorldMap, joueurs: number): number =>
+  joueurs * Math.round(320 * Math.sqrt((monde.cols * monde.rows) / (113 * 184)));
 
 /**
  * Compose la mise en place d'une partie.
  *
- * La `rotation` fait tourner les départs, les factions et les profils autour
- * de la table. Sans elle, une série entière mesurerait toujours « le profil
- * expert assis à Arconsat » : impossible de démêler la force du profil de
- * celle de la position.
+ * La `rotation` est le numéro de la partie dans la série, et tout en découle comme les chiffres d'un compteur :
+ * d'abord chaque départ passe par chaque siège, puis viennent les autres combinaisons de départs, puis les
+ * clans s'échangent, puis les profils. Chaque roue attend que la précédente ait fini son tour ; sur
+ * `sièges × combinaisons × 2 × profils` parties, chaque départ a vu chaque siège, chaque clan et chaque profil
+ * le même nombre de fois (`simulate.test.ts`).
  *
- * **Il ne suffit pas de tout faire tourner ensemble.** Une première série de
- * vingt parties à quatre a indexé les départs *et* les profils sur le même
- * `(siège + rotation)`. Comme il y a autant de profils que de sièges, les deux
- * roues tournaient au même rythme et le profil restait soudé à sa place :
- * mesuré sur cette série, le prudent a joué La Renaudie 20 fois sur 20,
- * l'expert Arconsat 15 fois sur 20, l'agressif Noirétable 15 fois sur 20. Le
- * « taux de victoire par profil » et le « taux de victoire par position »
- * étaient alors deux lectures du même chiffre, et ni l'un ni l'autre ne
- * voulait dire quoi que ce soit.
- *
- * Le décalage `Math.floor(rotation / count)` désolidarise les deux roues :
- * elle avance d'un cran chaque fois que la roue des départs a fait un tour
- * complet. Sur `count²` parties, chaque profil occupe chaque départ le même
- * nombre de fois, et les deux tableaux redeviennent indépendants.
+ * Les roues tournaient auparavant ensemble, et restaient soudées : La Renaudie recevait l'expert vingt-cinq
+ * parties sur vingt-cinq, et le « taux de victoire par départ » mesurait la force de l'ordinateur.
  */
 export function buildSetup(options: GameOptions): GameSetup {
   const count = Math.max(2, Math.min(5, options.players));
   const sets = START_SETS[count as 2 | 3 | 4 | 5];
-  const set = sets[Math.abs(options.rotation) % sets.length];
+  const tour = Math.floor(options.rotation / count);
+  const set = sets[tour % sets.length];
+  const cycle = Math.floor(tour / sets.length);
   const profiles = options.profiles.length > 0 ? options.profiles : DEFAULT_OPTIONS.profiles;
-  const drift = Math.floor(Math.abs(options.rotation) / count);
 
   const players: GameSetup['players'] = [];
   for (let seat = 0; seat < count; seat++) {
     const start = set[(seat + options.rotation) % count];
-    const faction: FactionId = (seat + options.rotation) % 2 === 0 ? 'granit' : 'ermitage';
-    const profile = profiles[(seat + options.rotation + drift) % profiles.length];
+    const faction: FactionId = (seat + cycle) % 2 === 0 ? 'granit' : 'ermitage';
+    const profile = profiles[(seat + Math.floor(cycle / 2)) % profiles.length];
     const pool = HEROES_BY_FACTION[faction];
-    const hero = pool[(seat + options.rotation) % pool.length];
+    /* Dix héros par clan, cinq départs : suivre la rotation les souderait. Le siège et le tour les donnent les mêmes à tous. */
+    const hero = pool[(seat * 2 + tour) % pool.length];
     players.push({
       id: PLAYER_IDS[seat],
       name: `${FACTIONS[faction].name} ${seat + 1}`,
@@ -295,12 +296,16 @@ function collect(tally: Tally, state: GameState, events: readonly GameEvent[]): 
 /** Joue une partie complète et rend son rapport. */
 export function simulateGame(partial: Partial<GameOptions> = {}): GameOutcome {
   const options: GameOptions = { ...DEFAULT_OPTIONS, ...partial };
-  bootstrapEngine();
+  const carte = carteNumero(options.carte);
+  brancher(carte);
   resetBotMemory();
 
-  const world: WorldMap = buildWorld(options.seed);
+  const world = carte.buildWorld(options.seed);
   const setup = buildSetup(options);
   let state = createGame(setup, world);
+  /* L'ordre du tour est tiré au sort à la création : la place dans la liste ne le dit pas. */
+  const ordre = state.turnOrder.slice();
+  const plafond = options.maxTurns ?? plafondDeTours(world, setup.players.length);
 
   const tally: Tally = {
     opening: new Map(),
@@ -335,7 +340,7 @@ export function simulateGame(partial: Partial<GameOptions> = {}): GameOutcome {
     }
   };
 
-  for (let guard = 0; guard < options.maxTurns; guard++) {
+  for (let guard = 0; guard < plafond; guard++) {
     if (state.phase === 'termine') break;
     releverGisements();
 
@@ -396,7 +401,7 @@ export function simulateGame(partial: Partial<GameOptions> = {}): GameOutcome {
 
   const elapsedMs = now() - started;
 
-  const banners: BannerOutcome[] = setup.players.map((entry, seat) => {
+  const banners: BannerOutcome[] = setup.players.map((entry) => {
     const p = state.players[entry.id];
     let power = 0;
     let heroLevel = 0;
@@ -430,7 +435,7 @@ export function simulateGame(partial: Partial<GameOptions> = {}): GameOutcome {
       faction: entry.faction,
       start: entry.start as StartKey,
       hero: entry.hero,
-      seat: seat + 1,
+      seat: ordre.indexOf(entry.id) + 1,
       alive: p.alive,
       towns: p.towns.length,
       mines,
@@ -467,6 +472,7 @@ export function simulateGame(partial: Partial<GameOptions> = {}): GameOutcome {
   const winnerBanner = banners.find((b) => b.id === reportedWinner) ?? null;
 
   return {
+    carte: options.carte,
     seed: options.seed,
     players: setup.players.length,
     duration: options.duration,
@@ -592,6 +598,10 @@ function parseArgs(argv: readonly string[]): CliOptions {
         cli.out = value ?? null;
         i++;
         break;
+      case '--carte':
+        cli.carte = Number(value);
+        i++;
+        break;
       case '--rapide':
       case '--fast':
         cli.fast = true;
@@ -627,6 +637,7 @@ function printUsage(): void {
       '  --profils a,b     profils affectés aux sièges (défaut les quatre)',
       '  --duree D         eclair | standard | saga',
       '  --victoire V      couronne | derniere_banniere | maitre_marches | chronique',
+      '  --carte N         4 (113 × 184) ou 5 (160 × 262) ; défaut : celle du jour',
       '  --sortie F        écrit le rapport JSON dans le fichier F',
       '  --rapide          ne rejoue pas les commandes (deux fois plus rapide)',
       '  --json            écrit le JSON sur la sortie standard',

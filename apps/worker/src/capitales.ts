@@ -1,136 +1,83 @@
 /**
- * Le taux de victoire par CAPITALE, en partie à cinq.
+ * Le taux de victoire par CAPITALE, en partie à cinq, le même ordinateur partout.
  *
- *   npx tsx src/capitales.ts            → 25 parties
- *   npx tsx src/capitales.ts 100        → 100 parties (≈ 2 h 20)
+ *   npx tsx src/capitales.ts                         → 25 parties sur la carte du jour
+ *   npx tsx src/capitales.ts 50 --carte 5            → 50 parties sur la grande
+ *   npx tsx src/capitales.ts 20 --de 20 --journal b.jsonl   → les parties 20 à 39, notées à mesure
+ *   npx tsx src/capitales.ts lire a.jsonl b.jsonl    → le bilan de séries déjà jouées
+ *   (aussi : --profil prudent | equilibre | agressif | expert, --graine N)
  *
  * **Pourquoi cet outil existe.** Le document maître §20.3 fixe une exigence
  * qu'aucun outil ne mesurait : « taux de victoire de chaque position en partie à
- * cinq : 18 à 22 % ». Le rapport de `simulate.ts` classe les victoires par
- * PROFIL d'IA — utile pour régler l'IA, muet sur l'équité des départs. Or c'est
- * l'équité des départs qui décide si l'on peut mettre cinq cousins autour de la
- * même carte : si Cervières gagne une fois sur deux et La Renaudie jamais, le
- * choix de la capitale décide la partie avant qu'elle commence.
+ * cinq : 18 à 22 % ». Si Cervières gagne une fois sur deux et La Renaudie jamais,
+ * le choix de la capitale décide la partie avant qu'elle commence.
  *
- * La rotation fait tourner profils, sièges et factions d'une partie à l'autre :
- * sans elle, on mesurerait la force d'un profil et non celle d'un départ.
+ * Un seul profil pour tous : avec deux niveaux d'ordinateur autour de la table, on
+ * mesurerait lequel est assis où. Jouer un multiple de dix parties : c'est ce qu'il
+ * faut pour que chaque départ ait vu les mêmes sièges, clans et héros.
  *
  * **Sur la taille de l'échantillon, et sans se raconter d'histoires.** Pour une
- * cible de 20 %, l'écart-type binomial sur vingt-cinq parties vaut deux parties
- * entières, soit huit points de pourcentage : vingt-cinq parties ne peuvent PAS
- * distinguer 18 % de 22 %. Elles distinguent en revanche très bien un départ
- * grossièrement favorisé ou condamné, ce qui est le défaut qu'on cherche
- * d'abord. Le nombre de parties est donc imprimé à côté de chaque taux, et la
- * marge avec.
+ * cible de 20 %, l'écart-type binomial vaut huit points sur vingt-cinq parties et
+ * quatre sur cent : l'outil ne distingue pas 18 % de 22 %, il repère un départ
+ * grossièrement favorisé ou condamné. La marge est imprimée à côté de chaque taux.
  */
-import { START_POSITIONS, type StartKey } from '@auvergne/map';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { BOT_PROFILE_IDS, type BotProfileId } from '@auvergne/bots';
 
-import { simulateGame } from './simulate.js';
+import { DU_JOUR, option } from './cartes.js';
+import { simulateGame, type BannerOutcome, type GameOutcome } from './simulate.js';
 
-const PARTIES = Math.max(1, Number(process.argv[2] ?? 25) | 0);
-const GRAINE = Number(process.argv[3] ?? 20250816) | 0;
+const moyenne = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 
-interface Compte {
-  jouees: number;
-  gagnees: number;
-  /*
-   * Ce que la position LAISSE en fin de partie, et non seulement si elle
-   * gagne. Écrasée tôt ou jamais capable de conclure, ce n'est pas la même
-   * maladie — et le seul taux de victoire ne permet pas de les distinguer.
-   * Mesuré une fois l'équité économique obtenue : la richesse accessible ne
-   * diffère plus que de trois pour cent entre les cinq départs, et le taux de
-   * victoire va encore de 44 % à 8 %.
-   */
-  cites: number;
-  gisements: number;
-  puissance: number;
-  niveau: number;
-  vivantes: number;
+function bilan(parties: readonly GameOutcome[]): void {
+  const n = parties.length;
+  const groupes = (cle: (b: BannerOutcome) => string): [string, { b: BannerOutcome; gagne: boolean }[]][] => {
+    const m = new Map<string, { b: BannerOutcome; gagne: boolean }[]>();
+    for (const g of parties) for (const b of g.banners) m.set(cle(b), [...(m.get(cle(b)) ?? []), { b, gagne: b.id === g.winner }]);
+    return [...m].sort((x, y) => (x[0] < y[0] ? -1 : 1));
+  };
+  const taux = (nom: string, l: { gagne: boolean }[]): string => {
+    const gagnees = l.filter((x) => x.gagne).length;
+    const p = gagnees / l.length;
+    return `  ${nom.padEnd(14)} ${String(gagnees).padStart(3)} / ${String(l.length).padStart(3)} = ${(100 * p).toFixed(1).padStart(5)} %  ± ${(100 * Math.sqrt((p * (1 - p)) / l.length)).toFixed(1).padStart(4)}`;
+  };
+
+  console.log(`\n╔═ Taux de victoire par capitale — ${String(n)} parties à cinq, carte ${String(parties[0]?.carte)}, profil ${[...new Set(parties.flatMap((g) => g.banners.map((b) => b.profile)))].join(', ')}`);
+  console.log('                  victoires            ce que la position laisse en fin de partie');
+  for (const [nom, l] of groupes((b) => b.start)) {
+    const m = (f: (b: BannerOutcome) => number): string => moyenne(l.map((x) => f(x.b))).toFixed(1);
+    console.log(`${taux(nom, l)}   ${m((b) => b.towns)} cités · ${m((b) => b.minesMax)} gisements au plus fort · niveau ${m((b) => b.heroLevel)} · debout ${String(l.filter((x) => x.b.alive).length)}`);
+  }
+  console.log('\n  ce qui ne devrait rien décider, et qu’on vérifie :');
+  for (const [nom, l] of groupes((b) => b.faction)) console.log(taux(nom, l));
+  for (const [nom, l] of groupes((b) => `joue en ${String(b.seat)}`)) console.log(taux(nom, l));
+
+  const jours = parties.map((g) => g.turns).sort((a, b) => a - b);
+  console.log(`\n  durée : médiane ${String(jours[n >> 1])} jours, moyenne ${moyenne(jours).toFixed(0)}, de ${String(jours[0])} à ${String(jours[n - 1])}`);
+  console.log(`  réglées par conquête : ${String(parties.filter((g) => !g.reason.startsWith('Garde-fou')).length)} / ${String(n)} · cible par position : 18 à 22 %`);
 }
 
-function main(): void {
-  const parCapitale = new Map<string, Compte>();
-  for (const key of Object.keys(START_POSITIONS)) {
-    parCapitale.set(key, {
-      jouees: 0,
-      gagnees: 0,
-      cites: 0,
-      gisements: 0,
-      puissance: 0,
-      niveau: 0,
-      vivantes: 0,
-    });
-  }
+const args = process.argv.slice(2);
+const carte = Number(option(args, 'carte') ?? DU_JOUR);
+const de = Number(option(args, 'de') ?? 0);
+const graine = Number(option(args, 'graine') ?? 20250816);
+const journal = option(args, 'journal');
+const profil = (option(args, 'profil') ?? 'equilibre') as BotProfileId;
+if (!BOT_PROFILE_IDS.includes(profil)) throw new Error(`Profil inconnu : ${profil}`);
 
-  let decidees = 0;
-  let conquetes = 0;
-  let joursTotal = 0;
-
-  for (let i = 0; i < PARTIES; i++) {
-    const g = simulateGame({
-      seed: GRAINE + i * 7919,
-      players: 5,
-      rotation: i,
-      duration: 'standard',
-      victory: 'derniere_banniere',
-      fast: true,
-    });
-    joursTotal += g.turns;
-    if (g.winner) decidees++;
-    if (!g.reason.startsWith('Garde-fou du harnais')) conquetes++;
-
-    for (const b of g.banners) {
-      const c = parCapitale.get(b.start);
-      if (!c) continue;
-      c.jouees++;
-      if (b.id === g.winner) c.gagnees++;
-      c.cites += b.towns;
-      c.gisements += b.mines;
-      c.puissance += b.power;
-      c.niveau += b.heroLevel;
-      if (b.alive) c.vivantes++;
-    }
-    process.stdout.write(
-      `${String(i + 1).padStart(3)}/${String(PARTIES)} graine ${String(g.seed).padStart(8)} ` +
-        `${String(g.turns).padStart(4)} j ${g.winner ?? 'aucun'} ` +
-        `${g.reason.startsWith('Garde-fou') ? 'classement' : 'CONQUÊTE'}\n`,
-    );
-  }
-
-  console.log(`\n╔═ Taux de victoire par capitale — ${String(PARTIES)} parties à cinq ═══════════`);
-  const lignes: { nom: string; taux: number; c: Compte }[] = [];
-  for (const [key, c] of parCapitale) {
-    const nom = START_POSITIONS[key as StartKey]?.label ?? key;
-    lignes.push({ nom, taux: c.jouees ? (100 * c.gagnees) / c.jouees : 0, c });
-  }
-  lignes.sort((a, b) => b.taux - a.taux);
-  for (const l of lignes) {
-    /* Marge à un écart-type binomial, en points de pourcentage. */
-    const p = l.taux / 100;
-    const marge = l.c.jouees ? 100 * Math.sqrt((p * (1 - p)) / l.c.jouees) : 0;
+if (args[0] === 'lire') {
+  bilan(args.slice(1).flatMap((f) => readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as GameOutcome)));
+} else {
+  const parties: GameOutcome[] = [];
+  const combien = Math.max(1, Number(args[0] ?? 25));
+  for (let i = de; i < de + combien; i++) {
+    const g = simulateGame({ seed: graine + i * 7919, players: 5, profiles: [profil], rotation: i, fast: true, carte });
+    parties.push(g);
+    if (journal) appendFileSync(journal, `${JSON.stringify(g)}\n`);
     console.log(
-      `  ${l.nom.padEnd(14)} ${String(l.c.gagnees).padStart(3)} / ${String(l.c.jouees).padStart(3)}` +
-        ` = ${l.taux.toFixed(1).padStart(5)} %  ± ${marge.toFixed(1)}`,
+      `${String(i + 1).padStart(3)} graine ${String(g.seed)} ${String(g.turns).padStart(4)} j ` +
+        `${(g.banners.find((b) => b.id === g.winner)?.start ?? 'aucun').padEnd(11)} ${g.reason.startsWith('Garde-fou') ? 'classement' : 'CONQUÊTE'} ${(g.elapsedMs / 1000).toFixed(0)} s`,
     );
   }
-  console.log(`\n  ce que chaque position LAISSE en fin de partie, en moyenne :`);
-  for (const l of lignes) {
-    const c = l.c;
-    const j = Math.max(1, c.jouees);
-    console.log(
-      `  ${l.nom.padEnd(14)} ${(c.cites / j).toFixed(1)} cités · ` +
-        `${(c.gisements / j).toFixed(1)} gisements · ` +
-        `${Math.round(c.puissance / j).toString().padStart(7)} de puissance · ` +
-        `niveau ${(c.niveau / j).toFixed(1)} · ` +
-        `debout ${String(c.vivantes)}/${String(c.jouees)}`,
-    );
-  }
-
-  console.log(`\n  cible du document maître §20.3 : 18 à 22 % par position`);
-  console.log(`  parties décidées ${String(decidees)}/${String(PARTIES)} · par conquête ${String(conquetes)}/${String(PARTIES)}`);
-  console.log(`  durée moyenne ${(joursTotal / PARTIES).toFixed(0)} jours`);
-  const ecart = lignes[0].taux - lignes[lignes.length - 1].taux;
-  console.log(`  écart entre la meilleure et la pire position : ${ecart.toFixed(1)} points`);
+  bilan(parties);
 }
-
-main();

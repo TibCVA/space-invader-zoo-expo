@@ -1,8 +1,8 @@
-import { bootstrapEngine } from '@auvergne/game';
-import { buildWorld } from '@auvergne/map';
 import { createGame, applyCommand, hashState, cloneState, type GameSetup } from '@auvergne/engine';
-bootstrapEngine();
-const world = buildWorld(1234);
+import { brancher, carteDe } from './cartes.js';
+const carte = carteDe(process.argv.slice(2));
+brancher(carte);
+const world = carte.buildWorld(1234);
 function mk(n: number) {
   const starts = ['arconsat','viscomtat','cervieres','noiretable','renaudie'] as const;
   const ids = ['P1','P2','P3','P4','P5'] as const;

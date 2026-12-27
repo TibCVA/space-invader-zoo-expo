@@ -7,21 +7,22 @@
  * Deux profils qui rendent la même ligne ne se comportent pas différemment,
  * quoi qu'en disent leurs poids.
  */
-import { bootstrapEngine } from '@auvergne/game';
-import { buildWorld } from '@auvergne/map';
 import { applyCommand, createGame, type Command, type GameState, type WorldMap } from '@auvergne/engine';
 import { BOT_PROFILE_IDS, runBotTurn, resetBotMemory, type BotProfileId } from '@auvergne/bots';
 
+import { brancher, carteDe } from './cartes.js';
 import { buildSetup, DEFAULT_OPTIONS } from './simulate.js';
+
+const carte = carteDe(process.argv.slice(2));
 
 const DAYS = 30;
 
 function trial(profile: BotProfileId, seat: 0 | 1): string {
-  bootstrapEngine();
+  brancher(carte);
   resetBotMemory();
   const others: BotProfileId = 'equilibre';
   const profiles: BotProfileId[] = seat === 0 ? [profile, others] : [others, profile];
-  const world: WorldMap = buildWorld(1);
+  const world: WorldMap = carte.buildWorld(1);
   const setup = buildSetup({ ...DEFAULT_OPTIONS, seed: 1, players: 2, profiles, duration: 'standard' });
   let state: GameState = createGame(setup, world);
   const me = setup.players[seat].id;

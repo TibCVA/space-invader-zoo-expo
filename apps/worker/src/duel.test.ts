@@ -4,8 +4,8 @@
  * Vingt parties de bout en bout, positions de départ tournantes : sans rotation, on mesurerait la force
  * d'un départ, pas celle d'un profil. Cible des plans : l'expert gagne entre 60 et 85 % des parties.
  *
- * Mesure du 26 décembre 2026 : 14 victoires sur 20 (70 %), **20 conquêtes sur 20**, de 19 à 246 jours,
- * médiane 52. Avant, 8 conquêtes seulement : des ordres refusés au château (« les sept emplacements sont
+ * Mesure du 27 décembre 2026 : 13 victoires sur 20 (65 %), **20 conquêtes sur 20**, de 18 à 193 jours,
+ * médiane 85. Avant le 26, 8 conquêtes seulement : des ordres refusés au château (« les sept emplacements sont
  * occupés ») épuisaient le quota de refus du tour, et la maison riche ne bougeait plus un héros. On avait
  * longtemps lu cet enlisement comme un défaut de carte, puis de garnison, puis de plafond de tours. C'était
  * une bannière qui ne jouait plus. `plan.test.ts`, « une maison riche aux garnisons pleines », le verrouille.

@@ -8,6 +8,8 @@
     "balance": "tsx src/balance.ts",
     "carte": "tsx src/carte.ts",
     "journees": "tsx src/journees.ts",
+    "equite": "tsx src/equite.ts",
+    "capitales": "tsx src/capitales.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
