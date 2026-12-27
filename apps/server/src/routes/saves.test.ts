@@ -399,6 +399,22 @@ describe('intégrité au chargement', () => {
     }
   }, 60_000);
 
+  it('liste et rouvre une partie de la petite carte quand la grande est celle du jour', async () => {
+    const server = await startTestServer();
+    try {
+      server.ctx.versions.carte = '5.0.0-forez';
+      const envoi = testUpload({ id: 'petite', turns: 2 });
+      await put(server, 'petite', envoi);
+      const liste = (await server.call({ method: 'GET', url: API.saves })).json<{ emplacements: { id: string }[] }>();
+      expect(liste.emplacements.map((e) => e.id)).toEqual(['petite']);
+      const res = await server.call({ method: 'GET', url: API.save('petite') });
+      expect(res.statusCode).toBe(200);
+      expect(res.json<{ state: string; integrite: { ok: boolean } }>()).toMatchObject({ state: envoi.state, integrite: { ok: true } });
+    } finally {
+      await server.stop();
+    }
+  }, 60_000);
+
   it('refuse une version de moteur incompatible, puis cède devant force=1', async () => {
     const server = await startTestServer();
     try {

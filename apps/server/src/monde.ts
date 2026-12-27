@@ -8,8 +8,8 @@
  */
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { WorldMap } from '@auvergne/engine';
-import { buildWorld } from '@auvergne/map';
-import { deserializeWorld, serializeWorld } from '@auvergne/protocol';
+import { carteConnue, construireMonde } from '@auvergne/map/versions';
+import { deserializeState, deserializeWorld, memeCarte, serializeWorld } from '@auvergne/protocol';
 import type { ServerContext } from './context.js';
 import { HttpError, fail } from './errors.js';
 import type { StoredParty } from './storage/index.js';
@@ -20,11 +20,14 @@ const MAX_MONDES = 12;
 const PERDUE =
   "La carte du Forez a été redessinée depuis le début de cette partie, et l'ancienne n'avait pas été gardée. Cette partie ne peut plus continuer : il faut en lancer une neuve.";
 
+const DEPAREILLEE =
+  "Cette partie et la carte gardée avec elle ne vont pas ensemble : elle ne peut pas continuer.";
+
 const INDISPONIBLE =
   "Le stockage des parties en ligne est momentanément indisponible. Rien n'est perdu : réessayez dans un instant.";
 
 export interface Mondes {
-  /** Construit la carte d'aujourd'hui et la fige pour cette partie. */
+  /** Construit la carte de cette partie et la fige avec elle. */
   figer(party: StoredParty): Promise<WorldMap>;
   /** Le monde de la partie. Refuse (409) si sa carte est perdue. */
   de(party: StoredParty): Promise<WorldMap>;
@@ -53,7 +56,7 @@ export function mondesDe(ctx: ServerContext): Mondes {
   }
 
   async function graver(party: StoredParty): Promise<Uint8Array> {
-    const gz = gzipSync(serializeWorld(buildWorld(party.setup.graine)));
+    const gz = gzipSync(serializeWorld(await construireMonde(party.versions.carte, party.setup.graine)));
     try {
       await ctx.storage.putWorld(party.code, gz);
     } catch {
@@ -65,9 +68,9 @@ export function mondesDe(ctx: ServerContext): Mondes {
   async function compresse(party: StoredParty): Promise<Uint8Array> {
     const gz = await lire(party.code);
     if (gz !== null) return gz;
-    // Lancée avant le gel des cartes : tant que la nôtre est encore la sienne,
-    // il est temps de la garder.
-    if (party.versions.carte === ctx.versions.carte) return await graver(party);
+    // Lancée avant le gel des cartes : on refait la sienne, qui n'est pas
+    // forcément celle du jour, et cette fois on la garde.
+    if (carteConnue(party.versions.carte)) return await graver(party);
     fail('versions_incompatibles', PERDUE, {
       cartePartie: party.versions.carte,
       carteServeur: ctx.versions.carte,
@@ -78,10 +81,15 @@ export function mondesDe(ctx: ServerContext): Mondes {
   // les navigateurs.
   const deplier = (gz: Uint8Array): WorldMap => deserializeWorld(gunzipSync(gz).toString('utf8'));
 
+  async function ouvrir(party: StoredParty): Promise<WorldMap> {
+    const monde = deplier(await compresse(party));
+    if (party.etat !== null && !memeCarte(deserializeState(party.etat), monde)) fail('versions_incompatibles', DEPAREILLEE);
+    return monde;
+  }
+
   return {
     compresse,
     figer: async (party) => retenir(party.code, deplier(await graver(party))),
-    de: async (party) =>
-      retenir(party.code, deplies.get(party.code) ?? deplier(await compresse(party))),
+    de: async (party) => retenir(party.code, deplies.get(party.code) ?? (await ouvrir(party))),
   };
 }

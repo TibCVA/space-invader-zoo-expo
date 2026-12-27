@@ -35,7 +35,7 @@ import {
 import { bootstrapEngine } from '@auvergne/game';
 import { ENGINE_VERSION } from '@auvergne/engine';
 import { CONTENT_VERSION } from '@auvergne/content';
-import { MAP_VERSION } from '@auvergne/map';
+import { CARTE_DU_JOUR } from '@auvergne/map/versions';
 import { APP_VERSION, readConfig, sessionSecret, type ServerConfig } from './config.js';
 import type { ServerContext } from './context.js';
 import { HttpError, MESSAGES, sendError } from './errors.js';
@@ -101,7 +101,7 @@ export async function buildServer(
     versions: {
       moteur: ENGINE_VERSION,
       contenu: CONTENT_VERSION,
-      carte: MAP_VERSION,
+      carte: CARTE_DU_JOUR,
       protocole: PROTOCOL_VERSION,
       application: APP_VERSION,
     },
