@@ -488,3 +488,59 @@ describe('« Et maintenant ? »', () => {
     expect(chef(g).at).toEqual(at);
   });
 });
+
+describe('les vrais lieux de la carte', () => {
+  const tous = (g: GameState, kind: MapObject['kind']): MapObject[] => Object.values(g.objects).filter((o) => o.kind === kind);
+  /** Le héros se tient sur le lieu, sa garde déjà battue. */
+  const entrer = (g: GameState, o: MapObject): GameEvent[] => {
+    const h = chef(g);
+    h.at = { ...o.entrance };
+    h.inTown = null;
+    delete o.guard;
+    return visitObject(g, monde, h, o);
+  };
+
+  it('chaque dépôt des saisies envoie au bon bureau, puis rend tout, une fois', () => {
+    const g = neuve();
+    const depots = tous(g, 'garde_frontiere').filter((o) => o.data.bureau);
+    expect(depots).toHaveLength(3);
+    for (const d of depots) {
+      const bureau = tous(g, 'tente_clef').find((o) => o.data.couleur === d.data.couleur)!;
+      const [avant, piece] = [g.players.P1!.resources.ecus, String(d.data.artifact)];
+      expect(texte(entrer(g, d))).toContain(String(d.data.bureau));
+      expect(g.players.P1!.resources.ecus).toBe(avant);
+      expect(texte(entrer(g, bureau))).toContain(String(d.data.couleur));
+      entrer(g, d);
+      expect(g.players.P1!.resources.ecus).toBe(avant + 5000);
+      expect(porte(chef(g), piece), piece).toBe(true);
+      entrer(g, d);
+      expect(g.players.P1!.resources.ecus).toBe(avant + 5000);
+    }
+  });
+
+  it('chaque pierre levée mène à sa jumelle, et en ramène', () => {
+    const g = neuve();
+    const pierres = tous(g, 'monolithe');
+    expect(pierres).toHaveLength(12);
+    for (const o of pierres) {
+      const jumelle = g.objects[String(o.data.jumeau) as MapObject['uid']]!;
+      expect(jumelle.data.jumeau).toBe(o.uid);
+      entrer(g, o);
+      expect(chef(g).at, String(o.data.name)).toEqual(jumelle.entrance);
+      expect(jumelle.guard).toBeUndefined();
+    }
+  });
+
+  it('chaque grand repaire donne sa relique au premier qui le vide, et à lui seul', () => {
+    const g = neuve();
+    const repaires = tous(g, 'banque').filter((o) => Number(o.data.ecus) >= 12000 && o.data.artifact);
+    expect(repaires).toHaveLength(4);
+    for (const o of repaires) {
+      const [avant, piece] = [g.players.P1!.resources.ecus, String(o.data.artifact)];
+      entrer(g, o);
+      expect(g.players.P1!.resources.ecus, String(o.data.name)).toBeGreaterThanOrEqual(avant + 12000);
+      expect(porte(chef(g), piece), piece).toBe(true);
+      expect(o.data.artifact).toBeFalsy();
+    }
+  });
+});
