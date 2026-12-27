@@ -4,7 +4,7 @@ import { createGame, type GameSetup, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { setupDePapier } from '../online/serveur-de-papier.js';
-import { garderLeMonde, mondeDe } from './persistence.js';
+import { decrireEmplacement, ecrireLocal, garderLeMonde, mondeDe, partieReprenable } from './persistence.js';
 import { chargerPartie, dispatch, getState, reinitialiser, resteUnHumain } from './store.js';
 
 const setup: GameSetup = { ...setupDePapier() };
@@ -37,6 +37,21 @@ describe('la carte d’une partie solo', () => {
   });
   it('perdue mais inchangée : on la refait', async () => {
     expect((await mondeDe(setup)).objects.length).toBe(world.objects.length);
+  });
+});
+
+describe('« Reprendre » au menu', () => {
+  const ranger = (s: GameSetup): boolean => ecrireLocal({ slot: decrireEmplacement(createGame(setup, world), { id: 'auto-1', name: 'x', autosave: true }), setup: s, state: '{}', commands: [] });
+  it('ne propose pas une partie dont la carte a disparu', () => {
+    const ancien = { ...setup, mapVersion: '3.0.0-forez' };
+    ranger(ancien);
+    expect(partieReprenable()).toBe(false);
+    garderLeMonde(ancien.seed, world);
+    expect(partieReprenable()).toBe(true);
+  });
+  it('propose la partie d’aujourd’hui', () => {
+    ranger(setup);
+    expect(partieReprenable()).toBe(true);
   });
 });
 

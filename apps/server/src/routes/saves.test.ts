@@ -383,6 +383,22 @@ describe('intégrité au chargement', () => {
     }
   }, 60_000);
 
+  it('ne liste plus une partie dont la carte a été redessinée', async () => {
+    const server = await startTestServer();
+    try {
+      await put(server, 'ancienne', testUpload({ id: 'ancienne' }));
+      await put(server, 'neuve', testUpload({ id: 'neuve' }));
+      const identity = (await server.call({ method: 'GET', url: API.identity })).json<{ identite: string }>().identite;
+      const save = await server.ctx.storage.getSave(identity, 'ancienne');
+      if (save === null) throw new Error('sauvegarde absente');
+      await server.ctx.storage.putSave(identity, { ...save, versions: { ...save.versions, carte: '1.0.0-forez' } });
+      const liste = (await server.call({ method: 'GET', url: API.saves })).json<{ emplacements: { id: string }[] }>();
+      expect(liste.emplacements.map((e) => e.id)).toEqual(['neuve']);
+    } finally {
+      await server.stop();
+    }
+  }, 60_000);
+
   it('refuse une version de moteur incompatible, puis cède devant force=1', async () => {
     const server = await startTestServer();
     try {

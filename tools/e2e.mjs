@@ -226,6 +226,14 @@ async function enLigne() {
   exige(await a.enJeu(), 'Paul rouvre le lien et retrouve sa partie');
   await a.rendre();
   await a.photo('ligne-17-paul-a-rendu');
+  /* l'ordre des maisons est tiré au sort : Agathe, qui tient désormais la troisième, passe peut-être avant Mathilde */
+  if ((await tourDe(['P2', 'P3'])) === 'P3') {
+    exige(await d.voit('#entrer-partie >> text=Entrer', 120_000), 'Agathe, arrivée en route, est appelée à jouer');
+    await d.clic('#entrer-partie');
+    exige(await d.enJeu(), 'elle entre dans la partie');
+    await d.photo('ligne-19-agathe-joue');
+    await d.rendre();
+  }
   exige(await b.voit('#entrer-partie >> text=Entrer', 120_000), 'la partie continue : c’est de nouveau à elle');
   await b.photo('ligne-18-tel-a-vous');
   for (const c of [a, b, d]) propre(c);

@@ -16,6 +16,7 @@
 
 import type { Command, GameSetup, GameState, WorldMap } from '@auvergne/engine';
 import { dayOf, weekOf } from '@auvergne/engine';
+import { MAP_VERSION } from '@auvergne/map';
 import { API, deserializeWorld, serializeState, serializeWorld, deserializeState, versionsCompatibles } from '@auvergne/protocol';
 import type { SaveSlot } from '@auvergne/protocol';
 
@@ -138,7 +139,7 @@ export async function mondeDe(setup: GameSetup): Promise<WorldMap> {
   } catch {
     /* illisible : on la refait */
   }
-  const { buildWorld, MAP_VERSION } = await import('@auvergne/map');
+  const { buildWorld } = await import('@auvergne/map');
   if (!versionsCompatibles(setup.mapVersion, MAP_VERSION)) throw new Error('Cette partie date d’une ancienne carte du Forez : elle ne peut plus être jouée. Une neuve se lance en deux gestes.');
   return buildWorld(setup.seed);
 }
@@ -164,9 +165,11 @@ export function derniereEnLigne(): string | null {
   }
 }
 
-/** Vrai si une partie peut être reprise sans réseau. */
+/** Vrai si une partie peut être reprise sans réseau. Celle dont la carte a disparu ne se propose pas : elle ne s'ouvrirait plus. */
 export function partieReprenable(): boolean {
-  return lireLocal() !== null;
+  const save = lireLocal();
+  if (!save) return false;
+  return versionsCompatibles(save.setup.mapVersion, MAP_VERSION) || localStorage.getItem(CLEF_MONDE)?.startsWith(`${save.setup.seed}|`) === true;
 }
 
 /** Relit et désérialise la partie locale, ou `null`. */

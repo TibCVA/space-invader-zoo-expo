@@ -152,6 +152,9 @@ describe('le monde figé avec la partie', () => {
       expect(erreur(r.body).code).toBe('versions_incompatibles');
     }
 
+    // Et l'accueil ne la propose plus : « à vous ! » y mènerait à un mur.
+    expect((await p.thibaut.appel('GET', PARTIES_API.mesParties)).json<{ parties: unknown[]; monTour: number }>()).toMatchObject({ parties: [], monTour: 0 });
+
     // On peut toujours s'en aller.
     expect((await p.thibaut.appel('POST', PARTIES_API.abandonner(p.code))).statusCode).toBe(200);
   });

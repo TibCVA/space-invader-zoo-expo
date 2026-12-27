@@ -78,7 +78,8 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         : metas.filter((m) => m.slot.autosave === (filtre === '1' || filtre === 'true'));
 
     return reply.header('cache-control', 'no-store').send({
-      emplacements: garde.map((m) => m.slot),
+      /* une partie dont la carte a été redessinée ne s'ouvrirait plus : on ne la propose pas */
+      emplacements: garde.filter((m) => m.versions.carte === '' || versionsCompatibles(m.versions.carte, ctx.versions.carte)).map((m) => m.slot),
       quota: quotaOf(metas),
     });
   });
