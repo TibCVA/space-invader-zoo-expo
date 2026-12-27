@@ -67,7 +67,9 @@ export class Lueurs {
         fragmentShader: /* glsl */ `uniform float uGivre,uNuit; varying vec4 vTon; varying float vFin;
           void main(){ vec2 q=abs(gl_PointCoord*2.-1.); float d=length(q), w=max(.1,1.6/max(vFin,1.));
             float b=max(0.,1.-q.x/w)*pow(max(0.,1.-q.y),2.)+max(0.,1.-q.y/w)*pow(max(0.,1.-q.x),2.); float c=exp(-d*d*16.), o=exp(-d*d*4.5)*max(0.,1.-d);
-            vec3 t=vTon.rgb; vec3 l=t*(b*1.5+o*.5)+mix(t,vec3(1.),.55)*c*1.7; float a=min(1.,b*.7+c+o*.4)*mix(.35,.8,uGivre*(1.-uNuit)); gl_FragColor=vec4(l*vTon.w,a*min(1.,vTon.w)); }`,
+            vec3 t=vTon.rgb; vec3 l=t*(b*1.5+o*.5)+mix(t,vec3(1.),.55)*c*1.7; float a=min(1.,b*.7+c+o*.4);
+            /* sur la neige, le blanc ne se voit pas : l'éclat y prend une couleur franche, et couvre */
+            float n=uGivre*(1.-uNuit); l=mix(l,t*t*min(1.2,b*1.3+c*1.3+o*.8),n); a*=mix(.35,1.,n); gl_FragColor=vec4(l*vTon.w,a*min(1.,vTon.w)); }`,
       }),
     );
     this.points.frustumCulled = false;
