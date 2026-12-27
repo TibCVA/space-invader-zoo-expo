@@ -7,12 +7,13 @@ import { Effets } from './effets.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
 import { lieu, type Lieu } from './lieux.js';
 import { hauteurPassage } from './ponts.js';
-import { construireRelief, type Relief } from './relief.js';
+import { construireRelief, TUILE, type Relief } from './relief.js';
 import { PASSAGE, RAMASSES, Seuils } from './seuils.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 import { allure, dureeMarche } from '../logique/rythme.js';
-import { peindreLavis, peindreParchemin } from './parchemin.js';
-import { chargerSols, construireEau, construireParchemin, Terrain } from './terrain.js';
+import { Parchemin } from './feuilles.js';
+import { peindreMini } from './parchemin.js';
+import { chargerSols, Terrain } from './terrain.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import type { FicheBatie } from '../rendu/batisse.js';
 import { morphologie } from '../rendu/bestiaire.js';
@@ -166,8 +167,10 @@ export class SceneAventure implements Tableau {
   private debranche: () => void;
   private survole: Pose | null = null;
   private prochaineFumee = 0;
-  /** la carte ancienne en petit, pour la mini-carte (4 points par case) */
-  readonly miniParchemin: HTMLCanvasElement;
+  private readonly parchemin: Parchemin;
+  /** les tuiles du pays qui peuvent se voir : celles où l'on a mis le pied, et une d'avance tout autour */
+  private readonly ouvertes: Uint8Array;
+  private readonly regardee = new THREE.Vector3(Infinity);
   private porteeTex: THREE.DataTexture;
   private readonly pluie: THREE.LineSegments;
 
@@ -182,8 +185,9 @@ export class SceneAventure implements Tableau {
     this.cam = new CameraStrategie(32, { x0: 1, x1: monde.cols - 1, z0: 1, z1: monde.rows - 1 }, sol);
     this.camera = this.cam.camera;
     this.ambiance = new Ambiance(moteur.rendu, this.scene, moteur.qualite.ombres);
-    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief), construireParchemin(relief, peindreParchemin(monde, relief, moteur.qualite.texturesFines ? 20 : 15), peindreLavis(monde, relief), moteur.qualite.anisotropie));
-    this.miniParchemin = peindreParchemin(monde, relief, 4, false);
+    this.parchemin = new Parchemin(monde, relief, moteur.rendu, moteur.qualite.texturesFines ? 20 : 15, moteur.qualite.anisotropie);
+    this.ouvertes = new Uint8Array(Math.ceil(monde.cols / TUILE) * Math.ceil(monde.rows / TUILE));
+    this.scene.add(terrain.groupe, foret.groupe, this.parchemin.groupe);
     this.particules = new Particules(2600, moteur.qualite.particules);
     this.scene.add(this.particules.points);
     this.effets = new Effets(this.scene);
@@ -222,7 +226,7 @@ export class SceneAventure implements Tableau {
     const gc = new THREE.ShapeGeometry(s);
     gc.rotateX(-Math.PI / 2);
     gc.rotateY(Math.PI);
-    this.marques = new THREE.InstancedMesh(gc, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, opacity: 0.95, side: THREE.DoubleSide, toneMapped: false }), 260);
+    this.marques = new THREE.InstancedMesh(gc, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, opacity: 0.95, side: THREE.DoubleSide, toneMapped: false }), 2 * (monde.cols + monde.rows));
     this.marques.count = 0;
     this.marques.frustumCulled = false;
     this.marques.renderOrder = 7;
@@ -324,6 +328,12 @@ export class SceneAventure implements Tableau {
     return s;
   }
 
+  private mini: HTMLCanvasElement | null = null;
+  /** la carte ancienne en petit : elle ne se peint que si une mini-carte la montre */
+  get miniParchemin(): HTMLCanvasElement {
+    return (this.mini ??= peindreMini(this.monde, this.relief));
+  }
+
   activer(post: PostTraitement): void {
     communs.uCarteBrume.value = this.brumeTex;
     communs.uFoyers.value = this.foyers;
@@ -346,8 +356,18 @@ export class SceneAventure implements Tableau {
         })
         .map((p) => ({ g: p.groupe, vu: p.groupe.visible }));
     }
-    for (const { g, vu } of this.repetes) g.visible = debut || vu;
+    for (const { g, vu } of this.repetes) this.montrerLieu(g, debut || vu);
     return this.repetes.map((r) => r.g);
+  }
+
+  /** Un lieu qu'on ne voit pas quitte la scène : ils sont des centaines, et chacun s'y calcule à chaque image. */
+  private montrerLieu(g: THREE.Object3D, vu: boolean): void {
+    g.visible = vu;
+    if (!vu) g.removeFromParent();
+    else if (!g.parent) {
+      faireFace(g);
+      this.scene.add(g);
+    }
   }
 
   /* ───────────────── Géométrie ───────────────── */
@@ -540,7 +560,25 @@ export class SceneAventure implements Tableau {
       (this.brumeTex.image.data as Uint8Array).set(this.brumeCible);
       this.brumeTex.needsUpdate = true;
       this.brumeReste = 0;
+      this.regardee.setScalar(Infinity);
     } else if (neuf) this.brumeReste = 1.6;
+    if (immediat || neuf) this.ouvrir();
+  }
+
+  /** Dit au pays ce qui peut s'en voir : il ne se construit qu'une tuile en avant des héros. */
+  private ouvrir(): void {
+    const { cols, rows } = this.monde;
+    const large = Math.ceil(cols / TUILE);
+    const haut = Math.ceil(rows / TUILE);
+    this.ouvertes.fill(0);
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < cols; col++) {
+        if (!this.brumeCible[(row * cols + col) * 2]) continue;
+        const [x, z] = [Math.floor(col / TUILE), Math.floor(row / TUILE)];
+        for (let b = Math.max(0, z - 1); b <= Math.min(haut - 1, z + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(large - 1, x + 1); a++) this.ouvertes[b * large + a] = 1;
+        col = (x + 1) * TUILE - 1;
+      }
+    this.parchemin.explorer(this.brumeCible, this.brumeVal);
   }
 
   /** En marche, le pays se découvre à mesure qu'on avance : jamais un cavalier sous le parchemin. */
@@ -553,6 +591,7 @@ export class SceneAventure implements Tableau {
         if (!this.brumeCible[i * 2]) this.brumeReste = 1.6;
         this.brumeCible[i * 2] = this.brumeCible[i * 2 + 1] = 255;
       }
+    this.ouvrir();
   }
 
   private animerBrume(dt: number): void {
@@ -571,6 +610,7 @@ export class SceneAventure implements Tableau {
       }
     }
     this.brumeTex.needsUpdate = true;
+    if (this.brumeReste <= 0) this.parchemin.explorer(this.brumeCible, this.brumeVal);
   }
 
   private poserObjet(g: GameState, o: MapObject, immediat: boolean): void {
@@ -597,7 +637,6 @@ export class SceneAventure implements Tableau {
     const c = SceneAventure.centre(o);
     groupe.position.set(c.x, this.relief.hauteur(c.x, c.z), c.z);
     groupe.visible = false;
-    this.scene.add(groupe);
     const taille = l.pieces.reduce((m, p) => Math.max(m, (p.h ? p.t * 0.7 : p.t) + Math.abs(p.x ?? 0)), 0.9);
     const pose: Pose = { objet: o, lieu: l, groupe, figurine: null, taille, clef, rang: -1, maitre: null, leve: 1, fumee: l.fumee ? new THREE.Vector3(...l.fumee) : null };
     this.poses.set(o.uid, pose);
@@ -737,8 +776,9 @@ export class SceneAventure implements Tableau {
   /* ───────────────── Drapeaux ───────────────── */
 
   private async poserDrapeaux(): Promise<void> {
-    const mats = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.02, 1, 5).translate(0, 0.5, 0), habiller(new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.8 })), 220);
-    const draps = new THREE.InstancedMesh(geoDrap(0.42, 0.26), matiereDrap(), 220);
+    const place = this.monde.objects.length;
+    const mats = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.02, 1, 5).translate(0, 0.5, 0), habiller(new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.8 })), place);
+    const draps = new THREE.InstancedMesh(geoDrap(0.42, 0.26), matiereDrap(), place);
     for (const m of [mats, draps]) {
       m.castShadow = true;
       m.frustumCulled = false;
@@ -754,7 +794,7 @@ export class SceneAventure implements Tableau {
     let i = 0;
     for (const p of this.poses.values()) {
       p.rang = -1;
-      if (!p.lieu.drapeau || i >= 220) continue;
+      if (!p.lieu.drapeau) continue;
       const o = p.objet;
       const ville = o.kind === 'ville' || o.kind === 'village' ? g.towns[String(o.data['townUid'])] : null;
       const maitre = ville ? ville.owner : (o.owner ?? (o.kind === 'sceau' ? (Object.entries(g.seals).find(([k]) => k === o.data['seal'])?.[1].owner ?? null) : null));
@@ -1056,7 +1096,7 @@ export class SceneAventure implements Tableau {
     const mat = new THREE.Matrix4();
     const auj = new THREE.Color(0xffd060).multiplyScalar(1.25);
     const tard = new THREE.Color(0xe0572e).multiplyScalar(0.95);
-    const n = Math.min(chemin.length, 259);
+    const n = Math.min(chemin.length, m.instanceMatrix.count);
     for (let i = 0; i < n; i++) {
       const p = this.point(chemin[i]!);
       const s = this.point(chemin[Math.min(chemin.length - 1, i + 1)]!);
@@ -1174,8 +1214,12 @@ export class SceneAventure implements Tableau {
     e.foyer = this.cam.recul;
     a.portee = THREE.MathUtils.clamp(this.cam.recul * 1.15, 13, 46);
     a.suivre(this.cam.cible);
-    this.terrain.ajuster(this.cam.cible, this.cam.recul);
-    this.foret.ajuster(this.cam.cible, this.cam.recul);
+    /* le regard a sauté ailleurs : tout ce qu'il y voit doit être prêt ; sinon le pays se plante en marchant */
+    const bond = dt === 0 || this.regardee.distanceTo(this.cam.cible) > 8;
+    this.regardee.copy(this.cam.cible);
+    this.terrain.ajuster(this.cam.cible, this.cam.recul, this.ouvertes);
+    const occupe = this.parchemin.ajuster(this.camera, this.cam.cible, bond);
+    this.foret.ajuster(this.cam.cible, this.cam.recul, this.ouvertes, bond ? Infinity : occupe ? 0 : 2.5);
     this.terrain.uPorteeForce.value += (this.porteeVoulue - this.terrain.uPorteeForce.value) * Math.min(1, dt * 6);
     (this.pluie.material as THREE.ShaderMaterial).uniforms['uC']!.value.copy(this.cam.cible);
     (this.pluie.material as THREE.ShaderMaterial).uniforms['uR']!.value = Math.max(14, this.cam.recul * 1.3);
@@ -1188,7 +1232,7 @@ export class SceneAventure implements Tableau {
       const cell = Math.floor(c.z) * this.monde.cols + Math.floor(c.x);
       const vu = pres && this.brumeVal[cell * 2]! > 90;
       if (vu !== p.groupe.visible) {
-        p.groupe.visible = vu;
+        this.montrerLieu(p.groupe, vu);
         if (vu && this.brumeReste > 0) p.groupe.scale.setScalar(0.01);
       }
       if (!vu) continue;
@@ -1247,6 +1291,7 @@ export class SceneAventure implements Tableau {
     this.foret.liberer();
     this.particules.liberer();
     this.ambiance.liberer();
-    this.foyers.dispose();
+    this.parchemin.liberer();
+    for (const t of [this.foyers, this.brumeTex, this.porteeTex]) t.dispose();
   }
 }

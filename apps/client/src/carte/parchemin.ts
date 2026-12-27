@@ -3,8 +3,9 @@
  * n'étaient d'accord sur rien. Tant qu'une terre n'est pas explorée, c'est ce
  * parchemin que l'on voit ; le vrai pays apparaît là où passent les héros.
  *
- * Tout est dessiné une fois, au chargement, à partir du relief véritable :
- * sommets, forêts, rivières et noms sont à leur place.
+ * Tout est dressé une fois, au chargement, à partir du relief véritable et des
+ * lieux de la partie : sommets, forêts, rivières et noms sont à leur place. La
+ * plume ne trace ensuite que les feuilles qu'on regarde (`feuilles.ts`).
  */
 import { TERRAINS, type WorldMap } from '@auvergne/engine';
 import { alea, bruit2, PEINTURE, type Relief } from './relief.js';
@@ -36,18 +37,19 @@ interface Nom {
   espace?: number;
 }
 
-/** Les villages, tels qu'on les lit de haut. */
-const LIEUX: readonly (Nom & { signe: 'ville' | 'hameau' | 'croix' | 'lac' })[] = [
-  { texte: 'Arconsat', x: 51, y: 11, corps: 2.1, signe: 'ville' },
-  { texte: 'Chabreloche', x: 40, y: 21, corps: 2.4, signe: 'ville' },
-  { texte: 'Le Lac', x: 49, y: 42, corps: 2.6, signe: 'lac' },
-  { texte: 'Cervières', x: 94, y: 52, corps: 2.3, signe: 'ville' },
-  { texte: 'Viscomtat', x: 26, y: 73, corps: 2.1, signe: 'ville' },
-  { texte: 'Noirétable', x: 89, y: 84, corps: 2.1, signe: 'ville' },
-  { texte: 'Notre-Dame de l’Hermitage', x: 55, y: 111, corps: 1.5, signe: 'croix' },
-  { texte: 'Vollore-Montagne', x: 24, y: 117, corps: 1.7, signe: 'hameau' },
-  { texte: 'La Renaudie', x: 58, y: 167, corps: 2.1, signe: 'ville' },
-];
+/** Comment on écrit les lieux qu'on connaît ; une cité ou un bourg de plus prend l'écriture de sa sorte. */
+type Signe = 'ville' | 'hameau' | 'croix' | 'lac';
+const ECRITURES: Readonly<Record<string, readonly [number, Signe]>> = {
+  ville: [2.1, 'ville'],
+  village: [1.7, 'hameau'],
+  T_chabreloche: [2.4, 'ville'],
+  T_le_lac: [2.6, 'lac'],
+  T_cervieres: [2.3, 'ville'],
+  T_hermitage: [1.5, 'croix'],
+};
+
+/** Les pays et les notes se placent dans la géographie, sur une grille de 113 × 184 étirée à celle de la partie. */
+const GRILLE = [113, 184] as const;
 
 const PAYS: readonly Nom[] = [
   { texte: 'BOIS NOIRS', x: 66, y: 68, corps: 4.4, pente: -0.16, espace: 1.5 },
@@ -74,6 +76,64 @@ const NOTES: readonly Nom[] = [
   { texte: 'J’étais déjà passée. — Agathe', x: 78, y: 162, corps: 1.2, pente: 0.07 },
   { texte: 'Eau excellente. Je répare. — Mathilde', x: 28, y: 52, corps: 1.15, pente: 0.04 },
 ];
+
+/** Au-delà de tant de cases, le pays laisse la place d'en écrire davantage. */
+const VASTE = 30000;
+const PAYS_DE_PLUS: readonly Nom[] = [
+  { texte: 'VALLÉE DE LA DUROLLE', x: 20, y: 11, corps: 2.2, pente: 0.09, espace: 0.7 },
+  { texte: 'CHÂTELLENIE DE CERVIÈRES', x: 91, y: 32, corps: 2, pente: -0.05, espace: 0.6 },
+  { texte: 'LES SAGNES', x: 36, y: 45, corps: 2, pente: 0.08, espace: 0.8 },
+  { texte: 'FUTAIES DE VISCOMTAT', x: 23, y: 64, corps: 2, pente: 0.06, espace: 0.6 },
+  { texte: 'PEYROTINE', x: 72, y: 106, corps: 2.2, pente: -0.1, espace: 0.9 },
+  { texte: 'VAL D’ANZON', x: 98, y: 119, corps: 2.2, pente: 0.08, espace: 0.8 },
+];
+const NOTES_DE_PLUS: readonly Nom[] = [
+  { texte: 'Pont noté 4 sur 10. Le meilleur à ce jour. — Thibaut', x: 95, y: 20, corps: 1.2, pente: 0.05 },
+  { texte: 'Le gant est retrouvé. Reste le cheval. — Loïc', x: 58, y: 30, corps: 1.2, pente: -0.06 },
+  { texte: 'Là aussi, c’est moi qui décide. — Paul', x: 98, y: 42, corps: 1.2, pente: 0.06 },
+  { texte: 'Autre raccourci. On descend vite. — Thomas', x: 17, y: 43, corps: 1.2, pente: 0.1 },
+  { texte: 'La brume aussi est à moi. — Anastasia', x: 60, y: 55, corps: 1.2, pente: -0.05 },
+  { texte: 'Vous ne m’avez pas vue. — Roxane', x: 100, y: 75, corps: 1.15, pente: 0.06 },
+  { texte: 'Ici, les poules m’ont suivie. — Caroline', x: 16, y: 86, corps: 1.15, pente: -0.06 },
+  { texte: 'Refait le tour, pour voir. — Clotilde', x: 63, y: 90, corps: 1.2, pente: 0.07 },
+  { texte: 'J’ai dit oui au sanglier. — Alice', x: 97, y: 109, corps: 1.2, pente: -0.05 },
+  { texte: 'Un mur ? Où ça, un mur ? — Matthieu', x: 17, y: 146, corps: 1.2, pente: 0.06 },
+  { texte: 'Champignons. Avant six heures. — Mathilde', x: 95, y: 148, corps: 1.2, pente: -0.07 },
+  { texte: 'Repassée. Rien de neuf. — Agathe', x: 40, y: 159, corps: 1.2, pente: 0.05 },
+  { texte: 'Bornes à vérifier (toutes)', x: 34, y: 173, corps: 1.15, pente: -0.08 },
+];
+
+/** Demi-largeur d'un texte, en cases, à peu de chose près ; `chasse` : celle d'une lettre, pour un corps de 1. */
+const demi = (n: Nom, chasse = n.texte === n.texte.toUpperCase() ? 0.72 : 0.42): number => (n.texte.length * (n.corps * chasse + (n.espace ?? 0))) / 2;
+
+/** Ce qui s'écrit sur la carte de cette partie : ses lieux là où ils sont, les pays et les notes où il reste de la place. */
+export function ecritures(monde: WorldMap): { lieux: (Nom & { signe: Signe })[]; pays: Nom[]; notes: Nom[] } {
+  const lieux = monde.objects.flatMap((o) => {
+    if (o.kind !== 'ville' && o.kind !== 'village') return [];
+    const [corps, signe] = ECRITURES[String(o.data['townUid'])] ?? ECRITURES[o.kind]!;
+    return [{ texte: String(o.data['name']).replace(/'/g, '’'), x: o.at.col, y: o.at.row, corps, signe }];
+  });
+  const vaste = monde.cols * monde.rows > VASTE;
+  /* sur la carte pour laquelle ils ont été placés à la main, les pays et les notes n'ont pas à bouger */
+  if (!vaste) return { lieux, pays: [...PAYS], notes: [...NOTES] };
+  type Boite = readonly [number, number, number, number];
+  /* un lieu, c'est son dessin et son nom dessous, en petites capitales */
+  const pris: Boite[] = lieux.map((l) => [l.x - demi(l, 0.62), l.y - 2.5, l.x + demi(l, 0.62), l.y + 1.5 + l.corps * 1.1]);
+  const [kx, ky] = [monde.cols / GRILLE[0], monde.rows / GRILLE[1]];
+  const placer = (l: readonly Nom[]): Nom[] =>
+    l.flatMap((n) => {
+      for (const d of [0, 3, -3, 6, -6, 9, -9]) {
+        const ici = { ...n, x: n.x * kx, y: n.y * ky + d };
+        const [l, h] = [demi(n), n.corps * 0.6 + Math.abs(n.pente ?? 0) * demi(n) * 0.7];
+        const b: Boite = [ici.x - l, ici.y - h, ici.x + l, ici.y + h];
+        if (pris.some((q) => b[0] < q[2] && q[0] < b[2] && b[1] < q[3] && q[1] < b[3])) continue;
+        pris.push(b);
+        return [ici];
+      }
+      return [];
+    });
+  return { lieux, pays: placer([...PAYS, ...PAYS_DE_PLUS]), notes: placer([...NOTES, ...NOTES_DE_PLUS]) };
+}
 
 const surface = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => {
   const cv = document.createElement('canvas');
@@ -229,18 +289,16 @@ function ecrire(c: CanvasRenderingContext2D, k: Encres, n: Nom, E: number, polic
   c.restore();
 }
 
-/** Le lavis : ton du papier, ombre des reliefs, lavis d'eau et de forêt. */
-function lavis(monde: WorldMap, r: Relief): HTMLCanvasElement {
-  const F = 4;
-  const w = (monde.cols + MARGE * 2) * F;
-  const h = (monde.rows + MARGE * 2) * F;
-  const [cv, c] = surface(w, h);
-  const im = c.createImageData(w, h);
+/** points de lavis par case */
+export const LAVIS = 4;
+/** Le lavis : ton du papier, ombre des reliefs, lavis d'eau et de forêt. De `w` × `h` points, depuis le point (`i0`, `j0`) du pays. */
+export function laver(monde: WorldMap, r: Relief, i0: number, j0: number, w: number, h: number, data: Uint8Array | Uint8ClampedArray): void {
   const foret = TERRAINS.indexOf('foret');
+  const point = (v: number): number => Math.max(0, Math.min(255, Math.round(v)));
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
-      const x = i / F - MARGE;
-      const z = j / F - MARGE;
+      const x = (i + i0) / LAVIS;
+      const z = (j + j0) / LAVIS;
       const dans = x > 0 && z > 0 && x < monde.cols - 1 && z < monde.rows - 1;
       const tache = (bruit2(x * 0.07 + 9, z * 0.07) - 0.5) * 26 + (bruit2(x * 0.31, z * 0.31 + 40) - 0.5) * 11;
       let [R, V, B] = [196 + tache, 167 + tache * 0.95, 116 + tache * 0.8];
@@ -261,24 +319,22 @@ function lavis(monde: WorldMap, r: Relief): HTMLCanvasElement {
         B += (126 - B) * eau * 0.6;
       }
       const k = (j * w + i) * 4;
-      im.data[k] = R;
-      im.data[k + 1] = V;
-      im.data[k + 2] = B;
-      im.data[k + 3] = 255;
+      data[k] = point(R);
+      data[k + 1] = point(V);
+      data[k + 2] = point(B);
+      data[k + 3] = 255;
     }
-  c.putImageData(im, 0, 0);
-  return cv;
 }
 
-/** Les rives, à la plume : contour de l'eau par carrés marchants. */
-function rivieres(c: CanvasRenderingContext2D, e: Encres, r: Relief, E: number): void {
+/** Les rives, à la plume : contour de l'eau par carrés marchants, dans les cases `x0`…`x1` et `y0`…`y1`. */
+function rivieres(c: CanvasRenderingContext2D, e: Encres, r: Relief, E: number, x0: number, y0: number, x1: number, y1: number): void {
   const w = r.cols * PEINTURE;
   const h = r.rows * PEINTURE;
   const v = (i: number, j: number): number => r.peinture[(j * w + i) * 4 + 2]! - 128;
   const k = E / PEINTURE;
   c.beginPath();
-  for (let j = 0; j < h - 2; j += 2)
-    for (let i = 0; i < w - 2; i += 2) {
+  for (let j = Math.max(0, y0 * PEINTURE); j < Math.min(h - 2, y1 * PEINTURE); j += 2)
+    for (let i = Math.max(0, x0 * PEINTURE); i < Math.min(w - 2, x1 * PEINTURE); i += 2) {
       const [a, b, d, f] = [v(i, j), v(i + 2, j), v(i + 2, j + 2), v(i, j + 2)];
       const p: [number, number][] = [];
       if (a > 0 !== b > 0) p.push([i + (2 * a) / (a - b), j]);
@@ -324,80 +380,99 @@ function roseDesVents(c: CanvasRenderingContext2D, e: Encres, x: number, y: numb
   c.restore();
 }
 
-/** Le lavis seul, en couleurs : la matière l'étale sous les encres. */
-export const peindreLavis = lavis;
+/** Trace la carte dans une fenêtre de `w` × `h` points, dont le coin est au point (`px`, `py`) du pays. */
+export type Plume = (c: CanvasRenderingContext2D, px: number, py: number, w: number, h: number) => void;
 
 /**
- * Dessine la carte ancienne. `E` = points par case. Avec `canaux`, les encres
- * sont rangées par canal sur fond noir ; sinon c'est la mini-carte, en couleurs,
- * sans texte et à gros signes.
+ * Dresse la carte ancienne : tout ce qu'il y a à tracer, trié du fond vers l'avant.
+ * `E` = points par case. Avec `canaux`, les encres sont rangées par canal sur fond
+ * noir ; sinon c'est la mini-carte, en couleurs, sans texte et à gros signes, qui
+ * gardent leur taille à l'écran sur un pays plus vaste.
  */
-export function peindreParchemin(monde: WorldMap, r: Relief, E: number, canaux = true): HTMLCanvasElement {
-  const [cv, c] = surface((monde.cols + MARGE * 2) * E, (monde.rows + MARGE * 2) * E);
+export function dresser(monde: WorldMap, r: Relief, E: number, canaux = true): Plume {
   const k = canaux ? CANAUX : COULEURS;
-  if (canaux) {
-    c.fillStyle = '#000';
-    c.fillRect(0, 0, cv.width, cv.height);
-  } else {
-    c.imageSmoothingQuality = 'high';
-    c.drawImage(lavis(monde, r), 0, 0, cv.width, cv.height);
-  }
-  c.lineCap = 'round';
-  c.lineJoin = 'round';
-  c.strokeStyle = k.brune;
-  for (const [d, e] of [[2.2, 0.34], [1.5, 0.12]] as const) {
-    c.lineWidth = e * E;
-    c.strokeRect((MARGE - d) * E, (MARGE - d) * E, (monde.cols + d * 2) * E, (monde.rows + d * 2) * E);
-  }
-  c.save();
-  c.translate(MARGE * E, MARGE * E);
-  c.save();
-  c.beginPath();
-  c.rect(-E, -E, (monde.cols + 2) * E, (monde.rows + 2) * E);
-  c.clip();
-  rivieres(c, k, r, E);
-  /* sommets et sapins, du fond vers l'avant */
-  const T = canaux ? 1 : 2.2;
-  const pas = canaux ? 1 : 2;
+  const vaste = monde.cols / GRILLE[0];
+  const T = canaux ? 1 : 2.2 * vaste;
+  const pas = canaux ? 1 : Math.round(2 * vaste);
   const [foret, falaise, rocher] = [TERRAINS.indexOf('foret'), TERRAINS.indexOf('falaise'), TERRAINS.indexOf('rocher')];
-  c.strokeStyle = k.brune;
+  /* sommets et sapins, du fond vers l'avant */
   const pris = new Uint8Array(monde.cols * monde.rows);
-  const signes: { y: number; f: () => void }[] = [];
-  const cases = Array.from({ length: monde.cols * monde.rows }, (_, i) => i).sort((a, b) => monde.elevation[b]! - monde.elevation[a]!);
-  const R = canaux ? 6 : 13;
-  for (const i of cases) {
+  const signes: { x: number; y: number; t: number; f: (c: CanvasRenderingContext2D) => void }[] = [];
+  const hauts = Array.from({ length: monde.cols * monde.rows }, (_, i) => i).filter((i) => monde.terrain[i] === falaise || monde.terrain[i] === rocher || monde.elevation[i]! >= 960);
+  const R = canaux ? 6 : Math.round(13 * vaste);
+  for (const i of hauts.sort((a, b) => monde.elevation[b]! - monde.elevation[a]!)) {
     const x = i % monde.cols;
     const y = Math.floor(i / monde.cols);
-    const t = monde.terrain[i]!;
     if (pris[i] || x < 3 || y < 3 || x > monde.cols - 4 || y > monde.rows - 3) continue;
-    if (t !== falaise && t !== rocher && monde.elevation[i]! < 960) continue;
-    const taille = (1.3 + Math.min(2, Math.max(0, monde.elevation[i]! - 750) / 220)) * T * (0.8 + alea(x, y) * 0.4);
+    const t = (1.3 + Math.min(2, Math.max(0, monde.elevation[i]! - 750) / 220)) * T * (0.8 + alea(x, y) * 0.4);
     for (let b = Math.max(0, y - R); b <= Math.min(monde.rows - 1, y + R); b++)
       for (let a = Math.max(0, x - R); a <= Math.min(monde.cols - 1, x + R); a++) if (Math.hypot(a - x, (b - y) * 1.35) < R) pris[b * monde.cols + a] = 1;
-    signes.push({ y, f: () => montagne(c, k, (x + 0.5) * E, (y + 0.5) * E, taille * E, i) });
+    signes.push({ x: x + 0.5, y, t, f: (c) => montagne(c, k, (x + 0.5) * E, (y + 0.5) * E, t * E, i) });
   }
   for (let y = 1; y < monde.rows - 1; y += pas)
     for (let x = 1; x < monde.cols - 1; x += pas) {
       if (monde.terrain[y * monde.cols + x] !== foret || alea(x, y, 2) > 0.5) continue;
-      const [a, b] = [x + alea(x, y, 4), y + alea(x, y, 6)];
-      signes.push({ y: b, f: () => sapin(c, k, a * E, b * E, (0.8 + alea(x, y, 8) * 0.7) * T * E, alea(x, y, 1)) });
+      const [a, b, t] = [x + alea(x, y, 4), y + alea(x, y, 6), (0.8 + alea(x, y, 8) * 0.7) * T];
+      signes.push({ x: a, y: b, t, f: (c) => sapin(c, k, a * E, b * E, t * E, alea(x, y, 1)) });
     }
-  signes.sort((a, b) => a.y - b.y).forEach((s) => s.f());
-  c.restore();
+  signes.sort((a, b) => a.y - b.y);
+  /* les textes, une fois la place de chacun arrêtée */
+  const textes: { x: number; y: number; t: number; f: (c: CanvasRenderingContext2D) => void }[] = [];
   if (canaux) {
     const [capitale, main] = ["700 $px 'Cinzel',serif", "italic 600 $px 'EB Garamond',serif"];
-    for (const p of PAYS) ecrire(c, k, p, E, capitale, k.brune);
-    for (const l of LIEUX) {
-      c.strokeStyle = k.brune;
-      if (l.signe === 'lac') serpent(c, k, (l.x - 1) * E, (l.y + 0.4) * E, 1.5 * E);
-      else village(c, k, (l.x + 0.5) * E, (l.y + 0.6) * E, 1.35 * E, l.signe);
-      ecrire(c, k, { ...l, y: l.y + 1.1 + l.corps * 0.62 }, E, capitale, k.brune);
+    const { lieux, pays, notes } = ecritures(monde);
+    const noter = (n: Nom, police: string, encre: string, halo = true): void => void textes.push({ x: n.x, y: n.y, t: demi(n) * 1.3 + n.corps * 2, f: (c) => ecrire(c, k, n, E, police, encre, halo) });
+    for (const p of pays) noter(p, capitale, k.brune);
+    for (const l of lieux) {
+      textes.push({ x: l.x, y: l.y, t: 6, f: (c) => (l.signe === 'lac' ? serpent(c, k, (l.x - 1) * E, (l.y + 0.4) * E, 1.5 * E) : village(c, k, (l.x + 0.5) * E, (l.y + 0.6) * E, 1.35 * E, l.signe)) });
+      noter({ ...l, y: l.y + 1.1 + l.corps * 0.62 }, capitale, k.brune);
     }
-    for (const n of NOTES) ecrire(c, k, n, E, main, k.rouge);
-    roseDesVents(c, k, (monde.cols - 9) * E, (monde.rows - 10) * E, 4.6 * E);
-    ecrire(c, k, { texte: 'LES COMTES DU FOREZ', x: monde.cols / 2, y: -6.2, corps: 3.6, espace: 0.6 }, E, capitale, k.brune, false);
-    ecrire(c, k, { texte: 'Carte véridique du comté, dressée par douze cousins qui n’étaient d’accord sur rien', x: monde.cols / 2, y: monde.rows + 5.4, corps: 2, espace: 0 }, E, main, k.brune, false);
+    for (const n of notes) noter(n, main, k.rouge);
+    textes.push({ x: monde.cols - 9, y: monde.rows - 10, t: 7, f: (c) => roseDesVents(c, k, (monde.cols - 9) * E, (monde.rows - 10) * E, 4.6 * E) });
+    noter({ texte: 'LES COMTES DU FOREZ', x: monde.cols / 2, y: -6.2, corps: 3.6, espace: 0.6 }, capitale, k.brune, false);
+    noter({ texte: 'Carte véridique du comté, dressée par douze cousins qui n’étaient d’accord sur rien', x: monde.cols / 2, y: monde.rows + 5.4, corps: 2, espace: 0 }, main, k.brune, false);
   }
-  c.restore();
+  return (c, px, py, w, h) => {
+    const [x0, y0, x1, y1] = [px / E, py / E, (px + w) / E, (py + h) / E];
+    const dedans = (s: { x: number; y: number; t: number }): boolean => s.x + s.t * 1.3 > x0 && s.x - s.t * 1.3 < x1 && s.y + s.t * 1.3 > y0 && s.y - s.t * 1.3 < y1;
+    c.save();
+    c.translate(-px, -py);
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.strokeStyle = k.brune;
+    for (const [d, e] of [[2.2, 0.34], [1.5, 0.12]] as const) {
+      c.lineWidth = e * E;
+      c.strokeRect(-d * E, -d * E, (monde.cols + d * 2) * E, (monde.rows + d * 2) * E);
+    }
+    c.save();
+    c.beginPath();
+    c.rect(-E, -E, (monde.cols + 2) * E, (monde.rows + 2) * E);
+    c.clip();
+    rivieres(c, k, r, E, Math.floor(x0) - 1, Math.floor(y0) - 1, Math.ceil(x1) + 1, Math.ceil(y1) + 1);
+    for (const s of signes) if (dedans(s)) s.f(c);
+    c.restore();
+    for (const t of textes) {
+      c.strokeStyle = k.brune;
+      if (dedans(t)) t.f(c);
+    }
+    c.restore();
+  };
+}
+
+/** points par case de la mini-carte : sa toile garde la même taille, quel que soit le pays */
+export const finesseMini = (monde: WorldMap): number => (4 * GRILLE[0]) / monde.cols;
+
+/** La carte ancienne en petit et en couleurs, marge comprise. */
+export function peindreMini(monde: WorldMap, r: Relief): HTMLCanvasElement {
+  const [w, h] = [(monde.cols + MARGE * 2) * LAVIS, (monde.rows + MARGE * 2) * LAVIS];
+  const [fond, f] = surface(w, h);
+  const im = f.createImageData(w, h);
+  laver(monde, r, -MARGE * LAVIS, -MARGE * LAVIS, w, h, im.data);
+  f.putImageData(im, 0, 0);
+  const E = finesseMini(monde);
+  const [cv, c] = surface((monde.cols + MARGE * 2) * E, (monde.rows + MARGE * 2) * E);
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(fond, 0, 0, cv.width, cv.height);
+  dresser(monde, r, E, false)(c, -MARGE * E, -MARGE * E, cv.width, cv.height);
   return cv;
 }
