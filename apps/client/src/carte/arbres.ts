@@ -62,14 +62,22 @@ class Plant {
   }
 
   /** Une ramure : un carré posé dans l'espace, dont la lumière suit la masse et non le plan. */
-  carte(centre: V3, plan: THREE.Vector3, tour: number, l: number, h: number, c: Case, normale: (p: V3) => V3, teinte: (p: V3) => V3): void {
-    const [u0, v0, u1, v1] = CASES[c];
+  carte(centre: V3, plan: THREE.Vector3, tour: number, l: number, h: number, c: Case, normale: (p: V3) => V3, teinte: (p: V3) => V3, quart = -1): void {
+    let [u0, v0, u1, v1]: readonly number[] = CASES[c];
+    if (quart >= 0) {
+      /* un quart de planche : trois ou quatre houppes d'aiguilles, et non une grande assiette ronde */
+      const [m, n] = [(u0! + u1!) / 2, (v0! + v1!) / 2];
+      if (quart % 2) u0 = m;
+      else u1 = m;
+      if (quart > 1) v0 = n;
+      else v1 = n;
+    }
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), plan).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tour));
     const s = [-1, 1].flatMap((y) =>
       [-1, 1].map((x) => {
         const d = new THREE.Vector3(x * l, y * h, 0).applyQuaternion(q);
         const p: V3 = [centre[0] + d.x, centre[1] + d.y, centre[2] + d.z];
-        return this.sommet(p, normale(p), mele(u0 + 3, u1 - 3, (x + 1) / 2), mele(v1 - 3, v0 + 3, (y + 1) / 2), teinte(p));
+        return this.sommet(p, normale(p), mele(u0! + 3, u1! - 3, (x + 1) / 2), mele(v1! - 3, v0! + 3, (y + 1) / 2), teinte(p));
       }),
     );
     this.feuilles.push([s[0]!, s[1]!, s[2]!, s[2]!, s[1]!, s[3]!]);
@@ -171,7 +179,7 @@ function houppier(p: Port, graine: number, detail: Detail): THREE.BufferGeometry
       const ecart = m.r * (detail === 2 ? 0.42 : 0.62) * (0.8 + alea(s, 3) * 0.4);
       const c: V3 = [m.c[0] + dir.x * ecart, m.c[1] + dir.y * ecart * m.e, m.c[2] + dir.z * ecart];
       const plan = p.plateau
-        ? new THREE.Vector3((alea(s, 4) - 0.5) * 1.3 + dir.x * 0.35, 1, (alea(s, 5) - 0.5) * 1.3 + dir.z * 0.35).normalize()
+        ? new THREE.Vector3((alea(s, 4) - 0.5) * 1.9 + dir.x * 0.7, 1, (alea(s, 5) - 0.5) * 1.9 + dir.z * 0.7).normalize()
         : p.pendant
         ? new THREE.Vector3(dir.x + (alea(s, 4) - 0.5) * 0.7, 0.3, dir.z + (alea(s, 5) - 0.5) * 0.7).normalize()
         : dir.clone().add(new THREE.Vector3(alea(s, 4) - 0.5, alea(s, 6) - 0.2, alea(s, 5) - 0.5).multiplyScalar(p.desordre)).normalize();
@@ -189,7 +197,7 @@ function houppier(p: Port, graine: number, detail: Detail): THREE.BufferGeometry
       };
       /* un rameau qui pend garde la tête en haut */
       const tour = p.pendant ? (alea(s, 10) - 0.5) * 0.5 : alea(s, 10) * 6.283;
-      g.carte(c, plan, tour, cote, cote, p.feuille, normale, teinte);
+      g.carte(c, plan, tour, cote, cote, p.feuille, normale, teinte, p.plateau ? Math.floor(alea(s, 11) * 4) : -1);
     }
   });
   return g.finir([0.5, 0.55, 0.55][detail]!);
@@ -240,7 +248,7 @@ export function pin(graine: number, d: Detail): THREE.BufferGeometry {
   const A = (i: number, k: number): number => alea(graine * 37 + i, k);
   const masses: Masse[] = [{ c: [0.03, 0.96, 0], r: 0.11, e: 0.45 }];
   for (let i = 0; i < 8; i++) masses.push({ c: au(i * 2.4 + A(i, 1) * 0.7, 0.1 + i * 0.018 + A(i, 2) * 0.1, 0.9 - i * 0.05 + A(i, 3) * 0.05), r: 0.085 + A(i, 4) * 0.06, e: 0.36 });
-  return houppier({ feuille: 'pin', ecorce: ROUSSE, tronc: fut(graine, 0.92, 0.09), rayon: 0.026, masses, ramures: [58, 30, 9], ampleur: 0.98, desordre: 0, plateau: true }, graine, d);
+  return houppier({ feuille: 'pin', ecorce: ROUSSE, tronc: fut(graine, 0.92, 0.09), rayon: 0.026, masses, ramures: [92, 40, 12], ampleur: 0.74, desordre: 0, plateau: true }, graine, d);
 }
 
 /** Buisson de lisière : noisetier, houx ou ronce, posé à même le sol. */
