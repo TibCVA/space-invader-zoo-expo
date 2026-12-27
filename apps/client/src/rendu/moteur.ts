@@ -1,6 +1,8 @@
 /** Le moteur : un seul canevas, une scène active à la fois, une cadence tenue. */
 import * as THREE from 'three';
 import { communs } from './communs.js';
+import { Finesse } from './finesse.js';
+import { lisserOmbres } from './ombres.js';
 import { PostTraitement } from './post.js';
 import { QUALITES, qualiteAutomatique, qualiteChoisie, nomCarteGraphique, type Qualite } from './qualite.js';
 
@@ -9,6 +11,8 @@ export interface Tableau {
   readonly camera: THREE.PerspectiveCamera;
   /** simple décor derrière un menu : on l'arrête si la machine peine */
   readonly flanerie?: boolean;
+  /** quelqu'un marche ou frappe : son ombre se refait à chaque image */
+  readonly mouvement?: boolean;
   /** avance d'une image ; `dt` en secondes, borné */
   animer(dt: number, temps: number): void;
   taille?(l: number, h: number): void;
@@ -25,19 +29,18 @@ export class Moteur {
   readonly carteGraphique: string;
   tableau: Tableau | null = null;
   ips = 60;
-  /** facteur de résolution dynamique */
-  echelle = 1;
+  private readonly finesse = new Finesse();
   temps = 0;
   private dernier = 0;
   private cumul = 0;
   private images = 0;
-  private stable = 0;
   private boucleId = 0;
   private l = 0;
   private h = 0;
   private fondu: { de: number; vers: number; t: number; duree: number; fin: () => void } | null = null;
 
   constructor(readonly canevas: HTMLCanvasElement) {
+    lisserOmbres();
     this.rendu = new THREE.WebGLRenderer({ canvas: canevas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' });
     const gl = this.rendu.getContext() as WebGL2RenderingContext;
     this.carteGraphique = nomCarteGraphique(gl);
@@ -60,7 +63,7 @@ export class Moteur {
   readonly redimensionner = (): void => {
     const l = Math.max(1, this.canevas.clientWidth || innerWidth);
     const h = Math.max(1, this.canevas.clientHeight || innerHeight);
-    const dpr = Math.min(devicePixelRatio || 1, this.qualite.dpr) * this.echelle;
+    const dpr = Math.min(devicePixelRatio || 1, this.qualite.dpr) * this.finesse.echelle;
     /* plafond absolu : au-delà de ~3,2 Mpx le post-traitement coûte plus qu'il ne montre */
     const k = Math.min(1, Math.sqrt(3.6e6 / (l * h * dpr * dpr)));
     this.l = Math.round(l * dpr * k);
@@ -207,8 +210,8 @@ export class Moteur {
     if (this.cadence > 1 && ++this.rang % this.cadence) return;
     /* mesurer d'abord : changer de résolution vide le canevas, il faut redessiner aussitôt */
     this.mesurer(brut);
-    /* sur téléphone et petite carte graphique, les ombres se refont une image sur deux : l'œil n'y voit rien, la moitié du travail part */
-    this.rendu.shadowMap.autoUpdate = this.qualite.ombres > 1536 || (this.ombre = !this.ombre);
+    /* sur téléphone et petite carte graphique, quand rien ne marche, les ombres se refont une image sur deux : l'œil n'y voit rien, la moitié du travail part */
+    this.rendu.shadowMap.autoUpdate = this.qualite.ombres > 1536 || t.mouvement || this.finesse.plafond < 45 || (this.ombre = !this.ombre);
     this.rendu.info.reset();
     this.post.rendre(t.scene, t.camera, this.temps);
     this.garder();
@@ -221,7 +224,7 @@ export class Moteur {
   /** secondes pendant lesquelles une scène qui vient de paraître n'est pas jugée */
   private treve = 0;
 
-  /** Résolution dynamique : on baisse d'un cran si l'image peine, on remonte quand elle respire. */
+  /** Résolution dynamique : voir `Finesse`. */
   private mesurer(brut: number): void {
     /* un à-coup isolé (une scène qu'on charge) ne dit rien ; deux de suite, si */
     const isole = brut > 0.15 && !this.acoup;
@@ -237,16 +240,6 @@ export class Moteur {
     this.peine = this.ips < 8 ? this.peine + 1 : 0;
     if (this.peine >= 2 && this.tableau?.flanerie) this.fige = this.tableau;
     if (this.qualite.nom === 'eco') return;
-    if (this.ips < 48 && this.echelle > 0.6) {
-      this.stable = 0;
-      this.echelle = Math.max(0.6, this.echelle - 0.12);
-      this.redimensionner();
-    } else if (this.ips > 57 && this.echelle < 1) {
-      if (++this.stable > 12) {
-        this.stable = 0;
-        this.echelle = Math.min(1, this.echelle + 0.1);
-        this.redimensionner();
-      }
-    } else this.stable = 0;
+    if (this.finesse.juger(this.ips)) this.redimensionner();
   }
 }

@@ -1145,6 +1145,10 @@ export class SceneCombat implements Tableau {
     this.recadrer();
   }
 
+  get mouvement(): boolean {
+    return this.taches.size > 0;
+  }
+
   animer(dt0: number, temps: number): void {
     let dt = dt0;
     if (this.ralenti > 0) {

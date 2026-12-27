@@ -152,7 +152,7 @@ function rides(): THREE.DataTexture {
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = leger ? 1 : 4;
+  t.anisotropy = 4;
   t.needsUpdate = true;
   return (ridesTex = t);
 }

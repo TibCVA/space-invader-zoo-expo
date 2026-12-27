@@ -42,6 +42,7 @@ const TEINTE = /* glsl */ `
 varying vec2 vP; uniform float uGenre,uK,uVantaux,uT,uNuit,uBati; uniform vec4 uPorte; uniform vec2 uDim,uTaille; uniform vec3 uCouleur; uniform sampler2D map; ${GLSL_BRUIT}
 const float PI=3.14159;
 float trait(float x,float w){ float f=fwidth(x); return smoothstep(w+f,w,abs(x)); }
+/* au bord d'une toile, le lissage lit un cheveu au-dehors : tout ce qui se met en puissance est borné, sinon l'iPhone invente un éclair */
 /* un vantail de planches ferré, pour les portes en volume */
 vec3 vantail(vec2 q){ float n=q.x*4.; float j=smoothstep(.02,.1,min(fract(n),1.-fract(n))); vec3 b=vec3(.2,.095,.035)*(.75+.5*hachage(vec2(floor(n),3.)))*(.8+.35*bruit(vec2(q.x*30.,q.y*4.)))*mix(.35,1.,j); float f=min(abs(q.y-.24),abs(q.y-.7)); return mix(vec3(.03,.032,.038),b,smoothstep(.035,.05,f))*mix(1.,.4,uNuit); }
 vec3 peint(vec2 q){ if(uBati>.5) return vantail(q); return texture2D(map,q).rgb*mix(1.,.45,uNuit); }
@@ -63,7 +64,7 @@ vec4 coffre(){ vec2 q=vP+.5; float k=smoothstep(0.,.22,uK); k+=sin(min(uK*7.,PI)
   /* la gerbe d'or qui sort de la fente */
   vec2 g=vec2(q.x-.5,max(t,0.)); float ang=atan(g.x,g.y+.12); float rais=.45+.55*bruit(vec2(ang*7.,uT*1.4)); vec3 gl=uCouleur*exp(-length(g*vec2(1.,.8))*4.4)*rais*k*1.5*step(-.02,t);
   return vec4((r.rgb+gl)*fin,r.a*fin); }
-vec4 nappe(){ float k=smoothstep(.02,.2,uK)*(1.-smoothstep(.74,1.,uK)); float y=.5-vP.y; float x=abs(vP.x)*2.; float w=mix(.2,.98,pow(y,.8)); float i=smoothstep(w,w*.35,x)*pow(1.-y,1.35)*smoothstep(0.,.04,y);
+vec4 nappe(){ float k=smoothstep(.02,.2,uK)*(1.-smoothstep(.74,1.,uK)); float y=clamp(.5-vP.y,0.,1.); float x=abs(vP.x)*2.; float w=mix(.2,.98,pow(y,.8)); float i=smoothstep(w,w*.35,x)*pow(1.-y,1.35)*smoothstep(0.,.04,y);
   i*=.86+.14*bruit(vec2(atan(vP.x,y+.15)*14.,uT*1.5)); return vec4(uCouleur*i*k*1.05,0.); }
 vec4 onde(){ vec2 p=vP*2.; float d=length(p); float a=atan(p.y,p.x); float R=1.-pow(1.-uK,2.6); d+=(bruit(vec2(a*3.,uK*4.))-.5)*.07*R; float e=1.-uK;
   float i=exp(-pow((d-R*.9)/(.03+.05*R),2.))*1.7+exp(-pow((d-R*.62)/.05,2.))*.55+smoothstep(0.,R*.9,d)*step(d,R*.9)*.34; return vec4(uCouleur*i*e*sqrt(e),0.); }
@@ -74,7 +75,7 @@ vec4 cercle(){ vec2 p=vP*2.; float g=1.-pow(1.-clamp(uK/.28,0.,1.),3.); float d=
   /* l'étoile à six branches tourne à contresens */
   for(int j=0;j<2;j++){ float b=1e3; for(int m=0;m<3;m++){ float q=-t*.7+float(m)*2.0944+float(j)*1.0472; b=min(b,.38*g-dot(p,vec2(cos(q),sin(q)))); } i+=trait(b/g,.011)*.9*step(d,.78); }
   float eclair=exp(-pow((uK-.3)/.07,2.)); return vec4(uCouleur*(i*1.75*(1.+eclair*1.6)+exp(-d*d*3.4)*(.3+eclair*.9))*vie,0.); }
-vec4 rayon(){ float x=vP.x*2.,y=vP.y+.5; float vie=smoothstep(0.,.14,uK)*(1.-smoothstep(.55,1.,uK)); float l=mix(1.,.45,uK); x/=l; float st=.55+.75*bruit(vec2(x*5.,y*2.6-uT*1.9)); float i=(exp(-x*x*9.)*.55*st+exp(-x*x*90.)*.8)*pow(1.-y,1.1);
+vec4 rayon(){ float x=vP.x*2.,y=clamp(vP.y+.5,0.,1.); float vie=smoothstep(0.,.14,uK)*(1.-smoothstep(.55,1.,uK)); float l=mix(1.,.45,uK); x/=l; float st=.55+.75*bruit(vec2(x*5.,y*2.6-uT*1.9)); float i=(exp(-x*x*9.)*.55*st+exp(-x*x*90.)*.8)*pow(1.-y,1.1);
   i+=exp(-(x*x*7.+(y-.07)*(y-.07)*260.))*.8; i*=smoothstep(0.,.05,y); return vec4(uCouleur*i*vie*smoothstep(1.,.8,abs(vP.x*2.)),0.); }
 void main(){ gl_FragColor=uGenre<.5?porte():uGenre<1.5?coffre():uGenre<2.5?nappe():uGenre<3.5?onde():uGenre<4.5?cercle():rayon(); }`;
 

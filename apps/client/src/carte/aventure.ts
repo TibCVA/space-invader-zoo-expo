@@ -22,6 +22,7 @@ import { Figurine } from '../rendu/figurine.js';
 import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules, type Emission } from '../rendu/particules.js';
+import { Lueurs, type Promis } from './lueurs.js';
 import type { PostTraitement } from '../rendu/post.js';
 
 export interface Cible {
@@ -78,6 +79,8 @@ interface Jeton {
   pos: THREE.Vector3;
   cap: number;
   enMarche: boolean;
+  /** celle de sa maison, éclaircie pour se lire en filet */
+  couleur: THREE.Color;
 }
 
 const HAUT = new THREE.Vector3(0, 1, 0);
@@ -135,6 +138,11 @@ export class SceneAventure implements Tableau {
   readonly camera: THREE.PerspectiveCamera;
   readonly ambiance: Ambiance;
   readonly particules: Particules;
+  private readonly lueurs: Lueurs;
+  private lueursSales = true;
+  private prochainesLueurs = 0;
+  /** points d'image par point d'écran */
+  private pixels = 1;
   evenements: EvenementsCarte = {};
   actif = true;
   /** on presse le pas (un clic pendant la marche) */
@@ -189,7 +197,8 @@ export class SceneAventure implements Tableau {
     this.ouvertes = new Uint8Array(Math.ceil(monde.cols / TUILE) * Math.ceil(monde.rows / TUILE));
     this.scene.add(terrain.groupe, foret.groupe, this.parchemin.groupe);
     this.particules = new Particules(2600, moteur.qualite.particules);
-    this.scene.add(this.particules.points);
+    this.lueurs = new Lueurs(monde.objects.length + 40);
+    this.scene.add(this.particules.points, this.lueurs.points);
     this.effets = new Effets(this.scene);
     this.seuils = new Seuils(this.effets, this.particules, (b) => this.evenements.bruit?.(b));
 
@@ -513,6 +522,7 @@ export class SceneAventure implements Tableau {
     for (const [uid, p] of this.poses) if (!presents.has(uid)) this.retirer(uid, p, !immediat);
     this.synchroniserHeros(g, vu);
     this.majDrapeaux(g, immediat || change);
+    this.lueursSales = true;
     this.majFoyers();
     this.ambiance.meteo = g.weather.current;
     this.pluie.visible = g.weather.current === 'pluie' || g.weather.current === 'givre';
@@ -697,6 +707,8 @@ export class SceneAventure implements Tableau {
   private retirer(uid: ObjectUid, p: Pose, effet: boolean): void {
     this.poses.delete(uid);
     this.hissages.delete(p);
+    this.lueursSales = true;
+    this.prochainesLueurs = 0;
     if (this.survole === p) this.survole = null;
     if (!effet || !p.groupe.visible) {
       p.figurine?.liberer();
@@ -873,7 +885,7 @@ export class SceneAventure implements Tableau {
         drap.position.set(-0.2, 0.25, -0.22);
         groupe.add(drap);
         this.scene.add(groupe);
-        j = { groupe, fig: null, banniere: toile, at: null, pos: new THREE.Vector3(), cap: 0.5, enMarche: false };
+        j = { groupe, fig: null, banniere: toile, at: null, pos: new THREE.Vector3(), cap: 0.5, enMarche: false, couleur: new THREE.Color(g.players[h.owner]?.color ?? '#999').lerp(new THREE.Color(1, 1, 1), 0.25) };
         this.jetons.set(h.uid, j);
         const jet = j;
         const faction = g.players[h.owner]?.faction ?? 'granit';
@@ -1184,7 +1196,28 @@ export class SceneAventure implements Tableau {
   taille(_l: number, _h: number): void {
     this.camera.fov = this.camera.aspect < 0.8 ? 42 : 32;
     this.camera.updateProjectionMatrix();
-    this.particules.taille(this.moteur.rendu.domElement.height, this.camera.fov);
+    const { height, clientHeight } = this.moteur.rendu.domElement;
+    this.pixels = clientHeight ? height / clientHeight : 1;
+    this.particules.taille(height, this.camera.fov);
+    this.lueurs.taille(height, this.camera.fov, this.pixels);
+  }
+
+  get mouvement(): boolean {
+    return this.marches.size > 0;
+  }
+
+  /** Ce qui se touche et que l'on connaît scintille ; ce qu'on vient de prendre s'éteint. */
+  private majLueurs(temps: number): void {
+    if (this.brumeReste > 0) this.lueursSales = true;
+    if (!this.lueursSales || temps < this.prochainesLueurs || !this.vu) return;
+    this.lueursSales = false;
+    this.prochainesLueurs = temps + 0.3;
+    const vus: Promis[] = [];
+    for (const p of this.poses.values()) {
+      const en = p.groupe.position;
+      if (this.brumeVal[(Math.floor(en.z) * this.monde.cols + Math.floor(en.x)) * 2]! > 90) vus.push({ objet: p.objet, maitre: p.maitre as PlayerId | null, en, large: p.taille, haut: p.lieu.haut });
+    }
+    this.lueurs.poser(vus, this.vu);
   }
 
   animer(dt: number, temps: number): void {
@@ -1212,7 +1245,8 @@ export class SceneAventure implements Tableau {
     e.saturation = a.sature * 1.04;
     e.nuit = a.nuit;
     e.foyer = this.cam.recul;
-    a.portee = THREE.MathUtils.clamp(this.cam.recul * 1.15, 13, 46);
+    /* par paliers : tant qu'elle ne change pas, le bord des ombres ne bouge pas d'un point quand on zoome */
+    a.portee = Math.min(46, 13 * 1.25 ** Math.max(0, Math.ceil(Math.log((this.cam.recul * 1.15) / 13) / Math.log(1.25))));
     a.suivre(this.cam.cible);
     /* le regard a sauté ailleurs : tout ce qu'il y voit doit être prêt ; sinon le pays se plante en marchant */
     const bond = dt === 0 || this.regardee.distanceTo(this.cam.cible) > 8;
@@ -1240,7 +1274,6 @@ export class SceneAventure implements Tableau {
       const s = p.groupe.scale.x;
       if (Math.abs(s - k) > 0.002) p.groupe.scale.setScalar(s + (k - s) * Math.min(1, dt * 8));
       p.figurine?.animer(dt);
-      if (p.lieu.lueur && Math.random() < dt * p.lieu.lueur * 1.6 && this.cam.recul < 30) this.particules.emettre({ grain: 'eclat', en: c.clone().add(new THREE.Vector3(0, p.lieu.haut * 0.45, 0)), nombre: 1, couleur: 0xffe09a, rayon: p.taille * 0.45, vitesse: 0.05, duree: 0.9, taille: 0.16 });
       if (p === this.survole) p.figurine?.lisere(0xffd27a, 0.9);
       else p.figurine?.lisere(0xffd27a, 0);
     }
@@ -1260,7 +1293,9 @@ export class SceneAventure implements Tableau {
       j.fig?.animer(dt);
       j.fig?.orienter(j.cap);
       const choisi = uid === this.selection;
-      j.fig?.lisere(0xffd27a, choisi ? 0.45 : 0);
+      /* un filet clair détache le héros du décor ; aux couleurs de sa maison quand ce n'est pas lui qu'on mène */
+      if (choisi) j.fig?.contour(0xffe7b0, 1.1 - a.nuit * 0.55, this.pixels * 1.1);
+      else j.fig?.contour(j.couleur, 0.9 - a.nuit * 0.4, this.pixels * 0.9);
       if (choisi) {
         const p = j.groupe.position;
         this.terrain.uAnneau.value.set(p.x, p.z, 0.62, 1);
@@ -1277,6 +1312,7 @@ export class SceneAventure implements Tableau {
       this.terrain.uAnneau.value.w = 0;
     }
     if (this.destination.visible) this.destination.scale.setScalar(1 + Math.sin(temps * 5) * 0.09);
+    this.majLueurs(temps);
     this.particules.envoyer();
   }
 
@@ -1290,6 +1326,7 @@ export class SceneAventure implements Tableau {
     this.terrain.liberer();
     this.foret.liberer();
     this.particules.liberer();
+    this.lueurs.liberer();
     this.ambiance.liberer();
     this.parchemin.liberer();
     for (const t of [this.foyers, this.brumeTex, this.porteeTex]) t.dispose();

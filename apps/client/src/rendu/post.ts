@@ -78,7 +78,7 @@ export class PostTraitement {
     this.scene.add(this.quad);
     this.mBas = passe(
       /* glsl */ `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float premier;
-      vec3 lis(vec2 o){ vec3 c=min(texture2D(t,vUv+o*px).rgb,vec3(30.)); if(!(c.r+c.g+c.b<1e3)) c=vec3(0.); if(premier>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.75,1.9,l); c/=1.+.06*l; } return c; }
+      vec3 lis(vec2 o){ vec3 c=texture2D(t,vUv+o*px).rgb; float so=c.r+c.g+c.b; c=so>=0.&&so<1e3?clamp(c,0.,30.):vec3(0.); if(premier>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.75,1.9,l); c/=1.+.06*l; } return c; }
       void main(){ vec3 c=lis(vec2(0.))*4.; c+=lis(vec2(-1.,-1.))+lis(vec2(1.,-1.))+lis(vec2(-1.,1.))+lis(vec2(1.,1.)); gl_FragColor=vec4(c/8.,1.); }`,
       { t: { value: null }, px: { value: new THREE.Vector2() }, premier: { value: 0 } },
     );

@@ -56,7 +56,7 @@ async function lire(q: Qualite): Promise<Nature> {
   toile.colorSpace = THREE.SRGBColorSpace;
   toile.flipY = false;
   toile.anisotropy = Math.min(4, q.anisotropie);
-  const matiere = habiller(new THREE.MeshStandardMaterial({ map: toile, side: THREE.DoubleSide, alphaTest: 0.4, roughness: 0.9, envMapIntensity: 0.6 }), {
+  const matiere = habiller(new THREE.MeshStandardMaterial({ map: toile, side: THREE.DoubleSide, alphaTest: 0.4, alphaToCoverage: q.msaa > 0, roughness: 0.9, envMapIntensity: 0.6 }), {
     horsCarte: true,
     neige: true,
     sommetDecl: 'attribute float aSorte; varying float vSorteN; varying float vHautN;',

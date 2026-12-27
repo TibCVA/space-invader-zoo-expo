@@ -99,11 +99,17 @@ interface Uniformes {
   uBoite: THREE.IUniform<THREE.Vector3>;
   uEclat: THREE.IUniform<THREE.Vector4>;
   uLisere: THREE.IUniform<THREE.Vector4>;
+  uContour: THREE.IUniform<THREE.Vector4>;
   uLivree: THREE.IUniform<THREE.Vector4>;
   uPeint: THREE.IUniform<THREE.Vector4>;
   uRelief: THREE.IUniform<THREE.Texture | null>;
   uBosse: THREE.IUniform<number>;
 }
+
+/** Un trait clair contre la silhouette, un trait sombre autour : l'un tranche sur la forêt, l'autre sur la pierre. */
+const CONTOUR = /* glsl */ `if(uContour.a>0.){ vec2 ex=dFdx(vMapUv)*uContour.a,ey=dFdy(vMapUv)*uContour.a; float pr=0.,lo=0.;
+  for(int i=0;i<12;i++){ float t=float(i)*.5236; vec2 o=ex*cos(t)+ey*sin(t); pr=max(pr,texture2D(map,vMapUv+o).a); lo=max(lo,texture2D(map,vMapUv+o*1.8).a); }
+  float d=smoothstep(.36,.6,diffuseColor.a); pr=smoothstep(.36,.6,pr); filet=pr*(1.-d); diffuseColor=vec4(diffuseColor.rgb*d,max(diffuseColor.a,max(pr,lo))); }`;
 
 export type Geste = 'assaut' | 'tir' | 'coup' | 'mort' | 'sort' | 'joie';
 
@@ -147,6 +153,7 @@ export class Figurine {
       uBoite: { value: t.clone().divideScalar(t.y) },
       uEclat: { value: new THREE.Vector4(1, 1, 1, 0) },
       uLisere: { value: new THREE.Vector4(1, 0.8, 0.3, 0) },
+      uContour: { value: new THREE.Vector4(0, 0, 0, 0) },
       uLivree: { value: new THREE.Vector4(1, 1, 1, 0) },
       uPeint: { value: new THREE.Vector4(1, 1, 1, 0) },
       uRelief: { value: m.relief ?? null },
@@ -163,11 +170,11 @@ export class Figurine {
       sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}` : DECL,
       sommet,
       ...(m.peint ? { fragNormale: RELIEF.fragNormale } : {}),
-      fragDecl: (m.peint ? RELIEF.fragDecl : '') + 'uniform float uMort; uniform vec4 uEclat,uLisere,uLivree,uPeint; varying float vHaut; float bordMort;',
-      fragCouleur: /* glsl */ `bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } ${m.peint ? '{ float mn=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)); float mx=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)); float pou=smoothstep(.08,.24,mn)*(1.-smoothstep(.14,.36,mx-mn))*smoothstep(.27,.13,vToile.y); if(pou>.2) discard; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.095,.055),pou*.9); }' : ''} if(uLivree.a>.001){ vec3 q=diffuseColor.rgb; float rouge=smoothstep(1.9,3.2,q.r/(max(q.g,q.b)+.004)); float vert=smoothstep(1.02,1.2,q.g/(max(q.r,q.b*1.15)+.002)); float et=max(rouge,vert); float l=dot(q,vec3(.5,.42,.08)); diffuseColor.rgb=mix(q*1.18,uLivree.rgb*(.12+l*4.6),et*uLivree.a); } diffuseColor.rgb=mix(pow(diffuseColor.rgb,vec3(.9))*1.08,uEclat.rgb,uEclat.a*.75);`,
+      fragDecl: (m.peint ? RELIEF.fragDecl : '') + 'uniform float uMort; uniform vec4 uEclat,uLisere,uContour,uLivree,uPeint; varying float vHaut; float bordMort,filet=0.;',
+      fragCouleur: /* glsl */ `${m.peint ? CONTOUR : ''} bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } ${m.peint ? '{ float mn=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)); float mx=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)); float pou=smoothstep(.08,.24,mn)*(1.-smoothstep(.14,.36,mx-mn))*smoothstep(.27,.13,vToile.y); if(pou>.2) discard; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.095,.055),pou*.9); }' : ''} if(uLivree.a>.001){ vec3 q=diffuseColor.rgb; float rouge=smoothstep(1.9,3.2,q.r/(max(q.g,q.b)+.004)); float vert=smoothstep(1.02,1.2,q.g/(max(q.r,q.b*1.15)+.002)); float et=max(rouge,vert); float l=dot(q,vec3(.5,.42,.08)); diffuseColor.rgb=mix(q*1.18,uLivree.rgb*(.12+l*4.6),et*uLivree.a); } diffuseColor.rgb=mix(pow(diffuseColor.rgb,vec3(.9))*1.08,uEclat.rgb,uEclat.a*.75);`,
       /* chez une peinture, `fr` vaut 1 sur toute partie fine : la lumière de bord s'y mêle à la couleur, sinon les jambes s'effacent */
       fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; { vec3 vv=normalize(cameraPosition-vMonde); float fr=${m.peint ? 'pow(1.-texture2D(uRelief,vToile).g,1.6)' : 'pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4)'}; ${m.peint
-        ? 'float al=diffuseColor.a; float bo=1.-smoothstep(.42,.42+clamp(fwidth(al)*1.3,.12,.4),al); totalEmissiveRadiance+=uLisere.rgb*uLisere.a*(bo*1.5+fr*diffuseColor.rgb*.4);'
+        ? 'totalEmissiveRadiance+=uContour.rgb*filet; float al=diffuseColor.a; float bo=1.-smoothstep(.42,.42+clamp(fwidth(al)*1.3,.12,.4),al); totalEmissiveRadiance+=uLisere.rgb*uLisere.a*(bo*1.5+fr*diffuseColor.rgb*.4);'
         : 'totalEmissiveRadiance+=uLisere.rgb*fr*uLisere.a*1.6;'} totalEmissiveRadiance+=uSoleilCol*fr*${m.peint ? 'diffuseColor.rgb*.22' : '.05'}; }`,
       fragFin: 'outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a);',
     };
@@ -232,6 +239,12 @@ export class Figurine {
   lisere(couleur: THREE.ColorRepresentation, force: number): void {
     const c = new THREE.Color(couleur);
     this.u.uLisere.value.set(c.r, c.g, c.b, force);
+  }
+
+  /** Un filet net tout autour de la silhouette, `epais` en points d'image : il la détache de n'importe quel fond. */
+  contour(couleur: THREE.ColorRepresentation, force: number, epais: number): void {
+    const c = new THREE.Color(couleur).multiplyScalar(force);
+    this.u.uContour.value.set(c.r, c.g, c.b, epais);
   }
 
   /** Étoffes peintes aux couleurs d'une bannière. */
