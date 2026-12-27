@@ -285,13 +285,13 @@ class Ouvrage:
         q = np.array(points, float)
         r = np.full(len(q), rayon, float) if isinstance(rayon, (int, float)) else np.array(rayon, float)
         t = unit(np.gradient(q, axis=0))
-        ref = np.array([0.0, 0, 1]) if abs(t[0][2]) < 0.8 else np.array([1.0, 0, 0])
+        a = unit(np.cross([0, 0, 1.0] if abs(t[0][2]) < 0.8 else [1.0, 0, 0], t[0]))
         P, N, U, I = [], [], [], []
         _, pas, bande, _ = MATIERES[matiere]
         L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
         rep = max(1, round(2 * math.pi * r.max() / pas))
         for i in range(len(q)):
-            a = unit(np.cross(ref, t[i]))
+            a = unit(a - t[i] * (a @ t[i]))  # le repère suit la ligne : jamais de normale nulle
             b = np.cross(t[i], a)
             for j in range(n + 1):
                 w = 2 * math.pi * j / n
@@ -301,8 +301,8 @@ class Ouvrage:
                 U.append((rep * j / n, L[i] / pas) if bande is None else (L[i] / pas, bande[0] + (bande[1] - bande[0]) * j / n))
         for i in range(len(q) - 1):
             for j in range(n):
-                a = i * (n + 1) + j
-                I += [(a, a + 1, a + n + 2), (a, a + n + 2, a + n + 1)]
+                c = i * (n + 1) + j
+                I += [(c, c + 1, c + n + 2), (c, c + n + 2, c + n + 1)]
         # les bouts
         for i, s in ((0, -1), (len(q) - 1, 1)):
             if r[i] < 0.01:
