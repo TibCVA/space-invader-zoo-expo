@@ -210,7 +210,8 @@ const MINE_SITES: readonly MineSpec[] = [
   // Hauts d'Arconsat
   { key: 'scierie_arconsat', at: c(77, 19), resource: 'bois', amount: 2, label: "Scierie d'Arconsat", ring: 1 },
   { key: 'carriere_arconsat', at: c(70, 13), resource: 'granit', amount: 2, label: 'Carrière des Hauts', ring: 1 },
-  { key: 'peage_arconsat', at: c(78, 24), resource: 'ecus', amount: 350, label: 'Péage des Hauts', ring: 1 },
+  { key: 'peage_arconsat', at: c(78, 23), resource: 'ecus', amount: 350, label: 'Péage des Hauts', ring: 1 },
+  { key: 'sel_arconsat', at: c(68, 20), resource: 'sel', amount: 2, label: 'Grenier à sel des Hauts', ring: 2 },
   // Futaies de Viscomtat
   { key: 'scierie_viscomtat', at: c(31, 101), resource: 'bois', amount: 2, label: 'Scierie des Futaies', ring: 1 },
   { key: 'carriere_viscomtat', at: c(29, 110), resource: 'granit', amount: 2, label: 'Carrière de la Faye', ring: 1 },
@@ -219,7 +220,7 @@ const MINE_SITES: readonly MineSpec[] = [
   // Châtellenie de Cervières
   { key: 'scierie_cervieres', at: c(137, 71), resource: 'bois', amount: 2, label: 'Scierie de Bise', ring: 1 },
   { key: 'carriere_cervieres', at: c(139, 80), resource: 'granit', amount: 2, label: 'Carrière des Farges', ring: 1 },
-  { key: 'peage_cervieres', at: c(137, 88), resource: 'ecus', amount: 350, label: 'Péage de Cervières', ring: 1 },
+  { key: 'peage_cervieres', at: c(127, 74), resource: 'ecus', amount: 350, label: 'Péage de Cervières', ring: 1 },
   { key: 'fildor_cervieres', at: c(131, 79), resource: 'filDor', amount: 2, label: 'Atelier des Grenadières', ring: 2 },
   // Pays de Noirétable
   { key: 'scierie_noiretable', at: c(122, 123), resource: 'bois', amount: 2, label: 'Scierie du Carrefour', ring: 1 },
