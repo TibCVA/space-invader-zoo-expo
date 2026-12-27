@@ -2443,7 +2443,7 @@ function seedDensification(
 const PAIRES_DE_PIERRES = 6;
 /** Quatre à huit jours de marche entre deux jumelles, à quelques chemins près : en deçà le raccourci n'en est pas un,
  *  au-delà il casse le pays. */
-const JUMELLES = [7800, 14000] as const;
+const JUMELLES = [8200, 14000] as const;
 /** Loin des portes : douze cases et un jour au moins de toute capitale. */
 const PIERRE_LOIN_CASES = 12;
 const PIERRE_LOIN_MARCHE = JOUR_DE_MARCHE + 500;
