@@ -454,7 +454,7 @@ a{color:#ffd879}
   .cmd{left:auto;right:calc(6px + var(--hd));bottom:auto;top:50%;transform:translateY(-50%);flex-direction:column;gap:5px;padding:6px}.cmd .icone{width:46px;height:46px}.cmd .icone svg{width:27px;height:27px}
   .menu{grid-template-columns:1fr 1fr;width:620px;margin-top:12px}.menu #reprendre{grid-column:1/-1}.menu .btn{min-height:50px}.enseigne{max-width:660px}.enseigne h1 img{width:300px}.pensee,.sous-titre{display:none}
   .clans{grid-template-columns:minmax(0,1fr) 250px minmax(0,1fr);gap:12px}.elu .effigie{height:120px}.elu .bio,.elu .suite{display:none}.elu .mots{padding:0 12px 10px;margin-top:-34px}.elu h2{font-size:1.4em}.clan>header{min-height:0}.clan>header img{width:48px;height:44px}.clan>header p{display:none}.cousins{grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px}
-  .fiche{top:calc(62px + var(--ht));width:290px;max-height:calc(100% - 150px);overflow-y:auto}
+  .fiche{top:calc(62px + var(--ht));width:290px;max-height:calc(100% - 76px - var(--barre,67px) - var(--ht) - var(--hb));overflow-y:auto}
   body:has(.pays) .guide{top:calc(64px + var(--ht));width:min(480px,calc(100vw - 144px - var(--hg) - var(--hd)))}
   .fenetre{--l:760px}.fenetre>header{padding-bottom:4px}.fenetre>header h2{font-size:1.15em}.tete .res small{display:none}
   .chef .txt{display:none}.consigne{top:auto;bottom:calc(6px + var(--hb));font-size:.86em;padding:4px 14px}
