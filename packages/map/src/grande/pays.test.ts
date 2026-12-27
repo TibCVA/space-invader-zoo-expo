@@ -5,7 +5,7 @@ import { anchorCell } from './anchors.js';
 import { integriteDesMurs } from './barrieres.js';
 import { buildTerrain, buildWorld } from './build.js';
 import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
-import { PORTES, TIER_POWER } from './objects.js';
+import { ARTIFACT_POOL, PORTES, TIER_POWER } from './objects.js';
 import { detourImpose } from './passages.js';
 import { START_KEYS, START_POSITIONS } from './starts.js';
 import { franchissable } from './terrain.js';
@@ -324,6 +324,41 @@ describe.each(GRAINES)('grande carte : les postes tiennent les voies, graine %d'
       for (let j = i + 1; j < 5; j++) expect(avec[i][j] / sans[i][j], `${START_KEYS[i]} et ${START_KEYS[j]}`).toBeGreaterThanOrEqual(0.6);
     }
     expect(avec[START_KEYS.indexOf('arconsat')][START_KEYS.indexOf('renaudie')]).toBeGreaterThan(8 * JOUR);
+  });
+
+  it('donne à chaque couleur un bureau gardé et un dépôt, à trois à cinq jours l’un de l’autre et jamais sur une voie', () => {
+    const bureaux = w.objects.filter((o) => o.kind === 'tente_clef');
+    const depots = w.objects.filter((o) => o.kind === 'garde_frontiere');
+    expect(bureaux.map((o) => o.data['couleur']).sort()).toEqual(['azur', 'grenat', 'sinople']);
+    expect(depots.map((o) => o.data['couleur']).sort()).toEqual(['azur', 'grenat', 'sinople']);
+    let presDeChezSoi = 0;
+    for (const d of depots) {
+      const nom = String(d.data['name']);
+      const bureau = bureaux.find((o) => o.data['couleur'] === d.data['couleur'])!;
+      expect(d.data['bureau'], nom).toBe(bureau.data['name']);
+      expect(d.data['ecus'], nom).toBe(5000);
+      expect(ARTIFACT_POOL.majeur, nom).toContain(d.data['artifact']);
+      expect(force(bureau), nom).toBeGreaterThanOrEqual(5000);
+      expect(force(bureau), nom).toBeLessThanOrEqual(10000);
+      const champ = marche(w, d.entrance, ferme).dist;
+      const loin = champ[idx(bureau.entrance.col, bureau.entrance.row)] / JOUR;
+      expect(loin, nom).toBeGreaterThanOrEqual(3);
+      expect(loin, nom).toBeLessThanOrEqual(5);
+      const maisons = DEPARTS.map((at) => champ[idx(at.col, at.row)] / JOUR);
+      for (const m of maisons) expect(m, `${nom} injoignable`).toBeGreaterThan(0);
+      if (Math.min(...maisons) < 2) presDeChezSoi++;
+      const i = idx(d.at.col, d.at.row);
+      expect(w.flags[i] & CELL_ROAD, nom).toBe(0);
+      expect(['route', 'chemin'], nom).not.toContain(TERRAINS[w.terrain[i]]);
+      const voie = [-2, -1, 0, 1, 2].some((r) => [-2, -1, 0, 1, 2].some((c) => (w.flags[idx(d.at.col + c, d.at.row + r)] & CELL_ROAD) !== 0));
+      expect(voie, nom).toBe(true);
+    }
+    expect(presDeChezSoi).toBeGreaterThanOrEqual(1);
+    /* Un dépôt fermé ne coupe la route de personne. */
+    const clos = Uint8Array.from(ferme);
+    for (const d of depots) clos[idx(d.entrance.col, d.entrance.row)] = 1;
+    const depuis = marche(w, DEPARTS[0], clos).dist;
+    for (const at of DEPARTS) expect(depuis[idx(at.col, at.row)]).toBeGreaterThanOrEqual(0);
   });
 
   it('mène un chemin à la porte de chaque mine, tous reliés à la grande route', () => {

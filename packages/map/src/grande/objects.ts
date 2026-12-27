@@ -24,6 +24,7 @@ import {
 import { anchorCell } from './anchors.js';
 import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
 import { FORCE_GRANDE_DEMEURE, GRANDES_DEMEURES, GRANDS_REPAIRES } from './grands-lieux.js';
+import { ECUS_SAISIS, FORCE_BUREAU, LAISSEZ_PASSER } from './laissez-passer.js';
 import { passagesDuPays, toutSeRejoint } from './passages.js';
 import { LIEUX_DITS } from './lieux-dits.js';
 import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS } from './starts.js';
@@ -441,6 +442,7 @@ export function fixedPlots(): Plot[] {
   for (const a of FIXED_ARTIFACTS) plots.push({ at: a.at, radius: 1 });
   for (const q of GRANDES_QUETES) plots.push({ at: q.at, radius: 2 });
   for (const g of [...GRANDS_REPAIRES, ...GRANDES_DEMEURES]) plots.push({ at: g.at, radius: 1 });
+  for (const l of LAISSEZ_PASSER) plots.push({ at: l.bureau.at, radius: 1 }, { at: l.depot.at, radius: 1 });
   return plots;
 }
 
@@ -925,6 +927,8 @@ export const ECART_MINIMAL: Readonly<Record<string, number>> = {
   borne: 10,
   coffre: 5,
   garde: 4,
+  tente_clef: 30,
+  garde_frontiere: 30,
 };
 
 /** La clef d'espacement d'un lieu : ce qui décide s'il « ressemble » à un autre. */
@@ -1657,6 +1661,24 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
       at,
       { creature: g.creature, stock: 0, name: `${NOMS_DEMEURES[g.creature]} ${g.lieu}` },
       { guard: gardeEntre(rng, FORCE_GRANDE_DEMEURE[0], FORCE_GRANDE_DEMEURE[1], clan, 9000), fixe: true },
+    );
+  }
+
+  /* 6 ter — Les laissez-passer : trois bureaux gardés, trois dépôts des saisies fermés à double tour. */
+  for (const { couleur, bureau, depot } of LAISSEZ_PASSER) {
+    place(
+      b,
+      'tente_clef',
+      bureau.at,
+      { couleur, name: bureau.name },
+      { guard: gardeEntre(rng, FORCE_BUREAU[0], FORCE_BUREAU[1], maisonDe(b, bureau.at, {})), fixe: true },
+    );
+    place(
+      b,
+      'garde_frontiere',
+      depot.at,
+      { couleur, name: depot.name, bureau: bureau.name, ecus: ECUS_SAISIS, artifact: tirerArtefact(b, rng, 'majeur') },
+      { fixe: true },
     );
   }
 
