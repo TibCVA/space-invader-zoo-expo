@@ -25,6 +25,7 @@ import { anchorCell } from './anchors.js';
 import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
 import { FORCE_GRANDE_DEMEURE, GRANDES_DEMEURES, GRANDS_REPAIRES } from './grands-lieux.js';
 import { ECUS_SAISIS, FORCE_BUREAU, LAISSEZ_PASSER } from './laissez-passer.js';
+import { tracerEmbranchements } from './embranchements.js';
 import { passagesDuPays, toutSeRejoint } from './passages.js';
 import { LIEUX_DITS } from './lieux-dits.js';
 import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS } from './starts.js';
@@ -197,7 +198,16 @@ const INN_SITES: readonly SiteSpec[] = [
   { key: 'auberge_clavelieres', kind: 'auberge', at: c(18, 202), label: 'Auberge des Clavelières', clear: 1 },
   { key: 'auberge_chambonie', kind: 'auberge', at: c(110, 221), label: 'Auberge de la Chambonie', clear: 1 },
   { key: 'auberge_loge', kind: 'auberge', at: c(143, 226), label: 'Auberge de la Loge', clear: 1 },
+  /* Les relais, à mi-chemin des longues routes : on y arrive le soir, et l'on repart avec toutes ses jambes. */
+  { key: 'relais_gouterle', kind: 'auberge', at: c(84, 79), label: 'Relais de la Gouterle', clear: 1 },
+  { key: 'relais_brissay', kind: 'auberge', at: c(76, 41), label: 'Relais de Brissay', clear: 1 },
+  { key: 'relais_loge_dubost', kind: 'auberge', at: c(124, 174), label: 'Relais de la Loge Dubost', clear: 1 },
+  { key: 'relais_chamousset', kind: 'auberge', at: c(112, 191), label: 'Relais de Chamousset', clear: 1 },
+  { key: 'relais_jalerie', kind: 'auberge', at: c(77, 187), label: 'Relais de la Jalerie', clear: 1 },
 ];
+
+/** Passé la Porte du Pic Haut, la Grande Chaussée s'enfonce dans une gorge : quelqu'un y a versé. */
+const CHARRETTE = { at: c(77, 71), name: 'Charrette renversée de la Grande Chaussée', resource: 'filDor', amount: 4, ecus: 600 } as const;
 
 interface MineSpec {
   key: string;
@@ -1297,18 +1307,31 @@ const JOUR_DE_MARCHE = 1800;
 /** Horizon d'équilibrage des départs, en points de marche. */
 const BALANCE_BUDGET = 4500;
 
+const PAR_CODE: readonly number[] = TERRAINS.map((t) => TERRAIN_COST[t]);
 function terrainCostOf(code: number): number {
-  return TERRAIN_COST[TERRAINS[code] ?? 'prairie'];
+  return PAR_CODE[code] ?? TERRAIN_COST.prairie;
+}
+
+/** Ce que coûte d'entrer dans une case : zéro si l'on n'y entre pas. Le drapeau fait foi : une barre rocheuse ne se
+ *  marche pas, un pont se marche comme un chemin. */
+function coutDEntree(ctx: ObjectContext, i: number): number {
+  if ((ctx.flags[i] & CELL_PASSABLE) === 0) return 0;
+  return ctx.terrain[i] === T.eau ? TERRAIN_COST.chemin : terrainCostOf(ctx.terrain[i]);
 }
 
 /** Dijkstra en huit directions, plafonné au budget. Coûts de terrain du brief. */
-export function costFieldFrom(ctx: ObjectContext, from: MapCoord, budget: number): Int32Array {
-  const dist = new Int32Array(CELLS).fill(0x7fffffff);
+export function costFieldFrom(ctx: ObjectContext, from: MapCoord | readonly number[], budget: number): Int32Array {
+  /* La boucle la plus parcourue du semeur : ses constantes et ses prix sont sous la main. */
+  const [cols, rows, cells, dcs, drs] = [COLS, ROWS, CELLS, NDC, NDR];
+  const pas = new Int32Array(cells);
+  for (let i = 0; i < cells; i++) pas[i] = coutDEntree(ctx, i);
+  const dist = new Int32Array(cells).fill(0x7fffffff);
   const heap = new IntHeap(1 << 14);
-  const start = idx(from.col, from.row);
-  dist[start] = 0;
-  heap.push(0, start);
-  const closed = new Uint8Array(CELLS);
+  for (const start of 'col' in from ? [idx(from.col, from.row)] : from) {
+    dist[start] = 0;
+    heap.push(0, start);
+  }
+  const closed = new Uint8Array(cells);
 
   while (heap.length > 0) {
     const cur = heap.pop();
@@ -1317,21 +1340,18 @@ export function costFieldFrom(ctx: ObjectContext, from: MapCoord, budget: number
     closed[cur] = 1;
     const g = dist[cur];
     if (g >= budget) continue;
-    const col = cur % COLS;
-    const row = (cur / COLS) | 0;
+    const col = cur % cols;
+    const row = (cur / cols) | 0;
     for (let k = 0; k < 8; k++) {
-      const nc = col + NDC[k];
-      const nr = row + NDR[k];
-      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
-      const j = nr * COLS + nc;
-      if (closed[j] === 1) continue;
-      /* Le drapeau fait foi : une barre rocheuse ne se marche pas, un pont se marche comme un chemin. Le champ
-         passait à travers les murs, et l'on équilibrait des départs qui ne pouvaient pas se rejoindre par là. */
-      if ((ctx.flags[j] & CELL_PASSABLE) === 0) continue;
-      const code = ctx.terrain[j];
-      let step = code === T.eau ? TERRAIN_COST.chemin : terrainCostOf(code);
-      if (NDC[k] !== 0 && NDR[k] !== 0) step = Math.trunc((step * 141) / 100);
-      const g2 = g + step;
+      const dc = dcs[k];
+      const dr = drs[k];
+      const nc = col + dc;
+      const nr = row + dr;
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const j = nr * cols + nc;
+      const prix = pas[j];
+      if (prix === 0 || closed[j] === 1) continue;
+      const g2 = g + (dc !== 0 && dr !== 0 ? Math.trunc((prix * 141) / 100) : prix);
       if (g2 >= dist[j] || g2 > budget) continue;
       dist[j] = g2;
       heap.push(g2, j);
@@ -1568,6 +1588,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
     const at = snap(b, s.at, 4) ?? s.at;
     place(b, 'auberge', at, { name: s.label }, { fixe: true });
   }
+  place(b, 'caravane', CHARRETTE.at, { name: CHARRETTE.name, resource: CHARRETTE.resource, amount: CHARRETTE.amount, ecus: CHARRETTE.ecus }, { fixe: true });
   for (const s of QUEST_SITES) {
     const at = snap(b, s.at, 4) ?? s.at;
     const d = s.doleance;
@@ -1719,6 +1740,8 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
   /* 8 bis — La densification (docs/08-PLAN-AAA.md, lot 1.1). */
   seedDensification(b, rng, ctx, startDist, caches, routeDist);
   seedPiles(b, rng, caches);
+  seedBoutsDuMonde(b, rng, ctx);
+  seedLongDesRoutes(b, rng, ctx, startDist);
   seedCouverture(b, rng, ctx);
 
   /* Les demeures d'abord prennent leur rang définitif : on n'équilibre que ce qui ne bougera plus. */
@@ -1891,9 +1914,9 @@ function seedArtifacts(b: Builder, rng: RngState, caches: Record<1 | 2 | 3, numb
 
 function seedPiles(b: Builder, rng: RngState, caches: Record<1 | 2 | 3, number[]>): void {
   const plan: { ring: 1 | 2 | 3; count: number }[] = [
-    { ring: 1, count: 80 },
-    { ring: 2, count: 75 },
-    { ring: 3, count: 55 },
+    { ring: 1, count: 78 },
+    { ring: 2, count: 56 },
+    { ring: 3, count: 34 },
   ];
   for (const entry of plan) {
     for (let k = 0; k < entry.count; k++) {
@@ -2554,6 +2577,183 @@ function nomDeRepaire(b: Builder, nom: string, at: MapCoord): string {
   if (b.noms.has(nom)) return nommer(b, nom, at);
   b.noms.add(nom);
   return nom;
+}
+
+/** Un petit lieu au bord de la route tous les 900 points de marche, une demi-journée : nulle étape sans rien. */
+const PAS_DE_ROUTE = 900;
+/** Un budget de marche que nul trajet n'atteint. */
+const SANS_BORNE = 0x3fffffff;
+/** Sur les autres routes écrites : jamais plus de 0,7 jour entre deux lieux. */
+const CREUX_DE_ROUTE = 630;
+const BIENS_DE_ROUTE: readonly ResourceKey[] = ['sel', 'fer', 'bois', 'granit', 'essence', 'filDor'];
+
+/** Pose un petit lieu à une ou deux cases de la voie : une caravane, une compagnie, à défaut un tas. */
+function poserAuBord(b: Builder, rng: RngState, startDist: Uint16Array, i: number): MapCoord | null {
+  const autour: MapCoord[] = [];
+  for (let dr = -2; dr <= 2; dr++) {
+    for (let dc = -2; dc <= 2; dc++) {
+      const at = { col: (i % COLS) + dc, row: ((i / COLS) | 0) + dr };
+      if (!isFree(b, at.col, at.row)) continue;
+      const j = idx(at.col, at.row);
+      if ((b.ctx.flags[j] & CELL_ROAD) !== 0 || TERRAINS[b.ctx.terrain[j]] === 'eau') continue;
+      /* Du même côté du rocher que la voie : un pas suffit pour y aller. */
+      if (Math.max(Math.abs(dr), Math.abs(dc)) === 2 && !isFree(b, (i % COLS) + Math.trunc(dc / 2), ((i / COLS) | 0) + Math.trunc(dr / 2))) continue;
+      autour.push(at);
+    }
+  }
+  shuffle(rng, autour);
+  for (const facteur of [10000, 5000]) {
+    for (const kind of ['caravane', 'garde', 'ressource'] as const) {
+      const resource = BIENS_DE_ROUTE[nextInt(rng, 0, BIENS_DE_ROUTE.length - 1)];
+      const at = autour.find((q) => assezLoin(b, kind, kind === 'ressource' ? { resource } : {}, q.col, q.row, facteur));
+      if (!at) continue;
+      const ring = ringAt(startDist, at.col, at.row);
+      if (kind === 'caravane') {
+        return place(b, kind, at, { name: nommer(b, 'Caravane', at), resource, amount: 3 + nextInt(rng, 0, 4), ecus: 300 + nextInt(rng, 0, 4) * 100 }) && at;
+      }
+      if (kind === 'ressource') return place(b, kind, at, { resource, amount: pileAmount(rng, resource, ring) }) && at;
+      const troupe = guardFor(rng, ring, 3, poidsDeGarde('garde', {}), maisonDe(b, at, {}));
+      return place(b, kind, at, { ring, butin: bagageDe(rng, ring), name: nomDeCompagnie(b, rng, troupe, at) }, { guard: troupe }) && at;
+    }
+  }
+  return null;
+}
+
+/** Marque les cases d'où l'on voit un lieu : son entrée est à deux cases au plus. */
+function servir(servi: Uint8Array, at: MapCoord): void {
+  for (let dr = -2; dr <= 2; dr++) {
+    for (let dc = -2; dc <= 2; dc++) {
+      const [col, row] = [at.col + dc, at.row + dr];
+      if (col >= 0 && row >= 0 && col < COLS && row < ROWS) servi[idx(col, row)] = 1;
+    }
+  }
+}
+
+/** Les routes écrites, jusqu'aux bords de la carte : on garnit l'endroit le plus loin de tout, tant qu'il y en a un. */
+function garnirLesRoutes(b: Builder, rng: RngState, ctx: ObjectContext, startDist: Uint16Array, servi: Uint8Array): void {
+  const voies: ObjectContext = { ...ctx, flags: ctx.flags.map((f) => ((f & CELL_ROAD) !== 0 ? f : f & ~CELL_PASSABLE)) };
+  const toutes: number[] = [];
+  for (let i = 0; i < CELLS; i++) if (passable(voies, i)) toutes.push(i);
+  const sourds = new Set<number>();
+  for (let n = 0; n < 24; n++) {
+    const loin = costFieldFrom(voies, toutes.filter((i) => servi[i] === 1), SANS_BORNE);
+    let pire = -1;
+    for (const i of toutes) {
+      if (loin[i] < CREUX_DE_ROUTE || loin[i] > SANS_BORNE || sourds.has(i)) continue;
+      if (pire < 0 || loin[i] > loin[pire]) pire = i;
+    }
+    if (pire < 0) return;
+    const at = poserAuBord(b, rng, startDist, pire);
+    if (at) servir(servi, at);
+    else sourds.add(pire);
+  }
+}
+
+/** Les dix trajets de capitale à capitale, refaits à pied sur les chemins tels qu'ils seront peints : là où l'on
+ *  marcherait plus d'une demi-journée sans rien voir, on pose quelque chose. Rend vrai s'il a posé une
+ *  caravane : elle a son bout de chemin, qui peut détourner la route. */
+function garnirLesTrajets(b: Builder, rng: RngState, ctx: ObjectContext, startDist: Uint16Array, servi: Uint8Array): boolean {
+  const peint: ObjectContext = { ...ctx, terrain: Uint8Array.from(ctx.terrain), flags: Uint16Array.from(ctx.flags) };
+  tracerEmbranchements(peint.terrain, peint.flags, b.objects);
+  for (const o of b.objects) {
+    for (const f of o.footprint) if (f.col !== o.entrance.col || f.row !== o.entrance.row) peint.flags[idx(f.col, f.row)] &= ~CELL_PASSABLE;
+  }
+  const caravanes = b.parCle.get('caravane')?.length ?? 0;
+  for (const de of START_KEYS) {
+    const champ = costFieldFrom(peint, START_POSITIONS[de].at, SANS_BORNE);
+    /* Dans les deux sens, et par l'une ou l'autre main : en rase campagne, plusieurs routes se valent. */
+    for (const [a, main] of START_KEYS.filter((k) => k !== de).flatMap((k) => [[k, 0], [k, 7]] as const)) {
+      /* On redescend le champ de l'arrivée au départ : la case d'où l'on est venu est celle qui coûte le moins, une
+         fois payé le pas de biais. */
+      const voie: number[] = [];
+      for (let i = idx(START_POSITIONS[a].at.col, START_POSITIONS[a].at.row); ; ) {
+        voie.push(i);
+        if (champ[i] === 0) break;
+        const pas = coutDEntree(peint, i);
+        let mieux = -1;
+        let cout = Number.POSITIVE_INFINITY;
+        for (let n = 0; n < 8; n++) {
+          const k = n ^ main;
+          const col = (i % COLS) + NDC[k];
+          const row = ((i / COLS) | 0) + NDR[k];
+          if (col < 0 || row < 0 || col >= COLS || row >= ROWS) continue;
+          const j = row * COLS + col;
+          const total = champ[j] + (NDC[k] !== 0 && NDR[k] !== 0 ? Math.trunc((pas * 141) / 100) : pas);
+          if (champ[j] < champ[i] && total < cout) [mieux, cout] = [j, total];
+        }
+        if (mieux < 0) break;
+        i = mieux;
+      }
+      let dernier = 0;
+      for (let k = 0; k < voie.length; k++) {
+        if (servi[voie[k]] === 1) {
+          dernier = k;
+          continue;
+        }
+        if (champ[voie[dernier]] - champ[voie[k]] < PAS_DE_ROUTE) continue;
+        /* Le dernier endroit, en reculant, où quelque chose tient. */
+        for (let q = k; q > dernier; q--) {
+          const at = poserAuBord(b, rng, startDist, voie[q]);
+          if (!at) continue;
+          servir(servi, at);
+          dernier = q;
+          break;
+        }
+      }
+    }
+  }
+  return (b.parCle.get('caravane')?.length ?? 0) > caravanes;
+}
+
+/** Nulle étape sans rien. */
+function seedLongDesRoutes(b: Builder, rng: RngState, ctx: ObjectContext, startDist: Uint16Array): void {
+  const servi = new Uint8Array(CELLS);
+  for (const o of b.objects) servir(servi, o.entrance);
+  garnirLesRoutes(b, rng, ctx, startDist, servi);
+  for (let tour = 0; tour < 3; tour++) if (!garnirLesTrajets(b, rng, ctx, startDist, servi)) return;
+}
+
+/** Au bout des chemins, à plus de 0,7 jour du réseau écrit, quelque chose récompense la curiosité : un coffre ou un
+ *  artefact commun, dix par graine au plus, les plus lointains d'abord. */
+const BOUTS_DU_MONDE = 10;
+const LOIN_DU_RESEAU = 1260;
+
+function seedBoutsDuMonde(b: Builder, rng: RngState, ctx: ObjectContext): void {
+  const loin = distanceAuReseau(ctx);
+  const bouts = b.objects
+    .filter((o) => o.kind !== 'ressource' && o.kind !== 'coffre' && o.kind !== 'garde')
+    .map((o) => ({ at: o.entrance, d: loin[idx(o.entrance.col, o.entrance.row)] }))
+    .filter((o) => o.d >= LOIN_DU_RESEAU && o.d < SANS_BORNE)
+    .sort((x, y) => y.d - x.d);
+  const pris: MapCoord[] = [];
+  for (const { at } of bouts) {
+    if (pris.length >= BOUTS_DU_MONDE) break;
+    if (pris.some((q) => Math.max(Math.abs(q.col - at.col), Math.abs(q.row - at.row)) < 12)) continue;
+    const kind = pris.length % 3 === 2 ? 'artefact' : 'coffre';
+    const autour: MapCoord[] = [];
+    for (let dr = -3; dr <= 3; dr++) {
+      for (let dc = -3; dc <= 3; dc++) {
+        const q = { col: at.col + dc, row: at.row + dr };
+        const j = idx(q.col, q.row);
+        if (!isFree(b, q.col, q.row) || TERRAINS[ctx.terrain[j]] === 'eau' || loin[j] >= SANS_BORNE) continue;
+        if (Math.abs(loin[j] - loin[idx(at.col, at.row)]) < 700 && assezLoin(b, kind, {}, q.col, q.row)) autour.push(q);
+      }
+    }
+    if (autour.length === 0) continue;
+    const q = autour[nextInt(rng, 0, autour.length - 1)];
+    const pose =
+      kind === 'coffre'
+        ? place(b, kind, q, { ecus: (25 + nextInt(rng, 0, 5)) * 100 })
+        : place(b, kind, q, { artifact: tirerArtefact(b, rng, 'commun'), rarity: 'commun' }, { guard: guardFor(rng, 2, 2, poidsDeGarde('artefact', { rarity: 'commun' }), maisonDe(b, q, {})) });
+    if (pose) pris.push(q);
+  }
+}
+
+/** Marche depuis la voie écrite la plus proche. */
+function distanceAuReseau(ctx: ObjectContext): Int32Array {
+  const voies: number[] = [];
+  for (let i = 0; i < CELLS; i++) if ((ctx.flags[i] & CELL_ROAD) !== 0 && passable(ctx, i)) voies.push(i);
+  return costFieldFrom(ctx, voies, SANS_BORNE);
 }
 
 /** La passe de couverture : aucun bloc de 14 × 14 praticable ne reste vide, et le damier se relit décalé d'un
