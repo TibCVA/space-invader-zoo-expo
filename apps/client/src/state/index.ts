@@ -35,7 +35,6 @@ export {
   useApp,
   useAppState,
   viderSauvegarde,
-  viewStore,
 } from './store.js';
 export type { ChargementPartie } from './store.js';
 

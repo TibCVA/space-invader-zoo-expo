@@ -96,9 +96,6 @@ export function subscribe(listener: () => void): () => void {
   };
 }
 
-/** Le magasin tel que le voit une vue PixiJS (`view-contract.ts`). */
-export const viewStore = { get: getState, subscribe };
-
 /* ────────────────────────── Crochets React ──────────────────────────────── */
 
 /** L'état complet. Le rendu ne se déclenche qu'aux mutations réelles. */

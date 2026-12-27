@@ -53,19 +53,5 @@ export function isBootstrapped(): boolean {
   return linked;
 }
 
-/** Versions actives, utiles au diagnostic et à la validation des sauvegardes. */
-export function versions(): { engine: string; content: string; map: string } {
-  return {
-    engine: (content as { ENGINE_VERSION?: string }).ENGINE_VERSION ?? engineVersion(),
-    content: content.CONTENT_VERSION,
-    map: mapPkg.MAP_VERSION,
-  };
-}
-
-function engineVersion(): string {
-  // Importé paresseusement pour éviter toute dépendance circulaire de types.
-  return (globalThis as { __AUVERGNE_ENGINE_VERSION__?: string }).__AUVERGNE_ENGINE_VERSION__ ?? '1.0.0';
-}
-
 export { content, mapPkg as map };
 export * from '@auvergne/engine';

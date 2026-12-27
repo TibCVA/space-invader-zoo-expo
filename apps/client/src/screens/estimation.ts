@@ -31,7 +31,7 @@
  *
  * Il ne calcule aucune règle (non négociable n°4). La puissance d'une armée
  * vient de `armyPower` du moteur, les noms de créature du contenu, la
- * propriété d'un lieu de `render/pavois.ts`. Ce qui est écrit ici, et ici
+ * propriété d'un lieu de `carte/pavois.ts`. Ce qui est écrit ici, et ici
  * seulement, c'est la **mise en mots** : l'échelle des paquets, l'échelle de
  * difficulté et leurs libellés français.
  */
@@ -236,13 +236,6 @@ export interface Regard {
   readonly cols: number;
   /** héros dont l'armée sert de mesure ; `null` si aucun n'est sélectionné */
   readonly heros: HeroInstance | null;
-  /**
-   * Pavois d'affichage des routes `#/demo/*`, construit par
-   * `render/pavois.ts`. La carte le consulte pour planter ses drapeaux ; la
-   * fiche doit consulter le même, sans quoi le drapeau annoncerait une place
-   * prise que le carton déclarerait neutre.
-   */
-  readonly pavoisDemo?: ReadonlyMap<string, PlayerId>;
 }
 
 /** Rang de Reconnaissance à partir duquel un héros compte les rangs adverses. */
@@ -425,7 +418,7 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
   const nature = OBJECT_KIND_LABELS[objet.kind] ?? 'Lieu';
   const matiere = objet.kind === 'ressource' ? (objet.data?.resource as ResourceKey | undefined) : undefined;
   const titre = (objet.data?.name as string | undefined) ?? (matiere ? resourceLabel(matiere) : nature);
-  const proprietaire = proprietaireLieu(etat, objet, regard.pavoisDemo);
+  const proprietaire = proprietaireLieu(etat, objet);
   const aMoi = proprietaire === regard.moi;
   const exacte = visionExacte(regard, objet.at, aMoi);
   const garde = objet.guard ?? [];
