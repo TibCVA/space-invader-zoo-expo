@@ -11,7 +11,8 @@ describe('anecdotes', () => {
     }
   });
   it('couvrent toutes les cités et le nom le plus précis l’emporte', () => {
-    for (const v of VILLAGES) expect(anecdoteDe(v.name), v.name).not.toBeNull();
+    /* Cornillon et le Châtelard n'ont pas d'histoire à eux qu'on ait pu vérifier : ils se taisent plutôt que d'emprunter celle du voisin */
+    for (const v of VILLAGES) expect(anecdoteDe(v.name) === null, v.name).toBe(/Cornillon|Châtelard/.test(v.name));
     expect(anecdoteDe('Le Vieux Chêne de Cervières')?.invente).toBe(true);
     expect(anecdoteDe('Doléance de Cervières')?.titre).toContain('grenades');
   });
