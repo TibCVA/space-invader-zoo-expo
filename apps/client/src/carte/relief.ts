@@ -9,7 +9,9 @@ import { CELL_BRIDGE, TERRAINS, type Terrain, type WorldMap } from '@auvergne/en
 export const FIN = 4;
 /** points de peinture par case (chemins, eau, sous-bois) */
 export const PEINTURE = 8;
+/** mètres d'altitude par unité, pour une case de `CASE` mètres : une case plus petite garde les mêmes pentes */
 const METRES_PAR_UNITE = 38;
+const CASE = 108.5;
 
 const IDX = Object.fromEntries(TERRAINS.map((t, i) => [t, i])) as Record<Terrain, number>;
 
@@ -32,6 +34,8 @@ export interface Pont {
 export interface Relief {
   readonly cols: number;
   readonly rows: number;
+  /** ce qu'une hauteur vaut d'altitude, comparée à la carte de 108,5 m par case */
+  readonly echelle: number;
   readonly hauteurs: Float32Array;
   readonly hc: number;
   readonly hr: number;
@@ -67,8 +71,10 @@ export function bruit2(x: number, y: number): number {
   let g = y - j;
   f = f * f * (3 - 2 * f);
   g = g * g * (3 - 2 * g);
-  const a = hachage(i, j) + (hachage(i + 1, j) - hachage(i, j)) * f;
-  const b = hachage(i, j + 1) + (hachage(i + 1, j + 1) - hachage(i, j + 1)) * f;
+  const p = hachage(i, j);
+  const q = hachage(i, j + 1);
+  const a = p + (hachage(i + 1, j) - p) * f;
+  const b = q + (hachage(i + 1, j + 1) - q) * f;
   return a + (b - a) * g;
 }
 
@@ -77,31 +83,27 @@ export function alea(x: number, y: number, k = 0): number {
   return hachage(x * 7 + k * 131, y * 13 + k * 71);
 }
 
-/** Flou gaussien séparable, bords répétés. */
-function flou(src: Float32Array, w: number, h: number, sigma: number): Float32Array {
+/** Flou gaussien séparable, bords répétés. Là où tout vaut `fond` à portée du flou, rien ne bouge : on passe. */
+function flou(src: Float32Array, w: number, h: number, sigma: number, fond = NaN): Float32Array {
   const r = Math.ceil(sigma * 2.5);
-  const k: number[] = [];
-  let s = 0;
-  for (let i = -r; i <= r; i++) {
-    const v = Math.exp(-(i * i) / (2 * sigma * sigma));
-    k.push(v);
-    s += v;
-  }
-  const a = new Float32Array(w * h);
-  const b = new Float32Array(w * h);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      let v = 0;
-      for (let i = -r; i <= r; i++) v += src[y * w + Math.min(w - 1, Math.max(0, x + i))]! * k[i + r]!;
-      a[y * w + x] = v / s;
+  const k = Float64Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) * (i - r)) / (2 * sigma * sigma)));
+  const s = k.reduce((x, y) => x + y, 0);
+  /* `m` points espacés de `pas`, sur `l` lignes espacées de `saut` */
+  const passe = (de: Float32Array, pas: number, m: number, saut: number, l: number): Float32Array => {
+    const vers = new Float32Array(w * h);
+    for (let o = 0; o < l * saut; o += saut) {
+      let dernier = -Infinity;
+      for (let i = -r; i < m; i++) {
+        if (i + r < m && de[o + (i + r) * pas] !== fond) dernier = i + r;
+        if (i < 0) continue;
+        let v = 0;
+        if (dernier >= i - r) for (let q = 0; q < k.length; q++) v += de[o + Math.min(m - 1, Math.max(0, i + q - r)) * pas]! * k[q]!;
+        vers[o + i * pas] = dernier < i - r ? fond : v / s;
+      }
     }
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      let v = 0;
-      for (let i = -r; i <= r; i++) v += a[Math.min(h - 1, Math.max(0, y + i)) * w + x]! * k[i + r]!;
-      b[y * w + x] = v / s;
-    }
-  return b;
+    return vers;
+  };
+  return passe(passe(src, 1, w, w, h), w, h, 1, w);
 }
 
 interface Reseau {
@@ -158,6 +160,7 @@ function reseau(cols: number, rows: number, est: (i: number) => boolean, lissage
 /** Distance (bornée à `max`) au réseau, échantillonnée à `res` points par case. */
 function distances(segs: Reseau['segments'], w: number, h: number, res: number, max: number, meandre: number): Float32Array {
   const d = new Float32Array(w * h).fill(max);
+  const jeu = meandre * Math.SQRT1_2 + 1e-6;
   for (const [ax, ay, bx, by] of segs) {
     const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - max - meandre) * res));
     const x1 = Math.min(w - 1, Math.ceil((Math.max(ax, bx) + max + meandre) * res));
@@ -170,11 +173,19 @@ function distances(segs: Reseau['segments'], w: number, h: number, res: number, 
       for (let x = x0; x <= x1; x++) {
         const gx = x / res;
         const gy = y / res;
+        const i = y * w + x;
+        /* le méandre ne rapproche jamais de plus que son jeu : inutile de le calculer si un autre segment est déjà plus près */
+        const t0 = Math.min(1, Math.max(0, ((gx - ax) * ux + (gy - ay) * uy) / l2));
+        const qx = gx - ax - t0 * ux;
+        const qy = gy - ay - t0 * uy;
+        const seuil = d[i]! + jeu;
+        if (qx * qx + qy * qy > seuil * seuil) continue;
         const px = gx + (bruit2(gx * 0.9, gy * 0.9) - 0.5) * meandre;
         const py = gy + (bruit2(gx * 0.9 + 50, gy * 0.9 + 20) - 0.5) * meandre;
         const t = Math.min(1, Math.max(0, ((px - ax) * ux + (py - ay) * uy) / l2));
-        const e = Math.hypot(px - ax - t * ux, py - ay - t * uy);
-        const i = y * w + x;
+        const vx = px - ax - t * ux;
+        const vy = py - ay - t * uy;
+        const e = Math.sqrt(vx * vx + vy * vy);
         if (e < d[i]!) d[i] = e;
       }
   }
@@ -264,8 +275,9 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
   const pont = (i: number): boolean => (flags[i]! & CELL_BRIDGE) !== 0;
 
   /* 1. altitude de base, adoucie au-delà de la case pour ôter les marches */
+  const echelle = (monde.metresParCase ?? CASE) / CASE;
   const alt = new Float32Array(n);
-  for (let i = 0; i < n; i++) alt[i] = (elevation[i]! - 500) / METRES_PAR_UNITE;
+  for (let i = 0; i < n; i++) alt[i] = (elevation[i]! - 500) / (METRES_PAR_UNITE * echelle);
   const doux = flou(alt, cols, rows, 1.35);
   const ample = flou(alt, cols, rows, 4);
 
@@ -300,7 +312,7 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
       if (dEau[i]! < 2) dEau[i] = Math.min(2, Math.max(0, dEau[i]! + (bruit2((x / PEINTURE) * 0.62 + 31, (y / PEINTURE) * 0.62 + 7) - 0.5) * 0.5 + (bruit2((x / PEINTURE) * 1.9, (y / PEINTURE) * 1.9 + 60) - 0.5) * 0.2));
     }
   /* les coudes s'arrondissent : l'eau use les angles */
-  dEau = flou(dEau, pw, ph, 1.9);
+  dEau = flou(dEau, pw, ph, 1.9, 2);
   for (let i = 0; i < dEau.length; i++) if (dEau[i]! < 0.5) dEau[i] = Math.max(0, dEau[i]! - (0.5 - dEau[i]!) * 0.35);
   const dRoute = distances(route.segments, pw, ph, PEINTURE, 0.9, 0.16);
   const dChemin = distances(chemin.segments, pw, ph, PEINTURE, LARGE_VOIE, 0.26);
@@ -413,7 +425,9 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
       peinture[i * 4] = 255 * (1 - pas(0.2, 0.4, dRoute[i]!));
       peinture[i * 4 + 1] = 255 * (1 - pas(0.1, 0.34, dChemin[i]!));
       peinture[i * 4 + 2] = Math.max(0, Math.min(255, 128 + (dEau[i]! - 0.5) * 110));
-      peinture[i * 4 + 3] = 255 * pas(0.25, 0.75, bi(foretD, cols, rows, x / PEINTURE - 0.5, y / PEINTURE - 0.5) + (bruit2(x * 0.16, y * 0.16) - 0.5) * 0.35);
+      const bois = bi(foretD, cols, rows, x / PEINTURE - 0.5, y / PEINTURE - 0.5);
+      /* le grain ne se calcule qu'à l'orée : ailleurs il ne change rien */
+      peinture[i * 4 + 3] = bois <= 0.075 ? 0 : bois >= 0.925 ? 255 : 255 * pas(0.25, 0.75, bois + (bruit2(x * 0.16, y * 0.16) - 0.5) * 0.35);
     }
   const mc = cols * 2;
   const mr = rows * 2;
@@ -518,6 +532,7 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
   return {
     cols,
     rows,
+    echelle,
     hauteurs: H,
     hc,
     hr,
