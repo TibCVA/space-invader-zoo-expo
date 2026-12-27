@@ -797,14 +797,14 @@ export class SceneCombat implements Tableau {
     const gros = Math.min(1, degats / 160);
     this.bruit('impact', 1, c.groupe.position);
     void c.fig?.jouer('coup', undefined, this.vitesse);
-    c.fig?.eclat(0xffe6c0, 0.85);
+    c.fig?.eclat(0xffe6c0, 0.6);
     this.effets.flash(p, 0.36 + gros * 0.42, ACIER, 0.15);
     this.particules.emettre({ grain: 'etincelle', en: p, nombre: 14 + gros * 26, couleur: 0xc06a1c, couleur2: 0xb89a60, rayon: 0.16, vitesse: 1.9 + gros * 1.4, vers: sens.clone().multiplyScalar(1.1).setY(0.5), gravite: -4, duree: 0.5, taille: 0.07 });
     if (pertes > 0) {
       this.particules.emettre({ grain: 'debris', en: p, nombre: 10 + Math.min(34, pertes * 2), couleur: 0x8a1510, couleur2: 0x4a0d0a, rayon: 0.08, vitesse: 1.2, vers: sens.clone().multiplyScalar(0.9).setY(0.9), gravite: -5, duree: 0.7, taille: 0.036 });
       this.particules.emettre({ grain: 'fumee', en: p, nombre: 4, couleur: 0x5a1410, rayon: 0.06, vitesse: 0.3, vers: sens.clone().multiplyScalar(0.6), duree: 0.6, taille: 0.24 });
     }
-    this.effets.eclairer(p, 0xffc070, 4 + gros * 7);
+    this.effets.eclairer(p, 0xffc070, 1.6 + gros * 2.6);
     this.cam.secouer(0.018 + gros * 0.05);
     this.ralenti = 0.055 + gros * 0.075;
     this.compter(c, c.compte - pertes);
@@ -881,21 +881,7 @@ export class SceneCombat implements Tableau {
         f.brasier(b.p.groupe.position, 0.3, 6, FEU, 1.2);
         frapper(b, 0.22);
       });
-      else if (id === 'brumes_7') {
-        /* la nuit tombe, l'orage monte de la main du héros, puis frappe rang par rang */
-        f.nuit = 1;
-        await this.attendre(0.35);
-        const nue = main.clone().add(new THREE.Vector3(0, 3.4, -0.6));
-        await f.foudre(nue, main, c);
-        await this.attendre(0.3);
-        await cascade(0.26, async (b) => {
-          const pied = b.p.groupe.position.clone().setY(this.y0 + 0.05);
-          await f.foudre(pied.clone().add(new THREE.Vector3(-0.7, 3.6, -1.1)), pied, c);
-          frapper(b, 0.12);
-        });
-        await this.attendre(0.35);
-        f.nuit = 0;
-      } else if (id === 'racines_2') await cascade(0.1, (b) => {
+      else if (id === 'racines_2') await cascade(0.1, (b) => {
         f.ronces(b.p.groupe.position, b.p.h);
         frapper(b, 0.05);
       });
@@ -922,7 +908,17 @@ export class SceneCombat implements Tableau {
       this.majMurs(apres);
       return this.attendre(0.8);
     }
-    const nefaste = id === 'braises_3' || id === 'brumes_1' || id === 'racines_5';
+    const nefaste = id === 'braises_3' || id === 'brumes_1' || id === 'racines_5' || id === 'brumes_7';
+    /* la nuit tombe, l'orage monte de la main du héros, puis la foudre aveugle les rangs l'un après l'autre */
+    const orage = id === 'brumes_7';
+    if (orage) {
+      f.nuit = 0.7;
+      await this.attendre(0.35);
+      await f.foudre(main.clone().add(new THREE.Vector3(0, 3.4, -0.6)), main, c);
+      await this.attendre(0.3);
+      const loin = (uid: string): number => this.piles.get(uid)?.groupe.position.distanceToSquared(main) ?? 0;
+      touches.sort((a, b) => loin(a) - loin(b));
+    }
     const tous: Promise<void>[] = [];
     let i = 0;
     for (const uid of touches) {
@@ -939,10 +935,14 @@ export class SceneCombat implements Tableau {
       const q = p;
       const rang = i++;
       tous.push((async () => {
-        await this.attendre(rang * 0.09);
+        await this.attendre(rang * (orage ? 0.3 : 0.09));
         /* les racines viennent du sol ; tout le reste part de la main du héros */
-        if (id !== 'racines_5') await f.filer(main, this.coeur(q), c);
         const en = q.groupe.position;
+        if (orage) {
+          const pied = en.clone().setY(this.y0 + 0.05);
+          await f.foudre(pied.clone().add(new THREE.Vector3(-0.7, 3.6, -1.1)), pied, c);
+          void q.fig?.jouer('coup', undefined, this.vitesse);
+        } else if (id !== 'racines_5') await f.filer(main, this.coeur(q), c);
         if (id.startsWith('sources')) f.source(en, q.h);
         else if (id === 'racines_5') f.ronces(en, q.h * 0.6);
         else if (nefaste) f.maudire(en, q.h, id === 'braises_3' ? [0xffc890, 0xb0785a, 0x3a3430] : c);
@@ -963,6 +963,7 @@ export class SceneCombat implements Tableau {
     son(id.startsWith('sources') ? 'soin' : nefaste ? 'malefice' : 'faveur');
     await Promise.all(tous);
     await this.attendre(0.85);
+    f.nuit = 0;
   }
 
   /** Le nom du sort, en grand, une seconde. */

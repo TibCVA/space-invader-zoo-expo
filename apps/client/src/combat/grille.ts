@@ -32,7 +32,7 @@ export function hexDe(x: number, z: number): HexCoord | null {
 export type Teinte = 'rien' | 'portee' | 'chemin' | 'cible' | 'visee' | 'actif' | 'survol' | 'menace' | 'approche' | 'sort' | 'fosse' | 'allie';
 /* rvb, fond, bord */
 const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
-  rien: [1, 0.96, 0.82, 0, 0.3],
+  rien: [1, 0.96, 0.82, 0, 0.25],
   portee: [0.55, 0.85, 0.35, 0.16, 0.34],
   chemin: [1, 0.85, 0.4, 0.42, 0.7],
   cible: [1, 0.24, 0.12, 0.26, 0.85],

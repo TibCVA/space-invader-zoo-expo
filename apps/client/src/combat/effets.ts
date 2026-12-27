@@ -270,7 +270,8 @@ export class Effets {
     const f = this.feux.find((x) => x.force > 0.3 && x.l.position.distanceToSquared(p) < 1) ?? this.feux.reduce((a, b) => (b.force < a.force ? b : a));
     if (f.force > force * 1.5) return;
     f.l.color.set(couleur);
-    f.l.position.copy(p).add(V(0, 0.4, 0.22));
+    /* au-dessus et devant : collée au corps, la lampe le blanchirait */
+    f.l.position.copy(p).add(V(0, 0.8, 0.45));
     f.force = Math.max(f.force, force);
     f.chute = chute;
   }
