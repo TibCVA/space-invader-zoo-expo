@@ -103,6 +103,7 @@ export interface ThinkTiming {
 }
 
 export interface GameOutcome {
+  carte: number;
   seed: number;
   players: number;
   duration: Duration;
@@ -471,6 +472,7 @@ export function simulateGame(partial: Partial<GameOptions> = {}): GameOutcome {
   const winnerBanner = banners.find((b) => b.id === reportedWinner) ?? null;
 
   return {
+    carte: options.carte,
     seed: options.seed,
     players: setup.players.length,
     duration: options.duration,

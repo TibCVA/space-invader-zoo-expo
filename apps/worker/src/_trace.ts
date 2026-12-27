@@ -6,24 +6,25 @@
  * bannière qui plafonne au budget de refus tour après tour est paralysée : ce
  * fichier sert à voir à quel jour et sur quelle commande cela commence.
  *
- * Usage : tsx src/_trace.ts <siège 1..5> [graine] [joueurs] [jours]
+ * Usage : tsx src/_trace.ts <siège 1..5> [graine] [joueurs] [jours] [--carte 5]
  */
-import { bootstrapEngine } from '@auvergne/game';
-import { buildWorld } from '@auvergne/map';
 import { applyCommand, createGame, type GameState, type WorldMap } from '@auvergne/engine';
 import { runBotTurn, resetBotMemory, explainTurn } from '@auvergne/bots';
 
+import { brancher, carteDe } from './cartes.js';
 import { buildSetup, DEFAULT_OPTIONS } from './simulate.js';
 
 function main(): void {
-  const seat = Math.max(1, Number(process.argv[2] ?? 3));
-  const seed = Number(process.argv[3] ?? 1);
-  const players = Number(process.argv[4] ?? 4);
-  const days = Number(process.argv[5] ?? 40);
+  const args = process.argv.slice(2);
+  const carte = carteDe(args);
+  const seat = Math.max(1, Number(args[0] ?? 3));
+  const seed = Number(args[1] ?? 1);
+  const players = Number(args[2] ?? 4);
+  const days = Number(args[3] ?? 40);
 
-  bootstrapEngine();
+  brancher(carte);
   resetBotMemory();
-  const world: WorldMap = buildWorld(seed);
+  const world: WorldMap = carte.buildWorld(seed);
   const setup = buildSetup({
     ...DEFAULT_OPTIONS,
     seed,
