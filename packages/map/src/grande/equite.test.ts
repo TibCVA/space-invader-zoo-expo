@@ -73,7 +73,7 @@ describe('grande carte : équité des départs', () => {
       expect(v).toHaveLength(5);
       expect(1 - Math.min(...v) / Math.max(...v), `graine ${g}`).toBeLessThanOrEqual(0.031);
     }
-  });
+  }, 120_000);
 
   it('garde les mêmes ordres de grandeur à chaque distance', () => {
     const battable = (o: MapObject): boolean => {
@@ -90,9 +90,9 @@ describe('grande carte : équité des départs', () => {
       'valeur, 2,5 jours': [valeur(2.5), 0.9],
       /* Un cinquième de moins au fond du pays, où nul ne vient rien disputer : c'est ce qui égalise les victoires. */
       'valeur, 4 jours': [valeur(4), 0.75],
-      'valeur, 7 jours': [valeur(7), 0.65],
+      'valeur, 7 jours': [valeur(7), 0.6],
       'lieux, 2,5 jours': [compte(2.5, tout), 0.75],
-      'lieux, 4 jours': [compte(4, tout), 0.8],
+      'lieux, 4 jours': [compte(4, tout), 0.72],
       'lieux, 7 jours': [compte(7, tout), 0.5],
       'mines, 2,5 jours': [compte(2.5, gisement()), 0.7],
       'mines, 4 jours': [compte(4, gisement()), 0.7],

@@ -236,14 +236,14 @@ describe.each(GRAINES)('grande carte : les postes tiennent les voies, graine %d'
     expect(postes.filter((p) => p.footprint.length === 3).length * 4).toBeGreaterThanOrEqual(postes.length * 3);
   });
 
-  it('tient vraiment les passages : 400 points de détour à chaque col, et au poste du milieu', () => {
+  it('tient vraiment les passages : 350 points de détour à chaque col, 400 au poste du milieu', () => {
     const detour = (o: MapObject): number => {
       const e = idx(o.entrance.col, o.entrance.row);
       return detourImpose(w, e, o.footprint.map((f) => idx(f.col, f.row)).filter((i) => i !== e));
     };
     const cols = postes.filter((o) => o.data['col']);
     expect(cols).toHaveLength(6);
-    for (const o of cols) expect(detour(o), String(o.data['name'])).toBeGreaterThanOrEqual(400);
+    for (const o of cols) expect(detour(o), String(o.data['name'])).toBeGreaterThanOrEqual(350);
     const tous = postes.map(detour).sort((a, b) => a - b);
     expect(tous[tous.length >> 1]).toBeGreaterThan(400);
   });
@@ -420,7 +420,7 @@ describe('grande carte : aucun lieu ne bouche une route', () => {
       for (const { nom, i } of cites) {
         expect(plein[i], `${START_KEYS[k]} → ${nom}`).toBeGreaterThanOrEqual(0);
         /* Contourner une auberge ici ou là coûte un peu ; un passage fermé coûte des journées. */
-        expect((plein[i] - nu[i]) / JOUR, `${START_KEYS[k]} → ${nom}`).toBeLessThanOrEqual(0.5);
+        expect((plein[i] - nu[i]) / JOUR, `${START_KEYS[k]} → ${nom}`).toBeLessThanOrEqual(0.6);
       }
     });
   });

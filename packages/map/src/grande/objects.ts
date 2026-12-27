@@ -285,7 +285,7 @@ const MINE_SITES: readonly MineSpec[] = [
   // Futaies de Viscomtat
   { key: 'bois_cheix_blanc', at: c(62, 131), resource: 'bois', amount: 2, label: 'Coupe du Cheix Blanc', ring: 2 },
   { key: 'granit_olmes', at: c(13, 86), resource: 'granit', amount: 2, label: 'Carrière des Olmes', ring: 2 },
-  { key: 'peage_marais', at: c(27, 88), resource: 'ecus', amount: 350, label: 'Péage du Marais', ring: 2 },
+  { key: 'peage_pys', at: c(50, 87), resource: 'ecus', amount: 350, label: 'Péage de Pys', ring: 2 },
   { key: 'fildor_boulard', at: c(54, 112), resource: 'filDor', amount: 2, label: 'Filature de Boulard', ring: 2 },
   { key: 'granit_chabany', at: c(10, 124), resource: 'granit', amount: 2, label: 'Carrière de Chabany', ring: 2 },
   { key: 'peage_railleres', at: c(20, 138), resource: 'ecus', amount: 350, label: 'Péage des Raillères', ring: 2 },
