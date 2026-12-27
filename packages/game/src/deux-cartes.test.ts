@@ -59,6 +59,14 @@ describe.each(CARTES.map((c) => c.version))('sur la carte %s', (version) => {
     expect(applyCommand(partie, { type: 'MoveHero', hero: heros.uid, to: { col: monde.cols, row: heros.at.row } }, monde).ok).toBe(false);
     expect(applyCommand(partie, { type: 'MoveHero', hero: heros.uid, to: { col: heros.at.col, row: monde.rows } }, monde).ok).toBe(false);
   });
+
+  it('un sort lancé au-delà du bord est refusé, et ne coûte rien', () => {
+    const heros = partie.heroes[partie.players[partie.activePlayer].heroes[0]!]!;
+    Object.assign(heros, { spells: ['brumes_3'], mana: 50 });
+    const lancer = (col: number, row: number) => applyCommand(partie, { type: 'CastAdventureSpell', hero: heros.uid, spell: 'brumes_3', target: { col, row } }, monde);
+    for (const r of [lancer(monde.cols, 100), lancer(50, monde.rows)]) expect([r.ok, r.state.heroes[heros.uid]!.mana]).toEqual([false, 50]);
+    expect(lancer(monde.cols - 1, monde.rows - 1).ok).toBe(true);
+  });
 });
 
 it('un monde sans capitales écrites prend celles de la carte branchée', async () => {

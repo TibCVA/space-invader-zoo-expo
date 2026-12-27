@@ -68,10 +68,7 @@ function capitalesDe(world: WorldMap): Readonly<Record<string, Capitale>> {
 
 /* ── Validation ─────────────────────────────────────────────────────────── */
 
-export function validateSetup(
-  setup: GameSetup,
-  departs: Readonly<Record<string, unknown>> = mapPack().START_POSITIONS,
-): string[] {
+export function validateSetup(setup: GameSetup, departs: Readonly<Record<string, unknown>>): string[] {
   const errors: string[] = [];
   if (!Number.isInteger(setup.seed)) errors.push('La graine doit être un entier.');
   if (setup.players.length < 2) errors.push('Il faut au moins deux bannières.');

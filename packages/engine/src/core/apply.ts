@@ -50,7 +50,7 @@ import { executeMove, objectAtCell, townAtCell } from './movement.js';
 import { revealFog } from './fog.js';
 import { dailyMovement, endTurn, journal, journalFromEvents, rentrerAuBercail, visionOf } from './turn.js';
 
-import { formatCost, sameCoord, subResources } from './util.js';
+import { formatCost, inBounds, sameCoord, subResources } from './util.js';
 
 /* ── Suites d'un combat contre la garde d'un lieu ───────────────────────── */
 
@@ -709,6 +709,9 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       if (!def) return refuse(state, `Sort inconnu : « ${cmd.spell} ».`);
       if (def.scope === 'combat') {
         return refuse(state, `${def.name} ne se lance qu’en bataille.`);
+      }
+      if (cmd.target && !inBounds(world, cmd.target.col, cmd.target.row)) {
+        return refuse(state, 'Cette case est hors de la carte.');
       }
       const cost = spellCostFor(hero, def);
       if (hero.mana < cost) {
