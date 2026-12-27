@@ -664,7 +664,13 @@ export class SceneAventure implements Tableau {
       } else if (d.o.kind === 'garde_frontiere') {
         g.position.y = d.y - k * k * 1.2;
         g.rotation.z = Math.sin(k * 34) * 0.05 * (1 - k);
-      } else if (d.o.kind !== 'coffre' && d.o.kind !== 'garde') {
+      } else if (d.o.kind === 'coffre') {
+        /* le couvercle bascule sur ses charnières, dépasse un peu, puis tout s'efface */
+        const c = g.children[0]?.children[0];
+        const a = Math.min(1, k / 0.32);
+        if (c) c.rotation.x = -1.95 * (1 - (1 - a) ** 3) - Math.sin(a * Math.PI) * 0.22;
+        g.scale.setScalar(1 - THREE.MathUtils.smoothstep(k, 0.86, 1) + 0.001);
+      } else if (d.o.kind !== 'garde') {
         g.position.y = d.y + Math.sin(k * 1.9) * 0.75;
         g.scale.setScalar((1 + Math.sin(k * Math.PI) * 0.5) * (1 - k ** 4) + 0.001);
       }

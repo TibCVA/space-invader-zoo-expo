@@ -106,7 +106,8 @@ export class Seuils {
     switch (o.kind) {
       case 'coffre': {
         const m = groupe.children[0] as THREE.Mesh | undefined;
-        if (m?.isMesh) {
+        if (m && bati(m)) this.effets.jouer('rayon', { en: p.clone().setY(p.y + 0.12), couleur: OR, duree: 1.1, taille: [0.7, 1.5] });
+        else if (m?.isMesh) {
           this.effets.jouer('coffre', { sur: m, couleur: OR, duree: 1.15 });
           m.visible = false;
         }
