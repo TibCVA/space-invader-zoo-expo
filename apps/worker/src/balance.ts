@@ -539,6 +539,10 @@ function parseArgs(argv: readonly string[]): CliOptions {
         cli.out = value ?? null;
         i++;
         break;
+      case '--carte':
+        cli.carte = Number(value);
+        i++;
+        break;
       case '--rapide':
       case '--fast':
         cli.fast = true;
@@ -558,6 +562,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
             '  --profils a,b     profils affectés aux sièges',
             '  --duree D         eclair | standard | saga',
             '  --victoire V      couronne | derniere_banniere | maitre_marches | chronique',
+            '  --carte N         4 (113 × 184) ou 5 (160 × 262) ; défaut : celle du jour',
             '  --sortie F        écrit le rapport JSON dans le fichier F',
             '  --rapide          ne rejoue pas les commandes',
             '  --json            écrit le JSON sur la sortie standard',
