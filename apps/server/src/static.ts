@@ -102,6 +102,9 @@ export async function registerStatic(
     etag: true,
     lastModified: true,
     setHeaders(reply, path) {
+      /* Un modèle 3D est un gzip : dit tel quel, le greffon de compression n'y touche pas. En « octet-stream »,
+         il le laissait passer en l'annonçant brotli, et le navigateur refusait le fichier. */
+      if (path.endsWith('.bin')) reply.header('content-type', 'application/gzip');
       if (path.endsWith('index.html')) {
         reply.header('cache-control', 'no-cache, must-revalidate');
         return;

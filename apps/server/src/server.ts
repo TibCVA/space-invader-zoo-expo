@@ -114,9 +114,6 @@ export async function buildServer(
     global: true,
     threshold: 1024,
     encodings: ['br', 'gzip', 'deflate'],
-    /* Sans « octet-stream » : les modèles 3D sont déjà en gzip dans leur fichier. Le greffon les laissait
-       passer tels quels mais annonçait du brotli, et le navigateur les refusait. */
-    customTypes: /^text\/(?!event-stream)|[+/](?:json|text|xml)(?:;|$)/u,
   });
 
   registerSecurityHeaders(app);
