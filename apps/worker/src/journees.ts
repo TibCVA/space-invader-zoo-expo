@@ -16,7 +16,7 @@ import { RESOURCE_VALUE, armyPower, createGame, isFootprintBlocked, isPassable, 
 import { estimateBattle, finirLeTour, profileArmy, resetBotMemory, runBotTurn } from '@auvergne/bots';
 
 import { brancher, carteDe } from './cartes.js';
-import { ecart, entete, ligne as ligneDeTableau, moyenne } from './tableau.js';
+import { ecart, entete, hasard, ligne as ligneDeTableau, moyenne } from './tableau.js';
 
 const VOISINS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
@@ -163,6 +163,6 @@ function parDepart(): void {
   for (const [jour, tableau] of releves) {
     console.log(`\n${entete(`Au soir du jour ${String(jour)}`, START_KEYS.map((k) => S[k].label))}`);
     MESURES.forEach((nom, m) => console.log(ligneDeTableau(nom, tableau[m]!)));
-    console.log(`  écart moyen des ${String(MESURES.length)} mesures : ${moyenne(tableau.map((t) => ecart(t.map(moyenne)))).toFixed(1)} %`);
+    console.log(`  écart moyen des ${String(MESURES.length)} mesures : ${moyenne(tableau.map((t) => ecart(t.map(moyenne)))).toFixed(1)} %, dont le hasard ferait ${moyenne(tableau.map(hasard)).toFixed(1)} %`);
   }
 }

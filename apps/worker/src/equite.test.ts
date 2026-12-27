@@ -4,7 +4,7 @@ import { START_KEYS, objectValue } from '@auvergne/map';
 import { RESOURCE_KEYS } from '@auvergne/engine';
 import { carteNumero } from './cartes.js';
 import { relever } from './equite.js';
-import { ecart } from './tableau.js';
+import { ecart, hasard } from './tableau.js';
 
 const GRAINE = 20250816;
 
@@ -42,4 +42,9 @@ it('l’écart vaut zéro quand tout est égal, et cent quand la distance vaut l
   expect(ecart([3, 3, 3, 3, 3])).toBe(0);
   expect(ecart([0, 0, 0])).toBe(0);
   expect(ecart([5, 10, 15])).toBe(100);
+});
+
+it('le hasard ne compte ni ce que la graine fait à tous, ni ce que la carte fait à un départ', () => {
+  expect(hasard([[1, 5, 9], [2, 6, 10], [4, 8, 12]])).toBeCloseTo(0);
+  expect(hasard([[1, 5], [5, 1]])).toBeGreaterThan(100);
 });

@@ -9,7 +9,8 @@
  * sans rien demander au générateur : il ne se note donc pas lui-même.
  *
  * Chaque case du tableau dit la moyenne sur les graines et, entre parenthèses, la pire. L'écart rapporte la
- * distance entre le mieux et le moins bien servi à la moyenne des cinq départs.
+ * distance entre le mieux et le moins bien servi à la moyenne des cinq départs ; « hasard » est ce qu'il
+ * vaudrait entre cinq départs égaux, avec si peu de graines.
  */
 import { HEROES } from '@auvergne/content';
 import { START_KEYS, objectValue } from '@auvergne/map';
@@ -31,7 +32,7 @@ import {
 import { estimateBattle, profileArmy, type ArmyProfile } from '@auvergne/bots';
 
 import { brancher, carteDe, type Carte } from './cartes.js';
-import { ecart, entete, ligne, moyenne } from './tableau.js';
+import { ecart, entete, hasard, ligne, moyenne } from './tableau.js';
 
 const HORIZONS = [1, 2.5, 4, 7] as const;
 /** Ce que pèse l'armée au milieu des semaines un et deux, en armées de départ (relevé de `journees.ts`). */
@@ -146,7 +147,7 @@ function imprimer(carte: Carte, graines: readonly number[]): void {
   console.log(`\nRessource rare à plus de 3 jours : ${String(loin.filter((x) => x.d > 3).length)} cas sur ${String(loin.length)} ; la plus lointaine à ${loin[0]!.d.toFixed(1)} jours (${loin[0]!.qui})`);
   /* Deux lectures : ce que la carte donne toujours aux mêmes, et ce que subissent cinq joueurs dans une partie. */
   console.log(`Indice d’écart, moyenne de ${String(INDICE.length)} mesures à 2,5, 4 et 7 jours (0 % : cinq départs égaux)`);
-  console.log(`  toujours les mêmes, toutes graines confondues : ${moyenne(INDICE.map((m) => ecart(de(m).map(moyenne)))).toFixed(1)} %`);
+  console.log(`  toujours les mêmes, toutes graines confondues : ${moyenne(INDICE.map((m) => ecart(de(m).map(moyenne)))).toFixed(1)} %, dont le hasard ferait ${moyenne(INDICE.map((m) => hasard(de(m)))).toFixed(1)} %`);
   console.log(`  dans une partie donnée, en moyenne            : ${moyenne(releves.map((r) => moyenne(INDICE.map((m) => ecart(START_KEYS.map((k) => r[k][m]!)))))).toFixed(1)} %`);
 }
 

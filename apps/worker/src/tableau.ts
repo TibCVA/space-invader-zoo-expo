@@ -8,13 +8,29 @@ export function ecart(parDepart: readonly number[]): number {
   return m === 0 ? 0 : (100 * (Math.max(...parDepart) - Math.min(...parDepart))) / m;
 }
 
+/**
+ * L'écart que le tirage des graines donnerait à cinq départs égaux, en %. Un écart qui ne le dépasse pas
+ * franchement ne prouve rien. (Bruit de `releves[départ][graine]` une fois ôté ce que la graine fait à tous ;
+ * 2,326 est l'étendue moyenne de cinq tirages d'une loi normale.)
+ */
+export function hasard(releves: readonly (readonly number[])[]): number {
+  const n = releves[0]!.length;
+  const departs = releves.map(moyenne);
+  const graines = releves[0]!.map((_, g) => moyenne(releves.map((xs) => xs[g]!)));
+  const m = moyenne(departs);
+  if (m === 0) return 0;
+  const carres = releves.flatMap((xs, d) => xs.map((x, g) => (x - departs[d]! - graines[g]! + m) ** 2));
+  const variance = carres.reduce((a, b) => a + b, 0) / ((releves.length - 1) * (n - 1));
+  return (100 * 2.326 * Math.sqrt(variance / n)) / m;
+}
+
 const NOM = 34;
 const COLONNE = 16;
-export const entete = (titre: string, departs: readonly string[]): string => titre.padEnd(NOM) + departs.map((d) => d.padStart(COLONNE)).join('') + '     écart';
+export const entete = (titre: string, departs: readonly string[]): string => titre.padEnd(NOM) + departs.map((d) => d.padStart(COLONNE)).join('') + '     écart    hasard';
 
 /** `releves[départ][graine]` ; `moins` : ici le mieux est le plus petit, le pire cas est donc le plus grand. */
 export function ligne(nom: string, releves: readonly (readonly number[])[], moins = false): string {
   const n = (x: number): string => (x >= 100 ? Math.round(x).toString() : x.toFixed(1));
   const cases = releves.map((xs) => `${n(moyenne(xs))} (${n(moins ? Math.max(...xs) : Math.min(...xs))})`.padStart(COLONNE));
-  return `${`  ${nom}`.padEnd(NOM)}${cases.join('')}  ${`${ecart(releves.map(moyenne)).toFixed(0)} %`.padStart(8)}`;
+  return `${`  ${nom}`.padEnd(NOM)}${cases.join('')}  ${`${ecart(releves.map(moyenne)).toFixed(0)} %`.padStart(8)}${`${hasard(releves).toFixed(0)} %`.padStart(10)}`;
 }
