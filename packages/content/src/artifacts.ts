@@ -1,5 +1,5 @@
 /**
- * Les artefacts du Forez : cinquante-cinq pièces réparties en quatre raretés
+ * Les artefacts du Forez : soixante pièces réparties en quatre raretés
  * et dix emplacements, dont trois ensembles complets.
  *
  * Rien de « générique » : ce sont des objets de pays — brodequins ferrés,
@@ -30,7 +30,10 @@ export interface ArtifactSetDef {
   bonusText: string;
 }
 
-type Row = Omit<ArtifactDef, 'icon'>;
+type Row = Omit<ArtifactDef, 'icon'> & {
+  /** l'image d'une pièce de même allure, quand celle-ci n'a pas la sienne */
+  image?: ArtifactId;
+};
 
 /* ── Communs ─────────────────────────────────────────────────────────────── */
 
@@ -469,6 +472,80 @@ const MAJEURS: readonly Row[] = [
   },
 ];
 
+/* ── Prix d'aventure ─────────────────────────────────────────────────────── */
+
+/**
+ * Au bout d'une aventure de la grande carte, et nulle part ailleurs : aucun tirage ne les connaît,
+ * il n'y en a qu'un de chaque dans la partie (`aventures.ts`).
+ */
+const PRIX_D_AVENTURE: readonly Row[] = [
+  {
+    id: 'veste_de_mimi',
+    name: 'Veste de Mimi',
+    slot: 'torse',
+    rarity: 'majeur',
+    image: 'haubert_dardoise',
+    effects: [
+      { kind: 'defense_bp', bp: 11000 },
+      { kind: 'morale', value: 1 },
+    ],
+    primary: { garde: 1 },
+    lore: 'Laine du pays, tricotée pour le dernier debout, donc un peu large. Un des boutons a beaucoup voyagé. Elle gratte, et l’on ne discute pas.',
+  },
+  {
+    id: 'sabots_de_montperoux',
+    name: 'Sabots de Montperoux',
+    slot: 'pieds',
+    rarity: 'majeur',
+    image: 'bottes_de_sept_layons',
+    effects: [
+      { kind: 'movement', value: 300 },
+      { kind: 'terrain_cost_bp', terrain: 'foret', bp: 9000 },
+    ],
+    primary: { garde: 1 },
+    lore: 'Un gauche, un droit, pointure quarante-sept, enfin réunis. L’un a passé des années sous un chêne, l’autre sous une table. Avec trois paires de chaussettes, on irait n’importe où.',
+  },
+  {
+    id: 'carnet_du_voyageur',
+    name: 'Carnet du voyageur',
+    slot: 'relique',
+    rarity: 'majeur',
+    image: 'carte_du_senechal',
+    effects: [
+      { kind: 'vision', value: 2 },
+      { kind: 'xp_bp', bp: 11000 },
+    ],
+    primary: { savoir: 1 },
+    lore: 'Onze pages sur un lit, trois sur une fontaine, une demi-ligne sur un siège. Il n’a rien vu de ce qu’on voulait lui montrer, et tout le reste. La dernière page est blanche : elle est pour vous.',
+  },
+  {
+    id: 'gaston',
+    name: 'Gaston',
+    slot: 'anneau1',
+    rarity: 'majeur',
+    image: 'anneau_du_grand_livre',
+    effects: [
+      { kind: 'siege_damage_bp', bp: 12000 },
+      { kind: 'fortune', value: 1 },
+    ],
+    primary: { vaillance: 1 },
+    lore: 'Un trou de Chausseterre, en parfait état. Il se porte au doigt : un anneau n’est jamais qu’un trou bien élevé. Posé au pied d’un rempart, il fait le reste.',
+  },
+  {
+    id: 'caillou_de_la_chomette',
+    name: 'Caillou de La Chomette',
+    slot: 'ceinture',
+    rarity: 'majeur',
+    image: 'ceinture_aux_douze_bourses',
+    effects: [
+      { kind: 'mana_regen', value: 3 },
+      { kind: 'resist_bp', bp: 1000 },
+    ],
+    primary: { mystique: 1 },
+    lore: 'On le range le soir dans une bourse, on le retrouve au matin dans celle d’à côté. Il ne fait pas de bruit, il ne demande rien. Il se rapproche, c’est tout.',
+  },
+];
+
 /* ── Reliques ────────────────────────────────────────────────────────────── */
 
 const RELIQUES: readonly Row[] = [
@@ -639,8 +716,8 @@ export const ARTIFACT_SETS: readonly ArtifactSetDef[] = [
 /* ── Assemblage ──────────────────────────────────────────────────────────── */
 
 function build(): ArtifactDef[] {
-  const rows: readonly Row[] = [...COMMUNS, ...RARES, ...MAJEURS, ...RELIQUES];
-  return rows.map((row) => ({ ...row, icon: `artefact_${row.id}` }));
+  const rows: readonly Row[] = [...COMMUNS, ...RARES, ...MAJEURS, ...PRIX_D_AVENTURE, ...RELIQUES];
+  return rows.map(({ image, ...row }) => ({ ...row, icon: `artefact_${image ?? row.id}` }));
 }
 
 export const ARTIFACT_LIST: readonly ArtifactDef[] = build();
