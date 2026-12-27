@@ -103,6 +103,11 @@ export interface StoredParty {
   statut: PartyStatus;
   /** Incrémenté à chaque mutation acceptée. Ne recule jamais. */
   seq: number;
+  /**
+   * `seq` du dernier coup : ordre joué, tour passé, ordinateur qui enchaîne. S'asseoir ou partir
+   * avance `seq` sans toucher au jeu. Absent des parties d'avant : on s'en tient alors à `seq`.
+   */
+  seqJeu?: number;
   activePlayer: PlayerId | null;
   versions: SaveVersions;
   joueurs: StoredSeat[];

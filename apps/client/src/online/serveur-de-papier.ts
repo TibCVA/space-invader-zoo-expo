@@ -28,6 +28,8 @@ export interface ServeurDePapier {
   jeu(): GameState;
   /** bricole l'état, comme le ferait un autre joueur ou l'ordinateur */
   changer(f: (g: GameState) => void): void;
+  /** un cousin s'assoit ou part : la séquence avance, le plateau non */
+  asseoir(texte: string): void;
   /** l'adversaire joue */
   jouer(commande: Command): void;
   etat(moi: PlayerId): PartyStatePayload;
@@ -54,6 +56,7 @@ export function serveurDePapier(setup: GameSetup, world: WorldMap): ServeurDePap
   const autre = depart.turnOrder.find((p) => p !== moi)!;
   let etat = serializeState(depart);
   let seq = 4;
+  let seqJeu = 4;
   const clefs = new Set<string>();
   const requetes: string[] = [];
   const attendre = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -74,13 +77,19 @@ export function serveurDePapier(setup: GameSetup, world: WorldMap): ServeurDePap
       const g = s.jeu();
       f(g);
       etat = serializeState(g);
+      seqJeu = seq += 1;
+    },
+    asseoir(texte) {
+      const g = s.jeu();
+      g.journal.push({ turn: g.turn, player: null, text: texte, kind: 'info' });
+      etat = serializeState(g);
       seq += 1;
     },
     jouer(commande) {
       const r = applyCommand(s.jeu(), commande, world);
       if (!r.ok) throw new Error(r.error);
       etat = serializeState(r.state);
-      seq += 1;
+      seqJeu = seq += 1;
     },
     etat(qui) {
       const g = s.jeu();
@@ -114,12 +123,12 @@ export function serveurDePapier(setup: GameSetup, world: WorldMap): ServeurDePap
         s.refus = null;
         return json({ erreur: 'Le serveur dit non.', code }, statut);
       }
-      if (c.seqAttendu !== seq) return json({ erreur: 'En retard.', code: 'sequence_perimee', etat: s.etat(moi) }, 409);
+      if (c.seqAttendu > seq || c.seqAttendu < seqJeu) return json({ erreur: 'En retard.', code: 'sequence_perimee', etat: s.etat(moi) }, 409);
       if (s.jeu().activePlayer !== moi) return json({ erreur: 'Pas votre tour.', code: 'pas_ton_tour' }, 403);
       const r = applyCommand(s.jeu(), c.commande, world);
       if (!r.ok) return json({ erreur: r.error, code: 'commande_refusee' }, 422);
       etat = serializeState(r.state);
-      seq += 1;
+      seqJeu = seq += 1;
       clefs.add(c.cleIdempotence);
       return accuser(false);
     }

@@ -316,6 +316,24 @@ describe('ouvrir le lien quand la partie est lancée', () => {
     expect((await loic.appel('POST', PARTIES_API.prendre(code), { slot: 'P1' })).statusCode).toBe(422);
   });
 
+  it('un ordre parti juste avant que quelqu’un s’assoie est pris, mais jamais un ordre d’avant le dernier coup', async () => {
+    const { agathe, thibaut, code } = await partieLancee(built, { ia: 1 });
+    const envoyer = (seqAttendu: number, cle: string): ReturnType<Cousin['appel']> =>
+      thibaut.appel('POST', PARTIES_API.commande(code), { commande: { type: 'EndTurn' }, cleIdempotence: cle, seqAttendu });
+    const avant = (await stockee(code)).seq;
+    const loic = new Cousin(built, () => code);
+    await asseoir(loic, code, { slot: 'P3', nom: 'Loïc' });
+    expect((await stockee(code)).seq).toBe(avant + 1);
+    // Un écran d'avant le lancement, ou en avance sur le serveur, reste refusé.
+    expect((await envoyer(avant - 1, 'ordre-trop-vieux-1')).statusCode).toBe(409);
+    expect((await envoyer(avant + 2, 'ordre-du-futur-1')).statusCode).toBe(409);
+    expect((await envoyer(avant, 'ordre-croise-en-route')).statusCode).toBe(200);
+    expect((await agathe.finir()).activePlayer).toBe('P3');
+    expect((await loic.finir()).activePlayer).toBe('P1');
+    // Le plateau a bougé depuis : ce numéro-là ne vaut plus rien.
+    expect((await envoyer(avant + 1, 'ordre-du-tour-passe')).statusCode).toBe(409);
+  });
+
   it('« C’est moi » : un appareil neuf retrouve sa place, l’ancien garde la sienne, et tous le savent', async () => {
     const { agathe, thibaut, code } = await partieLancee(built);
     const neuf = new Cousin(built, () => code);

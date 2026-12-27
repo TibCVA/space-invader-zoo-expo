@@ -89,6 +89,7 @@ function partieStockee(): StoredParty {
     setup: { bannieres: 2, duree: 'standard', victoire: 'couronne', graine: 20260818 },
     statut: 'salon',
     seq: 3,
+    seqJeu: 2,
     activePlayer: null,
     versions: { moteur: '1.0.0', contenu: '1.0.0', carte: '1.0.0' },
     joueurs: [

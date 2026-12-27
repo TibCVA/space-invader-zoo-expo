@@ -329,6 +329,16 @@ describe('la page fermée avec des ordres en poche', () => {
     expect(localStorage.getItem(`forez.ordres.${CODE}`)).toBeNull();
   });
 
+  it('un cousin s’assoit pendant mon tour : mes gestes passent, sans rien à refaire', async () => {
+    await entrer();
+    s.asseoir('Agathe s’assoit à la table.');
+    const voulu = finirVite();
+    await passer(3_000);
+    expect(s.jeu().activePlayer).toBe(s.autre);
+    expect(garnison()).toBe(voulu);
+    expect(getState().notice ?? '').not.toContain('avait avancé ailleurs');
+  });
+
   it('quitter l’écran ne perd pas l’ordre en route', async () => {
     await entrer();
     s.coupe = true;

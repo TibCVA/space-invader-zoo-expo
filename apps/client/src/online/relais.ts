@@ -224,7 +224,7 @@ async function porter(c: Courrier): Promise<void> {
       c.file.shift();
       /* Au renvoi d'un ordre déjà reçu, la séquence du serveur compte aussi ce qui l'a suivi :
          la suite s'annonce à SA place, et sera refusée si un autre a joué entre-temps. */
-      c.seq = c.file.length === 0 ? r.charge.seq : c.seq + 1;
+      c.seq = c.file.length === 0 || !r.charge.rejeu ? r.charge.seq : c.seq + 1;
       noterFile(c);
       const { journal, toursIa, etat } = r.charge;
       if (c.file.length === 0) echo = { journal, toursIa, avertissement: null, refus: null, etat };

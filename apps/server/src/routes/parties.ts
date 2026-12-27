@@ -463,6 +463,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
 
       p.statut = 'en_cours';
       p.seq += 1;
+      p.seqJeu = p.seq;
       p.activePlayer = state.activePlayer;
       p.majLe = new Date().toISOString();
 
@@ -553,7 +554,9 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
             joint à son refus (`docs/04-MULTIJOUEUR.md` §4) : c'est une
             requête de moins, et il n'a rien écrasé. L'enveloppe garde le
             format français `{ erreur, code }`, augmentée du seul `etat`. */
-      if (seqAttendu !== p.seq) {
+      /* Un cousin qui s'assoit, part ou revient fait avancer `seq` sans toucher au plateau : l'ordre
+            parti juste avant vaut toujours, et le joueur n'a pas à refaire son geste. */
+      if (seqAttendu > p.seq || seqAttendu < (p.seqJeu ?? p.seq)) {
         return {
           statut: 409,
           corps: {
@@ -605,6 +608,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
 
       /* 5. Les IA enchaînent, dans la même opération. */
       p.seq += 1;
+      p.seqJeu = p.seq;
       const tours = deroulerIa(p, state, world);
       state = tours.state;
       // L'ordinateur raconte ses chantiers et ses levées : à lui seul.
@@ -700,6 +704,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       noterAvis(seat, 'passe', moi, turn);
       const tours = deroulerIa(p, fin.state, world);
       p.seq += 1;
+      p.seqJeu = p.seq;
       p.majLe = new Date().toISOString();
       enregistrerEtat(p, tours.state, true);
       await ecrire(ctx, p, request);
@@ -1273,7 +1278,9 @@ function passerLaMain(
   state.hash = stateHash(state);
 
   const tours = deroulerIa(party, state, world);
+  party.seqJeu ??= party.seq;
   party.seq += 1;
+  if (tours.joues.length > 0) party.seqJeu = party.seq;
   if (tours.joues.length > 0) party.majLe = new Date().toISOString();
   enregistrerEtat(party, tours.state, true);
 }
