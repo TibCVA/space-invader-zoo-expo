@@ -1320,15 +1320,11 @@ export function costFieldFrom(ctx: ObjectContext, from: MapCoord, budget: number
       if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
       const j = nr * COLS + nc;
       if (closed[j] === 1) continue;
+      /* Le drapeau fait foi : une barre rocheuse ne se marche pas, un pont se marche comme un chemin. Le champ
+         passait à travers les murs, et l'on équilibrait des départs qui ne pouvaient pas se rejoindre par là. */
+      if ((ctx.flags[j] & CELL_PASSABLE) === 0) continue;
       const code = ctx.terrain[j];
-      let step: number;
-      if (code === T.eau) {
-        // Pont ou gué : coût d'un chemin ; sinon infranchissable.
-        if ((ctx.flags[j] & CELL_BRIDGE) === 0) continue;
-        step = TERRAIN_COST.chemin;
-      } else {
-        step = terrainCostOf(code);
-      }
+      let step = code === T.eau ? TERRAIN_COST.chemin : terrainCostOf(code);
       if (NDC[k] !== 0 && NDR[k] !== 0) step = Math.trunc((step * 141) / 100);
       const g2 = g + step;
       if (g2 >= dist[j] || g2 > budget) continue;
@@ -2369,11 +2365,12 @@ function seedDensification(
 
 /** Six paires de pierres levées : assez pour qu'un raccourci se cherche, trop peu pour que la carte rapetisse. */
 const PAIRES_DE_PIERRES = 6;
-/** Quatre à huit jours de marche entre deux jumelles, en laissant de quoi contourner les lieux semés ensuite : en
- *  deçà le raccourci n'en est pas un, au-delà il casse le pays. */
-const JUMELLES = [7600, 12400] as const;
+/** Quatre à huit jours de marche entre deux jumelles, à quelques chemins près : en deçà le raccourci n'en est pas un,
+ *  au-delà il casse le pays. */
+const JUMELLES = [7800, 14000] as const;
 /** Loin des portes : douze cases et un jour au moins de toute capitale. */
 const PIERRE_LOIN_CASES = 12;
+const PIERRE_LOIN_MARCHE = JOUR_DE_MARCHE + 250;
 /** Ce qui doit rester de la route entre deux capitales, en points de base. Les chemins semés après coup rognent
  *  encore un peu : on vise 68 % pour en tenir 60. */
 const ROUTE_GARDEE_BP = 6800;
@@ -2381,12 +2378,17 @@ const ECART_PIERRES = 20;
 
 function seedPierresLevees(b: Builder, rng: RngState, ctx: ObjectContext, startDist: Uint16Array, spots: readonly number[]): void {
   const SANS_FIN = 0x3fffffff;
+  /* On marche autour des lieux déjà posés, comme le héros : seule leur entrée se franchit. */
+  const pays: ObjectContext = { ...ctx, flags: Uint16Array.from(ctx.flags) };
+  for (const o of b.objects) {
+    for (const f of o.footprint) if (f.col !== o.entrance.col || f.row !== o.entrance.row) pays.flags[idx(f.col, f.row)] &= ~CELL_PASSABLE;
+  }
   const capitales = START_KEYS.map((k) => START_POSITIONS[k].at);
   const cases = capitales.map((at) => idx(at.col, at.row));
   /* Les distances de chaque capitale, raccourcis déjà posés compris : c'est l'enchaînement qui casse un pays. */
-  const depuis = capitales.map((at) => costFieldFrom(ctx, at, SANS_FIN));
+  const depuis = capitales.map((at) => costFieldFrom(pays, at, SANS_FIN));
   const avant = depuis.map((f) => cases.map((i) => f[i]));
-  const possibles = [...new Set(spots)].filter((i) => startDist[i] >= PIERRE_LOIN_CASES && depuis.every((f) => f[i] >= JOUR_DE_MARCHE && f[i] < SANS_FIN));
+  const possibles = [...new Set(spots)].filter((i) => startDist[i] >= PIERRE_LOIN_CASES && depuis.every((f) => f[i] >= PIERRE_LOIN_MARCHE && f[i] < SANS_FIN));
   const hauteurs = possibles.filter((i) => surUneHauteur(ctx, i));
   const convient = (i: number): boolean => {
     const col = i % COLS;
@@ -2413,11 +2415,11 @@ function seedPierresLevees(b: Builder, rng: RngState, ctx: ObjectContext, startD
     let essais = 0;
     recherche: for (const chezQui of [cible, -1]) {
       for (const x of hauteurs) {
-        if (essais >= 24) break recherche;
+        if (essais >= 10) break recherche;
         if (chezQui >= 0 && b.repartiteur.proprio[x] !== chezQui) continue;
         if (!convient(x)) continue;
         essais++;
-        const deX = costFieldFrom(ctx, { col: x % COLS, row: (x / COLS) | 0 }, SANS_FIN);
+        const deX = costFieldFrom(pays, { col: x % COLS, row: (x / COLS) | 0 }, SANS_FIN);
         const y = hauteurs.find((i) => deX[i] >= JUMELLES[0] && deX[i] <= JUMELLES[1] && convient(i) && tientLePays(x, i));
         if (y === undefined) continue;
         const [une, deux] = [dresser(x), dresser(y)];
@@ -2425,7 +2427,7 @@ function seedPierresLevees(b: Builder, rng: RngState, ctx: ObjectContext, startD
           une.data.jumeau = deux.uid;
           deux.data.jumeau = une.uid;
         }
-        const deY = costFieldFrom(ctx, { col: y % COLS, row: (y / COLS) | 0 }, SANS_FIN);
+        const deY = costFieldFrom(pays, { col: y % COLS, row: (y / COLS) | 0 }, SANS_FIN);
         for (const f of depuis) {
           const [parX, parY] = [f[x], f[y]];
           for (let i = 0; i < CELLS; i++) f[i] = Math.min(f[i], parX + deY[i], parY + deX[i]);
