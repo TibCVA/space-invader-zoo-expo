@@ -1033,9 +1033,9 @@ function crediter(b: Builder, obj: MapObject): void {
   const acces = START_KEYS.map((_, k) => Math.trunc((portee(champs[k][i]) + portee(fermes[k][i])) / 2));
   const tous = Math.max(1, acces.reduce((t, a) => t + a, 0));
   for (let k = 0; k < START_KEYS.length; k++) {
-    /* Ce que d'autres convoitent, on ne le garde pas toujours : la moitié du compte va aux chances de le garder. Sans
-       elle, le coin perdu que nul ne dispute gagne toujours ; avec elle seule, c'est le carrefour du pays. */
-    const part = Math.trunc((acces[k] * (tous + acces[k])) / (2 * tous));
+    /* Ce que d'autres convoitent, on ne le garde pas toujours : les trois quarts du compte vont aux chances de le garder.
+       À moitié, le coin perdu que nul ne dispute gagne trop souvent ; en entier, c'est le carrefour du pays. */
+    const part = Math.trunc((acces[k] * (tous + 3 * acces[k])) / (4 * tous));
     attribue[k] += Math.trunc((net * part) / 10000);
     compte[k] += part;
   }
