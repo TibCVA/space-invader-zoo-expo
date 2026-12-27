@@ -13,6 +13,7 @@ import {
   type GameEvent,
   type GameState,
   type HeroInstance,
+  type MapObject,
   type PlayerId,
   type Resources,
   type WorldMap,
@@ -25,14 +26,14 @@ import {
   MAX_UNREST,
   START_REVEAL_RADIUS,
 } from './constants.js';
-import { gameConfig } from './config.js';
+import { estGrandeCarte, gameConfig } from './config.js';
 import { content, worldModule } from './registry.js';
 import { addToArmy, canBuild, playerIncomeOf, stablesBonus, upkeepOf, weeklyGrowth } from './economy.js';
 import { applyBuildingGrants } from './economy.js';
 import { entrerEnCite, ouvrirLaGuilde, rendreLesChambres } from './cites.js';
 import { recomputeVisibility, revealFog } from './fog.js';
 import { weekEventGrowthBp } from './fallback-world.js';
-import { applyBp, isPassable, mergeDelta, RESOURCE_LABELS } from './util.js';
+import { applyBp, chebyshev, isPassable, mergeDelta, RESOURCE_LABELS } from './util.js';
 import { RESOURCE_KEYS } from '../types.js';
 
 /* ── Journal ────────────────────────────────────────────────────────────── */
@@ -195,7 +196,7 @@ export function advanceDay(state: GameState, world: WorldMap): GameEvent[] {
     growthBp = weekEventGrowthBp(key);
     events.push(...applyWeeklyGrowth(state, growthBp));
     refreshTaverns(state);
-    events.push(...renouvelerLieux(state));
+    events.push(...renouvelerLieux(state, world));
   }
 
   // 3. Revenus, gabelle, entretien.
@@ -224,7 +225,7 @@ export function advanceDay(state: GameState, world: WorldMap): GameEvent[] {
  *    butin avec, ce qui fait des banques une rente de bravoure, pas un
  *    ramassage unique.
  */
-function renouvelerLieux(state: GameState): GameEvent[] {
+function renouvelerLieux(state: GameState, world: WorldMap): GameEvent[] {
   const events: GameEvent[] = [];
   const semaine = weekOf(state.turn);
   for (const uid of Object.keys(state.objects)) {
@@ -249,7 +250,63 @@ function renouvelerLieux(state: GameState): GameEvent[] {
       }
     }
   }
+  if (estGrandeCarte(state) && semaine >= REGARNIR.desLaSemaine) events.push(...regarnirLePays(state, world, semaine));
   return events;
+}
+
+/** Le lundi, sur la grande carte : ce qui revient, et à quelle distance d'une cité. */
+const REGARNIR = { desLaSemaine: 3, tas: 8, caravanes: 2, loinDesCites: 6, prix: { commun: 1200, rare: 2500 } } as const;
+
+const LUNDIS: readonly string[] = [
+  'Lundi. Dans la nuit, des gens ont reposé des choses au bord des chemins. Personne n’a vu personne.',
+  'Lundi de foire : les bâts des colporteurs sont pleins, et les fossés aussi.',
+  'Les muletiers sont repassés. On reconnaît leur passage à ce qui est tombé du mulet.',
+  'Le pays a fait son ménage de la semaine. Ce qui gênait est de nouveau au bord de la route.',
+  'Il paraît que ça repousse. Pas l’herbe : le reste.',
+  'Les colporteurs ont juré n’avoir jamais vendu l’article précédent. En voici un autre.',
+];
+
+/** Un nombre tiré de la graine, de la semaine et du lieu : il ne consomme aucun des hasards de la partie. */
+function sortDuLundi(state: GameState, semaine: number, uid: string): number {
+  let h = (2166136261 ^ state.seed) >>> 0;
+  for (const c of `lundi|${semaine}|${uid}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/**
+ * Passé les premières semaines, un pays deux fois plus grand serait surtout deux fois plus vide.
+ * Chaque lundi, quelques tas et deux caravanes déjà ramassés reviennent à leur place, là où aucun
+ * clan n'a les yeux, et les colporteurs vidés rapportent autre chose.
+ */
+function regarnirLePays(state: GameState, world: WorldMap, semaine: number): GameEvent[] {
+  const cites = Object.values(state.towns).map((t) => t.at);
+  const voiles = Object.values(state.players).filter((p) => p.alive).map((p) => p.fog);
+  const discret = (o: MapObject): boolean =>
+    voiles.every((f) => f[o.entrance.row * world.cols + o.entrance.col] !== 2) &&
+    cites.every((c) => chebyshev(c, o.entrance) >= REGARNIR.loinDesCites);
+  const parSort = (a: MapObject, b: MapObject): number => sortDuLundi(state, semaine, a.uid) - sortDuLundi(state, semaine, b.uid) || (a.uid < b.uid ? -1 : 1);
+  const revenir = (o: MapObject): void => {
+    o.spent = false;
+    delete o.visitedBy;
+  };
+  const vides = Object.values(state.objects).filter((o) => o.spent);
+  const revenus = [
+    ...vides.filter((o) => o.kind === 'ressource' && Number(o.data.amount ?? 0) > 0 && discret(o)).sort(parSort).slice(0, REGARNIR.tas),
+    ...vides.filter((o) => o.kind === 'caravane' && discret(o)).sort(parSort).slice(0, REGARNIR.caravanes),
+  ];
+  revenus.forEach(revenir);
+
+  const etal = Object.values(content().ARTIFACTS).filter((a) => a.rarity === 'commun' || a.rarity === 'rare').sort((a, b) => (a.id < b.id ? -1 : 1));
+  const colporteurs = vides.filter((o) => o.kind === 'marche_noir');
+  if (etal.length)
+    for (const o of colporteurs) {
+      const a = etal[sortDuLundi(state, semaine, `${o.uid}|bât`) % etal.length];
+      revenir(o);
+      delete o.data.refus;
+      Object.assign(o.data, { artifact: a.id, rarity: a.rarity, prix: REGARNIR.prix[a.rarity as 'commun' | 'rare'] });
+    }
+  return revenus.length + (etal.length ? colporteurs.length : 0) > 0 ? [{ type: 'Notice', player: null, text: LUNDIS[semaine % LUNDIS.length], severity: 'info' }] : [];
 }
 
 function contentCreature(id: string): { growth: number } | null {
