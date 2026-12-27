@@ -4,6 +4,7 @@
  * programme, aucune lampe : au repos, rien n'est dessiné.
  */
 import * as THREE from 'three';
+import type { FicheBatie } from '../rendu/batisse.js';
 import { communs, GLSL_BRUIT, vue } from '../rendu/communs.js';
 import { RELIEF } from '../rendu/modeles.js';
 
@@ -24,11 +25,13 @@ export interface Geste {
 }
 
 const NOMBRE = 14;
+const HAUT = new THREE.Vector3(0, 1, 0);
 
 const SOMMET = /* glsl */ `
-${RELIEF.sommetDecl} uniform float uGenre,uMarge,uAzimut; uniform vec4 uPorte; uniform vec2 uDim,uTaille; varying vec2 vP;
+${RELIEF.sommetDecl} uniform float uGenre,uMarge,uAzimut,uBati; uniform vec4 uPorte; uniform vec2 uDim,uTaille; varying vec2 vP;
 void main(){ vP=position.xy*uMarge; vec4 m; float avance=.45;
-  if(uGenre<1.5){ vec2 q=uPorte.xy+uPorte.zw*(vP+.5); vec2 r=texture2D(uRelief,q).rg;
+  if(uBati>.5){ m=modelMatrix*vec4(vP.x*uDim.x,(vP.y+.5)*uDim.y,0.,1.); avance=.1; }
+  else if(uGenre<1.5){ vec2 q=uPorte.xy+uPorte.zw*(vP+.5); vec2 r=texture2D(uRelief,q).rg;
     vec3 l=vec3((q.x-.5)*uDim.x,.47*uDim.y,0.)+HAUT_T*(q.y-.5)*uDim.y+FACE_T*(r.r-.5)*.3*smoothstep(0.,.5,r.g); m=modelMatrix*vec4(l,1.); avance=.12; }
   else if(uGenre<4.5){ vec2 p=uGenre<2.5?vec2(vP.x*uTaille.x,(.5-vP.y)*uTaille.y):vP*uTaille.x; float c=cos(uAzimut),s=sin(uAzimut); m=modelMatrix*vec4(p.x*c+p.y*s,0.,p.y*c-p.x*s,1.); }
   else { m=modelMatrix*vec4(0.,0.,0.,1.); m.xyz+=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*vP.x*uTaille.x+vec3(0.,1.,0.)*(vP.y+.5)*uTaille.y; }
@@ -36,12 +39,14 @@ void main(){ vP=position.xy*uMarge; vec4 m; float avance=.45;
   vec4 v=viewMatrix*m; gl_Position=projectionMatrix*v; vec4 d=projectionMatrix*vec4(v.xy,v.z+avance,1.); gl_Position.z=d.z/d.w*gl_Position.w; }`;
 
 const TEINTE = /* glsl */ `
-varying vec2 vP; uniform float uGenre,uK,uVantaux,uT,uNuit; uniform vec4 uPorte; uniform vec2 uDim,uTaille; uniform vec3 uCouleur; uniform sampler2D map; ${GLSL_BRUIT}
+varying vec2 vP; uniform float uGenre,uK,uVantaux,uT,uNuit,uBati; uniform vec4 uPorte; uniform vec2 uDim,uTaille; uniform vec3 uCouleur; uniform sampler2D map; ${GLSL_BRUIT}
 const float PI=3.14159;
 float trait(float x,float w){ float f=fwidth(x); return smoothstep(w+f,w,abs(x)); }
-vec3 peint(vec2 q){ return texture2D(map,q).rgb*mix(1.,.45,uNuit); }
+/* un vantail de planches ferré, pour les portes en volume */
+vec3 vantail(vec2 q){ float n=q.x*4.; float j=smoothstep(.02,.1,min(fract(n),1.-fract(n))); vec3 b=vec3(.2,.095,.035)*(.75+.5*hachage(vec2(floor(n),3.)))*(.8+.35*bruit(vec2(q.x*30.,q.y*4.)))*mix(.35,1.,j); float f=min(abs(q.y-.24),abs(q.y-.7)); return mix(vec3(.03,.032,.038),b,smoothstep(.035,.05,f))*mix(1.,.4,uNuit); }
+vec3 peint(vec2 q){ if(uBati>.5) return vantail(q); return texture2D(map,q).rgb*mix(1.,.45,uNuit); }
 vec4 porte(){ float k=smoothstep(0.,.16,uK)*(1.-smoothstep(.76,1.,uK)); vec2 s=vP+.5; float feu=.9+.1*sin(uT*13.)*sin(uT*7.3);
-  float d=length(max(abs(vP)-.5,0.)*uPorte.zw*uDim); vec3 c=uCouleur*(exp(-d*17.)*.8+exp(-d*5.5)*.26)*k*feu*smoothstep(uDim.x*.42,0.,d);
+  float d=length(max(abs(vP)-.5,0.)*uPorte.zw*uDim); vec3 c=uCouleur*(exp(-d*17.)*.8+exp(-d*5.5)*.26)*k*feu*smoothstep(uBati>.5?.5:uDim.x*.42,0.,d);
   if(uVantaux<.5) return vec4(c*.5+uCouleur*exp(-dot(vP,vP)*6.)*k*.7*feu,0.);
   float arche=smoothstep(.5,.44,abs(vP.x))*smoothstep(0.,.03,s.y)*smoothstep(0.,.05,1.-pow(abs(vP.x)*2.,4.)*.22-s.y); if(arche<=0.) return vec4(c,0.);
   vec3 fond=uCouleur*mix(2.1,.75,s.y)*feu; vec2 q; float la;
@@ -87,7 +92,7 @@ export class Effets {
   constructor(private readonly scene: THREE.Scene) {
     const vide = new THREE.Texture();
     for (let i = 0; i < NOMBRE; i++) {
-      const u = { uT: communs.uT, uBruit: communs.uBruit, uNuit: communs.uNuit, uGenre: { value: 3 }, uK: { value: 0 }, uMarge: { value: 1 }, uAzimut: { value: 0 }, uVantaux: { value: 0 }, uPorte: { value: new THREE.Vector4(0, 0, 1, 1) }, uDim: { value: new THREE.Vector2(1, 1) }, uTaille: { value: new THREE.Vector2(0, 0) }, uCouleur: { value: new THREE.Color() }, map: { value: vide }, uRelief: { value: vide } };
+      const u = { uT: communs.uT, uBruit: communs.uBruit, uNuit: communs.uNuit, uGenre: { value: 3 }, uK: { value: 0 }, uMarge: { value: 1 }, uAzimut: { value: 0 }, uBati: { value: 0 }, uVantaux: { value: 0 }, uPorte: { value: new THREE.Vector4(0, 0, 1, 1) }, uDim: { value: new THREE.Vector2(1, 1) }, uTaille: { value: new THREE.Vector2(0, 0) }, uCouleur: { value: new THREE.Color() }, map: { value: vide }, uRelief: { value: vide } };
       const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: u, vertexShader: SOMMET, fragmentShader: TEINTE });
       const mesh = new THREE.Mesh(this.geo, m);
       mesh.frustumCulled = false;
@@ -118,8 +123,22 @@ export class Effets {
     (u['uTaille']!.value as THREE.Vector2).set(g.taille?.[0] ?? 1, g.taille?.[1] ?? 1);
     (u['uPorte']!.value as THREE.Vector4).set(p?.[0] ?? 0, p?.[1] ?? 0, p?.[2] ?? 1, p?.[3] ?? 1);
     u['uVantaux']!.value = p?.[4] ?? 0;
-    q.mesh.userData['peint'] = Boolean(g.sur);
-    if (g.sur) {
+    const batie = (g.sur?.userData['bati'] as FicheBatie | undefined)?.portes?.[0];
+    q.mesh.userData['peint'] = Boolean(g.sur) && !batie;
+    u['uBati']!.value = batie ? 1 : 0;
+    if (g.sur && batie) {
+      /* la porte du modèle : on se cale juste devant ses planches */
+      const k = g.sur.scale.x;
+      const [x, y, z, l, h, cap] = batie;
+      u['uVantaux']!.value = l > h * 0.72 ? 2 : 1;
+      u['uMarge']!.value = 1 + 0.55 / Math.max(0.05, Math.min(l, h) * k);
+      (u['uPorte']!.value as THREE.Vector4).set(0, 0, 1, 1);
+      (u['uDim']!.value as THREE.Vector2).set(l * k, h * k);
+      q.mesh.position.set(x, y, z + 0.02).multiplyScalar(k).applyAxisAngle(HAUT, g.sur.rotation.y).add(g.sur.position);
+      q.mesh.rotation.set(0, g.sur.rotation.y + cap, 0);
+      q.mesh.scale.setScalar(1);
+      g.sur.parent?.add(q.mesh);
+    } else if (g.sur) {
       const t = (g.sur.material as THREE.MeshStandardMaterial).map!;
       const im = t.image as HTMLImageElement;
       const c = Math.max(im.width, im.height);

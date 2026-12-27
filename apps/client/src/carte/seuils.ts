@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { MapObject } from '@auvergne/engine';
 import type { CleEffet } from '../landing/audio-bridge.js';
+import type { FicheBatie } from '../rendu/batisse.js';
 import { communs } from '../rendu/communs.js';
 import type { Particules } from '../rendu/particules.js';
 import type { Effets } from './effets.js';
@@ -26,6 +27,8 @@ const ECHOS: Partial<Record<MapObject['kind'], readonly [number, CleEffet]>> = {
 };
 
 const v = new THREE.Vector3();
+const HAUT = new THREE.Vector3(0, 1, 0);
+const bati = (m: THREE.Mesh): FicheBatie | undefined => m.userData['bati'] as FicheBatie | undefined;
 
 export class Seuils {
   constructor(
@@ -39,7 +42,7 @@ export class Seuils {
     const p = groupe.position;
     /* le bâtiment accuse le coup : il se remet d'aplomb tout seul */
     groupe.scale.setScalar(1.13);
-    const portes = (groupe.children as THREE.Mesh[]).filter((m) => PORTES[m.name]).sort((a, b) => b.position.z - a.position.z);
+    const portes = (groupe.children as THREE.Mesh[]).filter((m) => bati(m)?.portes || (!bati(m) && PORTES[m.name])).sort((a, b) => b.position.z - a.position.z);
     portes.forEach((m, i) => this.ouvrir(m, i === 0));
     this.poussiere(p, taille * 0.45, 26);
     const echo = ECHOS[o.kind];
@@ -54,15 +57,26 @@ export class Seuils {
 
   /** Les vantaux pivotent, la chaleur du dedans coule jusqu'aux bottes du héros. */
   private ouvrir(m: THREE.Mesh, nappe: boolean): void {
-    const porte = PORTES[m.name]!;
-    const im = (m.material as THREE.MeshStandardMaterial).map!.image as HTMLImageElement;
-    const k = m.scale.x / Math.max(im.width, im.height);
+    const volume = bati(m)?.portes?.[0];
+    const porte = PORTES[m.name] ?? [0, 0, 1, 1, 1];
     this.effets.jouer('porte', { sur: m, porte, couleur: FEU, duree: 1.9 });
     if (!nappe) return;
-    const seuil = new THREE.Vector3((porte[0] + porte[2] / 2 - 0.5) * im.width * k, 0.04, 0.06).add(m.position).add(m.parent!.position);
-    const large = Math.max(1.25, porte[2] * im.width * k * 4.2);
+    let [l, h, seuil]: [number, number, THREE.Vector3] = [0, 0, new THREE.Vector3()];
+    if (volume) {
+      const k = m.scale.x;
+      [l, h] = [volume[3] * k, volume[4] * k];
+      seuil.set(volume[0], volume[1], volume[2]).multiplyScalar(k).applyAxisAngle(HAUT, m.rotation.y);
+      seuil.y += 0.04;
+    } else {
+      const im = (m.material as THREE.MeshStandardMaterial).map!.image as HTMLImageElement;
+      const k = m.scale.x / Math.max(im.width, im.height);
+      [l, h] = [porte[2] * im.width * k, porte[3] * im.height * k];
+      seuil = new THREE.Vector3((porte[0] + porte[2] / 2 - 0.5) * im.width * k, 0.04, 0.06);
+    }
+    seuil.add(m.position).add(m.parent!.position);
+    const large = Math.max(1.25, l * 4.2);
     this.effets.jouer('nappe', { en: seuil, couleur: FEU, duree: 1.9, taille: [large, 1.55] });
-    v.set(seuil.x, seuil.y + porte[3] * im.height * k * 0.5 + 0.1, seuil.z + 0.1);
+    v.set(seuil.x, seuil.y + h * 0.5 + 0.1, seuil.z + 0.1);
     this.particules.emettre({ grain: 'etincelle', en: v, nombre: 26, couleur: 0xff8420, couleur2: 0xffb860, rayon: 0.16, vitesse: 0.45, vers: new THREE.Vector3(0, 0.25, 0.75), gravite: -0.35, duree: 1, taille: 0.075, etale: 0.35 });
   }
 

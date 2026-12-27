@@ -66,10 +66,12 @@ export const vue = {
   dresse: 0,
 };
 
-/** Tourne vers le spectateur tous les dessins posés d'une scène. */
+/** Tourne vers le spectateur tous les dessins posés d'une scène, et fait tourner les roues et les ailes. */
 export function faireFace(scene: THREE.Object3D): void {
   scene.traverse((o) => {
     if (o.userData['peint']) o.rotation.y = vue.azimut;
+    const t = o.userData['tourne'] as { axe: 'x' | 'y' | 'z'; vitesse: number } | undefined;
+    if (t) o.rotation[t.axe] = communs.uT.value * t.vitesse;
   });
 }
 
@@ -133,6 +135,7 @@ export interface Habit {
   fragCouleur?: string;
   fragNormale?: string;
   fragRugosite?: string;
+  fragMetal?: string;
   fragEmission?: string;
   fragFin?: string;
 }
@@ -174,6 +177,7 @@ export function habiller<M extends THREE.MeshStandardMaterial | THREE.MeshPhysic
         .replace('#include <common>', `#include <common>\nvarying vec3 vMonde;\n${GLSL_BRUIT}\n${GLSL_BRUME}\n${h.fragDecl ?? ''}`)
         .replace('#include <map_fragment>', `#include <map_fragment>\n${h.fragCouleur ?? ''}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${h.fragRugosite ?? ''}`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${h.fragMetal ?? ''}`)
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>\n${h.fragNormale ?? ''}

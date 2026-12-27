@@ -14,6 +14,7 @@ import { eveillerAudio } from './landing/audio-bridge.js';
 import { applySettings, loadSettings } from './landing/settings.js';
 import { monterRegie } from './jeu/regie.js';
 import { rechargerUneFois } from './rechargement.js';
+import { reglerMatieres } from './rendu/batisse.js';
 import { reglerModeles } from './rendu/modeles.js';
 import { brancherAudio } from './son.js';
 
@@ -36,6 +37,7 @@ canevas.setAttribute('aria-label', 'Le jeu');
 let panne: string | null = null;
 try {
   const r = monterRegie(canevas);
+  reglerMatieres({ fines: r.moteur.qualite.texturesFines });
   reglerModeles({ mobile: r.moteur.qualite.nom === 'moyen' || r.moteur.qualite.nom === 'eco' });
   document.body.prepend(canevas);
 } catch (e) {

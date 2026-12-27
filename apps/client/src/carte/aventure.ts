@@ -13,6 +13,7 @@ import { allure, dureeMarche } from '../logique/rythme.js';
 import { peindreLavis, peindreParchemin } from './parchemin.js';
 import { chargerSols, construireEau, construireParchemin, Terrain } from './terrain.js';
 import { Ambiance } from '../rendu/ambiance.js';
+import type { FicheBatie } from '../rendu/batisse.js';
 import { morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
 import { Figurine } from '../rendu/figurine.js';
@@ -55,6 +56,8 @@ interface Pose {
   rang: number;
   maitre: string | null;
   leve: number;
+  /** d'où sort sa fumée */
+  fumee: THREE.Vector3 | null;
 }
 
 interface Depart {
@@ -575,7 +578,7 @@ export class SceneAventure implements Tableau {
     groupe.visible = false;
     this.scene.add(groupe);
     const taille = l.pieces.reduce((m, p) => Math.max(m, (p.h ? p.t * 0.7 : p.t) + Math.abs(p.x ?? 0)), 0.9);
-    const pose: Pose = { objet: o, lieu: l, groupe, figurine: null, taille, clef, rang: -1, maitre: null, leve: 1 };
+    const pose: Pose = { objet: o, lieu: l, groupe, figurine: null, taille, clef, rang: -1, maitre: null, leve: 1, fumee: l.fumee ? new THREE.Vector3(...l.fumee) : null };
     this.poses.set(o.uid, pose);
     const tour = (((Number(o.uid.replace(/\D/g, '')) || 0) * 37) % 100) / 100 - 0.5;
     for (const p of l.pieces)
@@ -587,6 +590,9 @@ export class SceneAventure implements Tableau {
           m.rotation.y = m.userData['peint'] ? 0 : (p.r ?? 0) + (seulement ? tour * 0.7 : 0);
           m.position.y = this.relief.hauteur(c.x + m.position.x, c.z + m.position.z) - groupe.position.y - 0.01;
           groupe.add(m);
+          /* la fumée sort de la vraie cheminée */
+          const f = (m.userData['bati'] as FicheBatie | undefined)?.fumees?.[0];
+          if (f) pose.fumee = new THREE.Vector3(f[0], f[1], f[2]).multiplyScalar(m.scale.x).applyAxisAngle(m.up, m.rotation.y).add(m.position);
         })
         .catch(() => undefined);
     if (garde) {
@@ -1182,9 +1188,9 @@ export class SceneAventure implements Tableau {
     if (temps > this.prochaineFumee) {
       this.prochaineFumee = temps + 0.16;
       for (const p of this.poses.values()) {
-        const f = p.lieu.fumee;
+        const f = p.fumee;
         if (!f || !p.groupe.visible || Math.random() > 0.5 || this.cam.recul > 34) continue;
-        this.particules.emettre({ grain: 'fumee', en: p.groupe.position.clone().add(new THREE.Vector3(f[0], f[1], f[2])), nombre: 1, couleur: 0x99958f, rayon: 0.03, vitesse: 0.04, vers: new THREE.Vector3(0.2 * communs.uVent.value, 0.42, 0.04), gravite: 0.02, duree: 2.4, taille: 0.2 });
+        this.particules.emettre({ grain: 'fumee', en: p.groupe.position.clone().add(f), nombre: 1, couleur: 0x99958f, rayon: 0.03, vitesse: 0.04, vers: new THREE.Vector3(0.2 * communs.uVent.value, 0.42, 0.04), gravite: 0.02, duree: 2.4, taille: 0.2 });
       }
       if (communs.uVent.value > 1.5 && this.brumeCible[(Math.floor(cible.z) * this.monde.cols + Math.floor(cible.x)) * 2]) this.particules.emettre({ grain: 'feuille', en: cible.clone().add(new THREE.Vector3((Math.random() - 0.7) * 14, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 12)), nombre: 1, couleur: 0xc9822e, couleur2: 0x8a9a3c, vers: new THREE.Vector3(2.4, -0.2, 0.5), duree: 4, taille: 0.1 });
     }
