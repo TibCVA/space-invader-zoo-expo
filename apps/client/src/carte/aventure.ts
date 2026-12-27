@@ -560,6 +560,7 @@ export class SceneAventure implements Tableau {
       (this.brumeTex.image.data as Uint8Array).set(this.brumeCible);
       this.brumeTex.needsUpdate = true;
       this.brumeReste = 0;
+      this.regardee.setScalar(Infinity);
     } else if (neuf) this.brumeReste = 1.6;
     if (immediat || neuf) this.ouvrir();
   }
