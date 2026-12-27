@@ -803,6 +803,7 @@ export type Command =
   | { type: 'RecruitCreatures'; town: TownUid; creature: CreatureId; count: number; toHero?: HeroUid }
   | { type: 'UpgradeCreatures'; town: TownUid; from: CreatureId; count: number }
   | { type: 'HireHero'; town: TownUid; hero: HeroId }
+  | { type: 'RecallHero'; hero: HeroUid }
   | { type: 'SwapArmy'; a: ArmyHolderRef; b: ArmyHolderRef; slotA: number; slotB: number; count?: number }
   | { type: 'EquipArtifact'; hero: HeroUid; artifact: ArtifactId; slot: ArtifactSlot }
   | { type: 'UnequipArtifact'; hero: HeroUid; slot: ArtifactSlot }

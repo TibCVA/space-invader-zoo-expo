@@ -74,6 +74,8 @@ export const MANA_REGEN = 2;
 export const MANA_REGEN_TOWN = 4;
 /** Jours d'indisponibilité après la défaite d'un héros. */
 export const HERO_DOWN_DAYS = 2;
+/** Une calèche pour ramener tout de suite un vaincu à la cité, sans attendre qu'il rentre à pied. */
+export const HERO_RECALL_COST = 1000;
 /** Coût de recrutement d'un héros à l'auberge. */
 export const HERO_HIRE_COST = 2500;
 /** Nombre d'offres présentées à l'auberge. */

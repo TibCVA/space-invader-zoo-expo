@@ -131,6 +131,10 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
 .barre-heros .qui{min-width:126px;max-width:190px}
 .barre-heros .qui h3{font-size:1.06em;color:#ffe3a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .barre-heros .actions{display:grid;grid-template-columns:repeat(2,46px);gap:5px}
+.barre-heros.vaincu .portrait{filter:saturate(.35) brightness(.8)}
+.barre-heros.vaincu h3{font-size:1.06em;color:#ffb39e}.barre-heros .recit{min-width:0;max-width:330px;flex:1 1 200px}.barre-heros .recit p{margin-top:3px}
+.barre-heros .issues{display:grid;gap:6px}
+.revenant{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 12px;margin-bottom:12px}.revenant p{flex:1 1 180px}
 .icone{display:grid;place-items:center;width:46px;height:46px;border-radius:9px;border:1px solid #8c6a30;background:linear-gradient(180deg,#2c3a4f,#131b28);cursor:pointer;box-shadow:0 0 0 1px #05080c,inset 0 1px 0 #ffffff26;padding:0;color:#f3dea8;position:relative}
 .icone:hover{filter:brightness(1.3)}.icone:active{transform:scale(.95)}
 .icone svg{width:28px;height:28px}
@@ -372,6 +376,7 @@ a{color:#ffd879}
   .barre-heros{left:6px;right:6px;bottom:calc(6px + var(--hb));transform:none;max-width:none;display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;padding:8px;--t:var(--case)}
   .barre-heros .armee{grid-column:1/-1;gap:4px}
   .barre-heros .qui{min-width:0;max-width:none}
+  .barre-heros .recit{max-width:none;grid-column:2/-1}.barre-heros .issues{grid-column:1/-1;grid-auto-flow:column;justify-content:start}
   .barre-heros .actions{grid-template-columns:repeat(4,42px);grid-row:1;grid-column:3}.barre-heros .actions .icone{width:42px;height:42px}
   .barre-heros>.portrait{--t:52px}
   .fin{bottom:calc(103px + var(--case) + var(--hb));right:calc(8px + var(--hd))}.btn.sablier{width:74px;height:74px;font-size:.66em}.btn.sablier svg{width:28px;height:28px}

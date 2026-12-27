@@ -243,6 +243,13 @@ export class Regie {
     const debout = (g.players[j]?.heroes ?? []).filter((u) => this.debout(g, u, j));
     return debout.find((u) => g.heroes[u]!.movement > 0) ?? debout[0] ?? null;
   }
+  /** Le héros choisi vient de tomber, ou n'est plus là : on passe au suivant encore debout, et la caméra y va. */
+  private releve(g: GameState, moi: PlayerId): void {
+    const s = getState().selection;
+    if (s?.kind === 'heros' && this.debout(g, s.uid, moi)) return;
+    const u = this.premierHeros(g, moi);
+    if (u) selectionner({ kind: 'heros', uid: u });
+  }
   /** Ce héros est à cette maison, et sur ses jambes : un vaincu rentre à pied et n'écoute personne. */
   private debout(g: GameState, u: HeroUid, j: PlayerId): boolean {
     const h = g.heroes[u];
@@ -322,6 +329,8 @@ export class Regie {
   }
 
   private tourPris = '';
+  /** le héros choisi quand il est tombé : à son retour, la caméra va le chercher */
+  private absent: HeroUid | null = null;
   /** Met la scène à l'heure du moteur : jetons, brume, drapeaux, chemin, portée. */
   caler(): void {
     const { game: g, localPlayer: moi, selection, pathPreview, world } = getState();
@@ -336,7 +345,8 @@ export class Regie {
       const u = selection?.kind === 'heros' && this.debout(g, selection.uid, moi) ? null : this.premierHeros(g, moi);
       if (u) return selectionner({ kind: 'heros', uid: u });
     }
-    const h = selection?.kind === 'heros' ? g.heroes[selection.uid] : null;
+    /* un vaincu n'est plus sur la carte : ni cercle, ni chemin, ni portée là où il est tombé */
+    const h = selection?.kind === 'heros' && this.debout(g, selection.uid, moi) ? g.heroes[selection.uid]! : null;
     c.choisir(h?.uid ?? null);
     if (pathPreview && h && pathPreview.hero === h.uid) {
       const o = pathPreview.path[pathPreview.path.length - 1];
@@ -409,11 +419,12 @@ export class Regie {
             this.jourVu = `${moi}:${e.turn}`;
             this.poser({ attente: null, jour: { titre: titreDuJour(e.turn), sous: this.sousTitreDuJour(g, evs.slice(i)), clef: clefs++ } });
             jouerEffet('page');
+            const avant = getState().selection;
+            this.releve(g, moi);
             const s = getState().selection;
-            if (s?.kind !== 'heros' || !this.debout(g, s.uid, moi)) {
-              const u = this.premierHeros(g, moi);
-              if (u) selectionner({ kind: 'heros', uid: u });
-            }
+            /* le voilà de retour à la cité, ou un autre prend le relais : on le regarde, où qu'il soit */
+            if (s?.kind === 'heros' && this.debout(g, s.uid, moi) && (s !== avant || this.absent === s.uid)) c.choisir(s.uid, true);
+            this.absent = s?.kind === 'heros' && !this.debout(g, s.uid, moi) ? s.uid : null;
           } else {
             this.poser({ attente: p?.name ?? null });
             if (humain && !this.enLigne) this.poser({ passation: e.player });
@@ -760,8 +771,11 @@ export class Regie {
       this.quitterCombat();
       this.poser({ lieu: 'carte', combat: null });
       if (this.carte) this.moteur.montrer(this.carte);
-      const { game: g, selection: q } = getState();
+      const { game: g, localPlayer: moi } = getState();
+      if (g && moi) this.releve(g, moi);
+      const q = getState().selection;
       const h = q?.kind === 'heros' ? g?.heroes[q.uid] : null;
+      if (h && g && h.downUntilTurn > g.turn) this.absent = h.uid;
       if (h) this.carte?.cam.placer(h.at.col + 0.5, h.at.row + 0.5);
       const lever = this.moteur.voiler(0, 0.5);
       /* le gardien battu tombe sous nos yeux, pas derrière le voile */

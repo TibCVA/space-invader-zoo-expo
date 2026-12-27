@@ -298,6 +298,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('HireHero'), town: UidSchema, hero: ContentIdSchema }).strict(),
+  z.object({ type: z.literal('RecallHero'), hero: UidSchema }).strict(),
   z
     .object({
       type: z.literal('SwapArmy'),

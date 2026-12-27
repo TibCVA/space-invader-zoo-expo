@@ -66,7 +66,7 @@ export function Royaume({ fermer }: { fermer: () => void }): ReactElement | null
               return h ? (
                 <div key={u} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <Portrait heros={h.def} niveau={h.level} taille={54} couleur={couleurDe(moi)} onClick={() => { fermer(); selectionner({ kind: 'heros', uid: u }); regie().carte?.choisir(u, true); }} aide={HEROES[h.def]?.name} />
-                  <Armee piles={h.army} />
+                  {h.downUntilTurn > g.turn ? <span className="petit ton-rouge">Vaincu, de retour à la cité au jour {h.downUntilTurn}.</span> : <Armee piles={h.army} />}
                 </div>
               ) : null;
             })}

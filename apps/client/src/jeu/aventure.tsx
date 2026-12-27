@@ -1,7 +1,7 @@
 /** L'écran de campagne : ressources, héros, mini-carte, fiches, fin de tour. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { anecdoteDe, BUILDINGS, HEROES } from '@auvergne/content';
-import { computePath, canBuild, dayOf, heroStats, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
+import { HERO_RECALL_COST, computePath, canBuild, dayOf, heroStats, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
 import type { GameState, HeroInstance, HeroUid, MapObject, PlayerId, TownState, TownUid, WorldMap } from '@auvergne/engine';
 import type { Cible } from '../carte/aventure.js';
 import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
@@ -9,9 +9,9 @@ import { utiliser } from '../ui/magasin.js';
 import { reseauDepuisLaBorne } from '../screens/bornes.js';
 import { ficheDeLaCite, ficheDuHeros, ficheDuLieu, ficheDuTerrain, LIBELLES_DIFFICULTE, sousTitreDe, TONS_DIFFICULTE, type Fiche, type Regard } from '../screens/estimation.js';
 import { nombre } from '../screens/format.js';
-import { prochainHeros } from '../screens/heros-actions.js';
+import { herosDisponibles, prochainHeros } from '../screens/heros-actions.js';
 import { revisiteDe } from '../screens/visite.js';
-import { annulerChemin, confirmerChemin, dispatch, poserNotice, previsualiserChemin, selectionner, useApp } from '../state/store.js';
+import { annulerChemin, confirmerChemin, dispatch, previsualiserChemin, selectionner, useApp } from '../state/store.js';
 import type { Selection } from '../state/types.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
 import { MiniCarte } from './minicarte.js';
@@ -85,7 +85,7 @@ export function EcranAventure(): ReactElement | null {
       const { g: jeu, moi: j, sel: s, occupe: o } = etat.current;
       if (!jeu || !j || o || fenetreOuverte() || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLElement && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-      const h = s?.kind === 'heros' ? jeu.heroes[s.uid] : null;
+      const h = s?.kind === 'heros' && surPied(jeu, jeu.heroes[s.uid]) ? jeu.heroes[s.uid] : null;
       switch (e.key.toLowerCase()) {
         case 'h':
         case 'n': {
@@ -140,7 +140,8 @@ export function EcranAventure(): ReactElement | null {
   const joueur = g.players[moi];
   if (!joueur) return null;
   const h = sel?.kind === 'heros' ? (g.heroes[sel.uid] ?? null) : null;
-  const mien = h && h.owner === moi ? h : null;
+  const mien = h && h.owner === moi && surPied(g, h) ? h : null;
+  const tombe = mien ? null : (h?.owner === moi ? h : joueur.heroes.map((u) => g.heroes[u]).find((x) => x && !surPied(g, x))) ?? null;
   const niveau = occupe || g.activePlayer !== moi ? null : joueur.heroes.map((u) => g.heroes[u]).find((x) => x?.pendingLevelUp);
   const aMoi = g.activePlayer === moi;
   const route = occupe || niveau ? null : joueur.heroes.find((u) => g.heroes[u]?.rencontre);
@@ -161,7 +162,7 @@ export function EcranAventure(): ReactElement | null {
           <div className="tuile rang" aria-label="Vos héros">
             {joueur.heroes.map((u) => {
               const x = g.heroes[u];
-              return x ? <Jeton key={u} h={x} g={g} actif={u === mien?.uid} /> : null;
+              return x ? <Jeton key={u} h={x} g={g} actif={u === (mien ?? tombe)?.uid} /> : null;
             })}
           </div>
           <div className="tuile rang" aria-label="Vos cités">
@@ -171,7 +172,7 @@ export function EcranAventure(): ReactElement | null {
             })}
           </div>
         </aside>
-        {mien ? <BarreHeros g={g} h={mien} aMoi={aMoi && !occupe} chemin={chemin?.hero === mien.uid ? chemin : null} ouvrir={setVolet} /> : null}
+        {mien ? <BarreHeros g={g} h={mien} aMoi={aMoi && !occupe} chemin={chemin?.hero === mien.uid ? chemin : null} ouvrir={setVolet} /> : tombe ? <BarreVaincu g={g} h={tombe} aMoi={aMoi && !occupe} /> : null}
         <FinDuTour g={g} moi={moi} occupe={occupe} attente={attente} table={enLigne ? () => setVolet('table') : null} />
         {vise ? <Carnet g={g} monde={monde} moi={moi} h={mien} vise={vise} fermer={() => viser(null)} /> : null}
         {cibler ? <div className="consigne">Choisissez une destination sur la carte, ou appuyez sur Échap.</div> : null}
@@ -190,6 +191,9 @@ export function EcranAventure(): ReactElement | null {
 }
 
 /* ───────────────── Gestes ───────────────── */
+
+/** Un vaincu rentre à pied : il n'est plus sur la carte tant que son jour n'est pas venu. */
+const surPied = (g: GameState, h: HeroInstance | undefined): boolean => Boolean(h && h.downUntilTurn <= g.turn);
 
 function vueLarge(): void {
   const c = regie().carte?.cam;
@@ -238,7 +242,7 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
   if (e.occupe) regie().presser();
   if (!g || !moi || e.occupe) return;
   const h = sel?.kind === 'heros' ? g.heroes[sel.uid] : null;
-  const mien = h && h.owner === moi ? h : null;
+  const mien = h && h.owner === moi && surPied(g, h) ? h : null;
   if (e.cibler && mien) {
     setCibler(null);
     if (bouton === 0) regie().incanter({ type: 'CastAdventureSpell', hero: mien.uid, spell: e.cibler, target: q.case });
@@ -366,7 +370,7 @@ function Jeton({ h, g, actif }: { h: HeroInstance; g: GameState; actif: boolean 
         niveau={h.level}
         couleur={couleurDe(h.owner)}
         taille={undefined}
-        onClick={() => (retour ? poserNotice(`${d?.name ?? 'Ce héros'} a été vaincu. Retour à la cité au jour ${retour}.`) : actif ? regie().regarder(h.at) : choisirHeros(h.uid))}
+        onClick={() => (retour ? selectionner({ kind: 'heros', uid: h.uid }) : actif ? regie().regarder(h.at) : choisirHeros(h.uid))}
         aide={
           <>
             <strong>{d?.name}</strong>
@@ -406,6 +410,36 @@ function JetonCite({ g, t }: { g: GameState; t: TownState }): ReactElement {
 }
 
 /* ───────────────── Barre du héros ───────────────── */
+
+/** Le héros vaincu : où il est, quand il revient, et de quoi abréger l'attente. */
+function BarreVaincu({ g, h, aMoi }: { g: GameState; h: HeroInstance; aMoi: boolean }): ReactElement {
+  const nom = HEROES[h.def]?.name ?? 'Votre héros';
+  const p = g.players[h.owner]!;
+  const jours = h.downUntilTurn - g.turn;
+  const cite = p.towns[0];
+  const autre = herosDisponibles(g, h.owner)[0];
+  return (
+    <div className="tuile barre-heros vaincu" id="barre-vaincu" role="status">
+      <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} />
+      <div className="recit">
+        <h3>{nom} a été vaincu</h3>
+        <p className="petit">
+          Il rentre à pied, vexé mais entier. De retour à la cité <b className="ton-or">{jours > 1 ? `dans ${jours} jours` : 'demain matin'}</b> avec une petite escorte.
+        </p>
+      </div>
+      <div className="issues">
+        <Bouton id="caleche" taille="mini" genre="or" inactif={!aMoi ? true : !cite ? 'Vous n’avez plus de cité où le déposer.' : p.resources.ecus < HERO_RECALL_COST ? 'Pas assez d’écus : il faudra l’attendre.' : false} aide={`Une calèche va chercher ${nom} et le dépose à la cité tout de suite.`} onClick={() => dispatch({ type: 'RecallHero', hero: h.uid })}>
+          Le ramener tout de suite <Ressource clef="ecus" valeur={HERO_RECALL_COST} />
+        </Bouton>
+        {autre ? (
+          <Bouton taille="mini" onClick={() => choisirHeros(autre)}>Voir {HEROES[g.heroes[autre]!.def]?.name}</Bouton>
+        ) : cite ? (
+          <Bouton taille="mini" onClick={() => regie().allerEnCite(cite)}>Aller à la cité</Bouton>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 function BarreHeros({ g, h, aMoi, chemin, ouvrir }: { g: GameState; h: HeroInstance; aMoi: boolean; chemin: { days: readonly number[]; path: readonly unknown[]; reachableToday: number } | null; ouvrir: (v: Volet) => void }): ReactElement {
   const d = HEROES[h.def];

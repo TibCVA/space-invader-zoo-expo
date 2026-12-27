@@ -3,7 +3,7 @@ import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { ARTIFACTS, HEROES, provocation, replique, SPELLS } from '@auvergne/content';
-import { HERO_DOWN_DAYS, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellPowerOf, spellTargets, unitDef, unitLabel } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, HERO_RECALL_COST, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellPowerOf, spellTargets, unitDef, unitLabel } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, ResourceKey, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
@@ -569,7 +569,7 @@ export function BilanDeBataille(): ReactElement | null {
               <p className="replique">«&nbsp;{replique(def, b.gagne ? 'victoire' : 'defaite', n)}&nbsp;»</p>
             </div>
           ) : <p className="conte" style={{ textAlign: 'center', marginBottom: 14 }}>{(b.gagne ? PHRASES_GAGNE : PHRASES_PERDU)[n % 4]}</p>}
-          {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} rentre à pied : on l’attend à la cité dans {HERO_DOWN_DAYS} jours.</p> : null}
+          {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} rentre à pied : on l’attend à la cité dans {HERO_DOWN_DAYS} jours, ou tout de suite si vous lui payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
           {b.gagne && (xp > 0 || Object.keys(butin).length || objets.length) ? (
             <div className="tuile gains">
               {xp > 0 && h ? (

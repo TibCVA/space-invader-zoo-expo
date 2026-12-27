@@ -146,6 +146,7 @@ describe('CommandSchema', () => {
     },
     { type: 'UpgradeCreatures', town: 'T_cervieres', from: 'granit_t2', count: 4 },
     { type: 'HireHero', town: 'T_cervieres', hero: 'roxane' },
+    { type: 'RecallHero', hero: 'H3' },
     {
       type: 'SwapArmy',
       a: { kind: 'hero', uid: 'H3' },
@@ -189,9 +190,9 @@ describe('CommandSchema', () => {
     }
   });
 
-  it('couvre les vingt formes de commande du moteur', () => {
+  it('couvre les vingt et une formes de commande du moteur', () => {
     const types = new Set(bonnes.map((c) => c.type));
-    expect(types.size).toBe(20);
+    expect(types.size).toBe(21);
   });
 
   it('refuse un type de commande inventé', () => {

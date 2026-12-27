@@ -78,6 +78,7 @@ export function MiniCarte({ g, monde, moi }: { g: GameState; monde: WorldMap; mo
       }
     }
     for (const h of Object.values(g.heroes)) {
+      if (h.downUntilTurn > g.turn) continue;
       if (h.owner !== moi && (!fog || fog[h.at.row * monde.cols + h.at.col] !== 2)) continue;
       const [x, y] = [(h.at.col + 0.5) * E, (h.at.row + 0.5) * E];
       c.beginPath();

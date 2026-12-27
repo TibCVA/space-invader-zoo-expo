@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { START_SETS, buildWorld } from '@auvergne/map';
 import { BUILDINGS, HEROES, SPELLS, WEEK_EVENTS } from '@auvergne/content';
 import {
-  activeEffects, applyCommand, armyPower, campDeCombat, computePath, coutDuSort, createGame, effetsDeBataille, effetsDeSemaine, playerIncomeOf, rencontreDef, setLedgerString, startCombat,
+  HERO_RECALL_COST, activeEffects, applyCommand, armyPower, campDeCombat, computePath, coutDuSort, createGame, effetsDeBataille, effetsDeSemaine, playerIncomeOf, rencontreDef, setLedgerString, startCombat,
   type Command, type CommandResult, type GameState, type HeroInstance, type MapCoord, type MapObject, type TownState, type WorldMap,
 } from '@auvergne/engine';
 import { bootstrapEngine } from './index.js';
@@ -270,5 +270,58 @@ describe('le monde reste propre', () => {
         for (const s of o.guard ?? []) expect(s.creature.split('_')[0]).toBe(String(o.data.creature).split('_')[0]);
       }
     }
+  });
+});
+
+describe('le héros vaincu', () => {
+  /** Une défaite telle qu'un joueur la vit : trois gueux lancés contre la cité d'en face. */
+  const battu = (): { g: GameState; uid: string } => {
+    const g = neuve();
+    const d = cite(g, 'P2');
+    d.garrison[0] = { creature: 'ermitage_t7', count: 40 };
+    armee(heros(g), 1, 'granit_t1');
+    const siege = entrer(g, heros(g), d.at).state;
+    const apres = siege.combat ? joue(siege, { type: 'AutoResolveCombat' }).state : siege;
+    expect(apres.heroes[heros(g).uid]!.downUntilTurn).toBe(g.turn + 2);
+    return { g: apres, uid: heros(g).uid };
+  };
+  const finir = (g: GameState): GameState => {
+    let x = g;
+    const jour = g.turn;
+    while (x.turn === jour) x = joue(x, { type: 'EndTurn' }).state;
+    return x;
+  };
+
+  it('rentre à la cité deux jours plus tard, avec une escorte et de quoi marcher', () => {
+    const { g, uid } = battu();
+    expect(applyCommand(g, { type: 'MoveHero', hero: uid, to: cite(g, 'P1').at }, monde).ok).toBe(false);
+    const demain = finir(g);
+    expect(demain.heroes[uid]!.downUntilTurn).toBeGreaterThan(demain.turn);
+    const h = finir(demain).heroes[uid]!;
+    expect(h).toMatchObject({ downUntilTurn: 0, at: cite(g, 'P1').at, inTown: cite(g, 'P1').uid });
+    expect(effectif(h.army)).toBeGreaterThan(0);
+    expect(h.movement).toBeGreaterThan(1000);
+  });
+
+  it('une calèche le ramène tout de suite, et il repart dès le lendemain', () => {
+    const { g, uid } = battu();
+    const r = joue(g, { type: 'RecallHero', hero: uid });
+    const h = r.state.heroes[uid]!;
+    expect(r.state.players['P1']!.resources.ecus).toBe(g.players['P1']!.resources.ecus - HERO_RECALL_COST);
+    expect(h).toMatchObject({ downUntilTurn: 0, inTown: cite(g, 'P1').uid, movement: 0 });
+    expect(r.state.towns[cite(g, 'P1').uid]!.visitingHero).toBe(uid);
+    expect(finir(r.state).heroes[uid]!.movement).toBeGreaterThan(1000);
+    /* envoyée le lendemain, elle lui rend sa journée */
+    expect(joue(finir(g), { type: 'RecallHero', hero: uid }).state.heroes[uid]!.movement).toBeGreaterThan(1000);
+  });
+
+  it('pas de calèche pour un héros debout, celui d’un autre, ou une bourse vide', () => {
+    const { g, uid } = battu();
+    const non = (x: GameState, hero: string): void => expect(applyCommand(x, { type: 'RecallHero', hero }, monde).ok).toBe(false);
+    non(neuve(), uid);
+    non(g, heros(g, 'P2').uid);
+    const pauvre = structuredClone(g);
+    pauvre.players['P1']!.resources.ecus = HERO_RECALL_COST - 1;
+    non(pauvre, uid);
   });
 });

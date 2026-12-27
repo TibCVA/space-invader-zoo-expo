@@ -28,7 +28,7 @@ import {
   type WorldMap,
 } from '../types.js';
 import { hashState } from '../hash.js';
-import { HERO_HIRE_COST, HERO_LIMIT } from './constants.js';
+import { HERO_DOWN_DAYS, HERO_HIRE_COST, HERO_LIMIT, HERO_RECALL_COST } from './constants.js';
 import { cloneState } from './clone.js';
 import { createGame } from './create-game.js';
 import { content, worldModule, combatModule } from './registry.js';
@@ -48,7 +48,7 @@ import { computePath, bumpPathRevision, invalidateWorldCache } from './pathfindi
 import { captureTown, entrerEnCite, ouvrirLaGuilde, quitterCite } from './cites.js';
 import { executeMove, objectAtCell, townAtCell } from './movement.js';
 import { revealFog } from './fog.js';
-import { endTurn, journal, journalFromEvents, visionOf } from './turn.js';
+import { dailyMovement, endTurn, journal, journalFromEvents, rentrerAuBercail, visionOf } from './turn.js';
 
 import { formatCost, sameCoord, subResources } from './util.js';
 
@@ -559,6 +559,35 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       events.push({ type: 'HeroHired', player, hero: uid });
       events.push(...entrerEnCite(next, hero, town));
       const cells = revealFog(next, world, player, hero.at, visionOf(next, uid));
+      if (cells.length > 0) events.push({ type: 'FogRevealed', player, cells });
+      break;
+    }
+
+    /* ── Un vaincu qu'on envoie chercher ──────────────────────────────── */
+    case 'RecallHero': {
+      const hero = next.heroes[cmd.hero];
+      if (!hero || hero.owner !== player) return refuse(state, 'Ce héros ne porte pas votre bannière.');
+      if (hero.downUntilTurn <= next.turn) return refuse(state, 'Ce héros est déjà sur pied.');
+      const p = next.players[player];
+      if (p.towns.length === 0) return refuse(state, 'Vous n’avez plus de cité où le déposer.');
+      if (p.resources.ecus < HERO_RECALL_COST) return refuse(state, `La calèche coûte ${HERO_RECALL_COST} écus.`);
+      /* tombé aujourd'hui, il arrive le soir et ne repart que demain ; tombé avant, il a sa journée */
+      const duJour = hero.downUntilTurn - HERO_DOWN_DAYS >= next.turn;
+      pay(next, player, { ecus: HERO_RECALL_COST });
+      hero.downUntilTurn = 0;
+      const cite = rentrerAuBercail(next, world, hero, events);
+      const stats = worldModule().heroStats(next, hero);
+      hero.manaMax = stats.manaMax;
+      hero.movementMax = stats.movementMax;
+      hero.movement = duJour ? 0 : dailyMovement(next, hero.uid);
+      events.push({ type: 'ResourcesChanged', player, delta: { ecus: -HERO_RECALL_COST }, reason: 'calèche' });
+      events.push({
+        type: 'Notice',
+        player,
+        text: `${content().HEROES[hero.def]?.name ?? 'Votre héros'} descend de la calèche à ${cite ?? 'la cité'}, avec une petite escorte. ${duJour ? 'Une nuit de sommeil, et ça repart.' : 'On évite de parler de la bataille.'}`,
+        severity: 'warn',
+      });
+      const cells = revealFog(next, world, player, hero.at, visionOf(next, hero.uid));
       if (cells.length > 0) events.push({ type: 'FogRevealed', player, cells });
       break;
     }

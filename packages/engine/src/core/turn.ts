@@ -363,7 +363,7 @@ function maisonTresorHolder(state: GameState): PlayerId | null {
  * laisser sans un homme là où il est tombé offrait à l'ennemi de le rebattre tous les deux jours.
  * Rend le nom de la cité, ou `null` si la bannière n'en a plus.
  */
-function rentrerAuBercail(state: GameState, world: WorldMap, hero: HeroInstance, events: GameEvent[]): string | null {
+export function rentrerAuBercail(state: GameState, world: WorldMap, hero: HeroInstance, events: GameEvent[]): string | null {
   if (hero.army.every((s) => !s || s.count <= 0)) {
     for (const s of content().hero(hero.def).start.army) addToArmy(hero.army, s.creature, s.count);
   }

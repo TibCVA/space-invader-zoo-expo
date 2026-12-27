@@ -467,6 +467,10 @@ export function previsualiserChemin(hero: HeroUid, to: MapCoord): boolean {
   if (!game || !world) return false;
   const instance = game.heroes[hero];
   if (!instance) return false;
+  if (instance.downUntilTurn > game.turn) {
+    poser({ pathPreview: null, notice: 'Ce héros a été vaincu : il n’est pas encore rentré.' });
+    return false;
+  }
 
   const trouve = computePath(world, game, instance, to);
   if (!trouve || trouve.path.length === 0) {

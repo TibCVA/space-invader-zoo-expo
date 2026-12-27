@@ -10,7 +10,7 @@ import { installerTransport } from '../online/api.js';
 import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
-import { adopterEtatDuServeur, chargerPartie, getState, reinitialiser } from '../state/store.js';
+import { adopterEtatDuServeur, chargerPartie, getState, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
 import { Regie } from './regie.js';
 
 const scenes = vi.hoisted(() => {
@@ -219,6 +219,31 @@ describe('la fin d’une partie solo', () => {
     }), world, setup: solo(), localPlayer: moi });
     await regie.entrer();
     await vi.waitFor(() => expect(etat().fin?.gagne).toBe(false));
+  });
+  it('un vaincu disparaît vraiment : ni cercle, ni chemin, et il reparaît à la cité le jour dit', async () => {
+    const carte = { choisir: vi.fn(), montrerPortee: vi.fn(), montrerChemin: vi.fn() };
+    const [u] = depart.players[moi]!.heroes;
+    chargerPartie({ state: modifie(() => undefined), world, setup: solo(), localPlayer: moi });
+    await regie.entrer();
+    Object.assign(regie.carte!, carte);
+    selectionner({ kind: 'heros', uid: u! });
+    regie.caler();
+    expect(carte.choisir).toHaveBeenLastCalledWith(u);
+    const ou = { ...getState().game!.heroes[u!]!.at };
+    adopterEtatDuServeur(modifie((g) => {
+      Object.assign(g.heroes[u!]!, { downUntilTurn: g.turn + 2, movement: 0, inTown: null });
+    }), solo());
+    regie.caler();
+    expect(carte.choisir).toHaveBeenLastCalledWith(null);
+    expect(carte.montrerPortee).toHaveBeenLastCalledWith(null);
+    expect(previsualiserChemin(u!, { col: ou.col + 1, row: ou.row })).toBe(false);
+    expect(getState().pathPreview).toBeNull();
+    adopterEtatDuServeur(modifie((g) => {
+      g.turn += 2;
+      Object.assign(g.heroes[u!]!, { downUntilTurn: 0, movement: 1500 });
+    }), solo());
+    regie.caler();
+    expect(carte.choisir).toHaveBeenLastCalledWith(u);
   });
   it('un héros vaincu qui rentre à pied n’est jamais choisi d’office', () => {
     const g = modifie((x) => {

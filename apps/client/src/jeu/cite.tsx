@@ -1,7 +1,7 @@
 /** La cité : on y bâtit, on y lève des troupes, on y boit un coup et on y marchande. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { BUILDINGS, CREATURES, HEROES, SPELLS } from '@auvergne/content';
-import { townIncome, weeklyGrowth } from '@auvergne/engine';
+import { HERO_RECALL_COST, townIncome, weeklyGrowth } from '@auvergne/engine';
 import type { BuildingId, GameState, ResourceKey, Resources, TownState } from '@auvergne/engine';
 import { modeleDe } from '../cite/plan.js';
 import { navigate } from '../router.js';
@@ -444,6 +444,17 @@ function Taverne({ g, t, main, fermer }: { g: GameState; t: TownState; main: boo
   return (
     <Fenetre titre="La taverne" icone={<Icon name="coeur" size={34} />} onFermer={fermer} large={860}>
       <p className="conte" style={{ marginBottom: 14 }}>«&nbsp;{RUMEURS[g.turn % RUMEURS.length]}&nbsp;»</p>
+      {(g.players[t.owner!]?.heroes ?? []).map((u) => g.heroes[u]).filter((h) => h && h.downUntilTurn > g.turn).map((h) => (
+        <div key={h!.uid} className="tuile revenant">
+          <Portrait heros={h!.def} niveau={h!.level} taille={64} />
+          <p>
+            <b className="ton-or">{HEROES[h!.def]?.name}</b> a été vaincu et rentre à pied. On l’attend au jour {h!.downUntilTurn}.
+          </p>
+          <Bouton taille="mini" genre="or" inactif={!main ? true : g.players[t.owner!]!.resources.ecus < HERO_RECALL_COST ? 'Pas assez d’écus : il faudra l’attendre.' : false} onClick={() => { if (dispatch({ type: 'RecallHero', hero: h!.uid }).ok) fermer(); }}>
+            Envoyer la calèche <Ressource clef="ecus" valeur={HERO_RECALL_COST} />
+          </Bouton>
+        </div>
+      ))}
       {v.refus ? <p className="ton-rouge" style={{ marginBottom: 10 }}>{v.refus}</p> : null}
       <div className="choix" style={{ '--m': '350px' } as never}>
         {v.offres.map((o) => (
