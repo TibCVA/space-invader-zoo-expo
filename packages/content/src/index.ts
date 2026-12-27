@@ -56,7 +56,9 @@ import {
   startingBuildingsOf,
 } from './buildings.js';
 import { WEEK_EVENTS, WEEK_EVENT_WEIGHT_TOTAL } from './week-events.js';
-import { RENCONTRES } from './rencontres.js';
+import { AVENTURES } from './aventures.js';
+import { SCENES_DES_DAMES } from './doyennes.js';
+import { RENCONTRES, RENCONTRES_GRANDE } from './rencontres.js';
 import { NEUTRAL_GUARDS, GUARD_NOTES, guardsOfRing } from './guards.js';
 import {
   CHARTERS,
@@ -87,6 +89,9 @@ export {
   BUILDINGS,
   WEEK_EVENTS,
   RENCONTRES,
+  RENCONTRES_GRANDE,
+  AVENTURES,
+  SCENES_DES_DAMES,
   NEUTRAL_GUARDS,
 };
 
@@ -773,6 +778,10 @@ const _pack: ContentPack = {
   BUILDINGS,
   FACTIONS,
   WEEK_EVENTS,
+  RENCONTRES,
+  RENCONTRES_GRANDE,
+  AVENTURES,
+  SCENES_DES_DAMES,
   NEUTRAL_GUARDS,
   creature,
   hero,
