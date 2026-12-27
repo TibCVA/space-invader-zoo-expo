@@ -208,9 +208,10 @@ describe('grande carte : le terrain', () => {
   });
 
   it('se construit en moins de 2,5 s', () => {
-    const t0 = Date.now();
+    /* Le temps du processeur, pas celui de l'horloge : la machine de vérification fait souvent autre chose. */
+    const t0 = process.cpuUsage().user;
     buildWorld(31337);
-    expect(Date.now() - t0).toBeLessThan(2500);
+    expect((process.cpuUsage().user - t0) / 1000).toBeLessThan(2500);
   });
 });
 

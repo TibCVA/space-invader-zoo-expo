@@ -4,7 +4,8 @@ import { CELL_PASSABLE, CELL_ROAD, RESOURCE_KEYS, TERRAINS, type MapObject } fro
 import { anchorCell } from './anchors.js';
 import { buildTerrain, buildWorld } from './build.js';
 import { CELLS, COLS, ROWS, idx } from './grid.js';
-import { ECART_MINIMAL, TIER_POWER, buildObjects, cleEspacement } from './objects.js';
+import { GRANDS_REPAIRES } from './grands-lieux.js';
+import { ARTIFACT_POOL, ECART_MINIMAL, TIER_POWER, buildObjects, cleEspacement, costFieldFrom } from './objects.js';
 import { METRES_PAR_CASE } from './projection.js';
 import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS } from './starts.js';
 import { distanceToWater } from './terrain.js';
@@ -14,6 +15,9 @@ const ecart = (a: MapObject, z: MapObject): number => Math.max(Math.abs(a.at.col
 const ecrit = (o: MapObject): boolean => o.data['fixe'] === true || o.kind === 'ville' || o.kind === 'village';
 const nom = (o: MapObject): string => `${o.kind} ${String(o.data['name'] ?? '')} en ${o.at.col},${o.at.row}`;
 const force = (o: MapObject): number => (o.guard ?? []).reduce((s, p) => s + p.count * TIER_POWER[Number(p.creature.slice(-1))], 0);
+
+/** Coût de marche depuis chaque capitale, sur le terrain fixe. */
+const champs = START_KEYS.map((k) => costFieldFrom(buildTerrain(), START_POSITIONS[k].at, 0x3fffffff));
 
 describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
   const w = buildWorld(graine);
@@ -81,11 +85,12 @@ describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
     for (const r of RESOURCE_KEYS) expect(de('mine').some((o) => o.data['resource'] === r), r).toBe(true);
   });
 
-  it('dose les gardes : personne aux portes, plus fort au loin, le Trésor par-dessus tout', () => {
+  it('dose les gardes : personne aux portes, plus fort au loin, le Trésor par-dessus tout, sauf les grands repaires', () => {
     const [maison] = de('maison_tresor');
+    const grands = GRANDS_REPAIRES.map((g) => g.name);
     for (const o of lieux) {
       if (!o.guard?.length) continue;
-      if (o !== maison) expect(force(o), nom(o)).toBeLessThan(force(maison));
+      if (o !== maison && !grands.includes(String(o.data['name']))) expect(force(o), nom(o)).toBeLessThan(force(maison));
       for (const k of START_KEYS) {
         const { col, row } = START_POSITIONS[k].at;
         expect(Math.max(Math.abs(o.at.col - col), Math.abs(o.at.row - row)), nom(o)).toBeGreaterThan(5);
@@ -127,6 +132,34 @@ describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
       const o = de('garde').find((x) => x.data['name'] === nom);
       const a = anchorCell(ancre);
       if (o) expect(Math.max(Math.abs(o.at.col - a.col), Math.abs(o.at.row - a.row)), nom).toBeLessThanOrEqual(25);
+    }
+  });
+
+  it('ouvre huit grands lieux à quatre jours des capitales : quatre reliques et quatre demeures des hauts rangs', () => {
+    const repaires = de('banque').filter((o) => o.data['fixe'] === true);
+    const demeures = de('demeure').filter((o) => o.data['fixe'] === true);
+    expect(repaires).toHaveLength(4);
+    expect(demeures.map((o) => String(o.data['creature']).slice(-1)).sort()).toEqual(['6', '6', '7', '7']);
+    for (const o of [...repaires, ...demeures]) {
+      for (const f of champs) expect(f[idx(o.at.col, o.at.row)], nom(o)).toBeGreaterThanOrEqual(4 * 1800);
+    }
+    for (const o of repaires) {
+      expect(force(o), nom(o)).toBeGreaterThan(40000);
+      expect(ARTIFACT_POOL.relique, nom(o)).toContain(o.data['artifact']);
+      expect(Number(o.data['ecus'])).toBeGreaterThanOrEqual(12000);
+    }
+    for (const o of demeures) {
+      expect(force(o), nom(o)).toBeGreaterThanOrEqual(18000);
+      expect(force(o), nom(o)).toBeLessThanOrEqual(28000);
+    }
+    expect(new Set(repaires.map((o) => o.data['artifact'])).size).toBe(4);
+    expect(de('banque').filter((o) => o.data['fixe'] !== true && o.data['artifact'])).toHaveLength(6);
+  });
+
+  it('ne pose jamais un artefact réservé aux aventures', () => {
+    const poses = lieux.map((o) => o.data['artifact']);
+    for (const a of ['veste_de_mimi', 'sabots_de_montperoux', 'carnet_du_voyageur', 'gaston', 'caillou_de_la_chomette', 'collier_des_serments']) {
+      expect(poses).not.toContain(a);
     }
   });
 

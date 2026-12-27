@@ -23,6 +23,7 @@ import {
 } from '@auvergne/engine';
 import { anchorCell } from './anchors.js';
 import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
+import { FORCE_GRANDE_DEMEURE, GRANDES_DEMEURES, GRANDS_REPAIRES } from './grands-lieux.js';
 import { passagesDuPays, toutSeRejoint } from './passages.js';
 import { LIEUX_DITS } from './lieux-dits.js';
 import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS } from './starts.js';
@@ -439,6 +440,7 @@ export function fixedPlots(): Plot[] {
   for (const m of MINE_SITES) plots.push({ at: m.at, radius: 1 });
   for (const a of FIXED_ARTIFACTS) plots.push({ at: a.at, radius: 1 });
   for (const q of GRANDES_QUETES) plots.push({ at: q.at, radius: 2 });
+  for (const g of [...GRANDS_REPAIRES, ...GRANDES_DEMEURES]) plots.push({ at: g.at, radius: 1 });
   return plots;
 }
 
@@ -749,8 +751,8 @@ function guardPower(stacks: readonly ArmyStack[] | undefined): number {
 
 type Rarity = 'commun' | 'rare' | 'majeur' | 'relique';
 
-/** Réserve d'artefacts posés sur la carte, par rareté. */
-const ARTIFACT_POOL: Readonly<Record<Rarity, readonly string[]>> = {
+/** Réserve d'artefacts posés sur la carte, par rareté. Le collier des serments n'y est pas : une aventure le donne. */
+export const ARTIFACT_POOL: Readonly<Record<Rarity, readonly string[]>> = {
   commun: [
     'chausses_du_colporteur',
     'lorgnette_de_belvedere',
@@ -799,7 +801,6 @@ const ARTIFACT_POOL: Readonly<Record<Rarity, readonly string[]>> = {
     'etendard_du_serment',
     'calice_de_lhermitage',
     'couronne_comtale_de_forez',
-    'collier_des_serments',
     'anneau_du_grand_livre',
   ],
   relique: [
@@ -1635,6 +1636,30 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
     );
   }
 
+  /* 6 bis — Les grands lieux du bout du pays. Leurs reliques se tirent avant tout le reste : quatre lieux, quatre
+     reliques différentes. */
+  for (const g of GRANDS_REPAIRES) {
+    const at = snap(b, g.at, 3) ?? g.at;
+    place(
+      b,
+      'banque',
+      at,
+      { ecus: g.ecus, artifact: tirerArtefact(b, rng, 'relique'), repop: 8, garde0: g.garde.map((t) => ({ ...t })), name: g.name },
+      { guard: g.garde.map((t) => ({ ...t })), fixe: true },
+    );
+  }
+  for (const g of GRANDES_DEMEURES) {
+    const at = snap(b, g.at, 3) ?? g.at;
+    const clan: Faction = g.creature.startsWith('granit') ? 'granit' : 'ermitage';
+    place(
+      b,
+      'demeure',
+      at,
+      { creature: g.creature, stock: 0, name: `${NOMS_DEMEURES[g.creature]} ${g.lieu}` },
+      { guard: gardeEntre(rng, FORCE_GRANDE_DEMEURE[0], FORCE_GRANDE_DEMEURE[1], clan, 9000), fixe: true },
+    );
+  }
+
   /* 7 — Gisements majeurs. */
   for (const m of MINE_SITES) {
     const at = snap(b, m.at, 5) ?? m.at;
@@ -1821,7 +1846,7 @@ function seedArtifacts(b: Builder, rng: RngState, caches: Record<1 | 2 | 3, numb
   const plan: { ring: 1 | 2 | 3; count: number }[] = [
     { ring: 1, count: 5 },
     { ring: 2, count: 11 },
-    { ring: 3, count: 8 },
+    { ring: 3, count: 6 },
   ];
   for (const entry of plan) {
     for (let k = 0; k < entry.count; k++) {
@@ -1994,9 +2019,8 @@ function seedCaravans(b: Builder, rng: RngState, ctx: ObjectContext, startDist: 
   for (let row = 4; row < ROWS - 4; row++) {
     for (let col = 4; col < COLS - 4; col++) {
       const i = row * COLS + col;
-      if (b.occupied[i] === 1) continue;
-      if ((ctx.flags[i] & CELL_ROAD) === 0) continue;
-      if (!passable(ctx, i)) continue;
+      /* Une caravane fait halte sur la route, jamais sur un pont. */
+      if ((ctx.flags[i] & CELL_ROAD) === 0 || !isFree(b, col, row)) continue;
       spots.push(i);
     }
   }
@@ -2288,7 +2312,9 @@ function seedDensification(
     place(b, 'mine', at, { resource: pauvre, amount: quantite, name: nommer(b, NOMS_FILONS[pauvre], at) }, { guard: gardeMine });
   }
 
-  /* — Repaires gardés : 24 banques, gros gardien, gros butin, repeuplées — */
+  /* — Repaires gardés : 24 banques, gros gardien, gros butin, repeuplées. Six des plus lointaines cachent en plus un
+       artefact rare. — */
+  let caches3 = 6;
   for (let n = 0; n < 24; n++) {
     const at = chercherPlace(b, spots, 'banque', {}, undefined, aServir(b, 'banque'));
     if (!at) continue;
@@ -2313,6 +2339,7 @@ function seedDensification(
       at,
       {
         ...butin,
+        ...(ring === 3 && caches3-- > 0 ? { artifact: tirerArtefact(b, rng, 'rare') } : {}),
         repop: 4,
         garde0: garde.map((g) => ({ ...g })),
         name: nomDeRepaire(b, NOMS_REPAIRES[nextInt(rng, 0, NOMS_REPAIRES.length - 1)], at),
@@ -2370,7 +2397,7 @@ const PAIRES_DE_PIERRES = 6;
 const JUMELLES = [7800, 14000] as const;
 /** Loin des portes : douze cases et un jour au moins de toute capitale. */
 const PIERRE_LOIN_CASES = 12;
-const PIERRE_LOIN_MARCHE = JOUR_DE_MARCHE + 250;
+const PIERRE_LOIN_MARCHE = JOUR_DE_MARCHE + 500;
 /** Ce qui doit rester de la route entre deux capitales, en points de base. Les chemins semés après coup rognent
  *  encore un peu : on vise 68 % pour en tenir 60. */
 const ROUTE_GARDEE_BP = 6800;
@@ -2463,7 +2490,8 @@ const NOMS_DEMEURES: Readonly<Record<string, string>> = {
 function unParPays(b: Builder, rng: RngState, startDist: Uint16Array): void {
   const prises = new Set<string>();
   for (const o of b.objects) {
-    if (o.kind !== 'demeure') continue;
+    /* Les grandes demeures sont écrites : on n'y touche pas. */
+    if (o.kind !== 'demeure' || o.data.fixe === true) continue;
     const pays = b.ctx.region[o.at.row * COLS + o.at.col];
     const [clan, t] = String(o.data.creature).split('_t') as [Faction, string];
     const rang = Number(t);
@@ -2506,11 +2534,13 @@ function nomDeRepaire(b: Builder, nom: string, at: MapCoord): string {
   return nom;
 }
 
-/** La passe de couverture : aucun bloc de 14 × 14 praticable ne reste vide. */
+/** La passe de couverture : aucun bloc de 14 × 14 praticable ne reste vide, et le damier se relit décalé d'un
+ *  demi-carreau — sans quoi un vide à cheval sur quatre blocs passait entre les mailles. */
 function seedCouverture(b: Builder, rng: RngState, ctx: ObjectContext): void {
   const BLOC = 14;
-  for (let br = 0; br < ROWS; br += BLOC) {
-    for (let bc = 0; bc < COLS; bc += BLOC) {
+  const PAS = 7;
+  for (let br = 0; br < ROWS; br += PAS) {
+    for (let bc = 0; bc < COLS; bc += PAS) {
       let vide = true;
       const libres: number[] = [];
       for (let row = br; row < Math.min(br + BLOC, ROWS); row++) {
@@ -2531,33 +2561,28 @@ function seedCouverture(b: Builder, rng: RngState, ctx: ObjectContext): void {
         if (!vide) break;
       }
       if (!vide || libres.length < 40) continue;
-      const n = 1 + nextInt(rng, 0, 1);
-      for (let k = 0; k < n && libres.length > 0; k++) {
-        const resource = pickWeighted(rng, PILE_TABLE);
-        /* Un carré vide se remplit sans y remettre deux fois la même chose :
-           on cherche une case qui respecte l'écart, et l'on se contente de
-           n'importe laquelle seulement si le carré n'en offre aucune. */
-        let idx2 = -1;
-        const debut = nextInt(rng, 0, libres.length - 1);
-        for (const facteur of [10000, 0]) {
-          for (let t = 0; t < libres.length; t++) {
-            const p = (debut + t) % libres.length;
-            const j = libres[p];
-            if (!assezLoin(b, 'ressource', { resource }, j % COLS, (j / COLS) | 0, facteur)) continue;
-            idx2 = p;
-            break;
-          }
-          if (idx2 >= 0) break;
+      const resource = pickWeighted(rng, PILE_TABLE);
+      /* Un carré vide se remplit sans y remettre deux fois la même chose :
+         on cherche une case qui respecte l'écart, et l'on se contente de
+         n'importe laquelle seulement si le carré n'en offre aucune. */
+      let idx2 = -1;
+      const debut = nextInt(rng, 0, libres.length - 1);
+      for (const facteur of [10000, 0]) {
+        for (let t = 0; t < libres.length; t++) {
+          const p = (debut + t) % libres.length;
+          const j = libres[p];
+          if (!assezLoin(b, 'ressource', { resource }, j % COLS, (j / COLS) | 0, facteur)) continue;
+          idx2 = p;
+          break;
         }
-        if (idx2 < 0) break;
-        const i = libres[idx2];
-        libres[idx2] = libres[libres.length - 1];
-        libres.pop();
-        place(b, 'ressource', { col: i % COLS, row: (i / COLS) | 0 }, {
-          resource,
-          amount: pileAmount(rng, resource, 2),
-        });
+        if (idx2 >= 0) break;
       }
+      if (idx2 < 0) continue;
+      const i = libres[idx2];
+      place(b, 'ressource', { col: i % COLS, row: (i / COLS) | 0 }, {
+        resource,
+        amount: pileAmount(rng, resource, 2),
+      });
     }
   }
 }
