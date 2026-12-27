@@ -19,6 +19,8 @@ const IDX = Object.fromEntries(TERRAINS.map((t, i) => [t, i])) as Record<Terrain
 
 /** jusqu'où la terre se ressent d'un chemin, en cases */
 export const LARGE_VOIE = 1.3;
+/** Ce que la roche peut monter, par case, entre la voie et la caméra : un peu moins que le regard le plus rasant. */
+const PENTE_VUE = 0.62;
 
 /** Un passage sur l'eau : pont de pierre si une route y mène, pierres de gué sinon. */
 export interface Pont {
@@ -382,7 +384,22 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
       }
       H[y * hc + x] = h;
     }
-  /* 5. socles aplanis sous les cités et les lieux */
+  /* 5. la caméra regarde du sud : la roche qui borde une voie de ce côté-là s'abaisse, sinon un défilé cache et sa route
+     et ceux qui la gardent. Le plafond part de la voie et remonte à mesure qu'on s'en éloigne. */
+  let vue = new Float32Array(hc).fill(1e6);
+  for (let y = 0; y < hr; y++) {
+    const suite = new Float32Array(hc);
+    for (let x = 0; x < hc; x++) {
+      const i = y * hc + x;
+      const cote = Math.min(x > 0 ? vue[x - 1]! : 1e6, x < hc - 1 ? vue[x + 1]! : 1e6) + (PENTE_VUE + 1.1) / FIN;
+      const cap = Math.min(vue[x]! + PENTE_VUE / FIN, cote);
+      if (H[i]! > cap) H[i] = cap;
+      const pi = Math.min(ph - 1, Math.round((y / FIN) * PEINTURE)) * pw + Math.min(pw - 1, Math.round((x / FIN) * PEINTURE));
+      suite[x] = dChemin[pi]! < 0.12 && dEau[pi]! > 1.2 ? Math.min(cap, H[i]!) : cap;
+    }
+    vue = suite;
+  }
+  /* 6. socles aplanis sous les cités et les lieux */
   for (const s of socles) {
     const R = s.r + 0.9;
     const xc = s.col;
@@ -415,7 +432,7 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
     });
   }
 
-  /* 6. planches de peinture */
+  /* 7. planches de peinture */
   const peinture = new Uint8Array(pw * ph * 4);
   const pas = (a: number, b: number, v: number): number => {
     const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -508,7 +525,7 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
     if (coin) ponts.push({ col: c, row: r, angle: Math.atan2(-uz, ux), pierre: false, x: c + 0.5, z: r + 0.5, long: d1 + d2 });
   }
 
-  /* 7. courant : d'une case d'eau à l'autre, du plus haut vers le plus bas */
+  /* 8. courant : d'une case d'eau à l'autre, du plus haut vers le plus bas */
   const cour = [new Float32Array(n), new Float32Array(n)] as const;
   for (let i = 0; i < n; i++) {
     if (!est('eau')(i) && !pont(i)) continue;

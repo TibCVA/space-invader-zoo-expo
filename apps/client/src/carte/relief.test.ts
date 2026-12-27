@@ -35,4 +35,17 @@ describe('relief', () => {
     expect(a.echelle).toBe(1);
     expect(a.hauteur(6, 10) - b.hauteur(6, 10) * b.echelle).toBeCloseTo(0, 0);
   });
+
+  it('ne cache jamais une route derrière la roche qui la borde au sud', () => {
+    const w = versant(0);
+    for (let i = 0; i < w.terrain.length; i++) {
+      const row = Math.floor(i / w.cols);
+      if (row > 4 && row < 15) w.terrain[i] = TERRAINS.indexOf('falaise');
+      if (row > 10 && row < 15) w.elevation[i] = 900;
+      if (row === 10) w.terrain[i] = TERRAINS.indexOf('route');
+    }
+    const r = construireRelief(w);
+    for (let x = 2.5; x < 22; x++)
+      for (let d = 0.5; d < 5; d += 0.25) expect(r.hauteur(x, 10.5 + d) - r.hauteur(x, 10.5), `${x} à ${d}`).toBeLessThan(d * Math.tan(0.8) + 0.3);
+  });
 });
