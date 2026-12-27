@@ -102,6 +102,11 @@ describe('les aventures', () => {
         expect(aventuresEnCours(g, monde, 'P1').find((x) => x.id === a.id)?.fait).toBe(i < a.etapes.length - 1 ? i + 1 : undefined);
       });
       expect(porte(chef(g), a.lot), `${a.id} ${chemin}`).toBe(true);
+      /* finie, elle laisse le reste du pays tranquille : un tas de bois n'a pas de nom, et se ramasse */
+      if (chemin.every((c) => c === 0)) {
+        const tas = Object.values(g.objects).find((o) => o.kind === 'ressource' && !o.spent && !o.guard?.length && o.data.name === undefined)!;
+        expect(visitObject(structuredClone(g), monde, chef(g), tas).length).toBeGreaterThan(0);
+      }
       /* finie, elle ne se rejoue pas */
       expect(chef(visiter(g, a.etapes.at(-1)!.lieu)).rencontre ?? '').not.toMatch(/^aventure:/);
     }

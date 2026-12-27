@@ -42,7 +42,8 @@ export function accrocherAventure(state: GameState, hero: HeroInstance, obj: Map
   for (const d of defs(state)) {
     const n = reponses(state, d.id, p).length;
     const e = d.etapes[n];
-    if (e?.lieu !== obj.data.name || !ouverte(state, e, p)) continue;
+    /* finie, il n'y a plus d'étape ; et bien des tas de bois n'ont pas de nom */
+    if (!e || e.lieu !== obj.data.name || !ouverte(state, e, p)) continue;
     hero.rencontre = `aventure:${d.id}:${n}`;
     return [{ type: 'EncounterMet', hero: hero.uid, encounter: hero.rencontre }];
   }
@@ -53,7 +54,7 @@ export function accrocherAventure(state: GameState, hero: HeroInstance, obj: Map
 export const aventureIci = (state: GameState, p: PlayerId, obj: MapObject): boolean =>
   defs(state).some((d) => {
     const e = d.etapes[reponses(state, d.id, p).length];
-    return e?.lieu === obj.data.name && ouverte(state, e, p);
+    return e !== undefined && e.lieu === obj.data.name && ouverte(state, e, p);
   });
 
 /** La scène d'une étape, avec les mots que les réponses passées lui donnent. */
