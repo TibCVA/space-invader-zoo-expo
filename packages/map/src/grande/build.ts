@@ -311,7 +311,7 @@ export function buildTerrain(): TerrainBuild {
   for (let i = 0; i < CELLS; i++) if (tourbieres[i] === 1) protege[i] = 1;
 
   const barrieres = masqueBarrieres(elevation, protege);
-  const roads = buildRoads(elevation, slope, barrieres.mur);
+  const roads = buildRoads(elevation, slope, barrieres);
   const region = assignRegions(roads.road);
   const { terrain, flags } = classifyTerrain(elevation, slope, roads.road, roads.bridge);
 

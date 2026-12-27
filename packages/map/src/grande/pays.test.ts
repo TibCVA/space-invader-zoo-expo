@@ -140,7 +140,7 @@ describe('grande carte : le terrain', () => {
   it('mure la ligne de partage et les barres ; les trous sont des voies ou des cols', () => {
     let axe = 0;
     let mur = 0;
-    for (const m of integriteDesMurs(t.terrain, t.flags, t.elevation)) {
+    for (const m of integriteDesMurs(t.terrain, t.elevation)) {
       expect(m.mur * 2, m.label).toBeGreaterThan(m.axe);
       if (m.crete === 'partage') expect(m.mur * 5).toBeGreaterThanOrEqual(m.axe * 4);
       axe += m.axe;

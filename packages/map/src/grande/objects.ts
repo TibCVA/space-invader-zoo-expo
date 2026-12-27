@@ -854,7 +854,7 @@ export function cleEspacement(kind: string, data: Record<string, unknown>): stri
 }
 
 /** L'écart voulu pour une clef, avec le repli sur la nature seule. */
-export function ecartVoulu(kind: string, data: Record<string, unknown>): number {
+function ecartVoulu(kind: string, data: Record<string, unknown>): number {
   const cle = cleEspacement(kind, data);
   return ECART_MINIMAL[cle] ?? ECART_MINIMAL[kind] ?? 6;
 }
@@ -951,13 +951,13 @@ function aServir(b: Builder, kind: string, data: Record<string, unknown> = {}): 
 }
 
 /** L'écart en dessous duquel on ne descend JAMAIS, quel que soit le relâchement. */
-export const PLANCHER_ECART = 3;
+const PLANCHER_ECART = 3;
 
 /** L'écart minimal entre DEUX LIEUX QUELS QU'ILS SOIENT — toutes natures confondues. */
-export const ECART_TOUTES_NATURES = 3;
+const ECART_TOUTES_NATURES = 3;
 
 /** L'écart exigé après relâchement — la règle, isolée pour être éprouvée. */
-export function ecartRelache(
+function ecartRelache(
   kind: string,
   data: Record<string, unknown>,
   facteurBp: number,
@@ -1202,11 +1202,8 @@ function ringAt(startDist: Uint16Array, col: number, row: number): 1 | 2 | 3 {
 
 /* ── Champ de coût (équilibrage des départs) ────────────────────────────── */
 
-/** Budget de marche d'une semaine d'exploration, en points. */
-export const WEEK_BUDGET = 12000;
-
 /** Horizon d'équilibrage des départs, en points de marche. */
-export const BALANCE_BUDGET = 4500;
+const BALANCE_BUDGET = 4500;
 
 function terrainCostOf(code: number): number {
   return TERRAIN_COST[TERRAINS[code] ?? 'prairie'];
@@ -1258,7 +1255,6 @@ export function costFieldFrom(ctx: ObjectContext, from: MapCoord, budget: number
 /** Horizon d'un gisement : combien de jours de production on met dans sa valeur. */
 const JOURS_DE_GISEMENT = 8;
 
-
 /** Valeur d'un artefact selon sa rareté, en écus. */
 const VALEUR_ARTEFACT: Readonly<Record<string, number>> = {
   commun: 500,
@@ -1268,12 +1264,12 @@ const VALEUR_ARTEFACT: Readonly<Record<string, number>> = {
 };
 
 /** Valeur économique brute d'un objet, en écus. */
-export function objectValue(obj: MapObject): number {
+function objectValue(obj: MapObject): number {
   return valeurBrute(obj.kind, obj.data);
 }
 
 /** La même valeur, mais AVANT que l'objet existe. */
-export function valeurBrute(kind: string, data: Record<string, unknown>): number {
+function valeurBrute(kind: string, data: Record<string, unknown>): number {
   switch (kind) {
     case 'mine': {
       const resource = data.resource as ResourceKey | undefined;
@@ -1369,7 +1365,7 @@ export function valeurBrute(kind: string, data: Record<string, unknown>): number
 export function accessibleValue(
   objects: readonly MapObject[],
   field: Int32Array,
-  budget: number = WEEK_BUDGET,
+  budget: number,
 ): number {
   let total = 0;
   for (const obj of objects) {
@@ -1385,7 +1381,7 @@ export function accessibleValue(
 
 /* ── Assemblage ─────────────────────────────────────────────────────────── */
 
-export interface ObjectBuild {
+interface ObjectBuild {
   objects: MapObject[];
   /** Valeur accessible en sept jours, par position de départ. */
   startValues: Record<StartKey, number>;
@@ -1951,7 +1947,7 @@ function seedCaravans(b: Builder, rng: RngState, ctx: ObjectContext, startDist: 
   }
   shuffle(rng, spots);
   const goods: ResourceKey[] = ['sel', 'fer', 'bois', 'granit', 'essence', 'filDor'];
-  poserEspaces(b, rng, spots, 16, 24, (at) => {
+  poserEspaces(b, spots, 16, 24, (at) => {
     place(b, 'caravane', at, {
       name: nommer(b, 'Caravane', at),
       resource: goods[nextInt(rng, 0, goods.length - 1)],
@@ -2015,7 +2011,6 @@ function chercherPlace(
 /** Pose `count` objets d'une nature sur des cases ouvertes, espacés d'au moins `spacing`. */
 function poserEspaces(
   b: Builder,
-  rng: RngState,
   spots: number[],
   count: number,
   spacing: number,
@@ -2224,16 +2219,16 @@ function seedDensification(
   /* — Écoles : 20, temples : 16, fontaines : 14, moulins : 16 — */
   const matieres = ['vaillance', 'garde', 'mystique', 'savoir'] as const;
   let ecole = 0;
-  poserEspaces(b, rng, spots, 20, 16, (at) => {
+  poserEspaces(b, spots, 20, 16, (at) => {
     place(b, 'ecole', at, { matiere: matieres[ecole++ % matieres.length] });
   }, startDist, { kind: 'ecole', data: {} });
-  poserEspaces(b, rng, spots, 16, 20, (at) => {
+  poserEspaces(b, spots, 16, 20, (at) => {
     place(b, 'temple', at, { name: nommer(b, 'Oratoire', at) });
   }, startDist, { kind: 'temple', data: {} });
-  poserEspaces(b, rng, spots, 14, 20, (at) => {
+  poserEspaces(b, spots, 14, 20, (at) => {
     place(b, 'fontaine', at, { name: nommer(b, 'Fontaine aux fées', at) });
   }, startDist, { kind: 'fontaine', data: {} });
-  poserEspaces(b, rng, spots, 16, 22, (at) => {
+  poserEspaces(b, spots, 16, 22, (at) => {
     const resource = pickWeighted(rng, PILE_TABLE);
     place(b, 'moulin', at, {
       resource,
@@ -2244,7 +2239,7 @@ function seedDensification(
 
   /* — Pierres levées : 12 paires, jumelées loin l'une de l'autre — */
   const bornes: MapObject[] = [];
-  poserEspaces(b, rng, spots, 24, 26, (at) => {
+  poserEspaces(b, spots, 24, 26, (at) => {
     const o = place(b, 'monolithe', at, { jumeau: '', name: nommer(b, 'Pierre levée', at) });
     if (o) bornes.push(o);
   }, startDist, { kind: 'monolithe', data: {} });
@@ -2256,14 +2251,14 @@ function seedDensification(
   });
 
   /* — Montjoies : 20, cartographes : 6, colporteurs : 8 — */
-  poserEspaces(b, rng, spots, 20, 30, (at) => {
+  poserEspaces(b, spots, 20, 30, (at) => {
     place(b, 'obelisque', at, { name: nommer(b, 'Montjoie', at) });
   }, startDist, { kind: 'obelisque', data: {} });
-  poserEspaces(b, rng, spots, 6, 60, (at) => {
+  poserEspaces(b, spots, 6, 60, (at) => {
     const i = at.row * COLS + at.col;
     place(b, 'cartographe', at, { prix: 1000, region: undefined, name: nommer(b, 'Cartographe', at), regionIdx: b.ctx.region[i] });
   }, startDist, { kind: 'cartographe', data: {} });
-  poserEspaces(b, rng, spots, 8, 40, (at, ring) => {
+  poserEspaces(b, spots, 8, 40, (at, ring) => {
     const rarity: Rarity = ring === 3 ? 'majeur' : 'rare';
     place(b, 'marche_noir', at, {
       artifact: tirerArtefact(b, rng, rarity),
@@ -2389,7 +2384,6 @@ function seedCouverture(b: Builder, rng: RngState, ctx: ObjectContext): void {
     }
   }
 }
-
 
 /** Écart relatif maximal toléré entre positions de départ, en points de base. */
 const BALANCE_TOLERANCE_BP = 300;

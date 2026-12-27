@@ -3,6 +3,7 @@ import { CELL_BRIDGE, CELL_BUILDABLE, CELL_CACHE, CELL_PASSABLE, CELL_ROAD } fro
 
 import { LIGNES_DE_CRETE } from './elevation.js';
 import { CELLS, COLS, IntHeap, ROWS, T } from './grid.js';
+import { franchissable } from './terrain.js';
 
 /** Demi-largeur du mur, en cases. */
 const RAYON_MUR = 1;
@@ -124,22 +125,6 @@ const PAS_CRETE = 40;
 /** Altitude de référence : l'écart à ce plafond est ce qu'on paie. */
 const ALTITUDE_REFERENCE = 1265;
 
-/** Un col : le point bas d'une crête, par lequel on passe. */
-export interface ColDeCrete {
-  crete: string;
-  label: string;
-  col: number;
-  row: number;
-  altitude: number;
-}
-
-/** Le masque des murs et la liste des cols. */
-export interface MasqueBarrieres {
-  /** 1 sur les cases murées, cols exclus. */
-  mur: Uint8Array;
-  cols: ColDeCrete[];
-}
-
 /** Les cases de l'axe d'une crête, dans l'ordre du parcours de la polyligne. */
 function axeDe(nodes: readonly { col: number; row: number }[]): number[] {
   const vus = new Set<number>();
@@ -187,21 +172,13 @@ function colsDe(axe: number[], elevation: Int16Array): number[] {
   return retenus;
 }
 
-/** Le masque des murs de crête, calculé sur la seule élévation. */
-export function masqueBarrieres(elevation: Int16Array, protege: Uint8Array): MasqueBarrieres {
+/** Le masque des murs de crête, calculé sur la seule élévation : 1 sur les cases murées, cols exclus. */
+export function masqueBarrieres(elevation: Int16Array, protege: Uint8Array): Uint8Array {
   const mur = new Uint8Array(CELLS);
-  const cols: ColDeCrete[] = [];
   const breches: { col: number; row: number; dc: number; dr: number }[] = [];
 
-  for (const { key, label, axe } of axesDesBarrieres(elevation)) {
+  for (const { axe } of axesDesBarrieres(elevation)) {
     for (const i of colsDe(axe, elevation)) {
-      cols.push({
-        crete: key,
-        label,
-        col: i % COLS,
-        row: (i / COLS) | 0,
-        altitude: elevation[i],
-      });
       /* La brèche se taille en travers de l'axe, large d'une case : à trois de large comme sur la petite carte,
          les murs deux fois plus nombreux laissaient neuf à onze passages entre deux capitales. */
       const k = axe.indexOf(i);
@@ -241,7 +218,7 @@ export function masqueBarrieres(elevation: Int16Array, protege: Uint8Array): Mas
   }
   for (let i = 0; i < CELLS; i++) if (protege[i] === 1) mur[i] = 0;
 
-  return { mur, cols };
+  return mur;
 }
 
 /** Un axe de barrière : la ligne de faîte à murer, case par case. */
@@ -272,82 +249,22 @@ function axesDesBarrieres(elevation: Int16Array): AxeBarriere[] {
   return out;
 }
 
-/** L'état d'un mur, une fois le terrain définitif. */
-export interface MurMesure {
-  crete: string;
-  label: string;
-  /** Cases de l'axe de la crête. */
-  axe: number;
-  /** Cases de l'axe effectivement infranchissables. */
-  mur: number;
-  /** Trous portés par une voie ou un pont. */
-  trousVoie: number;
-  /** Trous dans le lit d'un cours d'eau. */
-  trousEau: number;
-  /** Trous d'une autre cause : emprise protégée, col percé, désenclavement. */
-  trousAutres: number;
+/** Pour chaque crête, les cases de son axe et celles qui ferment vraiment sur le terrain FINAL. */
+export function integriteDesMurs(terrain: Uint8Array, elevation: Int16Array): { crete: string; label: string; axe: number; mur: number }[] {
+  return axesDesBarrieres(elevation).map(({ key, label, axe }) => ({
+    crete: key,
+    label,
+    axe: axe.length,
+    mur: axe.filter((i) => !franchissable(terrain[i])).length,
+  }));
 }
 
-/** Mesure l'intégrité des murs sur le terrain FINAL — après les cols, après le désenclavement, après tout. */
-export function integriteDesMurs(
-  terrain: Uint8Array,
-  flags: Uint16Array,
-  elevation: Int16Array,
-): MurMesure[] {
-  const franchissable = (c: number): boolean => c !== T.eau && c !== T.falaise && c !== T.rocher;
-  return axesDesBarrieres(elevation).map(({ key, label, axe }) => {
-    const m: MurMesure = {
-      crete: key,
-      label,
-      axe: 0,
-      mur: 0,
-      trousVoie: 0,
-      trousEau: 0,
-      trousAutres: 0,
-    };
-    for (const i of axe) {
-      m.axe++;
-      if (!franchissable(terrain[i])) {
-        m.mur++;
-        continue;
-      }
-      if ((flags[i] & (CELL_ROAD | CELL_BRIDGE)) !== 0) m.trousVoie++;
-      else if (terrain[i] === T.eau) m.trousEau++;
-      else m.trousAutres++;
-    }
-    return m;
-  });
-}
-
-/** Ce qu'a fait la pose, pour le tableau de bord et les tests. */
-export interface Barrieres {
-  /** Cases effectivement murées. */
-  total: number;
-  /** Cases du masque épargnées parce qu'une voie ou un pont les occupait. */
-  epargnees: number;
-  cols: ColDeCrete[];
-}
-
-/** Applique le masque au terrain classé. */
-export function poserBarrieres(
-  terrain: Uint8Array,
-  flags: Uint16Array,
-  masque: MasqueBarrieres,
-): Barrieres {
-  let total = 0;
-  let epargnees = 0;
+/** Applique le masque au terrain classé. L'eau et la tourbière restent ce qu'elles sont, et les voies passent. */
+export function poserBarrieres(terrain: Uint8Array, flags: Uint16Array, mur: Uint8Array): void {
   for (let i = 0; i < CELLS; i++) {
-    if (masque.mur[i] !== 1) continue;
-    /* L'eau et la tourbière restent ce qu'elles sont. */
-    if (terrain[i] === T.eau || terrain[i] === T.humide) continue;
-    if (terrain[i] === T.rocher || terrain[i] === T.falaise) continue;
-    if ((flags[i] & (CELL_ROAD | CELL_BRIDGE)) !== 0) {
-      epargnees++;
-      continue;
-    }
+    if (mur[i] !== 1 || terrain[i] === T.humide || !franchissable(terrain[i])) continue;
+    if ((flags[i] & (CELL_ROAD | CELL_BRIDGE)) !== 0) continue;
     terrain[i] = T.rocher;
     flags[i] &= ~(CELL_PASSABLE | CELL_BUILDABLE | CELL_CACHE);
-    total++;
   }
-  return { total, epargnees, cols: masque.cols };
 }

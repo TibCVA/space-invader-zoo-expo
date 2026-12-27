@@ -2,7 +2,7 @@
 import type { MapCoord } from '@auvergne/engine';
 import { CELLS, COLS, ROWS, idx, inGrid, polyline } from './grid.js';
 
-export interface RiverDef {
+interface RiverDef {
   key: string;
   label: string;
   kind: 'riviere' | 'ruisseau';
@@ -18,7 +18,7 @@ const c = (col: number, row: number): MapCoord => ({ col, row });
 
 /* ── Réseau ─────────────────────────────────────────────────────────────── */
 
-export const RIVERS: readonly RiverDef[] = [
+const RIVERS: readonly RiverDef[] = [
   {
     key: 'durolle',
     label: 'la Durolle',
@@ -265,7 +265,7 @@ export const RIVERS: readonly RiverDef[] = [
 
 /* ── Sagnes d'altitude ──────────────────────────────────────────────────── */
 
-export interface BogDef {
+interface BogDef {
   key: string;
   label: string;
   at: MapCoord;
@@ -290,7 +290,7 @@ export const SAGNES: readonly BogDef[] = [
 
 /* ── Franchissements ────────────────────────────────────────────────────── */
 
-export interface CrossingDef {
+interface CrossingDef {
   key: string;
   label: string;
   /** Point indicatif : le franchissement est posé sur la case d'eau la plus proche. */
@@ -298,7 +298,7 @@ export interface CrossingDef {
   kind: 'gue' | 'pont';
 }
 
-export const CROSSINGS: readonly CrossingDef[] = [
+const CROSSINGS: readonly CrossingDef[] = [
   { key: 'pont_chabreloche', label: 'le Pont de Chabreloche', near: c(57, 31), kind: 'pont' },
   { key: 'gue_du_lac', label: 'le Gué du Lac', near: c(69, 58), kind: 'gue' },
   { key: 'gue_sagnes', label: 'le Gué des Sagnes', near: c(65, 66), kind: 'gue' },
@@ -333,7 +333,7 @@ const AUTO_FORD_SPACING = 12;
 
 /* ── Champ hydrographique ───────────────────────────────────────────────── */
 
-export interface Hydrography {
+interface Hydrography {
   /** 1 si la case porte de l'eau courante. */
   water: Uint8Array;
   /** Profondeur d'entaille de la vallée associée à la case d'eau, en mètres. */
@@ -346,8 +346,6 @@ export interface Hydrography {
   crossing: Uint8Array;
   /** Tracés densifiés, amont → aval, dans l'ordre de `RIVERS`. */
   courses: MapCoord[][];
-  /** Franchissements nommés effectivement posés. */
-  placed: { key: string; label: string; at: MapCoord; kind: 'gue' | 'pont' }[];
 }
 
 let cached: Hydrography | null = null;
@@ -398,7 +396,6 @@ export function buildHydrography(): Hydrography {
 
   // Franchissements nommés : posés sur la case d'eau la plus proche du point
   // indicatif, dans un rayon de six cases.
-  const placed: Hydrography['placed'] = [];
   for (const def of CROSSINGS) {
     const at = nearestWater(water, def.near, 8);
     if (!at) continue;
@@ -416,10 +413,9 @@ export function buildHydrography(): Hydrography {
         }
       }
     }
-    placed.push({ key: def.key, label: def.label, at, kind: def.kind });
   }
 
-  cached = { water, depth, valley, bog, crossing, courses, placed };
+  cached = { water, depth, valley, bog, crossing, courses };
   return cached;
 }
 

@@ -52,15 +52,12 @@ function estVoie(terrain: Uint8Array, i: number): boolean {
   return terrain[i] === T.route || terrain[i] === T.chemin;
 }
 
-/**
- * Trace les embranchements dans les tableaux du monde, en place.
- * Retourne le nombre de lieux desservis et le nombre de cases peintes.
- */
+/** Trace les embranchements dans les tableaux du monde, en place. */
 export function tracerEmbranchements(
   terrain: Uint8Array,
   flags: Uint16Array,
   objects: readonly MapObject[],
-): { lieux: number; cases: number } {
+): void {
   /* Les empreintes des lieux sont interdites au tracé, sauf leur entrée — exactement la règle du moteur
      (`buildStaticBlocked`) : un chemin peint à travers le flanc d'un poste de garde ou le corps d'une mine serait
      une voie visible que personne ne peut emprunter. */
@@ -219,14 +216,12 @@ export function tracerEmbranchements(
     }
   }
 
-  let peintes = 0;
   /** Peint la suite `chaine` depuis `depuis`. L'eau pontée reste de l'eau : le pont est déjà le chemin. */
   const peindre = (depuis: number, chaine: Int32Array): void => {
     for (let i = depuis; i >= 0; i = chaine[i]) {
       if (estVoie(terrain, i) || terrain[i] === T.eau) continue;
       terrain[i] = T.chemin;
       flags[i] = (flags[i] | CELL_PASSABLE | CELL_ROAD) & ~(CELL_BUILDABLE | CELL_CACHE);
-      peintes++;
     }
   };
 
@@ -293,8 +288,4 @@ export function tracerEmbranchements(
     .filter((e) => dist[e] >= 0)
     .sort((a, b) => dist[a] - dist[b] || a - b);
   for (const e of portes) raccorder(e);
-  return { lieux: portes.length, cases: peintes };
 }
-
-/* Réexporté pour les tests : la liste fait partie du contrat de la carte. */
-export { DESSERVIS };

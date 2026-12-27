@@ -5,13 +5,13 @@ import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, idx } from './grid.js';
 import { buildHydrography } from './hydrography.js';
 
 /** Valeur de `road` : aucune voie. */
-export const ROAD_NONE = 0;
+const ROAD_NONE = 0;
 /** Valeur de `road` : chemin (coût 85). */
-export const ROAD_PATH = 1;
+const ROAD_PATH = 1;
 /** Valeur de `road` : grande chaussée (coût 70). */
 export const ROAD_MAJOR = 2;
 
-export interface RoadDef {
+interface RoadDef {
   key: string;
   label: string;
   major: boolean;
@@ -315,15 +315,11 @@ function roadDefs(): RoadDef[] {
 
 /* ── Champ viaire ───────────────────────────────────────────────────────── */
 
-export interface RoadField {
+interface RoadField {
   /** ROAD_NONE | ROAD_PATH | ROAD_MAJOR */
   road: Uint8Array;
   /** 1 si la case d'eau porte un pont (ou un gué emprunté par une voie). */
   bridge: Uint8Array;
-  /** Tracé complet de la Grande Chaussée, du nord au sud. */
-  chausseeCourse: MapCoord[];
-  /** Tracé de chaque itinéraire, par clef. */
-  courses: Map<string, MapCoord[]>;
 }
 
 /** Coût de base d'un pas, avant pénalités. */
@@ -448,7 +444,7 @@ function trace(t: Tracer, from: MapCoord, to: MapCoord, margin: number): MapCoor
 }
 
 /** Trace le réseau viaire complet. */
-export function buildRoads(elevation: Int16Array, slope: Uint8Array, mur?: Uint8Array): RoadField {
+export function buildRoads(elevation: Int16Array, slope: Uint8Array, mur: Uint8Array): RoadField {
   const hydro = buildHydrography();
   const road = new Uint8Array(CELLS);
   const bridge = new Uint8Array(CELLS);
@@ -459,7 +455,7 @@ export function buildRoads(elevation: Int16Array, slope: Uint8Array, mur?: Uint8
     water: hydro.water,
     crossing: hydro.crossing,
     bog: hydro.bog,
-    mur: mur ?? new Uint8Array(CELLS),
+    mur,
     road,
     gScore: new Int32Array(CELLS),
     cameFrom: new Int32Array(CELLS),
@@ -468,9 +464,6 @@ export function buildRoads(elevation: Int16Array, slope: Uint8Array, mur?: Uint8
     generation: 0,
     heap: new IntHeap(1 << 15),
   };
-
-  const courses = new Map<string, MapCoord[]>();
-  let chausseeCourse: MapCoord[] = [];
 
   for (const def of roadDefs()) {
     const full: MapCoord[] = [];
@@ -482,17 +475,13 @@ export function buildRoads(elevation: Int16Array, slope: Uint8Array, mur?: Uint8
       if (!seg) continue;
       for (let i = full.length === 0 ? 0 : 1; i < seg.length; i++) full.push(seg[i]);
     }
-    if (full.length === 0) continue;
-
     const value = def.major ? ROAD_MAJOR : ROAD_PATH;
     for (const p of full) {
       const i = idx(p.col, p.row);
       if (road[i] < value) road[i] = value;
       if (hydro.water[i] === 1) bridge[i] = 1;
     }
-    courses.set(def.key, full);
-    if (def.key === 'grande_chaussee') chausseeCourse = full;
   }
 
-  return { road, bridge, chausseeCourse, courses };
+  return { road, bridge };
 }

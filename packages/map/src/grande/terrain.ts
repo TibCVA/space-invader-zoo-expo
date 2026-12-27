@@ -17,19 +17,10 @@ const MOISTURE_SEED = 0x48756d69;
 const CANOPY_SEED = 0x466f7265 ^ 0x5a5a5a5a;
 
 /** Distance à l'eau au-delà de laquelle l'influence hydrique est nulle. */
-export const WATER_INFLUENCE = 8;
-
-export interface TerrainField {
-  terrain: Uint8Array;
-  flags: Uint16Array;
-  /** Humidité relative, 0..200 (100 = moyenne). */
-  moisture: Uint8Array;
-  /** Distance de Tchebychev à l'eau la plus proche, plafonnée à 63. */
-  distWater: Uint8Array;
-}
+const WATER_INFLUENCE = 8;
 
 /** Distance de Tchebychev à l'eau courante, plafonnée. */
-export function distanceToWater(): Uint8Array {
+function distanceToWater(): Uint8Array {
   const hydro = buildHydrography();
   const dist = new Uint8Array(CELLS).fill(63);
   const queue = new Int32Array(CELLS);
@@ -62,20 +53,14 @@ export function distanceToWater(): Uint8Array {
 
 /* ── Seuils ─────────────────────────────────────────────────────────────── */
 
-/** Pente à partir de laquelle la roche affleure en altitude. */
-const ROCK_SLOPE = 14;
-/** Altitude à partir de laquelle une pente forte devient rocher. */
-const ROCK_ALTITUDE = 950;
-/** Pente qui devient rocher quelle que soit l'altitude (barre rocheuse). */
+/** Pente qui devient rocher (barre rocheuse). */
 const CLIFF_SLOPE = 14;
 /** Pente au-delà de laquelle la barre devient falaise, infranchissable. */
 const FALAISE_SLOPE = 25;
 /** Altitude où l'arbre renonce : au-dessus, les hautes-chaumes. */
 const MOOR_ALTITUDE = 1000;
-/** Pente au-delà de laquelle la chaume cède la place à la roche. */
-const MOOR_MAX_SLOPE = 16;
 /** Pente à partir de laquelle une case est classée « forte pente ». */
-export const STEEP_SLOPE = 10;
+const STEEP_SLOPE = 10;
 /** Pente maximale d'un fond marécageux. */
 const MARSH_SLOPE = 4;
 /** Humidité au-delà de laquelle un fond plat devient zone humide. */
@@ -115,12 +100,11 @@ export function classifyTerrain(
   slope: Uint8Array,
   road: Uint8Array,
   bridge: Uint8Array,
-): TerrainField {
+): { terrain: Uint8Array; flags: Uint16Array } {
   const hydro = buildHydrography();
   const distWater = distanceToWater();
   const terrain = new Uint8Array(CELLS);
   const flags = new Uint16Array(CELLS);
-  const moisture = new Uint8Array(CELLS);
 
   for (let row = 0; row < ROWS; row++) {
     const base = row * COLS;
@@ -136,9 +120,6 @@ export function classifyTerrain(
       if (s <= 4) wet += 14;
       else wet -= Math.min(40, s);
       if (alt > 1000) wet += 12;
-      if (wet < 0) wet = 0;
-      if (wet > 200) wet = 200;
-      moisture[i] = wet;
 
       /* Biome. */
       let code: number;
@@ -148,9 +129,9 @@ export function classifyTerrain(
         code = T.humide;
       } else if (s >= FALAISE_SLOPE) {
         code = T.falaise;
-      } else if (s >= CLIFF_SLOPE || (s >= ROCK_SLOPE && alt >= ROCK_ALTITUDE)) {
+      } else if (s >= CLIFF_SLOPE) {
         code = T.rocher;
-      } else if (alt >= MOOR_ALTITUDE && s < MOOR_MAX_SLOPE) {
+      } else if (alt >= MOOR_ALTITUDE) {
         /* Les hautes-chaumes : au-dessus de la limite de l'arbre, ce qui
            n'est ni roche ni tourbière est de la lande rase. Elle passe AVANT
            la forte pente parce qu'une croupe de crête à quinze degrés est une
@@ -164,7 +145,6 @@ export function classifyTerrain(
         let wood = Math.trunc(fractalNoise(col, row, CANOPY_SEED, CANOPY_OCTAVES) / 2);
         wood += Math.trunc((alt - 740) / 7);
         if (dw < 7) wood -= (7 - dw) * 9;
-        if (s >= 14) wood -= 24;
         if (wet >= 140) wood -= 18;
         code = wood > 11 ? T.foret : T.prairie;
       }
@@ -199,7 +179,7 @@ export function classifyTerrain(
     }
   }
 
-  return { terrain, flags, moisture, distWater };
+  return { terrain, flags };
 }
 
 /** Marque les lisières : toute case dont un voisin orthogonal change de terrain. */

@@ -9,9 +9,9 @@ import { RELIEF_OCTAVES, fractalNoise } from './noise.js';
 import { METRES_PAR_CASE } from './projection.js';
 
 /** Altitude minimale admise sur l'emprise, en mètres. */
-export const MIN_ALTITUDE = 460;
+const MIN_ALTITUDE = 460;
 /** Altitude maximale admise sur l'emprise, en mètres. */
-export const MAX_ALTITUDE = 1265;
+const MAX_ALTITUDE = 1265;
 
 /** Graine fixe de la rugosité : le relief ne dépend pas de la graine de partie. */
 const RELIEF_SEED = 0x466f7265;
@@ -146,7 +146,7 @@ interface RidgeDef {
 }
 
 /** Les crêtes, pour qui veut leur GÉOMÉTRIE et non leur relief. */
-export interface LigneDeCrete {
+interface LigneDeCrete {
   key: string;
   label: string;
   nodes: readonly { col: number; row: number }[];
@@ -215,7 +215,7 @@ export const LIGNES_DE_CRETE: readonly LigneDeCrete[] = RIDGES.map((ridge) => ({
 
 /* ── Construction ───────────────────────────────────────────────────────── */
 
-export interface ElevationField {
+interface ElevationField {
   elevation: Int16Array;
   slope: Uint8Array;
 }
@@ -464,7 +464,7 @@ function clampField(elevation: Int16Array): void {
 const SPAN_M = Math.round(2 * METRES_PAR_CASE);
 
 /** Pente en degrés entiers (0..90), par différences centrées sur deux cases, sans trigonométrie flottante. */
-export function computeSlope(elevation: Int16Array): Uint8Array {
+function computeSlope(elevation: Int16Array): Uint8Array {
   const slope = new Uint8Array(CELLS);
   for (let row = 0; row < ROWS; row++) {
     const base = row * COLS;
