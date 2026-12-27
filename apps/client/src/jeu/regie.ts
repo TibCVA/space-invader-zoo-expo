@@ -201,7 +201,7 @@ export class Regie {
     carte.synchroniser(game, moi, true);
     const h = this.premierHeros(game, moi);
     const t = game.players[moi]?.towns[0];
-    const ou = h ? game.heroes[h]!.at : t ? game.towns[t]!.at : { col: 56, row: 90 };
+    const ou = h ? game.heroes[h]!.at : t ? game.towns[t]!.at : { col: world.cols >> 1, row: world.rows >> 1 };
     carte.cam.placer(ou.col + 0.5, ou.row + 0.5, 26);
     carte.reglerHeure(0.2, true);
     if (h) selectionner({ kind: 'heros', uid: h });

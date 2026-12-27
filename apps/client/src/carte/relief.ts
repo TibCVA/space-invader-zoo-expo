@@ -9,6 +9,8 @@ import { CELL_BRIDGE, TERRAINS, type Terrain, type WorldMap } from '@auvergne/en
 export const FIN = 4;
 /** points de peinture par case (chemins, eau, sous-bois) */
 export const PEINTURE = 8;
+/** côté, en cases, des tuiles par lesquelles le pays se construit et se montre */
+export const TUILE = 16;
 /** mètres d'altitude par unité, pour une case de `CASE` mètres : une case plus petite garde les mêmes pentes */
 const METRES_PAR_UNITE = 38;
 const CASE = 108.5;

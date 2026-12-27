@@ -1,12 +1,10 @@
 /** Le sol du pays : relief en tuiles à niveaux de détail, huit matières mélangées par leur hauteur. */
 import * as THREE from 'three';
 import { Pierres } from './ponts.js';
-import { FIN, type Relief } from './relief.js';
-import { MARGE } from './parchemin.js';
+import { FIN, TUILE, type Relief } from './relief.js';
 import { habiller, retenir } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
 
-const TUILE = 16;
 const COUCHES = 8;
 
 async function planche(url: string, srgb: boolean, aniso: number): Promise<THREE.DataArrayTexture> {
@@ -165,20 +163,30 @@ function modele(r: Relief): Uint8Array {
   const moyenne = (src: Float32Array, k: number): Float32Array => {
     /* trois passes de moyenne glissante valent un flou gaussien */
     let a = src;
-    for (let passe = 0; passe < 2; passe++)
-      for (const [pas, saut, m, l] of [[1, hc, hc, hr], [hc, 1, hr, hc]] as const) {
-        const b = new Float32Array(a.length);
-        for (let j = 0; j < l; j++) {
-          const o = j * saut;
-          let s = 0;
-          for (let i = -k; i <= k; i++) s += a[o + Math.min(m - 1, Math.max(0, i)) * pas]!;
-          for (let i = 0; i < m; i++) {
-            b[o + i * pas] = s / (2 * k + 1);
-            s += a[o + Math.min(m - 1, i + k + 1) * pas]! - a[o + Math.max(0, i - k) * pas]!;
-          }
+    const n = 2 * k + 1;
+    for (let passe = 0; passe < 2; passe++) {
+      const b = new Float32Array(a.length);
+      for (let o = 0; o < a.length; o += hc) {
+        let s = 0;
+        for (let i = -k; i <= k; i++) s += a[o + Math.min(hc - 1, Math.max(0, i))]!;
+        for (let i = 0; i < hc; i++) {
+          b[o + i] = s / n;
+          s += a[o + Math.min(hc - 1, i + k + 1)]! - a[o + Math.max(0, i - k)]!;
         }
-        a = b;
       }
+      /* les colonnes avancent de front : la mémoire se lit dans l'ordre */
+      const c = new Float32Array(a.length);
+      const s = new Float64Array(hc);
+      for (let j = -k; j <= k; j++) for (let i = 0, o = Math.max(0, j) * hc; i < hc; i++) s[i] = s[i]! + b[o + i]!;
+      for (let j = 0; j < hr; j++) {
+        const [o, plus, moins] = [j * hc, Math.min(hr - 1, j + k + 1) * hc, Math.max(0, j - k) * hc];
+        for (let i = 0; i < hc; i++) {
+          c[o + i] = s[i]! / n;
+          s[i] = s[i]! + (b[plus + i]! - b[moins + i]!);
+        }
+      }
+      a = c;
+    }
     return a;
   };
   const pres = moyenne(H, 2);
@@ -189,7 +197,7 @@ function modele(r: Relief): Uint8Array {
       const i = y * hc + x;
       const nx = H[y * hc + Math.max(0, x - 1)]! - H[y * hc + Math.min(hc - 1, x + 1)]!;
       const nz = H[Math.max(0, y - 1) * hc + x]! - H[Math.min(hr - 1, y + 1) * hc + x]!;
-      const l = Math.hypot(nx, 2 / FIN, nz);
+      const l = Math.sqrt(nx * nx + (2 / FIN) * (2 / FIN) + nz * nz);
       d[i * 4] = 127.5 + (nx / l) * 127.5;
       d[i * 4 + 1] = 127.5 + (nz / l) * 127.5;
       d[i * 4 + 2] = 255 * (1 - Math.min(1, Math.max(0, (pres[i]! - H[i]!) * 1.5) + Math.max(0, (loin[i]! - H[i]!) * 0.55)));
@@ -207,11 +215,16 @@ export class Terrain {
   readonly uGrille = { value: 0 };
   /** anneau de sélection tracé dans le sol : centre, rayon, force */
   readonly uAnneau = { value: new THREE.Vector4(0, 0, 0.6, 0) };
-  private readonly tuiles: { x: number; z: number; niveaux: THREE.Mesh[]; semis: THREE.InstancedMesh[] | null }[] = [];
+  /** chemins, eau et sous-bois, montés une seule fois : la nappe des rivières s'en sert aussi */
+  readonly peinture: THREE.Texture;
+  private readonly tuiles: { x: number; z: number; niveaux: (THREE.Mesh | undefined)[]; semis: THREE.InstancedMesh[] | null }[] = [];
   private readonly pierres: Pierres;
   private readonly textures: THREE.Texture[] = [];
 
-  constructor(relief: Relief, s: Sols) {
+  constructor(
+    private readonly relief: Relief,
+    s: Sols,
+  ) {
     const tex = (d: Uint8Array, w: number, h: number): THREE.DataTexture => {
       const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, w, h);
       t.minFilter = THREE.LinearFilter;
@@ -220,7 +233,7 @@ export class Terrain {
       this.textures.push(t);
       return t;
     };
-    const peinture = tex(relief.peinture, relief.cols * 8, relief.rows * 8);
+    const peinture = (this.peinture = tex(relief.peinture, relief.cols * 8, relief.rows * 8));
     peinture.generateMipmaps = true;
     peinture.minFilter = THREE.LinearMipmapLinearFilter;
     const matieres = tex(relief.matieres, relief.mc, relief.mr);
@@ -231,8 +244,8 @@ export class Terrain {
     vide.needsUpdate = true;
     this.uPortee.value = vide;
     this.matiere = habiller(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, envMapIntensity: 0.55 }), {
-      uniforms: { uSolC: { value: s.couleur }, uSolR: { value: s.relief }, uPeinture: { value: peinture }, uMatieres: { value: matieres }, uForme: { value: forme }, uFormeTaille: { value: new THREE.Vector2(relief.hc, relief.hr) }, uRides: { value: rides() }, uPortee: this.uPortee, uPorteeForce: this.uPorteeForce, uSurvol: this.uSurvol, uGrille: this.uGrille, uAnneau: this.uAnneau },
-      fragDecl: /* glsl */ `${leger ? '#define LEGER\n' : ''}${GLSL_SOLS}${GLSL_COUCHES} uniform sampler2D uPeinture,uMatieres,uForme,uRides,uPortee; uniform vec2 uFormeTaille; uniform float uPorteeForce,uGrille; uniform vec4 uSurvol,uAnneau; Sol sol; vec3 nMonde;`,
+      uniforms: { uSolC: { value: s.couleur }, uSolR: { value: s.relief }, uPeinture: { value: peinture }, uMatieres: { value: matieres }, uForme: { value: forme }, uFormeTaille: { value: new THREE.Vector2(relief.hc, relief.hr) }, uRides: { value: rides() }, uPortee: this.uPortee, uPorteeForce: this.uPorteeForce, uSurvol: this.uSurvol, uGrille: this.uGrille, uAnneau: this.uAnneau, uEchelle: { value: relief.echelle } },
+      fragDecl: /* glsl */ `${leger ? '#define LEGER\n' : ''}${GLSL_SOLS}${GLSL_COUCHES} uniform sampler2D uPeinture,uMatieres,uForme,uRides,uPortee; uniform vec2 uFormeTaille; uniform float uPorteeForce,uGrille,uEchelle; uniform vec4 uSurvol,uAnneau; Sol sol; vec3 nMonde;`,
       fragCouleur: /* glsl */ `
         vec2 xz=vMonde.xz; gdx=dFdx(xz); gdy=dFdy(xz); mdx=dFdx(vMonde); mdy=dFdy(vMonde);
         vec4 mo=texture2D(uForme,(xz*${FIN.toFixed(1)}+.5)/uFormeTaille); vec2 mn=mo.rg*2.-1.; nMonde=vec3(mn.x,sqrt(max(.04,1.-dot(mn,mn))),mn.y);
@@ -244,7 +257,7 @@ export class Terrain {
         sol.c=vec3(.2,.3,.1); sol.n=vec3(0.); sol.r=.95;
         /* les prés : herbe grasse des fonds, regain, herbe sèche des hauts ; puis les parcelles de foin */
         couche(sol,0.,xz,.42,1.,.94,.55); float lh=dot(sol.c,vec3(.3,.6,.1))/.155;
-        vec3 tein=mix(vec3(.135,.265,.07),vec3(.27,.40,.105),smoothstep(.3,.7,vaste)); tein=mix(tein,vec3(.45,.40,.155),smoothstep(.42,.86,grand*.7+moyen*.3+(vMonde.y-6.)*.02)*.85); tein=mix(tein,vec3(.10,.235,.085),smoothstep(1.5,.75,dEau)*.7);
+        vec3 tein=mix(vec3(.135,.265,.07),vec3(.27,.40,.105),smoothstep(.3,.7,vaste)); tein=mix(tein,vec3(.45,.40,.155),smoothstep(.42,.86,grand*.7+moyen*.3+(vMonde.y*uEchelle-6.)*.02)*.85); tein=mix(tein,vec3(.10,.235,.085),smoothstep(1.5,.75,dEau)*.7);
         float pre=(1.-smoothstep(.06,.3,max(max(ma.r,ma.g),max(ma.b,pe.a))))*smoothstep(.13,.05,pente)*smoothstep(.45,.2,voie)*smoothstep(1.,1.35,dEau);
         if(pre>.01){ vec2 q=mat2(.86,-.5,.5,.86)*xz/vec2(5.6,3.7)+(vec2(bruit(xz*.19),bruit(xz*.19+31.))-.5)*1.1; vec2 id=floor(q),f=abs(fract(q)-.5); float ti=hachage(id*.37+.71); float be=smoothstep(.495,.43,max(f.x,f.y)+(menu-.5)*.05); float foin=be*pre*step(.6,ti);
           float an=q.y*8.5+(menu-.5)*.25; float andain=mix(.5,.5+.5*sin(an*6.283),smoothstep(.75,.25,fwidth(an))); vec3 tf=ti>.82?mix(vec3(.40,.34,.115),vec3(.60,.48,.19),andain):mix(vec3(.20,.31,.075),vec3(.36,.43,.13),andain); tein=mix(tein,tf,foin*.8); }
@@ -292,83 +305,82 @@ export class Terrain {
         if(uAnneau.w>.001){ vec2 q=vMonde.xz-uAnneau.xy; float d=length(q); float an=atan(q.y,q.x); float r=uAnneau.z*(1.+.05*sin(uT*3.)); float cr=smoothstep(.04,.012,abs(d-r)); float pt=smoothstep(.035,.012,abs(d-r*1.17))*step(.35,fract(an*2.546+uT*.35)); float in2=smoothstep(r,r*.55,d)*.0+smoothstep(r*.45,r,d)*step(d,r)*.22; totalEmissiveRadiance+=vec3(1.,.72,.25)*(cr*.85+pt*.6+in2*.5)*uAnneau.w; }
         if(uGrille>.001){ vec2 g=abs(fract(vMonde.xz-.5)-.5); float l=smoothstep(.03,.0,min(g.x,g.y)); totalEmissiveRadiance+=vec3(.5,.45,.3)*l*uGrille*.22; }`,
     });
-    this.construire(relief);
+    for (let z = TUILE / 2; z < relief.rows + TUILE / 2; z += TUILE) for (let x = TUILE / 2; x < relief.cols + TUILE / 2; x += TUILE) this.tuiles.push({ x, z, niveaux: [], semis: null });
     this.pierres = new Pierres(relief, s, leger);
     for (const p of this.pierres.ponts) this.groupe.add(p);
   }
 
-  private construire(r: Relief): void {
-    const indices = [1, 2, 4].map((pas) => {
-      const n = (TUILE * FIN) / pas;
-      const w = n + 3; /* jupe d'un rang de chaque côté */
-      const idx: number[] = [];
-      for (let y = 0; y < w - 1; y++)
-        for (let x = 0; x < w - 1; x++) {
-          const a = y * w + x;
-          if ((x + y) & 1) idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
-          else idx.push(a, a + w, a + w + 1, a, a + w + 1, a + 1);
-        }
-      return { pas, n, w, index: new THREE.BufferAttribute(new Uint16Array(idx), 1) };
-    });
-    for (let tz = 0; tz < Math.ceil(r.rows / TUILE); tz++)
-      for (let tx = 0; tx < Math.ceil(r.cols / TUILE); tx++) {
-        const niveaux = indices.map(({ pas, w, index }) => {
-          const pos = new Float32Array(w * w * 3);
-          const nor = new Int8Array(w * w * 4);
-          for (let y = 0; y < w; y++)
-            for (let x = 0; x < w; x++) {
-              const jupe = x === 0 || y === 0 || x === w - 1 || y === w - 1;
-              const gx = Math.min(r.hc - 1, tx * TUILE * FIN + Math.min(w - 3, Math.max(0, x - 1)) * pas);
-              const gy = Math.min(r.hr - 1, tz * TUILE * FIN + Math.min(w - 3, Math.max(0, y - 1)) * pas);
-              const i = (y * w + x) * 3;
-              const bord = gx === 0 || gy === 0 || gx === r.hc - 1 || gy === r.hr - 1;
-              pos[i] = gx / FIN;
-              pos[i + 1] = r.hauteurs[gy * r.hc + gx]! - (jupe ? (bord ? 9 : 0.5) : 0);
-              pos[i + 2] = gy / FIN;
-              const h = (a: number, b: number): number => r.hauteurs[Math.min(r.hr - 1, Math.max(0, b)) * r.hc + Math.min(r.hc - 1, Math.max(0, a))]!;
-              const nx = h(gx - 1, gy) - h(gx + 1, gy);
-              const nz = h(gx, gy - 1) - h(gx, gy + 1);
-              const l = Math.hypot(nx, 2 / FIN, nz);
-              const j = (y * w + x) * 4;
-              nor[j] = (nx / l) * 127;
-              nor[j + 1] = (2 / FIN / l) * 127;
-              nor[j + 2] = (nz / l) * 127;
-            }
-          const g = new THREE.BufferGeometry();
-          g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-          g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
-          g.setIndex(index);
-          g.computeBoundingSphere();
-          const m = new THREE.Mesh(g, this.matiere);
-          m.receiveShadow = true;
-          m.castShadow = true;
-          m.matrixAutoUpdate = false;
-          m.visible = false;
-          this.groupe.add(m);
-          return m;
-        });
-        this.tuiles.push({ x: (tx + 0.5) * TUILE, z: (tz + 0.5) * TUILE, niveaux, semis: null });
+  /** les trois finesses d'une tuile : pas des mailles, sommets par côté (jupe comprise), triangles */
+  private readonly mailles = [1, 2, 4].map((pas) => {
+    const w = (TUILE * FIN) / pas + 3; /* jupe d'un rang de chaque côté */
+    const idx: number[] = [];
+    for (let y = 0; y < w - 1; y++)
+      for (let x = 0; x < w - 1; x++) {
+        const a = y * w + x;
+        if ((x + y) & 1) idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
+        else idx.push(a, a + w, a + w + 1, a, a + w + 1, a + 1);
       }
+    return { pas, w, index: new THREE.BufferAttribute(new Uint16Array(idx), 1) };
+  });
+
+  /** Une tuile ne se taille qu'au moment de se montrer, et à la seule finesse demandée : c'est l'affaire d'un instant. */
+  private tailler(t: { x: number; z: number }, finesse: number): THREE.Mesh {
+    const r = this.relief;
+    const { pas, w, index } = this.mailles[finesse]!;
+    const pos = new Float32Array(w * w * 3);
+    const nor = new Int8Array(w * w * 4);
+    const h = (a: number, b: number): number => r.hauteurs[Math.min(r.hr - 1, Math.max(0, b)) * r.hc + Math.min(r.hc - 1, Math.max(0, a))]!;
+    for (let y = 0; y < w; y++)
+      for (let x = 0; x < w; x++) {
+        const jupe = x === 0 || y === 0 || x === w - 1 || y === w - 1;
+        const gx = Math.min(r.hc - 1, (t.x - TUILE / 2) * FIN + Math.min(w - 3, Math.max(0, x - 1)) * pas);
+        const gy = Math.min(r.hr - 1, (t.z - TUILE / 2) * FIN + Math.min(w - 3, Math.max(0, y - 1)) * pas);
+        const i = (y * w + x) * 3;
+        const bord = gx === 0 || gy === 0 || gx === r.hc - 1 || gy === r.hr - 1;
+        pos[i] = gx / FIN;
+        pos[i + 1] = r.hauteurs[gy * r.hc + gx]! - (jupe ? (bord ? 9 : 0.5) : 0);
+        pos[i + 2] = gy / FIN;
+        const nx = h(gx - 1, gy) - h(gx + 1, gy);
+        const nz = h(gx, gy - 1) - h(gx, gy + 1);
+        const l = Math.sqrt(nx * nx + (2 / FIN) * (2 / FIN) + nz * nz);
+        const j = (y * w + x) * 4;
+        nor[j] = (nx / l) * 127;
+        nor[j + 1] = (2 / FIN / l) * 127;
+        nor[j + 2] = (nz / l) * 127;
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+    g.setIndex(index);
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, this.matiere);
+    m.receiveShadow = true;
+    m.castShadow = true;
+    m.matrixAutoUpdate = false;
+    this.groupe.add(m);
+    return m;
   }
 
-  /** Choisit le niveau de détail selon l'éloignement du point regardé. */
-  ajuster(cible: THREE.Vector3, recul: number): void {
-    for (const t of this.tuiles) {
+  /** Choisit la finesse selon l'éloignement du point regardé. `ouvertes` : les seules tuiles qui puissent se voir. */
+  ajuster(cible: THREE.Vector3, recul: number, ouvertes?: Uint8Array): void {
+    this.tuiles.forEach((t, i) => {
       const d = Math.max(0, Math.hypot(t.x - cible.x, t.z - cible.z) - TUILE * 0.7) + recul * 0.75;
-      const k = d < 24 ? 0 : d < 52 ? 1 : 2;
-      t.niveaux.forEach((m, i) => (m.visible = i === k));
-      const pres = d < (leger ? 16 : 24);
+      const vue = !ouvertes || ouvertes[i] === 1;
+      const k = !vue ? -1 : d < 24 ? 0 : d < 52 ? 1 : 2;
+      if (vue) t.niveaux[k] ??= this.tailler(t, k);
+      t.niveaux.forEach((m, j) => m && (m.visible = j === k));
+      const pres = vue && d < (leger ? 16 : 24);
       if (pres && !t.semis) {
         t.semis = this.pierres.semer(t.x - TUILE / 2, t.z - TUILE / 2, TUILE);
         for (const m of t.semis) this.groupe.add(m);
       }
       if (t.semis) for (const m of t.semis) m.visible = pres;
-    }
+    });
   }
 
   liberer(): void {
     for (const t of this.tuiles) {
-      for (const m of t.niveaux) m.geometry.dispose();
+      for (const m of t.niveaux) m?.geometry.dispose();
       for (const m of t.semis ?? []) m.dispose();
     }
     this.pierres.liberer();
@@ -377,8 +389,8 @@ export class Terrain {
   }
 }
 
-/** La nappe des rivières, posée au niveau calculé par le relief. */
-export function construireEau(r: Relief): THREE.Mesh {
+/** La nappe des rivières, posée au niveau calculé par le relief ; `peinture` est celle du sol. */
+export function construireEau(r: Relief, peinture: THREE.Texture): THREE.Mesh {
   const pos: number[] = [];
   const idx: number[] = [];
   const cour: number[] = [];
@@ -420,9 +432,6 @@ export function construireEau(r: Relief): THREE.Mesh {
   g.setAttribute('courant', new THREE.Float32BufferAttribute(cour, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const peinture = new THREE.DataTexture(r.peinture as Uint8Array<ArrayBuffer>, pw, r.rows * 8);
-  peinture.minFilter = peinture.magFilter = THREE.LinearFilter;
-  peinture.needsUpdate = true;
   const m = habiller(new THREE.MeshStandardMaterial({ color: 0x1b4a52, roughness: 0.1, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 1 }), {
     neige: false,
     uniforms: { uPeinture: { value: peinture }, uRides: { value: rides() } },
@@ -432,7 +441,7 @@ export function construireEau(r: Relief): THREE.Mesh {
       /* deux nappes qui glissent dans le courant et se relaient : on ne voit jamais la reprise */
       vec4 coule(vec2 p, vec2 c, float t){ float a=fract(t),b=fract(t+.5); return mix(texture2D(uRides,p-c*(a-.5)),texture2D(uRides,p+vec2(.41,.17)-c*(b-.5)),abs(a*2.-1.)); }`,
     fragCouleur: /* glsl */ `
-      vec2 xz=vMonde.xz; float dE=(texture2D(uPeinture,(xz+.0625)/uCarteTaille).b*255.-128.)/110.+.5; float vif=length(vCour); vec2 cr=vCour/max(vif,.02); vif=min(vif*1.3,1.); cr*=min(vif*3.,1.);
+      vec2 xz=vMonde.xz; float dE=(textureLod(uPeinture,(xz+.0625)/uCarteTaille,0.).b*255.-128.)/110.+.5; float vif=length(vCour); vec2 cr=vCour/max(vif,.02); vif=min(vif*1.3,1.); cr*=min(vif*3.,1.);
       vec4 r1=coule(xz*.36+uT*vec2(.006,.004),cr*(.22+.3*vif),uT*.31), r2=coule(xz*.95-uT*vec2(.011,.008),cr*(.35+.5*vif),uT*.47+.3);
       float maille=r1.a*.55+r2.a*.6;
       #ifndef LEGER
@@ -460,84 +469,5 @@ export function construireEau(r: Relief): THREE.Mesh {
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true;
   mesh.renderOrder = 2;
-  return mesh;
-}
-
-/**
- * Le parchemin : les terres inconnues sont une carte ancienne posée sur le pays.
- * Il est opaque et dessiné en premier : ce qu'il cache ne coûte rien à peindre.
- */
-export function construireParchemin(r: Relief, dessin: HTMLCanvasElement, fond: HTMLCanvasElement, anisotropie: number): THREE.Mesh {
-  const bord = 46;
-  const nx = r.cols + bord * 2;
-  const nz = r.rows + bord * 2;
-  const g = new THREE.PlaneGeometry(nx, nz, nx, nz);
-  g.rotateX(-Math.PI / 2);
-  g.translate(r.cols / 2, 0, r.rows / 2);
-  const p = g.attributes['position'] as THREE.BufferAttribute;
-  /* une feuille souple posée sur les sommets */
-  const w = nx + 1;
-  let h = new Float32Array(p.count);
-  const sol = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    const z = p.getZ(i);
-    const cx = Math.min(r.cols - 0.5, Math.max(0.5, x));
-    const cz = Math.min(r.rows - 0.5, Math.max(0.5, z));
-    const dehors = Math.hypot(x - cx, z - cz);
-    if (dehors > 4) h[i] = r.hauteur(cx, cz) * Math.exp(-dehors * 0.07);
-    else {
-      let m = 0;
-      for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) m = Math.max(m, r.hauteur(Math.min(r.cols, Math.max(0, cx + a / 4)), Math.min(r.rows, Math.max(0, cz + b / 4))));
-      h[i] = m * Math.exp(-dehors * 0.07);
-    }
-    sol[i] = h[i]!;
-  }
-  const passe = (agreger: (a: number, b: number, c: number) => number, tours: number): void => {
-    for (let t = 0; t < tours; t++)
-      for (const pas of [1, w]) {
-        const o = new Float32Array(h.length);
-        for (let i = 0; i < h.length; i++) o[i] = agreger(h[Math.max(0, i - pas)]!, h[i]!, h[Math.min(h.length - 1, i + pas)]!);
-        h = o;
-      }
-  };
-  passe((q, c, d) => Math.max(q, c, d), 2);
-  passe((q, c, d) => (q + c * 2 + d) / 4, 7);
-  /* jamais plus bas que le plus haut rocher du voisinage : rien ne perce la feuille */
-  for (let i = 0; i < p.count; i++) p.setY(i, Math.max(h[i]!, sol[i]!) + 0.12);
-  g.setAttribute('aSol', new THREE.BufferAttribute(sol, 1));
-  g.computeVertexNormals();
-  const encre = new THREE.CanvasTexture(dessin);
-  encre.colorSpace = THREE.NoColorSpace;
-  encre.anisotropy = Math.max(2, anisotropie);
-  encre.generateMipmaps = true;
-  encre.minFilter = THREE.LinearMipmapLinearFilter;
-  const teinte = new THREE.CanvasTexture(fond);
-  teinte.colorSpace = THREE.SRGBColorSpace;
-  const m = habiller(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, envMapIntensity: 0.55 }), {
-    neige: false,
-    horsCarte: true,
-    sansAir: true,
-    uniforms: { uEncre: { value: encre }, uTeinte: { value: teinte }, uPoints: { value: new THREE.Vector2(dessin.width, dessin.height) } },
-    sommetDecl: 'attribute float aSol;',
-    sommet: /* glsl */ `{ vec2 u=position.xz/uCarteTaille; float dans=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); float ex=texture2D(uCarteBrume,clamp(u,.002,.998)).r*dans; transformed.y=mix(transformed.y,aSol+.1,smoothstep(0.,.45,ex))+smoothstep(.2,.5,ex)*.14-smoothstep(.62,1.,ex)*3.; }`,
-    fragDecl: /* glsl */ `uniform sampler2D uEncre,uTeinte; uniform vec2 uPoints; uniform float uBraise;`,
-    fragCouleur: /* glsl */ `vec2 cu=vMonde.xz/uCarteTaille; float dedans=step(0.,cu.x)*step(cu.x,1.)*step(0.,cu.y)*step(cu.y,1.);
-      float s=bordConnu(vMonde.xz)*dedans; if(s>.5) discard;
-      vec2 feuille=(vMonde.xz+${MARGE.toFixed(1)})/(uCarteTaille+${(MARGE * 2).toFixed(1)});
-      vec2 hors=max(-feuille,feuille-1.)*(uCarteTaille+${(MARGE * 2).toFixed(1)}); float dh=max(hors.x,hors.y)+(bruits(vMonde.xz*.9)-.5)*1.1;
-      vec2 fv=vec2(feuille.x,1.-feuille.y); vec3 papier=texture2D(uTeinte,fv).rgb*.8; vec3 en=texture2D(uEncre,fv).rgb;
-      vec2 pas=fwidth(fv*uPoints); float flou=clamp(max(pas.x,pas.y)*.75,.07,.5); vec3 net=smoothstep(.5-flou,.5+flou,en); papier=mix(papier,vec3(.56,.41,.205),net.b*.55);
-      float use=.8+.2*bruit(vMonde.xz*3.1); papier=mix(papier,vec3(.036,.016,.007),clamp(net.r*.92+en.r*.3,0.,.94)*use); papier=mix(papier,vec3(.2,.022,.012),net.g*.95*use);
-      float fibre=bruit(vMonde.xz*vec2(9.,31.))*.5+bruit(vMonde.xz*23.)*.5; papier*=.9+.18*fibre;
-      float brule=smoothstep(.12,.5,s)+smoothstep(-1.4,0.,dh)*.8; papier=mix(papier,vec3(.12,.055,.02),clamp(brule*brule*.95,0.,1.));
-      float bois=bruits(vec2(vMonde.x*.9+bruit(vMonde.xz*.2)*2.,vMonde.z*.05)); vec3 table=mix(vec3(.05,.026,.013),vec3(.10,.052,.024),bois)*(.45+.55*smoothstep(0.,2.2,dh));
-      diffuseColor.rgb=dh>0.?table:papier*1.02;`,
-    fragNormale: /* glsl */ `{ float e=.35; vec2 q=vMonde.xz*.55; vec3 pli=vec3(bruits(q-vec2(e,0.))-bruits(q+vec2(e,0.)),2.6,bruits(q-vec2(0.,e))-bruits(q+vec2(0.,e))); normal=normalize(normal+(viewMatrix*vec4(pli.x*.9,0.,pli.z*.9,0.)).xyz); }`,
-    fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.36,.07)*uBraise*smoothstep(.34,.5,s)*step(.001,s)*(1.6+1.4*bruit(vMonde.xz*5.+uT*2.));`,
-  });
-  const mesh = new THREE.Mesh(g, m);
-  mesh.renderOrder = -5;
-  mesh.frustumCulled = false;
   return mesh;
 }

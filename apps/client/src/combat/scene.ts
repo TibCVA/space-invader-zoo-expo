@@ -122,7 +122,7 @@ export class SceneCombat implements Tableau {
     this.camera.near = 0.1;
     this.camera.far = 160;
     this.ambiance = new Ambiance(moteur.rendu, this.scene, moteur.qualite.ombres);
-    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief));
+    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief, terrain.peinture));
     this.particules = new Particules(3600, moteur.qualite.particules);
     this.grille = new Grille(this.y0 + 0.012);
     this.contacts = new Contacts(this.y0);
@@ -166,7 +166,7 @@ export class SceneCombat implements Tableau {
     const ville = c.defender.town ? g.towns[c.defender.town] : null;
     const hA = c.attacker.hero ? g.heroes[c.attacker.hero] : null;
     const hD = c.defender.hero ? g.heroes[c.defender.hero] : null;
-    const ici = hA?.at ?? hD?.at ?? { col: 56, row: 60 };
+    const ici = hA?.at ?? hD?.at ?? { col: monde.cols >> 1, row: monde.rows >> 1 };
     const site = siteDe(monde, ici, c.terrain);
     const petit = decouper(monde, ici, c.terrain, site);
     const relief = construireRelief(petit, [{ col: CX, row: CZ, r: RAYON_ARENE }]);

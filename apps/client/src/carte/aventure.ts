@@ -7,12 +7,13 @@ import { Effets } from './effets.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
 import { lieu, type Lieu } from './lieux.js';
 import { hauteurPassage } from './ponts.js';
-import { construireRelief, type Relief } from './relief.js';
+import { construireRelief, TUILE, type Relief } from './relief.js';
 import { PASSAGE, RAMASSES, Seuils } from './seuils.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 import { allure, dureeMarche } from '../logique/rythme.js';
-import { peindreLavis, peindreParchemin } from './parchemin.js';
-import { chargerSols, construireEau, construireParchemin, Terrain } from './terrain.js';
+import { Parchemin } from './feuilles.js';
+import { peindreMini } from './parchemin.js';
+import { chargerSols, construireEau, Terrain } from './terrain.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import type { FicheBatie } from '../rendu/batisse.js';
 import { morphologie } from '../rendu/bestiaire.js';
@@ -166,8 +167,11 @@ export class SceneAventure implements Tableau {
   private debranche: () => void;
   private survole: Pose | null = null;
   private prochaineFumee = 0;
-  /** la carte ancienne en petit, pour la mini-carte (4 points par case) */
-  readonly miniParchemin: HTMLCanvasElement;
+  private readonly parchemin: Parchemin;
+  private readonly eau: THREE.Mesh;
+  /** les tuiles du pays qui peuvent se voir : celles où l'on a mis le pied, et une d'avance tout autour */
+  private readonly ouvertes: Uint8Array;
+  private readonly regardee = new THREE.Vector3(Infinity);
   private porteeTex: THREE.DataTexture;
   private readonly pluie: THREE.LineSegments;
 
@@ -182,8 +186,10 @@ export class SceneAventure implements Tableau {
     this.cam = new CameraStrategie(32, { x0: 1, x1: monde.cols - 1, z0: 1, z1: monde.rows - 1 }, sol);
     this.camera = this.cam.camera;
     this.ambiance = new Ambiance(moteur.rendu, this.scene, moteur.qualite.ombres);
-    this.scene.add(terrain.groupe, foret.groupe, construireEau(relief), construireParchemin(relief, peindreParchemin(monde, relief, moteur.qualite.texturesFines ? 20 : 15), peindreLavis(monde, relief), moteur.qualite.anisotropie));
-    this.miniParchemin = peindreParchemin(monde, relief, 4, false);
+    this.eau = construireEau(relief, terrain.peinture);
+    this.parchemin = new Parchemin(monde, relief, moteur.rendu, moteur.qualite.texturesFines ? 20 : 15, moteur.qualite.anisotropie);
+    this.ouvertes = new Uint8Array(Math.ceil(monde.cols / TUILE) * Math.ceil(monde.rows / TUILE));
+    this.scene.add(terrain.groupe, foret.groupe, this.eau, this.parchemin.groupe);
     this.particules = new Particules(2600, moteur.qualite.particules);
     this.scene.add(this.particules.points);
     this.effets = new Effets(this.scene);
@@ -322,6 +328,12 @@ export class SceneAventure implements Tableau {
     await s.poserDrapeaux();
     avance(0.8);
     return s;
+  }
+
+  private mini: HTMLCanvasElement | null = null;
+  /** la carte ancienne en petit : elle ne se peint que si une mini-carte la montre */
+  get miniParchemin(): HTMLCanvasElement {
+    return (this.mini ??= peindreMini(this.monde, this.relief));
   }
 
   activer(post: PostTraitement): void {
@@ -541,6 +553,23 @@ export class SceneAventure implements Tableau {
       this.brumeTex.needsUpdate = true;
       this.brumeReste = 0;
     } else if (neuf) this.brumeReste = 1.6;
+    if (immediat || neuf) this.ouvrir();
+  }
+
+  /** Dit au pays ce qui peut s'en voir : il ne se construit qu'une tuile en avant des héros. */
+  private ouvrir(): void {
+    const { cols, rows } = this.monde;
+    const large = Math.ceil(cols / TUILE);
+    const haut = Math.ceil(rows / TUILE);
+    this.ouvertes.fill(0);
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < cols; col++) {
+        if (!this.brumeCible[(row * cols + col) * 2]) continue;
+        const [x, z] = [Math.floor(col / TUILE), Math.floor(row / TUILE)];
+        for (let b = Math.max(0, z - 1); b <= Math.min(haut - 1, z + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(large - 1, x + 1); a++) this.ouvertes[b * large + a] = 1;
+        col = (x + 1) * TUILE - 1;
+      }
+    this.parchemin.explorer(this.brumeCible, this.brumeVal);
   }
 
   /** En marche, le pays se découvre à mesure qu'on avance : jamais un cavalier sous le parchemin. */
@@ -553,6 +582,7 @@ export class SceneAventure implements Tableau {
         if (!this.brumeCible[i * 2]) this.brumeReste = 1.6;
         this.brumeCible[i * 2] = this.brumeCible[i * 2 + 1] = 255;
       }
+    this.ouvrir();
   }
 
   private animerBrume(dt: number): void {
@@ -571,6 +601,7 @@ export class SceneAventure implements Tableau {
       }
     }
     this.brumeTex.needsUpdate = true;
+    if (this.brumeReste <= 0) this.parchemin.explorer(this.brumeCible, this.brumeVal);
   }
 
   private poserObjet(g: GameState, o: MapObject, immediat: boolean): void {
@@ -1174,8 +1205,12 @@ export class SceneAventure implements Tableau {
     e.foyer = this.cam.recul;
     a.portee = THREE.MathUtils.clamp(this.cam.recul * 1.15, 13, 46);
     a.suivre(this.cam.cible);
-    this.terrain.ajuster(this.cam.cible, this.cam.recul);
-    this.foret.ajuster(this.cam.cible, this.cam.recul);
+    /* le regard a sauté ailleurs : tout ce qu'il y voit doit être prêt ; sinon le pays se plante en marchant */
+    const bond = dt === 0 || this.regardee.distanceTo(this.cam.cible) > 8;
+    this.regardee.copy(this.cam.cible);
+    this.terrain.ajuster(this.cam.cible, this.cam.recul, this.ouvertes);
+    this.foret.ajuster(this.cam.cible, this.cam.recul, this.ouvertes, bond ? Infinity : 2.5);
+    this.parchemin.ajuster(this.camera, this.cam.cible, bond);
     this.terrain.uPorteeForce.value += (this.porteeVoulue - this.terrain.uPorteeForce.value) * Math.min(1, dt * 6);
     (this.pluie.material as THREE.ShaderMaterial).uniforms['uC']!.value.copy(this.cam.cible);
     (this.pluie.material as THREE.ShaderMaterial).uniforms['uR']!.value = Math.max(14, this.cam.recul * 1.3);
@@ -1247,6 +1282,9 @@ export class SceneAventure implements Tableau {
     this.foret.liberer();
     this.particules.liberer();
     this.ambiance.liberer();
-    this.foyers.dispose();
+    this.parchemin.liberer();
+    this.eau.geometry.dispose();
+    (this.eau.material as THREE.Material).dispose();
+    for (const t of [this.foyers, this.brumeTex, this.porteeTex]) t.dispose();
   }
 }

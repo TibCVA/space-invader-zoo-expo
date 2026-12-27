@@ -3,11 +3,9 @@ import * as THREE from 'three';
 import { TERRAINS, type Terrain as Nature, type WorldMap } from '@auvergne/engine';
 import * as essences from './arbres.js';
 import type { Detail } from './arbres.js';
-import { alea, bruit2, type Relief } from './relief.js';
+import { alea, bruit2, TUILE, type Relief } from './relief.js';
 import { habiller, retenir } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
-
-const TUILE = 16;
 
 interface Plan {
   pos: number[];
@@ -145,8 +143,8 @@ interface Semis {
 interface Tuile {
   x: number;
   z: number;
-  /** du plus fin au plus sobre */
-  rangs: [THREE.InstancedMesh[], THREE.InstancedMesh[], THREE.InstancedMesh[]];
+  /** du plus fin au plus sobre ; rien tant qu'elle n'est pas plantée */
+  rangs: [THREE.InstancedMesh[], THREE.InstancedMesh[], THREE.InstancedMesh[]] | null;
   /** le gazon, semé à nos pieds */
   herbes: THREE.InstancedMesh | null;
   /** nappes de fleurs, hautes herbes et fougères, qui se voient de plus loin */
@@ -185,7 +183,7 @@ export class Vegetation {
     this.fin = q.nom === 'haut' || q.nom === 'ultra';
     this.brin = touffe(0, 0, 2, 1, 1);
     this.bouquet = coussin(0, 0, this.fin ? 4 : 3, 1, 1, 0.72);
-    for (let tz = 0; tz < Math.ceil(monde.rows / TUILE); tz++) for (let tx = 0; tx < Math.ceil(monde.cols / TUILE); tx++) this.planter(tx, tz);
+    for (let z = TUILE / 2; z < monde.rows + TUILE / 2; z += TUILE) for (let x = TUILE / 2; x < monde.cols + TUILE / 2; x += TUILE) this.tuiles.push({ x, z, rangs: null, herbes: null, nappes: null });
   }
 
   private nature(c: number, r: number): Nature | null {
@@ -216,7 +214,7 @@ export class Vegetation {
     const h2 = alea(c, r, 55 + k);
     const nappe = (bruit2(c * 0.12 + 90, r * 0.12) - 0.5) * 0.9;
     if (n === 'foret') {
-      if (h < 0.34 - alt * 0.018 + nappe + (oree ? 0.22 : 0)) return h2 < (oree ? 0.5 : 0.7) ? 'hetre' : h2 < 0.8 ? 'chene' : 'bouleau';
+      if (h < 0.34 - alt * this.relief.echelle * 0.018 + nappe + (oree ? 0.22 : 0)) return h2 < (oree ? 0.5 : 0.7) ? 'hetre' : h2 < 0.8 ? 'chene' : 'bouleau';
       return bruit2(c * 0.17 + 33, r * 0.17 + 71) > 0.72 && h2 < 0.38 ? 'pin' : 'sapin';
     }
     if (n === 'prairie') return h < 0.42 ? 'chene' : h < 0.7 ? 'hetre' : h < 0.88 ? 'bouleau' : 'sapin';
@@ -224,7 +222,9 @@ export class Vegetation {
     return h < 0.3 ? 'pin' : h < 0.62 ? 'bouleau' : h < 0.8 ? 'hetre' : 'sapin';
   }
 
-  private planter(tx: number, tz: number): void {
+  private planter(tuile: Tuile): NonNullable<Tuile['rangs']> {
+    const [tx, tz] = [Math.floor(tuile.x / TUILE), Math.floor(tuile.z / TUILE)];
+    const rangs: NonNullable<Tuile['rangs']> = [[], [], []];
     const listes = new Map<string, Semis[]>();
     const semer = (e: Espece, v: number, s: Semis): void => {
       const clef = `${e} ${v}`;
@@ -295,7 +295,6 @@ export class Vegetation {
           }
         }
       }
-    const tuile: Tuile = { x: (tx + 0.5) * TUILE, z: (tz + 0.5) * TUILE, rangs: [[], [], []], herbes: null, nappes: null };
     const lot = (l: readonly Semis[], g: THREE.BufferGeometry, frere?: THREE.InstancedMesh): THREE.InstancedMesh => {
       const m = new THREE.InstancedMesh(g, this.mArbre, l.length);
       if (frere) {
@@ -318,17 +317,17 @@ export class Vegetation {
     for (const [clef, l] of listes) {
       const [esp, v] = clef.split(' ') as [Espece, string];
       const moyen = lot(l, this.geometrie(esp, Number(v), 1));
-      tuile.rangs[1].push(moyen);
-      tuile.rangs[0].push(this.fin ? lot(l, this.geometrie(esp, Number(v), 0), moyen) : moyen);
+      rangs[1].push(moyen);
+      rangs[0].push(this.fin ? lot(l, this.geometrie(esp, Number(v), 0), moyen) : moyen);
     }
     for (const esp of ['sapin', 'hetre', 'chene'] as const) {
       const siens = [...listes].flatMap(([clef, l]) => {
         const [vers, vr, vg, vb] = DE_LOIN[clef.split(' ')[0] as Espece] ?? [];
         return vers === esp ? l.map((a) => ({ m: a.m, c: a.c.clone().setRGB(a.c.r * vr!, a.c.g * vg!, a.c.b * vb!, THREE.LinearSRGBColorSpace) })) : [];
       });
-      if (siens.length) tuile.rangs[2].push(lot(siens, this.geometrie(esp, silhouette(esp, 0), 2)));
+      if (siens.length) rangs[2].push(lot(siens, this.geometrie(esp, silhouette(esp, 0), 2)));
     }
-    this.tuiles.push(tuile);
+    return rangs;
   }
 
   /** Les herbes ne sont semées qu'à l'approche, et retirées au loin. */
@@ -411,17 +410,29 @@ export class Vegetation {
     return m;
   }
 
-  ajuster(cible: THREE.Vector3, recul: number): void {
+  /**
+   * `ouvertes` : les seules tuiles qui puissent se voir ; `loisir` : les millisecondes qu'on peut donner à
+   * planter celles qui manquent, les plus proches d'abord.
+   */
+  ajuster(cible: THREE.Vector3, recul: number, ouvertes?: Uint8Array, loisir = Infinity): void {
+    const eloignement = (t: Tuile): number => Math.max(0, Math.hypot(t.x - cible.x, t.z - cible.z) - TUILE * 0.7);
+    const friches = this.tuiles.filter((t, i) => !t.rangs && (!ouvertes || ouvertes[i] === 1) && eloignement(t) <= 70 + recul).sort((a, b) => eloignement(a) - eloignement(b));
+    const debut = performance.now();
+    for (const t of friches) {
+      t.rangs = this.planter(t);
+      if (performance.now() - debut > loisir) break;
+    }
     const [pres, mi] = this.q.nom === 'ultra' ? [22, 38] : this.q.nom === 'haut' ? [12, 25] : [0, this.q.nom === 'moyen' ? 16 : 13];
-    for (const t of this.tuiles) {
-      const d = Math.max(0, Math.hypot(t.x - cible.x, t.z - cible.z) - TUILE * 0.7);
+    for (const [i, t] of this.tuiles.entries()) {
+      if (!t.rangs) continue;
+      const d = eloignement(t);
       const k = d + recul * 0.6;
-      const rang = d > 70 + recul ? -1 : k < pres ? 0 : k < mi ? 1 : 2;
+      const rang = d > 70 + recul || ouvertes?.[i] === 0 ? -1 : k < pres ? 0 : k < mi ? 1 : 2;
       t.rangs.forEach((l, i) => {
         if (i !== rang) for (const m of l) m.visible = false;
       });
       if (rang >= 0) for (const m of t.rangs[rang as Detail]) m.visible = true;
-      const loin = d + recul * 0.55;
+      const loin = rang < 0 ? Infinity : d + recul * 0.55;
       t.herbes = this.entretenir(t, t.herbes, false, loin < 20, d > 48);
       t.nappes = this.entretenir(t, t.nappes, true, loin < (this.fin ? 30 : 22), d > 48);
     }
@@ -439,7 +450,7 @@ export class Vegetation {
   }
 
   liberer(): void {
-    for (const t of this.tuiles) for (const m of [...t.rangs.flat(), t.herbes, t.nappes]) m?.dispose();
+    for (const t of this.tuiles) for (const m of [...(t.rangs?.flat() ?? []), t.herbes, t.nappes]) m?.dispose();
     for (const g of [...this.geo.values(), this.brin, this.bouquet]) g.dispose();
     this.mArbre.dispose();
     this.mHerbe.dispose();
