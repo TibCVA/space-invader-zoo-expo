@@ -97,7 +97,7 @@ describe('une partie commencée avant les deux cartes', () => {
 describe('une partie sur la grande carte', () => {
   const grande: GameSetup = { ...setup, mapVersion: GRANDE };
 
-  it('se joue au-delà de l’ancienne carte, se garde, se rouvre, et ne va pas à l’archive', async () => {
+  it('se joue au-delà de l’ancienne carte, se garde, se rouvre, et ne va à l’archive qu’une fois ouverte à tous', async () => {
     await demarrerPartie(grande);
     const { game, world: w } = getState();
     expect([w!.cols, w!.rows, w!.version, game!.mapVersion]).toEqual([160, 262, GRANDE, GRANDE]);
@@ -114,7 +114,7 @@ describe('une partie sur la grande carte', () => {
     expect(gardee.commands).toEqual([{ type: 'MoveHero', ...pas }]);
     expect(SaveUploadSchema.safeParse(gardee).success).toBe(true);
     await viderSauvegarde();
-    expect(envois).toEqual([]);
+    expect(envois.length > 0).toBe(CARTE_DU_JOUR === GRANDE);
 
     reinitialiser();
     expect(await reprendre()).toBe(true);

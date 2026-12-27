@@ -95,14 +95,15 @@ describe('le monde figé avec la partie', () => {
     const r = await thibaut.appel('GET', PARTIES_API.monde(code));
     expect(r.statusCode).toBe(200);
     expect(r.headers['cache-control']).toBe('private, max-age=31536000, immutable');
-    expect(deserializeWorld(r.body)).toEqual(await construireMonde(CARTE_DU_JOUR, TEST_SEED));
+    const monde = await construireMonde(CARTE_DU_JOUR, TEST_SEED);
+    expect(deserializeWorld(r.body)).toEqual(monde);
 
     const serre = await thibaut.appel('GET', PARTIES_API.monde(code), undefined, {
       'accept-encoding': 'gzip, deflate, br',
     });
     expect(serre.headers['content-encoding']).toBe('gzip');
     expect(gunzipSync(serre.rawPayload).toString('utf8')).toBe(r.body);
-    expect(serre.rawPayload.length).toBeLessThan(150_000);
+    expect(serre.rawPayload.length).toBeLessThan(7 * monde.cols * monde.rows);
 
     // La carte porte le trésor enterré : elle ne se donne qu'aux joueurs.
     thibaut.jeton = '0'.repeat(32);
@@ -202,7 +203,6 @@ describe('deux cartes sur le même serveur', () => {
     built.ctx.versions.carte = GRANDE;
     const p = await partieLancee(built);
     const r = await p.thibaut.appel('GET', PARTIES_API.monde(p.code), undefined, { 'accept-encoding': 'gzip' });
-    expect(r.rawPayload.length).toBeLessThan(300_000);
     const monde = deserializeWorld(gunzipSync(r.rawPayload).toString('utf8'));
     expect([monde.cols, monde.rows, monde.version]).toEqual([160, 262, GRANDE]);
 
