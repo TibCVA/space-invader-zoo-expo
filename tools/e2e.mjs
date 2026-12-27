@@ -75,7 +75,9 @@ async function cousin(nom, telephone = false) {
     for (let i = 0; i < 40 && !(await c.page.locator('#fin-du-tour:enabled').count()); i++) await c.page.waitForTimeout(500);
     await c.clic('#fin-du-tour');
     const sur = c.page.getByRole('button', { name: /Rendre la main|Finir quand même|Finir le tour/i }).first();
-    if (await sur.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await sur.click();
+    /* sans carte graphique, une image peut prendre des secondes : on attend la question, ou que la main soit partie */
+    await sur.or(c.page.locator('.fin .attente')).first().waitFor({ state: 'visible', timeout: 60_000 }).catch(() => undefined);
+    if (await sur.count()) await sur.click();
   };
   return c;
 }
