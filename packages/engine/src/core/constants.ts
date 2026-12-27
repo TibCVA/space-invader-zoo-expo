@@ -30,6 +30,8 @@ export const DURATION_WEEKS: Record<'eclair' | 'standard' | 'saga', number> = {
  * Elle a existé (XIe siècle) ; ici elle laisse à chacun le temps de bâtir avant le premier siège.
  */
 export const TREVE_JOURS: Record<'eclair' | 'standard' | 'saga', number> = { eclair: 5, standard: 8, saga: 12 };
+/** Sur la grande carte, le premier rival est deux fois plus loin : la trêve attend qu'on se soit vus. */
+export const TREVE_JOURS_GRANDE: typeof TREVE_JOURS = { eclair: 8, standard: 14, saga: 18 };
 
 /** Bonus de déplacement du mode éclair, en BP. */
 export const ECLAIR_MOVEMENT_BP = 11500;
