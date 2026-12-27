@@ -26,6 +26,7 @@ import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
 import { passagesDuPays, toutSeRejoint } from './passages.js';
 import { LIEUX_DITS } from './lieux-dits.js';
 import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS } from './starts.js';
+import { distanceToWater } from './terrain.js';
 
 /* ── Contexte ───────────────────────────────────────────────────────────── */
 
@@ -149,13 +150,13 @@ const BORNE_SITES: readonly SiteSpec[] = [
 
 const VIEWPOINT_SITES: readonly SiteSpec[] = [
   { key: 'belvedere_pamole', kind: 'belvedere', at: c(52, 173), label: 'Belvédère de Pamole', clear: 1 },
-  { key: 'belvedere_cervieres', kind: 'belvedere', at: c(135, 73), label: 'Belvédère de Cervières', clear: 1 },
+  { key: 'belvedere_cervieres', kind: 'belvedere', at: c(129, 79), label: 'Belvédère de Cervières', clear: 1 },
   { key: 'belvedere_bois_noirs', kind: 'belvedere', at: c(105, 83), label: 'Belvédère des Bois Noirs', clear: 1 },
   { key: 'belvedere_arconsat', kind: 'belvedere', at: c(77, 13), label: "Belvédère d'Arconsat", clear: 1 },
   { key: 'belvedere_montperoux', kind: 'belvedere', at: c(66, 126), label: 'Belvédère de Montperoux', clear: 1 },
   { key: 'belvedere_vimont', kind: 'belvedere', at: c(116, 194), label: 'Belvédère du Pic Pelé', clear: 1 },
   { key: 'belvedere_caire', kind: 'belvedere', at: c(154, 219), label: 'Belvédère du Grand Caire', clear: 1 },
-  { key: 'belvedere_mouton', kind: 'belvedere', at: c(25, 240), label: 'Belvédère du Grun du Mouton', clear: 1 },
+  { key: 'belvedere_mouton', kind: 'belvedere', at: c(31, 235), label: 'Belvédère du Grun du Mouton', clear: 1 },
 ];
 
 const SHRINE_SITES: readonly SiteSpec[] = [
@@ -288,7 +289,7 @@ const MINE_SITES: readonly MineSpec[] = [
   // Pays de Noirétable
   { key: 'bois_souches', at: c(117, 142), resource: 'bois', amount: 2, label: 'Coupe des Trois Souches', ring: 2 },
   { key: 'granit_coin', at: c(98, 122), resource: 'granit', amount: 2, label: 'Carrière du Puy du Coin', ring: 2 },
-  { key: 'peage_mazioux', at: c(150, 163), resource: 'ecus', amount: 350, label: 'Péage des Mazioux', ring: 2 },
+  { key: 'peage_mazioux', at: c(146, 162), resource: 'ecus', amount: 350, label: 'Péage des Mazioux', ring: 2 },
   { key: 'sel_bruchet', at: c(144, 142), resource: 'sel', amount: 2, label: 'Grenier à sel du Bruchet', ring: 2 },
   { key: 'fer_clos', at: c(102, 161), resource: 'fer', amount: 2, label: 'Minière des Clos', ring: 2 },
   { key: 'essence_rambe', at: c(110, 130), resource: 'essence', amount: 2, label: 'Brûlerie du Puy de Rambe', ring: 2 },
@@ -297,8 +298,8 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'bois_cher', at: c(123, 251), resource: 'bois', amount: 2, label: 'Coupe du Cher du Loup', ring: 2 },
   { key: 'granit_favier', at: c(54, 230), resource: 'granit', amount: 2, label: 'Carrière de Favier', ring: 2 },
   { key: 'granit_migois', at: c(147, 234), resource: 'granit', amount: 2, label: 'Carrière du Bois de Migois', ring: 2 },
-  { key: 'peage_noviche', at: c(50, 256), resource: 'ecus', amount: 350, label: 'Péage de la Noviche', ring: 2 },
-  { key: 'peage_martignies', at: c(17, 221), resource: 'ecus', amount: 350, label: 'Péage des Martignies', ring: 2 },
+  { key: 'peage_noviche', at: c(52, 245), resource: 'ecus', amount: 350, label: 'Péage de la Noviche', ring: 2 },
+  { key: 'peage_martignies', at: c(10, 228), resource: 'ecus', amount: 350, label: 'Péage des Martignies', ring: 2 },
   { key: 'sel_vialette', at: c(30, 229), resource: 'sel', amount: 2, label: 'Grenier à sel de la Vialette', ring: 2 },
   { key: 'fer_plat', at: c(121, 216), resource: 'fer', amount: 2, label: 'Minière du Plat', ring: 2 },
   { key: 'fer_montbout', at: c(69, 180), resource: 'fer', amount: 2, label: 'Minière de Montbout', ring: 2 },
@@ -670,9 +671,42 @@ const NOMS_COMPAGNIES: Readonly<Record<string, readonly string[]>> = {
   ermitage_t6: ['Colosses assoupis', 'Des rochers qui respirent', 'Éboulis de mauvaise humeur'],
   ermitage_t7: ['Vouivre de la Durolle', 'Bain de vouivres'],
 };
-function nomDeCompagnie(rng: RngState, garde: readonly ArmyStack[]): string {
-  const noms = NOMS_COMPAGNIES[garde[0]?.creature ?? ''] ?? ['Compagnie errante'];
-  return noms[nextInt(rng, 0, noms.length - 1)];
+
+/** Les noms de pays ne servent que dans leur pays : personne ne croit aux loups des Bois Noirs à La Renaudie. */
+const NOMS_DE_PAYS: Readonly<Record<string, Parameters<typeof anchorCell>[0]>> = {
+  'Arbalétriers des Farges': 'porte_farges',
+  'Meute des Bois Noirs': 'bois_noirs',
+  'Les griffons de Pamole': 'pamole',
+  'Vouivre de la Durolle': 'chabreloche',
+};
+const RAYON_DE_PAYS = 25;
+/** Ceux-là font une phrase entière : on n'y accroche pas un lieu-dit. */
+const NOMS_ENTIERS: ReadonlySet<string> = new Set([
+  'Concours de tir (vous êtes la cible)',
+  'Relève qui ne vient pas',
+  'Tireurs à la solde de personne',
+  'Point de croix, point de mire',
+  "Fil d'or et main de fer",
+  'Loups qui comptent les moutons',
+  'Des rochers qui respirent',
+  'Chevauchée du Forez',
+]);
+
+/** Chaque nom sert une fois ; ensuite, il dit d'où il est : « Loups à jeun de Magnol ». */
+function nomDeCompagnie(b: Builder, rng: RngState, garde: readonly ArmyStack[], at: MapCoord): string {
+  const noms = (NOMS_COMPAGNIES[garde[0]?.creature ?? ''] ?? ['Compagnie errante']).filter((n) => {
+    if (!NOMS_DE_PAYS[n]) return true;
+    const pays = anchorCell(NOMS_DE_PAYS[n]);
+    return Math.max(Math.abs(pays.col - at.col), Math.abs(pays.row - at.row)) <= RAYON_DE_PAYS;
+  });
+  const neufs = noms.filter((n) => !b.noms.has(n));
+  if (neufs.length > 0) {
+    const nom = neufs[nextInt(rng, 0, neufs.length - 1)];
+    b.noms.add(nom);
+    return nom;
+  }
+  const repris = noms.filter((n) => !NOMS_ENTIERS.has(n) && !NOMS_DE_PAYS[n]);
+  return nommer(b, repris[nextInt(rng, 0, repris.length - 1)], at);
 }
 
 /** Le bagage d'une compagnie errante : elle vit de ce qu'elle a pris, on lui reprend. */
@@ -1904,7 +1938,7 @@ function seedGuards(
       b,
       'garde',
       { col, row },
-      { ring, poste: true, name: nomDeCompagnie(rng, troupe) },
+      { ring, poste: true, name: nomDeCompagnie(b, rng, troupe, { col, row }) },
       { guard: troupe, footprint: [{ col, row }, ...flancs] },
     );
     if (obj) {
@@ -1926,7 +1960,7 @@ function seedGuards(
       const at = { col: i % COLS, row: (i / COLS) | 0 };
       if (b.occupied[i] === 1 || !assezLoin(b, 'garde', {}, at.col, at.row, essais < 250 ? 10000 : 6000)) continue;
       const troupe = guardFor(rng, 1, 2, k * 800, maisonDe(b, at, {}));
-      if (!place(b, 'garde', at, { ring: 1, butin: bagageDe(rng, 1), name: nomDeCompagnie(rng, troupe) }, { guard: troupe })) continue;
+      if (!place(b, 'garde', at, { ring: 1, butin: bagageDe(rng, 1), name: nomDeCompagnie(b, rng, troupe, at) }, { guard: troupe })) continue;
       placed++;
       k++;
     }
@@ -1940,7 +1974,7 @@ function seedGuards(
     /* Une errante ne garde pas un passage : elle garde son butin. */
     const butin = bagageDe(rng, ring);
     const troupe = guardFor(rng, ring, 3, poidsDeGarde('garde', {}), maisonDe(b, at, {}));
-    place(b, 'garde', at, { ring, butin, name: nomDeCompagnie(rng, troupe) }, { guard: troupe });
+    place(b, 'garde', at, { ring, butin, name: nomDeCompagnie(b, rng, troupe, at) }, { guard: troupe });
   }
 }
 
@@ -2018,6 +2052,47 @@ function chercherPlace(
   return null;
 }
 
+/** Une petite hauteur : on y domine de quelques mètres presque tout ce qui l'entoure à quatre cases. */
+function surUneHauteur(ctx: ObjectContext, i: number): boolean {
+  const col = i % COLS;
+  const row = (i / COLS) | 0;
+  let domine = 0;
+  let total = 0;
+  for (let k = 0; k < 8; k++) {
+    const cc = col + 4 * NDC[k];
+    const rr = row + 4 * NDR[k];
+    if (cc < 0 || rr < 0 || cc >= COLS || rr >= ROWS) continue;
+    total++;
+    if (ctx.elevation[i] > ctx.elevation[rr * COLS + cc] + 3) domine++;
+  }
+  return total >= 5 && domine * 4 >= total * 3;
+}
+
+/** Un carrefour, ou les dernières maisons d'un hameau : c'est là qu'on élève un oratoire. */
+function lieuDePassage(b: Builder, ctx: ObjectContext): (i: number) => boolean {
+  const pres = new Uint8Array(CELLS);
+  const marquer = (col: number, row: number, rayon: number): void => {
+    for (let r = Math.max(0, row - rayon); r <= Math.min(ROWS - 1, row + rayon); r++) {
+      for (let k = Math.max(0, col - rayon); k <= Math.min(COLS - 1, col + rayon); k++) pres[r * COLS + k] = 1;
+    }
+  };
+  const TOUR = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const;
+  for (let row = 1; row < ROWS - 1; row++) {
+    for (let col = 1; col < COLS - 1; col++) {
+      if ((ctx.flags[row * COLS + col] & CELL_ROAD) === 0) continue;
+      let branches = 0;
+      TOUR.forEach(([dc, dr], k) => {
+        const [ec, er] = TOUR[(k + 7) % 8];
+        const ici = (ctx.flags[(row + dr) * COLS + col + dc] & CELL_ROAD) !== 0;
+        if (ici && (ctx.flags[(row + er) * COLS + col + ec] & CELL_ROAD) === 0) branches++;
+      });
+      if (branches >= 3) marquer(col, row, 2);
+    }
+  }
+  for (const o of b.objects) if (o.kind === 'village' || o.kind === 'auberge') marquer(o.at.col, o.at.row, 5);
+  return (i) => pres[i] === 1;
+}
+
 /** Pose `count` objets d'une nature sur des cases ouvertes, espacés d'au moins `spacing`. */
 function poserEspaces(
   b: Builder,
@@ -2031,6 +2106,8 @@ function poserEspaces(
    * cet appel.
    */
   nature?: { kind: string; data: Record<string, unknown> },
+  /** Où ce lieu a du sens. C'est une préférence : si rien ne convient, on le pose quand même. */
+  prefere?: (i: number) => boolean,
 ): void {
   const pris: MapCoord[] = [];
   const loinDesPris = (col: number, row: number): boolean => {
@@ -2039,25 +2116,28 @@ function poserEspaces(
     }
     return true;
   };
+  const preferes = prefere ? spots.filter(prefere) : null;
   /* Un lieu à la fois, et chacun va au voisinage le plus pauvre. */
   for (let n = 0; n < count; n++) {
     const cible = nature ? aServir(b, nature.kind, nature.data) : -1;
     let choisi: MapCoord | null = null;
-    for (const chezQui of cible >= 0 ? [cible, -1] : [-1]) {
-      for (const facteur of [10000, 6600, 3300, 0]) {
-        for (const i of spots) {
-          if (b.occupied[i] === 1) continue;
-          const col = i % COLS;
-          const row = (i / COLS) | 0;
-          if (chezQui >= 0 && !chez(b, chezQui, col, row)) continue;
-          if (!loinDesPris(col, row)) continue;
-          if (nature && !assezLoin(b, nature.kind, nature.data, col, row, facteur)) continue;
-          choisi = { col, row };
-          break;
+    /* Le bon terrain d'abord, chez le plus démuni puis partout ; ensuite seulement, n'importe où. */
+    const listes = preferes ? [preferes, spots] : [spots];
+    recherche: for (const liste of listes) {
+      for (const chezQui of cible >= 0 ? [cible, -1] : [-1]) {
+        for (const facteur of liste === preferes ? [10000, 6600] : [10000, 6600, 3300, 0]) {
+          for (const i of liste) {
+            if (b.occupied[i] === 1) continue;
+            const col = i % COLS;
+            const row = (i / COLS) | 0;
+            if (chezQui >= 0 && !chez(b, chezQui, col, row)) continue;
+            if (!loinDesPris(col, row)) continue;
+            if (nature && !assezLoin(b, nature.kind, nature.data, col, row, facteur)) continue;
+            choisi = { col, row };
+            break recherche;
+          }
         }
-        if (choisi) break;
       }
-      if (choisi) break;
     }
     if (!choisi) {
       manquer(b, nature?.kind ?? '', count - n);
@@ -2226,6 +2306,7 @@ function seedDensification(
     );
   }
 
+  const eau = distanceToWater();
   /* — Écoles : 20, temples : 16, fontaines : 14, moulins : 16 — */
   const matieres = ['vaillance', 'garde', 'mystique', 'savoir'] as const;
   let ecole = 0;
@@ -2234,7 +2315,7 @@ function seedDensification(
   }, startDist, { kind: 'ecole', data: {} });
   poserEspaces(b, spots, 16, 20, (at) => {
     place(b, 'temple', at, { name: nommer(b, 'Oratoire', at) });
-  }, startDist, { kind: 'temple', data: {} });
+  }, startDist, { kind: 'temple', data: {} }, lieuDePassage(b, ctx));
   poserEspaces(b, spots, 14, 20, (at) => {
     place(b, 'fontaine', at, { name: nommer(b, 'Fontaine aux fées', at) });
   }, startDist, { kind: 'fontaine', data: {} });
@@ -2245,14 +2326,14 @@ function seedDensification(
       amount: resource === 'ecus' ? 250 : 4,
       name: nommer(b, 'Moulin', at),
     });
-  }, startDist, { kind: 'moulin', data: {} });
+  }, startDist, { kind: 'moulin', data: {} }, (i) => eau[i] <= 2);
 
   /* — Pierres levées : 12 paires, jumelées loin l'une de l'autre — */
   const bornes: MapObject[] = [];
   poserEspaces(b, spots, 24, 26, (at) => {
     const o = place(b, 'monolithe', at, { jumeau: '', name: nommer(b, 'Pierre levée', at) });
     if (o) bornes.push(o);
-  }, startDist, { kind: 'monolithe', data: {} });
+  }, startDist, { kind: 'monolithe', data: {} }, (i) => surUneHauteur(ctx, i));
   /* Apparier la plus proche avec la plus lointaine : chaque paire raccourcit
      vraiment la carte au lieu de relier deux voisines. */
   bornes.sort((x, y) => idx(x.at.col, x.at.row) - idx(y.at.col, y.at.row));
@@ -2263,7 +2344,7 @@ function seedDensification(
   /* — Montjoies : 20, cartographes : 6, colporteurs : 8 — */
   poserEspaces(b, spots, 20, 30, (at) => {
     place(b, 'obelisque', at, { name: nommer(b, 'Montjoie', at) });
-  }, startDist, { kind: 'obelisque', data: {} });
+  }, startDist, { kind: 'obelisque', data: {} }, (i) => surUneHauteur(ctx, i));
   poserEspaces(b, spots, 6, 60, (at) => {
     const i = at.row * COLS + at.col;
     place(b, 'cartographe', at, { prix: 1000, region: undefined, name: nommer(b, 'Cartographe', at), regionIdx: b.ctx.region[i] });

@@ -9,6 +9,7 @@ import {
 } from '@auvergne/engine';
 import { CELLS, COLS, NDC, NDR, ROWS, T } from './grid.js';
 import { buildHydrography } from './hydrography.js';
+import type { Octave } from '../noise.js';
 import { CANOPY_OCTAVES, MOISTURE_OCTAVES, fractalNoise } from './noise.js';
 import { ROAD_MAJOR } from './roads.js';
 
@@ -20,7 +21,7 @@ const CANOPY_SEED = 0x466f7265 ^ 0x5a5a5a5a;
 const WATER_INFLUENCE = 8;
 
 /** Distance de Tchebychev à l'eau courante, plafonnée. */
-function distanceToWater(): Uint8Array {
+export function distanceToWater(): Uint8Array {
   const hydro = buildHydrography();
   const dist = new Uint8Array(CELLS).fill(63);
   const queue = new Int32Array(CELLS);
@@ -79,6 +80,30 @@ const BOG_MOISTURE = 132;
 function seuilTourbiere(alt: number, slope: number): number {
   if (alt >= BOG_ALTITUDE && slope <= BOG_MAX_SLOPE) return BOG_MOISTURE;
   return MARSH_MOISTURE;
+}
+
+/**
+ * Les bois écrits : le pays de Viscomtat est un pays de sapins, et la carte en faisait un pré. La futaie s'éclaircit
+ * vers ses bords, et un bruit court y découpe clairières et avancées : un bois n'a pas de coins.
+ */
+const FUTAIES: readonly { col: number; row: number; rayon: number; plus: number }[] = [
+  { col: 31, row: 101, rayon: 14, plus: 92 },
+];
+const CLAIRIERES: readonly Octave[] = [
+  { cell: 7, amp: 62 },
+  { cell: 3, amp: 26 },
+];
+
+function futaieEcrite(col: number, row: number): number {
+  let total = 0;
+  for (const f of FUTAIES) {
+    const d2 = (col - f.col) ** 2 + (row - f.row) ** 2;
+    /* Un tiers de plus que le rayon, pour que la lisière déborde un peu. */
+    const large = Math.trunc((f.rayon * f.rayon * 16) / 9);
+    if (d2 >= large) continue;
+    total += Math.trunc((f.plus * (large - d2)) / large) + Math.trunc(fractalNoise(col, row, CANOPY_SEED + 1, CLAIRIERES) / 2);
+  }
+  return total;
 }
 
 /** Ce qui se franchit, et ce qui ferme. */
@@ -146,6 +171,7 @@ export function classifyTerrain(
         wood += Math.trunc((alt - 740) / 7);
         if (dw < 7) wood -= (7 - dw) * 9;
         if (wet >= 140) wood -= 18;
+        wood += futaieEcrite(col, row);
         code = wood > 11 ? T.foret : T.prairie;
       }
 

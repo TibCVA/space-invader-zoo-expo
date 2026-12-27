@@ -1,11 +1,13 @@
 /** Ce que la graine sème sur la grande carte : assez de lieux, bien espacés, bien gardés, et rejouables. */
 import { describe, expect, it } from 'vitest';
-import { CELL_PASSABLE, RESOURCE_KEYS, TERRAINS, type MapObject } from '@auvergne/engine';
+import { CELL_PASSABLE, CELL_ROAD, RESOURCE_KEYS, TERRAINS, type MapObject } from '@auvergne/engine';
+import { anchorCell } from './anchors.js';
 import { buildTerrain, buildWorld } from './build.js';
 import { CELLS, COLS, ROWS, idx } from './grid.js';
 import { ECART_MINIMAL, TIER_POWER, buildObjects, cleEspacement } from './objects.js';
 import { METRES_PAR_CASE } from './projection.js';
 import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS } from './starts.js';
+import { distanceToWater } from './terrain.js';
 
 const GRAINES = [20250816, 7, 1234, 987654];
 const ecart = (a: MapObject, z: MapObject): number => Math.max(Math.abs(a.at.col - z.at.col), Math.abs(a.at.row - z.at.row));
@@ -95,6 +97,37 @@ describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
     };
     expect(moyenne(1)).toBeLessThan(moyenne(2));
     expect(moyenne(2)).toBeLessThan(moyenne(3));
+  });
+
+  it('met chaque lieu où il a du sens : l’eau aux moulins, la vue aux montjoies, la voie aux péages', () => {
+    const eau = distanceToWater();
+    const i = (o: MapObject): number => idx(o.at.col, o.at.row);
+    const moulins = de('moulin');
+    expect(moulins.filter((o) => eau[i(o)] <= 3).length).toBeGreaterThanOrEqual(moulins.length * 0.8);
+    const voie = (o: MapObject): boolean => {
+      for (let r = -2; r <= 2; r++) for (let k = -2; k <= 2; k++) if ((buildTerrain().flags[idx(o.at.col + k, o.at.row + r)] ?? 0) & CELL_ROAD) return true;
+      return false;
+    };
+    for (const p of ['de la Noviche', 'des Martignies', 'des Mazioux']) {
+      const peage = de('mine').find((o) => o.data['name'] === `Péage ${p}`);
+      expect(peage && voie(peage), p).toBe(true);
+    }
+    /* Le point haut à six cases du lieu-dit, et non plus le lieu-dit au creux de sa vallée. */
+    for (const [nom, col, row] of [['Belvédère de Cervières', 135, 73], ['Belvédère du Grun du Mouton', 25, 240]] as const) {
+      const [o] = de('belvedere').filter((x) => x.data['name'] === nom);
+      expect(Math.max(Math.abs(o.at.col - col), Math.abs(o.at.row - row)), nom).toBeLessThanOrEqual(6);
+      expect(w.elevation[i(o)], nom).toBeGreaterThan(w.elevation[idx(col, row)] + 40);
+    }
+  });
+
+  it('ne donne jamais deux fois le même nom à une compagnie, ni un nom de pays hors de son pays', () => {
+    const noms = de('garde').map((o) => String(o.data['name']));
+    expect(noms.filter((n, i) => noms.indexOf(n) !== i)).toEqual([]);
+    for (const [nom, ancre] of [['Arbalétriers des Farges', 'porte_farges'], ['Meute des Bois Noirs', 'bois_noirs'], ['Vouivre de la Durolle', 'chabreloche']] as const) {
+      const o = de('garde').find((x) => x.data['name'] === nom);
+      const a = anchorCell(ancre);
+      if (o) expect(Math.max(Math.abs(o.at.col - a.col), Math.abs(o.at.row - a.row)), nom).toBeLessThanOrEqual(25);
+    }
   });
 
   it('garde les capitales, les bourgs, les Sceaux et le Trésor', () => {

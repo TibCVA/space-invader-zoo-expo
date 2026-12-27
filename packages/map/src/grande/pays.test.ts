@@ -193,6 +193,20 @@ describe('grande carte : le terrain', () => {
     }
   });
 
+  it('fait de Viscomtat un pays de sapins, pour moitié sous les arbres', () => {
+    let disque = 0;
+    let bois = 0;
+    for (let row = 87; row <= 115; row++) {
+      for (let col = 17; col <= 45; col++) {
+        if ((col - 31) ** 2 + (row - 101) ** 2 > 196) continue;
+        disque++;
+        if (t.terrain[idx(col, row)] === T.foret) bois++;
+      }
+    }
+    expect(bois / disque).toBeGreaterThan(0.4);
+    expect(bois / disque).toBeLessThan(0.5);
+  });
+
   it('se construit en moins de 2,5 s', () => {
     const t0 = Date.now();
     buildWorld(31337);
