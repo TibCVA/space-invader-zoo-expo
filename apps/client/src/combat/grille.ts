@@ -33,7 +33,7 @@ export type Teinte = 'rien' | 'portee' | 'chemin' | 'cible' | 'visee' | 'actif' 
 /* rvb, fond, bord */
 const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
   rien: [1, 0.96, 0.82, 0, 0.25],
-  portee: [0.55, 0.85, 0.35, 0.16, 0.34],
+  portee: [0.55, 0.85, 0.35, 0.22, 0.4],
   chemin: [1, 0.85, 0.4, 0.42, 0.7],
   cible: [1, 0.24, 0.12, 0.26, 0.85],
   visee: [1, 0.3, 0.12, 0.5, 1.3],
@@ -46,12 +46,27 @@ const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
   allie: [0.4, 0.75, 1, 0.2, 0.75],
 };
 
+/** Les cases où la pile en jeu peut se trouver ce tour-ci : elles forment un seul terrain, cerné d'un trait. */
+const TERRAIN = new Set<Teinte>(['portee', 'chemin', 'approche', 'actif']);
+
+/** Les six voisines, dans l'ordre des arêtes du dessin : E, SE, SO puis O, NO, NE. */
+export function voisines(h: HexCoord): HexCoord[] {
+  const d = h.row & 1 ? 1 : 0;
+  return [[1, 0], [d, 1], [d - 1, 1], [-1, 0], [d - 1, -1], [d, -1]].map(([c, r]) => ({ col: h.col + c!, row: h.row + r! }));
+}
+
+/** Sur un petit écran, une case fait la taille d'un ongle : le terrain s'y peint plus franchement. */
+const petitEcran = (): number => (typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600 ? 1 : 0);
+
 export class Grille {
   readonly mesh: THREE.InstancedMesh;
   private readonly but = new Float32Array(N * 4);
   private readonly val: THREE.InstancedBufferAttribute;
   private readonly bordBut = new Float32Array(N);
   private readonly bord: THREE.InstancedBufferAttribute;
+  /** les arêtes au bord du terrain de la pile en jeu, trois par attribut */
+  private readonly lisiere: [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
+  private readonly petit = { value: petitEcran() };
   private anime = 1;
 
   constructor(y: number) {
@@ -61,20 +76,28 @@ export class Grille {
     this.bord = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
     g.setAttribute('teinte', this.val);
     g.setAttribute('bord', this.bord);
+    this.lisiere = [new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3), new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3)];
+    g.setAttribute('arA', this.lisiere[0]);
+    g.setAttribute('arB', this.lisiere[1]);
     const m = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
-      uniforms: { uT: communs.uT, uNuit: communs.uNuit, uGivre: communs.uGivre, uR: { value: PAS / 2 } },
-      vertexShader: 'attribute vec4 teinte; attribute float bord; varying vec4 vT; varying float vB; varying vec2 vP; void main(){ vT=teinte; vB=bord; vP=position.xz; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }',
-      fragmentShader: /* glsl */ `varying vec4 vT; varying float vB; varying vec2 vP; uniform float uT,uR,uNuit,uGivre;
-        void main(){ vec2 p=abs(vP); float d=max(p.x,p.x*.5+p.y*.8660254); float r=uR*.965; if(d>r) discard; float aa=fwidth(d)*1.2;
-          float li=smoothstep(r-.016-aa,r-.004,d); float hal=smoothstep(r*.55,r,d); float puls=.88+.12*sin(uT*3.4);
-          float a=vT.a*(.55+.75*hal*hal)*puls+vB*li; vec3 c=vT.rgb*(1.+vB*li*.7);
+      uniforms: { uT: communs.uT, uNuit: communs.uNuit, uGivre: communs.uGivre, uR: { value: PAS / 2 }, uPetit: this.petit },
+      vertexShader: 'attribute vec4 teinte; attribute float bord; attribute vec3 arA,arB; varying vec4 vT; varying float vB; varying vec2 vP; varying vec3 vE,vF; void main(){ vT=teinte; vB=bord; vE=arA; vF=arB; vP=position.xz; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }',
+      fragmentShader: /* glsl */ `varying vec4 vT; varying float vB; varying vec2 vP; varying vec3 vE,vF; uniform float uT,uR,uNuit,uGivre,uPetit;
+        void main(){ vec2 p=abs(vP); float d=max(p.x,p.x*.5+p.y*.8660254); float r=uR*.965; float aa=fwidth(d)*1.2;
+          /* le terrain de la pile en jeu : ses arêtes extérieures, en un trait continu d'au moins deux points */
+          vec3 n=vec3(vP.x,vP.x*.5+vP.y*.8660254,-vP.x*.5+vP.y*.8660254); float ep=max(.034,aa*1.7);
+          vec3 l3=max(vE*smoothstep(uR-ep-aa,uR-ep*.55,n),vF*smoothstep(uR-ep-aa,uR-ep*.55,-n)); float cerne=d>uR?0.:max(l3.x,max(l3.y,l3.z));
+          if(d>r&&cerne<=0.) discard;
+          float li=d>r?0.:smoothstep(r-.016-aa,r-.004,d); float hal=smoothstep(r*.55,r,d); float puls=.88+.12*sin(uT*3.4);
+          float a=d>r?0.:max(vT.a,0.)*(.55+.75*hal*hal+.5*uPetit)*puls+vB*li; float voile=d>r?0.:max(-vT.a,0.); vec3 c=vT.rgb*(1.+vB*li*.7);
           /* sur la neige, la lumière ne se voit pas : on teinte au lieu d'éclairer */
-          c=mix(c,c*c*vec3(.2,.27,.32),uGivre); a*=1.+uGivre*1.3; gl_FragColor=vec4(c*mix(1.,.75,uNuit),clamp(a,0.,1.)); }`,
+          c=mix(c,c*c*vec3(.2,.27,.32),uGivre); a*=1.+uGivre*1.3; c*=mix(1.,.75,uNuit);
+          vec3 t=mix(vec3(.86,1.,.5),vec3(.03,.24,.02),uGivre); float q=cerne*(.8+.2*uPetit); a=clamp(max(a,q*.95),0.,1.); float A=a+voile*(1.-a); gl_FragColor=vec4(mix(c,t,q)*a/max(A,.001),A); }`,
     });
     this.mesh = new THREE.InstancedMesh(g, m, N);
     const mat = new THREE.Matrix4();
@@ -87,11 +110,25 @@ export class Grille {
   }
 
   peindre(f: (clef: number, h: HexCoord) => Teinte): void {
+    const t: Teinte[] = [];
     for (let i = 0; i < N; i++) {
-      const [r, g, b, a, e] = TEINTES[f(i, { col: i % HEX_COLS, row: Math.floor(i / HEX_COLS) })];
+      t[i] = f(i, { col: i % HEX_COLS, row: Math.floor(i / HEX_COLS) });
+      const [r, g, b, a, e] = TEINTES[t[i]!];
       this.but.set([r, g, b, a], i * 4);
       this.bordBut[i] = e;
     }
+    const ouvert = t.includes('portee');
+    this.petit.value = petitEcran();
+    /* sur un petit écran, ce qui est hors de portée s'assombrit : un fond négatif est un voile */
+    if (ouvert && this.petit.value) for (let i = 0; i < N; i++) if (t[i] === 'rien') this.but[i * 4 + 3] = -0.3;
+    const dedans = (h: HexCoord): boolean => h.col >= 0 && h.col < HEX_COLS && h.row >= 0 && h.row < HEX_ROWS && TERRAIN.has(t[h.row * HEX_COLS + h.col]!);
+    for (let i = 0; i < N; i++) {
+      const h = { col: i % HEX_COLS, row: Math.floor(i / HEX_COLS) };
+      const v = ouvert && dedans(h) ? voisines(h).map((x) => (dedans(x) ? 0 : 1)) : [0, 0, 0, 0, 0, 0];
+      this.lisiere[0].array.set(v.slice(0, 3), i * 3);
+      this.lisiere[1].array.set(v.slice(3), i * 3);
+    }
+    this.lisiere[0].needsUpdate = this.lisiere[1].needsUpdate = true;
     this.anime = 0.5;
   }
 

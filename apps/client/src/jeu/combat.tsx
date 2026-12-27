@@ -251,7 +251,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     else if (auto) consigne = 'Le capitaine s’en charge. Touchez « Auto » pour reprendre la main.';
     else if (mode.m === 'sort') consigne = mode.sort.target === 'hex' ? `${mode.sort.name} : choisissez une case.` : mode.sort.target === 'line' ? `${mode.sort.name} : choisissez où finit la ligne.` : `${mode.sort.name} : choisissez une troupe en surbrillance.`;
     else if (mode.m === 'capacite') consigne = 'Choisissez une troupe ennemie ou un pan de mur.';
-    else if (u && c.round === 1 && c.log.length < 4) consigne = `${unitLabel(u)} : une case verte pour marcher, un ennemi en rouge pour frapper.`;
+    else if (u && c.round === 1 && c.log.length < 4) consigne = Math.min(innerWidth, innerHeight) < 600 ? 'Case verte : marcher. Ennemi rouge : frapper.' : `${unitLabel(u)} : une case verte pour marcher, un ennemi en rouge pour frapper.`;
   }
 
   return (
