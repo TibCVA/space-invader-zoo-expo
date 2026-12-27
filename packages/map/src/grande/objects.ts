@@ -440,6 +440,34 @@ export function fixedPlots(): Plot[] {
   return plots;
 }
 
+/** Une porte du pays : un passage d'une case que l'on ne contourne qu'au prix d'un long détour, et sa force écrite. */
+interface PorteDef {
+  porte: 'baronnie' | 'courtade' | 'bazard' | 'pic_haut' | 'brosse' | 'bois_roubi';
+  at: MapCoord;
+  name: string;
+  /** Puissance de la garde, de tant à tant. */
+  force: readonly [number, number];
+}
+
+/**
+ * Les portes gardées qui commandent le pays. Entre deux capitales voisines, on se bat une fois ou l'on fait le tour :
+ * c'est ce qui recule la première guerre et donne un but aux deux premières semaines.
+ */
+export const PORTES: readonly PorteDef[] = [
+  { porte: 'baronnie', at: c(125, 97), name: 'Poste de la Baronnie', force: [7000, 9000] },
+  { porte: 'courtade', at: c(48, 93), name: 'Poste de la Courtade', force: [5000, 6500] },
+  { porte: 'bazard', at: c(44, 126), name: 'Poste de Bazard', force: [5000, 6500] },
+  { porte: 'pic_haut', at: c(76, 66), name: 'Porte du Pic Haut', force: [9000, 11000] },
+  { porte: 'brosse', at: c(107, 152), name: 'Poste de la Brosse', force: [9000, 11000] },
+  { porte: 'bois_roubi', at: c(92, 17), name: 'Poste du Bois Roubi', force: [3500, 4500] },
+];
+
+/** Rien ne se ramasse sur le pas d'une porte : ni coffre, ni tas, ni gisement semé à moins de deux cases. */
+const DEGAGEMENT_PORTE = 2;
+const SANS_RIEN_A_LA_PORTE: ReadonlySet<string> = new Set(['coffre', 'ressource', 'mine']);
+const devantUnePorte = (col: number, row: number): boolean =>
+  PORTES.some((p) => Math.max(Math.abs(p.at.col - col), Math.abs(p.at.row - row)) < DEGAGEMENT_PORTE + 1);
+
 /* ── Gardes neutres ─────────────────────────────────────────────────────── */
 
 /**
@@ -562,7 +590,11 @@ function guardFor(
     table.powerMax,
     Math.max(table.powerMin, table.powerMin + Math.trunc((etendue * part) / 10000) + nextInt(rng, -jeu, jeu)),
   );
-  const faction: Faction = maison ?? (nextInt(rng, 0, 1) === 0 ? 'granit' : 'ermitage');
+  return troupeDe(rng, target, stacks, part, ring, maison ?? (nextInt(rng, 0, 1) === 0 ? 'granit' : 'ermitage'));
+}
+
+/** Compose une troupe d'une force voulue ; `part` (sur 10 000) choisit entre le nombre et le rang. */
+function troupeDe(rng: RngState, target: number, stacks: number, part: number, ring: 1 | 2 | 3 | 4, faction: Faction): ArmyStack[] {
   /* L'escorte ne vient qu'à partir d'une vraie troupe : six manants n'ont pas de suite. */
   const suite = target >= 900 && stacks > 1;
   const chef = suite ? Math.trunc((target * 65) / 100) : target;
@@ -587,6 +619,21 @@ function guardFor(
     poser(second, Math.max(2, Math.round((target - chef) / TIER_POWER[second])));
   }
   return out;
+}
+
+/** Une garde dont la force est écrite, de `min` à `max` : on compose, on pèse, on garde la première qui tombe dedans. */
+function gardeEntre(rng: RngState, min: number, max: number, maison: Faction, part = 6000): ArmyStack[] {
+  let mieux: ArmyStack[] = [];
+  let ecart = 0x7fffffff;
+  for (let essai = 0; essai < 24 && ecart > 0; essai++) {
+    const troupe = troupeDe(rng, nextInt(rng, min, max), 3, Math.max(0, part - essai * 250), 3, maison);
+    const force = guardPower(troupe);
+    const hors = Math.max(0, min - force, force - max);
+    if (hors >= ecart) continue;
+    ecart = hors;
+    mieux = troupe;
+  }
+  return mieux;
 }
 
 /** Nom d'une compagnie croisée sur la carte : elle dit qui est là, et un peu dans quel état. */
@@ -992,6 +1039,7 @@ function assezLoin(
   row: number,
   facteurBp = 10000,
 ): boolean {
+  if (SANS_RIEN_A_LA_PORTE.has(kind) && devantUnePorte(col, row)) return false;
   if (TOUJOURS_GARDES.has(kind) && tropPresDUneCapitale({ col, row }, kind === 'mine' ? PORTES_CAPITALE : undefined)) return false;
   /* 1 — le plancher TOUTES NATURES : un lieu semé n'est jamais collé à un
      autre lieu, quel qu'il soit. Trois cases au palier plein, deux au pire
@@ -1519,52 +1567,20 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
       },
     );
   }
-  /* — Les MARCHES : un poste fort entre deux capitales trop voisines — */
-  const SEUIL_MARCHE = 7000;
-  {
-    for (let i = 0; i < START_KEYS.length; i++) {
-      for (let j = i + 1; j < START_KEYS.length; j++) {
-        const a = champs[i];
-        const bb = champs[j];
-        const cible = START_POSITIONS[START_KEYS[j]].at;
-        const separation = a[idx(cible.col, cible.row)];
-        if (separation >= SEUIL_MARCHE) continue;
-        /* Le point de rencontre : la case où le pire des deux trajets est le
-           plus court. C'est le milieu du meilleur chemin, sans avoir à le
-           reconstruire. */
-        let meilleur = -1;
-        let pire = 0x7fffffff;
-        for (let k = 0; k < CELLS; k++) {
-          if (b.occupied[k] === 1) continue;
-          if (!passable(ctx, k)) continue;
-          if (TERRAINS[ctx.terrain[k]] === 'eau') continue;
-          const m = Math.max(a[k], bb[k]);
-          if (m < pire) {
-            pire = m;
-            meilleur = k;
-          }
-        }
-        if (meilleur < 0) continue;
-        const at = { col: meilleur % COLS, row: (meilleur / COLS) | 0 };
-        if (tropPresDUneCapitale(at)) continue;
-        place(
-          b,
-          'garde',
-          at,
-          {
-            name: 'Marche des deux bourgs',
-            ring: 3,
-            poste: true,
-            marche: `${START_KEYS[i]}|${START_KEYS[j]}`,
-          },
-          {
-            guard: guardFor(rng, 3, 3),
-            footprint: [{ col: at.col, row: at.row }, ...flancsDe(b, ctx, at.col, at.row)],
-            fixe: true,
-          },
-        );
-      }
-    }
+  /* — Les portes du pays — */
+  for (const p of PORTES) {
+    const at = snap(b, p.at, 2) ?? p.at;
+    place(
+      b,
+      'garde',
+      at,
+      { name: p.name, ring: ringAt(startDist, at.col, at.row), poste: true, porte: p.porte },
+      {
+        guard: gardeEntre(rng, p.force[0], p.force[1], maisonDe(b, at, {})),
+        footprint: [{ col: at.col, row: at.row }, ...flancsDe(b, ctx, at.col, at.row)],
+        fixe: true,
+      },
+    );
   }
 
   /* La pierre et le Sceau de Pamole font un site : ce voisinage est un choix d'auteur, d'où la marque `fixe`. */

@@ -1,10 +1,11 @@
 /** Le pays de la grande carte : on y circule partout, les crêtes l'arrêtent, les postes tiennent les voies. */
 import { describe, expect, it } from 'vitest';
-import { CELL_BRIDGE, CELL_PASSABLE, CELL_ROAD, TERRAINS, TERRAIN_COST, type MapCoord, type WorldMap } from '@auvergne/engine';
+import { CELL_BRIDGE, CELL_PASSABLE, CELL_ROAD, TERRAINS, TERRAIN_COST, type MapCoord, type MapObject, type WorldMap } from '@auvergne/engine';
 import { anchorCell } from './anchors.js';
 import { integriteDesMurs } from './barrieres.js';
 import { buildTerrain, buildWorld } from './build.js';
 import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
+import { PORTES, TIER_POWER } from './objects.js';
 import { START_KEYS, START_POSITIONS } from './starts.js';
 import { franchissable } from './terrain.js';
 
@@ -12,6 +13,8 @@ const GRAINES = [20250816, 7, 987654];
 /** Une journée de marche, en points. */
 const JOUR = 1800;
 const DEPARTS = START_KEYS.map((k) => START_POSITIONS[k].at);
+const force = (o: MapObject): number =>
+  (o.guard ?? []).reduce((s, p) => s + p.count * TIER_POWER[Number(p.creature.slice(-1))], 0);
 const ouverte = (w: { flags: Uint16Array }, i: number): boolean => (w.flags[i] & CELL_PASSABLE) !== 0;
 
 function voisines(i: number): number[] {
@@ -232,6 +235,36 @@ describe.each(GRAINES)('grande carte : les postes tiennent les voies, graine %d'
     }
     expect(croisent).toBeGreaterThanOrEqual(6);
     expect(detour).toBeGreaterThan(libre);
+  });
+
+  it('donne à chaque porte du pays sa raison d’être : la forcer épargne 0,4 jour au moins, et personne d’enfermé', () => {
+    const portes = PORTES.map((p) => gardes.find((o) => o.data['porte'] === p.porte));
+    /* On évite tous les autres combats : la porte se juge face à qui cherche à passer sans se battre. */
+    const ailleurs = Uint8Array.from(ferme);
+    for (const o of w.objects) if (o.guard?.length && !portes.includes(o)) ailleurs[idx(o.entrance.col, o.entrance.row)] = 1;
+    const trajets = (fermees: readonly (MapObject | undefined)[]): number[] => {
+      const clos = Uint8Array.from(ailleurs);
+      for (const o of fermees) if (o) clos[idx(o.entrance.col, o.entrance.row)] = 1;
+      return DEPARTS.flatMap((de, i) => {
+        const { dist } = marche(w, de, clos);
+        return DEPARTS.slice(i + 1).map((a) => dist[idx(a.col, a.row)]);
+      });
+    };
+    /* Au premier jour toutes les portes sont tenues : c'est de là qu'on mesure ce que rapporte d'en forcer une. */
+    const tenues = trajets(portes);
+    for (const d of tenues) expect(d).toBeGreaterThan(0);
+    PORTES.forEach((p, k) => {
+      const o = portes[k];
+      if (!o) return expect.fail(`${p.name} manque`);
+      expect(force(o), p.name).toBeGreaterThanOrEqual(p.force[0]);
+      expect(force(o), p.name).toBeLessThanOrEqual(p.force[1]);
+      const forcee = trajets(portes.filter((x) => x !== o));
+      expect(Math.max(...tenues.map((d, i) => d - forcee[i])), p.name).toBeGreaterThanOrEqual(0.4 * JOUR);
+    });
+    for (const o of w.objects) {
+      if (!['coffre', 'ressource', 'mine'].includes(o.kind) || o.data['fixe'] === true) continue;
+      for (const p of PORTES) expect(Math.max(Math.abs(o.at.col - p.at.col), Math.abs(o.at.row - p.at.row)), p.name).toBeGreaterThan(2);
+    }
   });
 
   it('mène un chemin à la porte de chaque mine, tous reliés à la grande route', () => {
