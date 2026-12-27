@@ -18,6 +18,8 @@ export interface Lieu {
   drapeau?: [number, number, number];
   fumee?: [number, number, number];
   lueur?: number;
+  /** d'où sort la lumière la nuit, au sol */
+  foyer?: [number, number];
   flotte?: boolean;
 }
 

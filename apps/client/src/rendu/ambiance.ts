@@ -19,15 +19,17 @@ interface Clef {
   brume: number;
   expo: number;
   nuit: number;
+  /** vivacité des couleurs à cette heure */
+  sature: number;
 }
 
 const CLEFS: Clef[] = [
-  { h: 0, hauteur: 16, azimut: -70, soleil: 0xffb27a, force: 3.4, zenith: 0x5d84b8, horizon: 0xf6c9a0, sol: 0x5a5238, ambiante: 0.85, brume: 0xd9b9a0, expo: 1.45, nuit: 0.35 },
-  { h: 0.18, hauteur: 34, azimut: -48, soleil: 0xffdcb0, force: 4.4, zenith: 0x4c83c8, horizon: 0xd6e2ec, sol: 0x5e5c3c, ambiante: 0.95, brume: 0xbfcfdc, expo: 1.42, nuit: 0 },
-  { h: 0.45, hauteur: 54, azimut: -40, soleil: 0xfff0d8, force: 4.7, zenith: 0x3f7cc8, horizon: 0xcfe2f2, sol: 0x64623f, ambiante: 1, brume: 0xb9cfe2, expo: 1.36, nuit: 0 },
-  { h: 0.72, hauteur: 30, azimut: 38, soleil: 0xffc98c, force: 4.4, zenith: 0x4a78b8, horizon: 0xf0d2a8, sol: 0x60543a, ambiante: 0.9, brume: 0xd8c4ac, expo: 1.42, nuit: 0.1 },
-  { h: 0.86, hauteur: 13, azimut: 58, soleil: 0xffb078, force: 3.9, zenith: 0x6274b4, horizon: 0xf2b48c, sol: 0x5e5250, ambiante: 1.05, brume: 0xc79a90, expo: 1.6, nuit: 0.65 },
-  { h: 1, hauteur: 42, azimut: 62, soleil: 0xa9c4ff, force: 2.5, zenith: 0x2b4482, horizon: 0x5f80bd, sol: 0x343c55, ambiante: 1.1, brume: 0x43598c, expo: 1.95, nuit: 1 },
+  { h: 0, hauteur: 15, azimut: -72, soleil: 0xffb988, force: 4.6, zenith: 0x4a6c9c, horizon: 0xe9c3a4, sol: 0x4a4436, ambiante: 0.62, brume: 0xd6b9a4, expo: 1.3, nuit: 0.3, sature: 0.98 },
+  { h: 0.18, hauteur: 33, azimut: -52, soleil: 0xffe0b8, force: 5.8, zenith: 0x3f70b4, horizon: 0xc6d8e8, sol: 0x4c4a32, ambiante: 0.66, brume: 0xb4c8d8, expo: 1.14, nuit: 0, sature: 1.04 },
+  { h: 0.45, hauteur: 50, azimut: -44, soleil: 0xfff1dc, force: 6, zenith: 0x3569b4, horizon: 0xbcd3e6, sol: 0x504e33, ambiante: 0.7, brume: 0xaac4da, expo: 1.08, nuit: 0, sature: 1.04 },
+  { h: 0.72, hauteur: 28, azimut: 44, soleil: 0xffd6a6, force: 5.8, zenith: 0x436fae, horizon: 0xdccdb8, sol: 0x4a4636, ambiante: 0.72, brume: 0xc6bfb4, expo: 1.18, nuit: 0.08, sature: 1.02 },
+  { h: 0.86, hauteur: 18, azimut: 60, soleil: 0xffcdae, force: 5, zenith: 0x5877b8, horizon: 0xccb4bc, sol: 0x474a56, ambiante: 1.15, brume: 0xa79eae, expo: 1.62, nuit: 0.55, sature: 0.95 },
+  { h: 1, hauteur: 44, azimut: 50, soleil: 0xc3d4f2, force: 2.9, zenith: 0x263753, horizon: 0x5b7090, sol: 0x2c333d, ambiante: 1, brume: 0x51647f, expo: 1.95, nuit: 1, sature: 0.92 },
 ];
 
 const METEO: Record<WeatherKind, { soleil: number; gris: number; brume: number }> = {
@@ -46,6 +48,7 @@ export class Ambiance {
   meteo: WeatherKind = 'eclaircie';
   exposition = 1;
   nuit = 0;
+  sature = 1;
   /** distance couverte par les ombres */
   portee = 26;
 
@@ -123,6 +126,7 @@ export class Ambiance {
     this.ciel.intensity = 1.05 * amb;
     this.nuit = m(a.nuit, b.nuit);
     this.exposition = m(a.expo, b.expo);
+    this.sature = m(a.sature, b.sature) * (1 - w.gris * 0.12);
     const u = this.dome.material.uniforms;
     u['zen']!.value.copy(zen);
     u['hor']!.value.copy(hor);
@@ -136,6 +140,7 @@ export class Ambiance {
     communs.uSoleilDir.value.copy(this.dir);
     communs.uSoleilCol.value.copy(this.soleil.color).multiplyScalar(this.soleil.intensity);
     communs.uNuit.value = this.nuit;
+    communs.uNuages.value = 0.5 * (1 - w.gris) * (1 - this.nuit * 0.5);
     communs.uGivre.value = this.meteo === 'givre' ? 1 : 0;
     communs.uMouille.value = this.meteo === 'pluie' ? 1 : 0;
     communs.uVent.value = this.meteo === 'vent' ? 2.3 : 1;

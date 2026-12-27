@@ -196,7 +196,7 @@ export class SceneCombat implements Tableau {
     communs.uCarteBrume.value = this.brume;
     communs.uCarteTaille.value.set(COLS, ROWS);
     communs.uAirPortee.value = 46;
-    uPercee.value.z = 0;
+    uPercee.value.z = communs.uTorche.value.w = 0;
     Object.assign(post.etalonnage, { saturation: 1.12, contraste: 1.07, halo: 0.6, vignette: 0.4, maquette: 0.5, peinture: 0, occlusion: true });
     this.ambiance.appliquer();
   }
@@ -1127,6 +1127,8 @@ export class SceneCombat implements Tableau {
     this.effets.animer(dt0);
     this.ombre += ((this.effets.nuit ? 0.62 : 0) - this.ombre) * Math.min(1, dt0 * 4);
     e.exposition = this.ambiance.exposition * 0.9 * (1 - this.ombre) * (1 + this.effets.eblouir);
+    e.saturation = this.ambiance.sature * 1.06;
+    e.nuit = this.ambiance.nuit;
     e.foyer = this.cam.recul;
     this.ambiance.portee = 8.5;
     this.ambiance.suivre(this.cam.cible);

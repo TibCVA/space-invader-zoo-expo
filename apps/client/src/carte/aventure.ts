@@ -80,6 +80,9 @@ const [MAT, PT, ECH, TON] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE
 const BIAIS = new THREE.Quaternion().setFromAxisAngle(HAUT, 0.35);
 /** Ce qu'on ramasse en passant : une case libre suffit. */
 const MENUS: ReadonlySet<MapObject['kind']> = new Set(['ressource', 'garde', 'coffre', 'artefact', 'caravane']);
+/** Points par case de la nappe des foyers, et ce que chaque lieu éclaire : force, rayon en cases. */
+const FIN_FOYERS = 2;
+const FOYERS: Partial<Record<MapObject['kind'], readonly [number, number]>> = { ville: [1, 2.6], village: [0.8, 1.9], auberge: [0.9, 1.6], maison_tresor: [0.9, 2], demeure: [0.5, 1.3], moulin: [0.45, 1.2], mine: [0.4, 1.2], temple: [0.5, 1.3], sanctuaire: [0.45, 1.1], ecole: [0.5, 1.2], marche_noir: [0.6, 1.2], belvedere: [0.4, 1.2], cartographe: [0.5, 1.1], garde_frontiere: [0.6, 1.2], tente_clef: [0.6, 1.2], banque: [0.25, 1], caravane: [0.4, 0.9], sceau: [0.35, 1.1] };
 /** Où le héros s'arrête, depuis le centre du lieu : à côté de l'entrée, jamais devant ; derrière ce qu'il ramasse, face à qui garde. */
 const HALTES: Partial<Record<MapObject['kind'], readonly [number, number]>> = { ville: [1.05, 1.7], village: [0.95, 1.2], maison_tresor: [1.15, 1.05], coffre: [0.68, -0.4], artefact: [0.68, -0.4], garde: [1, 0.1] };
 
@@ -193,6 +196,9 @@ export class SceneAventure implements Tableau {
     this.porteeTex.unpackAlignment = 1;
     this.porteeTex.needsUpdate = true;
     terrain.uPortee.value = this.porteeTex;
+    this.foyers = new THREE.DataTexture(new Uint8Array(monde.cols * monde.rows * FIN_FOYERS * FIN_FOYERS * 4), monde.cols * FIN_FOYERS, monde.rows * FIN_FOYERS);
+    this.foyers.minFilter = this.foyers.magFilter = THREE.LinearFilter;
+    this.foyers.needsUpdate = true;
 
     /* repères de sélection */
     const lum = (c: number, k: number): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, depthWrite: false, toneMapped: false });
@@ -315,6 +321,7 @@ export class SceneAventure implements Tableau {
 
   activer(post: PostTraitement): void {
     communs.uCarteBrume.value = this.brumeTex;
+    communs.uFoyers.value = this.foyers;
     communs.uCarteTaille.value.set(this.monde.cols, this.monde.rows);
     communs.uAirPortee.value = 95;
     Object.assign(post.etalonnage, { saturation: 1.1, contraste: 1.05, halo: 0.5, vignette: 0.32, maquette: 0.65, peinture: 0, occlusion: true });
@@ -474,9 +481,37 @@ export class SceneAventure implements Tableau {
     for (const [uid, p] of this.poses) if (!presents.has(uid)) this.retirer(uid, p, !immediat);
     this.synchroniserHeros(g, vu);
     this.majDrapeaux(g, immediat || change);
+    this.majFoyers();
     this.ambiance.meteo = g.weather.current;
     this.pluie.visible = g.weather.current === 'pluie' || g.weather.current === 'givre';
     this.ambiance.appliquer();
+  }
+
+  private readonly foyers: THREE.DataTexture;
+  private clefFoyers = '';
+  /** Une nappe de lumière chaude autour de chaque lieu habité et connu : la nuit, les fenêtres éclairent le pays. */
+  private majFoyers(): void {
+    const { cols } = this.monde;
+    const l = [...this.poses.values()].filter((p) => FOYERS[p.objet.kind] && this.brumeCible[(Math.floor(p.groupe.position.z) * cols + Math.floor(p.groupe.position.x)) * 2]);
+    const clef = l.map((p) => p.objet.uid).join();
+    if (clef === this.clefFoyers) return;
+    this.clefFoyers = clef;
+    const { data, width: w, height: h } = this.foyers.image as { data: Uint8Array; width: number; height: number };
+    data.fill(0);
+    for (const p of l) {
+      const [force, rayon] = FOYERS[p.objet.kind]!;
+      const f = p.lieu.foyer ?? [0, 0.35];
+      const [x, z] = [(p.groupe.position.x + f[0]) * FIN_FOYERS, (p.groupe.position.z + f[1]) * FIN_FOYERS];
+      const r = rayon * FIN_FOYERS;
+      for (let j = Math.max(0, Math.floor(z - r * 2)); j < Math.min(h, z + r * 2); j++)
+        for (let i = Math.max(0, Math.floor(x - r * 2)); i < Math.min(w, x + r * 2); i++) {
+          const v = Math.sqrt(force * Math.exp(-((i + 0.5 - x) ** 2 + (j + 0.5 - z) ** 2) / (r * r)));
+          const k = (j * w + i) * 4;
+          /* la valeur est rangée en racine : le lointain d'un halo garde ses nuances */
+          for (const [c, t] of [[0, 1], [1, 0.72], [2, 0.44]] as const) data[k + c] = Math.min(255, Math.hypot(data[k + c]!, 255 * v * t));
+        }
+    }
+    this.foyers.needsUpdate = true;
   }
 
   /** Met à jour le pays connu ; le parchemin se consume doucement là où l'on arrive. */
@@ -1112,6 +1147,8 @@ export class SceneAventure implements Tableau {
     }
     const e = this.moteur.post.etalonnage;
     e.exposition = a.exposition;
+    e.saturation = a.sature * 1.04;
+    e.nuit = a.nuit;
     e.foyer = this.cam.recul;
     a.portee = THREE.MathUtils.clamp(this.cam.recul * 1.15, 13, 46);
     a.suivre(this.cam.cible);
@@ -1161,6 +1198,7 @@ export class SceneAventure implements Tableau {
       if (choisi) {
         const p = j.groupe.position;
         this.terrain.uAnneau.value.set(p.x, p.z, 0.62, 1);
+        communs.uTorche.value.set(p.x + 0.35, p.y + 0.95, p.z + 0.55, a.nuit * 0.85);
         this.fleche.position.set(p.x, p.y + 2.05 + Math.sin(temps * 4) * 0.08, p.z);
         this.fleche.rotation.y = temps * 2;
       }
@@ -1169,7 +1207,7 @@ export class SceneAventure implements Tableau {
     this.fleche.visible = Boolean(sel?.groupe.visible);
     if (sel) uPercee.value.set(sel.groupe.position.x, sel.groupe.position.z, 1, 0);
     else {
-      uPercee.value.z = 0;
+      uPercee.value.z = communs.uTorche.value.w = 0;
       this.terrain.uAnneau.value.w = 0;
     }
     if (this.destination.visible) this.destination.scale.setScalar(1 + Math.sin(temps * 5) * 0.09);
@@ -1187,5 +1225,6 @@ export class SceneAventure implements Tableau {
     this.foret.liberer();
     this.particules.liberer();
     this.ambiance.liberer();
+    this.foyers.dispose();
   }
 }

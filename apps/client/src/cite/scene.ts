@@ -54,6 +54,7 @@ export class SceneCite implements Tableau {
     uAir: { value: new THREE.Color(0xaebfd2) },
     uFeux: { value: 0 },
     uNuages: { value: 0.3 },
+    uBruit: communs.uBruit,
     uT: communs.uT,
     uAspect: { value: 16 / 9 },
   };
@@ -143,7 +144,7 @@ export class SceneCite implements Tableau {
     communs.uAirPortee.value = 900;
     Object.assign(post.etalonnage, { saturation: 1.04, contraste: 1, halo: 0.45, vignette: 0.2, maquette: 0, peinture: 1, occlusion: false, exposition: 1 + this.lumiere.uFeux.value * 0.22 });
     this.ambiance.appliquer();
-    communs.uGivre.value = 0;
+    communs.uGivre.value = communs.uNuages.value = communs.uTorche.value.w = 0;
   }
 
   /* ───────────────── Bâtiments ───────────────── */

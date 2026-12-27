@@ -159,7 +159,7 @@ export class Moteur {
     this.peine = this.ips < 8 ? this.peine + 1 : 0;
     if (this.peine >= 2 && this.tableau?.flanerie) this.fige = this.tableau;
     if (this.qualite.nom === 'eco') return;
-    if (this.ips < 38 && this.echelle > 0.6) {
+    if (this.ips < 48 && this.echelle > 0.6) {
       this.stable = 0;
       this.echelle = Math.max(0.6, this.echelle - 0.12);
       this.redimensionner();

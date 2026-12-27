@@ -87,7 +87,7 @@ export class Effets {
   constructor(private readonly scene: THREE.Scene) {
     const vide = new THREE.Texture();
     for (let i = 0; i < NOMBRE; i++) {
-      const u = { uT: communs.uT, uNuit: communs.uNuit, uGenre: { value: 3 }, uK: { value: 0 }, uMarge: { value: 1 }, uAzimut: { value: 0 }, uVantaux: { value: 0 }, uPorte: { value: new THREE.Vector4(0, 0, 1, 1) }, uDim: { value: new THREE.Vector2(1, 1) }, uTaille: { value: new THREE.Vector2(0, 0) }, uCouleur: { value: new THREE.Color() }, map: { value: vide }, uRelief: { value: vide } };
+      const u = { uT: communs.uT, uBruit: communs.uBruit, uNuit: communs.uNuit, uGenre: { value: 3 }, uK: { value: 0 }, uMarge: { value: 1 }, uAzimut: { value: 0 }, uVantaux: { value: 0 }, uPorte: { value: new THREE.Vector4(0, 0, 1, 1) }, uDim: { value: new THREE.Vector2(1, 1) }, uTaille: { value: new THREE.Vector2(0, 0) }, uCouleur: { value: new THREE.Color() }, map: { value: vide }, uRelief: { value: vide } };
       const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: u, vertexShader: SOMMET, fragmentShader: TEINTE });
       const mesh = new THREE.Mesh(this.geo, m);
       mesh.frustumCulled = false;

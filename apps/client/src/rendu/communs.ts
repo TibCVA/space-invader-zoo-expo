@@ -11,7 +11,31 @@ function texel(): THREE.DataTexture {
   return t;
 }
 
+/** Un bruit de valeurs de 256 cases qui se répète, lu dans une texture : quatre hachages par pixel de moins, partout. */
+function grain(): THREE.DataTexture {
+  const n = 256;
+  const d = new Uint16Array(n * n);
+  let h = 0x2f6e2b1;
+  for (let i = 0; i < d.length; i++) {
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9;
+    h ^= h >>> 12;
+    d[i] = THREE.DataUtils.toHalfFloat((h >>> 0) / 4294967296);
+  }
+  const t = new THREE.DataTexture(d, n, n, THREE.RedFormat, THREE.HalfFloatType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+function noir(): THREE.DataTexture {
+  const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+}
+
 export const communs = {
+  uBruit: { value: grain() as THREE.Texture },
   uT: { value: 0 },
   /** r = exploré, g = vu en ce moment */
   uCarteBrume: { value: texel() as THREE.Texture },
@@ -27,6 +51,12 @@ export const communs = {
   uGivre: { value: 0 },
   uMouille: { value: 0 },
   uVent: { value: 1 },
+  /** lumière chaude des lieux habités, en plan : ce que la nuit laisse voir autour d'une fenêtre */
+  uFoyers: { value: noir() as THREE.Texture },
+  /** la lanterne du héros choisi : où elle est, et sa force */
+  uTorche: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** ombre des nuages qui passent, de 0 à 1 */
+  uNuages: { value: 0 },
 };
 
 /** D'où l'on regarde : les dessins peints pivotent pour rester face au spectateur. */
@@ -44,13 +74,24 @@ export function faireFace(scene: THREE.Object3D): void {
 }
 
 export const GLSL_BRUIT = /* glsl */ `
+uniform sampler2D uBruit;
 float hachage(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-float bruit(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hachage(i),hachage(i+vec2(1.,0.)),f.x),mix(hachage(i+vec2(0.,1.)),hachage(i+vec2(1.,1.)),f.x),f.y); }
+float bruit(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return textureLod(uBruit,(i+f+.5)/256.,0.).r; }
 float bruits(vec2 p){ return bruit(p)*.55+bruit(p*2.13+7.7)*.28+bruit(p*4.31+3.1)*.17; }
 `;
 
 export const GLSL_BRUME = /* glsl */ `
-uniform sampler2D uCarteBrume; uniform vec2 uCarteTaille; uniform float uT,uAirDensite,uAirPortee,uNuit,uGivre,uMouille,uVent; uniform vec3 uBrumeAir,uSoleilDir,uSoleilCol;
+uniform sampler2D uCarteBrume; uniform vec2 uCarteTaille; uniform float uT,uAirDensite,uAirPortee,uNuit,uGivre,uMouille,uVent; uniform vec3 uBrumeAir,uSoleilDir,uSoleilCol; uniform sampler2D uFoyers; uniform vec4 uTorche; uniform float uNuages;
+float ombreNuages(vec2 xz){ float n=bruit(xz*.036+vec2(uT*.02,uT*.008)*uVent)*.66+bruit(xz*.1+vec2(uT*.035,uT*.016)*uVent+9.)*.34; return 1.-uNuages*smoothstep(.44,.72,n); }
+/** ce que les fenêtres et la lanterne jettent sur ce qui les entoure : la pente de la nappe donne le sens de la lumière */
+vec3 lueurs(vec3 w, vec3 n){
+  vec3 o=vec3(0.);
+  #ifndef SANS_CARTE
+  if(uNuit>.02){ vec2 u=w.xz/uCarteTaille, e=vec2(.45)/uCarteTaille; vec3 f=texture2D(uFoyers,u).rgb; float m=max(f.r,.0);
+    if(m>.004){ vec2 g=vec2(texture2D(uFoyers,u+vec2(e.x,0.)).r-texture2D(uFoyers,u-vec2(e.x,0.)).r,texture2D(uFoyers,u+vec2(0.,e.y)).r-texture2D(uFoyers,u-vec2(0.,e.y)).r); vec3 l=normalize(vec3(g.x,.06+m*.35,g.y)); o+=f*f*(.25+.95*max(dot(n,l),0.))*uNuit*(.92+.08*sin(uT*5.+w.x*.7+w.z)); } }
+  #endif
+  if(uTorche.w>.001){ vec3 d=uTorche.xyz-w; float q=dot(d,d); o+=vec3(1.,.55,.22)*(.2+.8*max(dot(n,normalize(d)),0.))/(1.+q*1.6)*smoothstep(12.,2.,q)*uTorche.w*(.93+.07*sin(uT*9.)*sin(uT*5.3)); }
+  return o; }
 /** découpe du pays connu : le parchemin s'arrête à .5, l'ombre de sa tranche va jusqu'à .8 */
 vec2 lireBrume(vec2 xz){ vec2 b=texture2D(uCarteBrume,xz/uCarteTaille).rg; b.r+=((bruit(xz*1.25)-.5)*.42+(bruit(xz*4.7+9.)-.5)*.16)*smoothstep(0.,.12,b.r)*smoothstep(1.,.88,b.r); return b; }
 float bordConnu(vec2 xz){ return lireBrume(xz).r; }
@@ -66,6 +107,9 @@ vec3 couvrir(vec3 c, vec3 w, float dist){
   #endif
   return c; }
 `;
+
+/** Les nuages passent devant le soleil : seule la lumière directe s'en ressent. */
+const SOLEIL_VOILE = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=ombreNuages(vMonde.xz);');
 
 export interface Habit {
   /** amplitude du balancement sous le vent */
@@ -140,8 +184,9 @@ export function habiller<M extends THREE.MeshStandardMaterial | THREE.MeshPhysic
           `${h.lueur ? `
           #ifdef USE_EMISSIVEMAP
             { float lu=texture2D(emissiveMap,vEmissiveMapUv).r; float vac=.86+.14*sin(uT*7.+vMonde.x*5.)*sin(uT*3.1+vMonde.z*7.); totalEmissiveRadiance=vec3(1.,.52,.17)*lu*${h.lueur.toFixed(2)}*(.35+uNuit*2.2)*vac; }
-          #endif` : '#include <emissivemap_fragment>'}\n${h.fragEmission ?? ''}`,
+          #endif` : '#include <emissivemap_fragment>'}\n totalEmissiveRadiance+=diffuseColor.rgb*lueurs(vMonde,inverseTransformDirection(normal,viewMatrix));\n${h.fragEmission ?? ''}`,
         )
+        .replace('#include <lights_fragment_begin>', SOLEIL_VOILE)
         .replace('#include <opaque_fragment>', `outgoingLight=couvrir(outgoingLight,vMonde,distance(vMonde,cameraPosition));\n${h.fragFin ?? ''}\n#include <opaque_fragment>`);
   };
   return m;

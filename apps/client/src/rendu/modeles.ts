@@ -82,7 +82,7 @@ function planche(url: string, habit: Habit): Promise<Modele> {
       fragDecl: RELIEF.fragDecl,
       fragNormale: r ? RELIEF.fragNormale : undefined,
       /* fenêtres et foyers peints : ce qui est chaud et vif s'allume avec la nuit */
-      fragEmission: batiment ? '{ vec3 q=diffuseColor.rgb; float ch=smoothstep(.32,.7,q.r)*smoothstep(.12,.4,q.r-q.b)*smoothstep(.02,.2,q.r-q.g*.8); totalEmissiveRadiance+=vec3(1.,.5,.16)*ch*(.06+uNuit*1.5); }' : undefined,
+      fragEmission: batiment && !/ressource|coffre|artefact|rocher|aiguille|caravane/.test(url) ? '{ vec3 q=diffuseColor.rgb; float ch=smoothstep(.32,.7,q.r)*smoothstep(.12,.4,q.r-q.b)*smoothstep(.02,.2,q.r-q.g*.8); totalEmissiveRadiance+=vec3(1.,.5,.16)*ch*(.03+uNuit*.85); }' : undefined,
     });
     return { geometrie: g, matiere: m, boite: new THREE.Box3(new THREE.Vector3(-l / 2, 0, -0.1), new THREE.Vector3(l / 2, h, 0.1)), peint: true, relief };
   });

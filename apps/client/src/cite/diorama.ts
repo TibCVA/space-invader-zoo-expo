@@ -22,6 +22,7 @@ export interface Lumiere {
   uAir: THREE.IUniform<THREE.Color>;
   uFeux: THREE.IUniform<number>;
   uNuages: THREE.IUniform<number>;
+  uBruit: THREE.IUniform<THREE.Texture>;
   uT: THREE.IUniform<number>;
   uAspect: THREE.IUniform<number>;
 }
