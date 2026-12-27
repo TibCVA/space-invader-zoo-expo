@@ -58,9 +58,10 @@ export class Lueurs {
         uniforms: { uT: communs.uT, uGivre: communs.uGivre, uNuit: communs.uNuit, uEchelle: { value: 600 }, uPixel: { value: 1 } },
         vertexShader: /* glsl */ `attribute vec3 aBoite; attribute vec4 aTon; uniform float uT,uEchelle,uPixel; varying vec4 vTon; varying float vFin;
           float h(float n){ return fract(sin(n*12.9898)*43758.547); }
-          void main(){ float g=aBoite.z; float t=uT/(2.1+1.5*h(g))+h(g+.5)*9.; float n=mod(floor(t),64.), k=fract(t)/.42;
+          void main(){ /* chacun son tour : un éclat s'éteint quand le suivant s'allume, le lieu ne reste jamais muet */
+            float g=floor(aBoite.z), f=aBoite.z-g, t=uT/(2.6+1.6*h(g))+h(g+.5)*9.+f, n=mod(floor(t),64.), k=fract(t)/.6;
             if(k>=1.){ gl_Position=vec4(2.,2.,2.,1.); gl_PointSize=0.; return; }
-            float r=g+n*1.37; vec4 v=viewMatrix*vec4(position+vec3(0.,(.08+.6*h(r+.3))*aBoite.y,0.),1.); v.x+=(h(r)-.5)*aBoite.x;
+            float r=g+f*7.3+n*1.37; vec4 v=viewMatrix*vec4(position+vec3(0.,(.08+.6*h(r+.3))*aBoite.y,0.),1.); v.x+=(h(r)-.5)*aBoite.x;
             gl_Position=projectionMatrix*v; vec4 d=projectionMatrix*vec4(v.xy,v.z+aBoite.x*.5+.15,1.); gl_Position.z=d.z/d.w*gl_Position.w;
             float s=sin(k*3.14159); s*=s; gl_PointSize=clamp((.26+.18*aTon.w)*uEchelle/max(.1,-v.z),12.*uPixel,40.*uPixel)*(.55+.45*s); vFin=gl_PointSize; vTon=vec4(aTon.rgb,aTon.w*s); }`,
         /* les branches ne sont jamais plus fines qu'un pixel : l'éclat brille, il ne grésille pas */
@@ -94,7 +95,7 @@ export class Lueurs {
       const graine = (l.objet.at.col * 7 + l.objet.at.row * 131) % 997;
       for (let k = 0; k < nombre; k++, i++) {
         position.setXYZ(i, l.en.x, l.en.y, l.en.z);
-        aBoite.setXYZ(i, l.large, l.haut, graine + k * 0.173);
+        aBoite.setXYZ(i, l.large, l.haut, graine + k / nombre);
         aTon.setXYZW(i, ton.r, ton.g, ton.b, force * p.force);
       }
     }
