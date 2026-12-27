@@ -381,7 +381,9 @@ export function executeMove(
       if (connu && i < path.length - 1) continue;
       const visitEvents = worldModule().visitObject(state, world, hero, obj);
       events.push(...visitEvents);
-      if (obj.kind !== 'ressource' && obj.kind !== 'borne' && obj.kind !== 'source') {
+      /* Une histoire se lit là où elle attend : sinon la marche continue, et le lieu payant d'après,
+         voyant une réponse déjà due, se servirait dans la bourse sans demander. */
+      if ((obj.kind !== 'ressource' && obj.kind !== 'borne' && obj.kind !== 'source') || hero.rencontre?.startsWith('aventure:')) {
         stopped = null;
         i++;
         break;

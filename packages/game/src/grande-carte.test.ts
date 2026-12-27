@@ -153,6 +153,28 @@ describe('les aventures', () => {
     expect(chef(visiter(g, 'Croix de Prie-Dieu')).rencontre).toBe('aventure:gaston:0');
   });
 
+  it('arrêtent la marche là où elles attendent, même à une fontaine qu’on longe : rien ne se paie plus loin sans demander', () => {
+    const essai = (col: number, commencee: boolean): { uid: string; ecus: number; at: unknown; rencontre?: string } | null => {
+      const g = neuve();
+      const h = chef(g);
+      const f = lieu(g, 'Fontaine du Vin');
+      const autre = Object.values(g.objects).find((o) => o.uid !== f.uid && o.kind !== 'ville' && o.entrance.col > f.entrance.col && o.entrance.col < col && Math.abs(o.entrance.row - f.entrance.row) < 9)!;
+      /* un colporteur au bout du chemin, et la bourse pour lui plaire */
+      Object.assign(g.objects[autre.uid]!, { kind: 'marche_noir', guard: undefined, data: { artifact: 'carte_du_senechal', prix: 4000 } });
+      if (commencee) (g.objects.O_chronique ??= { uid: 'O_chronique', kind: 'obstacle', at: { col: 0, row: 0 }, footprint: [], entrance: { col: 0, row: 0 }, owner: null, data: {} }).data['aventure.carnet.P1'] = '0@1';
+      g.players.P1!.fog.fill(1);
+      Object.assign(h, { inTown: null, movement: 9000, at: { col: f.entrance.col - 1, row: f.entrance.row } });
+      const r = applyCommand(g, { type: 'MoveHero', hero: h.uid, to: autre.entrance }, monde);
+      expect(r.ok, r.error ?? '').toBe(true);
+      const { at, rencontre } = chef(r.state);
+      return { uid: autre.uid, ecus: r.state.players.P1!.resources.ecus, at, ...(rencontre ? { rencontre } : {}) };
+    };
+    const f = lieu(base, 'Fontaine du Vin').entrance;
+    expect(essai(f.col + 9, false)).toMatchObject({ ecus: 9000, at: f, rencontre: 'aventure:carnet:0' });
+    const sansHistoire = essai(f.col + 9, true)!;
+    expect(sansHistoire).toMatchObject({ ecus: 9000, rencontre: `lieu:${sansHistoire.uid}` });
+  });
+
   it('ne se proposent ni à l’ordinateur, ni sur l’autre carte', () => {
     const g = neuve();
     g.players.P1!.kind = 'ia';
