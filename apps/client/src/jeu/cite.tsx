@@ -55,6 +55,7 @@ function Cite({ g, moi, t }: { g: GameState; moi: NonNullable<GameState['activeP
       setSurvol(id && a ? { id, ...a } : null);
     };
     c.evenements.clic = (id) => {
+      regie().congedier();
       if (regie().etat.lire().occupe) regie().presser();
       if (!id || fenetreOuverte()) return;
       sonner('clic');

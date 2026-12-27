@@ -1,5 +1,5 @@
 /** Ce qui flotte au-dessus de tout : vignettes, nouveau jour, passage de l'appareil, attente, fin de partie. */
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import { ANECDOTES, HEROES } from '@auvergne/content';
 import { standings, weekOf } from '@auvergne/engine';
 import { nombre, pluriel } from '../screens/format.js';
@@ -9,7 +9,11 @@ import { navigate } from '../router.js';
 import { Bouton, couleurDe, Cout, Fanion, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { Medaillon } from './dames.js';
+import { dureeAnnonce } from './recits.js';
 import { regie } from './regie.js';
+
+/** Un guillemet ou un point d'exclamation ne passe pas seul à la ligne. */
+const insecable = (t: string): string => t.replace(/« /g, '«\u00a0').replace(/ ([»:;!?])/g, '\u00a0$1');
 
 export function Annonces(): ReactElement {
   const l = utiliser(regie().etat, (e) => e.annonces);
@@ -19,11 +23,11 @@ export function Annonces(): ReactElement {
     <>
       <div className="annonces" role="status" aria-live="polite">
         {l.map((a) => (
-          <div key={a.clef} className={`tuile annonce${a.longue ? ' longue' : ''}`}>
+          <div key={a.clef} className="tuile annonce" style={{ '--reste': `${dureeAnnonce(a) - 400}ms` } as CSSProperties}>
             {a.image ? <img src={a.image} alt="" /> : a.icone ? <Icon name={a.icone} size={58} /> : null}
             <div style={{ minWidth: 0 }}>
-              <h4>{a.titre}</h4>
-              <p>{a.texte}</p>
+              <h4>{insecable(a.titre)}</h4>
+              <p>{insecable(a.texte)}</p>
               {a.delta ? <Cout cout={a.delta} signe /> : null}
             </div>
           </div>

@@ -24,7 +24,7 @@ import { magasin } from '../ui/magasin.js';
 import { enRechargement, sansRecharger } from '../rechargement.js';
 import { envoler } from './envol.js';
 import { relever } from './exploits.js';
-import { raconter, type Annonce } from './recits.js';
+import { dureeAnnonce, raconter, type Annonce } from './recits.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
 
@@ -514,7 +514,18 @@ export class Regie {
     const { annonces } = this.etat.lire();
     if (annonces.some((x) => x.texte === a.texte && x.titre === a.titre)) return;
     this.poser({ annonces: [...annonces.slice(-2), a] });
-    setTimeout(() => this.poser({ annonces: this.etat.lire().annonces.filter((x) => x.clef !== a.clef) }), a.longue ? 4400 : 2600);
+    this.parues.set(a.clef, performance.now());
+    setTimeout(() => this.retirer([a.clef]), dureeAnnonce(a));
+  }
+  private readonly parues = new Map<number, number>();
+  private retirer(clefs: readonly number[]): void {
+    for (const c of clefs) this.parues.delete(c);
+    this.poser({ annonces: this.etat.lire().annonces.filter((x) => !clefs.includes(x.clef)) });
+  }
+  /** On touche la carte : les vignettes déjà vues s'en vont, celle qui vient de paraître reste. */
+  congedier(): void {
+    const vues = [...this.parues].filter(([, t]) => performance.now() - t > 900).map(([c]) => c);
+    if (vues.length) this.retirer(vues);
   }
 
   /** Un clic pendant qu'on raconte : tout va trois fois plus vite, et la vignette ne retient plus. */

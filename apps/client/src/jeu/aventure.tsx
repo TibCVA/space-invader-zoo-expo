@@ -244,6 +244,7 @@ interface Etat {
 
 function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) => void, volet: (v: Volet) => void, setCibler: (s: string | null) => void): void {
   const { g, moi, sel, chemin } = e;
+  regie().congedier();
   if (e.occupe) regie().presser();
   if (!g || !moi || e.occupe) return;
   const h = sel?.kind === 'heros' ? g.heroes[sel.uid] : null;

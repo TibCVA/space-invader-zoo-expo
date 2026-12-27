@@ -16,6 +16,9 @@ export interface Annonce {
   son?: CleEffet;
 }
 
+/** Le temps de la lire : trois secondes pour « +500 écus », dix pour un paragraphe. Un toucher la congédie avant. */
+export const dureeAnnonce = (a: Annonce): number => Math.min(10_000, Math.max(a.longue ? 4400 : 2600, 1000 + 38 * (a.titre.length + a.texte.length)));
+
 let clefs = 1;
 const vus = new WeakSet<GameEvent>();
 const donnee = (o: MapObject, k: string): string | null => (typeof o.data[k] === 'string' ? (o.data[k] as string) : null);

@@ -1034,8 +1034,9 @@ function crediter(b: Builder, obj: MapObject): void {
   const tous = Math.max(1, acces.reduce((t, a) => t + a, 0));
   for (let k = 0; k < START_KEYS.length; k++) {
     /* Ce que d'autres convoitent, on ne le garde pas toujours : les trois quarts du compte vont aux chances de le garder.
-       À moitié, le coin perdu que nul ne dispute gagne trop souvent ; en entier, c'est le carrefour du pays. */
-    const part = Math.trunc((acces[k] * (tous + 3 * acces[k])) / (4 * tous));
+       À moitié, le coin perdu que nul ne dispute gagne trop souvent ; en entier, c'est le carrefour du pays.
+       Viscomtat, où tous les voisins passent, gagnait encore une partie sur vingt : son bien ne lui compte que pour les quatre cinquièmes. */
+    const part = Math.trunc((acces[k] * (tous + 3 * acces[k]) * (START_KEYS[k] === 'viscomtat' ? 4 : 5)) / (20 * tous));
     attribue[k] += Math.trunc((net * part) / 10000);
     compte[k] += part;
   }

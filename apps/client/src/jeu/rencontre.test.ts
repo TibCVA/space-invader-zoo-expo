@@ -12,7 +12,7 @@ vi.mock('../cite/scene.js', () => ({ SceneCite: {}, vitrine: () => ({}) }));
 vi.mock('../landing/audio-bridge.js', () => ({ demarrerTheme: () => undefined, jouerEffet: () => undefined, reglerAmbiance: () => undefined }));
 
 const { interlocuteur } = await import('./rencontre.js');
-const { raconter } = await import('./recits.js');
+const { dureeAnnonce, raconter } = await import('./recits.js');
 
 let world: WorldMap;
 let base: GameState;
@@ -71,4 +71,12 @@ describe('les vignettes de la douane et des repaires', () => {
     expect(repaire.delta?.ecus).toBe(2000);
     expect(repaire.texte).toMatch(/2000 écus.*Sceptre des comtes — /);
   });
+});
+
+it('une vignette reste le temps de la lire', () => {
+  const duree = (texte: string, longue = false): number => dureeAnnonce({ clef: 0, titre: 'Trouvé', texte, image: null, longue });
+  expect(duree('+500 écus')).toBe(2600);
+  expect(duree('Le garde lit le laissez-passer à l’endroit, puis à l’envers.', true)).toBe(4400);
+  expect(duree('mot '.repeat(40), true)).toBeGreaterThan(7000);
+  expect(duree('mot '.repeat(400), true)).toBe(10_000);
 });
