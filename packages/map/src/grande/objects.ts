@@ -280,7 +280,8 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'sel_bergere', at: c(5, 35), resource: 'sel', amount: 2, label: 'Grenier à sel de la Bergère', ring: 2 },
   { key: 'fer_puridet', at: c(44, 48), resource: 'fer', amount: 2, label: 'Minière de Puridet', ring: 2 },
   { key: 'essence_moere', at: c(99, 4), resource: 'essence', amount: 2, label: 'Brûlerie de Moere', ring: 2 },
-  { key: 'fildor_pradel', at: c(16, 7), resource: 'filDor', amount: 2, label: 'Filature de Pradel', ring: 2 },
+  /* À deux jours d'Arconsat, du bon côté de la porte du Bois Roubi : son seul fil d'or tant que la porte tient. */
+  { key: 'fildor_goutte', at: c(39, 13), resource: 'filDor', amount: 2, label: 'Filature de la Goutte', ring: 2 },
   // Futaies de Viscomtat
   { key: 'bois_cheix_blanc', at: c(62, 131), resource: 'bois', amount: 2, label: 'Coupe du Cheix Blanc', ring: 2 },
   { key: 'granit_chabany', at: c(10, 124), resource: 'granit', amount: 2, label: 'Carrière de Chabany', ring: 2 },
@@ -1174,8 +1175,11 @@ function passable(ctx: ObjectContext, i: number): boolean {
   return (ctx.flags[i] & CELL_PASSABLE) !== 0;
 }
 
+/** Les deux dernières rangées avant le bord de la carte : un lieu y tiendrait à moitié dans le vide. */
+const auBordDuMonde = (col: number, row: number): boolean => Math.min(col, row, COLS - 1 - col, ROWS - 1 - row) < 2;
+
 function isFree(b: Builder, col: number, row: number): boolean {
-  if (col < 1 || row < 1 || col >= COLS - 1 || row >= ROWS - 1) return false;
+  if (auBordDuMonde(col, row)) return false;
   const i = idx(col, row);
   if (b.occupied[i] === 1) return false;
   /* Jamais sur un pont. */
@@ -2089,7 +2093,7 @@ function seedGuards(
   const semerPetite = (champ: Int32Array, de: number, a: number, rang: number): boolean => {
     const proches: number[] = [];
     for (let i = 0; i < CELLS; i++) {
-      if (champ[i] >= de && champ[i] <= a && passable(ctx, i) && TERRAINS[ctx.terrain[i]] !== 'eau' && (ctx.flags[i] & CELL_ROAD) === 0) proches.push(i);
+      if (champ[i] >= de && champ[i] <= a && !auBordDuMonde(i % COLS, (i / COLS) | 0) && passable(ctx, i) && TERRAINS[ctx.terrain[i]] !== 'eau' && (ctx.flags[i] & CELL_ROAD) === 0) proches.push(i);
     }
     for (let essais = 0; essais < 200 && proches.length > 0; essais++) {
       const i = proches[nextInt(rng, 0, proches.length - 1)];
@@ -2503,7 +2507,7 @@ function seedDensification(
 const PAIRES_DE_PIERRES = 6;
 /** Quatre à huit jours de marche entre deux jumelles, à quelques chemins près : en deçà le raccourci n'en est pas un,
  *  au-delà il casse le pays. */
-const JUMELLES = [7800, 14000] as const;
+const JUMELLES = [8200, 14000] as const;
 /** Loin des portes : douze cases et un jour au moins de toute capitale. */
 const PIERRE_LOIN_CASES = 12;
 const PIERRE_LOIN_MARCHE = JOUR_DE_MARCHE + 500;
@@ -2837,6 +2841,7 @@ function seedCouverture(b: Builder, rng: RngState, ctx: ObjectContext): void {
             break;
           }
           if (
+            !auBordDuMonde(col, row) &&
             passable(ctx, i) &&
             (ctx.flags[i] & CELL_ROAD) === 0 &&
             TERRAINS[ctx.terrain[i]] !== 'eau'
