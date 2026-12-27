@@ -62,6 +62,12 @@ const CHAINES: readonly ChaineDef[] = [
   },
 ];
 
+/**
+ * Les brèches écrites, taillées d'est en ouest, en plus des cols que la crête choisit seule. Celle du Bois Roubi rend
+ * à Arconsat le nord-est et le col Saint-Thomas, qui étaient à sept jours d'elle par le seul détour du sud.
+ */
+const BRECHES_ECRITES: readonly { col: number; row: number; longueur: number }[] = [{ col: 90, row: 17, longueur: 4 }];
+
 /** Trace le faîte entre deux points : un plus-court-chemin qui paie le manque d'altitude. */
 function marcheDeCrete(
   elevation: Int16Array,
@@ -216,6 +222,7 @@ export function masqueBarrieres(elevation: Int16Array, protege: Uint8Array): Uin
       if (col >= 0 && row >= 0 && col < COLS && row < ROWS) mur[row * COLS + col] = 0;
     }
   }
+  for (const b of BRECHES_ECRITES) mur.fill(0, b.row * COLS + b.col, b.row * COLS + b.col + b.longueur);
   for (let i = 0; i < CELLS; i++) if (protege[i] === 1) mur[i] = 0;
 
   return mur;

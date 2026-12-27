@@ -9,6 +9,8 @@ import { START_KEYS, START_POSITIONS } from './starts.js';
 import { franchissable } from './terrain.js';
 
 const GRAINES = [20250816, 7, 987654];
+/** Une journée de marche, en points. */
+const JOUR = 1800;
 const DEPARTS = START_KEYS.map((k) => START_POSITIONS[k].at);
 const ouverte = (w: { flags: Uint16Array }, i: number): boolean => (w.flags[i] & CELL_PASSABLE) !== 0;
 
@@ -166,6 +168,25 @@ describe('grande carte : le terrain', () => {
         for (const i of route.slice(marge, -marge)) use[i] = 1;
       }
     });
+  });
+
+  it('rend le nord-est à Arconsat par la brèche du Bois Roubi, une case de large', () => {
+    for (const col of [91, 92]) {
+      expect(ouverte(t, idx(col, 17))).toBe(true);
+      for (const row of [16, 18]) expect(ouverte(t, idx(col, row)), `${col},${row}`).toBe(false);
+    }
+    for (const graine of GRAINES) {
+      const w = buildWorld(graine);
+      const { dist } = marche(w, START_POSITIONS.arconsat.at);
+      const pres = (nom: string, at: MapCoord): void =>
+        expect(dist[idx(at.col, at.row)] / JOUR, `${nom}, graine ${graine}`).toBeLessThanOrEqual(3);
+      pres('col Saint-Thomas', anchorCell('col_st_thomas'));
+      for (const lieu of ['des Peurelles', 'de la Boursillade', 'de Moere']) {
+        const mine = w.objects.find((o) => o.kind === 'mine' && String(o.data['name']).endsWith(lieu));
+        if (!mine) expect.fail(`mine ${lieu}`);
+        else pres(lieu, mine.entrance);
+      }
+    }
   });
 
   it('se construit en moins de 2,5 s', () => {

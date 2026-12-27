@@ -82,11 +82,12 @@ function roadDefs(): RoadDef[] {
       /* La D 324 / D 1 d'aujourd'hui : le vieux passage Forez-Auvergne à la
          limite des deux pays, par le col Saint-Thomas (930 m). Sur la carte,
          c'est le second lien du nord — d'Arconsat vers Cervières par les
-         hauteurs — et son col est un poste gardé (lot 1.7). */
+         hauteurs, à travers la brèche du Bois Roubi — et son col est un
+         poste gardé (lot 1.7). */
       key: 'route_forez_auvergne',
       label: 'la vieille route Forez-Auvergne',
       major: false,
-      waypoints: [A('arconsat'), c(93, 17), A('col_st_thomas'), c(125, 44), A('cervieres')],
+      waypoints: [A('arconsat'), c(80, 19), c(84, 18), c(90, 17), c(93, 17), A('col_st_thomas'), c(125, 44), A('cervieres')],
     },
     {
       key: 'lac_sagnes',
