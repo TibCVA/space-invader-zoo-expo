@@ -75,7 +75,7 @@ function planche(url: string, habit: Habit): Promise<Modele> {
     const batiment = /batiments|carte|decor/.test(url);
     const m = habiller(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.82 }), {
       ...habit,
-      neige: habit.neige ?? 'poudre',
+      neige: habit.neige ?? false,
       lueur: undefined,
       uniforms: { uRelief: { value: relief }, uBosse: { value: r ? (batiment ? 0.3 : 0.2) : 0 } },
       sommetDecl: RELIEF.sommetDecl,

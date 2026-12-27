@@ -2,6 +2,7 @@
 import { Component, useEffect, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { EcranAventure } from './jeu/aventure.js';
 import { Codex } from './jeu/codex.js';
+import { Regles } from './jeu/regles.js';
 import { BilanDeBataille, EcranCombat, Prelude } from './jeu/combat.js';
 import { EcranCite } from './jeu/cite.js';
 import { Annonces, Avis, Chargement, FinDePartie, Passation } from './jeu/ecrans.js';
@@ -85,6 +86,7 @@ function Ecrans(): ReactElement {
       {r.name === 'charger' ? <PartiesGardees /> : null}
       {r.name === 'options' ? <Options /> : null}
       {r.name === 'codex' ? <Codex /> : null}
+      {r.name === 'regles' ? <Regles /> : null}
       {r.name === 'en-ligne' ? <EnLigne /> : null}
       {r.name === 'en-ligne-partie' ? <Salon code={r.code} /> : null}
       <SuiviEnLigne />

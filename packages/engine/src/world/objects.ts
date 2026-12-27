@@ -113,6 +113,8 @@ export const OBJECT_TUNING = {
   xpSeal: 900,
   /** Expérience accordée pour une doléance honorée. */
   xpQuest: 400,
+  /** Ce que Lilette dévoile autour des Trois Rochers et du Vieux Chêne, en cases. */
+  lilettePortee: 4,
 
   /* — Gisements — */
   /** Portée révélée autour d'un gisement conquis. */
@@ -748,7 +750,7 @@ export function visitObject(
     case 'ville':
       return visitSettlement(state, hero, live);
     case 'quete':
-      return visitQuest(state, hero, live);
+      return visitQuest(state, world, hero, live);
     case 'garde':
       return visitGuard(state, hero, live);
     case 'coffre':
@@ -1363,7 +1365,7 @@ export function charterLabel(charter: Charter): string {
 
 /* — Doléances — */
 
-function visitQuest(state: GameState, hero: HeroInstance, obj: MapObject): GameEvent[] {
+function visitQuest(state: GameState, world: WorldMap, hero: HeroInstance, obj: MapObject): GameEvent[] {
   if (estGrandeQuete(obj)) return visiterGrandeQuete(state, hero, obj);
   const terms = questTerms(state, obj);
   const bag = dataBag(obj, 'quete');
@@ -1433,6 +1435,14 @@ function visitQuest(state: GameState, hero: HeroInstance, obj: MapObject): GameE
         'info',
       ),
     );
+  }
+  /* Lilette a vu dans son chaudron où dorment les vieux secrets : ils apparaissent sur la carte. */
+  if (obj.data.dame === 'lilette') {
+    for (const o of Object.values(state.objects)) {
+      if (typeof o.data.rocher !== 'number' && o.data.tresor !== true) continue;
+      const cells = revealFog(state, world, hero.owner, o.at, OBJECT_TUNING.lilettePortee);
+      if (cells.length) events.push({ type: 'FogRevealed', player: hero.owner, cells });
+    }
   }
   events.push(...grantXp(state, hero, OBJECT_TUNING.xpQuest));
   events.push(visited(hero, obj, 'doleance_honoree'));

@@ -13,6 +13,7 @@ import { navigate } from '../router.js';
 import { chargerEmplacement, derniereEnLigne, effacerLocal, listerEmplacements, mondeDe, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
 import { chargerPartie, demarrerPartie, getState, poserNotice } from '../state/store.js';
 import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '../ui/bases.js';
+import { MimiPreside } from './dames.js';
 import { autreFaction, ChoixCousin, ChoixDepart, herosLibre } from './maison.js';
 import { regie } from './regie.js';
 
@@ -146,6 +147,10 @@ export function Accueil(): ReactElement {
             Avec les cousins
             {enAttente ? <small className="puce bon">à vous !</small> : <small>chacun chez soi</small>}
           </Bouton>
+          <Bouton id="regles" taille="grand" icone="livre" onClick={() => navigate({ name: 'regles' })}>
+            Les règles
+            <small>en une minute</small>
+          </Bouton>
         </nav>
         <nav className="menu-bas">
           <Bouton taille="mini" genre="nu" icone="livre" onClick={() => navigate({ name: 'codex' })}>Codex</Bouton>
@@ -154,6 +159,7 @@ export function Accueil(): ReactElement {
         </nav>
         <p className="conte pensee">«&nbsp;{pensee}&nbsp;»</p>
       </div>
+      <MimiPreside />
     </main>
   );
 }

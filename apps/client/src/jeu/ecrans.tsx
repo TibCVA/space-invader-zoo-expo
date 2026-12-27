@@ -8,6 +8,7 @@ import { effacerNotice, getState, quitterPartie, useApp } from '../state/store.j
 import { navigate } from '../router.js';
 import { Bouton, couleurDe, Cout, Fanion, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
+import { Medaillon } from './dames.js';
 import { regie } from './regie.js';
 
 export function Annonces(): ReactElement {
@@ -31,6 +32,7 @@ export function Annonces(): ReactElement {
       {j ? (
         <div className="jour" key={j.clef}>
           <div>
+            {j.dame ? <Medaillon de={j.dame} taille={128} /> : null}
             <h1>{j.titre}</h1>
             {j.sous ? <p>{j.sous}</p> : null}
           </div>
@@ -134,6 +136,7 @@ export function FinDePartie(): ReactElement | null {
     <Fenetre titre={f.gagne ? 'Le Forez est à vous' : 'La bannière est tombée'} icone={<Icon name={f.gagne ? 'banniere' : 'croix'} size={40} />} large={640} pied={<Bouton genre="or" onClick={finir}>Retour à l’accueil</Bouton>}>
       <div style={{ textAlign: 'center' }}>
         {h ? <img src={imgHeros(h.def)} alt={HEROES[h.def]?.name} style={{ width: 150, height: 186, objectFit: 'cover', objectPosition: '50% 12%', borderRadius: 12, border: `3px solid ${couleurDe(moi)}` }} /> : null}
+        {f.gagne ? <p className="r-dit" style={{ justifyContent: 'center' }}><Medaillon de="mimi" taille={64} /><span className="conte">«&nbsp;C’est bien. Maintenant, tu mets la table.&nbsp;»</span></p> : null}
         <p className="conte" style={{ margin: '12px 0' }}>{f.gagne ? 'Les cloches sonnent, le fromage coule, et quelqu’un a déjà commencé une chanson. Elle est mauvaise. Elle est magnifique.' : 'On vous gardera une place à la taverne, près du feu. C’est là qu’on prépare les meilleures revanches.'}</p>
         <p className="doux">{f.raison}</p>
       </div>

@@ -4,7 +4,7 @@
  * l'interface ce qu'il faut montrer. Aucune règle ici.
  */
 import { allureChoisie } from '../logique/rythme.js';
-import { replique, SPELLS, type Occasion } from '@auvergne/content';
+import { replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
 import { applyCombatAction, dayOf, fogAt, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
 import type { Vector3 } from 'three';
@@ -41,7 +41,7 @@ export interface EtatRegie {
   occupe: boolean;
   chargement: { texte: string; k: number } | null;
   annonces: Annonce[];
-  jour: { titre: string; sous: string; clef: number } | null;
+  jour: { titre: string; sous: string; clef: number; dame?: DoyenneId } | null;
   /** affrontement qui attend le choix du joueur : mener la bataille ou déléguer */
   prelude: CombatState | null;
   /** ce que montre la scène de combat (en retard d'une animation sur le moteur) */
@@ -212,7 +212,7 @@ export class Regie {
       return;
     }
     this.jourVu = `${moi}:${g.turn}`;
-    this.poser({ attente: null, jour: { titre: titreDuJour(g.turn), sous: g.turn === 1 ? 'Le comté attend un maître. Ce sera vous, ou l’un des autres.' : '', clef: clefs++ } });
+    this.poser({ attente: null, jour: { titre: titreDuJour(g.turn), sous: g.turn === 1 ? '« Le comté ira au dernier debout. La vaisselle aussi. »' : '', ...(g.turn === 1 ? { dame: 'mimi' as const } : {}), clef: clefs++ } });
   }
 
   quitter(): void {

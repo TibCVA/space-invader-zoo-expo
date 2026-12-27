@@ -4,6 +4,7 @@ import { CREATURES, estCousin, FACTIONS, HEROES, heroesOf, COUSINS } from '@auve
 import type { FactionId, HeroId } from '@auvergne/engine';
 import { START_KEYS, START_POSITIONS, type StartKey } from '@auvergne/map';
 import { specialiteDe } from '../logique/specialites.js';
+import { MimiPreside } from './dames.js';
 import { bulle, Creature, Icon, imgHeros, sonner } from '../ui/bases.js';
 
 export interface Maison {
@@ -42,6 +43,7 @@ export function ChoixCousin({ hero, faction, pris, choisir, valider, verrou }: {
   const s = d ? specialiteDe(d) : null;
   return (
     <fieldset className="clans" disabled={verrou}>
+      <MimiPreside />
       {FACE.map((f) => (
         <section key={f} className={`clan ${f}`} aria-label={FACTIONS[f].name}>
           <header>

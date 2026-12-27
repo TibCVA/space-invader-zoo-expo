@@ -340,6 +340,8 @@ interface Doleance {
   terme: { kind: 'peage' | 'renom' | 'escorte' | 'sceaux'; resource?: ResourceKey; need?: number; level?: number; seals?: number };
   reward: ResourceKey;
   amount: number;
+  /** La dame du pays qui parle, si c'en est une : son portrait remplace le panneau. */
+  dame?: 'mimi' | 'lilette';
 }
 
 /**
@@ -349,13 +351,13 @@ interface Doleance {
  * couteaux d'Arconsat, les pèlerins du 15 août à l'Hermitage, les mégalithes de La Renaudie.
  */
 const QUEST_SITES: readonly (SiteSpec & { doleance?: Doleance })[] = [
-  { key: 'quete_chabreloche', kind: 'quete', at: c(39, 24), label: 'Doléance de Chabreloche', clear: 1, doleance: {
-    texte: "La foire de Chabreloche ouvre dimanche et les jambons n'ont plus de sel. Il en faut huit mesures. Le charcutier pleure, et c'est mauvais pour la viande.",
-    merci: "Les jambons sont sauvés. On vous appellera « Monseigneur » jusqu'à dimanche soir.",
-    terme: { kind: 'peage', resource: 'sel', need: 8 }, reward: 'ecus', amount: 3500 } },
-  { key: 'quete_lac', kind: 'quete', at: c(50, 41), label: 'Doléance du Lac', clear: 1, doleance: {
-    texte: "Les caravanes de sel refusent de passer le Lac sans un vrai capitaine. Il faut un héros de niveau 4. La barbe seule ne suffit pas : on a essayé.",
-    merci: "Les muletiers vous ont regardé, puis ont regardé leurs mules, et tout le monde est reparti.",
+  { key: 'quete_chabreloche', kind: 'quete', at: c(39, 24), label: 'La chaumière de Lilette', clear: 1, doleance: { dame: 'lilette',
+    texte: "Lilette, l'enchanteresse de Chabreloche, remue un chaudron qui n'a plus de sel. Huit mesures, et elle vous dira ce qu'elle a vu dedans.",
+    merci: "« Tu vas gagner », dit Lilette. Elle l'a dit à tout le monde, mais à vous, elle a souri. Dans le chaudron, on voit les Trois Rochers et le Vieux Chêne : les voilà sur votre carte.",
+    terme: { kind: 'peage', resource: 'sel', need: 8 }, reward: 'essence', amount: 14 } },
+  { key: 'quete_lac', kind: 'quete', at: c(50, 41), label: 'Le manoir de Mimi', clear: 1, doleance: { dame: 'mimi',
+    texte: "Mimi, comtesse du Forez, reçoit à sa table du Lac les capitaines de niveau 4. « En dessous, on mange avec les enfants. »",
+    merci: "« Tu as maigri », dit Mimi. Vous repartez avec du sel pour l'hiver, un gâteau pour la route et un avis complet sur votre coiffure.",
     terme: { kind: 'renom', level: 4 }, reward: 'sel', amount: 16 } },
   { key: 'quete_vollore', kind: 'quete', at: c(23, 119), label: 'Doléance de Vollore', clear: 1, doleance: {
     texte: "Le clocher de Vollore penche. Le curé dit que c'est de l'humilité, le maçon dit dix blocs de granit.",
@@ -1677,7 +1679,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
     if (!at) continue;
     const d = s.doleance;
     place(b, 'quete', at, d
-      ? { name: s.label, texte: d.texte, merci: d.merci, doleance: d.terme, reward: d.reward, amount: d.amount }
+      ? { name: s.label, texte: d.texte, merci: d.merci, doleance: d.terme, reward: d.reward, amount: d.amount, ...(d.dame ? { dame: d.dame } : {}) }
       : { name: s.label, ...recompenseDeDoleance(rng) }, { fixe: true });
   }
   for (const q of GRANDES_QUETES) {

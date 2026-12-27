@@ -1,0 +1,210 @@
+/** Les règles du jeu, racontées par Mimi : sept images qu'on fait glisser du doigt, une idée par image. */
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { navigate } from '../router.js';
+import { Bouton, Icon, sonner } from '../ui/bases.js';
+import { imgDame } from './dames.js';
+import { jouer, Page } from './menus.js';
+
+const CREA = '/img/creatures/';
+const BAT = '/img/batiments/';
+const CARTE = '/img/carte/';
+
+interface Planche {
+  titre: string;
+  /** Une phrase, la seule à retenir. */
+  idee: ReactNode;
+  scene: ReactElement;
+  points: readonly (readonly [icone: string, texte: ReactNode])[];
+  qui: 'mimi' | 'lilette';
+  mot: string;
+}
+
+const Objet = ({ src, nom, or }: { src: string; nom: string; or?: string }): ReactElement => (
+  <figure>
+    <img src={src} alt="" />
+    <figcaption>{nom}{or ? <b>{or}</b> : null}</figcaption>
+  </figure>
+);
+
+const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
+const PLANCHES: readonly Planche[] = [
+  {
+    titre: 'Le but du jeu',
+    idee: <>Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres.</>,
+    scene: (
+      <div className="r-but">
+        <img className="fort" src={`${BAT}granit-capitole.webp`} alt="" />
+        <span className="r-epees"><Icon name="combat" size={64} /></span>
+        <img className="fort" src={`${BAT}ermitage-capitole.webp`} alt="" />
+      </div>
+    ),
+    points: [
+      ['banniere', <>Vous menez un clan. Les autres clans sont menés par l’ordinateur, ou par vos cousins.</>],
+      ['sablier', <>Un clan sans cité a <b>sept jours</b> pour en reprendre une. Après, il est éliminé.</>],
+    ],
+    qui: 'mimi',
+    mot: 'Le dernier debout hérite du comté. Et de la vaisselle.',
+  },
+  {
+    titre: 'Des héros et des cités',
+    idee: <>Vous commencez avec <b>un héros</b> et <b>une cité</b>. Vous pouvez en avoir plusieurs.</>,
+    scene: (
+      <div className="r-duo">
+        <Objet src="/img/portraits/thibaut.webp" nom="Le héros" or="il voyage et se bat" />
+        <Icon name="chevron" size={40} />
+        <Objet src={`${BAT}chateau.webp`} nom="La cité" or="elle bâtit et recrute" />
+      </div>
+    ),
+    points: [
+      ['pas', <>Le héros traverse la carte avec son armée. D’autres héros s’engagent à la <b>taverne</b>.</>],
+      ['marteau', <>La cité donne de l’or et des troupes. Celles que vous prenez aux autres travaillent pour vous.</>],
+    ],
+    qui: 'mimi',
+    mot: 'Un seul héros qui fait tout ? J’en ai connu. Ils dorment debout.',
+  },
+  {
+    titre: 'Chacun son tour',
+    idee: <>Un tour, c’est <b>un jour</b>. Faites tout ce que vous voulez, puis passez la main.</>,
+    scene: (
+      <ol className="r-tour">
+        {([['pas', 'Marcher'], ['coffre', 'Ramasser'], ['marteau', 'Bâtir'], ['epee', 'Recruter'], ['sablier', 'Finir le jour']] as const).map(([ico, t], i) => (
+          <li key={t} style={{ animationDelay: `${i * 0.18}s` }}><Icon name={ico} size={44} /><b>{t}</b></li>
+        ))}
+      </ol>
+    ),
+    points: [
+      ['pas', <>Chaque héros a des <b>points de marche</b>, rendus chaque matin. La route va plus vite que la forêt.</>],
+      ['marteau', <><b>Un seul bâtiment</b> par cité et par jour. Le reste, autant que votre bourse le permet.</>],
+    ],
+    qui: 'mimi',
+    mot: 'On joue chacun son tour. Et on ne regarde pas dans l’assiette des autres.',
+  },
+  {
+    titre: 'L’or le matin, les troupes le lundi',
+    idee: <>L’or tombe <b>chaque jour</b>. Les nouvelles créatures arrivent <b>chaque lundi</b>.</>,
+    scene: (
+      <ol className="r-semaine">
+        {JOURS.map((j, i) => (
+          <li key={j} className={i === 0 ? 'lundi' : ''} style={{ animationDelay: `${i * 0.12}s` }}>
+            <b>{j}</b>
+            {i === 0 ? <img src={`${CREA}granit_t6.webp`} alt="" /> : <i />}
+            <img className="sou" src={`${CARTE}ressource-ecus.webp`} alt="" />
+          </li>
+        ))}
+      </ol>
+    ),
+    points: [
+      ['epee', <>Le lundi, passez à la cité : les demeures se sont <b>repeuplées</b>. Recrutez, puis donnez les troupes à un héros.</>],
+      ['marteau', <>Bâtissez une demeure avant dimanche soir : elle donne dès le lendemain.</>],
+    ],
+    qui: 'mimi',
+    mot: 'Le lundi, tout le monde est frais. Le mardi, on en reparle.',
+  },
+  {
+    titre: 'Traverser la carte',
+    idee: <>Tout ce qui se voit se visite. <b>Plus on explore, plus on est riche.</b></>,
+    scene: (
+      <div className="r-lieux">
+        <Objet src="/img/decor/rocher-2.webp" nom="Une mine" or="rapporte chaque jour" />
+        <Objet src={`${CARTE}coffre.webp`} nom="Un coffre" or="or ou expérience" />
+        <Objet src={`${CARTE}artefact.webp`} nom="Un artefact" or="à porter" />
+        <Objet src={`${CARTE}sanctuaire.webp`} nom="Un sanctuaire" or="un sort" />
+        <Objet src={`${CARTE}ecole.webp`} nom="Une école" or="un héros plus fort" />
+        <Objet src="/img/decor/rocher-3.webp" nom="Une quête" or="un gros lot" />
+      </div>
+    ),
+    points: [
+      ['mine', <>Une mine prise porte vos couleurs. Un adversaire peut vous la reprendre : passez la voir.</>],
+      ['parchemin', <>Percez les <b>Trois Rochers</b>, trouvez le <b>trésor de Cervières</b>, et passez saluer Mimi au Lac.</>],
+    ],
+    qui: 'mimi',
+    mot: 'Si tu passes par le Lac, tu t’arrêtes. Ce n’est pas une question.',
+  },
+  {
+    titre: 'Se battre',
+    idee: <>Les gardiens protègent ce qui vaut cher. <b>Plus ils sont gros, plus c’est beau derrière.</b></>,
+    scene: (
+      <div className="r-duel">
+        <img src={`${CREA}granit_t6_up.webp`} alt="" />
+        <img src={`${CREA}granit_t3_up.webp`} alt="" />
+        <Icon name="combat" size={52} />
+        <img src={`${CREA}ermitage_t3_up.webp`} alt="" />
+        <img src={`${CREA}ermitage_t6_up.webp`} alt="" />
+      </div>
+    ),
+    points: [
+      ['combat', <>Les troupes jouent chacune leur tour. Frapper <b>de flanc ou de dos</b> fait plus mal.</>],
+      ['vitesse', <>Avant de partir, le jeu dit si le combat est <b>facile ou dangereux</b>. Vous pouvez aussi le laisser se jouer tout seul.</>],
+    ],
+    qui: 'mimi',
+    mot: 'On vise, on tape, et après on se serre la main.',
+  },
+  {
+    titre: 'Grandir, et la magie',
+    idee: <>Chaque victoire fait <b>monter le héros</b>. Il apprend des talents, porte des artefacts, lance des sorts.</>,
+    scene: (
+      <div className="r-magie">
+        <img className="dame" src={imgDame('lilette')} alt="Lilette" />
+        {(['feu', 'etoile', 'goutte'] as const).map((n, i) => <span key={n} style={{ animationDelay: `${i * 0.5}s` }}><Icon name={n} size={52} /></span>)}
+      </div>
+    ),
+    points: [
+      ['etoile', <>À chaque niveau, vous choisissez <b>une compétence</b>. Elle reste pour toute la partie.</>],
+      ['livre', <>La <b>guilde</b> de la cité enseigne les sorts : éclairs, brasiers, brumes. Un sort par round de combat.</>],
+    ],
+    qui: 'lilette',
+    mot: 'Va me voir à Chabreloche. Apporte du sel. Je t’apprendrai où chercher.',
+  },
+];
+
+export function Regles(): ReactElement {
+  const bande = useRef<HTMLDivElement>(null);
+  const [i, setI] = useState(0);
+  const n = PLANCHES.length;
+  const aller = (k: number): void => {
+    const b = bande.current;
+    if (!b || k < 0 || k >= n) return;
+    sonner('page');
+    b.scrollTo({ left: k * b.clientWidth, behavior: document.documentElement.dataset['animations'] === 'reduites' ? 'auto' : 'smooth' });
+  };
+  useEffect(() => {
+    const t = (e: KeyboardEvent): void => {
+      if (e.key === 'ArrowRight' || e.key === ' ') aller(i + 1);
+      else if (e.key === 'ArrowLeft') aller(i - 1);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', t);
+    return () => window.removeEventListener('keydown', t);
+  });
+  return (
+    <Page
+      titre="Les règles, par Mimi"
+      retour={() => navigate({ name: 'accueil' })}
+      pied={
+        <>
+          <Bouton genre="nu" inactif={i === 0} onClick={() => aller(i - 1)}>Avant</Bouton>
+          <span className="r-points" role="tablist" aria-label="Les règles">
+            {PLANCHES.map((p, k) => <button key={p.titre} type="button" role="tab" aria-selected={k === i} aria-label={p.titre} onClick={() => aller(k)} />)}
+          </span>
+          {i < n - 1 ? <Bouton id="regle-suivante" genre="or" onClick={() => aller(i + 1)}>Suite</Bouton> : <Bouton id="regles-jouer" genre="or" icone="banniere" onClick={() => jouer(1)}>À vous de jouer</Bouton>}
+        </>
+      }
+    >
+      <div className="regles" ref={bande} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
+        {PLANCHES.map((p, k) => (
+          <article key={p.titre} className={`regle${k === i ? ' la' : ''}`} aria-hidden={k !== i}>
+            <div className="r-scene">{p.scene}</div>
+            <div className="r-mots">
+              <h3><small>{k + 1}</small>{p.titre}</h3>
+              <p className="r-idee">{p.idee}</p>
+              <ul>{p.points.map(([ico, t], j) => <li key={j}><Icon name={ico} size={34} /><span>{t}</span></li>)}</ul>
+              <p className="r-dit"><img className={`medaillon ${p.qui}`} src={imgDame(p.qui)} alt={p.qui === 'mimi' ? 'Mimi' : 'Lilette'} /><span className="conte">«&nbsp;{p.mot}&nbsp;»</span></p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </Page>
+  );
+}

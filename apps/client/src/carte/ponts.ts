@@ -159,6 +159,7 @@ function modeleRoche(detail: number, plans: number, graine: number): THREE.Buffe
 function matierePierre(s: Sols): THREE.MeshStandardMaterial {
   return habiller(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, envMapIntensity: 0.55 }), {
     masquer: true,
+    neige: false,
     uniforms: { uSolC: { value: s.couleur }, uSolR: { value: s.relief } },
     sommetDecl: 'attribute vec2 aPierre; varying vec3 vLoc,vNl; varying float vEau; flat out vec2 vPi;',
     sommet: /* glsl */ `vPi=aPierre; vNl=normal; vLoc=position; vEau=position.y;

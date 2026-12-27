@@ -8,6 +8,7 @@ import { alea } from '../carte/relief.js';
 export function matierePierre(o: { teinte?: THREE.ColorRepresentation; assise?: number; horsCarte?: boolean; mousse?: number } = {}): THREE.MeshStandardMaterial {
   const a = (o.assise ?? 0.075).toFixed(4);
   return habiller(new THREE.MeshStandardMaterial({ color: o.teinte ?? 0x9b968c, roughness: 0.92 }), {
+    neige: false,
     horsCarte: o.horsCarte,
     sommetDecl: 'varying vec3 vNo; varying vec3 vPo;',
     sommetFin: '{ mat4 mm=modelMatrix;\n#ifdef USE_INSTANCING\nmm=modelMatrix*instanceMatrix;\n#endif\nvNo=normalize(mat3(mm)*objectNormal); vPo=vMonde; }',
@@ -22,6 +23,7 @@ export function matierePierre(o: { teinte?: THREE.ColorRepresentation; assise?: 
 
 export function matiereArdoise(teinte: THREE.ColorRepresentation = 0x3d4650, horsCarte = true): THREE.MeshStandardMaterial {
   return habiller(new THREE.MeshStandardMaterial({ color: teinte, roughness: 0.55 }), {
+    neige: false,
     horsCarte,
     sommetDecl: 'varying vec3 vNo; varying vec3 vLo;',
     sommetFin: '{ vNo=normalize(mat3(modelMatrix)*objectNormal); vLo=position; }',
@@ -32,6 +34,7 @@ export function matiereArdoise(teinte: THREE.ColorRepresentation = 0x3d4650, hor
 
 export function matiereBois(horsCarte = true): THREE.MeshStandardMaterial {
   return habiller(new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.85 }), {
+    neige: false,
     horsCarte,
     sommetDecl: 'varying vec3 vLo;',
     sommetFin: 'vLo=position;',

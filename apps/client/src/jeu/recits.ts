@@ -28,6 +28,7 @@ const IMAGES: Partial<Record<MapObject['kind'], string>> = {
 /** Même silhouette que sur la carte (`carte/lieux.ts`) : on reconnaît ce qu'on vient de toucher. */
 const IMAGES_GISEMENTS: Readonly<Record<string, string>> = { bois: '/img/decor/ferme-1.webp', granit: '/img/decor/rocher-2.webp', ecus: '/img/decor/tour-3.webp', sel: '/img/batiments/halle-sel.webp', essence: '/img/batiments/ermitage-source.webp', filDor: '/img/batiments/granit-atelier-fildor.webp' };
 export function imageDuLieu(o: MapObject): string {
+  if (o.data['dame'] === 'mimi' || o.data['dame'] === 'lilette') return `/img/portraits/${o.data['dame']}.webp`;
   if (o.kind === 'garde' && o.guard?.[0]) return `/img/creatures/${o.guard[0].creature}.webp`;
   if (o.kind === 'ressource') {
     const r = donnee(o, 'resource');

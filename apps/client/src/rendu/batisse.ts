@@ -88,7 +88,7 @@ export function matiereBatie(horsCarte = false): Promise<Matieres> {
     const [c, r] = await toiles;
     const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse };
     const m = habiller(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }), {
-      neige: true,
+      neige: false,
       horsCarte,
       uniforms,
       sommetDecl: `${SOMMET_DECL} uniform float uSouplesse;`,
