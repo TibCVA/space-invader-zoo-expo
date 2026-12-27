@@ -53,3 +53,21 @@ describe('réglages à l’échelle du pays', () => {
     expect(grande).toBeLessThanOrEqual(194);
   });
 });
+
+describe('sur la grande carte, une cité prise ne disparaît pas', () => {
+  it('le vaincu réfugié hors de vue reste une cible, sa garnison reste cachée ; l’ancienne carte ne change pas', async () => {
+    const vues: boolean[] = [];
+    for (const version of ['4.0.0-forez', '5.0.0-forez']) {
+      const world = await construireMonde(version, 7);
+      const state = partie(world);
+      const bourg = Object.values(state.towns).find((t) => t.owner === null && !t.isCapital)!;
+      const connue = (): ReturnType<typeof perceive>['enemyTowns'][number] | undefined => perceive(state, world, 'P1').enemyTowns.find((t) => t.town.uid === bourg.uid);
+      expect(state.players.P1.fog[bourg.at.row * world.cols + bourg.at.col]).toBe(0);
+      expect(perceive(state, world, 'P1').neutralTowns.some((t) => t.town.uid === bourg.uid)).toBe(false);
+      bourg.owner = 'P2';
+      vues.push(connue() !== undefined);
+      expect(connue()?.fresh ?? false).toBe(false);
+    }
+    expect(vues).toEqual([false, true]);
+  });
+});
