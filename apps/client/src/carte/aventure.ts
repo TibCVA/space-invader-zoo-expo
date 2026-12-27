@@ -358,8 +358,18 @@ export class SceneAventure implements Tableau {
         })
         .map((p) => ({ g: p.groupe, vu: p.groupe.visible }));
     }
-    for (const { g, vu } of this.repetes) g.visible = debut || vu;
+    for (const { g, vu } of this.repetes) this.montrerLieu(g, debut || vu);
     return this.repetes.map((r) => r.g);
+  }
+
+  /** Un lieu qu'on ne voit pas quitte la scène : ils sont des centaines, et chacun s'y calcule à chaque image. */
+  private montrerLieu(g: THREE.Object3D, vu: boolean): void {
+    g.visible = vu;
+    if (!vu) g.removeFromParent();
+    else if (!g.parent) {
+      faireFace(g);
+      this.scene.add(g);
+    }
   }
 
   /* ───────────────── Géométrie ───────────────── */
@@ -628,7 +638,6 @@ export class SceneAventure implements Tableau {
     const c = SceneAventure.centre(o);
     groupe.position.set(c.x, this.relief.hauteur(c.x, c.z), c.z);
     groupe.visible = false;
-    this.scene.add(groupe);
     const taille = l.pieces.reduce((m, p) => Math.max(m, (p.h ? p.t * 0.7 : p.t) + Math.abs(p.x ?? 0)), 0.9);
     const pose: Pose = { objet: o, lieu: l, groupe, figurine: null, taille, clef, rang: -1, maitre: null, leve: 1, fumee: l.fumee ? new THREE.Vector3(...l.fumee) : null };
     this.poses.set(o.uid, pose);
@@ -1224,7 +1233,7 @@ export class SceneAventure implements Tableau {
       const cell = Math.floor(c.z) * this.monde.cols + Math.floor(c.x);
       const vu = pres && this.brumeVal[cell * 2]! > 90;
       if (vu !== p.groupe.visible) {
-        p.groupe.visible = vu;
+        this.montrerLieu(p.groupe, vu);
         if (vu && this.brumeReste > 0) p.groupe.scale.setScalar(0.01);
       }
       if (!vu) continue;
