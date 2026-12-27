@@ -2,9 +2,10 @@
 import type { ResourceKey } from '@auvergne/engine';
 
 export function envoler(k: ResourceKey, nombre: number, x: number, y: number, arrive: () => void): void {
-  const cible = document.querySelector<HTMLElement>(`.tete [data-res="${k}"]`);
+  /* au téléphone, trésor fermé, le butin tombe sur son bouton */
+  const cible = document.querySelector<HTMLElement>(`[data-res="${k}"]`) ?? document.getElementById('bouton-tresor');
   if (!cible || document.documentElement.dataset['animations'] === 'reduites') return arrive();
-  const c = (cible.querySelector('svg') ?? cible).getBoundingClientRect();
+  const c = (cible.querySelector('svg,img') ?? cible).getBoundingClientRect();
   const [cx, cy] = [c.left + c.width / 2, c.top + c.height / 2];
   for (let i = 0; i < nombre; i++) {
     const e = document.createElement('img');

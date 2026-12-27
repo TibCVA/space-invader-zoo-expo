@@ -4,7 +4,7 @@ import { proprietaireLieu } from '../carte/pavois.js';
 import { offresRecrues } from '../screens/cite-offres.js';
 import { useApp } from '../state/store.js';
 import { Bouton } from '../ui/bases.js';
-import { utiliser } from '../ui/magasin.js';
+import { TELEPHONE, utiliser } from '../ui/magasin.js';
 import { regie, type Lieu } from './regie.js';
 import type { AppState } from '../state/types.js';
 
@@ -19,13 +19,14 @@ interface Conseil {
   fait(s: AppState): boolean;
 }
 const doigt = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const telephone = typeof matchMedia === 'function' && matchMedia(TELEPHONE).matches;
 const mienne = (s: AppState) => (s.game && s.localPlayer ? s.game.players[s.localPlayer] : null);
 const mines = (s: AppState): number => (s.game && s.localPlayer ? Object.values(s.game.objects).filter((o) => o.kind === 'mine' && proprietaireLieu(s.game!, o) === s.localPlayer).length : 0);
 const heros = (s: AppState) => (s.selection?.kind === 'heros' ? s.game?.heroes[s.selection.uid] : null);
 
 const CONSEILS: readonly Conseil[] = [
   { id: 'marcher', lieu: 'carte', titre: 'Un pied devant l’autre', texte: doigt ? 'Touchez une case de la carte : un chemin se dessine. Touchez-la encore, et votre héros y va. La zone claire, c’est ce qu’il peut faire aujourd’hui.' : 'Cliquez une case de la carte : un chemin se dessine. Cliquez-la encore, et votre héros y va. La zone claire, c’est ce qu’il peut faire aujourd’hui.', quand: () => true, fait: (s) => { const h = heros(s); return Boolean(h && h.movement < h.movementMax); } },
-  { id: 'ramasser', lieu: 'carte', titre: 'Tout ce qui traîne est à vous', texte: 'Bois, coffres, sacs d’écus : passez dessus, c’est ramassé. Pour les gardes, une petite étiquette vous dit si le combat est raisonnable.', quand: () => true, fait: (s) => (s.game?.journal.length ?? 0) > 4 },
+  { id: 'ramasser', lieu: 'carte', titre: 'Tout ce qui traîne est à vous', texte: `Bois, coffres, sacs d’écus : passez dessus, c’est ramassé.${telephone ? ' Tout va dans votre trésor, en haut : touchez-le pour l’ouvrir.' : ''} Pour les gardes, une petite étiquette vous dit si le combat est raisonnable.`, quand: () => true, fait: (s) => (s.game?.journal.length ?? 0) > 4 },
   { id: 'cite', lieu: 'carte', titre: 'Et la maison ?', texte: 'Votre cité peut bâtir un ouvrage par jour. Entrez-y par le petit écu à droite, celui qui porte un marteau.', quand: () => true, fait: (s) => Boolean(s.game && mienne(s)?.towns.some((t) => s.game!.towns[t]?.builtThisTurn)) },
   { id: 'batir', lieu: 'cite', titre: 'Bâtir, d’abord', texte: 'Le marteau, à gauche, montre tout ce qui peut sortir de terre. Au début, visez une demeure de troupes : ce sont elles qui gagnent les guerres.', quand: () => true, fait: (s) => Boolean(s.game && mienne(s)?.towns.some((t) => s.game!.towns[t]?.builtThisTurn)) },
   { id: 'recruter', lieu: 'cite', titre: 'Du monde à l’embauche', texte: 'L’épée, à gauche, ouvre le recrutement. Les volontaires reviennent chaque lundi. Votre bourse, non.', quand: (s) => Boolean(s.game && regie().etat.lire().cite && offresRecrues(s.game, s.game.towns[regie().etat.lire().cite!]!).some((o) => o.disponibles > 0)), fait: (s) => Boolean(s.game && regie().etat.lire().cite && offresRecrues(s.game, s.game.towns[regie().etat.lire().cite!]!).every((o) => o.disponibles === 0)) },
