@@ -191,6 +191,61 @@ export const VILLAGES: readonly VillageDef[] = [
     suggestedCharter: 'spirituelle',
   },
   {
+    key: 'les_salles',
+    name: 'Les Salles',
+    region: 'chatellenie_cervieres',
+    kind: 'neutre',
+    identity: "Halles et Fil d'or.",
+    description:
+      "Le gros bourg à l'est de Cervières, avec une église plus vieille que Cervières, des halles et un octroi. Les brodeuses y vendent ce que Cervières commande, et parfois ce que Cervières attend encore. Qui tient Les Salles habille la châtellenie et sait, avant elle, ce qu'elle portera.",
+    production: { ecus: 400, filDor: 1 },
+    suggestedCharter: 'marchande',
+  },
+  {
+    key: 'cornillon',
+    name: 'Cornillon',
+    region: 'futaies_viscomtat',
+    kind: 'neutre',
+    identity: 'Charpente et charbon.',
+    description:
+      "Quelques toits au nord de Viscomtat, à l'endroit où la futaie s'éclaircit parce qu'on l'a coupée. On y équarrit des poutres, on y cuit du charbon, et l'on y surveille la barre des Futaies d'un œil noirci. Tout ce qui se bâtit dans l'ouest du comté a passé par une de ses scies.",
+    production: { bois: 3 },
+    suggestedCharter: 'militaire',
+  },
+  {
+    key: 'chatelard',
+    name: 'Le Châtelard',
+    region: 'pays_noiretable',
+    kind: 'neutre',
+    identity: 'Guet et moutons.',
+    description:
+      "Le nom promet un château ; il reste une butte, une bonne vue et beaucoup de moutons. La place garde le passage entre Noirétable et l'Hermitage, si étroit qu'un troupeau suffit à le fermer. Les bergers font le guet, les moutons font l'octroi.",
+    production: { ecus: 300, granit: 2 },
+    suggestedCharter: 'militaire',
+  },
+  {
+    key: 'chambonie',
+    name: 'La Chambonie',
+    region: 'marche_renaudie',
+    kind: 'neutre',
+    identity: 'Estives et essence.',
+    description:
+      "Des hameaux éparpillés au pied du Vimont, si loin les uns des autres que les nouvelles y arrivent en plusieurs versions. L'été on y monte les bêtes, l'hiver on y attend l'été. Les sapinières donnent une essence réputée, que l'on descend à dos de mulet quand le chemin le permet.",
+    production: { ecus: 200, essence: 2 },
+    suggestedCharter: 'spirituelle',
+  },
+  {
+    key: 'clavelieres',
+    name: 'Les Clavelières',
+    region: 'vollore_pamole',
+    kind: 'neutre',
+    identity: 'Clous et verrous.',
+    description:
+      "Deux hameaux, les Hautes et les Basses, qui se disputent le même ruisseau et les mêmes enclumes. On y forge les clous de toutes les portes du sud, et les verrous de celles qu'on ne veut plus voir s'ouvrir. La garnison dort bien : rien ne grince, tout est cloué.",
+    production: { ecus: 200, fer: 2 },
+    suggestedCharter: 'militaire',
+  },
+  {
     key: 'maison_tresor',
     name: 'La Maison du Trésor',
     region: 'maison_tresor',

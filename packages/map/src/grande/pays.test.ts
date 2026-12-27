@@ -1,0 +1,232 @@
+/** Le pays de la grande carte : on y circule partout, les crêtes l'arrêtent, les postes tiennent les voies. */
+import { describe, expect, it } from 'vitest';
+import { CELL_BRIDGE, CELL_PASSABLE, CELL_ROAD, TERRAINS, TERRAIN_COST, type MapCoord, type WorldMap } from '@auvergne/engine';
+import { anchorCell } from './anchors.js';
+import { integriteDesMurs } from './barrieres.js';
+import { buildTerrain, buildWorld } from './build.js';
+import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
+import { START_KEYS, START_POSITIONS } from './starts.js';
+import { franchissable } from './terrain.js';
+
+const GRAINES = [20250816, 7, 987654];
+const DEPARTS = START_KEYS.map((k) => START_POSITIONS[k].at);
+const ouverte = (w: { flags: Uint16Array }, i: number): boolean => (w.flags[i] & CELL_PASSABLE) !== 0;
+
+function voisines(i: number): number[] {
+  const l: number[] = [];
+  for (let k = 0; k < 8; k++) {
+    const c = (i % COLS) + NDC[k];
+    const r = ((i / COLS) | 0) + NDR[k];
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS) l.push(r * COLS + c);
+  }
+  return l;
+}
+
+/** Dijkstra aux règles du moteur ; `ferme` interdit une case, `use` la rend six fois plus chère. */
+function marche(w: WorldMap, de: MapCoord, ferme?: Uint8Array, use?: Uint8Array): { dist: Int32Array; parent: Int32Array } {
+  const dist = new Int32Array(CELLS).fill(-1);
+  const parent = new Int32Array(CELLS).fill(-1);
+  const tas = new IntHeap(CELLS);
+  dist[idx(de.col, de.row)] = 0;
+  tas.push(0, idx(de.col, de.row));
+  const regle = new Uint8Array(CELLS);
+  while (tas.length > 0) {
+    const i = tas.pop();
+    if (regle[i]) continue;
+    regle[i] = 1;
+    for (const j of voisines(i)) {
+      if (!ouverte(w, j) || ferme?.[j]) continue;
+      let pas: number = w.terrain[j] === T.eau ? TERRAIN_COST.chemin : TERRAIN_COST[TERRAINS[w.terrain[j]]];
+      if (i % COLS !== j % COLS && ((i / COLS) | 0) !== ((j / COLS) | 0)) pas = Math.trunc((pas * 141) / 100);
+      if (use?.[j]) pas *= 6;
+      if (dist[j] >= 0 && dist[j] <= dist[i] + pas) continue;
+      dist[j] = dist[i] + pas;
+      parent[j] = i;
+      tas.push(dist[j], j);
+    }
+  }
+  return { dist, parent };
+}
+
+function trajet(parent: Int32Array, a: MapCoord): number[] {
+  const l: number[] = [];
+  for (let i = idx(a.col, a.row); i >= 0; i = parent[i]) l.push(i);
+  return l;
+}
+
+/**
+ * Nombre de cases à boucher pour couper `de` de `a` : flot maximal sur les cases, trois cases de large autour de
+ * chaque capitale ne comptant pas. L'état 2i est l'entrée d'une case, 2i+1 sa sortie ; `avant` porte le flot.
+ */
+function coupe(w: { flags: Uint16Array }, de: MapCoord, a: MapCoord): number {
+  const pres = (i: number, v: MapCoord): boolean => Math.max(Math.abs((i % COLS) - v.col), Math.abs(((i / COLS) | 0) - v.row)) <= 3;
+  const avant = new Int32Array(CELLS).fill(-1);
+  for (let flot = 0; ; flot++) {
+    const venu = new Int32Array(2 * CELLS).fill(-2);
+    const file: number[] = [];
+    for (let i = 0; i < CELLS; i++) {
+      if (!ouverte(w, i) || !pres(i, de)) continue;
+      venu[2 * i] = venu[2 * i + 1] = -1;
+      file.push(2 * i + 1);
+    }
+    let fin = -1;
+    for (let t = 0; t < file.length && fin < 0; t++) {
+      const s = file[t];
+      const i = s >> 1;
+      const aller = (z: number): void => {
+        if (venu[z] !== -2) return;
+        venu[z] = s;
+        file.push(z);
+      };
+      if ((s & 1) === 0) aller(avant[i] < 0 ? s + 1 : 2 * avant[i] + 1);
+      else {
+        if (avant[i] >= 0) aller(2 * i);
+        for (const j of voisines(i)) {
+          if (!ouverte(w, j)) continue;
+          if (pres(j, a)) fin = s;
+          else aller(2 * j);
+        }
+      }
+    }
+    if (fin < 0) return flot;
+    for (let s = fin; venu[s] >= 0; s = venu[s]) {
+      if ((s & 1) === 0) avant[s >> 1] = venu[s] >> 1 === s >> 1 ? -1 : venu[s] >> 1;
+    }
+  }
+}
+
+describe('grande carte : le terrain', () => {
+  const t = buildTerrain();
+
+  it('dit toujours la vérité sur ce qui se franchit', () => {
+    const fautes: string[] = [];
+    for (const w of [t, ...GRAINES.map(buildWorld)]) {
+      for (let i = 0; i < CELLS; i++) {
+        const attendu = w.terrain[i] === T.eau ? (w.flags[i] & CELL_BRIDGE) !== 0 : franchissable(w.terrain[i]);
+        if (ouverte(w, i) !== attendu) fautes.push(`${TERRAINS[w.terrain[i]]} en ${i % COLS},${(i / COLS) | 0}`);
+      }
+    }
+    expect(fautes).toEqual([]);
+  });
+
+  it('tient d’un seul morceau, avec un septième du pays en crêtes et en eau', () => {
+    const vu = new Uint8Array(CELLS);
+    const file = [idx(DEPARTS[0].col, DEPARTS[0].row)];
+    vu[file[0]] = 1;
+    for (let k = 0; k < file.length; k++) {
+      for (const j of voisines(file[k])) {
+        if (vu[j] || !ouverte(t, j)) continue;
+        vu[j] = 1;
+        file.push(j);
+      }
+    }
+    let ouvertes = 0;
+    for (let i = 0; i < CELLS; i++) if (ouverte(t, i)) ouvertes++;
+    expect(file).toHaveLength(ouvertes);
+    expect(1 - ouvertes / CELLS).toBeGreaterThan(0.12);
+    expect(1 - ouvertes / CELLS).toBeLessThan(0.25);
+  });
+
+  it('sépare les capitales par deux à six passages', () => {
+    for (let i = 0; i < 5; i++) {
+      for (let j = i + 1; j < 5; j++) {
+        const n = coupe(t, DEPARTS[i], DEPARTS[j]);
+        expect(n, `${START_KEYS[i]} et ${START_KEYS[j]}`).toBeGreaterThanOrEqual(2);
+        expect(n, `${START_KEYS[i]} et ${START_KEYS[j]}`).toBeLessThanOrEqual(6);
+      }
+    }
+  });
+
+  it('mure la ligne de partage et les barres ; les trous sont des voies ou des cols', () => {
+    let axe = 0;
+    let mur = 0;
+    for (const m of integriteDesMurs(t.terrain, t.elevation)) {
+      expect(m.mur * 2, m.label).toBeGreaterThan(m.axe);
+      if (m.crete === 'partage') expect(m.mur * 5).toBeGreaterThanOrEqual(m.axe * 4);
+      axe += m.axe;
+      mur += m.mur;
+    }
+    expect(mur * 4).toBeGreaterThanOrEqual(axe * 3);
+  });
+
+  it('ouvre trois itinéraires distincts de chaque capitale au Trésor', () => {
+    const w = buildWorld(GRAINES[0]);
+    const tresor = anchorCell('maison_tresor');
+    DEPARTS.forEach((de, k) => {
+      const use = new Uint8Array(CELLS);
+      const routes: number[][] = [];
+      for (let n = 0; n < 3; n++) {
+        const route = trajet(marche(w, de, undefined, use).parent, tresor);
+        for (const autre of routes) {
+          const commun = route.filter((i) => autre.includes(i)).length;
+          expect(commun / Math.min(route.length, autre.length), START_KEYS[k]).toBeLessThan(0.4);
+        }
+        routes.push(route);
+        const marge = Math.max(2, route.length >> 3);
+        for (const i of route.slice(marge, -marge)) use[i] = 1;
+      }
+    });
+  });
+
+  it('se construit en moins de 2,5 s', () => {
+    const t0 = Date.now();
+    buildWorld(31337);
+    expect(Date.now() - t0).toBeLessThan(2500);
+  });
+});
+
+describe.each(GRAINES)('grande carte : les postes tiennent les voies, graine %d', (graine) => {
+  const w = buildWorld(graine);
+  const gardes = w.objects.filter((o) => o.kind === 'garde');
+  const postes = gardes.filter((o) => o.data['poste'] === true);
+  const ferme = new Uint8Array(CELLS);
+  for (const o of w.objects) for (const f of o.footprint) if (f.col !== o.entrance.col || f.row !== o.entrance.row) ferme[idx(f.col, f.row)] = 1;
+  const garde = new Uint8Array(CELLS);
+  for (const o of gardes) garde[idx(o.entrance.col, o.entrance.row)] = 1;
+
+  it('pose des postes sur les voies, garnis, l’empreinte pleine trois fois sur quatre', () => {
+    expect(postes.length).toBeGreaterThanOrEqual(30);
+    for (const p of postes) {
+      expect(w.flags[idx(p.entrance.col, p.entrance.row)] & CELL_ROAD, p.uid).not.toBe(0);
+      expect(p.guard?.length, p.uid).toBeGreaterThan(0);
+    }
+    expect(postes.filter((p) => p.footprint.length === 3).length * 4).toBeGreaterThanOrEqual(postes.length * 3);
+  });
+
+  it('coûte un combat ou un détour, sans jamais emmurer personne', () => {
+    let croisent = 0;
+    let libre = 0;
+    let detour = 0;
+    const evite = ferme.map((x, i) => x | garde[i]);
+    for (let i = 0; i < 5; i++) {
+      const m = marche(w, DEPARTS[i], ferme);
+      const e = marche(w, DEPARTS[i], evite);
+      for (let j = i + 1; j < 5; j++) {
+        const b = idx(DEPARTS[j].col, DEPARTS[j].row);
+        expect(e.dist[b], `${START_KEYS[i]} vers ${START_KEYS[j]}`).toBeGreaterThan(0);
+        libre += m.dist[b];
+        detour += e.dist[b];
+        if (trajet(m.parent, DEPARTS[j]).some((k) => garde[k])) croisent++;
+      }
+    }
+    expect(croisent).toBeGreaterThanOrEqual(6);
+    expect(detour).toBeGreaterThan(libre);
+  });
+
+  it('mène un chemin à la porte de chaque mine, tous reliés à la grande route', () => {
+    const vu = new Uint8Array(CELLS);
+    const file: number[] = [];
+    for (let i = 0; i < CELLS; i++) if (w.terrain[i] === T.route) {
+      vu[i] = 1;
+      file.push(i);
+    }
+    for (let k = 0; k < file.length; k++) {
+      for (const j of voisines(file[k])) {
+        if (vu[j] || (w.flags[j] & (CELL_ROAD | CELL_BRIDGE)) === 0) continue;
+        vu[j] = 1;
+        file.push(j);
+      }
+    }
+    for (const o of w.objects) if (o.kind === 'mine') expect(vu[idx(o.entrance.col, o.entrance.row)], String(o.data['name'])).toBe(1);
+  });
+});
