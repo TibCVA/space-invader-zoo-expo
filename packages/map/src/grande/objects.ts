@@ -228,7 +228,7 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'scierie_noiretable', at: c(122, 123), resource: 'bois', amount: 2, label: 'Scierie du Carrefour', ring: 1 },
   { key: 'carriere_noiretable', at: c(131, 115), resource: 'granit', amount: 2, label: 'Carrière du Lignon', ring: 1 },
   { key: 'peage_noiretable', at: c(124, 126), resource: 'ecus', amount: 350, label: 'Péage de Noirétable', ring: 1 },
-  { key: 'fer_noiretable', at: c(129, 125), resource: 'fer', amount: 2, label: 'Minière de Noirétable', ring: 2 },
+  { key: 'fer_noiretable', at: c(129, 125), resource: 'fer', amount: 2, label: 'Minière de Noirétable', ring: 1 },
   // Marche de La Renaudie
   { key: 'scierie_renaudie', at: c(79, 232), resource: 'bois', amount: 2, label: 'Scierie de la Marche', ring: 1 },
   { key: 'carriere_renaudie', at: c(88, 242), resource: 'granit', amount: 2, label: 'Carrière de la Renaudie', ring: 1 },
@@ -247,9 +247,9 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'fildor_celles', at: c(89, 30), resource: 'filDor', amount: 2, label: 'Filature de Celles', ring: 2 },
   { key: 'peage_chabreloche', at: c(54, 28), resource: 'ecus', amount: 350, label: 'Péage de Chabreloche', ring: 2 },
   { key: 'sel_lac', at: c(72, 61), resource: 'sel', amount: 2, label: 'Saline du Lac', ring: 2 },
-  { key: 'sel_tresor', at: c(94, 76), resource: 'sel', amount: 2, label: 'Grenier à sel du Trésor', ring: 3 },
-  { key: 'fer_bois_noirs', at: c(102, 91), resource: 'fer', amount: 2, label: 'Minière des Bois Noirs', ring: 3 },
-  { key: 'essence_bois_noirs', at: c(91, 104), resource: 'essence', amount: 2, label: 'Brûlerie des Bois Noirs', ring: 3 },
+  { key: 'sel_tresor', at: c(94, 76), resource: 'sel', amount: 3, label: 'Grenier à sel du Trésor', ring: 3 },
+  { key: 'fer_bois_noirs', at: c(102, 91), resource: 'fer', amount: 3, label: 'Minière des Bois Noirs', ring: 3 },
+  { key: 'essence_bois_noirs', at: c(91, 104), resource: 'essence', amount: 3, label: 'Brûlerie des Bois Noirs', ring: 3 },
   { key: 'fildor_augerolles', at: c(71, 215), resource: 'filDor', amount: 2, label: "Filature d'Augerolles", ring: 2 },
   { key: 'granit_pamole', at: c(50, 179), resource: 'granit', amount: 2, label: 'Carrière de Pamole', ring: 2 },
   { key: 'essence_hermitage', at: c(75, 155), resource: 'essence', amount: 2, label: "Brûlerie de l'Hermitage", ring: 2 },
@@ -1287,6 +1287,8 @@ function ringAt(startDist: Uint16Array, col: number, row: number): 1 | 2 | 3 {
 
 /* ── Champ de coût (équilibrage des départs) ────────────────────────────── */
 
+/** Ce qu'un héros marche en un jour. */
+const JOUR_DE_MARCHE = 1800;
 /** Horizon d'équilibrage des départs, en points de marche. */
 const BALANCE_BUDGET = 4500;
 
@@ -1676,10 +1678,12 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
   seedPiles(b, rng, caches);
   seedCouverture(b, rng, ctx);
 
+  /* Les demeures d'abord prennent leur rang définitif : on n'équilibre que ce qui ne bougera plus. */
+  unParPays(b, rng, startDist);
+
   /* 9 — Équilibrage économique des départs. */
   const startValues = balanceStarts(b, rng, ctx, caches);
 
-  unParPays(b);
   return { objects: b.objects, startValues, manques: b.manques };
 }
 
@@ -1947,22 +1951,33 @@ function seedGuards(
     }
   }
 
-  /* — Trois petites compagnies à une journée de chaque capitale : de quoi se battre dès le
-       premier jour sans y laisser son armée. — */
+  /* — Trois petites compagnies à une journée de chaque capitale : de quoi se battre dès le premier jour sans y
+       laisser son armée. Et jusqu'à trois de plus, un peu plus loin, pour les capitales de bout du monde : les
+       autres profitent aussi de celles de leurs voisines. — */
   let placed = 0;
-  for (const champ of b.repartiteur.champs) {
+  const petites: number[] = [];
+  const semerPetite = (champ: Int32Array, de: number, a: number, rang: number): boolean => {
     const proches: number[] = [];
     for (let i = 0; i < CELLS; i++) {
-      if (champ[i] >= 350 && champ[i] <= 1100 && passable(ctx, i) && TERRAINS[ctx.terrain[i]] !== 'eau' && (ctx.flags[i] & CELL_ROAD) === 0) proches.push(i);
+      if (champ[i] >= de && champ[i] <= a && passable(ctx, i) && TERRAINS[ctx.terrain[i]] !== 'eau' && (ctx.flags[i] & CELL_ROAD) === 0) proches.push(i);
     }
-    for (let k = 0, essais = 0; k < 3 && essais < 400 && proches.length > 0; essais++) {
+    for (let essais = 0; essais < 200 && proches.length > 0; essais++) {
       const i = proches[nextInt(rng, 0, proches.length - 1)];
       const at = { col: i % COLS, row: (i / COLS) | 0 };
-      if (b.occupied[i] === 1 || !assezLoin(b, 'garde', {}, at.col, at.row, essais < 250 ? 10000 : 6000)) continue;
-      const troupe = guardFor(rng, 1, 2, k * 800, maisonDe(b, at, {}));
+      if (b.occupied[i] === 1 || !assezLoin(b, 'garde', {}, at.col, at.row, essais < 120 ? 10000 : 6000)) continue;
+      const troupe = guardFor(rng, 1, 2, rang * 800, maisonDe(b, at, {}));
       if (!place(b, 'garde', at, { ring: 1, butin: bagageDe(rng, 1), name: nomDeCompagnie(b, rng, troupe, at) }, { guard: troupe })) continue;
+      petites.push(i);
       placed++;
-      k++;
+      return true;
+    }
+    return false;
+  };
+  const { champs } = b.repartiteur;
+  for (const champ of champs) for (let k = 0; k < 3; k++) semerPetite(champ, 350, 1100, k);
+  for (let k = 0; k < 3; k++) {
+    for (const champ of champs) {
+      if (petites.filter((i) => champ[i] <= 4 * JOUR_DE_MARCHE).length < 6) semerPetite(champ, 1300, 3000, k);
     }
   }
 
@@ -2148,6 +2163,10 @@ function poserEspaces(
   }
 }
 
+/** Ce que rend un gisement semé : au loin, il paie le voyage et le combat. */
+const rendementSeme = (ring: 1 | 2 | 3, resource: ResourceKey): number =>
+  resource === 'ecus' ? [0, 360, 420, 700][ring] : resource === 'bois' || resource === 'granit' ? Math.min(2, ring) : ring;
+
 /** Palier de créature d'une demeure franche, selon l'anneau de difficulté. */
 const DEMEURE_TIERS: Readonly<Record<1 | 2 | 3, number[]>> = {
   1: [1, 1, 2],
@@ -2222,7 +2241,7 @@ function seedDensification(
     );
     if (!at) continue;
     const ring = ringAt(startDist, at.col, at.row);
-    const quantite = orpaillage ? 300 + ring * 60 : 1 + (ring > 1 ? 1 : 0);
+    const quantite = rendementSeme(ring, resource);
     const gardeMine = guardFor(
       rng,
       orpaillage ? (ring === 3 ? 4 : 3) : ring,
@@ -2268,7 +2287,7 @@ function seedDensification(
     const at = chercherPlace(b, spots, 'mine', { resource: pauvre }, undefined, aServir(b, 'mine', { resource: pauvre }));
     if (!at) break;
     const ring = ringAt(startDist, at.col, at.row);
-    const quantite = 1 + (ring > 1 ? 1 : 0);
+    const quantite = rendementSeme(ring, pauvre);
     const gardeMine = guardFor(rng, ring, 3, poidsDeGarde('mine', { resource: pauvre, amount: quantite }), maisonDe(b, at, { resource: pauvre }));
     place(b, 'mine', at, { resource: pauvre, amount: quantite, name: nommer(b, NOMS_FILONS[pauvre], at) }, { guard: gardeMine });
   }
@@ -2377,8 +2396,11 @@ const NOMS_DEMEURES: Readonly<Record<string, string>> = {
   ermitage_t7: 'Gour de la vouivre',
 };
 
-/** Deux demeures jumelles dans un même pays ne disent rien au joueur : même silhouette, mêmes recrues. */
-function unParPays(b: Builder): void {
+/**
+ * Deux demeures jumelles dans un même pays ne disent rien au joueur : même silhouette, mêmes recrues. On en change donc
+ * une, et sa garde avec : c'est le rang qu'on trouvera derrière la porte qui dit combien d'hommes la tiennent.
+ */
+function unParPays(b: Builder, rng: RngState, startDist: Uint16Array): void {
   const prises = new Set<string>();
   for (const o of b.objects) {
     if (o.kind !== 'demeure') continue;
@@ -2392,7 +2414,11 @@ function unParPays(b: Builder): void {
     const libre = choix.find(([f, r]) => !prises.has(`${pays}:${f}_t${r}`)) ?? ([clan, rang] as const);
     const creature = `${libre[0]}_t${libre[1]}`;
     prises.add(`${pays}:${creature}`);
-    if (creature !== o.data.creature && o.guard) for (const s of o.guard) s.creature = s.creature.replace(/^(granit|ermitage)/, libre[0]);
+    if (o.guard) {
+      /* Un rang modeste se garde comme au pays, même au fond des bois : au plus l'anneau du milieu. */
+      const ring = ringAt(startDist, o.at.col, o.at.row);
+      o.guard = guardFor(rng, libre[1] <= 2 && ring === 3 ? 2 : ring, 2, poidsDeGarde('demeure', { creature }), libre[0]);
+    }
     o.data.creature = creature;
     o.data.name = NOMS_DEMEURES[creature] ?? 'Demeure franche';
   }
