@@ -32,7 +32,7 @@ export function hexDe(x: number, z: number): HexCoord | null {
 export type Teinte = 'rien' | 'portee' | 'chemin' | 'cible' | 'visee' | 'actif' | 'survol' | 'menace' | 'approche' | 'sort' | 'fosse' | 'allie';
 /* rvb, fond, bord */
 const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
-  rien: [0.95, 0.9, 0.75, 0, 0.085],
+  rien: [1, 0.96, 0.82, 0, 0.17],
   portee: [0.55, 0.85, 0.35, 0.16, 0.34],
   chemin: [1, 0.85, 0.4, 0.42, 0.7],
   cible: [1, 0.24, 0.12, 0.26, 0.85],
@@ -74,7 +74,7 @@ export class Grille {
           float li=smoothstep(r-.016-aa,r-.004,d); float hal=smoothstep(r*.55,r,d); float puls=.88+.12*sin(uT*3.4);
           float a=vT.a*(.55+.75*hal*hal)*puls+vB*li; vec3 c=vT.rgb*(1.+vB*li*.7);
           /* sur la neige, la lumière ne se voit pas : on teinte au lieu d'éclairer */
-          c=mix(c,c*c*vec3(.42,.5,.42),uGivre); a*=1.+uGivre*.9; gl_FragColor=vec4(c*mix(1.,.75,uNuit),clamp(a,0.,1.)); }`,
+          c=mix(c,c*c*vec3(.2,.27,.32),uGivre); a*=1.+uGivre*1.3; gl_FragColor=vec4(c*mix(1.,.75,uNuit),clamp(a,0.,1.)); }`,
     });
     this.mesh = new THREE.InstancedMesh(g, m, N);
     const mat = new THREE.Matrix4();

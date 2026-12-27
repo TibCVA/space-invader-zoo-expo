@@ -17,7 +17,9 @@
 ## Ce qui est en 3D, exactement
 
 - **La carte** : vrai relief, vraies forêts, eau, brume, ombres, heures du jour, saisons du ciel.
-- **Le combat** : arène en 3D taillée dans le terrain où l'on se bat ; murs, tours et portes en volume.
+- **Le combat** : arène en 3D taillée dans le terrain où l'on se bat, avec cinq sites (pré, lande, forêt, roche, lac) :
+  vallée ou versant, rochers, pins, muret, étendards, crêtes et brume au loin ; murs, tours et portes en volume.
+  Explosions et éclairs éclairent vraiment le sol et les troupes.
 - **Créatures, héros, bâtiments de la carte** : dessins peints soulevés en relief à partir d'une carte de
   profondeur, éclairés, animés, et tournés vers le joueur. Ce ne sont pas des modèles sculptés à 360 degrés.
 - **La cité** : peinture dépliée en volume, caméra mobile, ouvrages en relief posés dedans.
@@ -36,7 +38,7 @@ Le jeu mesure sa cadence et ajuste la définition tout seul. Le réglage reste m
 
 ## Matières tierces
 
-Sols : Poly Haven (CC0). Profondeur : Depth Anything V2 Small (Apache-2.0), en local. Moteur : Three.js (MIT).
+Sols : Poly Haven (CC0). Rochers et pins des batailles : kit nature de Quaternius (CC0), rangés par `tools/decor-bataille.py`. Profondeur : Depth Anything V2 Small (Apache-2.0), en local. Moteur : Three.js (MIT).
 Aucun dessin du projet n'est envoyé à un service extérieur.
 
 ## Suite

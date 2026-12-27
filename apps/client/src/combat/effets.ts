@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import type { CameraStrategie } from '../carte/camera.js';
 import { communs } from '../rendu/communs.js';
 import type { Particules } from '../rendu/particules.js';
+import type { NomQualite } from '../rendu/qualite.js';
+import { Blocs, Filantes } from './projections.js';
 
 export type SonCombat =
   | 'corde' | 'sifflement' | 'fleche' | 'lancer' | 'fracas' | 'lame' | 'griffe' | 'masse' | 'impact'
@@ -23,6 +25,7 @@ export interface Theatre {
   cam: CameraStrategie;
   particules: Particules;
   sol: number;
+  qualite: NomQualite;
   tween(duree: number, f: (k: number) => void, doux?: boolean): Promise<void>;
   attendre(s: number): Promise<void>;
   /** `ou` : d'où vient le bruit, pour qu'on l'entende du bon côté */
@@ -193,16 +196,24 @@ function cloche(de: THREE.Vector3, vers: THREE.Vector3, haut: number, t: number,
 export class Effets {
   private readonly groupe = new THREE.Group();
   private readonly libres = new Map<Peinture, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]>();
-  private readonly lumiere = new THREE.PointLight(0xffffff, 0, 5, 1.5);
+  /** les feux du champ : plusieurs explosions éclairent le sol en même temps */
+  private readonly feux: { l: THREE.PointLight; force: number; chute: number }[];
+  private readonly blocs: Blocs;
+  private readonly filantes: Filantes;
   private readonly fleches: THREE.InstancedMesh[];
   private rangFleche = 0;
   /** éblouissement ajouté à l'exposition, amorti à chaque image */
   eblouir = 0;
   /** assombrissement voulu (0 à 1) : la nuit tombe avant l'orage */
   nuit = 0;
+  /** lueur de l'éclair dans le ciel (0 à 1), amortie à chaque image */
+  orage = 0;
 
   constructor(private readonly t: Theatre) {
-    this.groupe.add(this.lumiere);
+    this.feux = Array.from({ length: t.qualite === 'eco' ? 1 : t.qualite === 'moyen' ? 2 : 3 }, () => ({ l: new THREE.PointLight(0xffffff, 0, 7, 1.6), force: 0, chute: 7 }));
+    this.blocs = new Blocs(t.sol, t.qualite);
+    this.filantes = new Filantes(t.sol, t.qualite);
+    this.groupe.add(...this.feux.map((f) => f.l), this.blocs.mesh, this.filantes.mesh);
     this.fleches = [false, true].map((c) => {
       const m = new THREE.InstancedMesh(geoFleche(c), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0x4a3a20, emissiveIntensity: 0.5 }), 40);
       m.frustumCulled = false;
@@ -224,16 +235,26 @@ export class Effets {
     }
     const r = new Ruban(2, 0, 0.01, 0, 0);
     g.add(r.mesh, new THREE.Mesh(this.fleches[0]!.geometry, this.fleches[0]!.material));
-    await rendu.compileAsync(g, this.t.camera, this.t.scene).catch(() => undefined);
+    await Promise.all([g, this.groupe].map((x) => rendu.compileAsync(x, this.t.camera, this.t.scene).catch(() => undefined)));
   }
 
-  animer(dt: number): void {
-    this.lumiere.intensity *= Math.exp(-dt * 7);
+  animer(dt: number, dtJeu = dt): void {
+    for (const f of this.feux) {
+      f.force *= Math.exp(-dt * f.chute);
+      /* un feu vacille ; un coup sec, non */
+      f.l.intensity = f.force < 0.02 ? 0 : f.force * (f.chute < 5 ? 0.86 + 0.14 * Math.sin(communs.uT.value * 41 + f.l.position.x * 9) : 1);
+    }
     this.eblouir *= Math.exp(-dt * 9);
+    this.orage *= Math.exp(-dt * 7);
+    this.blocs.animer(dtJeu);
+    this.filantes.animer();
+    if (this.nuit) this.filantes.averse(this.t.cam.cible, 9);
   }
 
   liberer(): void {
     this.groupe.removeFromParent();
+    this.blocs.liberer();
+    this.filantes.liberer();
     for (const l of this.libres.values()) for (const m of l) m.material.dispose();
     for (const m of this.fleches) {
       m.geometry.dispose();
@@ -244,10 +265,14 @@ export class Effets {
 
   /* ── Briques ── */
 
-  eclairer(p: THREE.Vector3, couleur: number, force: number): void {
-    this.lumiere.color.set(couleur);
-    this.lumiere.position.copy(p).add(V(0, 0.35, 0.2));
-    this.lumiere.intensity = Math.max(this.lumiere.intensity, force);
+  /** Allume un feu : le même s'il est tout près, sinon le plus faible. `chute` : 7 pour un éclat, 3 pour un brasier. */
+  eclairer(p: THREE.Vector3, couleur: number, force: number, chute = 7): void {
+    const f = this.feux.find((x) => x.force > 0.3 && x.l.position.distanceToSquared(p) < 1) ?? this.feux.reduce((a, b) => (b.force < a.force ? b : a));
+    if (f.force > force * 1.5) return;
+    f.l.color.set(couleur);
+    f.l.position.copy(p).add(V(0, 0.4, 0.22));
+    f.force = Math.max(f.force, force);
+    f.chute = chute;
   }
 
   /** Une toile, de sa naissance à sa disparition. */
@@ -319,13 +344,28 @@ export class Effets {
     void this.t.attendre(0.1).then(() => this.peindre('explosion', p.clone().add(V(alea(-0.4, 0.4) * r, r * 0.05, r * 0.2)), { r: r * 0.7, duree: 0.8, c, avance: r * 0.9 }));
     this.onde(p, r * 2.2, c, 0.62);
     this.trace(p, r * 1.05, c);
-    this.eclairer(p, c[1], 6 + r * 7);
-    this.eblouir = Math.max(this.eblouir, 0.22 * r);
-    cam.secouer(0.05 + r * 0.05);
+    this.eclairer(p, c[1], 9 + r * 15, 3.4);
+    this.eblouir = Math.max(this.eblouir, 0.16 * r);
+    cam.secouer(0.05 + r * 0.06);
+    this.filantes.gerbe(p, 16 + 44 * r, 4.6 * Math.sqrt(r), c[1]);
+    this.blocs.lancer(p.clone().setY(this.t.sol + 0.06), 4 + 12 * r, 1.5 * Math.sqrt(r), 0.05 + r * 0.025, 0x4a4038);
+    this.souffleAuSol(p, r, 0x9a8a70);
     particules.emettre({ grain: 'etincelle', en: p, nombre: 46 * r + 14, couleur: c[1], couleur2: c[0], rayon: 0.1, vitesse: 3.4 * Math.sqrt(r), vers: V(0, 1.1, 0), gravite: -6, duree: 0.8, taille: 0.07 });
     particules.emettre({ grain: 'debris', en: p, nombre: 18 * r + 6, couleur: 0x8a6f52, couleur2: 0x4a3a2a, rayon: 0.15, vitesse: 2.4, vers: V(0, 1.8, 0), gravite: -7, duree: 1, taille: 0.06 });
     particules.emettre({ grain: 'magie', en: p, nombre: 14 * r + 5, couleur: c[1], couleur2: c[0], rayon: r * 0.5, vitesse: 0.4, vers: V(0, 0.7, 0), gravite: 0.4, duree: 1.7, taille: 0.05, etale: 0.3 });
     particules.emettre({ grain: 'fumee', en: p, nombre: 10 * r + 5, couleur: c[2], couleur2: 0x6a625c, rayon: r * 0.35, vitesse: 0.5, vers: V(0, 0.75, 0), duree: 2.1, taille: 0.55 * r + 0.15, etale: 0.18 });
+    /* le panache monte et s'attarde une fois le feu passé */
+    particules.emettre({ grain: 'fumee', en: p.clone().add(V(0, r * 0.3, 0)), nombre: 7 * r + 2, couleur: 0x2c2826, couleur2: 0x5a534c, rayon: r * 0.18, vitesse: 0.14, vers: V(0.25, 1.5, -0.1), duree: 2.8, taille: 0.5 * r + 0.18, etale: 0.8 });
+  }
+
+  /** La poussière chassée en couronne, au ras du sol. */
+  private souffleAuSol(p: THREE.Vector3, r: number, couleur: number): void {
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 6.283;
+      const d = V(Math.cos(a), 0.12, Math.sin(a) * 0.9);
+      this.t.particules.emettre({ grain: 'poussiere', en: V(p.x + d.x * r * 0.3, this.t.sol + 0.06, p.z + d.z * r * 0.3), nombre: 2, couleur, couleur2: 0x6f6452, rayon: 0.05, vitesse: 0.25, vers: d.multiplyScalar(2.6 * r + 0.7), duree: 1.15, taille: 0.26 * r + 0.1 });
+    }
   }
 
   /** Éclatement de pierre et de terre, sans feu. */
@@ -336,8 +376,11 @@ export class Effets {
     this.flash(p, r * 1.3, c, 0.16);
     this.onde(p, r * 2, c, 0.5);
     this.trace(p, r * 0.8, [0, 0, 0x2a2118], 5);
-    this.eclairer(p, 0xffd9a0, 3);
-    cam.secouer(0.05 + r * 0.05);
+    this.eclairer(p, 0xffd9a0, 5);
+    cam.secouer(0.05 + r * 0.06);
+    this.filantes.gerbe(p, 8 + 14 * r, 3.2, 0xffc070);
+    this.blocs.lancer(p.clone().setY(Math.max(this.t.sol + 0.06, p.y - 0.1)), 6 + 16 * r, 1.4, 0.05 + r * 0.035, 0x8f897c);
+    this.souffleAuSol(p, r * 0.8, 0xb7a88c);
     particules.emettre({ grain: 'debris', en: p, nombre: 30 * r + 8, couleur: 0xc4bdae, couleur2: 0x8a7f6e, rayon: 0.14, vitesse: 2.3, vers: V(0, 1.7, 0), gravite: -8, duree: 0.95, taille: 0.07 });
     particules.emettre({ grain: 'poussiere', en: p, nombre: 18 * r + 8, couleur: 0xb7a88c, couleur2: 0x8a7c66, rayon: 0.18, vitesse: 1.5, vers: V(0, 0.4, 0), duree: 1.5, taille: 0.5 * r + 0.15 });
     particules.emettre({ grain: 'etincelle', en: p, nombre: 12, couleur: 0xffd28a, couleur2: 0xffffff, rayon: 0.08, vitesse: 2, gravite: -5, duree: 0.4, taille: 0.05 });
@@ -447,7 +490,7 @@ export class Effets {
     this.t.son('flamme', 1, de);
     let t = 0;
     await this.t.tween(0.5, (k) => {
-      this.eclairer(de.clone().addScaledVector(s, k), c[1], 6);
+      this.eclairer(de.clone().addScaledVector(s, k), c[1], 13);
       if (++t % 2) return;
       this.t.particules.emettre({ grain: 'magie', en: de, nombre: 12, couleur: vif, couleur2: clair, rayon: 0.04, vitesse: 0.5, vers: s.clone().multiplyScalar(2.6), gravite: 0.3, duree: 0.5, taille: 0.26 });
       this.t.particules.emettre({ grain: 'fumee', en: de, nombre: 2, couleur: c[2], couleur2: c[1], rayon: 0.05, vitesse: 0.4, vers: s.clone().multiplyScalar(2.2), duree: 0.8, taille: 0.3 });
@@ -474,7 +517,7 @@ export class Effets {
     await this.t.tween(0.2, (k) => {
       g.position.y = y + 1.5 * (1 - k * k * k);
       g.rotation.z = -0.5 + 0.5 * k;
-      this.eclairer(g.position, FEU[1], 6);
+      this.eclairer(g.position, FEU[1], 16);
       this.t.particules.emettre({ grain: 'magie', en: g.position, nombre: 5, couleur: FEU[1], couleur2: FEU[0], rayon: 0.25, vitesse: 0.3, duree: 0.5, taille: 0.16 });
     }, false);
     this.fracasser(vers, 0.9);
@@ -534,7 +577,7 @@ export class Effets {
     let t = 0;
     await this.voler(de, vers, haut, duree, { large: r * 0.55, c, long: 0.3 }, (p) => {
       boule?.position.copy(p);
-      this.eclairer(p, c[1], 4.5);
+      this.eclairer(p, c[1], 11);
       if (++t % 2) return;
       this.t.particules.emettre({ grain: 'magie', en: p, nombre: 3, couleur: c[1], couleur2: c[0], rayon: r * 0.5, vitesse: 0.3, gravite: 0.5, duree: 0.65, taille: 0.13 });
       this.t.particules.emettre({ grain: 'fumee', en: p, nombre: 1, couleur: c[2], couleur2: 0x5a524c, rayon: r * 0.4, vitesse: 0.12, vers: V(0, 0.2, 0), duree: 1, taille: 0.3 });
@@ -550,7 +593,7 @@ export class Effets {
     this.t.son('flamme', 1, de);
     const reste = [...jalons].sort((a, b) => a.k - b.k);
     await this.voler(de, vers, 0.02, 0.4 + d * 0.09, { large: 0.13, c: FEU, long: 0.45 }, (p, s, k) => {
-      this.eclairer(p, FEU[1], 7);
+      this.eclairer(p, FEU[1], 17);
       this.t.particules.emettre({ grain: 'etincelle', en: p, nombre: 5, couleur: FEU[1], couleur2: FEU[0], rayon: 0.05, vitesse: 1.4, vers: s.clone().multiplyScalar(-1), gravite: -4, duree: 0.5, taille: 0.06 });
       while (reste[0] && reste[0].k <= k) reste.shift()!.passe();
     });
@@ -578,13 +621,22 @@ export class Effets {
     const d = de.distanceTo(vers);
     const N = 33;
     const branches = [
-      { r: new Ruban(N, 2, 0.085, 0xffffff, c[1]), o: 0, g: 1 },
-      ...Array.from({ length: 4 }, () => ({ r: new Ruban(9, 2, 0.04, 0xffffff, c[1]), o: alea(0.2, 0.85), g: 0.5 })),
+      { r: new Ruban(N, 2, 0.1, 0xffffff, c[1]), o: 0, g: 1 },
+      ...Array.from({ length: this.t.qualite === 'eco' ? 3 : 6 }, () => ({ r: new Ruban(9, 2, 0.045, 0xffffff, c[1]), o: alea(0.15, 0.85), g: 0.5 })),
+      /* le courant court au sol autour du point frappé */
+      ...Array.from({ length: this.t.qualite === 'eco' ? 2 : 5 }, () => ({ r: new Ruban(9, 2, 0.035, 0xffffff, c[1]), o: 1, g: 0.62 })),
     ];
     const tracer = (): void => {
       const tronc = this.briser(de, vers, N, 0.1 * d);
       branches.forEach(({ r, o }, i) => {
         if (i === 0) return r.tracer(tronc, (j) => [j / (N - 1), 1]);
+        if (o === 1) {
+          const a = (i / 5) * 6.283 + alea(-0.5, 0.5);
+          const l = alea(0.45, 0.95);
+          const pts = this.briser(vers, V(vers.x + Math.cos(a) * l, this.t.sol + 0.03, vers.z + Math.sin(a) * l * 0.8), 9, 0.1);
+          for (const q of pts) q.y = Math.max(this.t.sol + 0.03, Math.min(q.y, this.t.sol + 0.12));
+          return r.tracer(pts, (j) => [0.999, 1 - j / 9]);
+        }
         const p = tronc[Math.floor(o * (N - 1))]!;
         const bout = p.clone().add(vers.clone().sub(de).multiplyScalar(alea(0.12, 0.26))).add(V(alea(-0.5, 0.5), alea(-0.25, 0.1), alea(-0.4, 0.4)));
         bout.y = Math.max(this.t.sol + 0.03, bout.y);
@@ -605,8 +657,12 @@ export class Effets {
     this.t.son('tonnerre', 1, vers);
     tracer();
     regler(1, 1.5);
-    this.eblouir = Math.max(this.eblouir, 0.5);
-    this.eclairer(vers, c[1], 16);
+    this.eblouir = Math.max(this.eblouir, 0.3);
+    this.orage = 1;
+    this.eclairer(vers, 0xa9c2ff, 46, 5.5);
+    this.filantes.gerbe(vers, 40, 4.4, 0x9fb8ff);
+    this.blocs.lancer(vers, 9, 1.5, 0.05, 0x4a4650);
+    this.souffleAuSol(vers, 0.6, 0x8a8790);
     this.t.cam.secouer(0.1);
     this.flash(vers, 1, c, 0.3);
     this.onde(vers, 1.15, c, 0.5);
@@ -616,6 +672,7 @@ export class Effets {
     void (async () => {
       await this.t.tween(0.13, (k) => regler(1, 1.5 - k * 1.2), false);
       tracer();
+      this.orage = Math.max(this.orage, 0.8);
       await this.t.tween(0.11, (k) => regler(1, 1 - k * 0.7), false);
       tracer();
       await this.t.tween(0.26, (k) => regler(1, 0.75 * (1 - k)), false);

@@ -17,9 +17,10 @@ import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
+import { Contacts, Decor, rocherDeCase } from './decor.js';
 import { Effets, FEU, SPECTRE, VENIN, type SonCombat } from './effets.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
-import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS } from './lieu.js';
+import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS, siteDe } from './lieu.js';
 import { geoRempart, geoTour, matiereArdoise, matiereBois, matierePierre } from './murs.js';
 
 
@@ -46,6 +47,9 @@ interface Pile {
   morte: boolean;
 }
 
+/** Vue couchée : assez basse pour que le champ ait de la profondeur, assez haute pour lire les cases. */
+const BLEU_ORAGE = new THREE.Color(0xb8ccff);
+const INCLINAISON = [0.3, 0.74] as const;
 /** Les écoles : cœur, corps, fumée. */
 const ECOLES: Record<string, readonly [number, number, number]> = { braises: FEU, sources: [0xf2fdff, 0x3fb4ff, 0x20405a], brumes: SPECTRE, racines: [0xf0ffc0, 0x6fd23a, 0x23301a] };
 const OR = [0xfff6d8, 0xffc24a, 0x3a2a14] as const;
@@ -80,7 +84,7 @@ export class SceneCombat implements Tableau {
   actif = true;
   private readonly piles = new Map<string, Pile>();
   private readonly taches = new Set<(dt: number) => boolean>();
-  private readonly murs = new Map<string, { groupe: THREE.Object3D; etat: number }>();
+  private readonly murs = new Map<string, { groupe: THREE.Object3D; etat: number; pied?: number }>();
   private readonly effets: Effets;
   private ralenti = 0;
   private activeUid: string | null = null;
@@ -95,6 +99,10 @@ export class SceneCombat implements Tableau {
   private readonly heros: Figurine[] = [];
   private readonly y0: number;
   private readonly brume: THREE.DataTexture;
+  private readonly contacts: Contacts;
+  /** le contre-jour : il ourle troupes et rochers, et s'embrase quand la foudre tombe */
+  private readonly contre = new THREE.DirectionalLight(0xffffff, 0);
+  private decor: Decor | null = null;
 
   private constructor(
     readonly moteur: Moteur,
@@ -109,7 +117,7 @@ export class SceneCombat implements Tableau {
     this.cam = new CameraStrategie(30, { x0: CX - 3, x1: CX + 3, z0: CZ - 1.8, z1: CZ + 1.8 }, sol);
     this.cam.min = 4.2;
     this.cam.max = 14;
-    this.cam.incl = [0.52, 0.86];
+    this.cam.incl = [...INCLINAISON];
     this.camera = this.cam.camera;
     this.camera.near = 0.1;
     this.camera.far = 160;
@@ -117,7 +125,9 @@ export class SceneCombat implements Tableau {
     this.scene.add(terrain.groupe, foret.groupe, construireEau(relief));
     this.particules = new Particules(3600, moteur.qualite.particules);
     this.grille = new Grille(this.y0 + 0.012);
-    this.scene.add(this.particules.points, this.grille.mesh);
+    this.contacts = new Contacts(this.y0);
+    this.contre.target.position.set(CX, this.y0, CZ);
+    this.scene.add(this.particules.points, this.grille.mesh, this.contacts.mesh, this.contre, this.contre.target);
     this.etiquettes.className = 'etiquettes';
     this.brume = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
     this.brume.needsUpdate = true;
@@ -127,6 +137,7 @@ export class SceneCombat implements Tableau {
       cam: this.cam,
       particules: this.particules,
       sol: this.y0,
+      qualite: moteur.qualite.nom,
       tween: (d, f, doux) => this.tween(d, f, doux),
       attendre: (d) => this.attendre(d),
       son: (x, v, ou) => this.bruit(x, v, ou),
@@ -156,7 +167,8 @@ export class SceneCombat implements Tableau {
     const hA = c.attacker.hero ? g.heroes[c.attacker.hero] : null;
     const hD = c.defender.hero ? g.heroes[c.defender.hero] : null;
     const ici = hA?.at ?? hD?.at ?? { col: 56, row: 60 };
-    const petit = decouper(monde, ici, c.terrain);
+    const site = siteDe(monde, ici, c.terrain);
+    const petit = decouper(monde, ici, c.terrain, site);
     const relief = construireRelief(petit, [{ col: CX, row: CZ, r: RAYON_ARENE }]);
     const [sols, feuilles] = await Promise.all([chargerSols(moteur.qualite), chargerFeuillage(moteur.qualite)]);
     const libres = new Set<number>();
@@ -172,8 +184,11 @@ export class SceneCombat implements Tableau {
     const s = new SceneCombat(moteur, relief, new Terrain(relief, sols), foret, feuilles, c);
     s.ambiance.heure = heure;
     s.ambiance.meteo = c.weather;
-    await s.dresserObstacles(c, ville?.faction ?? 'granit');
-    void s.planterDecor(monde, g, ici, Boolean(c.siege), ville?.faction ?? 'granit');
+    s.decor = new Decor((x, z) => relief.hauteur(x, z), s.y0, site, moteur.qualite, (ici.col * 7 + ici.row * 13) % 97, Boolean(c.siege));
+    s.scene.add(s.decor.groupe);
+    /* sans ce décor on se bat quand même : un fichier absent ne bloque rien */
+    await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.decor.planter().catch(() => undefined)]);
+    void s.planterDecor(monde, g, ici, Boolean(c.siege), ville?.faction ?? 'granit', site === 'lac');
     const chefs: [typeof hA, number, number][] = [[hA, -1, 0], [hD, 1, 1]];
     for (const [h, cote] of chefs) {
       if (!h || (c.siege && cote === 1)) continue;
@@ -203,7 +218,7 @@ export class SceneCombat implements Tableau {
 
   /* ───────────────── Décor ───────────────── */
 
-  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, siege: boolean, faction: 'granit' | 'ermitage'): Promise<void> {
+  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, siege: boolean, faction: 'granit' | 'ermitage', lac: boolean): Promise<void> {
     const x0 = Math.floor(ici.col + 0.5 - CX);
     const z0 = Math.floor(ici.row + 0.5 - CZ);
     const poser = async (o: Parameters<typeof lieu>[0], f: 'granit' | 'ermitage', x: number, z: number, k = 1): Promise<void> => {
@@ -225,10 +240,21 @@ export class SceneCombat implements Tableau {
       const d = Math.hypot(x - CX, z - CZ);
       if (d < RAYON_ARENE + 1.6 || d > 19 || x < 1 || z < 1 || x > COLS - 1 || z > CZ + 3) continue;
       if (siege && o.kind === 'ville') continue;
+      /* rien ne se bâtit au milieu du lac */
+      if (lac && z < CZ - 4 && this.relief.hauteur(x, z) < this.y0 - 0.25) continue;
       const v = o.kind === 'ville' || o.kind === 'village' ? g.towns[String(o.data['townUid'])] : null;
       void poser(o, v?.faction ?? 'granit', x, z);
     }
-    if (siege) await poser({ kind: 'ville', data: {}, uid: 'O0' } as never, faction, CX + 7.4, CZ - 1.6, 1.7);
+    if (!siege) return;
+    /* derrière le rempart, le bourg : des maisons en volume autour de la place forte */
+    await poser({ kind: 'ville', data: {}, uid: 'O0' } as never, faction, CX + 5.2, CZ - 3.7, 1.4);
+    for (const [dx, dz, t, r] of [[4.7, -0.55, 1.35, -1.9], [4.75, 1.75, 1.35, -1.2]] as const) {
+      const m = await exemplaire('auberge', t, { habit: { horsCarte: true, lueur: 2.2 } }).catch(() => null);
+      if (!m || this.libere) return;
+      m.position.set(CX + dx, this.relief.hauteur(CX + dx, CZ + dz) - 0.02, CZ + dz);
+      m.rotation.y = m.userData['peint'] ? 0 : r;
+      this.scene.add(m);
+    }
   }
 
   private async dresserObstacles(c: CombatState, faction: 'granit' | 'ermitage'): Promise<void> {
@@ -258,16 +284,17 @@ export class SceneCombat implements Tableau {
         m.position.copy(p);
         m.rotation.y = o.at.col * 1.7 + o.at.row;
         this.scene.add(m);
-        this.murs.set(clef, { groupe: m, etat: 0 });
+        this.murs.set(clef, { groupe: m, etat: 0, pied: 0.32 });
       } else if (o.kind !== 'fosse') {
-        const nom = o.kind === 'souche' ? 'souche-0' : ['rocher-0', 'rocher-1', 'rocher-3', 'rocher-4'][(o.at.col * 3 + o.at.row) % 4]!;
+        const n = o.at.col * 3 + o.at.row;
+        const peint = (nom: string, t: number): Promise<THREE.Object3D> => exemplaire(nom, PAS * t, { habit: { horsCarte: true } });
         attente.push(
-          exemplaire(nom, PAS * (o.kind === 'souche' ? 0.85 : 1.05), { habit: { horsCarte: true } })
+          (o.kind === 'souche' ? peint('souche-0', 0.85) : rocherDeCase(this.moteur.qualite, PAS, n).catch(() => peint(['rocher-0', 'rocher-1', 'rocher-3', 'rocher-4'][n % 4]!, 1.05)))
             .then((m) => {
               m.position.copy(p);
               m.rotation.y = m.userData['peint'] ? 0 : o.at.col * 2.1 + o.at.row;
               this.scene.add(m);
-              this.murs.set(clef, { groupe: m, etat: 0 });
+              this.murs.set(clef, { groupe: m, etat: 0, pied: 0.3 });
             })
             .catch(() => undefined),
         );
@@ -777,7 +804,7 @@ export class SceneCombat implements Tableau {
       this.particules.emettre({ grain: 'debris', en: p, nombre: 10 + Math.min(34, pertes * 2), couleur: 0x8a1510, couleur2: 0x4a0d0a, rayon: 0.08, vitesse: 1.2, vers: sens.clone().multiplyScalar(0.9).setY(0.9), gravite: -5, duree: 0.7, taille: 0.036 });
       this.particules.emettre({ grain: 'fumee', en: p, nombre: 4, couleur: 0x5a1410, rayon: 0.06, vitesse: 0.3, vers: sens.clone().multiplyScalar(0.6), duree: 0.6, taille: 0.24 });
     }
-    this.effets.eclairer(p, 0xffc070, 2 + gros * 3);
+    this.effets.eclairer(p, 0xffc070, 4 + gros * 7);
     this.cam.secouer(0.018 + gros * 0.05);
     this.ralenti = 0.055 + gros * 0.075;
     this.compter(c, c.compte - pertes);
@@ -1053,7 +1080,7 @@ export class SceneCombat implements Tableau {
   private cadrage(): number {
     const c = this.camera;
     const v = Math.tan((c.fov * Math.PI) / 360);
-    const l = this.portrait ? 12.2 * RANG : 16.6 * PAS;
+    const l = this.portrait ? 12.2 * RANG : 18.6 * PAS;
     const p = this.portrait ? 16 * PAS : 11.6 * RANG;
     return THREE.MathUtils.clamp(Math.max(l / 2 / (v * c.aspect), (p * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
   }
@@ -1068,7 +1095,7 @@ export class SceneCombat implements Tableau {
     const r = this.cadrage();
     this.cam.placer(CX - 2.4, CZ + 0.4, 4.6);
     const repos = this.cam.incl[0];
-    this.cam.incl[0] = 0.3;
+    this.cam.incl[0] = this.portrait ? 0.3 : 0.2;
     this.evenements.son?.('clameur', 0.7, -0.6);
     void this.attendre(1.2).then(() => this.evenements.son?.('clameur', 0.7, 0.6));
     await this.cam.voler(CX + 2.2, CZ + 0.4, 4.8, 1.5);
@@ -1092,13 +1119,13 @@ export class SceneCombat implements Tableau {
   taille(l: number, h: number): void {
     const portrait = l / h < 0.8;
     this.bas = !portrait && h <= 480;
-    this.camera.fov = portrait ? 38 : 30;
+    this.camera.fov = portrait ? 38 : 37;
     this.camera.updateProjectionMatrix();
     this.particules.taille(this.moteur.rendu.domElement.height, this.camera.fov);
     if (portrait !== this.portrait) {
       this.portrait = portrait;
       this.cam.azimutBase(portrait ? -Math.PI / 2 : 0);
-      this.cam.incl = portrait ? [0.62, 1.02] : [0.52, 0.86];
+      this.cam.incl = portrait ? [0.62, 1.02] : [...INCLINAISON];
       this.cam.dresse = portrait ? 0.3 : 0;
       for (const p of this.piles.values()) p.fig?.regarder(p.camp === 0);
     }
@@ -1124,18 +1151,24 @@ export class SceneCombat implements Tableau {
       faireFace(this.scene);
     }
     const e = this.moteur.post.etalonnage;
-    this.effets.animer(dt0);
-    this.ombre += ((this.effets.nuit ? 0.62 : 0) - this.ombre) * Math.min(1, dt0 * 4);
+    this.effets.animer(dt0, dt * this.vitesse);
+    this.ombre += ((this.effets.nuit ? 0.44 : 0) - this.ombre) * Math.min(1, dt0 * 4);
     e.exposition = this.ambiance.exposition * 0.9 * (1 - this.ombre) * (1 + this.effets.eblouir);
     e.saturation = this.ambiance.sature * 1.06;
     e.nuit = this.ambiance.nuit;
     e.foyer = this.cam.recul;
+    this.eclairerContre();
     this.ambiance.portee = 8.5;
     this.ambiance.suivre(this.cam.cible);
     this.terrain.ajuster(this.cam.cible, this.cam.recul);
     this.foret.ajuster(this.cam.cible, this.cam.recul);
     this.grille.animer(dt0);
-    for (const f of this.heros) f?.animer(dt);
+    this.contacts.debut();
+    for (const f of this.heros) {
+      f?.animer(dt);
+      if (f) this.contacts.poser(f.groupe.position.x, f.groupe.position.z, 0.44, 0.75);
+    }
+    for (const m of this.murs.values()) if (m.pied) this.contacts.poser(m.groupe.position.x, m.groupe.position.z, m.pied, 0.8);
     for (const p of this.piles.values()) {
       if (!p.groupe.visible) continue;
       let d = p.capVoulu - p.cap;
@@ -1148,10 +1181,22 @@ export class SceneCombat implements Tableau {
       }
       if (p.morte) continue;
       const c = p.groupe.position;
+      const vol = Math.max(0, c.y - this.y0);
+      this.contacts.poser(c.x, c.z, 0.2 + p.h * 0.24 + vol * 0.2, 0.92 / (1 + vol * 2.2));
       const q = this.ecran(new THREE.Vector3(c.x + (this.portrait ? 0 : p.camp === 0 ? 0.13 : -0.13), c.y, c.z + (this.portrait ? 0 : 0.15)));
       if (q) p.etiquette.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
     }
+    this.contacts.fin();
     this.particules.envoyer();
+  }
+
+  /** La lumière de derrière, opposée au soleil ; l'éclair la rend blanche et violente. */
+  private eclairerContre(): void {
+    const c = this.contre;
+    const o = this.effets.orage;
+    c.position.set(CX - communs.uSoleilDir.value.x * 9, this.y0 + 5.5, CZ - 9);
+    c.color.copy(communs.uBrumeAir.value).lerp(communs.uSoleilCol.value.clone().multiplyScalar(1 / 6), 0.5).lerp(BLEU_ORAGE, Math.min(1, o));
+    c.intensity = 1.5 + this.ambiance.nuit * 0.5 + o * 7;
   }
 
   liberer(): void {
@@ -1165,6 +1210,8 @@ export class SceneCombat implements Tableau {
     this.particules.liberer();
     this.effets.liberer();
     this.ambiance.liberer();
+    this.decor?.liberer();
+    this.contacts.liberer();
     this.taches.clear();
   }
 }
