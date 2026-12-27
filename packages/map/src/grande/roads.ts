@@ -43,7 +43,7 @@ function roadDefs(): RoadDef[] {
         c(127, 144),
         c(123, 169),
         c(113, 192),
-        c(102, 214),
+        c(100, 210),
         A('renaudie'),
         c(79, 261),
       ],
@@ -158,7 +158,7 @@ function roadDefs(): RoadDef[] {
       key: 'viscomtat_vollore',
       label: 'le chemin de Viscomtat à Vollore',
       major: false,
-      waypoints: [A('viscomtat'), c(33, 131), A('vollore')],
+      waypoints: [A('viscomtat'), c(26, 136), A('vollore')],
     },
     {
       key: 'vollore_pamole',
@@ -272,7 +272,7 @@ function roadDefs(): RoadDef[] {
       key: 'chamba_loge',
       label: "la route du col de la Loge",
       major: false,
-      waypoints: [c(102, 214), A('chambonie'), A('la_chamba'), c(137, 224), c(142, 228), c(159, 232)],
+      waypoints: [c(100, 210), A('chambonie'), A('la_chamba'), c(137, 224), c(142, 228), c(159, 232)],
     },
     {
       key: 'chamba_vetre',
@@ -284,7 +284,7 @@ function roadDefs(): RoadDef[] {
       key: 'vollore_mousset',
       label: "le chemin du Pas de Mousset",
       major: false,
-      waypoints: [A('vollore'), c(49, 154), c(62, 148), A('peyrotine')],
+      waypoints: [A('vollore'), c(49, 154), c(61, 150), A('peyrotine')],
     },
     {
       key: 'clavelieres',

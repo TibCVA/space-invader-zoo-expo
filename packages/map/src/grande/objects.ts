@@ -968,12 +968,14 @@ function ecartRelache(
 
 /** Dégagement exigé autour d'une capitale, en cases. */
 const DEGAGEMENT_CAPITALE = 5;
+/** Aux portes d'une capitale, les gisements sont écrits, les mêmes pour toutes : le sort n'y ajoute rien. */
+const PORTES_CAPITALE = 7;
 
-function tropPresDUneCapitale(at: MapCoord): boolean {
+function tropPresDUneCapitale(at: MapCoord, rayon = DEGAGEMENT_CAPITALE): boolean {
   for (const key of START_KEYS) {
     const sp = START_POSITIONS[key].at;
     const d = Math.max(Math.abs(at.col - sp.col), Math.abs(at.row - sp.row));
-    if (d <= DEGAGEMENT_CAPITALE) return true;
+    if (d <= rayon) return true;
   }
   return false;
 }
@@ -990,7 +992,7 @@ function assezLoin(
   row: number,
   facteurBp = 10000,
 ): boolean {
-  if (TOUJOURS_GARDES.has(kind) && tropPresDUneCapitale({ col, row })) return false;
+  if (TOUJOURS_GARDES.has(kind) && tropPresDUneCapitale({ col, row }, kind === 'mine' ? PORTES_CAPITALE : undefined)) return false;
   /* 1 — le plancher TOUTES NATURES : un lieu semé n'est jamais collé à un
      autre lieu, quel qu'il soit. Trois cases au palier plein, deux au pire
      relâchement — la fenêtre balayée fait au plus 5 × 5, coût négligeable. */
@@ -2517,11 +2519,10 @@ function addCompensation(
   }
   /* Ce qui n'a pas servi retourne dans la file : la passe suivante y revient. */
   for (const r of recales) list.push(r);
-  /* Plus de place ou plus de budget : on garnit les coffres et les bourses déjà posés chez lui. */
+  /* Plus de place ou plus de budget : on garnit les coffres et les bourses déjà posés chez lui, compensation ou non. */
   if (delivered < wantedValue) {
     const garnis = b.objects
-      .filter((o) => (o.kind === 'coffre' || o.data.compensation === true) && !o.guard && typeof (o.kind === 'coffre' ? o.data.ecus : o.data.amount) === 'number')
-      .filter((o) => o.kind === 'coffre' || o.data.resource === 'ecus')
+      .filter((o) => !o.guard && (o.kind === 'coffre' || (o.kind === 'ressource' && o.data.resource === 'ecus')))
       .map((o) => ({ o, cout: field[idx(o.at.col, o.at.row)] }))
       .filter((x) => x.cout < Math.trunc((BALANCE_BUDGET * 3) / 5))
       .sort((x, y) => x.cout - y.cout || (x.o.uid < y.o.uid ? -1 : 1));

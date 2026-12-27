@@ -13,15 +13,15 @@ function empreinte(texte: string): string {
   return h.toString(16).padStart(8, '0');
 }
 
-/** Ce qui casserait une partie : nature, place et identifiant de chaque lieu, et le terrain entier. */
+/** Le monde entier : les lieux avec leurs gardes et leurs données, et chaque champ du terrain. */
 function signature(graine: number): string {
   const w = buildWorld(graine);
-  return empreinte([`${w.cols}x${w.rows}`, ...w.objects.map((o) => `${o.uid}|${o.kind}|${o.at.col},${o.at.row}`), w.terrain.join('')].join(';'));
+  return empreinte([w.cols, w.rows, JSON.stringify(w.objects), w.terrain, w.region, w.elevation, w.slope, w.flags].join(';'));
 }
 
 describe('grande carte : la version verrouille le monde semé', () => {
   it('garde la même empreinte tant que la version ne change pas', () => {
     expect(MAP_VERSION).toBe('5.0.0-forez');
-    expect([20250816, 7, 42].map(signature)).toEqual(['db5a79dd', 'b5129203', 'eda767d4']);
+    expect([20250816, 7, 42].map(signature)).toEqual(['cdb9694b', '98bcbe2e', 'e63064c3']);
   });
 });

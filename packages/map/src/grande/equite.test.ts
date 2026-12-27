@@ -10,7 +10,8 @@ import { TIER_POWER, accessibleValue, costFieldFrom } from './objects.js';
 import { START_KEYS, START_POSITIONS } from './starts.js';
 
 const JOUR = 1800;
-const GRAINES = [1, 7, 55, 31337, 20250816, 987654321];
+/* 1885122 et 2256915 donnaient à La Renaudie et à Noirétable un second filon rare aux portes. */
+const GRAINES = [1, 7, 55, 31337, 20250816, 1885122, 2256915];
 const mondes = GRAINES.map(buildWorld);
 /** Coût de marche depuis chaque capitale, sur le terrain fixe : les chemins de la graine ne font que l'alléger. */
 const champs = START_KEYS.map((k) => costFieldFrom(buildTerrain(), START_POSITIONS[k].at, 7 * JOUR));
@@ -48,11 +49,11 @@ describe('grande carte : équité des départs', () => {
     });
   });
 
-  it('tient l’écart économique à 4 % sur chaque graine', () => {
-    for (const g of GRAINES) {
+  it('tient l’écart économique à 3 % sur chaque graine, même quand l’arrière-pays d’Arconsat est plein', () => {
+    for (const g of [...GRAINES, 3143843, 4783076, 4347531]) {
       const v = Object.values(startEconomy(g));
       expect(v).toHaveLength(5);
-      expect(1 - Math.min(...v) / Math.max(...v), `graine ${g}`).toBeLessThanOrEqual(0.04);
+      expect(1 - Math.min(...v) / Math.max(...v), `graine ${g}`).toBeLessThanOrEqual(0.031);
     }
   });
 

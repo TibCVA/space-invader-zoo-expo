@@ -187,8 +187,7 @@ describe.each(GRAINES)('grande carte : les postes tiennent les voies, graine %d'
   it('pose des postes sur les voies, garnis, l’empreinte pleine trois fois sur quatre', () => {
     expect(postes.length).toBeGreaterThanOrEqual(30);
     for (const p of postes) {
-      /* Trois des postes écrits tiennent un col sans route : la crête suffit à y faire passer tout le monde. */
-      if (p.data['fixe'] !== true) expect(w.flags[idx(p.entrance.col, p.entrance.row)] & CELL_ROAD, p.uid).not.toBe(0);
+      expect(w.flags[idx(p.entrance.col, p.entrance.row)] & CELL_ROAD, p.uid).not.toBe(0);
       expect(p.guard?.length, p.uid).toBeGreaterThan(0);
     }
     expect(postes.filter((p) => p.footprint.length === 3).length * 4).toBeGreaterThanOrEqual(postes.length * 3);
