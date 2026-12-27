@@ -462,7 +462,7 @@ body:has(.fiche) .guide,body:has(.voile) .guide,body:has(.fin .tuile) .guide{dis
 @media (max-height:480px) and (max-width:760px){.barre-heros .qui{display:none}}
 
 /* ── Mimi et Lilette ── */
-.medaillon{border-radius:50%;object-fit:cover;object-position:50% 22%;flex:none;border:3px solid #e2b456;box-shadow:0 0 0 2px #1a1208,0 0 26px #ffb84a66,0 6px 16px #000b;background:#1a1420}
+.medaillon{border-radius:50%;object-fit:cover;flex:none;border:3px solid #e2b456;box-shadow:0 0 0 2px #1a1208,0 0 26px #ffb84a66,0 6px 16px #000b;background:#1a1420}
 .medaillon.lilette{border-color:#8fe6d2;box-shadow:0 0 0 2px #0d1a1a,0 0 26px #5fe0c466,0 6px 16px #000b}
 .preside{display:flex;align-items:center;gap:16px;max-width:min(100%,600px);text-align:left;color:#f5e6c4;background:linear-gradient(90deg,#1b2535f2,#0f1621d9);border:1px solid #7a5c2b;border-radius:60px;padding:6px 28px 6px 6px;cursor:pointer;font:inherit;transition:border-color .2s,transform .2s}
 .preside:hover{border-color:#e2b456}.preside:active{transform:scale(.985)}

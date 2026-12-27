@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { navigate } from '../router.js';
 import { Bouton, Icon, sonner } from '../ui/bases.js';
-import { imgDame } from './dames.js';
+import { imgDame, imgRonde } from './dames.js';
 import { jouer, Page } from './menus.js';
 
 const CREA = '/img/creatures/';
@@ -200,7 +200,7 @@ export function Regles(): ReactElement {
               <h3><small>{k + 1}</small>{p.titre}</h3>
               <p className="r-idee">{p.idee}</p>
               <ul>{p.points.map(([ico, t], j) => <li key={j}><Icon name={ico} size={34} /><span>{t}</span></li>)}</ul>
-              <p className="r-dit"><img className={`medaillon ${p.qui}`} src={imgDame(p.qui)} alt={p.qui === 'mimi' ? 'Mimi' : 'Lilette'} /><span className="conte">«&nbsp;{p.mot}&nbsp;»</span></p>
+              <p className="r-dit"><img className={`medaillon ${p.qui}`} src={imgRonde(p.qui)} alt={p.qui === 'mimi' ? 'Mimi' : 'Lilette'} /><span className="conte">«&nbsp;{p.mot}&nbsp;»</span></p>
             </div>
           </article>
         ))}

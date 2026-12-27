@@ -4,9 +4,11 @@ import { DOYENNES, type DoyenneId } from '@auvergne/content';
 import { sonner } from '../ui/bases.js';
 
 export const imgDame = (id: DoyenneId): string => `/img/portraits/${id}.webp`;
+/** Le même portrait, resserré sur le visage : pour les médaillons. */
+export const imgRonde = (id: DoyenneId): string => `/img/portraits/${id}-rond.webp`;
 
 export function Medaillon({ de, taille = 84 }: { de: DoyenneId; taille?: number }): ReactElement {
-  return <img className={`medaillon ${de}`} src={imgDame(de)} alt={DOYENNES[de].name} width={taille} height={taille} style={{ width: taille, height: taille }} />;
+  return <img className={`medaillon ${de}`} src={imgRonde(de)} alt={DOYENNES[de].name} width={taille} height={taille} style={{ width: taille, height: taille }} />;
 }
 
 /** Mimi, au milieu des deux clans et au-dessus d'eux. On la touche, elle a toujours quelque chose à dire. */
