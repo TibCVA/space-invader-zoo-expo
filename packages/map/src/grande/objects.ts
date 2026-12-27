@@ -284,6 +284,9 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'fildor_goutte', at: c(39, 13), resource: 'filDor', amount: 2, label: 'Filature de la Goutte', ring: 2 },
   // Futaies de Viscomtat
   { key: 'bois_cheix_blanc', at: c(62, 131), resource: 'bois', amount: 2, label: 'Coupe du Cheix Blanc', ring: 2 },
+  { key: 'granit_olmes', at: c(13, 86), resource: 'granit', amount: 2, label: 'Carrière des Olmes', ring: 2 },
+  { key: 'peage_marais', at: c(27, 88), resource: 'ecus', amount: 350, label: 'Péage du Marais', ring: 2 },
+  { key: 'fildor_boulard', at: c(54, 112), resource: 'filDor', amount: 2, label: 'Filature de Boulard', ring: 2 },
   { key: 'granit_chabany', at: c(10, 124), resource: 'granit', amount: 2, label: 'Carrière de Chabany', ring: 2 },
   { key: 'peage_railleres', at: c(20, 138), resource: 'ecus', amount: 350, label: 'Péage des Raillères', ring: 2 },
   { key: 'sel_pouzet', at: c(34, 76), resource: 'sel', amount: 2, label: 'Grenier à sel de Pouzet', ring: 2 },
@@ -298,9 +301,6 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'sel_dole', at: c(129, 25), resource: 'sel', amount: 2, label: 'Grenier à sel du Bois de Dole', ring: 2 },
   { key: 'fer_gouttenoire', at: c(138, 46), resource: 'fer', amount: 2, label: 'Minière de Gouttenoire', ring: 2 },
   { key: 'essence_muron', at: c(154, 46), resource: 'essence', amount: 2, label: 'Brûlerie du Bois Muron', ring: 2 },
-  { key: 'granit_rorie', at: c(156, 62), resource: 'granit', amount: 2, label: 'Carrière de la Rorie', ring: 2 },
-  { key: 'peage_creux', at: c(125, 51), resource: 'ecus', amount: 350, label: 'Péage du Creux du Loup', ring: 2 },
-  { key: 'fer_petel', at: c(111, 64), resource: 'fer', amount: 2, label: 'Minière de la Loge Pétel', ring: 2 },
   { key: 'fildor_villeneuve', at: c(151, 31), resource: 'filDor', amount: 2, label: 'Filature de Villeneuve', ring: 2 },
   // Pays de Noirétable
   { key: 'bois_souches', at: c(117, 142), resource: 'bois', amount: 2, label: 'Coupe des Trois Souches', ring: 2 },
@@ -1033,9 +1033,9 @@ function crediter(b: Builder, obj: MapObject): void {
   const acces = START_KEYS.map((_, k) => Math.trunc((portee(champs[k][i]) + portee(fermes[k][i])) / 2));
   const tous = Math.max(1, acces.reduce((t, a) => t + a, 0));
   for (let k = 0; k < START_KEYS.length; k++) {
-    /* Ce que d'autres convoitent, on ne le garde pas toujours : chacun compte sa part de chance. Sans cela, un coin
-       perdu que personne ne dispute vaut autant qu'un pays partagé avec un voisin, et c'est lui qui gagne. */
-    const part = Math.trunc((acces[k] * acces[k]) / tous);
+    /* Ce que d'autres convoitent, on ne le garde pas toujours : la moitié du compte va aux chances de le garder. Sans
+       elle, le coin perdu que nul ne dispute gagne toujours ; avec elle seule, c'est le carrefour du pays. */
+    const part = Math.trunc((acces[k] * (tous + acces[k])) / (2 * tous));
     attribue[k] += Math.trunc((net * part) / 10000);
     compte[k] += part;
   }

@@ -114,7 +114,7 @@ describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
       for (let r = -2; r <= 2; r++) for (let k = -2; k <= 2; k++) if ((buildTerrain().flags[idx(o.at.col + k, o.at.row + r)] ?? 0) & CELL_ROAD) return true;
       return false;
     };
-    for (const p of ['de la Noviche', 'du Creux du Loup', 'des Mazioux']) {
+    for (const p of ['de la Noviche', 'du Marais', 'des Mazioux']) {
       const peage = de('mine').find((o) => o.data['name'] === `Péage ${p}`);
       expect(peage && voie(peage), p).toBe(true);
     }
