@@ -31,6 +31,7 @@ export function buildWorld(graine: number): WorldMap {
     return { ...o, at, footprint, entrance: { col: at.col + o.entrance.col - o.at.col, row: at.row + o.entrance.row - o.at.row } };
   });
   return {
+    metresParCase: 76.6,
     cols: COLS,
     rows: ROWS,
     terrain: lire(p.terrain, new Uint8Array(n)),

@@ -151,6 +151,8 @@ export const BLOCK_SIZE = 32;
 export interface WorldMap {
   /** la carte dont ce monde est tiré (`packages/map/src/versions.ts`) ; absente des mondes d'avant */
   version?: string;
+  /** côté d'une case sur le terrain, en mètres ; absent : 108,5 (carte de 113 × 184) */
+  metresParCase?: number;
   cols: number;
   rows: number;
   /** index dans TERRAINS */
