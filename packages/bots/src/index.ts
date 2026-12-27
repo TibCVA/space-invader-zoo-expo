@@ -99,12 +99,14 @@ export { planLevelUp, planEquip, skillOfferValue } from './hero.js';
  * millisecondes : une limite chronométrée rendrait le plan dépendant de la
  * machine et casserait la rejouabilité.
  *
- * Ils sont serrés pour une raison mesurée : `applyCommand` coûte
+ * Ils sont serrés pour une raison mesurée : `applyCommand` coûtait
  * environ 27 ms en partie à cinq, dont la quasi-totalité en `hashState`, qui
  * repasse sur l'état entier à chaque commande. Comme la validation du plan
  * passe *par* `applyCommand`, chaque commande refusée coûte aussi cher qu'une
  * commande retenue. Tolérer quatre-vingt-dix refus, c'était s'autoriser deux
  * secondes et demie de calcul pur perdu, pour un budget de tour de 400 ms.
+ * Une commande coûte aujourd'hui 2 à 4 ms ; les plafonds restent, car les
+ * desserrer changerait les coups joués.
  */
 const BUDGET = {
   /** classements de cibles autorisés pour un tour entier (un champ de marche chacun) */

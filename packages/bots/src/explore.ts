@@ -38,7 +38,7 @@ import {
 } from '@auvergne/engine';
 
 import { armyPowerOf, considerEngagement, profileArmy, type EngagementKind } from './army.js';
-import { bp, cells, sameCell, travelEstimate, type Perception } from './common.js';
+import { CARTE_DE_REGLAGE, bp, cells, sameCell, travelEstimate, type Perception } from './common.js';
 import { plancherDeGarnison } from './evaluate.js';
 import { meneLaCampagne } from './hero.js';
 import type { BotProfile, ObjectiveKind } from './profiles.js';
@@ -241,6 +241,9 @@ function capitaineDe(state: GameState, town: TownState): HeroInstance | null {
   return h && h.owner === town.owner && h.inTown === town.uid ? h : null;
 }
 
+/** Rayon d'action de la tête autour de sa capitale, à l'échelle du pays (0 = sans borne). */
+export const laisseSur = (world: Pick<WorldMap, 'rows'>, profile: BotProfile): number => Math.round((profile.explore.leash * world.rows) / CARTE_DE_REGLAGE.rows);
+
 export function rankTargets(
   state: GameState,
   world: WorldMap,
@@ -258,7 +261,7 @@ export function rankTargets(
   const perDay = Math.max(1, hero.movementMax);
   const joursRestants = Math.max(7, options.maxWeeks * 7 - state.turn);
   const foyer = view.capital ? view.capital.at : hero.at;
-  const laisse = tete ? profile.explore.leash : 0;
+  const laisse = tete ? laisseSur(world, profile) : 0;
   const out: Target[] = [];
 
   /** Journées de marche en millièmes : la journée en cours est déjà payée, les suivantes non. */

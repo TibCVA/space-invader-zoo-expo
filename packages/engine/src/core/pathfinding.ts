@@ -58,14 +58,15 @@ interface WorldCache {
   blockMask: Int32Array;
   generation: number;
   costTables: Map<string, Uint16Array>;
+  /** trajets déjà calculés sur ce monde, tant que `revision` est celle du jour */
+  trajets: Map<string, { path: MapCoord[]; costs: number[] } | null>;
+  revision: number;
 }
 
 const caches = new WeakMap<WorldMap, WorldCache>();
 
-/** Révision globale : toute commande appliquée invalide le cache de trajets. */
+/** Révision globale : toute commande appliquée périme les trajets de tous les mondes. */
 let pathRevision = 0;
-const pathCache = new Map<string, { path: MapCoord[]; costs: number[] } | null>();
-let pathCacheRevision = -1;
 
 /** À appeler après chaque commande : les héros ont pu bouger. */
 export function bumpPathRevision(): void {
@@ -80,7 +81,6 @@ export function invalidateWorldCache(world: WorldMap): void {
 
 /** Purge complète, réservée aux tests et aux changements de partie. */
 export function invalidatePathCache(): void {
-  pathCache.clear();
   pathRevision++;
 }
 
@@ -211,6 +211,8 @@ function cacheOf(state: GameState, world: WorldMap): WorldCache {
       blockMask: new Int32Array(1),
       generation: 0,
       costTables: new Map(),
+      trajets: new Map(),
+      revision: pathRevision,
     };
     const nblocks = cache.graph.bcols * cache.graph.brows;
     cache.blockMask = new Int32Array(nblocks);
@@ -540,18 +542,19 @@ export function computePath(
   if (to.col < 0 || to.row < 0 || to.col >= world.cols || to.row >= world.rows) return null;
   if (sameCoord(hero.at, to)) return { path: [], costs: [] };
 
-  if (pathCacheRevision !== pathRevision) {
-    pathCache.clear();
-    pathCacheRevision = pathRevision;
+  const cache = cacheOf(state, world);
+  if (cache.revision !== pathRevision) {
+    cache.trajets.clear();
+    cache.revision = pathRevision;
   }
   const cacheKey = `${hero.uid}|${hero.at.col},${hero.at.row}|${to.col},${to.row}|${state.weather.current}`;
-  if (pathCache.has(cacheKey)) {
-    const hit = pathCache.get(cacheKey);
+  if (cache.trajets.has(cacheKey)) {
+    const hit = cache.trajets.get(cacheKey);
     return hit ? { path: hit.path.map((c) => ({ ...c })), costs: hit.costs.slice() } : null;
   }
 
-  const result = computePathUncached(world, state, hero, to);
-  pathCache.set(cacheKey, result);
+  const result = computePathUncached(world, state, hero, to, cache);
+  cache.trajets.set(cacheKey, result);
   return result ? { path: result.path.map((c) => ({ ...c })), costs: result.costs.slice() } : null;
 }
 
@@ -560,8 +563,8 @@ function computePathUncached(
   state: GameState,
   hero: HeroInstance,
   to: MapCoord,
+  cache: WorldCache,
 ): { path: MapCoord[]; costs: number[] } | null {
-  const cache = cacheOf(state, world);
   const mods = safeEffects(state, hero);
   const costs = costTableFor(state, world, cache, mods);
 
@@ -683,30 +686,37 @@ export function champDeMarche(
   for (const i of arrets.gardes) terme[i] = 1;
   const depart = hero.at.row * cols + hero.at.col;
 
+  /* Des seaux plutôt qu'un tas : large comme le pas le moins cher, un seau ne reçoit plus rien quand
+     vient son tour, et ses cases sont toutes à leur juste prix sans qu'on ait à les trier. */
+  let largeur = 0xffff;
+  for (let i = 0; i < costs.length; i++) if (costs[i] !== 0 && costs[i] < largeur) largeur = costs[i];
   const repandre = (dist: Int32Array, fermees: Uint8Array): Int32Array => {
-    const tas = new Heap(cache);
     dist[depart] = 0;
-    tas.push(depart, 0);
+    const seaux: number[][] = [[depart]];
     const fini = new Uint8Array(cols * rows);
-    while (tas.size > 0) {
-      const cur = tas.pop();
-      if (fini[cur]) continue;
-      fini[cur] = 1;
-      if (fermees[cur] && cur !== depart) continue;
-      const col = cur % cols;
-      const row = (cur - col) / cols;
-      for (let d = 0; d < 8; d++) {
-        const { dc, dr } = DIRECTIONS[d];
-        const nc = col + dc;
-        const nr = row + dr;
-        if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
-        const j = nr * cols + nc;
-        const base = costs[j];
-        if (base === 0 || fini[j] || cache.staticBlocked[j] === 1) continue;
-        const c = dist[cur] + (dc !== 0 && dr !== 0 ? Math.trunc((base * DIAGONAL_NUM) / DIAGONAL_DEN) : base);
-        if (dist[j] >= 0 && dist[j] <= c) continue;
-        dist[j] = c;
-        tas.push(j, c);
+    for (let s = 0; s < seaux.length; s++) {
+      for (const cur of seaux[s] ?? []) {
+        if (fini[cur] === 1) continue;
+        fini[cur] = 1;
+        if (fermees[cur] === 1 && cur !== depart) continue;
+        const ici = dist[cur];
+        const col = cur % cols;
+        const ouest = col === 0 ? 0 : -1;
+        const est = col === cols - 1 ? 0 : 1;
+        for (let dr = -cols; dr <= cols; dr += cols) {
+          for (let dc = ouest; dc <= est; dc++) {
+            const j = cur + dr + dc;
+            if (j < 0 || j >= dist.length) continue;
+            const base = costs[j];
+            if (base === 0 || fini[j] === 1 || cache.staticBlocked[j] === 1) continue;
+            const c = ici + (dc !== 0 && dr !== 0 ? Math.trunc((base * DIAGONAL_NUM) / DIAGONAL_DEN) : base);
+            if (dist[j] >= 0 && dist[j] <= c) continue;
+            dist[j] = c;
+            const seau = seaux[Math.trunc(c / largeur)];
+            if (seau) seau.push(j);
+            else seaux[Math.trunc(c / largeur)] = [j];
+          }
+        }
       }
     }
     return dist;

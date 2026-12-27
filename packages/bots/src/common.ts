@@ -167,7 +167,11 @@ export interface Perception {
   readonly frontier: MapCoord[];
 }
 
+/** La carte sur laquelle les réglages en cases ont été choisis : une autre taille les reçoit à proportion. */
+export const CARTE_DE_REGLAGE = { cols: 113, rows: 184 } as const;
+
 const FRONTIER_STRIDE = 4;
+/** Points de lisière gardés sur la carte de réglage : le double de pays en garde le double, aussi serrés. */
 const FRONTIER_MAX = 96;
 
 /**
@@ -354,9 +358,10 @@ function sampleFrontier(state: GameState, world: WorldMap, player: PlayerId): Ma
       out.push({ col, row });
     }
   }
-  if (out.length <= FRONTIER_MAX) return out;
+  const max = Math.round((FRONTIER_MAX * fog.length) / (CARTE_DE_REGLAGE.cols * CARTE_DE_REGLAGE.rows));
+  if (out.length <= max) return out;
   // Sous-échantillonnage régulier : déterministe, sans PRNG.
-  const step = Math.ceil(out.length / FRONTIER_MAX);
+  const step = Math.ceil(out.length / max);
   const trimmed: MapCoord[] = [];
   for (let i = 0; i < out.length; i += step) trimmed.push(out[i]);
   return trimmed;

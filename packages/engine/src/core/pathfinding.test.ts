@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAP_COLS, MAP_ROWS } from '../types.js';
-import { computePath, invalidatePathCache, pathDayCount, pathDays } from './pathfinding.js';
+import { MAP_COLS, MAP_ROWS, TERRAINS } from '../types.js';
+import { champDeMarche, computePath, invalidatePathCache, pathDayCount, pathDays } from './pathfinding.js';
 import { stepCost } from './movement.js';
 import { areAdjacent } from './util.js';
 import { heroOf, newGame } from './test-helpers.js';
@@ -166,6 +166,52 @@ describe('A* hiérarchique', () => {
     const { state, world } = newGame(11);
     const hero = state.heroes[heroOf(state, 'P1')];
     expect(computePath(world, state, hero, hero.at)).toEqual({ path: [], costs: [] });
+  });
+
+  it('deux cartes dans un même processus ne se prêtent pas leurs trajets', () => {
+    const { state, world } = newGame(11);
+    const hero = state.heroes[heroOf(state, 'P1')];
+    const but = { col: hero.at.col + 12, row: hero.at.row + 18 };
+    /* La même partie dans un pays tout en rochers : même héros, même départ, même but, autre prix. */
+    const rocheux = { ...world, terrain: world.terrain.map((t) => (TERRAINS[t] === 'eau' ? t : TERRAINS.indexOf('rocher'))) };
+    const seul = (w: typeof world) => {
+      invalidatePathCache();
+      return computePath(w, state, hero, but);
+    };
+    const [ici, la] = [seul(world), seul(rocheux)];
+    expect(la).not.toEqual(ici);
+    for (let i = 0; i < 2; i++) {
+      expect(computePath(world, state, hero, but)).toEqual(ici);
+      expect(computePath(rocheux, state, hero, but)).toEqual(la);
+    }
+  });
+
+  it('le champ de marche donne à chaque case le prix de sa meilleure voisine, plus le pas', () => {
+    const { state, world } = newGame(11);
+    const hero = state.heroes[heroOf(state, 'P1')];
+    /* Ni lieu, ni cité, ni autre héros : il ne reste que le terrain, dont on connaît le prix. */
+    const nu = { ...world, objects: [] };
+    state.heroes = { [hero.uid]: hero };
+    state.towns = {};
+    const champ = champDeMarche(nu, state, hero);
+    const { cols, rows } = nu;
+    let atteintes = 0;
+    for (let i = 0; i < champ.length; i++) {
+      const [col, row] = [i % cols, Math.floor(i / cols)];
+      let meilleur = -1;
+      for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++) {
+        for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++) {
+          const voisin = champ[r * cols + c];
+          if ((c === col && r === row) || voisin < 0) continue;
+          const total = voisin + stepCost(nu, state, { col: c, row: r }, { col, row }, []);
+          if (meilleur < 0 || total < meilleur) meilleur = total;
+        }
+      }
+      if (champ[i] >= 0) atteintes++;
+      if (col === hero.at.col && row === hero.at.row) expect(champ[i]).toBe(0);
+      else expect(champ[i]).toBe(meilleur > 1e9 ? -1 : meilleur);
+    }
+    expect(atteintes).toBeGreaterThan(champ.length / 2);
   });
 });
 

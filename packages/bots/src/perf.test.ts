@@ -15,11 +15,14 @@
  *  - la décision de l'IA, elle, ne lit jamais l'horloge (les budgets internes
  *    du planificateur sont comptés en opérations), donc le plan reste le même
  *    quelle que soit la vitesse de la machine.
+ *
+ * Les bornes sont celles du confort de jeu : la grande carte tient les mêmes.
  */
 import { describe, expect, it } from 'vitest';
 
 import { bootstrapEngine } from '@auvergne/game';
-import { START_SETS, buildWorld } from '@auvergne/map';
+import { START_SETS } from '@auvergne/map';
+import { construireMonde } from '@auvergne/map/versions';
 import {
   applyCommand,
   createGame,
@@ -71,9 +74,8 @@ function millis(): number {
 }
 
 /** Joue `turns` tours à cinq bannières en chronométrant chaque plan. */
-function measure(turns: number, seed: number): Sample[] {
+function measure(world: WorldMap, turns: number, seed: number): Sample[] {
   resetBotMemory();
-  const world: WorldMap = buildWorld(seed);
   let state: GameState = createGame(setupFive(seed), world);
   const samples: Sample[] = [];
 
@@ -107,11 +109,11 @@ function quantile(values: readonly number[], q: number): number {
   return sorted[index];
 }
 
-describe('budget de réflexion', () => {
-  it('tient les budgets de début et de fin de partie à cinq bannières', () => {
+describe.each(['4.0.0-forez', '5.0.0-forez'])('budget de réflexion, carte %s', (carte) => {
+  it('tient les budgets de début et de fin de partie à cinq bannières', async () => {
     // Une partie « standard » dure douze semaines ; 5 × 7 × 11 = 385 tours
     // couvre largement la huitième semaine, où l'on mesure la fin de partie.
-    const samples = measure(360, 424242);
+    const samples = measure(await construireMonde(carte, 424242), 360, 424242);
     expect(samples.length).toBeGreaterThan(100);
 
     const early = samples.filter((s) => s.week <= 3).map((s) => s.ms);
@@ -128,7 +130,7 @@ describe('budget de réflexion', () => {
     const lateWorst = Math.max(...late);
 
     process.stdout.write(
-      `\n  réflexion IA à cinq bannières\n` +
+      `\n  réflexion IA à cinq bannières, carte ${carte}\n` +
         `    début (≤ S3) : médiane ${earlyMedian.toFixed(0)} ms · p95 ${earlyP95.toFixed(0)} ms · ` +
         `pire ${earlyWorst.toFixed(0)} ms   (budget ${BUDGET_EARLY_MS} ms)\n` +
         `    fin   (≥ S8) : médiane ${lateMedian.toFixed(0)} ms · p95 ${lateP95.toFixed(0)} ms · ` +
@@ -148,9 +150,9 @@ describe('budget de réflexion', () => {
     expect(lateWorst).toBeLessThan(BUDGET_LATE_MS);
   }, 300_000);
 
-  it('le premier tour, le plus coûteux en découverte, reste sous le budget', () => {
+  it('le premier tour, le plus coûteux en découverte, reste sous le budget', async () => {
     resetBotMemory();
-    const world = buildWorld(777);
+    const world = await construireMonde(carte, 777);
     const state = createGame(setupFive(777), world);
     const t0 = millis();
     planTurn(state, world, state.activePlayer);

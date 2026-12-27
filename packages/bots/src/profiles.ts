@@ -137,7 +137,8 @@ export interface ExploreWeights {
    *
    * Même échelle que `defenseTrigger` : une laisse de soixante-dix cases
    * bornait le prudent au tiers de l'ancienne carte, elle l'aurait laissé
-   * courir aux deux tiers de la nouvelle.
+   * courir aux deux tiers de la nouvelle. Écrite pour `CARTE_DE_REGLAGE` et
+   * mise à l'échelle des autres par `laisseSur`.
    */
   leash: number;
   /** nombre de héros affectés à la découverte pure */
