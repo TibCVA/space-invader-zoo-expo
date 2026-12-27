@@ -206,8 +206,9 @@ const INN_SITES: readonly SiteSpec[] = [
   { key: 'relais_jalerie', kind: 'auberge', at: c(77, 187), label: 'Relais de la Jalerie', clear: 1 },
 ];
 
-/** Passé la Porte du Pic Haut, la Grande Chaussée s'enfonce dans une gorge : quelqu'un y a versé. */
-const CHARRETTE = { at: c(77, 71), name: 'Charrette renversée de la Grande Chaussée', resource: 'filDor', amount: 4, ecus: 600 } as const;
+/** Passé la Porte du Pic Haut, la Grande Chaussée s'enfonce dans une gorge : à la sortie, quelqu'un a versé. Jamais
+ *  dans la gorge elle-même, large d'une case : une charrette ne se combat pas, et la route serait fermée. */
+const CHARRETTE = { at: c(79, 74), name: 'Charrette renversée de la Grande Chaussée', resource: 'filDor', amount: 4, ecus: 600 } as const;
 
 interface MineSpec {
   key: string;
@@ -297,7 +298,7 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'fer_gouttenoire', at: c(138, 46), resource: 'fer', amount: 2, label: 'Minière de Gouttenoire', ring: 2 },
   { key: 'essence_muron', at: c(154, 46), resource: 'essence', amount: 2, label: 'Brûlerie du Bois Muron', ring: 2 },
   { key: 'granit_rorie', at: c(156, 62), resource: 'granit', amount: 2, label: 'Carrière de la Rorie', ring: 2 },
-  { key: 'peage_combes', at: c(123, 59), resource: 'ecus', amount: 350, label: 'Péage des Combes', ring: 2 },
+  { key: 'peage_creux', at: c(125, 51), resource: 'ecus', amount: 350, label: 'Péage du Creux du Loup', ring: 2 },
   { key: 'fer_petel', at: c(111, 64), resource: 'fer', amount: 2, label: 'Minière de la Loge Pétel', ring: 2 },
   { key: 'fildor_villeneuve', at: c(151, 31), resource: 'filDor', amount: 2, label: 'Filature de Villeneuve', ring: 2 },
   // Pays de Noirétable
@@ -308,7 +309,7 @@ const MINE_SITES: readonly MineSpec[] = [
   { key: 'fer_clos', at: c(102, 161), resource: 'fer', amount: 2, label: 'Minière des Clos', ring: 2 },
   { key: 'essence_rambe', at: c(110, 130), resource: 'essence', amount: 2, label: 'Brûlerie du Puy de Rambe', ring: 2 },
   { key: 'sel_os', at: c(107, 107), resource: 'sel', amount: 2, label: 'Grenier à sel des Os', ring: 2 },
-  { key: 'essence_vimort', at: c(130, 150), resource: 'essence', amount: 2, label: 'Brûlerie du Vimort', ring: 2 },
+  { key: 'essence_grand_bois', at: c(145, 115), resource: 'essence', amount: 2, label: 'Brûlerie du Grand Bois', ring: 2 },
   { key: 'fildor_pra', at: c(155, 128), resource: 'filDor', amount: 2, label: 'Filature de la Pra', ring: 2 },
   // Marche de La Renaudie
   { key: 'bois_cher', at: c(123, 251), resource: 'bois', amount: 2, label: 'Coupe du Cher du Loup', ring: 2 },
@@ -1087,7 +1088,40 @@ function tropPresDUneCapitale(at: MapCoord, rayon = DEGAGEMENT_CAPITALE): boolea
 /** Les familles qui viennent toujours avec une garde : `place` les refuse au pied d'une capitale. */
 const TOUJOURS_GARDES: ReadonlySet<string> = new Set(['artefact', 'mine', 'banque', 'garde']);
 
-/** Y a-t-il déjà, trop près, un lieu qui ressemble à celui qu'on veut poser ? */
+/** Ce qui se ramasse ou se combat libère la place ; tout le reste y est pour la partie. */
+const S_EN_VA: ReadonlySet<string> = new Set(['coffre', 'ressource', 'artefact', 'garde']);
+/** Demi-côté de la fenêtre où l'on cherche le contournement. */
+const FENETRE = 4;
+
+/**
+ * Un lieu posé ici fermerait-il pour de bon un passage d'une case ? On regarde si ses voisines libres se rejoignent
+ * encore sans lui, à quatre cases à la ronde. Une caravane dans un défilé ne se combat pas : la route serait perdue.
+ */
+function boucheLePassage(b: Builder, col: number, row: number): boolean {
+  const libre = (c2: number, r2: number): boolean =>
+    c2 >= 0 && r2 >= 0 && c2 < COLS && r2 < ROWS && (c2 !== col || r2 !== row) &&
+    b.occupied[r2 * COLS + c2] === 0 && passable(b.ctx, r2 * COLS + c2);
+  const autour: number[] = [];
+  for (let k = 0; k < 8; k++) if (libre(col + NDC[k], row + NDR[k])) autour.push((row + NDR[k]) * COLS + col + NDC[k]);
+  if (autour.length < 2) return false;
+  const vues = new Set<number>([autour[0]]);
+  const file = [autour[0]];
+  let reste = autour.length - 1;
+  while (file.length > 0 && reste > 0) {
+    const i = file.pop() as number;
+    for (let k = 0; k < 8; k++) {
+      const [c2, r2] = [(i % COLS) + NDC[k], ((i / COLS) | 0) + NDR[k]];
+      const j = r2 * COLS + c2;
+      if (Math.max(Math.abs(c2 - col), Math.abs(r2 - row)) > FENETRE || !libre(c2, r2) || vues.has(j)) continue;
+      vues.add(j);
+      file.push(j);
+      if (autour.includes(j)) reste--;
+    }
+  }
+  return reste > 0;
+}
+
+/** Y a-t-il déjà, trop près, un lieu qui ressemble à celui qu'on veut poser ? Et ne bouche-t-il rien ? */
 function assezLoin(
   b: Builder,
   kind: string,
@@ -1125,15 +1159,11 @@ function assezLoin(
     }
   }
   /* 3 — l'écart de la clef pleine : même nature, même ressource. */
-  const cle = cleEspacement(kind, data);
-  const deja = b.parCle.get(cle);
-  if (!deja || deja.length === 0) return true;
   const voulu = ecartRelache(kind, data, facteurBp);
-  if (voulu <= 0) return true;
-  for (const t of deja) {
+  for (const t of b.parCle.get(cleEspacement(kind, data)) ?? []) {
     if (Math.max(Math.abs(t.col - col), Math.abs(t.row - row)) < voulu) return false;
   }
-  return true;
+  return S_EN_VA.has(kind) || !boucheLePassage(b, col, row);
 }
 
 function passable(ctx: ObjectContext, i: number): boolean {

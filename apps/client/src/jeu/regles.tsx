@@ -116,6 +116,7 @@ const PLANCHES: readonly Planche[] = [
     ),
     points: [
       ['mine', <>Une mine prise porte vos couleurs. Un adversaire peut vous la reprendre : passez la voir.</>],
+      ['epee', <>Une troupe barre un passage ? On la <b>force</b>, ou on fait <b>le tour</b>.</>],
       ['parchemin', <>Percez les <b>Trois Rochers</b>, trouvez le <b>trésor de Cervières</b>, et passez saluer Mimi au Lac.</>],
     ],
     qui: 'mimi',

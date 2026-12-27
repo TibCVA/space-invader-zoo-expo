@@ -174,9 +174,9 @@ const FORCES: readonly { id: Force; nom: string; texte: string }[] = [
   { id: 'expert', nom: 'Comte', texte: 'Chaque erreur se paie, dès la deuxième semaine. Chaque réussite aussi, mais mieux.' },
 ];
 export const DUREES: readonly { id: GameSetup['duration']; nom: string; texte: string }[] = [
-  { id: 'eclair', nom: 'Éclair', texte: 'On marche plus vite. La trêve de Dieu protège les capitales cinq jours seulement.' },
-  { id: 'standard', nom: 'Standard', texte: 'Le bon rythme. Trêve de Dieu : huit jours pour bâtir à l’abri.' },
-  { id: 'saga', nom: 'Saga', texte: 'On prend son temps : douze jours de trêve avant le premier siège.' },
+  { id: 'eclair', nom: 'Éclair', texte: 'On marche plus vite. La trêve de Dieu protège les capitales huit jours seulement.' },
+  { id: 'standard', nom: 'Standard', texte: 'Le bon rythme. Trêve de Dieu : deux semaines pour bâtir à l’abri.' },
+  { id: 'saga', nom: 'Saga', texte: 'On prend son temps : dix-huit jours de trêve avant le premier siège.' },
 ];
 const IDS: readonly PlayerId[] = ['P1', 'P2', 'P3', 'P4', 'P5'];
 

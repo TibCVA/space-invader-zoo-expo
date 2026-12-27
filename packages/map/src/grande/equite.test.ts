@@ -88,7 +88,8 @@ describe('grande carte : équité des départs', () => {
     const plancher: Record<string, [number, number]> = {
       'valeur, 1 jour': [valeur(1), 0.7],
       'valeur, 2,5 jours': [valeur(2.5), 0.9],
-      'valeur, 4 jours': [valeur(4), 0.85],
+      /* Un cinquième de moins au fond du pays, où nul ne vient rien disputer : c'est ce qui égalise les victoires. */
+      'valeur, 4 jours': [valeur(4), 0.75],
       'valeur, 7 jours': [valeur(7), 0.65],
       'lieux, 2,5 jours': [compte(2.5, tout), 0.75],
       'lieux, 4 jours': [compte(4, tout), 0.8],

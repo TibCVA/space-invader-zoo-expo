@@ -403,3 +403,25 @@ describe.each(GRAINES)('grande carte : les postes tiennent les voies, graine %d'
     for (const o of w.objects) if (o.kind === 'mine') expect(vu[idx(o.entrance.col, o.entrance.row)], String(o.data['name'])).toBe(1);
   });
 });
+
+describe('grande carte : aucun lieu ne bouche une route', () => {
+  /* 20258735 : une caravane dans le défilé de Cornillon envoyait Viscomtat à huit jours de son bourg. */
+  it.each([...GRAINES, 20258735])('gardes vaincus et butin pris, graine %d', (g) => {
+    const w = buildWorld(g);
+    const pose = new Uint8Array(CELLS);
+    for (const o of w.objects) {
+      if (['coffre', 'ressource', 'artefact', 'garde'].includes(o.kind)) continue;
+      for (const f of o.footprint) pose[idx(f.col, f.row)] = 1;
+    }
+    const cites = w.objects.filter((o) => o.kind === 'ville' || o.kind === 'village').map((o) => ({ nom: String(o.data['name']), i: idx(o.entrance.col, o.entrance.row) }));
+    for (const { i } of cites) pose[i] = 0;
+    DEPARTS.forEach((de, k) => {
+      const [nu, plein] = [marche(w, de).dist, marche(w, de, pose).dist];
+      for (const { nom, i } of cites) {
+        expect(plein[i], `${START_KEYS[k]} → ${nom}`).toBeGreaterThanOrEqual(0);
+        /* Contourner une auberge ici ou là coûte un peu ; un passage fermé coûte des journées. */
+        expect((plein[i] - nu[i]) / JOUR, `${START_KEYS[k]} → ${nom}`).toBeLessThanOrEqual(0.5);
+      }
+    });
+  });
+});
