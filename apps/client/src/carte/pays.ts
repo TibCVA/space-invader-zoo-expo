@@ -206,7 +206,7 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
       pres: [['chene', 1, ton(1.2, 1.15, 0.7)]],
       buissons: [['buisson', 1, ton(1.1, 1.15, 0.75)]],
       sousBois: [['epis', 0.2, ton(2.1, 1.75, 1)], ['fougere', 0.15, VERT]],
-      herbes: [['epis', 0.5, ton(1.95, 1.55, 0.95)], ['coquelicot', 0.4, ton(1.2, 1, 1, 0)], ['bleuet', 0.12, SEC]],
+      herbes: [['epis', 0.42, ton(1.95, 1.55, 0.95)], ['coquelicot', 0.27, ton(1.2, 1, 1, 0)], ['bleuet', 0.12, SEC]],
     },
     signes: [['gerbes', 'pre', 0.045], ['meulon', 'pre', 0.025], ['epouvantail', 'pre', 0.012]],
     lumiere: { soleil: [1.06, 1, 0.86], ciel: [0.94, 1.01, 1.06], ambiante: 1, expo: 1.05, sature: 1.05, ombres: [0.99, 0.99, 1.02], lumieres: [1.06, 1.02, 0.91] },
