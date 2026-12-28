@@ -52,6 +52,7 @@ import {
   invalidateWorldCache,
   isExplored,
   estGrandeCarte,
+  soireeDe,
   recruitCost,
   revealFog,
   sameCoord,
@@ -1260,6 +1261,7 @@ function visitSeal(state: GameState, hero: HeroInstance, obj: MapObject): GameEv
 function visitTreasury(state: GameState, hero: HeroInstance, obj: MapObject): GameEvent[] {
   const p = state.players[hero.owner];
   if (!p) return [];
+  if (soireeDe(state)) return prendreLeTresor(state, hero, obj);
   if (p.seals.length < SEALS_REQUIRED) {
     return [
       notice(
@@ -1299,6 +1301,20 @@ function visitTreasury(state: GameState, hero: HeroInstance, obj: MapObject): Ga
   events.push(...startClaim(state, hero.owner));
   events.push(visited(hero, obj, 'proclamation'));
   return events;
+}
+
+/** Le temps d'une soirée, pas de Sceaux ni de proclamation : la porte est ouverte à qui a battu la garde. */
+function prendreLeTresor(state: GameState, hero: HeroInstance, obj: MapObject): GameEvent[] {
+  if (obj.owner === hero.owner) return [notice(hero.owner, 'La Maison du Trésor est déjà à vous. Le greffier fait semblant de travailler.', 'info')];
+  const avant = obj.owner;
+  obj.owner = hero.owner;
+  markVisited(obj, hero.owner);
+  const p = playerName(state, hero.owner);
+  return [
+    notice(null, avant ? `${p} prend la Maison du Trésor à ${playerName(state, avant)}. Le greffier rature.` : `${p} prend la Maison du Trésor. Le greffier demande comment ça s’écrit.`, 'danger'),
+    ...grantXp(state, hero, OBJECT_TUNING.xpSeal),
+    visited(hero, obj, 'proclamation'),
+  ];
 }
 
 /* — Villages et cités — */

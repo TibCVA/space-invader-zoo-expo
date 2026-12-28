@@ -8,13 +8,39 @@
  */
 import type { CombatState, GameState } from '../types.js';
 
-export interface Regles {
-  readonly numero: number;
+/** La partie d'une soirée : quand elle s'arrête, comment on compte, et ce que chacun trouve en arrivant. */
+export interface Soiree {
+  /** au soir de ce jour, le meilleur conquérant l'emporte */
+  readonly jours: number;
+  /** dernier jour où les capitales des joueurs sont intouchables */
+  readonly treve: number;
+  readonly points: { readonly capitale: number; readonly bourg: number; readonly tresor: number; readonly lieu: number; readonly bataille: number };
+  /** la capitale est déjà en partie bâtie : demeures jusqu'à ce rang, et ces ouvrages-là */
+  readonly demeures: number;
+  readonly ouvrages: readonly string[];
+  /** troupes de la maison, par rang : ce qui suit le premier héros en plus de son escorte, et ce qui garde les murs */
+  readonly armee: readonly (readonly [rang: number, nombre: number])[];
+  readonly garnison: readonly (readonly [rang: number, nombre: number])[];
 }
 
+export interface Regles {
+  readonly numero: number;
+  readonly soiree: Soiree | null;
+}
+
+const SOIREE: Soiree = {
+  jours: 35,
+  treve: 4,
+  points: { capitale: 10, bourg: 5, tresor: 5, lieu: 1, bataille: 3 },
+  demeures: 3,
+  ouvrages: ['taverne', 'hotel_ville_1', 'marche', 'palissade'],
+  armee: [[1, 10], [2, 8], [3, 6]],
+  garnison: [[1, 14], [2, 6]],
+};
+
 const REGLES: Readonly<Record<number, Regles>> = {
-  1: { numero: 1 },
-  2: { numero: 2 },
+  1: { numero: 1, soiree: null },
+  2: { numero: 2, soiree: SOIREE },
 };
 
 /** Les règles des parties neuves. */

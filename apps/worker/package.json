@@ -11,6 +11,7 @@
     "equite": "tsx src/equite.ts",
     "capitales": "tsx src/capitales.ts",
     "rivaux": "tsx src/rivaux.ts",
+    "soirees": "tsx src/soirees.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

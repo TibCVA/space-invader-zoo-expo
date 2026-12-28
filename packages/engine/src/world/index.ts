@@ -44,6 +44,7 @@ import { castAdventureSpell } from './spells-adventure.js';
 import { advanceWeather, weatherModifiers } from './weather.js';
 import { gabelleIncome } from './gabelle.js';
 import { checkVictory } from './victory.js';
+import { compterLaBataille } from './conquete.js';
 import { weeklyEvent } from './week-events.js';
 import { oublierRencontres, refusRencontre, repondreRencontre, tenterRencontre } from './rencontres.js';
 
@@ -87,6 +88,7 @@ export function worldModulePack(): WorldModulePack {
     refusRencontre,
     repondreRencontre,
     oublierRencontres,
+    compterLaBataille,
   };
 }
 
@@ -316,6 +318,8 @@ export {
   victoryProgress,
 } from './victory.js';
 export type { ScoreBreakdown, VictoryProgress } from './victory.js';
+export { classementDesConquerants, clefLieuxTenus, compterLaBataille, conquete, joursAvantLaFin, lieuxTenus } from './conquete.js';
+export type { Conquete, LigneDeConquete, NatureDeConquete } from './conquete.js';
 
 /* ── Événements de semaine ──────────────────────────────────────────────── */
 
