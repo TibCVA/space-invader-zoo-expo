@@ -65,6 +65,37 @@ Ce qui reste inégal :
 
 Ce sont des ordinateurs : des joueurs jouent autrement.
 
+## Quand on croise ses rivaux
+
+```bash
+npx tsx src/rivaux.ts 12 --carte 5       # premier rival en vue, premier choc, première perte, semaine par semaine
+npx tsx src/rivaux.ts 12 --casanier      # la même chose pour qui ne sort jamais de chez lui
+```
+
+Sur la grande carte, on se croise deux fois plus tard. Les capitales sont plus loin l'une de l'autre, et il y a deux fois
+plus à ramasser chez soi. `combinaisonsDeDeparts` (`packages/map/src/starts.ts`) y réunit donc des maisons plus voisines
+que sur la première carte : à trois, la rivale la plus proche est à 6,7 jours de marche en moyenne, contre 8,3 avec les
+anciens ensembles et 4,8 sur la carte 4.
+
+Relevé entre ordinateurs « Chevalier », la première maison tenant le rôle du joueur. Jours médians :
+
+| | carte 4 | carte 5, anciens départs | carte 5, départs voisins |
+|---|---|---|---|
+| Trois maisons (24 parties) : un rival en vue | 13,5 | 31 | 28 |
+| … premier choc entre deux maisons | 17 | 25,5 | 26,5 |
+| … un rival prend quelque chose au joueur | 22 | 34,5 | 31 |
+| Quatre maisons (8 parties) : un rival en vue | 12 | 36,5 | 25 |
+| … un rival prend quelque chose au joueur | 18,5 | 37 | 25,5 |
+| Deux maisons (8, 8 et 10 parties) : un rival en vue | 15 | 32 | 29,5 |
+| … un rival prend quelque chose au joueur | 23 | 34,5 | 31,5 |
+| Partie entière à trois (6 parties) : durée | 118 | 159 | 102 |
+
+À lire sans se flatter : le retard de la carte 5 est net, le rattrapage ne l'est qu'à quatre maisons et sur la durée des
+parties. À deux et à trois, l'écart entre anciens et nouveaux départs peut venir du hasard, et l'on reste loin de la carte
+4. Aller plus près demanderait de changer la conduite des ordinateurs, ou la carte.
+
+Un joueur casanier, à trois maisons, voit son premier rival vers le 45e jour en médiane, jamais avant le 24e (12 parties).
+
 ## Ce que l'ordinateur ne sait pas faire
 
 Il ignore les laissez-passer et les dépôts des saisies : seul un joueur en profite.

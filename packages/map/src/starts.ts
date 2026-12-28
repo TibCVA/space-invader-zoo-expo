@@ -171,8 +171,8 @@ export const START_SETS: Readonly<Record<2 | 3 | 4 | 5, StartKey[][]>> = {
  * proposait la carte 4. Chaque village garde au moins une combinaison ; La Renaudie, loin de tout, reçoit la moins
  * lointaine de ses rivales.
  *
- * Cela raccourcit la route de qui va voir ses voisins, rien de plus : les ordinateurs, eux, n'en viennent pas plus tôt
- * (docs/22-GRANDE-CARTE.md, « Quand on croise ses rivaux »).
+ * Cela raccourcit la route et les parties, sans rendre le rythme de la carte 4 : les chiffres sont dans
+ * docs/22-GRANDE-CARTE.md, « Quand on croise ses rivaux ».
  */
 const SETS_GRANDE_CARTE: typeof START_SETS = {
   2: [
