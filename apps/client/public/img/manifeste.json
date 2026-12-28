@@ -2991,8 +2991,8 @@
    "categorie": "creature",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 78094,
-   "sha256": "65feb0c9c742bc3e78c2cdbd927fd877ca4a0adae5abfdae2d8faf582f8e3d88"
+   "octets": 78070,
+   "sha256": "2bc8cb477d53c727fda0be972d978e0c8324b42f2c5bf1f7fc31121fd2a2df88"
   },
   {
    "clef": "creature_heros_auguste",
@@ -3072,8 +3072,8 @@
    "categorie": "creature",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 87722,
-   "sha256": "b553d884999e880ab36dfd37c90b9090e8631b977314709ebab0a8a6b2172bb1"
+   "octets": 87660,
+   "sha256": "10e5bd641cc6426ce52a73289e1c2b7a99addec90679b4eab7de494b56bd7a70"
   },
   {
    "clef": "creature_heros_come",
@@ -3144,8 +3144,8 @@
    "categorie": "creature",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 67170,
-   "sha256": "e74db2413681655db23a2dc8ba03e4b0a6dde5774de4f0e63a903ac5baee75ab"
+   "octets": 67212,
+   "sha256": "ee315e81ed457edf6e098c508993a3fe2e6b6bb47f56f966d8344fad20ce9500"
   },
   {
    "clef": "creature_granit_t1_frappe",
@@ -3218,6 +3218,384 @@
    "hauteur": 512,
    "octets": 37626,
    "sha256": "d2c02a40bd69fc94ad730467a663147ec9dd47e9e4c5b0762d79edccb04c8643"
+  },
+  {
+   "clef": "creature_ermitage_t1_chute",
+   "fichier": "creatures/ermitage_t1_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 41024,
+   "sha256": "ee8627cdbcc4f80a1040e5b80819cd1d683ccb80e63d89405d9282418a626e1b"
+  },
+  {
+   "clef": "creature_ermitage_t1_frappe",
+   "fichier": "creatures/ermitage_t1_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 47350,
+   "sha256": "ac1041b07db3195dde99c216a3429d2160d4315ec3d49cea4a06c62b0e25fb9c"
+  },
+  {
+   "clef": "creature_ermitage_t1_up_chute",
+   "fichier": "creatures/ermitage_t1_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 35152,
+   "sha256": "002de7da3e5d48849838f5c23d05b2933490539d6f98d8f876f0c679f5fba60d"
+  },
+  {
+   "clef": "creature_ermitage_t1_up_frappe",
+   "fichier": "creatures/ermitage_t1_up_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 54864,
+   "sha256": "658c9717cc7b6dd63b366e51cba1c43baa029c09fba99a834135a7afa294bef6"
+  },
+  {
+   "clef": "creature_ermitage_t2_chute",
+   "fichier": "creatures/ermitage_t2_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 36136,
+   "sha256": "7032fcdefae75fcc2ff3ac719eb64b84628598f2551e31b4e62e926459e433fb"
+  },
+  {
+   "clef": "creature_ermitage_t2_garde",
+   "fichier": "creatures/ermitage_t2_garde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 83250,
+   "sha256": "6bcbe0059904d0a85928c1a53177e10f26e806080dcb93d678738c58bd8f8fc0"
+  },
+  {
+   "clef": "creature_ermitage_t2_up_chute",
+   "fichier": "creatures/ermitage_t2_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 46804,
+   "sha256": "b98a67f91bac44adf4d5b40e1310a09140fe5db2da12dd072c1717f86558fbb1"
+  },
+  {
+   "clef": "creature_ermitage_t2_up_garde",
+   "fichier": "creatures/ermitage_t2_up_garde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 96568,
+   "sha256": "c5a79cd0f2ad48d5871dee727af5f10e65f4b4bbe6e7dc84952681c13c98b6a8"
+  },
+  {
+   "clef": "creature_ermitage_t3_up_chute",
+   "fichier": "creatures/ermitage_t3_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 30204,
+   "sha256": "136d0ba3ee06c41f0069c4e2a940f7691bb203c761aa92a705022247d9ae0cb8"
+  },
+  {
+   "clef": "creature_ermitage_t3_up_frappe",
+   "fichier": "creatures/ermitage_t3_up_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 41780,
+   "sha256": "ac0bc39d843bf4dc29dcf723b16f0a402207b286003dea388b82a4cb2600676a"
+  },
+  {
+   "clef": "creature_ermitage_t4_chute",
+   "fichier": "creatures/ermitage_t4_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 41228,
+   "sha256": "11cbd25a31fb86b639699766c9995087ab612b57e3eb55e0c972b15448a90425"
+  },
+  {
+   "clef": "creature_ermitage_t4_garde",
+   "fichier": "creatures/ermitage_t4_garde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 73664,
+   "sha256": "44282cb618331ab7af5845989ef958da97413c1073ae82df9579787aa1fd9436"
+  },
+  {
+   "clef": "creature_ermitage_t4_up_chute",
+   "fichier": "creatures/ermitage_t4_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 62000,
+   "sha256": "c4b887c0f4c790b1883c6dd7c833189bee92909a69b7f00930e359684374f0d0"
+  },
+  {
+   "clef": "creature_ermitage_t4_up_garde",
+   "fichier": "creatures/ermitage_t4_up_garde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 75782,
+   "sha256": "e2667a61751fd991c83c984a314e9ecd1f89b1d2f4e110496e0f6c1c065adfbb"
+  },
+  {
+   "clef": "creature_ermitage_t5_chute",
+   "fichier": "creatures/ermitage_t5_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 38082,
+   "sha256": "8b27d9cee3eba314970db016a8b1836e7527ad930e36d1f6c11a508a6200c5f6"
+  },
+  {
+   "clef": "creature_ermitage_t5_frappe",
+   "fichier": "creatures/ermitage_t5_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 44714,
+   "sha256": "daa91fdb4b8b64dd8a4b7ab44e339ac2208a6cf88416cc0bbb8c08dfc0a1e305"
+  },
+  {
+   "clef": "creature_ermitage_t5_up_chute",
+   "fichier": "creatures/ermitage_t5_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 58060,
+   "sha256": "756eca32e057841ac8a5f1ee6934822b2948d9d5d08ba02ee7ef1901b0734f50"
+  },
+  {
+   "clef": "creature_ermitage_t5_up_frappe",
+   "fichier": "creatures/ermitage_t5_up_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 49254,
+   "sha256": "d4a818cc4f43f63cc8e1cb97bfd54940062b8827e1a1c8dda627e6a8bc76f51c"
+  },
+  {
+   "clef": "creature_ermitage_t6_chute",
+   "fichier": "creatures/ermitage_t6_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 56016,
+   "sha256": "4791c0df11aa1a03e4495383e749c03320494ef30cc1a39dd4323ac5c8f3e950"
+  },
+  {
+   "clef": "creature_ermitage_t6_garde",
+   "fichier": "creatures/ermitage_t6_garde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 103316,
+   "sha256": "04ec9e3fa10c3df96d4abd82d28c166cfc425212da41247cad903e87fcef44fc"
+  },
+  {
+   "clef": "creature_ermitage_t6_up_chute",
+   "fichier": "creatures/ermitage_t6_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 51080,
+   "sha256": "cdeef6c7ca78916d70c2c3b865f13f466052b2bf5586c17dd3ef28ee01c40105"
+  },
+  {
+   "clef": "creature_ermitage_t6_up_frappe",
+   "fichier": "creatures/ermitage_t6_up_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 61570,
+   "sha256": "6c47fd0c21609ea102e58d71b40039d6015f703e82b864ca423691a0cd5c8489"
+  },
+  {
+   "clef": "creature_ermitage_t7_chute",
+   "fichier": "creatures/ermitage_t7_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 36374,
+   "sha256": "4a85f9468cdf678a912ef935c0c8c8f3c67d1070f76cd8535952746503cc3fdd"
+  },
+  {
+   "clef": "creature_ermitage_t7_frappe",
+   "fichier": "creatures/ermitage_t7_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 45760,
+   "sha256": "9eee008a89f4f85f8ac19ff90210d2ddaba83d0de0537d85f99b517dc9dc2cdd"
+  },
+  {
+   "clef": "creature_ermitage_t7_up_chute",
+   "fichier": "creatures/ermitage_t7_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 48516,
+   "sha256": "a0041ad93e59b71c57961645e908636d0911570a2b9dcbcfa3822722835a467a"
+  },
+  {
+   "clef": "creature_ermitage_t7_up_garde",
+   "fichier": "creatures/ermitage_t7_up_garde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 107216,
+   "sha256": "0fc8ff9a072d259ae4584933b8525f8835161b05f7376333f153dfcaf989080b"
+  },
+  {
+   "clef": "creature_granit_t3_up_chute",
+   "fichier": "creatures/granit_t3_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 54180,
+   "sha256": "0340fd1c6f59eb230b95ecd68b6d7b25e3355f0367fcfce8335353ad3c33da70"
+  },
+  {
+   "clef": "creature_granit_t3_up_garde",
+   "fichier": "creatures/granit_t3_up_garde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 69058,
+   "sha256": "95f63921b83a2f928515cf425bc2a16232f7fd043544da989c111fbffe2c4bbc"
+  },
+  {
+   "clef": "creature_granit_t4_chute",
+   "fichier": "creatures/granit_t4_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 45706,
+   "sha256": "7f4574141a70b44cc485542084fb36c59f6d3bbf29cd12325207571e7b4fcc2f"
+  },
+  {
+   "clef": "creature_granit_t4_garde",
+   "fichier": "creatures/granit_t4_garde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 57348,
+   "sha256": "8896dcd2d241493042e248e623de5270d9cf7b72d986248d5d5fe6b089145673"
+  },
+  {
+   "clef": "creature_granit_t4_up_chute",
+   "fichier": "creatures/granit_t4_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 56854,
+   "sha256": "2bd186fba61add54e7cd1f0a1112d6adfa964d2b1cdb201aa0b2d4f0c0f90b22"
+  },
+  {
+   "clef": "creature_granit_t4_up_garde",
+   "fichier": "creatures/granit_t4_up_garde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 78348,
+   "sha256": "4295c9b1cc0a868f2360075628432afed4f3cbace3519afaecd724f37f25aa38"
+  },
+  {
+   "clef": "creature_granit_t5_chute",
+   "fichier": "creatures/granit_t5_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 57450,
+   "sha256": "427810ffecbe9e7fd512ec5af5541720df903e4801956eb6b7e5aefdcba6a146"
+  },
+  {
+   "clef": "creature_granit_t5_frappe",
+   "fichier": "creatures/granit_t5_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 68016,
+   "sha256": "f5fb6d5ee26f47f538bb84306140a8a1f1cd40d09bb81c8a1c5178db1589ecbd"
+  },
+  {
+   "clef": "creature_granit_t5_up_chute",
+   "fichier": "creatures/granit_t5_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 63870,
+   "sha256": "10843a566eebc619299b4a2b8e548c99e5fd488b98025e550422946ccf190a71"
+  },
+  {
+   "clef": "creature_granit_t5_up_frappe",
+   "fichier": "creatures/granit_t5_up_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 73876,
+   "sha256": "a9cbc1e8d9bf2dc2ca16fb199d12d622c28eb55ef36f4bd5448901d2dc8dc8a3"
+  },
+  {
+   "clef": "creature_granit_t6_chute",
+   "fichier": "creatures/granit_t6_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 44548,
+   "sha256": "f13577bf3cadcf89f0da602ee0ab7a758b3b714bc765cb77ebb4f0a71691e755"
+  },
+  {
+   "clef": "creature_granit_t6_frappe",
+   "fichier": "creatures/granit_t6_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 48726,
+   "sha256": "1618b3c874d402b8a3ba250587380d880898626fbb8a7acf15c08fa25cb84548"
+  },
+  {
+   "clef": "creature_granit_t6_up_chute",
+   "fichier": "creatures/granit_t6_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 49208,
+   "sha256": "70d80e050852ba7673d551914fa445aa29960c438a07a9145ca71bba78485d73"
+  },
+  {
+   "clef": "creature_granit_t6_up_frappe",
+   "fichier": "creatures/granit_t6_up_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 49396,
+   "sha256": "307c2e1a898929a3c8a9b80ec4df19af630906c33aac63fa41f1751a87b51cd1"
+  },
+  {
+   "clef": "creature_granit_t7_up_chute",
+   "fichier": "creatures/granit_t7_up_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 46686,
+   "sha256": "531525b257f7c7ce759556bfa0ce8b2f80a6163ee2288422eb94a61e1a586ccc"
+  },
+  {
+   "clef": "creature_granit_t7_up_frappe",
+   "fichier": "creatures/granit_t7_up_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 61666,
+   "sha256": "0f3eb8248a421955a2b6b98eb29b099afdf98a11f470936632cf8ce834829e58"
   }
  ]
 }
