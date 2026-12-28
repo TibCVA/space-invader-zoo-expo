@@ -31,24 +31,24 @@ export const attitudesDe = (id: string): Attitude[] => (['garde', 'frappe', 'chu
 /** La taille de chaque cavalier, un cheval ordinaire valant 1 : la bête, plus ce qu'on brandit au-dessus d'elle. */
 export const MONTURES: Record<HeroId, number> = {
   paul: 1.04, // grand destrier noir
-  thibaut: 1.05, // cheval de trait, longue mire
+  thibaut: 1.1, // cheval de trait, longue mire
   loic: 0.92, // mulet chargé de sel
-  matthieu: 0.98,
-  clotilde: 1.02, // jument au grand galop
-  caroline: 0.96,
+  matthieu: 1.05, // un grappin au bout de sa corde
+  clotilde: 1.05, // jument au grand galop
+  caroline: 1.03,
   thomas: 1, // bouquetin géant
   georges: 1.05, // cheval de trait bardé
-  auguste: 1.05,
+  auguste: 1.01,
   josephine: 1, // bœuf de Salers
   anastasia: 1.03,
   mathilde: 0.9, // âne et ses deux paniers
   agathe: 1, // cerf, et la chouette au poing
-  roxane: 0.95,
+  roxane: 1,
   jean: 0.95, // loup géant
   alice: 0.92, // sanglier
   ines: 0.95, // poney, haut bourdon
   gustave: 1.06, // taureau de pierre
-  come: 1.06, // cheval maigre, girouette au bout d'une perche
+  come: 1.15, // cheval maigre, girouette au bout d'une perche
   lise: 1.02, // cheval d'eau
   jules: 0.98,
 };
