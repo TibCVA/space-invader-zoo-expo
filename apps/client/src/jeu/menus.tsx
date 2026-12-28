@@ -168,9 +168,9 @@ export function Accueil(): ReactElement {
 /* ───────────────── Nouvelle partie ───────────────── */
 
 type Force = 'prudent' | 'equilibre' | 'agressif' | 'expert';
-const FORCES: readonly { id: Force; nom: string; texte: string }[] = [
-  { id: 'prudent', nom: 'Promenade', texte: 'Personne n’assiège votre capitale avant la sixième semaine. Idéal pour découvrir.' },
-  { id: 'equilibre', nom: 'Chevalier', texte: 'Des adversaires sérieux. Votre capitale est tranquille jusqu’à la quatrième semaine.' },
+const FORCES: readonly { id: Force; nom: string; texte: string; soiree?: string }[] = [
+  { id: 'prudent', nom: 'Promenade', texte: 'Personne n’assiège votre capitale avant la sixième semaine. Idéal pour découvrir.', soiree: 'Personne n’assiège votre capitale avant la troisième semaine. Idéal pour découvrir.' },
+  { id: 'equilibre', nom: 'Chevalier', texte: 'Des adversaires sérieux. Votre capitale est tranquille jusqu’à la quatrième semaine.', soiree: 'Des adversaires sérieux. Votre capitale est tranquille deux semaines, pas un jour de plus.' },
   { id: 'agressif', nom: 'Baron', texte: 'Ils sortent tôt, frappent fort, et assiègent dès la troisième semaine.' },
   { id: 'expert', nom: 'Comte', texte: 'Chaque erreur se paie, dès la deuxième semaine. Chaque réussite aussi, mais mieux.' },
 ];
@@ -348,7 +348,7 @@ export function NouvellePartie(): ReactElement {
                 {FORCES.map((f) => (
                   <button key={f.id} type="button" role="radio" aria-checked={force === f.id} className="tuile carton" onClick={() => { sonner('clic'); setForce(f.id); }}>
                     <h3>{f.nom}</h3>
-                    <div className="petit doux">{f.texte}</div>
+                    <div className="petit doux">{(soiree && f.soiree) || f.texte}</div>
                   </button>
                 ))}
               </div>
