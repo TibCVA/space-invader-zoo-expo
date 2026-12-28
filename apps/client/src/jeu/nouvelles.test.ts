@@ -89,14 +89,14 @@ describe('les nouvelles du matin', () => {
     expect(dits.filter((t) => t > 14).length).toBeLessThanOrEqual(2);
   });
 
-  it('même en pleine guerre, deux ou trois par semaine passé les premières', () => {
+  it('la guerre des autres : deux ou trois nouvelles par semaine passé les premières', () => {
     g.turn = 20;
     m = memoireNeuve(g, setup, moi, world, false);
     let n = 0;
     for (let j = 0; j < 28; j++) {
       const t = neutres()[0] ?? Object.values(g.towns).find((x) => x.owner === elle && !x.isCapital)!;
       t.owner = t.owner ? null : elle;
-      m.attente.push({ acte: 'duel', maison: elle, chez: moi, jour: g.turn + 1 });
+      m.attente.push({ acte: 'duel', maison: elle, chez: elle, jour: g.turn + 1 });
       g.seals['pamole']!.owner = j % 2 ? elle : null;
       if (matin()) n++;
     }
@@ -273,5 +273,29 @@ describe('les batailles des rivaux', () => {
     expect(duRecit(livrer(elle, 60, 1), g, setup, moi)).toEqual([]);
     expect(duRecit(livrer(elle, 1, 60), g, setup, moi)).toMatchObject([{ acte: 'defaite', maison: elle }]);
     expect(duRecit(livrer(moi, 60, 40), g, setup, moi)).toEqual([]);
+  });
+
+  it('ce que vos capitaines ont réglé pendant le tour d’un rival se dit au matin, dans les deux sens ; une cité prise s’est dite sur le moment', () => {
+    const [lui, h] = [elle, moi].map((p) => Object.values(g.heroes).find((x) => x.owner === p)!);
+    const escarmouche = (assaillants: number, defenseurs: number): GameEvent[] => {
+      g = structuredClone(depart);
+      const [a, d] = [g.heroes[lui!.uid]!, g.heroes[h!.uid]!];
+      a.army = [{ creature: 'granit_t5', count: assaillants }, null, null, null, null, null, null];
+      d.army = [{ creature: 'granit_t5', count: defenseurs }, null, null, null, null, null, null];
+      g.combat = startCombat(g, { attacker: { player: elle, hero: a.uid, army: a.army }, defender: { player: moi, hero: d.uid, town: null, army: d.army }, terrain: 'plaine', region: 'centre', siege: false } as never);
+      g.phase = 'combat';
+      g.activePlayer = elle;
+      const r = applyCommand(g, { type: 'AutoResolveCombat' }, world);
+      return [{ type: 'HeroMoved', hero: a.uid, path: [a.at], costSpent: 100 }, { type: 'CombatStarted', combat: 'C' }, ...r.events];
+    };
+    const gagnee = escarmouche(3, 60);
+    m.attente.push(...duRecit(gagnee, g, setup, moi));
+    expect(matin()).toMatchObject({ acte: 'defaite', titre: 'Vos capitaines ont repoussé Agathe' });
+    /* au troisième mois aussi, et dès le lendemain */
+    g.turn = 80;
+    m.derniere!.jour = 80;
+    m.attente.push(...duRecit(escarmouche(60, 3), Object.assign(g, { turn: 80 }), setup, moi));
+    expect(matin()).toMatchObject({ acte: 'duel', titre: 'Agathe a dispersé l’une de vos troupes' });
+    expect(duRecit([...escarmouche(60, 3), { type: 'TownCaptured', town: 'T1', by: elle }], g, setup, moi)).toEqual([]);
   });
 });

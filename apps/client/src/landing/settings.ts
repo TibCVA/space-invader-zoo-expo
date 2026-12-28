@@ -7,6 +7,8 @@
  * de données sur `<html>`, ce que la feuille de style et la scène lisent.
  */
 
+import type { Defense } from '@auvergne/bots';
+
 /** Finesse du rendu : « auto » choisit d'après l'appareil. */
 export type Finesse = 'auto' | 'eco' | 'moyen' | 'haut' | 'ultra';
 
@@ -37,6 +39,8 @@ export interface GameSettings {
   animations: 'auto' | 'completes' | 'reduites';
   /** en bataille, la caméra s'approche des grands coups */
   grandsPlans: boolean;
+  /** un rival attaque pendant son tour : quand vient-on chercher le joueur ? */
+  defense: Defense;
   /** motifs de bannière en plus de la couleur (accessibilité) */
   motifsAccessibles: boolean;
   /** la seule langue livrée ; le champ existe pour ne pas mentir au joueur */
@@ -52,6 +56,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   contrasteRenforce: false,
   animations: 'auto',
   grandsPlans: true,
+  defense: 'compte',
   motifsAccessibles: true,
   langue: 'fr',
 };
@@ -98,6 +103,7 @@ export function loadSettings(): GameSettings {
             ? 'reduites'
             : 'auto',
       grandsPlans: o.grandsPlans !== false,
+      defense: o.defense === 'toujours' || o.defense === 'jamais' ? o.defense : 'compte',
       motifsAccessibles: o.motifsAccessibles !== false,
       langue: 'fr',
     };

@@ -3643,6 +3643,15 @@
    "hauteur": 800,
    "octets": 118974,
    "sha256": "f71c11cdf9562fbf8e884f0e761e6f7788935ad62ab7cd1562cfca500504b74a"
+  },
+  {
+   "clef": "tableau_attaque",
+   "fichier": "tableaux/attaque.webp",
+   "categorie": "tableau",
+   "largeur": 1080,
+   "hauteur": 720,
+   "octets": 116206,
+   "sha256": "d987f233d6ced6905403cde95d1cd8e218a4eaedd2cd161e809131eab962b84c"
   }
  ]
 }

@@ -12,6 +12,7 @@
     "capitales": "tsx src/capitales.ts",
     "rivaux": "tsx src/rivaux.ts",
     "soirees": "tsx src/soirees.ts",
+    "remparts": "tsx src/remparts.ts",
     "batailles": "tsx src/batailles.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -20,7 +21,8 @@
     "@auvergne/content": "workspace:*",
     "@auvergne/engine": "workspace:*",
     "@auvergne/game": "workspace:*",
-    "@auvergne/map": "workspace:*"
+    "@auvergne/map": "workspace:*",
+    "@auvergne/protocol": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.12"

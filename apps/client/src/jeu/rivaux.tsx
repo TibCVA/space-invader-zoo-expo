@@ -1,6 +1,6 @@
 /** Le premier matin, les présentations : contre qui l'on joue, où ils habitent, et que c'est l'ordinateur qui les mène. */
 import { useMemo, type ReactElement } from 'react';
-import { BASE_MOVEMENT, champDeMarche, soireeDe, type GameState, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { BASE_MOVEMENT, champDeMarche, regles, soireeDe, type GameState, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { useApp } from '../state/store.js';
 import { Bouton, couleurDe, imgHeros, style } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
@@ -44,6 +44,8 @@ export function Presentations(): ReactElement | null {
     .sort((a, b) => (a.n ?? 99) - (b.n ?? 99));
   const machines = rivaux.filter(({ p }) => chefDe(g, setup, p.id) !== null).length;
   const un = rivaux.length === 1;
+  const pillards = regles(g).raidsDes > 0 && rivaux.some(({ p }) => p.kind === 'ia' && p.aiProfile !== 'prudent');
+  const conseil = soireeDe(g) ? 'Cinq semaines, pas une de plus.' : pillards ? 'Avant quinze jours, on viendra compter tes mines à ta place.' : 'Reste au chaud, et tu risques un mois sans visite.';
   return (
     <aside className="tuile presentations" aria-live="polite">
       <h4>{un ? 'Votre rival' : 'Vos rivaux'}</h4>
@@ -64,7 +66,7 @@ export function Presentations(): ReactElement | null {
       {machines === rivaux.length ? <p className="petit machine">C’est l’ordinateur qui {un ? 'joue cette maison' : 'les joue'}. Inutile de {un ? 'lui' : 'leur'} téléphoner.</p> : null}
       <div className="mimi">
         <Medaillon de="mimi" taille={52} />
-        <p className="conte">«&nbsp;{soireeDe(g) ? 'Cinq semaines, pas une de plus.' : 'Reste au chaud, et tu risques un mois sans visite.'} Va donc frapper à {un ? 'sa' : 'leur'} porte.&nbsp;»</p>
+        <p className="conte">«&nbsp;{conseil} Va donc frapper à {un ? 'sa' : 'leur'} porte.&nbsp;»</p>
       </div>
       <Bouton id="presentations-vu" taille="mini" genre="or" onClick={() => regie().seRetirer()}>J’irai frapper</Bouton>
     </aside>

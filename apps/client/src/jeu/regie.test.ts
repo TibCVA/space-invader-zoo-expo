@@ -3,15 +3,16 @@
  * magasin et le moteur de règles sont les vrais.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyCommand, chooseCombatAction, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, applyCommand, chooseCombatAction, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { installerTransport } from '../online/api.js';
 import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
-import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, poserNotice, previsualiserChemin, quitterPartie, reinitialiser, selectionner } from '../state/store.js';
+import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, passerLAppareil, poserNotice, previsualiserChemin, quitterPartie, reinitialiser, selectionner } from '../state/store.js';
 import { navigate } from '../router.js';
+import { memoireDe } from './nouvelles.js';
 import { Regie } from './regie.js';
 import { tableDeRevanche } from './revanche.js';
 import { visageDe } from './tableaux.js';
@@ -503,6 +504,68 @@ describe('les portes de la cité', () => {
     scenes.cite.mockImplementation(carton);
     expect(regie.cite).toBe(faites.find((c) => !c.liberer.mock.calls.length));
     expect(etat()).toMatchObject({ lieu: 'cite', cite: cite(), occupe: false });
+  });
+});
+
+describe('aux remparts', () => {
+  /** L'ordinateur a la main et vient d'attaquer `cible` ; l'écran est chez `ecran`. */
+  const attaque = async (cible: PlayerId, ecran: PlayerId, humains: readonly PlayerId[]): Promise<void> => {
+    const lui = depart.turnOrder.find((p) => !humains.includes(p))!;
+    const state = modifie((g) => {
+      bataille(g);
+      const c = g.combat!;
+      const h = (p: PlayerId): string => Object.values(g.heroes).find((x) => x.owner === p)!.uid;
+      c.attacker = { player: lui, hero: h(lui) };
+      c.defender = { player: cible, hero: h(cible), town: null };
+      g.players[lui]!.kind = 'ia';
+      g.activePlayer = lui;
+    });
+    const joueurs = setup.players.map((p) => ({ ...p, kind: humains.includes(p.id) ? ('humain' as const) : ('ia' as const) }));
+    chargerPartie({ state, world, setup: { ...setup, players: joueurs }, localPlayer: ecran });
+    regie.hate = 0.01;
+    await regie.entrer();
+  };
+
+  it('la bataille se propose au défenseur pendant le tour de l’ordinateur, et son ordre passe', async () => {
+    await attaque(moi, moi, [moi]);
+    await vi.waitFor(() => expect(etat().prelude?.defender.player).toBe(moi));
+    expect(etat().passation).toBeNull();
+    regie.deleguer();
+    expect(etat().bilan).toMatchObject({ propose: true, camp: 1 });
+    regie.accepter();
+    expect(getState().notice).toBeNull();
+    expect(getState().game!.combat).toBeNull();
+    await vi.waitFor(() => expect(etat()).toMatchObject({ bilan: null, occupe: false }), 4000);
+  });
+
+  it('à plusieurs sur le même écran, on passe d’abord l’appareil à celui qu’on attaque', async () => {
+    const tiers = 'P3' as PlayerId;
+    await attaque(moi, moi, [moi]);
+    /* l'écran était chez un autre joueur quand la cloche a sonné */
+    passerLAppareil(tiers);
+    regie.etat.poser({ prelude: null });
+    await regie['suivre']();
+    expect(etat()).toMatchObject({ passation: moi, prelude: null });
+    regie.accepterPassation();
+    expect(getState().localPlayer).toBe(moi);
+    await vi.waitFor(() => expect(etat()).toMatchObject({ passation: null, prelude: { defender: { player: moi } } }));
+  });
+
+  it('l’escarmouche d’un joueur qui n’a pas l’appareil l’attend dans son carnet, pour son matin', async () => {
+    const carnet = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => carnet.get(k) ?? null, setItem: (k: string, v: string) => void carnet.set(k, v) });
+    const tiers = 'P3' as PlayerId;
+    await enSolo((g) => void (g.players[tiers] = { ...structuredClone(g.players[moi]!), id: tiers, heroes: [], towns: [] }));
+    passerLAppareil(tiers);
+    const g = getState().game!;
+    const lui = Object.values(g.heroes).find((h) => h.owner === autre)!;
+    await regie['derouler']([
+      { type: 'HeroMoved', hero: lui.uid, path: [], costSpent: 0 },
+      { type: 'CombatStarted', combat: 'C' },
+      { type: 'ResourcesChanged', player: autre, delta: { ecus: 50 }, reason: 'Dépouilles de la bataille' },
+      { type: 'Notice', player: moi, level: 'info', text: `On l’attend dans ${HERO_DOWN_DAYS} jours, vexé mais entier.` },
+    ] as GameEvent[]);
+    expect(memoireDe(`${g.id}:${moi}`)?.attente).toMatchObject([{ acte: 'duel', maison: autre, chez: moi }]);
   });
 });
 

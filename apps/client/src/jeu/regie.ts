@@ -18,7 +18,7 @@ import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
 import { derniereEnLigne, partieReprenable } from '../state/persistence.js';
-import { chargerPartie, passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, quitterPartie, resteUnHumain, selectionner, subscribe, viderSauvegarde } from '../state/store.js';
+import { chargerPartie, passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, quitterPartie, resteUnHumain, selectionner, subscribe, viderSauvegarde, defenseurAttendu } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { couleurDe, imgHeros } from '../ui/bases.js';
 import { magasin } from '../ui/magasin.js';
@@ -377,6 +377,7 @@ export class Regie {
     }
     this.caler();
     this.accueillirNouvelles();
+    this.chercherLeDefenseur();
     this.annoncerBataille();
     this.matin();
     const { game: g, localPlayer: moi } = getState();
@@ -485,7 +486,15 @@ export class Regie {
     const biens = new Set(this.biens);
     const m = this.memoire(g, moi, world);
     if (evs.some((e) => e.type === 'HeroMoved' || e.type === 'TurnEnded')) this.seRetirer();
-    m.attente.push(...duRecit(evs, g, setup, moi));
+    /* à plusieurs sur le même écran, chacun aura son rapport à son matin, que l'appareil ait été chez lui ou non */
+    for (const p of this.enLigne ? [moi] : (setup?.players ?? []).flatMap((x) => (x.kind === 'humain' ? x.id : []))) {
+      const partie = `${g.id}:${p}`;
+      const sienne = p === moi ? m : memoireDe(partie);
+      const recit = sienne ? duRecit(evs, g, setup, p) : [];
+      if (!sienne || !recit.length) continue;
+      sienne.attente.push(...recit);
+      retenir(partie, sienne);
+    }
     if (this.etat.lire().lieu === 'carte') this.poser({ caisse: this.avantGains(g.players[moi]!.resources, evs, moi) });
     this.touches.clear();
     const dernierPas = evs.reduce((k, e, i) => (e.type === 'HeroMoved' ? i : k), -1);
@@ -987,7 +996,7 @@ export class Regie {
     }
     this.carte?.synchroniser(g, j, true);
     this.demarrerJour(g, j);
-    void this.carte?.aube();
+    if (!g.combat) void this.carte?.aube();
     this.matin();
   }
 
@@ -1000,13 +1009,22 @@ export class Regie {
     return this.enLigne && g.activePlayer !== moi ? null : g.combat;
   }
 
+  /** À plusieurs sur le même écran, l'attaqué n'est pas forcément celui qui tient l'appareil : on le lui fait passer. */
+  private chercherLeDefenseur(): void {
+    const { game: g, setup, localPlayer: moi } = getState();
+    const d = g && !this.enLigne ? defenseurAttendu(g, setup) : null;
+    if (!d || d === moi || this.etat.lire().passation === d) return;
+    jouerEffet('tocsin');
+    this.poser({ passation: d });
+  }
+
   private annoncerBataille(): void {
     const combat = this.aMener();
     if (!combat || this.enBataille()) return;
     /* la garnison d'en face n'est parfois connue ici que de loin : on attend celle du serveur,
        dont la réponse rappelle cette fonction, sous peine de fêter une victoire qui n'a pas eu lieu */
     if (this.enLigne && envoisEnVol() > 0) return;
-    jouerEffet(combat.siege && campDuJoueur(combat, getState().localPlayer!) === 1 ? 'tocsin' : 'alerte');
+    jouerEffet(campDuJoueur(combat, getState().localPlayer!) === 1 ? 'tocsin' : 'alerte');
     this.poser({ prelude: combat });
     if (combat.siege && getState().game!.activePlayer === getState().localPlayer && regles(getState().game!).grandeFin) void apporter('cite');
     /* l'annonce se déploie d'abord ; le champ de bataille se prépare pendant qu'on la lit */

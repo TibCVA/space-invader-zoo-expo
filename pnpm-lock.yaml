@@ -160,6 +160,9 @@ importers:
       '@auvergne/map':
         specifier: workspace:*
         version: link:../../packages/map
+      '@auvergne/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
     devDependencies:
       tsx:
         specifier: ^4.23.12

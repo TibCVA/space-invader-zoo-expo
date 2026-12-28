@@ -56,6 +56,7 @@ import {
   recruitCost,
   revealFog,
   sameCoord,
+  regles,
 } from '../core/index.js';
 import { accrocherAventure, aventureIci, clefHonneur } from './aventures.js';
 import { retenirLesCites, sceneDeLaSemaine } from './dames.js';
@@ -893,6 +894,8 @@ function visitMine(
   }
   const previous = obj.owner;
   obj.owner = hero.owner;
+  /* un pillard laisse une semaine de répit à la mine qui vient de changer de main */
+  if (previous && regles(state).raidsDes > 0) obj.data.volee = state.turn;
   markVisited(obj, hero.owner);
 
   const events: GameEvent[] = [];

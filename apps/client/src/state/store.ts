@@ -41,6 +41,8 @@ import type {
 import { HEROES } from '@auvergne/content';
 import { construireMonde } from '@auvergne/map/versions';
 import { memeCarte, type SaveSlot } from '@auvergne/protocol';
+import type { Veille } from '@auvergne/bots';
+import { loadSettings } from '../landing/settings.js';
 import { quiBarre } from '../logique/passage.js';
 import { jouerTourIa } from './ia.js';
 import { Autosave, SLOT_AUTO, decrireEmplacement, garderLeMonde, retenirEnLigne, serialiser } from './persistence.js';
@@ -161,7 +163,9 @@ export function chargerPartie(chargement: ChargementPartie): void {
   if (!memeCarte(state, world)) throw new Error('Cette partie ne va pas avec sa carte : elle ne peut pas être ouverte.');
   if (!demo) retenirEnLigne(enLigne);
   if (!demo && enLigne === null) garderLeMonde(setup, world);
+  /* une bataille attend quelqu'un aux remparts : c'est à lui que l'écran revient */
   const localPlayer =
+    (enLigne === null && !demo ? defenseurAttendu(state, setup) : null) ??
     chargement.localPlayer ??
     setup.players.find((p) => p.kind === 'humain')?.id ??
     state.turnOrder[0] ??
@@ -273,6 +277,18 @@ export async function viderSauvegarde(): Promise<void> {
 
 /* ──────────────────────────────── Dispatch ──────────────────────────────── */
 
+/** Qui l'ordinateur attend-il aux remparts ? Un joueur de cet écran qu'il vient d'attaquer, et personne d'autre. */
+export function defenseurAttendu(game: GameState, setup: GameSetup | null): PlayerId | null {
+  const d = game.phase === 'combat' ? game.combat?.defender.player : null;
+  return d && estConfieeAlIa(setup, game.activePlayer) && !estConfieeAlIa(setup, d) ? d : null;
+}
+
+/** On se défend pendant le tour de l'ordinateur : ces ordres-là sont les siens, bien que la main soit ailleurs. */
+function seDefend(command: Command): boolean {
+  const { game, setup, localPlayer, enLigne } = etat;
+  return enLigne === null && game !== null && (command.type === 'CombatAction' || command.type === 'AutoResolveCombat') && defenseurAttendu(game, setup) === localPlayer;
+}
+
 /**
  * **La** porte de mutation du jeu. Valide par le moteur, récolte les
  * événements, met à jour l'état, alimente la file d'animation et programme la
@@ -299,7 +315,7 @@ export function dispatch(command: Command): DispatchResult {
    *
    * Les démonstrations n'ont qu'un banc : rien à garder.
    */
-  if (!etat.demo && etat.localPlayer !== null && game.activePlayer !== etat.localPlayer) {
+  if (!etat.demo && etat.localPlayer !== null && game.activePlayer !== etat.localPlayer && !seDefend(command)) {
     const qui = game.players[game.activePlayer]?.name ?? 'un autre joueur';
     const error = `La main est à ${qui} : vos ordres attendront votre tour.`;
     poser({ notice: error });
@@ -337,6 +353,9 @@ export function dispatch(command: Command): DispatchResult {
     /* Un déplacement confirmé consomme la prévisualisation. */
     pathPreview: command.type === 'MoveHero' ? null : etat.pathPreview,
   });
+
+  /* le siège est levé : l'ordinateur reprend son tour là où il l'avait laissé, sans refaire sa journée au château */
+  if (game.phase === 'combat' && resultat.state.phase !== 'combat' && defenseurAttendu(game, etat.setup)) entame = resultat.state;
 
   planifierSauvegarde();
 
@@ -382,6 +401,18 @@ export function dispatch(command: Command): DispatchResult {
 const MAX_TOURS_IA_LOCAUX = 8;
 
 let iaEnCours = false;
+/** L'état d'où repart un tour d'ordinateur interrompu par une bataille ; page fermée entre les deux, il refait sa journée. */
+let entame: GameState | null = null;
+/** Combien de fois chacun a été appelé aux remparts ce jour-ci. */
+let appels: { jour: string; par: Partial<Record<PlayerId, number>> } = { jour: '', par: {} };
+
+/** Les joueurs présents, pour que l'ordinateur sache qui venir chercher. */
+function veille(game: GameState, setup: GameSetup): Veille {
+  const jour = `${game.id}:${game.turn}`;
+  if (appels.jour !== jour) appels = { jour, par: {} };
+  const presents = setup.players.filter((p) => p.kind === 'humain' && game.players[p.id]?.alive);
+  return { defense: loadSettings().defense, appels: Object.fromEntries(presents.map((p) => [p.id, appels.par[p.id] ?? 0])) };
+}
 
 /** Rend la main au navigateur pour qu'il repeigne entre deux tours d'IA. */
 function respirer(): Promise<void> {
@@ -421,10 +452,13 @@ export async function deroulerIaLocale(): Promise<void> {
       if (game.phase === 'termine' || !resteUnHumain(game, setup)) return;
       const actif = game.activePlayer;
       if (!estConfieeAlIa(setup, actif)) return;
+      /* il attaque quelqu'un d'ici : la fin de la bataille, dans `dispatch`, le remettra en route */
+      if (defenseurAttendu(game, setup)) return;
 
-      const tour = await jouerTourIa(game, world, actif);
+      const tour = await jouerTourIa(game, world, actif, { veille: veille(game, setup), reprise: entame === game });
       /* pendant qu'il réfléchissait, une autre partie a pu s'ouvrir : ce tour-là n'est plus à personne */
       if (etat.game !== game) continue;
+      if (tour.attend) appels.par[tour.attend] = (appels.par[tour.attend] ?? 0) + 1;
 
       const maintenant = typeof performance === 'undefined' ? Date.now() : performance.now();
       poser({
@@ -433,6 +467,8 @@ export async function deroulerIaLocale(): Promise<void> {
         ...(tour.secours ? { notice: 'L’ordinateur s’est emmêlé dans ses cartes : il passe son tour.' } : {}),
       });
       planifierSauvegarde();
+      /* sans attendre : la fin de la bataille doit nous trouver prêts à repartir */
+      if (tour.attend) return;
       await respirer();
     }
   } finally {
@@ -540,6 +576,8 @@ export function empilerEvenements(events: readonly GameEvent[]): void {
 export function reinitialiser(): void {
   autosave.annuler();
   etat = ETAT_INITIAL;
+  entame = null;
+  appels = { jour: '', par: {} };
   prochainEvenement = 1;
   notifier();
 }
