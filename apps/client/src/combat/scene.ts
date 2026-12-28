@@ -1106,7 +1106,7 @@ export class SceneCombat implements Tableau {
     const v = Math.tan((c.fov * Math.PI) / 360);
     /* en portrait, c'est la rangée la plus proche qui déborde : ses deux bouts tiennent, ailes et effectifs compris ;
        sur un écran court, c'est la hauteur, moins les 215 points que prennent les boutons du haut et du bas */
-    if (this.portrait) return Math.max(2.52 / (v * c.aspect) + 7.25 * PAS * Math.cos(DROIT[1]), 3.65 / (v * (1 - 215 / this.toile.h)));
+    if (this.portrait) return Math.max(2.6 / (v * c.aspect) + 7.25 * PAS * Math.cos(DROIT[1]), 3.65 / (v * (1 - 215 / this.toile.h)));
     return THREE.MathUtils.clamp(Math.max((18.6 * PAS) / 2 / (v * c.aspect), (11.6 * RANG * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
   }
 
