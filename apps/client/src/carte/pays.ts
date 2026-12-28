@@ -19,7 +19,7 @@ interface Sol {
   readonly gras: number;
   readonly regain: number;
   readonly sec: number;
-  /** la lande, sous les fleurs puis en fleurs, et ce qu'elle gagne sur les prés */
+  /** la lande, sous les fleurs puis en fleurs, et ce qu'elle gagne sur les prés ; en pays de pierraille, ses dalles */
   readonly lande: number;
   readonly fleur: number;
   readonly tapis: number;
@@ -119,14 +119,14 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
     sol: { gras: 0x447a3c, regain: 0x639648, sec: 0x86a956, lande: 0x3f6b36, fleur: 0x5f8f42, tapis: 0.25, champs: 0, mares: 0.2, pierraille: 0, roche: [0.78, 1.12, 0.52], humus: [0.95, 1.7, 0.75] },
     flore: {
       bois: 1.05, haut: 1.05, bosquets: 1.5, fourres: 1.6, bois_mort: 1.3, fleurettes: 0.4,
-      foret: [['hetre', 5, ton(0.68, 1.02, 0.66)], ['chene', 2, ton(0.62, 0.95, 0.7)], ['sapin', 1, ton(0.7, 1.15, 0.8)]],
-      pres: [['hetre', 1, ton(0.72, 1.08, 0.68)]],
-      buissons: [['buisson', 1, ton(0.68, 1.02, 0.66)]],
-      sousBois: [['fougere', 0.95, ton(0.9, 1.35, 0.8, 0.4)], ['digitale', 0.05, SEC]],
-      herbes: [['fougere', 0.6, ton(0.9, 1.4, 0.8, 0.4)], ['drue', 0.35, ton(1.1, 2.1, 0.9)]],
+      foret: [['hetre', 5, ton(0.72, 0.94, 0.72)], ['chene', 2, ton(0.64, 0.88, 0.74)], ['sapin', 1, ton(0.7, 1.15, 0.8)]],
+      pres: [['hetre', 1, ton(0.76, 0.99, 0.74)]],
+      buissons: [['buisson', 1, ton(0.72, 0.94, 0.72)]],
+      sousBois: [['fougere', 0.95, ton(0.95, 1.2, 0.84, 0.4)], ['digitale', 0.05, SEC]],
+      herbes: [['fougere', 0.6, ton(0.95, 1.24, 0.84, 0.4)], ['drue', 0.35, ton(1.15, 1.85, 1)]],
     },
     signes: [['meule', 'bois', 0.03], ['meule', 'pre', 0.035]],
-    lumiere: { soleil: [0.95, 1.03, 0.88], ciel: [0.85, 1.06, 0.95], ambiante: 1.05, expo: 0.98, sature: 1, ombres: [0.92, 1.05, 0.99], lumieres: [1, 1.04, 0.93] },
+    lumiere: { soleil: [0.95, 1.03, 0.88], ciel: [0.85, 1.06, 0.95], ambiante: 1.05, expo: 0.98, sature: 0.95, ombres: [0.92, 1.04, 1], lumieres: [1, 1.04, 0.93] },
   },
   /* les sagnes : tourbe rousse, mares noires, linaigrettes blanches et bouleaux sous un ciel d'argent */
   lac_sagnes: {
@@ -147,8 +147,8 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
     sol: { gras: 0x9c8240, regain: 0xb8903f, sec: 0xcca352, lande: 0x9c6034, fleur: 0xc08a40, tapis: 0.6, champs: 0, mares: 0, pierraille: 0, roche: [1.3, 1.08, 0.78], humus: [3.6, 1.75, 0.8] },
     flore: {
       bois: 1, haut: 1.12, bosquets: 1.6, fourres: 0.9, bois_mort: 0.8, fleurettes: 0.6,
-      foret: [['hetre', 4, [[3.1, 1.25, 0.5], [3.9, 1.65, 0.55]]], ['chene', 3, [[2.6, 0.55, 0.45], [3.4, 0.9, 0.5]]]],
-      pres: [['hetre', 1, [[3.1, 1.25, 0.5], [3.9, 1.65, 0.55]]], ['chene', 1, [[2.6, 0.55, 0.45], [3.4, 0.9, 0.5]]]],
+      foret: [['hetre', 4, [[3.1, 1.02, 0.42], [3.8, 1.42, 0.5]]], ['chene', 3, [[2.6, 0.55, 0.45], [3.4, 0.9, 0.5]]]],
+      pres: [['hetre', 1, [[3.1, 1.02, 0.42], [3.8, 1.42, 0.5]]], ['chene', 1, [[2.6, 0.55, 0.45], [3.4, 0.9, 0.5]]]],
       buissons: [['buisson', 1, [[2.8, 0.7, 0.5], [3.4, 1.2, 0.55]]]],
       sousBois: [['fougere', 0.45, ton(2.5, 1.25, 0.6, 0.3)]],
       herbes: [['epis', 0.35, ton(2.5, 1.75, 0.9)], ['fougere', 0.2, ton(2.5, 1.3, 0.6, 0.3)], ['arnica', 0.08, SEC]],
@@ -228,7 +228,7 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
   },
   /* le pays des carriers : pierre bleue à fleur d'herbe, genévriers, lumière blanche */
   vollore_pamole: {
-    sol: { gras: 0x64735f, regain: 0x77856f, sec: 0x8d9684, lande: 0x5c6c7e, fleur: 0x8095a8, tapis: 0.42, champs: 0, mares: 0, pierraille: 1, roche: [0.95, 1.1, 1.36], humus: [1.6, 1.7, 1.75], couvert: 0.35 },
+    sol: { gras: 0x6c8064, regain: 0x869a78, sec: 0xa4ae90, lande: 0x77848f, fleur: 0xa3b1bc, tapis: 0.56, champs: 0, mares: 0, pierraille: 1, roche: [1.02, 1.12, 1.27], humus: [1.6, 1.7, 1.75], couvert: 0.35 },
     flore: {
       bois: 0.55, haut: 0.8, bosquets: 0.25, fourres: 1.6, bois_mort: 0.15, fleurettes: 0.3,
       foret: [['pin', 2, ton(0.8, 0.95, 1.05)], ['chene', 1, ton(0.85, 0.98, 1.05)]],
@@ -237,8 +237,8 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
       sousBois: [['drue', 0.25, ton(1.4, 1.45, 1.7)]],
       herbes: [['drue', 0.25, ton(1.35, 1.4, 1.5)], ['bleuet', 0.18, SEC]],
     },
-    signes: [['gravats', 'pre', 0.07], ['dalles', 'pre', 0.035]],
-    lumiere: { soleil: [0.98, 1.01, 1.08], ciel: [0.94, 1.02, 1.12], ambiante: 1.05, expo: 1.02, sature: 0.88, ombres: [0.94, 0.99, 1.1], lumieres: [1.01, 1.02, 1.02] },
+    signes: [['aiguille', 'pre', 0.045], ['gravats', 'pre', 0.05], ['dalles', 'pre', 0.03]],
+    lumiere: { soleil: [0.98, 1.01, 1.08], ciel: [0.94, 1.02, 1.12], ambiante: 1.05, expo: 1.05, sature: 0.92, ombres: [0.94, 0.99, 1.08], lumieres: [1.01, 1.02, 1.02] },
   },
   /* la marche : prés d'un vert profond, bouleaux blancs, genêts en or, et du vent */
   marche_renaudie: {

@@ -263,8 +263,12 @@ def cascade():
         o.roche(l, h, p, i + 70, 2, hexa(blond) * (0.86 + 0.07 * (i % 4)), (x, 0, z), i * 47 % 40 - 20, 13, doux=0.2)
     o.roche(2.2, 3.1, 1.7, 90, 2, hexa(blond) * 0.95, (0.1, 0, -0.5), 10, 12)
     # deux sauts : le grand, puis le bond sur le bloc du milieu
-    o.nappe(lambda u, v: ((u - 0.5) * (1.7 + 0.5 * v), 8.35 - 5.2 * v ** 1.6, -1.35 + 0.95 * v ** 0.55), 'eau', 0x9CE8E0, 6, 12, 0, 1.9, 6.0, eclat=0.35)
-    o.nappe(lambda u, v: ((u - 0.5) * (2.2 + 0.7 * v), 3.25 - 3.0 * v ** 1.7, -0.4 + 1.55 * v ** 0.6), 'eau', 0xA8F0E8, 6, 8, 0, 2.4, 3.6, eclat=0.35)
+    def lache(u, v):
+        # les bords se déchirent en tombant : une cascade n'est pas un ruban
+        return (u - 0.5) * (1 + 0.1 * sin(v * 11 + u * 4) + 0.06 * sin(v * 29 + u * 9))
+
+    o.nappe(lambda u, v: (lache(u, v) * (1.5 + 0.9 * v), 8.35 - 5.2 * v ** 1.6, -1.35 + 0.95 * v ** 0.55 + 0.16 * sin(pi * u)), 'eau', 0x9CE8E0, 6, 14, 0, 1.9, 6.0, eclat=0.35)
+    o.nappe(lambda u, v: (lache(u, v + 0.3) * (2.1 + 1.3 * v), 3.25 - 3.0 * v ** 1.7, -0.4 + 1.55 * v ** 0.6 + 0.2 * sin(pi * u)), 'eau', 0xA8F0E8, 6, 9, 0, 2.4, 3.6, eclat=0.35)
     o.nappe(lambda u, v: (-1.6 + (u - 0.5) * 0.5, 5.2 - 4.9 * v ** 1.7, -0.45 + 0.6 * v ** 0.6), 'eau', 0xA8F0E8, 2, 8, 0, 0.5, 5.0, eclat=0.35)
     o.bassin(3.0, (0, 0.2, 1.6), 0x3FB7A6, 2.1, 24, 0.12)
     for i in range(11):
@@ -508,7 +512,7 @@ def menhirs():
     """La Renaudie : ils dansaient, l'aube les a pris. Le plus petit était en train de rire."""
     o = Nature('monument-menhirs', 312)
     gris = 0xF0EAD8
-    o.tournage([(4.7, -0.3), (4.3, 0.16), (0, 0.24)], 'uni', 0x6E9A4A, 22, vif=80)
+    o.nappe(lambda u, v: ((4.5 + 0.35 * sin(10 * pi * u) + 0.2 * sin(26 * pi * u)) * v * cos(2 * pi * u), 0.24 - 0.5 * v ** 6, -(4.5 + 0.35 * sin(10 * pi * u) + 0.2 * sin(26 * pi * u)) * v * sin(2 * pi * u)), 'chaume', 0x9CC468, 40, 4, 0, 14, 2.4)
     n = 9
     for i in range(n):
         a = 360 / n * i + 18

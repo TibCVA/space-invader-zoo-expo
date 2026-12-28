@@ -198,8 +198,8 @@ def dalles():
     """De grandes dalles bleues dressées l'une contre l'autre, en attendant un toit."""
     o = Ouvrage('signe-dalles', 418)
     for i, (x, l, h, a) in enumerate(((-0.3, 0.8, 0.86, -16), (-0.12, 0.72, 0.98, -13), (0.06, 0.86, 0.74, -10), (0.24, 0.6, 0.66, -17))):
-        o.pave(0.09, h, l, 'roche', hexa(0xA8BCD2) * (0.9 + 0.12 * (i % 3)), (x, -0.03, 0.05 * (i % 2)), (0, 24, -a), biseau=0)
-    o.pave(0.5, 0.08, 0.4, 'roche', hexa(0xBCCCDE), (0.62, 0, 0.42), 30, biseau=0)
+        o.pave(0.09, h, l, 'roche', hexa(0xC9D4E0) * (0.9 + 0.12 * (i % 3)), (x, -0.03, 0.05 * (i % 2)), (0, 24, -a), biseau=0)
+    o.pave(0.5, 0.08, 0.4, 'roche', hexa(0xD8E0EA), (0.62, 0, 0.42), 30, biseau=0)
     finir(o, mousse=0.1)
 
 
@@ -209,8 +209,16 @@ def gravats():
     for i in range(6):
         x, z = pol(137.5 * i, 0.16 + 0.1 * i)
         k = 0.5 - 0.045 * i
-        o.pave(k, k * 0.7, k * 0.85, 'roche', hexa(0xB8C8DA) * g.uniform(0.85, 1.25), (x, -0.04, z), (g.uniform(-18, 18), i * 50, g.uniform(-18, 18)), biseau=0.03)
+        o.pave(k, k * 0.7, k * 0.85, 'roche', hexa(0xD2DBE6) * g.uniform(0.85, 1.2), (x, -0.04, z), (g.uniform(-18, 18), i * 50, g.uniform(-18, 18)), biseau=0.03)
     finir(o, mousse=0)
+
+
+def aiguille():
+    """La pierre qui pousse toute seule, au pays des carriers. On la taille, elle repousse."""
+    o = Ouvrage('signe-aiguille', 424)
+    for i, (x, z, l, h, a) in enumerate(((0, 0, 0.62, 1.95, 9), (0.42, 0.12, 0.46, 1.25, -20), (-0.4, 0.14, 0.44, 1.0, 34), (0.12, 0.44, 0.5, 0.5, 60))):
+        o.pave(l, h, l * 0.72, 'roche', hexa(0xC4D0DE) * (0.92 + 0.1 * (i % 3)), (x, -0.12, z), (3 - 4 * (i % 2), a, 7 - 5 * i), biseau=0.05, evase=0.42)
+    finir(o, mousse=0.35)
 
 
 def vache():
@@ -251,7 +259,7 @@ def charrette():
     finir(o, mousse=0)
 
 
-SIGNES = {f.__name__: f for f in (moutons, muret, meule, barque, tourbe, lanterne, cepes, cloture, souche, lueurs, corbeau, gerbes, meulon, epouvantail, ruches, calvaire, dalles, gravats, vache, pierrelevee, lieue, charrette)}
+SIGNES = {f.__name__: f for f in (moutons, muret, meule, barque, tourbe, lanterne, cepes, cloture, souche, lueurs, corbeau, gerbes, meulon, epouvantail, ruches, calvaire, dalles, gravats, aiguille, vache, pierrelevee, lieue, charrette)}
 
 if __name__ == '__main__':
     for nom in sys.argv[1:] or SIGNES:

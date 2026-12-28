@@ -275,8 +275,8 @@ export class Terrain {
         /* une seule matière à la fois, bruyère ou litière : deux coûteraient une lecture de plus par point */
         bool tapis=lande>.02&&smoothstep(0.,.3,ta)>.15+.7*menu; if(!tapis) couche(sol,7.,xz,.5,smoothstep(.25,.75,lande),.95,.6);
         if(lande>.02){ float br=smoothstep(.42,.72,bruits(xz*2.6)); vec3 fl=mix(vPays[3].rgb,vPays[4].rgb,br*.8);
-          /* un tapis de pays garde son grain : la litière se voit sous la couleur, et ronge son bord */
-          if(tapis){ Sol g=sol; couche(g,1.,xz,.62,1.,.95,.8); float grain=dot(g.c,vec3(.3,.6,.1))/.057, m=smoothstep(.2,.75,lande+(grain-1.)*.12); sol.c=mix(sol.c,fl*clamp(grain,.35,1.7)*(.72+.5*moyen),m*.9); sol.n=mix(sol.n,g.n,m); sol.r=mix(sol.r,g.r,m); }
+          /* un tapis de pays garde son grain : la litière se voit sous la couleur, et ronge son bord ; un pays de pierre y met ses dalles */
+          if(tapis){ bool dalle=vPays[3].a>.6+.3*menu; Sol g=sol; couche(g,dalle?3.:1.,xz,dalle?.3:.62,1.,dalle?.8:.95,dalle?1.3:.8); float grain=dot(g.c,vec3(.3,.6,.1))/(dalle?.179:.057), m=dalle?smoothstep(.42,.62,lande+(grain-1.)*.3):smoothstep(.2,.75,lande+(grain-1.)*.12); sol.c=mix(sol.c,fl*clamp(grain,.35,1.7)*(.72+.5*moyen),m*.9); sol.n=mix(sol.n,g.n,m); sol.r=mix(sol.r,g.r,m); }
           else sol.c=mix(sol.c,fl,smoothstep(.3,.8,lande)*.6); }
         couche(sol,1.,xz,.45,pe.a*.96,.95,.7); sol.c*=mix(vec3(1.),vPays[6].rgb*4.,pe.a);
         couche(sol,6.,xz,.4,smoothstep(.2,.8,ma.b)*.9,.6,.6);
