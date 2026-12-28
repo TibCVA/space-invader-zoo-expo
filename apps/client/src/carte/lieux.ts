@@ -1,5 +1,6 @@
 /** Ce que chaque lieu de la carte montre : modèle, taille, orientation, vie. */
 import type { MapObject } from '@auvergne/engine';
+import { bourg, cite } from './cites.js';
 import type { Porte } from './effets.js';
 
 export interface Piece {
@@ -10,6 +11,8 @@ export interface Piece {
   x?: number;
   z?: number;
   r?: number;
+  /** aux couleurs de l'Ermitage : cuivre vert et mousse au lieu de l'ardoise et du granit */
+  vert?: boolean;
 }
 export interface Lieu {
   pieces: Piece[];
@@ -96,21 +99,13 @@ function repaire(nom: string): Lieu {
   return seul('banque', 1.45, 1.4);
 }
 
-export function lieu(o: MapObject, faction: 'granit' | 'ermitage'): Lieu {
+/** `bati` : ce que la cité a bâti ; sans lui (décor de siège), un bourg sans son mur. */
+export function lieu(o: MapObject, faction: 'granit' | 'ermitage', bati: readonly string[] = ['taverne', 'hotel_ville_1', 'hotel_ville_2']): Lieu {
   switch (o.kind) {
-    case 'ville': {
-      const g = faction === 'granit';
-      return {
-        pieces: g
-          ? [{ m: 'granit-capitole', t: 2.5, x: 0, z: -0.35 }, { m: 'hotel-ville-1', t: 1, x: -1.15, z: 0.55, r: 0.5 }, { m: 'taverne', t: 0.95, x: 1.15, z: 0.5, r: -0.4 }, { m: 'granit-porte-farges', t: 1.15, x: 0, z: 1.05 }]
-          : [{ m: 'ermitage-capitole', t: 2.6, x: 0, z: -0.35 }, { m: 'ermitage-demeure-1', t: 0.95, x: -1.15, z: 0.6, r: 0.5 }, { m: 'ermitage-scriptorium', t: 1, x: 1.15, z: 0.55, r: -0.4 }, { m: 'ermitage-source', t: 0.8, x: 0.05, z: 1.05 }],
-        haut: 3.1,
-        drapeau: [-0.75, 0, 1.15],
-        fumee: [1.15, 0.9, 0.4],
-      };
-    }
+    case 'ville':
+      return cite(faction, bati);
     case 'village':
-      return { pieces: [{ m: 'chapelle-0', t: 1.15, x: 0.1, z: -0.45, r: 0.2 }, { m: 'ferme-0', t: 1.05, x: -0.75, z: 0.35, r: 0.5 }, { m: 'ferme-1', t: 1, x: 0.8, z: 0.4, r: -0.5 }], haut: 1.9, drapeau: [0, 0, 0.85], fumee: [-0.7, 0.7, 0.3] };
+      return bourg(faction, bati);
     case 'mine':
       return MINES[String(o.data['resource'])] ?? MINES['fer']!;
     case 'ressource': {
