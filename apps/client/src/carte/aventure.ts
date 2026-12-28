@@ -687,8 +687,6 @@ export class SceneAventure implements Tableau {
             f.groupe.position.set(x, this.relief.hauteur(c.x + x, c.z + z) - groupe.position.y, z);
           }
           groupe.add(f.groupe);
-          pose.assise = new Assise((x, z) => this.relief.hauteur(x, z));
-          groupe.add(pose.assise.mesh);
         })
         .catch(() => undefined);
     }
@@ -1281,7 +1279,9 @@ export class SceneAventure implements Tableau {
       p.figurine?.animer(dt);
       if (!p.figurine) continue;
       p.figurine.contour(0xffd27a, p === this.survole ? 3.5 : 0, 0.7);
-      p.assise?.poser(p.figurine, p.groupe, vue.azimut, site);
+      /* son ombre naît quand on la voit : des centaines de gardes attendent hors du champ */
+      if (!p.assise) p.groupe.add((p.assise = new Assise((x, z) => this.relief.hauteur(x, z))).mesh);
+      p.assise.poser(p.figurine, p.groupe, vue.azimut, site);
     }
     for (const f of this.mourants) f.animer(vif);
     if (temps > this.prochaineFumee) {
