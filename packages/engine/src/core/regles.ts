@@ -59,6 +59,10 @@ export interface Regles {
   readonly creatures: Readonly<Record<CreatureId, RetoucheDeCreature>>;
   /** Dégâts ou soins d'un sort : le socle, et ce qu'y ajoute chaque point de Mystique. */
   readonly sorts: Readonly<Record<SpellId, readonly [number, number]>>;
+  /** Un héros qui en rejoint un autre de sa maison lui passe troupes et trésors, d'une case à l'autre. */
+  readonly echange: boolean;
+  /** Les grandes scènes, l’affiche et les hauts faits qu’elle raconte ; une partie d’avant finit comme elle a commencé. */
+  readonly grandeFin: boolean;
 }
 
 const chezSoi = (terrain: 'foret' | 'rocher', attackBp: number, defenseBp: number): CreatureAbility => ({ kind: 'terrain_bonus', terrain, attackBp, defenseBp });
@@ -93,6 +97,8 @@ const REGLES: Readonly<Record<number, Regles>> = {
     memoire: { attaque: 1, vitesse: 1, degatsBp: 1000, rocher: 2 },
     paroles: ['diplomatie'],
     chezSoiProtege: false,
+    echange: false,
+    grandeFin: false,
     creatures: {},
     sorts: {},
   },
@@ -111,6 +117,8 @@ const REGLES: Readonly<Record<number, Regles>> = {
     memoire: { attaque: 0, vitesse: 0, degatsBp: 0, rocher: 1 },
     paroles: ['diplomatie', 'sylviculture', 'pelerinage'],
     chezSoiProtege: true,
+    echange: true,
+    grandeFin: true,
     creatures: {
       granit_t5: { abilities: [charge(300)] },
       granit_t5_up: { abilities: [charge(400)] },

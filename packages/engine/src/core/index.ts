@@ -96,6 +96,7 @@ export {
   isFootprintBlocked,
   affronterLaGarde,
   executeMove,
+  peuventSEchanger,
   terrainUnder,
   baseTerrainCost,
 } from './movement.js';

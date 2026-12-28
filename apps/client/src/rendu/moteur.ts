@@ -210,9 +210,12 @@ export class Moteur {
   private rang = 0;
   private ombre = false;
 
+  /** Un grand tableau recouvre tout : rien ne bouge ni ne se dessine dessous. */
+  couvert = false;
+
   image(dt: number, brut = dt): void {
     const t = this.tableau;
-    if (!t) return;
+    if (!t || this.couvert) return;
     this.temps += dt;
     communs.uT.value = this.temps;
     if (this.fondu) {

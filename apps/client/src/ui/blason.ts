@@ -10,7 +10,7 @@ export interface Blason {
   readonly meuble: string;
 }
 
-const ECU = 'M3 1.8h18v10.6c0 5.2-3.9 8.5-9 10.2-5.1-1.7-9-5-9-10.2z';
+export const ECU = 'M3 1.8h18v10.6c0 5.2-3.9 8.5-9 10.2-5.1-1.7-9-5-9-10.2z';
 
 const CREME = '#f7e6b8';
 const TOUR = 'M7.3 18.6v-9H6V4.8h2.6v1.8h2V4.8h2.8v1.8h2V4.8H18v4.8h-1.3v9h-2.8v-3.2a1.9 1.9 0 0 0-3.8 0v3.2z';

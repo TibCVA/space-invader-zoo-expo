@@ -888,6 +888,8 @@ export type Command =
   | { type: 'SwapArmy'; a: ArmyHolderRef; b: ArmyHolderRef; slotA: number; slotB: number; count?: number }
   | { type: 'EquipArtifact'; hero: HeroUid; artifact: ArtifactId; slot: ArtifactSlot }
   | { type: 'UnequipArtifact'; hero: HeroUid; slot: ArtifactSlot }
+  /** un héros donne un trésor à son voisin ; `slot` quand il le porte, rien quand il sort de sa besace */
+  | { type: 'GiveArtifact'; from: HeroUid; to: HeroUid; artifact: ArtifactId; slot?: ArtifactSlot }
   | { type: 'CastAdventureSpell'; hero: HeroUid; spell: SpellId; target?: MapCoord }
   | { type: 'ChooseLevelUp'; hero: HeroUid; skill: SkillId }
   | { type: 'AnswerEncounter'; hero: HeroUid; choice: number }
@@ -949,6 +951,8 @@ export type GameEvent =
   | { type: 'WeekPassed'; week: number; eventKey: string | null }
   | { type: 'HeroMoved'; hero: HeroUid; path: MapCoord[]; costSpent: number }
   | { type: 'HeroBlocked'; hero: HeroUid; reason: string }
+  /** `hero` a rejoint `autre`, de la même maison : ils peuvent s'échanger troupes et trésors */
+  | { type: 'HeroesMet'; hero: HeroUid; autre: HeroUid }
   | { type: 'FogRevealed'; player: PlayerId; cells: number[] }
   | { type: 'ObjectVisited'; hero: HeroUid; object: ObjectUid; result: string }
   | { type: 'ResourcesChanged'; player: PlayerId; delta: Partial<Resources>; reason: string }

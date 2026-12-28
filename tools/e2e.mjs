@@ -92,6 +92,7 @@ async function solo(telephone) {
   exige(await c.voit('#nouvelle-partie'), 'le menu s’ouvre');
   await c.photo(`solo-${n}-1-menu`);
   await c.clic('#nouvelle-partie');
+  await c.clic('[data-format=guerre]');
   await c.clic('#lancer-partie');
   exige(await c.enJeu(), 'la carte est là en trois clics');
   await c.page.waitForTimeout(4000);
@@ -118,6 +119,8 @@ async function enLigne() {
   const a = await cousin('Paul');
   await a.ouvrir('/');
   await a.clic('#en-ligne');
+  await a.clic('#creer-partie');
+  await a.clic('[data-format=guerre]');
   await a.clic('#ouvrir-salon');
   await a.page.fill('#prenom', 'Paul');
   await a.photo('ligne-01-qui-etes-vous');
@@ -229,7 +232,10 @@ async function enLigne() {
   await a.rendre();
   await a.photo('ligne-17-paul-a-rendu');
   /* l'ordre des maisons est tiré au sort : Agathe, qui tient désormais la troisième, passe peut-être avant Mathilde */
-  if ((await tourDe(['P2', 'P3'])) === 'P3') {
+  const suivant = await tourDe(['P2', 'P3']);
+  /* sans carte graphique, une troisième carte ouverte fait attendre les deux autres plusieurs minutes */
+  await a.page.close();
+  if (suivant === 'P3') {
     exige(await d.voit('#entrer-partie >> text=Entrer', 120_000), 'Agathe, arrivée en route, est appelée à jouer');
     await d.clic('#entrer-partie');
     exige(await d.enJeu(), 'elle entre dans la partie');

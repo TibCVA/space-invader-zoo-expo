@@ -22,6 +22,7 @@ import {
   type MyPartiesPayload,
   type PartyJoinedPayload,
   type PartyPulsePayload,
+  type PartyRematchPayload,
   type PartySalonPayload,
   type PartyStatePayload,
 } from '@auvergne/protocol';
@@ -565,6 +566,37 @@ describe('quand il n’y a plus de cousin en lice', () => {
     expect((await stockee(code)).statut).toBe('en_cours');
     await agathe.appel('POST', PARTIES_API.abandonner(code));
     expect((await stockee(code)).statut).toBe('terminee');
+  });
+});
+
+/* ── La revanche ────────────────────────────────────────────────────────── */
+
+describe('la revanche', () => {
+  const REVANCHE = (c: string): string => PARTIES_API.revanche(c);
+
+  it('remet la même table, une seule fois, et chacun y a déjà sa place', async () => {
+    const { agathe, thibaut, code } = await partieLancee(built, { ia: 1 });
+    expect((await agathe.appel('POST', REVANCHE(code))).statusCode).toBeGreaterThanOrEqual(400); // on ne se venge pas d'une partie en cours
+    const ancienne = await stockee(code);
+    await built.ctx.storage.putParty({ ...ancienne, statut: 'terminee', gagnant: 'P1' });
+
+    const reponse = await thibaut.appel('POST', REVANCHE(code));
+    expect(reponse.statusCode).toBe(201);
+    const r = reponse.json<PartyRematchPayload>();
+    const neuve = await stockee(r.code);
+    expect(r.lien.endsWith(`/p/${r.code}`)).toBe(true);
+    expect(r.salon).toMatchObject({ statut: 'salon', hote: true, monSlot: 'P1', obstacles: [] });
+    const table = (p: StoredParty): unknown[] => p.joueurs.map((s) => [s.slot, s.kind, s.faction, s.heros, s.depart]);
+    expect(table(neuve)).toEqual(table(ancienne));
+    expect(neuve.setup).toEqual({ ...ancienne.setup, graine: expect.any(Number) as number });
+    expect(neuve.setup.graine).not.toBe(ancienne.setup.graine);
+    /* une clef neuve : celle de la partie finie n'ouvre pas la suivante */
+    expect(neuve.joueurs[0]!.jeton).toBe(r.jeton);
+    expect(ancienne.joueurs.map((s) => s.jeton)).not.toContain(r.jeton);
+
+    const d = (await agathe.appel('POST', REVANCHE(code))).json<PartyRematchPayload>();
+    expect([d.code, d.salon.monSlot, d.salon.hote]).toEqual([r.code, 'P2', false]);
+    expect(d.jeton).toBe(neuve.joueurs[1]!.jeton);
   });
 });
 

@@ -83,6 +83,8 @@ export function Prenom({ valeur, changer, defaut }: { valeur: string; changer: (
 
 const versWhatsApp = (texte: string): string => `https://wa.me/?text=${encodeURIComponent(texte)}`;
 export const messageInvitation = (lien: string): string => `Viens défendre ton honneur dans le Forez ! Touche le lien, choisis ton cousin, et joue. Rien à installer, chacun joue quand il peut.\n${lien}`;
+/** La table est complète, ou c'est une revanche : il n'y a plus de cousin à choisir. */
+export const messageTableMise = (lien: string): string => `La table est mise dans le Forez, et ta place est gardée. Touche le lien, et on y va !\n${lien}`;
 export const messageRappel = (nom: string, depuis: string, lien: string): string => `${nom}, c’est à toi de jouer ! La table t’attend depuis ${depuis}.\n${lien}`;
 
 export function WhatsApp({ texte, children, mini, id }: { texte: string; children: ReactNode; mini?: boolean; id?: string }): ReactElement {
@@ -94,13 +96,13 @@ export function WhatsApp({ texte, children, mini, id }: { texte: string; childre
   );
 }
 
-export function Inviter({ code, lien }: { code: string; lien: string }): ReactElement {
+export function Inviter({ code, lien, complete }: { code: string; lien: string; complete?: boolean }): ReactElement {
   const [fait, setFait] = useState<boolean | null>(null);
   const partage = typeof navigator !== 'undefined' && 'share' in navigator;
-  const texte = messageInvitation(lien);
+  const texte = complete ? messageTableMise(lien) : messageInvitation(lien);
   return (
     <div className="section" id="inviter">
-      <h3>Invitez du monde</h3>
+      <h3>{complete ? 'Appelez les autres' : 'Invitez du monde'}</h3>
       <div className="tuile" style={{ padding: 14, display: 'grid', gap: 10, textAlign: 'center' }}>
         <WhatsApp id="whatsapp" texte={texte}>Envoyer par WhatsApp</WhatsApp>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>

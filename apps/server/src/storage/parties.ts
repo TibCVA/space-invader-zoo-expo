@@ -124,6 +124,8 @@ export interface StoredParty {
   majLe: string;
   termineeLe: string | null;
   gagnant: PlayerId | null;
+  /** Code de la table où se joue la revanche, une fois demandée. */
+  revanche?: string;
 }
 
 /** Ce que demande le pouls, la route la plus appelée du service. */

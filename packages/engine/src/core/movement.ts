@@ -24,6 +24,7 @@ import { captureTown, entrerEnCite, moralDeLaPlace, quitterCite, rangerLaGarniso
 import { townFortification } from './economy.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, WEATHER_FALLBACK, WEATHER_TERRAIN_PENALTY } from './constants.js';
 import { treveJusquau } from './config.js';
+import { regles } from './regles.js';
 import { combatModule, content, worldModule, type CombatModulePack } from './registry.js';
 import { revealFog } from './fog.js';
 import {
@@ -169,6 +170,12 @@ export function isFootprintBlocked(state: GameState, world: WorldMap, at: MapCoo
   return obj.kind !== 'ressource' && obj.kind !== 'borne';
 }
 
+/** Deux héros de la même maison, debout et voisins : ils peuvent se passer troupes et trésors, si les règles le veulent. */
+export function peuventSEchanger(state: GameState, a: HeroInstance, b: HeroInstance): boolean {
+  const debout = (h: HeroInstance): boolean => h.downUntilTurn <= state.turn;
+  return regles(state).echange && a.uid !== b.uid && a.owner === b.owner && debout(a) && debout(b) && (areAdjacent(a.at, b.at) || sameCoord(a.at, b.at));
+}
+
 /* ── Exécution du déplacement ───────────────────────────────────────────── */
 
 export interface MoveOutcome {
@@ -293,6 +300,7 @@ export function executeMove(
   /** arrêté par un obstacle, et non par la fatigue ou une rencontre : le joueur doit le savoir */
   let barre = false;
   let combatStarted = false;
+  let rejoint: HeroInstance | null = null;
   let i = 0;
 
   for (; i < path.length; i++) {
@@ -304,12 +312,18 @@ export function executeMove(
       barre = true;
       break;
     }
+    const blocker = heroAtCell(state, next, hero.uid);
+    /* il venait voir un des siens : le dernier pas ne se fait pas, et ne se paie pas */
+    if (steps.length > 0 && i === path.length - 1 && blocker && peuventSEchanger(state, hero, blocker)) {
+      rejoint = blocker;
+      i++;
+      break;
+    }
     if (hero.movement < cost) {
       stopped = 'Points de marche épuisés pour aujourd’hui.';
       break;
     }
 
-    const blocker = heroAtCell(state, next, hero.uid);
     if (blocker && blocker.owner === hero.owner) {
       stopped = `${content().HEROES[blocker.def]?.name ?? 'Un de vos héros'} occupe le passage. Faites-lui faire un pas de côté d’abord.`;
       barre = true;
@@ -405,6 +419,7 @@ export function executeMove(
   if (stopped && (barre || steps.length === 0)) {
     events.push({ type: 'HeroBlocked', hero: hero.uid, reason: stopped });
   }
+  if (rejoint) events.push({ type: 'HeroesMet', hero: hero.uid, autre: rejoint.uid });
   return { events, steps, costSpent, stopped, combatStarted };
 }
 

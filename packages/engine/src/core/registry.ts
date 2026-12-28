@@ -213,6 +213,9 @@ export interface WorldModulePack {
   oublierRencontres?(state: GameState): void;
   /** un clan vient d'en battre un autre ; ne compte que dans la partie d'une soirée */
   compterLaBataille?(state: GameState, gagnant: PlayerId): void;
+  /** ce que l'affiche de la fin racontera */
+  noterLaBataille?(state: GameState, combat: CombatState): void;
+  noterLaMarche?(state: GameState, player: PlayerId, pas: number): void;
 }
 
 /** Ce que le combat doit savoir d'une cité : le palier de ses murs, ses tours, son habillage. */

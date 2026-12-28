@@ -1,4 +1,4 @@
-/** La place est déjà prise par un héros de la même maison : celui qui arrive s'arrête devant, et on dit à qui parler. */
+/** Règles 1 : la place est déjà prise par un héros de la même maison, celui qui arrive s'arrête devant et on dit à qui parler. */
 import { expect, it } from 'vitest';
 import type { GameEvent } from '../types.js';
 import { applyCommand, computePath } from './index.js';
@@ -6,6 +6,7 @@ import { heroOf, newGame } from './test-helpers.js';
 
 it('le héros arrêté par un des siens le nomme, qu’il ait fait des pas ou non', () => {
   const { state, world } = newGame(11);
+  delete state.regles;
   const marcheur = state.heroes[heroOf(state, 'P1')]!;
   marcheur.movement = marcheur.movementMax = 9000;
   state.players.P1!.fog.fill(2);

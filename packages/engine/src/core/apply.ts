@@ -46,7 +46,7 @@ import {
 } from './economy.js';
 import { computePath, bumpPathRevision, invalidateWorldCache } from './pathfinding.js';
 import { captureTown, entrerEnCite, ouvrirLaGuilde, quitterCite } from './cites.js';
-import { executeMove, objectAtCell, townAtCell } from './movement.js';
+import { executeMove, objectAtCell, peuventSEchanger, townAtCell } from './movement.js';
 import { revealFog } from './fog.js';
 import { dailyMovement, endTurn, journal, journalFromEvents, rentrerAuBercail, visionOf } from './turn.js';
 
@@ -157,6 +157,7 @@ function conclure(state: GameState): GameEvent[] {
   const gagnant = c?.winner === 0 ? c.attacker.player : c?.defender.player;
   const perdant = c?.winner === 0 ? c.defender.player : c?.attacker.player;
   if (c && c.winner !== null && gagnant && perdant) worldModule().compterLaBataille?.(state, gagnant);
+  if (c) worldModule().noterLaBataille?.(state, c);
   const hero = uid ? state.heroes[uid] : undefined;
   if (hero && hero.xp > avant) {
     const gain = hero.xp - avant;
@@ -354,6 +355,7 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
         return refuse(state, outcome.stopped ?? 'Le héros ne peut pas avancer.');
       }
       if (outcome.stopped) journal(next, player, outcome.stopped, 'info');
+      worldModule().noterLaMarche?.(next, player, outcome.steps.length);
       if (outcome.combatStarted) invalidateWorldCache(world);
       else events.push(...(worldModule().tenterRencontre?.(next, world, hero, outcome.steps.length, outcome.steps) ?? []));
       break;
@@ -605,7 +607,8 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       if (!a || !b) return refuse(state, 'Armée introuvable.');
       const ca = holderCell(next, cmd.a);
       const cb = holderCell(next, cmd.b);
-      if (!ca || !cb || !sameCoord(ca, cb)) {
+      const voisins = cmd.a.kind === 'hero' && cmd.b.kind === 'hero' && peuventSEchanger(next, next.heroes[cmd.a.uid]!, next.heroes[cmd.b.uid]!);
+      if (!ca || !cb || !(voisins || sameCoord(ca, cb))) {
         return refuse(state, 'Les deux armées doivent se trouver au même endroit.');
       }
       if (cmd.slotA < 0 || cmd.slotA >= a.length || cmd.slotB < 0 || cmd.slotB >= b.length) {
@@ -697,6 +700,34 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
         text: `${content().ARTIFACTS[current]?.name ?? current} rejoint la besace.`,
         severity: 'info',
       });
+      break;
+    }
+
+    case 'GiveArtifact': {
+      const de = requireHero(next, cmd.from, player);
+      if (!de.hero) return refuse(state, de.error as string);
+      const a = requireHero(next, cmd.to, player);
+      if (!a.hero) return refuse(state, a.error as string);
+      if (!peuventSEchanger(next, de.hero, a.hero)) return refuse(state, 'Les deux héros doivent être côte à côte.');
+      const def = content().ARTIFACTS[cmd.artifact];
+      if (!def) return refuse(state, `Artefact inconnu : « ${cmd.artifact} ».`);
+      const rang = de.hero.backpack.indexOf(cmd.artifact);
+      if (cmd.slot ? de.hero.artifacts[cmd.slot] !== cmd.artifact : rang < 0) return refuse(state, `${def.name} n’est plus là.`);
+      if (cmd.slot) delete de.hero.artifacts[cmd.slot];
+      else de.hero.backpack.splice(rang, 1);
+      /* la place est libre : il l'enfile aussitôt, comme un trésor qu'il aurait ramassé */
+      const places: ArtifactSlot[] = def.slot === 'anneau1' || def.slot === 'anneau2' ? ['anneau1', 'anneau2'] : [def.slot];
+      const libre = places.find((x) => !a.hero!.artifacts[x]);
+      if (libre) a.hero.artifacts[libre] = cmd.artifact;
+      else a.hero.backpack.push(cmd.artifact);
+      for (const h of [de.hero, a.hero]) {
+        const stats = worldModule().heroStats(next, h);
+        h.movementMax = stats.movementMax;
+        h.manaMax = stats.manaMax;
+        h.movement = Math.min(h.movement, h.movementMax);
+      }
+      const nom = (h: HeroInstance): string => content().HEROES[h.def]?.name ?? h.uid;
+      events.push({ type: 'Notice', player, text: `${nom(de.hero)} confie ${def.name} à ${nom(a.hero)}.`, severity: 'info' });
       break;
     }
 

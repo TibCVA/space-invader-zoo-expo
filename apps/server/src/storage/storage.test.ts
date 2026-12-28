@@ -90,6 +90,7 @@ function partieStockee(): StoredParty {
     statut: 'salon',
     seq: 3,
     seqJeu: 2,
+    revanche: 'FOREZ-9Z9Z',
     activePlayer: null,
     versions: { moteur: '1.0.0', contenu: '1.0.0', carte: '1.0.0' },
     joueurs: [
@@ -483,7 +484,7 @@ if (PG) {
     await s.init();
     await s.createParty(partieStockee());
     await s.close();
-    await sql('ALTER TABLE parties DROP COLUMN appareils', 'ALTER TABLE partie_joueurs DROP COLUMN avis');
+    await sql('ALTER TABLE parties DROP COLUMN appareils, DROP COLUMN revanche', 'ALTER TABLE partie_joueurs DROP COLUMN avis');
     s = new PostgresStorage(PG);
     await s.init();
     expect(await s.getParty('FOREZ-7K2P')).toMatchObject({ appareils: {}, etat: ETAT_TEXTE });

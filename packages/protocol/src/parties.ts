@@ -117,6 +117,8 @@ export const PARTIES_API = {
   confier: (code: string): string => `/api/parties/${encodeURIComponent(code)}/confier`,
   /** `POST` : reprendre sa propre bannière, confiée pendant une absence. */
   reprendre: (code: string): string => `/api/parties/${encodeURIComponent(code)}/reprendre`,
+  /** `POST` : partie finie, remettre la table pour les mêmes. Le second à le demander rejoint celle du premier. */
+  revanche: (code: string): string => `/api/parties/${encodeURIComponent(code)}/revanche`,
 } as const;
 
 /**
@@ -331,6 +333,14 @@ export interface PartyCreatedPayload {
   code: string;
   lien: string;
   jeton: string;
+  salon: PartySalonPayload;
+}
+
+/** Corps de `POST /api/parties/:code/revanche` : la table neuve. `jeton` est celui de ma place, qui m'y attend déjà ; `null` si je l'ai quittée. */
+export interface PartyRematchPayload {
+  code: string;
+  lien: string;
+  jeton: string | null;
   salon: PartySalonPayload;
 }
 
