@@ -62,7 +62,7 @@ const PATIENCE_MS = 6000;
 /** L'air du guet ne revient pas plus souvent. */
 const REPOS_DU_GUET = 240;
 /** Morceaux comprimés gardés en mémoire ; les autres reviennent du cache du navigateur. */
-const GARDES = 4;
+const GARDES = 3;
 /** Un cinquantième de seconde de silence, pour débloquer une platine. */
 const SILENCE = `data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACA${'gICA'.repeat(53)}`;
 

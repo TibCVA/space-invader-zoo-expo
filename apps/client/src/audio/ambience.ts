@@ -51,7 +51,7 @@ const ENTREE = 0.12;
 const GAIN_NAPPE = 5.5;
 const GAIN_PASSAGE = 1.4;
 const ATTENTE: readonly [number, number] = [16, 40];
-const TAMPONS_GARDES = 6;
+const TAMPONS_GARDES = 3;
 
 interface Voix {
   readonly source: AudioBufferSourceNode;
