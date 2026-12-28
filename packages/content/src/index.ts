@@ -815,4 +815,5 @@ export type {
 
 export { ANECDOTES, ANECDOTE_TREVE, anecdoteDe, type Anecdote } from './anecdotes.js';
 export { DOYENNES, type Doyenne, type DoyenneId } from './doyennes.js';
+export { ACTES, gazette, manchette, type Acte } from './nouvelles.js';
 export { COUSINS, estCousin, provocation, replique, voixDe, type Occasion } from './repliques.js';
