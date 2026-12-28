@@ -418,11 +418,10 @@ def granit_enceinte_3():
     o.finir(budget=3900, decoupe=5, mousse=0.12)
 
 
-def granit_enceinte_4():
-    """La citadelle : le grand donjon carré à l'angle du fond, les contreforts, les échauguettes, la chemise basse."""
-    o = Ouvrage('granit-enceinte-4', 84)
-    # le donjon, qui domine tout le bourg
-    with o.repere((-4.0, 0, -4.0), 0):
+def granit_donjon():
+    """Le donjon carré de la citadelle, à part : la carte le pose à l'angle du fond, le siège derrière les lignes."""
+    o = Ouvrage('granit-donjon', 86)
+    with o.repere((0, 0, 0)):
         corps(o, 3.3, 7.0, 3.3, teinte=GRANIT, nc=9, evase=0.93)
         for h in (2.6, 4.9):
             o.pave(3.34, 0.18, 3.34, 'taille', 0xD6D2CA, (0, h, 0), biseau=0)
@@ -441,6 +440,12 @@ def granit_enceinte_4():
         for s in (-1, 1):
             contrefort(o, (s * 0.95, 0, 1.6), 0, 0.5, 2.4, 0.5)
             contrefort(o, (1.6, 0, s * 0.95), 90, 0.5, 2.4, 0.5)
+    o.finir(budget=2450, decoupe=5, mousse=0.12)
+
+
+def granit_enceinte_4():
+    """La citadelle, autour de son donjon : l'autre angle du fond grandit, les contreforts épaulent les murs."""
+    o = Ouvrage('granit-enceinte-4', 84)
     # l'autre angle du fond grandit aussi
     with o.repere((4.35, 0, -4.45)):
         o.tournage([(1.5, -0.2), (1.44, 0.4), (1.26, 0.8), (1.2, 4.1), (1.48, 4.45), (1.48, 5.05), (1.24, 5.05), (1.24, 4.7), (0, 4.7)], 'moellon', GRANIT, 12, vif=40)
@@ -597,10 +602,10 @@ def ermitage_enceinte_3():
     o.finir(budget=3000, decoupe=5, mousse=0.35)
 
 
-def ermitage_enceinte_4():
-    """La citadelle verte : l'arbre-donjon et sa flèche, les passerelles, les contreforts de racines."""
-    o = Ouvrage('ermitage-enceinte-4', 94)
-    with o.repere((-3.9, 0, -3.9)):
+def ermitage_donjon():
+    """L'arbre-donjon de l'Ermitage et sa flèche, à part comme celui du Granit."""
+    o = Ouvrage('ermitage-donjon', 96)
+    with o.repere((0, 0, 0)):
         o.tube([(0, -0.2, 0), (0.05, 1.2, 0), (-0.1, 3.4, 0.05), (0.1, 5.4, -0.05), (0, 6.4, 0)], [2.1, 1.55, 1.3, 1.25, 1.35], 'ecorce', 0xDCC8A2, 11)
         for i in range(7):
             a = 51 * i + 8
@@ -623,7 +628,13 @@ def ermitage_enceinte_4():
         for a in (20, -35):
             x, z = pol(a, 1.42)
             ogive(o, 0.42, 0.95, (x, 3.3, z), a, meneau=False)
-        o.banniere(0.8, 2.0, (*[pol(0, 2.1)[0]], 6.15, pol(0, 2.1)[1]))
+        o.banniere(0.8, 2.0, (0, 6.15, 2.1))
+    o.finir(budget=2200, decoupe=5, mousse=0.4)
+
+
+def ermitage_enceinte_4():
+    """La citadelle verte, autour de son arbre : la seconde tour grandit, une passerelle les relie."""
+    o = Ouvrage('ermitage-enceinte-4', 94)
     # la seconde tour du fond grandit
     tour_verte(o, (4.35, 0, -4.4), 1.25, 4.2, 3.0, 10)
     # la passerelle suspendue entre les deux
@@ -690,8 +701,8 @@ def ermitage_enceinte_5():
 TOUS = {
     'cite-cour': cour, 'cite-maison-1': lambda: maison(1), 'cite-maison-2': lambda: maison(2), 'cite-maison-3': lambda: maison(3), 'cite-hameau': hameau,
     'cite-taverne': taverne, 'cite-marche': marche, 'cite-guilde': guilde, 'granit-repaire': granit_repaire, 'ermitage-repaire': ermitage_repaire, 'hotel-ville-2': hotel_ville_2, 'hotel-ville-3': hotel_ville_3,
-    'granit-enceinte-1': granit_enceinte_1, 'granit-enceinte-2': granit_enceinte_2, 'granit-enceinte-3': granit_enceinte_3, 'granit-enceinte-4': granit_enceinte_4, 'granit-enceinte-5': granit_enceinte_5,
-    'ermitage-enceinte-1': ermitage_enceinte_1, 'ermitage-enceinte-2': ermitage_enceinte_2, 'ermitage-enceinte-3': ermitage_enceinte_3, 'ermitage-enceinte-4': ermitage_enceinte_4, 'ermitage-enceinte-5': ermitage_enceinte_5,
+    'granit-enceinte-1': granit_enceinte_1, 'granit-enceinte-2': granit_enceinte_2, 'granit-enceinte-3': granit_enceinte_3, 'granit-enceinte-4': granit_enceinte_4, 'granit-enceinte-5': granit_enceinte_5, 'granit-donjon': granit_donjon,
+    'ermitage-enceinte-1': ermitage_enceinte_1, 'ermitage-enceinte-2': ermitage_enceinte_2, 'ermitage-enceinte-3': ermitage_enceinte_3, 'ermitage-enceinte-4': ermitage_enceinte_4, 'ermitage-enceinte-5': ermitage_enceinte_5, 'ermitage-donjon': ermitage_donjon,
 }
 
 if __name__ == '__main__':

@@ -13,8 +13,14 @@ type Faction = 'granit' | 'ermitage';
 const VILLE = 0.23;
 const BOURG = 0.16;
 
-/** Rang du dernier ouvrage de défense bâti : 0 rien, 1 palissade, … 5 château. */
-export const defenseDe = (bati: readonly string[]): number => DEFENSES.reduce((n, d, i) => (bati.includes(d) ? i + 1 : n), 0);
+/**
+ * Rang du dernier ouvrage de défense bâti : 0 rien, 1 palissade, … 5 château. La porte des Farges
+ * et le mur de racines valent les tours de guet au siège (deux tours) : ils valent les tours ici.
+ */
+export function defenseDe(bati: readonly string[]): number {
+  const n = DEFENSES.reduce((m, d, i) => (bati.includes(d) ? i + 1 : m), 0);
+  return n === 2 && bati.some((b) => b === 'granit_porte_farges' || b === 'ermitage_mur_racines') ? 3 : n;
+}
 
 /** Rang du logis : 0 la maison du bailli, 1 à 3 l'hôtel de ville, 4 le capitole. */
 export function logisDe(bati: readonly string[]): number {
@@ -41,11 +47,15 @@ const COINS = {
 } as const;
 type Coin = keyof typeof COINS;
 
+/** Le donjon est une pièce à part : la carte le met à l'angle du fond, le siège derrière les lignes. */
+export const donjon = (f: Faction, e: number, x: number, z: number): Piece => poser(e, `${f}-donjon`, x / e, z / e);
+
 /** Les couches de l'enceinte : la palissade tombe quand la pierre arrive, le reste s'ajoute. */
 function enceinte(e: number, f: Faction, d: number): Piece[] {
   if (!d) return [];
   const rangs = d === 1 ? [1] : Array.from({ length: d - 1 }, (_, i) => i + 2);
-  return rangs.map((n) => poser(e, `${f}-enceinte-${n}`));
+  const angle = (f === 'granit' ? -4 : -3.9) * e;
+  return [...rangs.map((n) => poser(e, `${f}-enceinte-${n}`)), ...(d > 3 ? [donjon(f, e, angle, angle)] : [])];
 }
 
 /** Le drapeau du maître flotte au plus haut : le donjon, une tour du fond, ou le toit du logis (en mètres du tracé). */
@@ -55,12 +65,13 @@ function sommet(f: Faction, d: number, l: number): readonly [number, number, num
   return ([[-1.7, 2.9, -1.8], [-1.4, 2.85, -1.2], [1.5, 6.8, 0.2], [0, 7.1, -0.8]] as const)[l as 0 | 1 | 2 | 3];
 }
 
-export function cite(f: Faction, bati: readonly string[]): Lieu {
+/** `ouverte` : sans enceinte ni cour pavée, telle qu'on l'aperçoit derrière le mur d'un siège, parfois à flanc de coteau. */
+export function cite(f: Faction, bati: readonly string[], ouverte = false): Lieu {
   const e = VILLE;
   const [d, l, g] = [defenseDe(bati), logisDe(bati), guildeDe(bati)];
   /* les ouvrages communs prennent les couleurs de la faction */
   const vert = f === 'ermitage';
-  const pieces: Piece[] = [poser(e, 'cite-cour', 0, 0, 1, 0, { vert }), ...enceinte(e, f, d)];
+  const pieces: Piece[] = ouverte ? [] : [poser(e, 'cite-cour', 0, 0, 1, 0, { vert }), ...enceinte(e, f, d)];
   const logis: readonly (readonly [string, number, number])[] = [['cite-hameau', 1, -0.9], ['hotel-ville-1', 0.64, -1.1], ['hotel-ville-2', 0.86, -1.3], ['hotel-ville-3', 0.8, -1.4], [`${f}-capitole`, f === 'granit' ? 0.7 : 0.66, -1.35]];
   const [m, k, z] = logis[l]!;
   pieces.push(poser(e, m, 0, z, k, 0, { vert: vert && l < 4 }));

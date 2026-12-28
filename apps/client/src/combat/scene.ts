@@ -5,11 +5,14 @@ import { SIEGE_WALL_COL, creatureDef, hexKey, hexLine, hexPath, livingUnits, uni
 import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
 import { chargerFeuillage, coussin, matiereFeuillage, uPercee, Vegetation } from '../carte/foret.js';
-import { lieu } from '../carte/lieux.js';
+import { fondre } from '../carte/chantier.js';
+import { cite, defenseDe, donjon } from '../carte/cites.js';
+import { lieu, type Piece } from '../carte/lieux.js';
 import { construireRelief, type Relief } from '../carte/relief.js';
 import { chargerSols, Terrain } from '../carte/terrain.js';
 import { SceneAventure } from '../carte/aventure.js';
 import { Ambiance } from '../rendu/ambiance.js';
+import { ficheBatie } from '../rendu/batisse.js';
 import { morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace } from '../rendu/communs.js';
 import { Figurine } from '../rendu/figurine.js';
@@ -21,7 +24,7 @@ import { Contacts, Decor, rocherDeCase } from './decor.js';
 import { Effets, FEU, SPECTRE, VENIN, type SonCombat } from './effets.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
 import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS, siteDe } from './lieu.js';
-import { geoRempart, geoTour, matiereArdoise, matiereBois, matierePierre } from './murs.js';
+import { matierePierre, Place, rangAssiege } from './murs.js';
 
 
 export interface EvenementsCombat {
@@ -188,7 +191,7 @@ export class SceneCombat implements Tableau {
     s.scene.add(s.decor.groupe);
     /* sans ce décor on se bat quand même : un fichier absent ne bloque rien */
     await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.decor.planter().catch(() => undefined)]);
-    void s.planterDecor(monde, g, ici, Boolean(c.siege), ville?.faction ?? 'granit', site === 'lac');
+    void s.planterDecor(monde, g, ici, Boolean(c.siege), ville?.faction ?? 'granit', ville?.built ?? [], site === 'lac');
     const chefs: [typeof hA, number, number][] = [[hA, -1, 0], [hD, 1, 1]];
     for (const [h, cote] of chefs) {
       if (!h || (c.siege && cote === 1)) continue;
@@ -224,11 +227,20 @@ export class SceneCombat implements Tableau {
 
   /* ───────────────── Décor ───────────────── */
 
-  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, siege: boolean, faction: 'granit' | 'ermitage', lac: boolean): Promise<void> {
+  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, siege: boolean, faction: 'granit' | 'ermitage', bati: readonly string[], lac: boolean): Promise<void> {
     const x0 = Math.floor(ici.col + 0.5 - CX);
     const z0 = Math.floor(ici.row + 0.5 - CZ);
-    const poser = async (o: Parameters<typeof lieu>[0], f: 'granit' | 'ermitage', x: number, z: number, k = 1): Promise<void> => {
-      for (const p of lieu(o, f).pieces) {
+    const semer = async (toutes: readonly Piece[], x: number, z: number, k = 1): Promise<void> => {
+      /* ce qui sort de l'atelier se fond en un seul maillage, comme sur la carte */
+      const volumes = toutes.filter((p) => ficheBatie(p.m));
+      if (volumes.length) {
+        const m = await fondre(volumes.map((p) => ({ ...p, t: p.t * k, x: (p.x ?? 0) * k, z: (p.z ?? 0) * k })), (a, b) => this.relief.hauteur(x + a, z + b)).catch(() => null);
+        if (this.libere) return m?.geometry.dispose();
+        if (m) this.scene.add(m);
+        m?.position.set(x, 0, z);
+      }
+      for (const p of toutes) {
+        if (volumes.includes(p)) continue;
         const m = await exemplaire(p.m, p.t * k, { parHauteur: p.h, habit: { lueur: 2.2 } }).catch(() => null);
         if (!m || this.libere) return;
         const px = x + (p.x ?? 0) * k;
@@ -249,11 +261,12 @@ export class SceneCombat implements Tableau {
       /* rien ne se bâtit au milieu du lac */
       if (lac && z < CZ - 4 && this.relief.hauteur(x, z) < this.y0 - 0.25) continue;
       const v = o.kind === 'ville' || o.kind === 'village' ? g.towns[String(o.data['townUid'])] : null;
-      void poser(o, v?.faction ?? 'granit', x, z);
+      void semer(lieu(o, v?.faction ?? 'granit', v?.built).pieces, x, z);
     }
     if (!siege) return;
-    /* derrière le rempart, le bourg : des maisons en volume autour de la place forte */
-    await poser({ kind: 'ville', data: {}, uid: 'O0' } as never, faction, CX + 5.2, CZ - 3.7, 1.4);
+    /* derrière le rempart, la cité telle qu'on la voit sur la carte, et son donjon si elle en a un */
+    await semer(cite(faction, bati, true).pieces, CX + 5.2, CZ - 3.7, 1.4);
+    if (defenseDe(bati) > 3) await semer([donjon(faction, 0.21, 0, 0)], CX + 4.8, CZ - 2.15);
     for (const [dx, dz, t, r] of [[4.7, -0.55, 1.35, -1.9], [4.75, 1.75, 1.35, -1.2]] as const) {
       const m = await exemplaire('auberge', t, { habit: { horsCarte: true, lueur: 2.2 } }).catch(() => null);
       if (!m || this.libere) return;
@@ -264,24 +277,18 @@ export class SceneCombat implements Tableau {
   }
 
   private async dresserObstacles(c: CombatState, faction: 'granit' | 'ermitage'): Promise<void> {
-    const pierre = matierePierre({ horsCarte: true, teinte: faction === 'granit' ? 0x9b968c : 0x7e8068, mousse: faction === 'granit' ? 0.5 : 0.95 });
     const ombre = <T extends THREE.Mesh>(m: T): T => {
       m.castShadow = m.receiveShadow = true;
       return m;
     };
-    this.pierre = pierre;
+    this.place = new Place(faction, rangAssiege(c.obstacles), matiereFeuillage(this.feuilles, 0.04, this.moteur.qualite, true));
     const attente: Promise<void>[] = [];
     for (const o of c.obstacles) {
       const p = centreHex(o.at, this.y0);
       const clef = `${o.at.col},${o.at.row}`;
-      if (o.kind === 'mur') this.dresserMur(o);
-      else if (o.kind === 'porte') this.dresserPorte(o);
+      if (o.kind === 'mur' || o.kind === 'porte') this.dresserMur(o);
       else if (o.kind === 'tour') {
-        const g = new THREE.Group();
-        const h = 1;
-        const toit = ombre(new THREE.Mesh(new THREE.ConeGeometry(0.31, 0.5, 14), matiereArdoise(faction === 'granit' ? 0x46505c : 0x54452a)));
-        toit.position.y = h + 0.4;
-        g.add(ombre(new THREE.Mesh(geoTour(0.2, h), pierre)), toit);
+        const g = this.place.tour();
         g.position.copy(p);
         this.scene.add(g);
         this.murs.set(clef, { groupe: g, etat: o.state ?? 0 });
@@ -308,50 +315,19 @@ export class SceneCombat implements Tableau {
     }
     await Promise.all(attente);
   }
-  private pierre!: THREE.MeshStandardMaterial;
+  private place!: Place;
   private granit: THREE.MeshStandardMaterial | null = null;
 
   private dresserMur(o: CombatObstacle): void {
     const clef = `${o.at.col},${o.at.row}`;
-    const a = this.murs.get(clef);
-    a?.groupe.removeFromParent();
-    const m = new THREE.Mesh(geoRempart(RANG * 1.04, (o.state ?? 0) as 0 | 1 | 2, o.at.row + 5), this.pierre);
-    m.castShadow = m.receiveShadow = true;
+    this.murs.get(clef)?.groupe.removeFromParent();
+    const etat = o.state ?? 0;
+    const m = o.kind === 'porte' ? this.place.porte(RANG, etat) : this.place.mur(RANG * 1.04, etat, o.at.row + 5);
     m.position.copy(centreHex(o.at, this.y0));
     /* le mur est droit : on gomme le décalage d'un rang sur deux */
     m.position.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
     this.scene.add(m);
-    this.murs.set(clef, { groupe: m, etat: o.state ?? 0 });
-  }
-
-  private dresserPorte(o: CombatObstacle): void {
-    const clef = `${o.at.col},${o.at.row}`;
-    this.murs.get(clef)?.groupe.removeFromParent();
-    const g = new THREE.Group();
-    const e = o.state ?? 0;
-    for (const s of [-1, 1]) {
-      const t = new THREE.Mesh(geoTour(0.125, 0.95), this.pierre);
-      t.position.z = s * RANG * 0.62;
-      const c = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.32, 12), matiereArdoise());
-      c.position.set(0, 1.22, s * RANG * 0.62);
-      t.castShadow = c.castShadow = t.receiveShadow = true;
-      g.add(t, c);
-    }
-    const arc = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, RANG), this.pierre);
-    arc.position.y = 0.72;
-    arc.castShadow = true;
-    g.add(arc);
-    if (e < 2) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, RANG * 0.92), matiereBois());
-      p.position.set(-0.06, 0.31, 0);
-      if (e === 1) p.rotation.set(0.05, 0.12, 0.09);
-      p.castShadow = true;
-      g.add(p);
-    }
-    g.position.copy(centreHex(o.at, this.y0));
-    g.position.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
-    this.scene.add(g);
-    this.murs.set(clef, { groupe: g, etat: e });
+    this.murs.set(clef, { groupe: m, etat });
   }
 
   private majMurs(c: CombatState): void {
@@ -365,8 +341,7 @@ export class SceneCombat implements Tableau {
       }
       if ((o.kind === 'mur' || o.kind === 'porte') && m.etat !== (o.state ?? 0)) {
         this.effets.fracasser(m.groupe.position.clone().add(new THREE.Vector3(0, 0.35, 0)), (o.state ?? 0) === 2 ? 1 : 0.55);
-        if (o.kind === 'mur') this.dresserMur(o);
-        else this.dresserPorte(o);
+        this.dresserMur(o);
       }
     }
     const la = new Set(c.obstacles.map((o) => `${o.at.col},${o.at.row}`));

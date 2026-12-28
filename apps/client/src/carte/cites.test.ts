@@ -1,5 +1,8 @@
+import { buildSiegeField, townFortification, type CombatState } from '@auvergne/engine';
+import { bootstrapEngine } from '@auvergne/game';
 import { describe, expect, it } from 'vitest';
 import { DEFENSES } from '../cite/plan.js';
+import { rangAssiege } from '../combat/murs.js';
 import fiches from '../rendu/batis.json';
 import { difference } from './chantier.js';
 import { aspectDe, bourg, cite, defenseDe } from './cites.js';
@@ -20,6 +23,16 @@ describe('les cités de la carte', () => {
       }
     expect(aspectDe(cite('granit', tout('granit')))).not.toBe(aspectDe(cite('granit', tout('granit').filter((b) => !b.endsWith('capitole')))));
     expect(defenseDe(['palissade', 'rempart', 'tours'])).toBe(3);
+  });
+
+  it('ont en bataille le mur qu’elles montrent sur la carte', () => {
+    bootstrapEngine();
+    for (const f of F)
+      for (const bati of [...DEFENSES.map((_, i) => DEFENSES.slice(0, i + 1)), ['palissade', 'rempart', f === 'granit' ? 'granit_porte_farges' : 'ermitage_mur_racines']]) {
+        const c = { obstacles: [] } as unknown as CombatState;
+        buildSiegeField(c, { ...townFortification({ built: bati } as unknown as Parameters<typeof townFortification>[0]), faction: f });
+        expect(rangAssiege(c.obstacles), bati.join()).toBe(defenseDe(bati));
+      }
   });
 
   it('au plus haut rang, ne coûtent pas un tiers de plus que l’ancien château unique (30 222 triangles)', () => {
