@@ -522,6 +522,7 @@ a{color:#ffd879}
 
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .plongee{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;will-change:opacity,transform}
+.plongee~.etiquettes{visibility:hidden}
 #root{pointer-events:none}#root>*{pointer-events:auto}#root>.hud,#root>.jour,#root>.annonces{pointer-events:none}
 .toile{position:fixed;inset:0;background:url(/img/teaser/cousins.webp) center/cover;animation:toile 30s ease-in-out infinite alternate}
 /* tenu droit : le village perché, entre la bulle de Mimi et l'enseigne */

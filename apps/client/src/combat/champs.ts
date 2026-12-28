@@ -110,8 +110,8 @@ export const CHAMPS: Readonly<Record<RegionId, Champ>> = {
 };
 export const champDe = (r: number): Champ => CHAMPS[REGIONS[r] ?? 'hauts_arconsat'];
 
-/** Ce qui barre une case, assorti à son pays. */
-export function obstacleDe(region: RegionId, o: CombatObstacle): string | null {
+/** Ce qui barre une case, assorti à son pays ; `rang` : une haie sous un rempart est faite d'une seule plante. */
+export function obstacleDe(region: RegionId, o: CombatObstacle, rang = false): string | null {
   const l = CHAMPS[region].obstacles[o.kind as Barrage] as readonly string[] | undefined;
-  return l ? `obstacle-${l[Math.floor(alea(o.at.col, o.at.row, 91) * l.length)]!}` : null;
+  return l ? `obstacle-${l[rang ? 0 : Math.floor(alea(o.at.col, o.at.row, 91) * l.length)]!}` : null;
 }

@@ -97,7 +97,7 @@ export class Grille {
           float li=d>r?0.:smoothstep(r-.016-aa,r-.004,d); float hal=smoothstep(r*.55,r,d); float puls=.88+.12*sin(uT*3.4);
           float a=d>r?0.:max(vT.a,0.)*(.55+.75*hal*hal+.5*uPetit)*puls+vB*li; 
           /* un ourlet sombre sous chaque trait clair : la case se lit sur la paille et la roche pâle comme sur le pré */
-          float voile=d>r?0.:max(-vT.a,min(.42,vB*1.5)*smoothstep(r-.05-aa,r-.012,d)*(1.-uGivre)); vec3 c=vT.rgb*(1.+vB*li*.7);
+          float voile=d>r?0.:max(-vT.a,min(.36,vB*1.3)*smoothstep(r-.05-aa,r-.012,d)*(1.-uGivre)); vec3 c=vT.rgb*(1.+vB*li*.7);
           /* sur la neige, la lumière ne se voit pas : on teinte au lieu d'éclairer */
           c=mix(c,c*c*vec3(.2,.27,.32),uGivre); a*=1.+uGivre*1.3; c*=mix(1.,.75,uNuit);
           vec3 t=mix(vec3(.86,1.,.5),vec3(.03,.24,.02),uGivre); float q=cerne*(.8+.2*uPetit); a=clamp(max(a,q*.95),0.,1.); float A=a+voile*(1.-a); gl_FragColor=vec4(mix(c,t,q)*a/max(A,.001),A); }`,

@@ -371,7 +371,7 @@ export class SceneCombat implements Tableau {
         this.scene.add(g);
         this.murs.set(clef, { groupe: g, etat: o.state ?? 0 });
       } else if (o.kind !== 'fosse') {
-        const nom = obstacleDe(c.region, o);
+        const nom = obstacleDe(c.region, o, this.assiege);
         attente.push(
           (nom ? batisse(nom).then((m) => (m.scale.setScalar((PAS / CASE) * 1.18), m)) : rocherDeCase(this.moteur.qualite, PAS, o.at.col * 3 + o.at.row))
             .catch(() => rocherDeCase(this.moteur.qualite, PAS, o.at.col * 3 + o.at.row))

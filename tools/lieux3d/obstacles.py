@@ -372,7 +372,7 @@ def ronces():
     """Des mûres au milieu, bien sûr. Hors de portée, bien sûr."""
     o = obstacle('ronces', 551)
     g = o.hasard
-    o.feuillage(1.05, 0.62, 0.95, 60, 0.56, 0x4E7234, 2, (0, 0.5, 0))
+    o.feuillage(1.05, 0.62, 0.95, 60, 0.56, 0x6E9A44, 2, (0, 0.5, 0))
     for i in range(7):
         x, z = pol(51 * i + 9, 1.05)
         q, r = pol(51 * i + 40, 0.35)
