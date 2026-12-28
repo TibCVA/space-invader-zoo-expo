@@ -8,8 +8,8 @@ export type Lecon = 'ranger' | 'sort' | 'catapulte' | 'breche' | 'charge';
 export const SORT_CONSEILLE = 'braises_4';
 
 export const MOTS: Readonly<Record<Lecon, string>> = {
-  ranger: 'Agathe a fermé à clef. Glissez vos troupes sur les cases claires : les arbalétriers derrière, les costauds devant. Et tout le monde met une veste.',
-  sort: `Un sort par round, en plus du reste. Ouvrez le livre, et lancez « ${SPELLS[SORT_CONSEILLE]!.name} » sur ses tireurs. Ensuite, votre troupe joue quand même.`,
+  ranger: 'Agathe a fermé à clef. Glissez vos troupes sur les cases claires : les arbalétriers derrière, les costauds devant. Et mettez une veste.',
+  sort: `Un sort par round, en plus du reste. Ouvrez le livre, lancez « ${SPELLS[SORT_CONSEILLE]!.name} » sur ses tireurs, et jouez votre troupe après.`,
   catapulte: 'La catapulte tire toute seule. Avec « Viser », vous choisissez son mur. La porte, c’est plus poli : c’est par là qu’on entre.',
   breche: 'Une brèche ! Tout le monde dedans, les sangliers d’abord. Ils adorent les portes ouvertes.',
   charge: 'Ils ne sont plus qu’une poignée. Finissez, mes grands : on passe à table à midi.',

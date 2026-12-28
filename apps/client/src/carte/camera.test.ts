@@ -1,7 +1,7 @@
 /** La carte sous la main : elle colle au doigt, suit le pavé tactile, et ne bouge que si on le lui demande. */
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CameraStrategie, brancherGestes } from './camera.js';
+import { CameraStrategie, brancherGestes, type Gestes } from './camera.js';
 
 let horloge = 1000;
 const ecoutes: Record<string, ((e: unknown) => void)[]> = {};
@@ -16,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function banc(l = 1280, h = 720, quitter = (): void => undefined) {
+function banc(l = 1280, h = 720, quitter = (): void => undefined, main: Partial<Gestes> = {}) {
   const el = {
     style: {},
     setPointerCapture: () => undefined,
@@ -31,7 +31,7 @@ function banc(l = 1280, h = 720, quitter = (): void => undefined) {
   cam.poser();
   cam.camera.updateMatrixWorld();
   const clics: number[][] = [];
-  brancherGestes(el, cam, () => null, { clic: (x, y, b) => clics.push([x, y, b]), survol: () => undefined, quitter }, () => true);
+  brancherGestes(el, cam, () => null, { clic: (x, y, b) => clics.push([x, y, b]), survol: () => undefined, quitter, ...main }, () => true);
   const envoyer = (t: string, e: Record<string, unknown>): void => {
     for (const f of ecoutes[t] ?? []) f({ pointerType: 'touch', button: 0, pointerId: 1, timeStamp: horloge, preventDefault: () => undefined, ...e });
   };
@@ -116,6 +116,47 @@ describe('au doigt', () => {
     b.envoyer('pointerdown', { clientX: 300, clientY: 360 });
     b.envoyer('pointerup', { clientX: 300, clientY: 360 });
     expect(b.clics).toEqual([[300, 360, 0]]);
+  });
+});
+
+describe('ce qu’on saisit se laisse traîner', () => {
+  const suivi: unknown[][] = [];
+  const main = (pris: boolean): Partial<Gestes> => {
+    suivi.length = 0;
+    return { saisir: (...a) => (suivi.push(['saisir', ...a]), pris), trainer: (...a) => void suivi.push(['trainer', ...a]), lacher: (...a) => void suivi.push(['lacher', ...a]) };
+  };
+
+  it('une troupe suit le doigt, le champ ne bouge pas, et ce n’est pas un clic', () => {
+    const b = banc(390, 844, undefined, main(true));
+    const ici = b.cam.cible.clone();
+    b.envoyer('pointerdown', { clientX: 200, clientY: 600 });
+    b.envoyer('pointermove', { clientX: 204, clientY: 602 });
+    expect(suivi, 'un tremblement ne saisit rien').toEqual([]);
+    for (const y of [580, 540, 500]) b.envoyer('pointermove', { clientX: 200, clientY: y });
+    b.envoyer('pointerup', { clientX: 200, clientY: 500 });
+    b.images(30);
+    expect(suivi[0]).toEqual(['saisir', 200, 600, true]);
+    expect(suivi.at(-2)).toEqual(['trainer', 200, 500]);
+    expect(suivi.at(-1)).toEqual(['lacher', true]);
+    expect(b.cam.cible.distanceTo(ici)).toBeLessThan(0.01);
+    expect(b.clics).toEqual([]);
+  });
+
+  it('un second doigt la rend, et une main vide promène la vue comme avant', () => {
+    const b = banc(390, 844, undefined, main(true));
+    b.envoyer('pointerdown', { clientX: 200, clientY: 600 });
+    b.envoyer('pointermove', { clientX: 200, clientY: 560 });
+    b.envoyer('pointerdown', { pointerId: 2, clientX: 100, clientY: 300 });
+    expect(suivi.at(-1)).toEqual(['lacher', false]);
+    const c = banc(390, 844, undefined, main(false));
+    const x = c.cam.cible.x;
+    c.envoyer('pointerdown', { clientX: 200, clientY: 600 });
+    for (let i = 1; i < 8; i++) {
+      c.envoyer('pointermove', { clientX: 200 - i * 20, clientY: 600 });
+      c.images(1);
+    }
+    expect(suivi).toEqual([['saisir', 200, 600, true]]);
+    expect(Math.abs(c.cam.cible.x - x)).toBeGreaterThan(0.1);
   });
 });
 
