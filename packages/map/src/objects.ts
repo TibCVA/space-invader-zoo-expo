@@ -81,7 +81,7 @@ export interface Plot {
  * exactement ce qu'ont fait les vraies. L'ordre d'essai est fixe, donc le
  * résultat reste identique au bit près d'une machine à l'autre.
  */
-function townFootprint(at: MapCoord, ctx?: ObjectContext): MapCoord[] {
+export function townFootprint(at: MapCoord, ctx?: ObjectContext): MapCoord[] {
   const quadrants: readonly (readonly [number, number])[] = [
     [0, -1],
     [-1, -1],
@@ -464,7 +464,7 @@ const JOURS_DE_GARDE = 9;
 /** Poids à partir duquel une garde occupe le haut de sa fourchette d'anneau. */
 const POIDS_PLEIN = 3000;
 
-function poidsDeGarde(kind: string, data: Record<string, unknown>): number {
+export function poidsDeGarde(kind: string, data: Record<string, unknown>): number {
   switch (kind) {
     case 'mine': {
       const resource = data.resource as ResourceKey | undefined;
@@ -560,7 +560,7 @@ function maisonDe(b: Builder, at: MapCoord, data: Record<string, unknown>): Fact
  * troupe, à un rang qui dit la valeur du lieu, et une escorte plus humble de la même maison
  * l'accompagne quand la troupe est assez forte pour en avoir une.
  */
-function guardFor(
+export function guardFor(
   rng: RngState,
   ring: 1 | 2 | 3 | 4,
   stacks: number,
@@ -2789,7 +2789,7 @@ const NOMS_DEMEURES: Readonly<Record<string, string>> = {
  * Passe finale, sans aucun tirage — un dé de plus déplacerait tous les lieux des parties en cours :
  * chaque doublon prend l'autre clan au même rang, sinon le couple libre au rang le plus proche.
  */
-function unParPays(b: Builder): void {
+export function unParPays(b: Pick<Builder, 'ctx' | 'objects'>): void {
   const prises = new Set<string>();
   for (const o of b.objects) {
     if (o.kind !== 'demeure') continue;

@@ -196,8 +196,26 @@ const SETS_GRANDE_CARTE: typeof START_SETS = {
   5: START_SETS[5],
 };
 
-/** Les combinaisons de départs d'une partie neuve, selon la version de sa carte. */
-export const combinaisonsDeDeparts = (carte: string): typeof START_SETS => (Number.parseInt(carte, 10) >= 5 ? SETS_GRANDE_CARTE : START_SETS);
+/** Le pays d'une soirée n'a que trois capitales : au-delà, il n'y a pas de place. */
+const SETS_SOIREE: typeof START_SETS = {
+  2: [
+    ['arconsat', 'viscomtat'],
+    ['viscomtat', 'cervieres'],
+    ['arconsat', 'cervieres'],
+  ],
+  3: [['arconsat', 'viscomtat', 'cervieres']],
+  4: [],
+  5: [],
+};
+
+/** Les combinaisons de départs d'une partie neuve, selon la version de sa carte ; vide : cette carte ne reçoit pas tant de monde. */
+export function combinaisonsDeDeparts(carte: string): typeof START_SETS {
+  const numero = Number.parseInt(carte, 10);
+  return numero === 6 ? SETS_SOIREE : numero >= 5 ? SETS_GRANDE_CARTE : START_SETS;
+}
+
+/** Les capitales où l'on peut s'installer sur cette carte. */
+export const departsDe = (carte: string): readonly StartKey[] => START_KEYS.filter((k) => combinaisonsDeDeparts(carte)[2].some((s) => s.includes(k)));
 
 /**
  * Les places d'une partie neuve, celle du premier joueur en tête. Le hasard choisit l'ensemble, puis la place qu'il y

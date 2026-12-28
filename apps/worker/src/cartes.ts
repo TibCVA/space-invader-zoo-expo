@@ -1,22 +1,25 @@
 /**
- * La carte que mesure un outil : `--carte 4` (113 × 184) ou `--carte 5` (160 × 262) ; sans rien, celle du jour.
+ * La carte que mesure un outil : `--carte 4` (113 × 184), `--carte 5` (160 × 262) ou `--carte 6` (97 × 83, une soirée) ;
+ * sans rien, celle du jour.
  */
 import * as petite from '@auvergne/map';
 import * as grande from '@auvergne/map/grande/index';
+import * as soiree from '@auvergne/map/soiree/index';
 import { CARTE_DU_JOUR } from '@auvergne/map/versions';
 import { linkEngineModules, type StartKey, type StartPosition, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 
 export interface Carte {
   readonly MAP_VERSION: string;
+  readonly START_KEYS: readonly StartKey[];
   readonly START_POSITIONS: Readonly<Record<StartKey, StartPosition>>;
   buildWorld(graine: number): WorldMap;
   /** Deux relevés du générateur lui-même ; une carte provisoire peut ne pas les avoir. */
-  readonly startEconomy?: typeof petite.startEconomy;
+  readonly startEconomy?: (graine: number) => Partial<ReturnType<typeof petite.startEconomy>>;
   readonly integriteDesMurs?: typeof petite.integriteDesMurs;
 }
 
-const CARTES: readonly Carte[] = [petite, grande];
+const CARTES: readonly Carte[] = [petite, grande, soiree];
 const majeur = (version: string): number => Number.parseInt(version, 10);
 
 /** Le numéro de la carte des parties neuves. */

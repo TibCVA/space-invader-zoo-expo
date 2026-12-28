@@ -9,11 +9,11 @@
  * sans rien demander au générateur : il ne se note donc pas lui-même.
  *
  * Chaque case du tableau dit la moyenne sur les graines et, entre parenthèses, la pire. L'écart rapporte la
- * distance entre le mieux et le moins bien servi à la moyenne des cinq départs ; « hasard » est ce qu'il
- * vaudrait entre cinq départs égaux, avec si peu de graines.
+ * distance entre le mieux et le moins bien servi à la moyenne des départs ; « hasard » est ce qu'il
+ * vaudrait entre des départs égaux, avec si peu de graines.
  */
 import { HEROES } from '@auvergne/content';
-import { START_KEYS, objectValue } from '@auvergne/map';
+import { objectValue } from '@auvergne/map';
 import {
   BASE_MOVEMENT,
   RESOURCE_KEYS,
@@ -50,7 +50,7 @@ const INDICE = ['mines', 'mines rares', 'gardes battables, semaine 1', 'gardes b
 /** Une mesure par nom ; celles d'un horizon s'écrivent « 2.5|mines ». */
 export type Releve = Record<string, number>;
 
-function partie(monde: WorldMap, graine: number, heros: readonly string[]): GameState {
+function partie({ START_KEYS }: Carte, monde: WorldMap, graine: number, heros: readonly string[]): GameState {
   const setup: GameSetup = {
     seed: graine, mapVersion: '', contentVersion: '', duration: 'standard', victory: 'derniere_banniere',
     players: START_KEYS.map((start, i) => ({ id: `P${i + 1}` as PlayerId, name: start, faction: 'granit', kind: 'ia', start, hero: heros[i % heros.length]! })),
@@ -59,10 +59,11 @@ function partie(monde: WorldMap, graine: number, heros: readonly string[]): Game
 }
 
 /** Les armées de référence d'une semaine : celle de départ de chaque héros du jeu, grossie. Aucun clan n'est favorisé. */
-function armees(monde: WorldMap, fois: number): ArmyProfile[] {
+function armees(carte: Carte, monde: WorldMap, fois: number): ArmyProfile[] {
   const ids = Object.keys(HEROES).sort();
+  const n = carte.START_KEYS.length;
   const heros: HeroInstance[] = [];
-  for (let i = 0; i < ids.length; i += 5) heros.push(...Object.values(partie(monde, 1, ids.slice(i, i + 5)).heroes).slice(0, ids.length - i));
+  for (let i = 0; i < ids.length; i += n) heros.push(...Object.values(partie(carte, monde, 1, ids.slice(i, i + n)).heroes).slice(0, ids.length - i));
   return heros.map((h) => profileArmy(h.army.map((s) => s && { ...s, count: s.count * fois }), h));
 }
 
@@ -82,9 +83,10 @@ function familles(o: MapObject): string[] {
 }
 
 export function relever(carte: Carte, graine: number): Record<StartKey, Releve> {
+  const { START_KEYS } = carte;
   brancher(carte);
   const monde = carte.buildWorld(graine);
-  const g = partie(monde, graine, Object.keys(HEROES).sort().slice(0, 1));
+  const g = partie(carte, monde, graine, Object.keys(HEROES).sort().slice(0, 1));
   const enVue = new Uint8Array(monde.cols * monde.rows).fill(2);
   const jours = Object.fromEntries(Object.values(g.heroes).map((h) => {
     const cout = champDeMarche(monde, g, { ...h, skills: [] }, enVue);
@@ -97,7 +99,7 @@ export function relever(carte: Carte, graine: number): Record<StartKey, Releve> 
   const objets = Object.values(g.objects);
   const plusProche = (o: MapObject): StartKey => START_KEYS.reduce((a, b) => (jours[b](o.entrance) < jours[a](o.entrance) ? b : a));
   const chances = SEMAINES.map(([semaine, fois]) => {
-    const moi = armees(monde, fois);
+    const moi = armees(carte, monde, fois);
     return [`gardes battables, semaine ${semaine}`, new Map(objets.filter((o) => o.guard?.length).map((o) => {
       const eux = profileArmy(o.guard as ArmyStack[], null);
       return [o.uid, moyenne(moi.map((a) => (estimateBattle(a, eux).win ? 1 : 0)))] as const;
@@ -129,6 +131,7 @@ export function relever(carte: Carte, graine: number): Record<StartKey, Releve> 
 }
 
 function imprimer(carte: Carte, graines: readonly number[]): void {
+  const { START_KEYS } = carte;
   const releves = graines.map((g) => relever(carte, g));
   const de = (mesure: string): number[][] => START_KEYS.map((k) => releves.map((r) => r[k][mesure]!));
   const noms = START_KEYS.map((k) => carte.START_POSITIONS[k].label);
@@ -145,8 +148,8 @@ function imprimer(carte: Carte, graines: readonly number[]): void {
 
   const loin = START_KEYS.flatMap((k) => RARES.flatMap((r) => releves.map((x, i) => ({ d: x[k][`première mine ${NOMS[r as ResourceKey]}`]!, qui: `${carte.START_POSITIONS[k].label}, ${NOMS[r as ResourceKey]}, graine ${String(graines[i])}` })))).sort((a, b) => b.d - a.d);
   console.log(`\nRessource rare à plus de 3 jours : ${String(loin.filter((x) => x.d > 3).length)} cas sur ${String(loin.length)} ; la plus lointaine à ${loin[0]!.d.toFixed(1)} jours (${loin[0]!.qui})`);
-  /* Deux lectures : ce que la carte donne toujours aux mêmes, et ce que subissent cinq joueurs dans une partie. */
-  console.log(`Indice d’écart, moyenne de ${String(INDICE.length)} mesures à 2,5, 4 et 7 jours (0 % : cinq départs égaux)`);
+  /* Deux lectures : ce que la carte donne toujours aux mêmes, et ce que subissent les joueurs d'une partie. */
+  console.log(`Indice d’écart, moyenne de ${String(INDICE.length)} mesures à 2,5, 4 et 7 jours (0 % : des départs égaux)`);
   console.log(`  toujours les mêmes, toutes graines confondues : ${moyenne(INDICE.map((m) => ecart(de(m).map(moyenne)))).toFixed(1)} %, dont le hasard ferait ${pourcent(moyenne(INDICE.map((m) => hasard(de(m)))), 1)}`);
   console.log(`  dans une partie donnée, en moyenne            : ${moyenne(releves.map((r) => moyenne(INDICE.map((m) => ecart(START_KEYS.map((k) => r[k][m]!)))))).toFixed(1)} %`);
 }
