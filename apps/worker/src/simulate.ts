@@ -660,6 +660,7 @@ function printUsage(): void {
 }
 
 async function main(): Promise<void> {
+  const { writeFile } = await import('node:fs/promises');
   const cli = parseArgs(process.argv.slice(2));
 
   if (!cli.quiet && !cli.json) {
@@ -688,7 +689,7 @@ async function main(): Promise<void> {
     const outcome = simulateGame({ ...cli, seed, rotation });
     series.games.push(outcome);
     /* une longue série se lit en route */
-    if (cli.out) writeFileSync(cli.out, JSON.stringify(series, null, 2));
+    if (cli.out) await writeFile(cli.out, JSON.stringify(series, null, 2));
     if (!cli.quiet && !cli.json) process.stdout.write(renderGame(outcome, i + 1));
   }
   series.elapsedMs = now() - started;
@@ -700,7 +701,6 @@ async function main(): Promise<void> {
   }
 
   if (cli.out) {
-    const { writeFile } = await import('node:fs/promises');
     await writeFile(cli.out, `${JSON.stringify(series, null, 2)}\n`, 'utf8');
     if (!cli.json) process.stdout.write(`\nRapport JSON écrit dans ${cli.out}\n`);
   }
