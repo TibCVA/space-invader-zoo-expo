@@ -28,8 +28,8 @@ export interface Plan {
   places: Record<string, Place>;
   /** terrains à bâtir : aucun ouvrage ne descend plus bas que le bord avant du sien */
   sols: [number, number][][];
-  /** ouvrages de défense : dessin, place, premier et dernier niveau où il paraît ; `rang` = hauteur d'image où le ranger, si ce n'est pas son pied */
-  murs: { dessin: string; p: Place; des: number; jusque?: number; rang?: number }[];
+  /** ouvrages de défense : dessin, place, premier et dernier niveau où il paraît ; `rang` = hauteur d'image où le ranger, si ce n'est pas son pied ; `racines` = seulement quand le mur de racines tient la porte */
+  murs: { dessin: string; p: Place; des: number; jusque?: number; rang?: number; racines?: true }[];
   /** murs tendus d'une tour à l'autre */
   courtines: Courtine[];
   garnison: { taille: number; en: [number, number][] };
@@ -228,6 +228,8 @@ const PLANS: Record<string, Plan> = {
       { dessin: 'bastion-ermitage', p: ici(1402, 1092, 215), des: 1, jusque: 1, rang: 1100 },
       { dessin: 'bastion-ermitage', p: ici(1868, 958, 190), des: 1, jusque: 1, rang: 1010 },
       { dessin: 'tours', p: ici(880, 1095, 325), des: 2 },
+      { dessin: 'tour-3', p: ici(742, 1080, 172), des: 2, rang: 1104, racines: true },
+      { dessin: 'tour-3', p: ici(1058, 1130, 182), des: 2, rang: 1132, racines: true },
       { dessin: 'tour-3', p: ici(236, 1088, 205), des: 2, rang: 1100 },
       { dessin: 'tour-3', p: ici(1402, 1092, 215), des: 2, rang: 1100 },
       { dessin: 'tour-3', p: ici(1868, 958, 190), des: 2, rang: 1010 },
@@ -301,6 +303,8 @@ const PLANS: Record<string, Plan> = {
       { dessin: 'bastion-ermitage', p: ici(150, 1430, 140), des: 1, jusque: 1, rang: 1440 },
       { dessin: 'bastion-ermitage', p: ici(812, 1375, 140), des: 1, jusque: 1, rang: 1390 },
       { dessin: 'tours', p: ici(515, 1385, 236), des: 2 },
+      { dessin: 'tour-3', p: ici(412, 1374, 122), des: 2, rang: 1392, racines: true },
+      { dessin: 'tour-3', p: ici(644, 1402, 128), des: 2, rang: 1404, racines: true },
       { dessin: 'tour-3', p: ici(150, 1434, 145), des: 2, rang: 1440 },
       { dessin: 'tour-3', p: ici(812, 1378, 145), des: 2, rang: 1390 },
       { dessin: 'tour-3', p: ici(1060, 1275, 125), des: 2, rang: 1310 },

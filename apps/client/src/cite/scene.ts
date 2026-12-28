@@ -208,14 +208,15 @@ export class SceneCite implements Tableau {
     const n = Math.max(-1, ...t.built.map((b) => DEFENSES.indexOf(b)));
     if (n < 0) return out;
     const id = DEFENSES[n]!;
-    const porte = out.has('granit_porte_farges') || out.has('ermitage_mur_racines');
+    const racines = out.has('ermitage_mur_racines');
+    const porte = racines || out.has('granit_porte_farges');
     plan.murs.forEach((m, i) => {
-      if (n < m.des || n > (m.jusque ?? 9) || (porte && /^(tours|palissade)$/.test(m.dessin))) return;
+      if (n < m.des || n > (m.jusque ?? 9) || (porte && /^(tours|palissade)$/.test(m.dessin)) || (m.racines && !racines)) return;
       out.set(`mur-${i}`, { id, dessin: m.dessin, p: m.p, rang: m.rang });
     });
     plan.courtines.forEach((c, i) => {
       if (n < c.des || n > (c.jusque ?? 9)) return;
-const [a, b] = [c.pts[0]!, c.pts[c.pts.length - 1]!];
+      const [a, b] = [c.pts[0]!, c.pts[c.pts.length - 1]!];
       out.set(`pan-${i}`, { id, dessin: panDe(this.faction, n), p: { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, w: a[2] }, rang: c.pts.reduce((m, q) => m + q[1], 0) / c.pts.length, pan: c });
     });
     return out;
