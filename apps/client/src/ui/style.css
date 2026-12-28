@@ -544,7 +544,10 @@ a{color:#ffd879}
   .bilan-corps .pertes{grid-template-columns:1fr}.bilan-corps{display:grid;grid-template-columns:1.15fr 1fr;gap:0 18px;align-items:start}.contre{font-size:1.15em}.face-a-face .replique{font-size:.9em;margin-bottom:5px!important}
 }
 [data-animations=reduites] *{animation-duration:.01s!important}
-[data-animations=reduites] .annonce{animation:none}[data-animations=reduites] .jour{animation:none}
+[data-animations=reduites] .annonce{animation:none}
+/* sans fondu ni élan, mais il s'en va quand même : c'est l'animation qui l'efface */
+[data-animations=reduites] .jour{animation:presence 2.6s step-end forwards!important}[data-animations=reduites] .jour:has(.medaillon){animation-duration:4.5s!important}
+@keyframes presence{0%{opacity:1}100%{opacity:0}}
 [data-contraste=renforce]{--papier2:#efe4c8}
 [data-contraste=renforce] .tuile{background:#0a0f17;border-color:#ffe09a}
 

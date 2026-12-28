@@ -730,7 +730,8 @@ export class Regie {
     if (!m.presentes) {
       m.presentes = true;
       /* le jour s'annonce d'abord ; qui l'a déjà fini, ou visite sa cité, sera présenté à son retour */
-      void pause(2300 * this.hate).then(() => (encore() ? this.poser({ presentation: true }) : (m.presentes = false)));
+      const mot = this.etat.lire().jour?.dame ? 4500 : 2300; /* Mimi parle plus longtemps que le coq */
+      void pause(mot * this.hate).then(() => (encore() ? this.poser({ presentation: true }) : (m.presentes = false)));
     }
     if (m.jour === g.turn) return;
     actualiser(m, g, setup, moi, this.enLigne);
