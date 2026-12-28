@@ -69,6 +69,8 @@ export interface EtatRegie {
   parole: { clef: number; heros: HeroUid; texte: string } | null;
   /** premier matin : la carte de visite des autres maisons est sur la table */
   presentation: boolean;
+  /** deux héros de la maison se sont rejoints : ils s'échangent troupes et trésors */
+  echange: { de: HeroUid; a: HeroUid } | null;
 }
 
 let clefs = 1;
@@ -81,7 +83,7 @@ type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
 const ECOLES = { braises: [0xff7a22, 'flamme'], sources: [0x4fb8ff, 'vague'], brumes: [0xb9a8ff, 'spectre'], racines: [0x7ed04a, 'ronces'] } as const;
 
 export class Regie {
-  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null, presentation: false });
+  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null, presentation: false, echange: null });
   carte: SceneAventure | null = null;
   combat: SceneCombat | null = null;
   cite: SceneCite | null = null;
@@ -199,7 +201,7 @@ export class Regie {
     this.quitterCite();
     this.tourPris = '';
     this.jourVu = '';
-    this.poser({ lieu: 'carte', chargement: { texte: 'On relève le cadastre du Forez…', k: 0.05 }, bilan: null, combat: null, prelude: null, annonces: [], cite: null, fin: null, presentation: false });
+    this.poser({ lieu: 'carte', chargement: { texte: 'On relève le cadastre du Forez…', k: 0.05 }, bilan: null, combat: null, prelude: null, annonces: [], cite: null, fin: null, presentation: false, echange: null });
     await pause(30);
     this.moteur.reposer();
     this.carte?.liberer();
@@ -259,7 +261,7 @@ export class Regie {
     this.ouvre = this.referme = false;
     if (this.cite && this.carte) this.moteur.montrer(this.carte);
     this.quitterCite();
-    this.poser({ lieu: 'menu', occupe: false, bilan: null, prelude: null, combat: null, presentation: false, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
+    this.poser({ lieu: 'menu', occupe: false, bilan: null, prelude: null, combat: null, presentation: false, echange: null, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
     void this.accueillir();
   }
 
@@ -494,6 +496,9 @@ export class Regie {
           /* le coffre s'ouvre, puis on choisit */
           if (e.result === 'coffre_choix' && g.heroes[e.hero]?.owner === moi) await this.souffler(700);
           break;
+        case 'HeroesMet':
+          if (surCarte && g.heroes[e.hero]?.owner === moi) this.reunir(e.hero, e.autre);
+          break;
         case 'GameEnded':
           this.finir(e.winner === moi, e.reason);
           break;
@@ -675,6 +680,15 @@ export class Regie {
     if (!this.etat.lire().presentation) return;
     this.poser({ presentation: false });
     if (this.souvenir) retenir(this.souvenir.partie, this.souvenir.m);
+  }
+
+  /** Deux héros de la maison sont côte à côte : la fenêtre d'échange s'ouvre. */
+  reunir(de: HeroUid, a: HeroUid): void {
+    jouerEffet('page');
+    this.poser({ echange: { de, a } });
+  }
+  separer(): void {
+    this.poser({ echange: null });
   }
 
   private sousTitreDuJour(g: GameState, suite: readonly GameEvent[]): string {

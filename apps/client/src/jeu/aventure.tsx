@@ -1,7 +1,7 @@
 /** L'écran de campagne : ressources, héros, mini-carte, fiches, fin de tour. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { anecdoteDe, BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
-import { HERO_RECALL_COST, computePath, canBuild, dayOf, heroStats, joursAvantLaFin, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
+import { HERO_RECALL_COST, computePath, canBuild, dayOf, heroStats, joursAvantLaFin, peuventSEchanger, playerIncomeOf, regles, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
 import type { ArmyStack, GameState, HeroInstance, HeroUid, MapObject, PlayerId, ResourceKey, Resources, TownState, TownUid, WorldMap } from '@auvergne/engine';
 import type { Cible } from '../carte/aventure.js';
 import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, imgCreature, imgHeros, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
@@ -11,8 +11,9 @@ import { ficheDeLaCite, ficheDuHeros, ficheDuLieu, ficheDuTerrain, LIBELLES_DIFF
 import { nombre, pluriel } from '../screens/format.js';
 import { herosDisponibles, prochainHeros } from '../screens/heros-actions.js';
 import { revisiteDe } from '../screens/visite.js';
-import { annulerChemin, confirmerChemin, dispatch, previsualiserChemin, selectionner, useApp } from '../state/store.js';
+import { annulerChemin, confirmerChemin, dispatch, effacerNotice, previsualiserChemin, selectionner, useApp } from '../state/store.js';
 import type { Selection } from '../state/types.js';
+import { Echange } from './echange.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
 import { GrandeCarte, MiniCarte } from './minicarte.js';
 import { nomNu } from './nouvelles.js';
@@ -48,8 +49,8 @@ export function EcranAventure(): ReactElement | null {
   const telephone = useTelephone();
 
   /* clics sur la carte */
-  const etat = useRef({ g, moi, sel, chemin, occupe, cibler });
-  etat.current = { g, moi, sel, chemin, occupe, cibler };
+  const etat = useRef({ g, moi, sel, chemin, occupe, cibler, vise });
+  etat.current = { g, moi, sel, chemin, occupe, cibler, vise };
   useEffect(() => {
     const c = regie().carte;
     if (!c) return;
@@ -210,6 +211,7 @@ export function EcranAventure(): ReactElement | null {
       {volet === 'table' && enLigne ? <FenetreTablee code={enLigne} fermer={() => setVolet(null)} /> : null}
       {niveau?.pendingLevelUp && !volet ? <Niveau uid={niveau.uid} /> : null}
       <Rencontre uid={aMoi && !volet ? (route ?? null) : null} />
+      {niveau || route || volet ? null : <Echange />}
     </>
   );
 }
@@ -259,6 +261,7 @@ interface Etat {
   chemin: { hero: string; to: { col: number; row: number } } | null;
   occupe: boolean;
   cibler: string | null;
+  vise: Regarde | null;
 }
 
 function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) => void, volet: (v: Volet) => void, setCibler: (s: string | null) => void): void {
@@ -283,7 +286,18 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
       if (q.heros.inTown) franchir(q.heros.inTown);
       else volet('heros');
     } else if (mien && chemin && sameCoord(chemin.to, q.case)) partir();
-    else {
+    else if (mien && g.activePlayer === moi && peuventSEchanger(g, mien, q.heros)) {
+      /* la fiche propose déjà l'échange : un second toucher vaut pour un oui */
+      if (e.vise?.quoi === 'heros' && e.vise.uid === q.heros.uid) regie().reunir(mien.uid, q.heros.uid);
+      else {
+        annulerChemin();
+        viser(regarde);
+      }
+    } else if (mien && g.activePlayer === moi && regles(g).echange && mien.movement > 0 && previsualiserChemin(mien.uid, q.case)) {
+      sonner('clic');
+      viser(regarde);
+    } else {
+      effacerNotice();
       choisirHeros(q.heros.uid);
       viser(null);
     }
@@ -752,6 +766,9 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
   const revient = objet && h && g.activePlayer === moi ? revisiteDe(g, h, objet).possible : false;
   const cite = objet && (objet.kind === 'ville' || objet.kind === 'village') ? g.towns[String(objet.data['townUid'])] : null;
   const vrai = objet ? anecdoteDe(f.titre) : null;
+  const vu = vise.quoi === 'heros' ? g.heroes[vise.uid] : null;
+  const cousin = vu && h && vu.owner === moi && vu.uid !== h.uid && g.activePlayer === moi && regles(g).echange ? vu : null;
+  const voisins = Boolean(cousin && h && peuventSEchanger(g, h, cousin));
   return (
     <div className="tuile fiche" ref={boite} style={posee ? undefined : { pointerEvents: 'none' }}>
       <button type="button" className="fermer" aria-label="Fermer" onClick={fermer}>
@@ -809,6 +826,14 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
         </div>
       ) : null}
       <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+        {cousin && h ? (
+          <>
+            <Bouton id="rejoindre" taille="mini" genre="or" onClick={() => { fermer(); if (voisins) regie().reunir(h.uid, cousin.uid); else if (previsualiserChemin(h.uid, cousin.at)) partir(); }}>
+              {voisins ? 'Échanger' : 'Le rejoindre'}
+            </Bouton>
+            <Bouton id="le-choisir" taille="mini" onClick={() => { fermer(); choisirHeros(cousin.uid); }}>Le choisir</Bouton>
+          </>
+        ) : null}
         {cite?.owner === moi ? (
           <Bouton taille="mini" genre="or" icone="cite" onClick={() => regie().allerEnCite(cite.uid)}>
             Entrer

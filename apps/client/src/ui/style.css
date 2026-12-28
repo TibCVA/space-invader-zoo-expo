@@ -590,3 +590,12 @@ body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.treso
   .clans>.preside{padding:2px 16px 2px 2px;font-size:.82em}.preside .medaillon{width:46px!important;height:46px!important}.accueil>.preside{display:none}
   .regle{padding:8px 18px;gap:18px;align-items:start}.r-mots h3{font-size:1.15em}.r-idee{margin:6px 0 8px;font-size:1em}.regle ul{gap:6px;font-size:.88em}.r-dit{margin-top:8px;font-size:.88em}.r-dit .medaillon{width:38px;height:38px}.r-scene{height:100%;padding:8px}.r-but .fort{max-height:180px}.r-duo img{height:120px}.r-lieux{gap:4px}.r-lieux img{height:52px}.r-lieux figcaption{font-size:.72em}.r-semaine li{height:150px}.r-tour li{width:64px;height:78px;font-size:.76em}.r-tour svg{width:28px;height:28px}
 }
+
+/* ── Deux héros se rejoignent ── */
+.echange{display:grid;gap:12px;--t:min(66px,calc((100vw - 130px)/8))}
+.echange .ligne>.portrait{--t:min(66px,calc((100vw - 130px)/8))}
+.besaces{display:grid;grid-template-columns:1fr 1fr;gap:10px}.besaces>.tuile{padding:9px 10px;min-width:0}
+.tresors{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;min-height:48px;align-items:center}
+.tresors button{width:48px;height:48px;padding:0;display:grid;place-items:center;cursor:pointer}.tresors .porte{border-color:#f2d38a}
+.tresors [aria-pressed=true]{border-color:#ffe09a;box-shadow:0 0 0 2px #ffce5e,0 0 16px #ffb83c}
+.don{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px}.don>div{min-width:0}
