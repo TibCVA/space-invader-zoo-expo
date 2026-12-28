@@ -121,15 +121,13 @@ export function jouerEffet(key: CleEffet, options?: OptionsEffet): void {
   });
 }
 
-/** Démarre un thème après un geste utilisateur (exigence des navigateurs). */
+/** Démarre un thème ; demandé avant le premier geste, il part avec lui. */
 export function demarrerTheme(theme: CleTheme): void {
-  void moteurAudio().then(async (moteur) => {
-    if (!moteur) return;
+  void moteurAudio().then((moteur) => {
     try {
-      if (!moteur.ready) await moteur.init();
-      moteur.playTheme(theme);
+      moteur?.playTheme(theme);
     } catch {
-      /* Contexte audio refusé : silence, sans message d'erreur au joueur. */
+      /* Sans conséquence. */
     }
   });
 }

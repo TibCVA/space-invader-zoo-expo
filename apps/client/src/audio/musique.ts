@@ -87,7 +87,8 @@ export class Musique {
   private joue: CleTheme | null = null;
   private region: RegionId | undefined;
   private palier: Intensity = 'calme';
-  private dernier: Morceau | null = null;
+  /** Du plus anciennement entendu au dernier. */
+  private entendus: Morceau[] = [];
   /** Où la carte s'est tue : elle reprend là au retour d'une cité ou d'une bataille. */
   private marque: { morceau: Morceau; a: number } | null = null;
   private guet = -REPOS_DU_GUET;
@@ -274,7 +275,7 @@ export class Musique {
     }, secondes * 1000);
   }
 
-  /** Reprend où la carte s'était tue, sinon choisit : l'air du pays, puis les autres, jamais deux fois le même de suite. */
+  /** Reprend où la carte s'était tue, sinon choisit : l'air du pays, puis celui qu'on n'a pas entendu depuis le plus longtemps. */
   private suivant(fondu: number): void {
     if (!this.joue || this.muet) return;
     const { marque } = this;
@@ -283,9 +284,10 @@ export class Musique {
       return void this.lancer(marque.morceau, marque.a, 2);
     }
     const { morceaux } = PROGRAMMES[this.joue];
-    const autres = morceaux.length > 1 ? morceaux.filter((m) => m !== this.dernier) : morceaux;
+    const autres = morceaux.length > 1 ? morceaux.filter((m) => m !== this.entendus.at(-1)) : morceaux;
     const prefere = this.region && PREFERE[this.region];
-    const choix = prefere && autres.includes(prefere) ? prefere : autres[Math.floor(Math.random() * autres.length)];
+    const age = (m: Morceau): number => this.entendus.indexOf(m);
+    const choix = prefere && autres.includes(prefere) ? prefere : [...autres].sort((x, y) => age(x) - age(y) || Math.random() - 0.5)[0];
     void this.lancer(choix as Morceau, 0, fondu);
   }
 
@@ -319,7 +321,7 @@ export class Musique {
     if (a > 0) p.el.addEventListener('loadedmetadata', () => void (p.el.currentTime = a), { once: true });
     this.actuelle = p;
     this.vise = null;
-    if (morceau !== 'guet') this.dernier = morceau;
+    this.entendus = [...this.entendus.filter((m) => m !== morceau), morceau];
     const t = this.graph.now();
     p.gain.gain.cancelScheduledValues(t);
     p.gain.gain.setValueAtTime(0, t);
@@ -359,7 +361,7 @@ export class Musique {
     }
     const promesse = this.file.then(async () => {
       try {
-        const r = await fetch(`/son/musique/${morceau}.mp3`);
+        const r = await fetch(`/son/musique/${morceau}.mp3`, { priority: 'low' });
         if (!r.ok) throw new Error(String(r.status));
         return URL.createObjectURL(await r.blob());
       } catch {

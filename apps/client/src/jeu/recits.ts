@@ -158,7 +158,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
         texte: aMoi ? 'Votre bannière monte au donjon. Quelqu’un a déjà commandé à boire.' : `${g.players[e.by]?.name ?? 'Une maison'} y a planté sa bannière.`,
         image: '/img/carte/ville.webp',
         longue: true,
-        son: aMoi ? 'ville_prise' : 'tocsin',
+        son: aMoi ? 'ville_prise' : avant?.biens.has(e.town) ? 'tocsin' : 'alerte',
       });
     }
     case 'WeekPassed': {

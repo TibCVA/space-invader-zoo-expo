@@ -23,7 +23,8 @@ brancherAudio();
 applySettings(loadSettings());
 /* le son attend un geste : les navigateurs l'exigent, et c'est poli. Au doigt, seul le lever compte ;
    on réessaie à chaque fois, car un appel téléphonique peut couper le son en route */
-for (const geste of ['pointerdown', 'pointerup', 'keydown']) addEventListener(geste, eveillerAudio);
+window.addEventListener('pointerdown', (e) => void (e.pointerType === 'mouse' && eveillerAudio()));
+for (const geste of ['pointerup', 'keydown']) addEventListener(geste, eveillerAudio);
 /* un morceau du jeu a disparu du serveur : une nouvelle version est en ligne */
 addEventListener('vite:preloadError', morceauManquant);
 
