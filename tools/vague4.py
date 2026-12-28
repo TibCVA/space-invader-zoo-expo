@@ -242,8 +242,10 @@ def verifier(clefs):
                 dire.append(f'le sujet couvre {part:.0%} de l’image')
             l, n = nd.label(nd.binary_opening(s, iterations=2)) if nd else (None, 0)
             if n:
-                t = np.sort(nd.sum_labels(np.ones_like(l), l, range(1, n + 1)))[::-1]
-                petits = int((t[1:] < 0.004 * t[0]).sum())
+                t = nd.sum_labels(np.ones_like(l), l, range(1, n + 1))
+                # collé au personnage, un grain part tout seul au détourage ; c'est le nuage alentour qui gêne
+                loin = nd.minimum(nd.distance_transform_edt(l != 1 + int(np.argmax(t))), l, range(1, n + 1))
+                petits = int(((t < 0.004 * t.max()) & (np.asarray(loin) > 45)).sum())
                 if petits > 6:
                     dire.append(f'{petits} petits morceaux détachés (poussière, éclats ?)')
             if e['lot'] == 'troupes':
