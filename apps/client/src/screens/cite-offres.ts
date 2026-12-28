@@ -30,6 +30,7 @@ import {
   canRecruit,
   canUpgrade,
   countInTown,
+  creatureDef,
   drawTavernOffers,
   marketBp,
   recruitCost,
@@ -246,8 +247,8 @@ export function recruesAbordables(
 export function offresRecrues(game: GameState, town: TownState): OffreRecrue[] {
   const offres: OffreRecrue[] = [];
   for (const id of Object.keys(town.available) as CreatureId[]) {
-    const def = CREATURES[id];
-    if (!def) continue;
+    if (!CREATURES[id]) continue;
+    const def = creatureDef(id, game);
     offres.push({
       id,
       nom: def.name,
@@ -407,10 +408,9 @@ export function ameliorationsAbordables(
 }
 
 /** Ce que la promotion change, dans l'ordre où HMM3 le fait lire. */
-function gainDePromotion(de: CreatureId, vers: CreatureId): string {
-  const a = CREATURES[de];
-  const b = CREATURES[vers];
-  if (!a || !b) return '';
+function gainDePromotion(game: GameState, de: CreatureId, vers: CreatureId): string {
+  const a = creatureDef(de, game);
+  const b = creatureDef(vers, game);
   const morceaux: string[] = [];
   if (b.attack !== a.attack) morceaux.push(`Att ${a.attack} → ${b.attack}`);
   if (b.defense !== a.defense) morceaux.push(`Déf ${a.defense} → ${b.defense}`);
@@ -451,7 +451,7 @@ export function offresAmelioration(game: GameState, town: TownState): OffreAmeli
       presentes,
       coutUnitaire: upgradeUnitCost(de, vers),
       abordables: ameliorationsAbordables(game, town, de, presentes),
-      gain: gainDePromotion(de, vers),
+      gain: gainDePromotion(game, de, vers),
     });
   }
   offres.sort((x, y) => (CREATURES[x.de]?.tier ?? 0) - (CREATURES[y.de]?.tier ?? 0));

@@ -2,12 +2,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CREATURES, HEROES } from '@auvergne/content';
-import { RESOURCE_KEYS } from '@auvergne/engine';
+import { REGLES_DU_JOUR, RESOURCE_KEYS, creatureDef } from '@auvergne/engine';
 import type { ArmyStack, CreatureId, HeroId, ResourceKey, Resources } from '@auvergne/engine';
 import { Icon, banners } from '@auvergne/ui';
 import { eveillerAudio, jouerEffet, type CleEffet, type OptionsEffet } from '../landing/audio-bridge.js';
 import { capacite } from '../logique/mots.js';
 import { nombre } from '../screens/format.js';
+import { getState } from '../state/store.js';
 
 const style = (v: Record<string, string | number>): CSSProperties => v as CSSProperties;
 
@@ -326,8 +327,8 @@ export function Cout(p: { cout: Partial<Resources>; avoir?: Resources; signe?: b
 export const imgCreature = (id: CreatureId): string => `/img/creatures/${id}.webp`;
 
 export function FicheCreature(p: { id: CreatureId; compte?: number }): ReactElement {
-  const d = CREATURES[p.id];
-  if (!d) return <span>{p.id}</span>;
+  if (!CREATURES[p.id]) return <span>{p.id}</span>;
+  const d = creatureDef(p.id, getState().game ?? { regles: REGLES_DU_JOUR });
   return (
     <div style={{ minWidth: 220 }}>
       <strong>
