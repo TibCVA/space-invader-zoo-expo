@@ -1,5 +1,6 @@
 /** Le champ de bataille est un morceau du pays : on découpe la carte autour du combat, on dégage l'arène et on creuse le relief autour. */
-import { TERRAINS, type MapCoord, type Terrain, type WorldMap } from '@auvergne/engine';
+import { REGIONS, TERRAINS, type MapCoord, type RegionId, type Terrain, type WorldMap } from '@auvergne/engine';
+import { champDe } from './champs.js';
 
 export const COLS = 46;
 export const ROWS = 42;
@@ -13,12 +14,13 @@ export const RAYON_ARENE = 4.7;
 /** L'allure du site : ce qui borde l'arène, et ce que l'on voit derrière. */
 export type Site = 'pre' | 'lande' | 'foret' | 'roc' | 'lac';
 
-export function siteDe(m: WorldMap, ici: MapCoord, nature: Terrain): Site {
+export function siteDe(m: WorldMap, ici: MapCoord, nature: Terrain, region?: RegionId): Site {
   let eau = 0;
   for (let r = -11; r <= -2; r++) for (let c = -8; c <= 8; c++) if (m.terrain[(ici.row + r) * m.cols + ici.col + c] === TERRAINS.indexOf('eau')) eau++;
-  if (nature === 'eau' || nature === 'humide' || eau > 14) return 'lac';
-  if (nature === 'rocher' || nature === 'falaise') return 'roc';
-  if (nature === 'foret') return 'foret';
+  /* trois pays où l'on n'est jamais loin de la même chose : la tourbière, la sapinière, la carrière */
+  if (nature === 'eau' || nature === 'humide' || eau > 14 || region === 'lac_sagnes') return 'lac';
+  if (nature === 'rocher' || nature === 'falaise' || region === 'vollore_pamole') return 'roc';
+  if (nature === 'foret' || region === 'coeur_bois_noirs') return 'foret';
   return nature === 'lande' || nature === 'pente' ? 'lande' : 'pre';
 }
 
@@ -29,11 +31,14 @@ const marche = (a: number, b: number, x: number): number => {
 /** Ondulation lente et sans raccord : assez pour qu'aucune crête ne soit droite. */
 const onde = (x: number, y: number): number => (Math.sin(x * 0.53 + y * 0.21) + Math.sin(y * 0.47 - x * 0.31 + 2) + Math.sin(x * 0.19 + y * 0.83 + 4)) / 3;
 
-export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, site: Site = siteDe(m, ici, nature)): WorldMap {
+export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, region: RegionId, site: Site = siteDe(m, ici, nature, region)): WorldMap {
   const n = COLS * ROWS;
   const terrain = new Uint8Array(n);
   const elevation = new Int16Array(n);
   const flags = new Uint16Array(n);
+  const pays = new Uint8Array(n);
+  const chez = REGIONS.indexOf(region);
+  const { flanc: cotes, fond, bois } = champDe(chez);
   const x0 = Math.floor(ici.col + 0.5 - CX);
   const z0 = Math.floor(ici.row + 0.5 - CZ);
   const src = (c: number, r: number): number => Math.min(m.rows - 1, Math.max(0, r + z0)) * m.cols + Math.min(m.cols - 1, Math.max(0, c + x0));
@@ -54,7 +59,10 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, site: Site
       if (d < RAYON_ARENE + 0.6) {
         if (nom !== 'route' && nom !== 'chemin') t = T(sol);
       } else if (d < RAYON_ARENE + 2.5 && (nom === 'eau' || nom === 'falaise')) t = T(sol);
-      const flanc = marche(4.9, 9.5, Math.abs(dx) + o * 1.1) * marche(6, 1, dz);
+      pays[i] = d < 9 + o * 2 ? chez : m.region[j]!;
+      /* à l'est, une trouée : c'est par là que le téléphone tenu droit voit l'horizon */
+      const trouee = dx > 0 ? 1 - 0.8 * marche(4.2, 1.2, Math.abs(dz + 0.6 + o)) : 1;
+      const flanc = marche(4.9, 9.5, Math.abs(dx) + o * 1.1) * marche(6, 1, dz) * trouee;
       const derriere = marche(4.6, 10.5, -dz + o * 1.2);
       const lisse = marche(0, 1, (d - RAYON_ARENE) / 9);
       let h = centre + (m.elevation[j]! - centre) * lisse;
@@ -62,7 +70,7 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, site: Site
         const vide = nom !== 'eau' && nom !== 'route' && nom !== 'chemin';
         if (site === 'foret') {
           h += derriere * 95 + flanc * 70;
-          if (vide && dz < 3.5) t = T('foret');
+          if (vide && dz < 3.5 && trouee > 0.6) t = T('foret');
         } else if (site === 'roc') {
           h += derriere * (120 + o * 60) + flanc * (105 + o * 50);
           if (vide && dz < 2.5 && d > RAYON_ARENE + 1.1) t = T(o > 0.05 ? 'falaise' : o > -0.3 ? 'rocher' : 'pente');
@@ -79,8 +87,8 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, site: Site
           else if (vide && dz < 2.5 && o > -0.1 && Math.abs(dx) > 6.5) t = T('foret');
         } else {
           /* pré ou lande : l'arène est un replat au-dessus d'une vallée */
-          h += flanc * 78 * (1 - derriere * 0.6) - derriere * (125 - Math.abs(dx) * 5);
-          if (vide && dz < 2.5 && o > (site === 'pre' ? 0.12 : 0.3) && (Math.abs(dx) > 6.4 || dz < -9)) t = T('foret');
+          h += flanc * cotes * 78 * (1 - derriere * 0.6) - derriere * fond * (125 - Math.abs(dx) * 5);
+          if (vide && dz < 2.5 && trouee > 0.6 && o > (site === 'pre' ? 0.12 : 0.3) + (1 - bois) * 0.45 && (Math.abs(dx) > 6.4 || dz < -9)) t = T('foret');
           else if (vide && site === 'lande' && Math.abs(dx) > 6 && o < -0.35) t = T('rocher');
         }
       }
@@ -90,5 +98,5 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, site: Site
       elevation[i] = Math.round(h);
       flags[i] = d < RAYON_ARENE + 2.5 || t !== m.terrain[j] ? 0 : m.flags[j]!;
     }
-  return { cols: COLS, rows: ROWS, terrain, elevation, flags, region: new Uint8Array(n), slope: new Uint8Array(n), objectAt: new Uint32Array(n), objects: [], anchors: [] };
+  return { cols: COLS, rows: ROWS, terrain, elevation, flags, region: pays, slope: new Uint8Array(n), objectAt: new Uint32Array(n), objects: [], anchors: [] };
 }

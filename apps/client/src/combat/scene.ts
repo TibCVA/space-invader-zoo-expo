@@ -4,15 +4,16 @@ import * as THREE from 'three';
 import { SIEGE_WALL_COL, creatureDef, hexKey, hexLine, hexPath, livingUnits, unitDef } from '@auvergne/engine';
 import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, PlayerId, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
-import { chargerFeuillage, coussin, matiereFeuillage, uPercee, Vegetation } from '../carte/foret.js';
+import { chargerFeuillage, matiereFeuillage, uPercee, Vegetation } from '../carte/foret.js';
 import { fondre, oublier } from '../carte/chantier.js';
 import { cite, defenseDe, donjon } from '../carte/cites.js';
 import { lieu, type Piece } from '../carte/lieux.js';
-import { construireRelief, type Relief } from '../carte/relief.js';
+import { Pays, PAYS } from '../carte/pays.js';
+import { alea, construireRelief, type Relief } from '../carte/relief.js';
 import { chargerSols, Terrain } from '../carte/terrain.js';
 import { SceneAventure } from '../carte/aventure.js';
 import { Ambiance } from '../rendu/ambiance.js';
-import { ficheBatie } from '../rendu/batisse.js';
+import { batisse, ficheBatie } from '../rendu/batisse.js';
 import { attitudesDe, cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, vue } from '../rendu/communs.js';
 import { Figurine, PIXEL, type Attitude } from '../rendu/figurine.js';
@@ -21,9 +22,11 @@ import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
 import { blasonDe, livreeDe } from '../ui/blason.js';
+import { CHAMPS, obstacleDe } from './champs.js';
 import { Contacts, Decor, rocherDeCase, Socles } from './decor.js';
 import { Effets, FEU, SPECTRE, VENIN, type SonCombat } from './effets.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
+import { Horizon } from './horizon.js';
 import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS, siteDe } from './lieu.js';
 import { matierePierre, Place, rangAssiege } from './murs.js';
 import { coupDeGrace, Realisateur, type GrandCoup } from './realisateur.js';
@@ -69,6 +72,8 @@ const TOUR = new THREE.Color(0xffc23c);
 const gabarit = (hauteur: number): number => PAS * (1 + 0.55 * hauteur);
 /** Le téléphone tenu droit montre le champ en long : les cases y sont petites, tout y grandit d'un cran. */
 const loupe = (hauteur: number): number => (PAS * (1.45 + 0.5 * hauteur)) / gabarit(hauteur);
+/** une case, en mètres de l'atelier (tools/lieux3d/obstacles.py) */
+const CASE = 2.4;
 const REGARD = new THREE.Vector3();
 /** Les écoles : cœur, corps, fumée. */
 const ECOLES: Record<string, readonly [number, number, number]> = { braises: FEU, sources: [0xf2fdff, 0x3fb4ff, 0x20405a], brumes: SPECTRE, racines: [0xf0ffc0, 0x6fd23a, 0x23301a] };
@@ -88,6 +93,12 @@ function court(t: string): string {
     s += (s ? ' ' : '') + x;
   }
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Ce qui se dresse là se voit du champ, à sa vraie place : ni sur les cases, ni dans notre dos. */
+function surPlace(x: number, z: number): boolean {
+  const d = Math.hypot(x - CX, z - CZ);
+  return d > RAYON_ARENE + 1.6 && d <= 19 && x >= 1 && z >= 1 && x <= COLS - 1 && z <= CZ + 3;
 }
 
 export class SceneCombat implements Tableau {
@@ -134,6 +145,7 @@ export class SceneCombat implements Tableau {
   /** le contre-jour : il ourle troupes et rochers, et s'embrase quand la foudre tombe */
   private readonly contre = new THREE.DirectionalLight(0xffffff, 0);
   private decor: Decor | null = null;
+  private horizon: Horizon | null = null;
   /** l'assaillant, le défenseur ; personne derrière les bêtes et les brigands */
   private readonly maisons: readonly [PlayerId | null, PlayerId | null];
   private readonly tons: readonly THREE.Color[];
@@ -145,6 +157,7 @@ export class SceneCombat implements Tableau {
     private readonly foret: Vegetation,
     private readonly feuilles: THREE.Texture,
     private combat: CombatState,
+    private readonly pays: Pays,
   ) {
     this.maisons = [combat.attacker.player, combat.defender.player];
     this.tons = this.maisons.map((j) => new THREE.Color(blasonDe(j).champ).offsetHSL(0, 0.2, 0.12));
@@ -205,8 +218,8 @@ export class SceneCombat implements Tableau {
     const hA = c.attacker.hero ? g.heroes[c.attacker.hero] : null;
     const hD = c.defender.hero ? g.heroes[c.defender.hero] : null;
     const ici = hA?.at ?? hD?.at ?? { col: monde.cols >> 1, row: monde.rows >> 1 };
-    const site = siteDe(monde, ici, c.terrain);
-    const petit = decouper(monde, ici, c.terrain, site);
+    const site = siteDe(monde, ici, c.terrain, c.region);
+    const petit = decouper(monde, ici, c.terrain, c.region, site);
     const relief = construireRelief(petit, [{ col: CX, row: CZ, r: RAYON_ARENE }]);
     const [sols, feuilles] = await Promise.all([chargerSols(moteur.qualite), chargerFeuillage(moteur.qualite)]);
     const libres = new Set<number>();
@@ -216,16 +229,26 @@ export class SceneCombat implements Tableau {
         const dz = r + 0.5 - CZ;
         /* l'arène et tout ce qui masquerait la vue depuis le sud */
         if (Math.hypot(dx, dz * 1.35) < RAYON_ARENE + 0.2 || (dz > 0 && Math.abs(dx) < 7.5 + dz * 0.4)) libres.add(r * COLS + q);
+        /* le téléphone tenu droit regarde depuis l'ouest : rien entre lui et le champ */
+        if (dx < 0 && Math.abs(dz) < 2.6) libres.add(r * COLS + q);
         if (c.siege && dx > 3 && dx < 12 && Math.abs(dz) < 6) libres.add(r * COLS + q);
       }
-    const foret = new Vegetation(petit, relief, moteur.qualite, feuilles, libres, (x, z) => Math.hypot(x - CX, (z - CZ) * 1.35) < RAYON_ARENE - 0.2);
-    const s = new SceneCombat(moteur, relief, new Terrain(relief, sols), foret, feuilles, c);
+    /* sur les cases, le pays se fait discret : aucune mare ne doit passer pour un trou, ni un tapis noyer les troupes */
+    const { tapis } = CHAMPS[c.region];
+    const part = [1, tapis, 0, tapis * 0.6];
+    const pays = new Pays(petit, (i, mesure) => (Math.hypot((i % COLS) + 0.5 - CX, (Math.floor(i / COLS) + 0.5 - CZ) * 1.3) < RAYON_ARENE + 0.4 ? part[mesure]! : 1));
+    const foret = new Vegetation(petit, relief, moteur.qualite, feuilles, libres, (x, z) => Math.hypot(x - CX, (z - CZ) * 1.35) < RAYON_ARENE - 0.2, pays);
+    const s = new SceneCombat(moteur, relief, new Terrain(relief, sols, pays), foret, feuilles, c, pays);
     s.ambiance.heure = heure;
     s.ambiance.meteo = c.weather;
-    s.decor = new Decor((x, z) => relief.hauteur(x, z), s.y0, site, moteur.qualite, (ici.col * 7 + ici.row * 13) % 97, Boolean(c.siege), s.maisons);
-    s.scene.add(s.decor.groupe);
+    s.ambiance.pays = PAYS[c.region].lumiere;
+    const graine = (ici.col * 7 + ici.row * 13) % 97;
+    const sol = (x: number, z: number): number => relief.hauteur(x, z);
+    s.decor = new Decor(sol, s.y0, site, c.region, moteur.qualite, graine, Boolean(c.siege), s.maisons);
+    s.horizon = new Horizon(sol, s.y0, c.region, graine, moteur.qualite);
+    s.scene.add(s.decor.groupe, s.horizon.groupe);
     /* sans ce décor on se bat quand même : un fichier absent ne bloque rien */
-    await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.decor.planter().catch(() => undefined)]);
+    await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.decor.planter().catch(() => undefined), s.horizon.peupler(monde, g, ici, (x, z) => surPlace(x - Math.floor(ici.col + 0.5 - CX), z - Math.floor(ici.row + 0.5 - CZ))).catch(() => undefined)]);
     void s.planterDecor(monde, g, ici, Boolean(c.siege), ville?.faction ?? 'granit', ville?.built ?? [], site === 'lac');
     const chefs: [typeof hA, number, number][] = [[hA, -1, 0], [hD, 1, 1]];
     for (const [h, cote] of chefs) {
@@ -277,6 +300,9 @@ export class SceneCombat implements Tableau {
     communs.uAirPortee.value = 46;
     uPercee.value.z = communs.uTorche.value.w = 0;
     Object.assign(post.etalonnage, { saturation: 1.12, contraste: 1.07, halo: 0.6, vignette: 0.4, maquette: 0.5, peinture: 0, occlusion: true });
+    const { ombres, lumieres } = PAYS[this.combat.region].lumiere;
+    post.etalonnage.ombres = new THREE.Color(...ombres);
+    post.etalonnage.lumieres = new THREE.Color(...lumieres);
     this.ambiance.appliquer();
   }
 
@@ -310,8 +336,7 @@ export class SceneCombat implements Tableau {
       const c = SceneAventure.centre(o);
       const x = c.x - x0;
       const z = c.z - z0;
-      const d = Math.hypot(x - CX, z - CZ);
-      if (d < RAYON_ARENE + 1.6 || d > 19 || x < 1 || z < 1 || x > COLS - 1 || z > CZ + 3) continue;
+      if (!surPlace(x, z)) continue;
       if (siege && o.kind === 'ville') continue;
       /* rien ne se bâtit au milieu du lac */
       if (lac && z < CZ - 4 && this.relief.hauteur(x, z) < this.y0 - 0.25) continue;
@@ -332,39 +357,29 @@ export class SceneCombat implements Tableau {
   }
 
   private async dresserObstacles(c: CombatState, faction: 'granit' | 'ermitage'): Promise<void> {
-    const ombre = <T extends THREE.Mesh>(m: T): T => {
-      m.castShadow = m.receiveShadow = true;
-      return m;
-    };
     this.assiege = Boolean(c.siege);
-    /* hors d'un siège, un mur n'est qu'un vieux pan de pierre, à demi ruiné, au milieu du champ */
     this.place = new Place(faction, this.assiege ? rangAssiege(c.obstacles) : 2, matiereFeuillage(this.feuilles, 0.04, this.moteur.qualite, true));
     const attente: Promise<void>[] = [];
     for (const o of c.obstacles) {
       const p = centreHex(o.at, this.y0);
       const clef = `${o.at.col},${o.at.row}`;
-      if (o.kind === 'mur' || o.kind === 'porte') this.dresserMur(o);
+      if (this.assiege && (o.kind === 'mur' || o.kind === 'porte')) this.dresserMur(o);
       else if (o.kind === 'tour') {
         const g = this.place.tour();
         g.position.copy(p);
         this.scene.add(g);
         this.murs.set(clef, { groupe: g, etat: o.state ?? 0 });
-      } else if (o.kind === 'ronce') {
-        const m = ombre(new THREE.Mesh(coussin(2, 3, 9, 0.42, 0.36, 1.05), matiereFeuillage(this.feuilles, 0.06, this.moteur.qualite, true)));
-        m.position.copy(p);
-        m.rotation.y = o.at.col * 1.7 + o.at.row;
-        this.scene.add(m);
-        this.murs.set(clef, { groupe: m, etat: 0, pied: 0.32 });
       } else if (o.kind !== 'fosse') {
-        const n = o.at.col * 3 + o.at.row;
-        const peint = (nom: string, t: number): Promise<THREE.Object3D> => exemplaire(nom, PAS * t, { habit: { horsCarte: true } });
+        const nom = obstacleDe(c.region, o);
         attente.push(
-          (o.kind === 'souche' ? peint('souche-0', 0.85) : rocherDeCase(this.moteur.qualite, PAS, n).catch(() => peint(['rocher-0', 'rocher-1', 'rocher-3', 'rocher-4'][n % 4]!, 1.05)))
+          (nom ? batisse(nom).then((m) => (m.scale.setScalar(PAS / CASE), m)) : rocherDeCase(this.moteur.qualite, PAS, o.at.col * 3 + o.at.row))
+            .catch(() => rocherDeCase(this.moteur.qualite, PAS, o.at.col * 3 + o.at.row))
             .then((m) => {
               m.position.copy(p);
-              m.rotation.y = m.userData['peint'] ? 0 : o.at.col * 2.1 + o.at.row;
+              /* de trois quarts, d'un côté ou de l'autre : le volume se lit, et deux voisins ne sont pas jumeaux */
+              m.rotation.y = (alea(o.at.col, o.at.row, 92) - 0.5) * 1.5;
               this.scene.add(m);
-              this.murs.set(clef, { groupe: m, etat: 0, pied: 0.3 });
+              this.murs.set(clef, { groupe: m, etat: 0, pied: 0.34 });
             })
             .catch(() => undefined),
         );
@@ -1255,6 +1270,7 @@ export class SceneCombat implements Tableau {
       this.cam.dresse = portrait ? 0.3 : 0;
       for (const p of this.piles.values()) p.fig?.regarder(p.camp === 0);
     }
+    this.horizon?.tourner(portrait);
     this.toile = { l, h };
     this.poserVue(this.ras);
     this.cam.max = this.cadrage() * 1.15;
@@ -1428,6 +1444,8 @@ export class SceneCombat implements Tableau {
     this.effets.liberer();
     this.ambiance.liberer();
     this.decor?.liberer();
+    this.horizon?.liberer();
+    this.pays.liberer();
     this.contacts.liberer();
     this.socles.liberer();
     oublier(this.scene);

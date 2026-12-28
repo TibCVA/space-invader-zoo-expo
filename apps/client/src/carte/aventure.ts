@@ -15,7 +15,7 @@ import type { CleEffet } from '../landing/audio-bridge.js';
 import { allure, dureeMarche } from '../logique/rythme.js';
 import { Parchemin } from './feuilles.js';
 import { Signes } from './signes.js';
-import { Monuments, placer } from './monuments.js';
+import { Monuments, placesDe } from './monuments.js';
 import { eteinte, glisser, Pays } from './pays.js';
 import { peindreMini } from './parchemin.js';
 import { chargerSols, Terrain } from './terrain.js';
@@ -340,7 +340,7 @@ export class SceneAventure implements Tableau {
             if (c >= 0 && l >= 0 && c < monde.cols && l < monde.rows) libres.add(l * monde.cols + c);
           }
     }
-    const places = placer(monde);
+    const places = placesDe(monde);
     for (const p of places) {
       socles.push({ col: p.col + p.large / 2, row: p.row + p.profond / 2, r: Math.max(p.large, p.profond) / 2 });
       for (let i = 0; i < p.large * p.profond; i++) libres.add((p.row + Math.floor(i / p.large)) * monde.cols + p.col + (i % p.large));

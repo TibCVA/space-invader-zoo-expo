@@ -1,7 +1,7 @@
 /** Le sol du pays : relief en tuiles à niveaux de détail, huit matières mélangées par leur hauteur. */
 import * as THREE from 'three';
 import { Pierres } from './ponts.js';
-import { Pays } from './pays.js';
+import type { Pays } from './pays.js';
 import { FIN, TUILE, type Relief } from './relief.js';
 import { habiller, retenir } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
@@ -224,7 +224,7 @@ export class Terrain {
   constructor(
     private readonly relief: Relief,
     s: Sols,
-    pays = new Pays(),
+    pays: Pays,
   ) {
     const tex = (d: Uint8Array, w: number, h: number): THREE.DataTexture => {
       const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, w, h);
