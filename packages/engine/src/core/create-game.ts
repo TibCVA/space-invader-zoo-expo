@@ -62,14 +62,15 @@ function lever(armee: (ArmyStack | null)[], faction: FactionId, troupes: Soiree[
   for (const [rang, nombre] of troupes) addToArmy(armee, `${faction}_t${rang}`, nombre);
 }
 
-type Capitale = Pick<StartPosition, 'at' | 'label' | 'townUid'>;
+/** `renfort` : les hommes de plus que la carte donne à une capitale mal placée, par rang. */
+type Capitale = Pick<StartPosition, 'at' | 'label' | 'townUid'> & { renfort?: Soiree['garnison'] | undefined };
 
 /** Les capitales de CE monde : d'une carte à l'autre, une même cité n'est pas sur la même case. */
 function capitalesDe(world: WorldMap): Readonly<Record<string, Capitale>> {
   const lues: Record<string, Capitale> = {};
   for (const { kind, at, data } of world.objects) {
     if (kind !== 'ville' || typeof data.start !== 'string') continue;
-    lues[data.start] = { at, label: data.name as string, townUid: data.townUid as TownUid };
+    lues[data.start] = { at, label: data.name as string, townUid: data.townUid as TownUid, renfort: data.renfort as Capitale['renfort'] };
   }
   return Object.keys(lues).length > 0 ? lues : mapPack().START_POSITIONS;
 }
@@ -379,6 +380,7 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
       town.built.sort();
       town.garrison = emptyArmy(GARRISON_SLOTS);
       if (soiree) lever(town.garrison, conf.faction, soiree.garnison);
+      lever(town.garrison, conf.faction, sp.renfort ?? []);
       player.towns.push(town.uid);
     }
 
