@@ -141,9 +141,12 @@ export function batailles(evs: readonly GameEvent[], g: GameState, setup: GameSe
 
 const POIDS: Readonly<Record<Acte, number>> = { ruine: 9, capitale: 8, sceau: 7, duel: 6, rapine: 5, bourg: 5, defaite: 3, repaire: 3, victoire: 2, renfort: 2, gisement: 1 };
 /** jours pendant lesquels un fait reste une nouvelle */
-const fraicheur = (a: Acte): number => (POIDS[a] >= 6 ? 7 : POIDS[a] === 5 ? 3 : 1);
-/** jours de silence avant d'en reparler : on fait connaissance deux semaines, puis on n'entend plus que l'important */
-const silence = (a: Acte, jour: number): number => (POIDS[a] >= 6 ? 1 : jour <= 14 ? (POIDS[a] === 5 ? 1 : 2) : POIDS[a] === 5 ? 3 : 7);
+const fraicheur = (a: Acte): number => (POIDS[a] >= 7 ? 7 : POIDS[a] >= 5 ? 3 : 1);
+/**
+ * Jours de silence avant d'en reparler. On fait connaissance deux semaines ; après, les maisons se battent tous les
+ * jours ou presque, et l'on ne dit que l'important, deux fois par semaine environ.
+ */
+const silence = (a: Acte, jour: number): number => (a === 'ruine' ? 1 : jour <= 14 ? (POIDS[a] >= 5 ? 1 : 2) : POIDS[a] >= 7 ? 3 : POIDS[a] >= 5 ? 4 : 8);
 /** avant qu'un cousin ne répète une phrase */
 const REPETITION = 28;
 

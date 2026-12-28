@@ -197,7 +197,7 @@ export function aVille(nom: string): string {
 const deNom = (nom: string): string => (/^[AEIOUYHÉÈÊÂÎÔ]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
 
 /** « la Carrière de la Faye », « le Péage des Hauts » ; un filon sans nom reste un filon. */
-const leGisement = (nom: string): string => (/^(Filon|Orpaillage)$/.test(nom) ? `un ${nom.toLowerCase()}` : /^[AEIOU]/.test(nom) ? `l’${nom}` : `${/^(Péage|Grenier)/.test(nom) ? 'le' : 'la'} ${nom}`);
+const leGisement = (nom: string): string => (/^(Filon|Orpaillage)$/.test(nom) ? `un ${nom.toLowerCase()}` : /^[AEIOU]/.test(nom) ? `l’${nom}` : `${/^(Péage|Grenier|Dépôt|Filon|Rouet)/.test(nom) ? 'le' : 'la'} ${nom}`);
 
 export interface Fait {
   acte: Acte;

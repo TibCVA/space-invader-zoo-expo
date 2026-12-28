@@ -30,6 +30,8 @@ describe('les nouvelles des maisons', () => {
     expect(t('capitale', 'La Renaudie', 'Paul')).toBe('Clotilde chasse Paul de La Renaudie');
     expect(t('rapine', 'Péage des Hauts', 'vous')).toBe('Clotilde vous prend le Péage des Hauts');
     expect(t('rapine', 'Atelier des Grenadières', 'vous')).toBe('Clotilde vous prend l’Atelier des Grenadières');
+    expect(t('rapine', 'Rouet des Prades', 'vous')).toBe('Clotilde vous prend le Rouet des Prades');
+    expect(t('rapine', 'Saline du Lac', 'vous')).toBe('Clotilde vous prend la Saline du Lac');
     expect(t('ruine')).toBe('La maison de Clotilde s’éteint');
   });
 });

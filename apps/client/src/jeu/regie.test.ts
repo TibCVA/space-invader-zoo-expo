@@ -18,7 +18,7 @@ const scenes = vi.hoisted(() => {
   const rien = (): void => undefined;
   const tard = (): Promise<void> => Promise.resolve();
   const carton = (): object => ({
-    evenements: {}, cam: { placer: rien, voler: vi.fn(tard), cible: { x: 0, z: 0 } }, point: rien, ecran: () => null, incanter: rien, ambiance: { heure: 0.3 }, etiquettes: { remove: rien },
+    evenements: {}, cam: { placer: rien, voler: vi.fn(tard), cible: { x: 0, z: 0 } }, point: rien, ecran: () => null, incanter: rien, deplacer: rien, ambiance: { heure: 0.3 }, etiquettes: { remove: rien },
     acheverLesMarches: rien, synchroniser: rien, reglerHeure: rien, choisir: rien, montrerChemin: rien, montrerPortee: rien, marcher: tard, nuit: tard, aube: tard, liberer: rien, ouverture: tard, jouer: tard, victoire: tard,
   });
   return { carte: vi.fn(async () => carton()), combat: vi.fn(async () => carton()), cite: vi.fn(async () => carton()) };

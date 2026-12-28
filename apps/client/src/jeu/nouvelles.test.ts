@@ -74,6 +74,21 @@ describe('les nouvelles du matin', () => {
     expect(dits.filter((t) => t > 14).length).toBeLessThanOrEqual(2);
   });
 
+  it('même en pleine guerre, deux ou trois par semaine passé les premières', () => {
+    g.turn = 20;
+    m = memoireNeuve(g, setup, moi, world, false);
+    let n = 0;
+    for (let j = 0; j < 28; j++) {
+      const t = neutres()[0] ?? Object.values(g.towns).find((x) => x.owner === elle && !x.isCapital)!;
+      t.owner = t.owner ? null : elle;
+      m.attente.push({ acte: 'duel', maison: elle, chez: moi, jour: g.turn + 1 });
+      g.seals['pamole']!.owner = j % 2 ? elle : null;
+      if (matin()) n++;
+    }
+    expect(n).toBeGreaterThan(4);
+    expect(n).toBeLessThanOrEqual(10);
+  });
+
   it('une phrase ne revient pas avant quatre semaines', () => {
     const [a, b] = neutres();
     const vues = new Map<string, number>();
