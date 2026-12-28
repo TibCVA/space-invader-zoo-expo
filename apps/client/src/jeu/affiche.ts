@@ -1,5 +1,5 @@
 /** L'affiche de la fin : une image dessinée sur l'appareil, à envoyer aux cousins. Le nom du vainqueur se lit même en vignette. */
-import { classementDesConquerants, hautsFaits, playerName, soireeDe, standings, type GameState, type HeroId, type PlayerId } from '@auvergne/engine';
+import { classementDesConquerants, hautsFaits, soireeDe, standings, type GameSetup, type GameState, type HeroId, type PlayerId } from '@auvergne/engine';
 import { prixDeMimi, type Prix } from '../logique/prix.js';
 import { nombre, pluriel } from '../screens/format.js';
 import { imgHeros } from '../ui/bases.js';
@@ -23,19 +23,19 @@ export interface Affiche {
 }
 
 /** Ce que l'affiche raconte. Une maison battue avant la fin laisse la couronne à la première du classement. */
-export function composerAffiche(g: GameState): Affiche {
+export function composerAffiche(g: GameState, setup: GameSetup | null): Affiche {
   const v = vainqueurDe(g) ?? standings(g)[0]!.player;
   const soiree = soireeDe(g);
   const points = new Map(classementDesConquerants(g).map((c) => [c.player, c.total]));
-  const tete = (id: PlayerId): Tete => ({ id, nom: nomNu(g, id), heros: visageDe(g, id), compte: soiree ? pluriel(points.get(id) ?? 0, 'point') : g.players[id]!.alive ? 'encore debout' : 'bannière pliée' });
+  const tete = (id: PlayerId): Tete => ({ id, nom: nomNu(g, id), heros: visageDe(g, setup, id), compte: soiree ? pluriel(points.get(id) ?? 0, 'point') : g.players[id]!.alive ? 'encore debout' : 'bannière pliée' });
   const jours = Math.min(g.turn, soiree?.jours ?? g.turn);
   const f = hautsFaits(g)?.folle;
-  const lieu = f?.cite ? `sous les murs de ${g.towns[f.cite]?.name ?? 'la cité'}` : 'en rase campagne';
+  const lieu = f?.cite ? `devant ${g.towns[f.cite]?.name ?? 'la cité'}` : 'en rase campagne';
   return {
     vainqueur: tete(v),
     sous: `règne sur le Forez${soiree ? ` · ${pluriel(points.get(v) ?? 0, 'point')}` : ''} · ${pluriel(jours, 'jour')}`,
     autres: standings(g).map((x) => x.player).filter((p) => p !== v).map(tete),
-    bataille: f ? [`Jour ${f.jour}, ${lieu} : ${playerName(g, f.gagnant)} bat ${f.perdant ? playerName(g, f.perdant) : 'les gardiens du coin'}.`, `${nombre(f.tombes)} au tapis, ${nombre(f.debout)} encore debout.`] : null,
+    bataille: f ? [`Jour ${f.jour}, ${lieu} : ${nomNu(g, f.gagnant)} bat ${f.perdant ? nomNu(g, f.perdant) : 'les gardiens du coin'}.`, `${nombre(f.tombes)} au tapis, ${nombre(f.debout)} encore debout.`] : null,
     prix: prixDeMimi(g, v).map((x) => ({ ...x, nom: nomNu(g, x.qui) })),
   };
 }

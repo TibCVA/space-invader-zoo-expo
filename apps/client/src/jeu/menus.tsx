@@ -204,7 +204,7 @@ interface Gouts {
 }
 const CLEF_GOUTS = 'forez.gouts.v1';
 function gouts(): Gouts {
-  const base: Gouts = { hero: 'thibaut', faction: 'granit', maisons: 3, force: 'equilibre', duree: 'standard', soiree: false };
+  const base: Gouts = { hero: 'thibaut', faction: 'granit', maisons: 3, force: 'equilibre', duree: 'standard', soiree: true };
   try {
     const g = { ...base, ...(JSON.parse(localStorage.getItem(CLEF_GOUTS) ?? '{}') as Partial<Gouts>) };
     return HEROES[g.hero] && g.maisons >= 2 && g.maisons <= 5 && FORCES.some((f) => f.id === g.force) && DUREES.some((d) => d.id === g.duree) ? g : base;
@@ -231,11 +231,11 @@ const FORMATS: readonly { soiree: boolean; nom: string; image: string; faits: re
   { soiree: true, nom: 'Une soirée', image: '/img/tableaux/sacre.webp', faits: ['2 ou 3 maisons', '35 jours', 'moins de deux heures'], but: 'Le meilleur conquérant l’emporte.', texte: 'Tout le monde se couche avant minuit. En principe.' },
   { soiree: false, nom: 'La grande guerre', image: '/img/tableaux/cite-prise.webp', faits: ['jusqu’à 5 maisons', 'tout le Forez', 'plusieurs soirées'], but: 'Il faut prendre tous les châteaux.', texte: 'La dernière bannière debout gagne. Prévoyez des sandwichs.' },
 ];
-export function ChoixFormat({ soiree, choisir, bloque }: { soiree: boolean; choisir: (soiree: boolean) => void; bloque?: boolean }): ReactElement {
+export function ChoixFormat({ soiree, choisir }: { soiree: boolean; choisir: (soiree: boolean) => void }): ReactElement {
   return (
     <div className="formats" role="radiogroup" aria-label="Quelle partie">
       {FORMATS.map((f) => (
-        <button key={f.nom} type="button" role="radio" aria-checked={soiree === f.soiree} disabled={bloque && f.soiree} className="tuile format" data-format={f.soiree ? 'soiree' : 'guerre'} style={{ backgroundImage: `linear-gradient(0deg,#0b111af7 26%,#0b111a99 56%,#0b111a00 88%),url(${f.image})` }} onClick={() => { sonner('clic_lourd'); choisir(f.soiree); }}>
+        <button key={f.nom} type="button" role="radio" aria-checked={soiree === f.soiree} className="tuile format" data-format={f.soiree ? 'soiree' : 'guerre'} style={{ backgroundImage: `linear-gradient(0deg,#0b111af7 26%,#0b111a99 56%,#0b111a00 88%),url(${f.image})` }} onClick={() => { sonner('clic_lourd'); choisir(f.soiree); }}>
           <h3>{f.nom}</h3>
           <span className="faits">{f.faits.map((x) => <span key={x}>{x}</span>)}</span>
           <b>{f.but}</b>

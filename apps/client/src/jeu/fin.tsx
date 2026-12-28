@@ -1,6 +1,6 @@
 /** La fin d'une partie : l'affiche à envoyer, le compte de chacun, et le gros bouton de la revanche. */
 import { useEffect, useState, type ReactElement } from 'react';
-import { playerName, soireeDe, standings, type GameState, type PlayerId } from '@auvergne/engine';
+import { soireeDe, standings, type GameState, type PlayerId } from '@auvergne/engine';
 import { dire } from '../online/partie.js';
 import { nombre, pluriel } from '../screens/format.js';
 import { poserNotice, useApp } from '../state/store.js';
@@ -23,7 +23,7 @@ export function GrandeFin({ g, moi, raison }: { g: GameState; moi: PlayerId; rai
     if (!finie) return;
     let url: string | null = null;
     let parti = false;
-    void dessinerAffiche(composerAffiche(g)).catch(() => null).then((blob) => {
+    void dessinerAffiche(composerAffiche(g, setup)).catch(() => null).then((blob) => {
       if (parti) return;
       if (!blob) return setRatee(true);
       url = URL.createObjectURL(blob);
@@ -37,7 +37,7 @@ export function GrandeFin({ g, moi, raison }: { g: GameState; moi: PlayerId; rai
   const v = vainqueurDe(g);
   const fete = estAuxNotres(g, setup, v, moi, enLigne !== null);
   const soiree = soireeDe(g);
-  const titre = v === moi ? 'Le Forez est à vous' : fete ? `${playerName(g, v!)} règne sur le Forez` : soiree && g.players[moi]?.alive ? 'La soirée est finie' : 'La bannière est tombée';
+  const titre = v === moi ? 'Le Forez est à vous' : fete ? `${nomNu(g, v!)} règne sur le Forez` : soiree && g.players[moi]?.alive ? 'La soirée est finie' : 'La bannière est tombée';
   const encore = (): void => {
     setTravail(true);
     void relancer().catch((e: unknown) => {
@@ -60,10 +60,10 @@ export function GrandeFin({ g, moi, raison }: { g: GameState; moi: PlayerId; rai
       }
     >
       <div className={`fin-de-partie${finie && !ratee ? '' : ' seule'}`}>
-        {finie && !ratee ? <div className="affiche">{image ? <img id="affiche" src={image.url} alt={`L’affiche de la partie : ${playerName(g, v ?? moi)} l’emporte.`} /> : <p className="conte">Mimi cherche ses pinceaux…</p>}</div> : null}
+        {finie && !ratee ? <div className="affiche">{image ? <img id="affiche" src={image.url} alt={`L’affiche de la partie : ${nomNu(g, v ?? moi)} l’emporte.`} /> : <p className="conte">Mimi cherche ses pinceaux…</p>}</div> : null}
         <div>
           <p className="r-dit"><Medaillon de="mimi" taille={64} /><span className="conte">«&nbsp;{fete ? 'C’est bien. Maintenant, tu mets la table.' : 'On te garde ta chaise près du feu. C’est là que se préparent les revanches.'}&nbsp;»</span></p>
-          <p className="doux">{raison}</p>
+          <p className="doux">{(finie && g.endReason) || raison}</p>
           <hr className="filet" />
           {standings(g).map((x) => (
             <div key={x.player} className="rang-fin">

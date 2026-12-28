@@ -1,8 +1,9 @@
 /** Les grandes scènes : un tableau peint, une bannière, un nom, une phrase. Qui paraît, combien de temps, et sous quels mots. */
 import type { HeroId } from '@auvergne/content';
-import { playerName, regles, soireeDe, standings, type GameSetup, type GameState, type PlayerId } from '@auvergne/engine';
+import { regles, soireeDe, standings, type GameSetup, type GameState, type PlayerId } from '@auvergne/engine';
 import type { CleEffet } from '../landing/audio-bridge.js';
-import { nombre } from '../screens/format.js';
+import { pluriel } from '../screens/format.js';
+import { nomNu } from './nouvelles.js';
 
 export type Tableau = 'cite' | 'eteinte' | 'sacre' | 'defaite';
 
@@ -65,8 +66,9 @@ export async function charger(src: string): Promise<HTMLImageElement | null> {
 /** Va chercher la peinture d'une scène. */
 export const apporter = (quoi: Tableau): Promise<unknown> => Promise.all([MISES[quoi].image, MISES[quoi].drap].map((src) => src && charger(src)));
 
-/** Le visage d'une maison : son premier héros, debout ou non. */
-export const visageDe = (g: GameState, p: PlayerId | null): HeroId | null => (p && g.players[p]?.heroes.map((u) => g.heroes[u]?.def).find(Boolean)) || null;
+/** Le visage d'une maison : son premier héros. Une maison éteinte n'en a plus aucun : c'est celui qui l'avait fondée. */
+export const visageDe = (g: GameState, setup: GameSetup | null, p: PlayerId | null): HeroId | null =>
+  (p && (g.players[p]?.heroes.map((u) => g.heroes[u]?.def).find(Boolean) ?? setup?.players.find((x) => x.id === p)?.hero)) || null;
 
 /** Qui l'emporte : la maison dite par le moteur, sinon la première au classement d'une partie finie. */
 export const vainqueurDe = (g: GameState): PlayerId | null => g.winner ?? (g.phase === 'termine' ? (standings(g)[0]?.player ?? null) : null);
@@ -83,9 +85,9 @@ export function sceneDeFin(g: GameState, setup: GameSetup | null, moi: PlayerId,
   const v = vainqueurDe(g);
   if (v && estAuxNotres(g, setup, v, moi, enLigne)) {
     const s = soireeDe(g);
-    const points = s ? nombre(standings(g).find((x) => x.player === v)?.total ?? 0) : null;
-    return { quoi: 'sacre', de: v, heros: visageDe(g, v), titre: `${playerName(g, v)} règne sur le Forez`, texte: points ? `${points} points en ${s!.jours} jours. La couronne est un peu grande : on fera un pli.` : 'Tous les châteaux ont la même bannière. La couronne est un peu grande : on fera un pli.' };
+    const points = standings(g).find((x) => x.player === v)?.total ?? 0;
+    return { quoi: 'sacre', de: v, heros: visageDe(g, setup, v), titre: `${nomNu(g, v)} règne sur le Forez`, texte: s ? `${pluriel(points, 'point')} en ${pluriel(Math.min(g.turn, s.jours), 'jour')}. La couronne est un peu grande : on fera un pli.` : 'Tous les châteaux ont la même bannière. La couronne est un peu grande : on fera un pli.' };
   }
   const suite = 'Vous gardez le coffre, le casque, et une oie qui n’a rien demandé mais qui vient quand même.';
-  return { quoi: 'defaite', de: moi, heros: visageDe(g, moi), titre: v ? `${playerName(g, v)} l’emporte` : 'La bannière est tombée', texte: v ? suite : `${raison} ${suite}`.trim() };
+  return { quoi: 'defaite', de: moi, heros: visageDe(g, setup, moi), titre: v ? `${nomNu(g, v)} l’emporte` : 'La bannière est tombée', texte: v ? suite : `${raison} ${suite}`.trim() };
 }

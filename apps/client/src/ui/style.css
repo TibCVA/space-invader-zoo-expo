@@ -643,7 +643,7 @@ body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.treso
 /* ── Une soirée ou la grande guerre ── */
 .formats{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .format{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:7px;min-height:min(440px,calc(100vh - 260px));padding:18px 20px;text-align:left;color:inherit;font:inherit;cursor:pointer;background:#0b111a 50% 0/cover;transition:transform .15s,box-shadow .15s}
-.format:hover{transform:translateY(-2px);border-color:#ffe09a}.format:active{transform:scale(.985)}.format:disabled{opacity:.45;cursor:not-allowed}
+.format:hover{transform:translateY(-2px);border-color:#ffe09a}.format:active{transform:scale(.985)}
 .format[aria-checked=true]{border-color:#ffe09a;box-shadow:0 0 0 2px #ffce5e,0 0 26px #ffb83c66}
 .format h3{font-size:clamp(25px,3vw,36px);line-height:1.1;color:#ffe9b4;text-shadow:0 2px 12px #000}
 .format .faits{display:flex;flex-wrap:wrap;gap:6px}.format .faits span{padding:2px 10px;border-radius:20px;border:1px solid #a57a33;background:#0d141ed9;font-size:.92em;white-space:nowrap}

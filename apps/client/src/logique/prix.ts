@@ -50,7 +50,7 @@ export function prixDeMimi(g: GameState, vainqueur: PlayerId | null): Prix[] {
     if (choix) {
       libres.splice(libres.indexOf(choix.c), 1);
       out.push({ qui: p, titre: choix.c.titre, mot: choix.c.mot(nombre(choix.n)) });
-    } else if (p !== vainqueur && humain(p)) out.push({ qui: p, titre: 'Prix du Panache', mot: 'A joué toute la partie sans renverser la soupière.' });
+    } else if (p !== vainqueur && humain(p)) out.push({ qui: p, titre: 'Prix du Panache', mot: 'Pas une fois la soupière n’a été renversée. Mimi a vérifié.' });
   }
   return out;
 }

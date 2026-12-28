@@ -14,6 +14,7 @@ import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, consomm
 import { navigate } from '../router.js';
 import { Regie } from './regie.js';
 import { tableDeRevanche } from './revanche.js';
+import { visageDe } from './tableaux.js';
 
 const scenes = vi.hoisted(() => {
   const rien = (): void => undefined;
@@ -561,6 +562,20 @@ describe('les grandes scènes, et ce qui suit', () => {
     await joue([e]);
     expect(etat().scene).toBeNull();
     expect(etat().annonces.some((a) => a.titre.includes('est à vous'))).toBe(true);
+  });
+
+  it('une maison éteinte n’a plus de héros, mais le tableau montre encore son visage', async () => {
+    let g!: GameState;
+    await enSolo((x) => {
+      g = x;
+      for (const u of x.players[autre]!.heroes) delete x.heroes[u];
+      Object.assign(x.players[autre]!, { alive: false, heroes: [], towns: [] });
+    });
+    expect(visageDe(g, null, autre)).toBeNull();
+    const fini = joue([{ type: 'PlayerDefeated', player: autre }]);
+    await vi.waitFor(() => expect(etat().scene).toMatchObject({ quoi: 'eteinte', de: autre, heros: setup.players.find((p) => p.id === autre)!.hero, levee: true }));
+    regie.passerLaScene();
+    await fini;
   });
 
   it('la dernière cité ne joue que le sacre, et l’on fête le vainqueur même s’il a déjà rendu l’appareil', async () => {

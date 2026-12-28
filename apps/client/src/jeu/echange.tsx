@@ -26,7 +26,7 @@ const nom = (h: HeroInstance): string => HEROES[h.def]?.name ?? 'ce héros';
 const meme = (a: Tresor | null, b: Tresor): boolean => a !== null && a.de === b.de && a.id === b.id && a.slot === b.slot && a.rang === b.rang;
 
 export function Echange(): ReactElement | null {
-  const r = utiliser(regie().etat, (e) => (e.occupe ? null : e.echange));
+  const r = utiliser(regie().etat, (e) => e.echange);
   const g = useApp((s) => s.game);
   const moi = useApp((s) => s.localPlayer);
   const a = r && g?.heroes[r.de];
@@ -39,7 +39,6 @@ export function Echange(): ReactElement | null {
 function Rencontre({ g, a, b }: { g: GameState; a: HeroInstance; b: HeroInstance }): ReactElement {
   const [choisi, choisir] = useState<Tresor | null>(null);
   const fermer = (): void => regie().separer();
-  const loge = b.inTown ? g.towns[b.inTown] : null;
   const pris = choisi && [...tresorsDe(a), ...tresorsDe(b)].some((t) => meme(choisi, t)) ? choisi : null;
   const [donne, recoit] = pris?.de === b.uid ? [b, a] : [a, b];
   const confier = (t: Tresor): void => {
@@ -52,7 +51,7 @@ function Rencontre({ g, a, b }: { g: GameState; a: HeroInstance; b: HeroInstance
   return (
     <Fenetre titre={`${nom(a)} et ${nom(b)}`} large={760} onFermer={fermer} pied={<Bouton id="fin-echange" genre="or" onClick={fermer}>Chacun sa route</Bouton>}>
       <div className="echange">
-        <p className="conte petit">{loge ? `${nom(b)} loge déjà à ${loge.name}, et il n’y a qu’une chambre. Alors on s’arrange sur le pas de la porte.` : 'On se retrouve au bord du chemin. On compare les bottes, puis les troupes.'}</p>
+        <p className="conte petit">{b.inTown ? `${nom(b)} a déjà pris la chambre, et il n’y en a qu’une. Alors on s’arrange sur le pas de la porte.` : 'On se retrouve au bord du chemin. On compare les bottes, puis les troupes.'}</p>
         <Troupes
           g={g}
           rangees={[a, b].map((h) => ({ ref: { kind: 'hero', uid: h.uid }, titre: `Troupe de ${nom(h)}`, piles: h.army }))}

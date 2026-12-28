@@ -752,10 +752,11 @@ export class Regie {
   /** Une cité que l'on prend, une maison qui s'éteint : un tableau, sauf si la partie finit dans le même souffle. */
   private sceneDe(e: GameEvent, a: Annonce, g: GameState, moi: PlayerId): Parameters<Regie['jouerScene']>[0] | null {
     if (!regles(g).grandeFin || g.phase === 'termine') return null;
+    const { setup } = getState();
     const dit = { titre: a.titre, texte: a.texte };
-    if (e.type === 'TownCaptured' && e.by === moi) return { quoi: 'cite', de: moi, heros: Object.values(g.heroes).find((h) => h.owner === moi && sameCoord(h.at, g.towns[e.town]!.at))?.def ?? visageDe(g, moi), ...dit };
+    if (e.type === 'TownCaptured' && e.by === moi) return { quoi: 'cite', de: moi, heros: Object.values(g.heroes).find((h) => h.owner === moi && sameCoord(h.at, g.towns[e.town]!.at))?.def ?? visageDe(g, setup, moi), ...dit };
     /* qui perd la sienne sans personne pour continuer ici aura le tableau de la fin */
-    if (e.type === 'PlayerDefeated' && (e.player !== moi || (!this.enLigne && resteUnHumain(g, getState().setup)))) return { quoi: 'eteinte', de: e.player, heros: visageDe(g, e.player), ...dit };
+    if (e.type === 'PlayerDefeated' && (e.player !== moi || (!this.enLigne && resteUnHumain(g, setup)))) return { quoi: 'eteinte', de: e.player, heros: visageDe(g, setup, e.player), ...dit };
     return null;
   }
 
@@ -775,6 +776,7 @@ export class Regie {
     if (!ici()) return;
     jouerEffet(mise.son);
     this.poser({ scene: { ...scene, levee: true } });
+    this.moteur.couvert = true;
     await new Promise<void>((r) => {
       const fin = setTimeout(r, mise.duree[scene.breve ? 1 : 0] * this.hate);
       this.leverLeDoigt = () => {
@@ -782,7 +784,9 @@ export class Regie {
         r();
       };
     });
-    if (ici()) this.baisserLeRideau();
+    /* un autre tableau a pris la place, ou l'on est parti : la suite ne regarde plus celui-ci */
+    if (!ici()) return;
+    this.baisserLeRideau();
     if (this.etat.lire().fin) demarrerTheme(s.quoi === 'sacre' ? 'victoire' : 'defaite');
   }
   /** On a touché le tableau : il a dit ce qu'il avait à dire. */
@@ -792,6 +796,7 @@ export class Regie {
   private baisserLeRideau(): void {
     this.leverLeDoigt?.();
     this.leverLeDoigt = null;
+    this.moteur.couvert = false;
     this.poser({ scene: null });
     for (const { clef: _, ...a } of this.enCoulisse.splice(0)) this.annoncer(annonce(a));
   }

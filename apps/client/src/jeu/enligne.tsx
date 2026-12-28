@@ -146,7 +146,13 @@ export function Salon({ code }: { code: string }): ReactElement {
   const salon = e.salon;
   const moi = salon?.joueurs.find((j) => j.moi) ?? null;
   /* une partie des règles d'avant finit comme elle a commencé : sans affiche ni revanche */
-  const grandeFin = useMemo(() => e.statut === 'terminee' && e.etat !== null && regles(deserializeState(e.etat.etat)).grandeFin, [e.statut, e.etat]);
+  const grandeFin = useMemo(() => {
+    try {
+      return e.statut === 'terminee' && e.etat !== null && regles(deserializeState(e.etat.etat)).grandeFin;
+    } catch {
+      return false; // un état d'un autre âge : la page de fin s'affiche quand même
+    }
+  }, [e.statut, e.etat]);
   const pris = (l: PartySalonPayload, sauf: string, k: 'heros' | 'depart'): string[] => l.joueurs.filter((j) => j.slot !== sauf).map((j) => j[k]).filter((x): x is string => x !== null);
 
   const entrer = (): void => {
