@@ -10,6 +10,7 @@ import { EnLigne, Salon } from './jeu/enligne.js';
 import { Guide } from './jeu/guide.js';
 import { Accueil, NouvellePartie, Options, PartiesGardees, reprendre } from './jeu/menus.js';
 import { regie } from './jeu/regie.js';
+import { GrandeScene } from './jeu/scenes.js';
 import { Presentations } from './jeu/rivaux.js';
 import { Rupture, SuiviEnLigne } from './jeu/suivi.js';
 import { MotDuRetour } from './jeu/tablee.js';
@@ -80,6 +81,7 @@ function Ecrans(): ReactElement {
           <Guide />
           <Presentations />
           <FinDePartie />
+          <GrandeScene />
           <Passation />
           {enLigne ? <MotDuRetour code={enLigne} /> : null}
         </>

@@ -5,7 +5,7 @@
  */
 import { allureChoisie } from '../logique/rythme.js';
 import { HEROES, provocation, replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
-import { applyCombatAction, applyCommand, dayOf, fogAt, playerName, previewAutoResolve, resolveCombatOutcome, sameCoord, soireeDe, weekOf } from '@auvergne/engine';
+import { applyCombatAction, applyCommand, dayOf, fogAt, joursAvantLaFin, playerName, previewAutoResolve, regles, resolveCombatOutcome, sameCoord, soireeDe, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroInstance, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
 import type { Vector3 } from 'three';
 import type { SceneAventure } from '../carte/aventure.js';
@@ -28,6 +28,7 @@ import { relever } from './exploits.js';
 import { actualiser, chefDe, dejaDit, duRecit, encoreVraie, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Gazette, type Memoire } from './nouvelles.js';
 import { ouvrirLOreille } from './oreille.js';
 import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
+import { apporter, dejaVu, MISES, sceneDeFin, visageDe, type Scene } from './tableaux.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
 
@@ -71,6 +72,8 @@ export interface EtatRegie {
   presentation: boolean;
   /** deux héros de la maison se sont rejoints : ils s'échangent troupes et trésors */
   echange: { de: HeroUid; a: HeroUid } | null;
+  /** un grand tableau prend tout l'écran */
+  scene: Scene | null;
 }
 
 let clefs = 1;
@@ -83,7 +86,7 @@ type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
 const ECOLES = { braises: [0xff7a22, 'flamme'], sources: [0x4fb8ff, 'vague'], brumes: [0xb9a8ff, 'spectre'], racines: [0x7ed04a, 'ronces'] } as const;
 
 export class Regie {
-  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null, presentation: false, echange: null });
+  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null, presentation: false, echange: null, scene: null });
   carte: SceneAventure | null = null;
   combat: SceneCombat | null = null;
   cite: SceneCite | null = null;
@@ -202,6 +205,8 @@ export class Regie {
     this.tourPris = '';
     this.jourVu = '';
     this.poser({ lieu: 'carte', chargement: { texte: 'On relève le cadastre du Forez…', k: 0.05 }, bilan: null, combat: null, prelude: null, annonces: [], cite: null, fin: null, presentation: false, echange: null });
+    this.enCoulisse = [];
+    this.baisserLeRideau();
     await pause(30);
     this.moteur.reposer();
     this.carte?.liberer();
@@ -249,8 +254,21 @@ export class Regie {
       return;
     }
     this.jourVu = `${moi}:${g.turn}`;
-    const mot = soireeDe(g) ? '« Dans cinq semaines, je compte vos conquêtes. Pas vos économies. »' : '« Le comté ira au dernier debout. La vaisselle aussi. »';
-    this.poser({ attente: null, jour: { titre: titreDuJour(g.turn), sous: g.turn === 1 ? mot : '', ...(g.turn === 1 ? { dame: 'mimi' as const } : {}), clef: clefs++ } });
+    this.poser({ attente: null, jour: this.bandeau(g, g.turn, '') });
+  }
+  /** Ce que dit le jour qui se lève. Mimi se dérange pour le premier, et pour les derniers d'une soirée. */
+  private bandeau(g: GameState, tour: number, sous: string): NonNullable<EtatRegie['jour']> {
+    const mimi = (titre: string, mot: string): NonNullable<EtatRegie['jour']> => ({ titre, sous: `« ${mot} »`, dame: 'mimi', clef: clefs++ });
+    if (tour === 1) return mimi(titreDuJour(tour), soireeDe(g) ? 'Dans cinq semaines, je compte vos conquêtes. Pas vos économies.' : 'Le comté ira au dernier debout. La vaisselle aussi.');
+    const reste = joursAvantLaFin(g);
+    if (reste === 7) return mimi('Dernière semaine', 'Sept jours, et je compte les châteaux. Ceux qu’on allait prendre ne comptent pas.');
+    if (reste === 1) {
+      /* ce soir, l'un des deux paraîtra */
+      void apporter('sacre');
+      void apporter('defaite');
+      return mimi('Dernier jour', 'Ce soir, je ferme le livre. Si vous aviez une bêtise à faire, c’est maintenant.');
+    }
+    return { titre: titreDuJour(tour), sous, clef: clefs++ };
   }
 
   quitter(): void {
@@ -261,6 +279,8 @@ export class Regie {
     this.ouvre = this.referme = false;
     if (this.cite && this.carte) this.moteur.montrer(this.carte);
     this.quitterCite();
+    this.enCoulisse = [];
+    this.baisserLeRideau();
     this.poser({ lieu: 'menu', occupe: false, bilan: null, prelude: null, combat: null, presentation: false, echange: null, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
     void this.accueillir();
   }
@@ -348,6 +368,9 @@ export class Regie {
   private finir(gagne: boolean, raison: string): void {
     if (this.etat.lire().fin) return;
     this.poser({ fin: { gagne, raison }, attente: null });
+    const { game: g, localPlayer: moi, setup } = getState();
+    const scene = g && moi ? sceneDeFin(g, setup, moi, this.enLigne, raison) : null;
+    if (scene) return void this.jouerScene(scene);
     if (!gagne) return demarrerTheme('defaite');
     /* le sacre d'abord, la musique quand la foule s'apaise */
     taireTheme(600);
@@ -472,7 +495,7 @@ export class Regie {
             c.synchroniser(g, moi);
             void c.aube();
             this.jourVu = `${moi}:${e.turn}`;
-            this.poser({ attente: null, jour: { titre: titreDuJour(e.turn), sous: this.sousTitreDuJour(g, evs.slice(i)), clef: clefs++ } });
+            this.poser({ attente: null, jour: this.bandeau(g, e.turn, this.sousTitreDuJour(g, evs.slice(i))) });
             jouerEffet('page');
             const avant = getState().selection;
             this.releve(g, moi);
@@ -518,6 +541,11 @@ export class Regie {
         /* une perte ne s'annonce qu'une fois, et ce qui change encore de mains n'est déjà plus à nous */
         const bien = e.type === 'TownCaptured' ? e.town : e.type === 'SealTaken' ? e.seal : null;
         if (bien && biens.delete(bien) && 'by' in e) dejaDit(m, bien, e.by);
+        const scene = this.sceneDe(e, a, g, moi);
+        if (scene) {
+          await this.jouerScene(scene);
+          continue;
+        }
         if (a.son) jouerEffet(a.son);
         this.annoncer(a);
         if (surCarte) await this.souffler(a.longue ? 900 : 420);
@@ -719,7 +747,57 @@ export class Regie {
     setTimeout(() => this.etat.lire().parole?.clef === p.clef && this.poser({ parole: null }), 4400);
   }
 
+  /* ───────────────── Les grandes scènes ───────────────── */
+
+  /** Une cité que l'on prend, une maison qui s'éteint : un tableau, sauf si la partie finit dans le même souffle. */
+  private sceneDe(e: GameEvent, a: Annonce, g: GameState, moi: PlayerId): Parameters<Regie['jouerScene']>[0] | null {
+    if (!regles(g).grandeFin || g.phase === 'termine') return null;
+    const dit = { titre: a.titre, texte: a.texte };
+    if (e.type === 'TownCaptured' && e.by === moi) return { quoi: 'cite', de: moi, heros: Object.values(g.heroes).find((h) => h.owner === moi && sameCoord(h.at, g.towns[e.town]!.at))?.def ?? visageDe(g, moi), ...dit };
+    /* qui perd la sienne sans personne pour continuer ici aura le tableau de la fin */
+    if (e.type === 'PlayerDefeated' && (e.player !== moi || (!this.enLigne && resteUnHumain(g, getState().setup)))) return { quoi: 'eteinte', de: e.player, heros: visageDe(g, e.player), ...dit };
+    return null;
+  }
+
+  /** les vignettes arrivées pendant une scène, ou qu'elle a recouvertes trop tôt */
+  private enCoulisse: Annonce[] = [];
+  private leverLeDoigt: (() => void) | null = null;
+  private async jouerScene(s: Pick<Scene, 'quoi' | 'de' | 'heros' | 'titre' | 'texte'>): Promise<void> {
+    const mise = MISES[s.quoi];
+    const scene: Scene = { ...s, clef: clefs++, breve: dejaVu(s.quoi), levee: false };
+    const ici = (): boolean => this.etat.lire().scene?.clef === scene.clef;
+    const t = performance.now();
+    this.enCoulisse.push(...this.etat.lire().annonces.filter((a) => t - (this.parues.get(a.clef) ?? 0) < 900));
+    this.parues.clear();
+    this.poser({ scene, annonces: [], jour: null });
+    if (s.quoi === 'sacre' || s.quoi === 'defaite') taireTheme(600);
+    await Promise.race([apporter(s.quoi), pause(2500)]);
+    if (!ici()) return;
+    jouerEffet(mise.son);
+    this.poser({ scene: { ...scene, levee: true } });
+    await new Promise<void>((r) => {
+      const fin = setTimeout(r, mise.duree[scene.breve ? 1 : 0] * this.hate);
+      this.leverLeDoigt = () => {
+        clearTimeout(fin);
+        r();
+      };
+    });
+    if (ici()) this.baisserLeRideau();
+    if (this.etat.lire().fin) demarrerTheme(s.quoi === 'sacre' ? 'victoire' : 'defaite');
+  }
+  /** On a touché le tableau : il a dit ce qu'il avait à dire. */
+  passerLaScene(): void {
+    this.leverLeDoigt?.();
+  }
+  private baisserLeRideau(): void {
+    this.leverLeDoigt?.();
+    this.leverLeDoigt = null;
+    this.poser({ scene: null });
+    for (const { clef: _, ...a } of this.enCoulisse.splice(0)) this.annoncer(annonce(a));
+  }
+
   annoncer(a: Annonce): void {
+    if (this.etat.lire().scene) return void this.enCoulisse.push(a);
     const { annonces } = this.etat.lire();
     if (annonces.some((x) => x.texte === a.texte && x.titre === a.titre)) return;
     this.poser({ annonces: [...annonces.slice(-2), a] });
@@ -888,6 +966,7 @@ export class Regie {
     if (this.enLigne && envoisEnVol() > 0) return;
     jouerEffet(combat.siege && campDuJoueur(combat, getState().localPlayer!) === 1 ? 'tocsin' : 'alerte');
     this.poser({ prelude: combat });
+    if (combat.siege && getState().game!.activePlayer === getState().localPlayer && regles(getState().game!).grandeFin) void apporter('cite');
     /* l'annonce se déploie d'abord ; le champ de bataille se prépare pendant qu'on la lit */
     void pause(450).then(() => {
       const { game, world } = getState();

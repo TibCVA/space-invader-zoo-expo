@@ -13,6 +13,7 @@ import type { Moteur } from '../rendu/moteur.js';
 import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, poserNotice, previsualiserChemin, quitterPartie, reinitialiser, selectionner } from '../state/store.js';
 import { navigate } from '../router.js';
 import { Regie } from './regie.js';
+import { tableDeRevanche } from './revanche.js';
 
 const scenes = vi.hoisted(() => {
   const rien = (): void => undefined;
@@ -524,5 +525,74 @@ describe('la fin d’une partie solo', () => {
     });
     expect(regie.premierHeros(g, moi)).toBeNull();
     expect(regie.premierHeros(depart, moi)).toBe(depart.players[moi]!.heroes[0]);
+  });
+});
+
+describe('les grandes scènes, et ce qui suit', () => {
+  const joue = (evs: object[]): Promise<void> => {
+    regie.hate = 1;
+    return regie['derouler'](evs as GameEvent[]);
+  };
+  const prise = (g: GameState): GameEvent => {
+    const t = Object.values(g.towns).find((x) => x.owner === autre)!;
+    t.owner = moi;
+    return { type: 'TownCaptured', town: t.uid, by: moi };
+  };
+
+  it('une cité prise remplit l’écran ; ce qui arrive pendant ce temps attend que le rideau retombe', async () => {
+    let e!: GameEvent;
+    await enSolo((g) => void (e = prise(g)));
+    const fini = joue([e]);
+    await vi.waitFor(() => expect(etat().scene).toMatchObject({ quoi: 'cite', de: moi, levee: true }));
+    regie.annoncer({ clef: 1, titre: 'Trois écus', texte: 'Par terre.', image: null });
+    expect(etat().annonces).toEqual([]);
+    regie.passerLaScene();
+    await fini;
+    expect(etat().scene).toBeNull();
+    expect(etat().annonces.map((a) => a.titre)).toEqual(['Trois écus']);
+  });
+
+  it('une partie des règles d’avant garde sa vignette', async () => {
+    let e!: GameEvent;
+    await enSolo((g) => {
+      delete g.regles;
+      e = prise(g);
+    });
+    await joue([e]);
+    expect(etat().scene).toBeNull();
+    expect(etat().annonces.some((a) => a.titre.includes('est à vous'))).toBe(true);
+  });
+
+  it('la dernière cité ne joue que le sacre, et l’on fête le vainqueur même s’il a déjà rendu l’appareil', async () => {
+    chargerPartie({ state: modifie((g) => {
+      g.phase = 'termine';
+      g.winner = autre;
+      g.endReason = 'Le comté a un maître.';
+    }), world, setup, localPlayer: moi });
+    await regie.entrer();
+    await vi.waitFor(() => expect(etat().scene).toMatchObject({ quoi: 'sacre', de: autre }));
+    expect(etat().fin).toEqual({ gagne: false, raison: 'Le comté a un maître.' });
+    /* quitter au milieu du tableau : rien n'en reste pour la partie suivante */
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    regie.quitter();
+    expect([etat().scene, etat().fin]).toEqual([null, null]);
+  });
+
+  it('deux héros se rejoignent : la fenêtre d’échange s’ouvre', async () => {
+    await enSolo();
+    const [u] = depart.players[moi]!.heroes;
+    await joue([{ type: 'HeroesMet', hero: u!, autre: 'H_cousin' }]);
+    expect(etat().echange).toEqual({ de: u, a: 'H_cousin' });
+    regie.separer();
+    expect(etat().echange).toBeNull();
+  });
+
+  it('la revanche garde les joueurs, les clans et les réglages ; un départ disparu en trouve un autre', () => {
+    const r = tableDeRevanche(setup, 7, setup.mapVersion);
+    expect({ ...r, seed: setup.seed, contentVersion: setup.contentVersion }).toEqual(setup);
+    expect(r.seed).toBe(7);
+    const perdue = tableDeRevanche({ ...setup, players: setup.players.map((p, i) => (i ? p : { ...p, start: 'atlantide' as never })) }, 7, setup.mapVersion);
+    expect(new Set(perdue.players.map((p) => p.start)).size).toBe(setup.players.length);
+    expect(perdue.players.map((p) => [p.name, p.hero])).toEqual(setup.players.map((p) => [p.name, p.hero]));
   });
 });
