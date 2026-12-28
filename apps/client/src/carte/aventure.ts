@@ -18,7 +18,8 @@ import { Ambiance } from '../rendu/ambiance.js';
 import type { FicheBatie } from '../rendu/batisse.js';
 import { morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
-import { Figurine } from '../rendu/figurine.js';
+import { Assise } from '../rendu/assise.js';
+import { Figurine, PIXEL } from '../rendu/figurine.js';
 import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules, type Emission } from '../rendu/particules.js';
@@ -53,6 +54,7 @@ interface Pose {
   lieu: Lieu;
   groupe: THREE.Group;
   figurine: Figurine | null;
+  assise?: Assise;
   taille: number;
   clef: string;
   /** place de son drapeau, à qui il est, et jusqu'où il est hissé */
@@ -74,7 +76,7 @@ interface Depart {
 interface Jeton {
   groupe: THREE.Group;
   fig: Figurine | null;
-  banniere: THREE.Mesh;
+  assise: Assise;
   at: MapCoord | null;
   pos: THREE.Vector3;
   cap: number;
@@ -636,6 +638,8 @@ export class SceneAventure implements Tableau {
     if (deja && !garde && deja.clef.startsWith(clef)) {
       if (deja.figurine && !immediat && deja.groupe.visible) this.abattre(deja.figurine);
       else deja.figurine?.liberer();
+      deja.assise?.liberer();
+      delete deja.assise;
       deja.figurine = null;
       deja.clef = clef;
       deja.objet = o;
@@ -683,6 +687,8 @@ export class SceneAventure implements Tableau {
             f.groupe.position.set(x, this.relief.hauteur(c.x + x, c.z + z) - groupe.position.y, z);
           }
           groupe.add(f.groupe);
+          pose.assise = new Assise((x, z) => this.relief.hauteur(x, z));
+          groupe.add(pose.assise.mesh);
         })
         .catch(() => undefined);
     }
@@ -712,9 +718,11 @@ export class SceneAventure implements Tableau {
     if (this.survole === p) this.survole = null;
     if (!effet || !p.groupe.visible) {
       p.figurine?.liberer();
+      p.assise?.liberer();
       p.groupe.removeFromParent();
       return;
     }
+    p.assise?.liberer();
     if (p.figurine) this.abattre(p.figurine);
     else this.seuils.emporter(p.objet, p.groupe);
     /* la place se libère : le héros s'y range */
@@ -868,6 +876,7 @@ export class SceneAventure implements Tableau {
     for (const [uid, j] of this.jetons)
       if (!g.heroes[uid]) {
         j.fig?.liberer();
+        j.assise.liberer();
         j.groupe.removeFromParent();
         this.jetons.delete(uid);
       }
@@ -875,21 +884,15 @@ export class SceneAventure implements Tableau {
       let j = this.jetons.get(h.uid);
       if (!j) {
         const groupe = new THREE.Group();
-        const drap = new THREE.Group();
-        const mat = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 1.3, 5).translate(0, 0.65, 0), habiller(new THREE.MeshStandardMaterial({ color: 0x4d3a28 })));
-        const toile = new THREE.Mesh(geoDrap(0.5, 0.32), matiereDrap());
-        toile.material.color.set(g.players[h.owner]?.color ?? '#888');
-        toile.position.y = 1.14;
-        toile.castShadow = true;
-        drap.add(mat, toile);
-        drap.position.set(-0.2, 0.25, -0.22);
-        groupe.add(drap);
+        const maison = new THREE.Color(g.players[h.owner]?.color ?? '#999').offsetHSL(0, 0.15, 0.1);
+        const assise = new Assise((x, z) => this.hauteurMarche(x, z), maison);
+        groupe.add(assise.mesh);
         this.scene.add(groupe);
-        j = { groupe, fig: null, banniere: toile, at: null, pos: new THREE.Vector3(), cap: 0.5, enMarche: false, couleur: new THREE.Color(g.players[h.owner]?.color ?? '#999').lerp(new THREE.Color(1, 1, 1), 0.25) };
+        j = { groupe, fig: null, assise, at: null, pos: new THREE.Vector3(), cap: 0.5, enMarche: false, couleur: maison };
         this.jetons.set(h.uid, j);
         const jet = j;
         const faction = g.players[h.owner]?.faction ?? 'granit';
-        void Figurine.creer(faction === 'granit' ? 'granit_t6_up' : 'granit_t6', { allure: 'cavalier', hauteur: 1.5 }).then((f) => {
+        void Figurine.creer(faction === 'granit' ? 'granit_t6_up' : 'heros_ermitage', { allure: 'cavalier', hauteur: faction === 'granit' ? 1.66 : 1.56 }).then((f) => {
           if (this.jetons.get(h.uid) !== jet) {
             f.liberer();
             return;
@@ -978,7 +981,7 @@ export class SceneAventure implements Tableau {
     const n = pts.length - 1;
     const duree = dureeMarche(n) * (o.rapide ?? 1);
     /* la foulée suit la vitesse au sol : un cheval ne patine pas */
-    j.fig?.allonger(Math.min(21, 4.1 * (n / duree)));
+    j.fig?.galoper(n / duree);
     this.presse = 1;
     const mien = o.apres && this.vu && o.apres.heroes[uid]?.owner === this.vu ? { fog: o.apres.players[this.vu]!.fog, rayon: visionOf(o.apres, uid) } : null;
     await new Promise<void>((fin) => {
@@ -1197,7 +1200,7 @@ export class SceneAventure implements Tableau {
     this.camera.fov = this.camera.aspect < 0.8 ? 42 : 32;
     this.camera.updateProjectionMatrix();
     const { height, clientHeight } = this.moteur.rendu.domElement;
-    this.pixels = clientHeight ? height / clientHeight : 1;
+    this.pixels = PIXEL.value = clientHeight ? height / clientHeight : 1;
     this.particules.taille(height, this.camera.fov);
     this.lueurs.taille(height, this.camera.fov, this.pixels);
   }
@@ -1261,6 +1264,7 @@ export class SceneAventure implements Tableau {
 
     const portee = 26 + this.cam.recul * 1.3;
     const cible = this.cam.cible;
+    const site = Math.asin(-this.camera.getWorldDirection(PT).y);
     for (const p of this.poses.values()) {
       const c = p.groupe.position;
       const pres = Math.abs(c.x - cible.x) < portee && Math.abs(c.z - cible.z) < portee;
@@ -1275,8 +1279,9 @@ export class SceneAventure implements Tableau {
       const s = p.groupe.scale.x;
       if (Math.abs(s - k) > 0.002) p.groupe.scale.setScalar(s + (k - s) * Math.min(1, dt * 8));
       p.figurine?.animer(dt);
-      if (p === this.survole) p.figurine?.lisere(0xffd27a, 0.9);
-      else p.figurine?.lisere(0xffd27a, 0);
+      if (!p.figurine) continue;
+      p.figurine.contour(0xffd27a, p === this.survole ? 2 : 0);
+      p.assise?.poser(p.figurine, p.groupe, vue.azimut, site);
     }
     for (const f of this.mourants) f.animer(vif);
     if (temps > this.prochaineFumee) {
@@ -1295,8 +1300,11 @@ export class SceneAventure implements Tableau {
       j.fig?.orienter(j.cap);
       const choisi = uid === this.selection;
       /* un filet clair détache le héros du décor ; aux couleurs de sa maison quand ce n'est pas lui qu'on mène */
-      if (choisi) j.fig?.contour(0xffe7b0, 1.1 - a.nuit * 0.55, this.pixels * 1.1);
-      else j.fig?.contour(j.couleur, 0.9 - a.nuit * 0.4, this.pixels * 0.9);
+      if (choisi) j.fig?.contour(0xffdc96, 1.6, 0.7 - a.nuit * 0.35);
+      else j.fig?.contour(j.couleur, 1.4, 0.8 - a.nuit * 0.35);
+      /* celui qu'on mène a déjà l'anneau d'or du terrain */
+      j.assise.cercler(!choisi);
+      if (j.fig) j.assise.poser(j.fig, j.groupe, vue.azimut, site);
       if (choisi) {
         const p = j.groupe.position;
         this.terrain.uAnneau.value.set(p.x, p.z, 0.62, 1);
@@ -1320,10 +1328,16 @@ export class SceneAventure implements Tableau {
   liberer(): void {
     this.acheverLesMarches();
     this.debranche();
-    for (const p of this.poses.values()) p.figurine?.liberer();
+    for (const p of this.poses.values()) {
+      p.figurine?.liberer();
+      p.assise?.liberer();
+    }
     for (const f of this.mourants) f.liberer();
     this.effets.liberer();
-    for (const j of this.jetons.values()) j.fig?.liberer();
+    for (const j of this.jetons.values()) {
+      j.fig?.liberer();
+      j.assise.liberer();
+    }
     this.terrain.liberer();
     this.foret.liberer();
     this.particules.liberer();

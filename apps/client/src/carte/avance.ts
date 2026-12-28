@@ -22,7 +22,7 @@ export async function devancerLaCarte(q: Qualite): Promise<void> {
   /* ce qui retient le rideau, puis les lieux, puis leurs gardes */
   await Promise.allSettled([chargerSols(q), chargerFeuillage(q)]);
   await Promise.allSettled([matiereBatie(), ...NOMS_BATIS.filter((n) => !RARES.test(n)).map(geometrieBatie)]);
-  await Promise.allSettled([...BETES, 'granit_t6_up'].map((n) => peinture(n)));
+  await Promise.allSettled([...BETES, 'granit_t6_up', 'heros_ermitage'].map((n) => peinture(n)));
 }
 
 /** La carte est là, le joueur l'explore : on approche sa cité et le premier champ de bataille. */

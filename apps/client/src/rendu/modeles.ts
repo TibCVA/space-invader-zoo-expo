@@ -13,7 +13,7 @@ export interface Modele {
   /** boîte du modèle, posé au sol, centré */
   readonly boite: THREE.Box3;
   readonly peint: boolean;
-  /** profondeur (rouge) et épaisseur (vert) d'un dessin peint */
+  /** profondeur (rouge), épaisseur (vert) d'un dessin peint ; pour une figure, étoffe ou lueur (bleu) et champ de contour (alpha) */
   readonly relief?: THREE.Texture;
 }
 
@@ -24,7 +24,7 @@ export function reglerModeles(o: { mobile: boolean }): void {
 }
 
 const REPLIS: [RegExp, (n: string) => string][] = [
-  [/^(granit|ermitage)_t\d/, (n) => `/img/creatures/${n}.webp`],
+  [/^((granit|ermitage)_t\d|heros_)/, (n) => `/img/creatures/${n}.webp`],
   [/^(sapin|hetre|buisson|fougere|rocher|aiguille|ferme|chapelle|moulin|pont|muret|croix|tour|souche|borne)-\d/, (n) => `/img/decor/${n}.webp`],
 ];
 const LIEUX = /^(artefact|auberge|banque|belvedere|borne|caravane|cartographe|coffre|demeure|ecole|fontaine|garde-frontiere|garde|maison-tresor|marche-noir|mine|monolithe|moulin|obelisque|quete|ressource.*|sanctuaire|sceau|source|temple|tente-clef|village|ville)$/;
@@ -35,7 +35,7 @@ export function dessin(nom: string): string {
 }
 
 /** Inclinaison des peintures vers le spectateur. */
-const PENTE = 0.35;
+export const PENTE = 0.35;
 const [CP, SP] = [Math.cos(PENTE).toFixed(4), Math.sin(PENTE).toFixed(4)];
 let neutre: THREE.DataTexture | null = null;
 function plat(): THREE.Texture {

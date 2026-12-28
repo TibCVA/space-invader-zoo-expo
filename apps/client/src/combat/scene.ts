@@ -11,13 +11,13 @@ import { chargerSols, Terrain } from '../carte/terrain.js';
 import { SceneAventure } from '../carte/aventure.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { morphologie } from '../rendu/bestiaire.js';
-import { communs, faireFace } from '../rendu/communs.js';
-import { Figurine } from '../rendu/figurine.js';
+import { communs, faireFace, vue } from '../rendu/communs.js';
+import { Figurine, PIXEL } from '../rendu/figurine.js';
 import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
-import { Contacts, Decor, rocherDeCase } from './decor.js';
+import { Contacts, Decor, rocherDeCase, Socles } from './decor.js';
 import { Effets, FEU, SPECTRE, VENIN, type SonCombat } from './effets.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
 import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS, siteDe } from './lieu.js';
@@ -50,6 +50,13 @@ interface Pile {
 /** Vue couchée : assez basse pour que le champ ait de la profondeur, assez haute pour lire les cases. */
 const BLEU_ORAGE = new THREE.Color(0xb8ccff);
 const INCLINAISON = [0.3, 0.74] as const;
+/** Les deux camps, comme sur leurs effectifs et l'ordre de passage ; puis la troupe en jeu. */
+const [CAMPS, TOUR] = [[new THREE.Color(0xd23a22), new THREE.Color(0x3b8fe0)], new THREE.Color(0xffc23c)] as const;
+/** La toile d'une troupe : les petites se voient bien, les grandes dominent sans cacher leurs voisines. */
+const gabarit = (hauteur: number): number => PAS * (1 + 0.55 * hauteur);
+/** Le téléphone tenu droit montre le champ en long : les cases y sont petites, tout y grandit d'un cran. */
+const loupe = (hauteur: number): number => (PAS * (1.45 + 0.5 * hauteur)) / gabarit(hauteur);
+const REGARD = new THREE.Vector3();
 /** Les écoles : cœur, corps, fumée. */
 const ECOLES: Record<string, readonly [number, number, number]> = { braises: FEU, sources: [0xf2fdff, 0x3fb4ff, 0x20405a], brumes: SPECTRE, racines: [0xf0ffc0, 0x6fd23a, 0x23301a] };
 const OR = [0xfff6d8, 0xffc24a, 0x3a2a14] as const;
@@ -100,6 +107,11 @@ export class SceneCombat implements Tableau {
   private readonly y0: number;
   private readonly brume: THREE.DataTexture;
   private readonly contacts: Contacts;
+  private readonly socles: Socles;
+  /** de combien le regard plonge vers le champ */
+  private site = 0.5;
+  /** troupe sous le doigt, et si c'est un ennemi à frapper */
+  private vise: { uid: string; ennemi: boolean } | null = null;
   /** le contre-jour : il ourle troupes et rochers, et s'embrase quand la foudre tombe */
   private readonly contre = new THREE.DirectionalLight(0xffffff, 0);
   private decor: Decor | null = null;
@@ -125,9 +137,10 @@ export class SceneCombat implements Tableau {
     this.scene.add(terrain.groupe, foret.groupe);
     this.particules = new Particules(3600, moteur.qualite.particules);
     this.grille = new Grille(this.y0 + 0.012);
-    this.contacts = new Contacts(this.y0);
+    this.contacts = new Contacts(this.y0, 120);
+    this.socles = new Socles(this.y0);
     this.contre.target.position.set(CX, this.y0, CZ);
-    this.scene.add(this.particules.points, this.grille.mesh, this.contacts.mesh, this.contre, this.contre.target);
+    this.scene.add(this.particules.points, this.grille.mesh, this.contacts.mesh, this.socles.mesh, this.contre, this.contre.target);
     this.etiquettes.className = 'etiquettes';
     this.brume = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
     this.brume.needsUpdate = true;
@@ -193,12 +206,13 @@ export class SceneCombat implements Tableau {
     for (const [h, cote] of chefs) {
       if (!h || (c.siege && cote === 1)) continue;
       const granit = (g.players[h.owner]?.faction ?? 'granit') === 'granit';
-      void Figurine.creer(granit ? 'granit_t6' : 'ermitage_t5', { allure: granit ? 'cavalier' : 'quadrupede', hauteur: 0.98 }, true).then((f) => {
+      void Figurine.creer(granit ? 'granit_t6_up' : 'heros_ermitage', { allure: 'cavalier', hauteur: 1.36 }, true).then((f) => {
         if (s.libere) return f.liberer();
-        const x = CX + cote * PAS * 8.9;
-        const z = CZ - RANG * 3.4;
+        const x = CX + cote * PAS * 9.6;
+        const z = CZ - RANG * 4.2;
         f.groupe.position.set(x, relief.hauteur(x, z), z);
         f.orienter(-cote * 1.25);
+        f.livree(g.players[h.owner]?.color ?? '#999');
         s.scene.add(f.groupe);
         s.heros[cote < 0 ? 0 : 1] = f;
       });
@@ -456,10 +470,10 @@ export class SceneCombat implements Tableau {
     const p: Pile = { uid: u.uid, camp: u.side, creature: u.creature, groupe, fig: null, hex: { ...u.at }, cap, capVoulu: cap, compte: u.count, etiquette: e, h: 0.6, morte: !u.alive };
     this.piles.set(u.uid, p);
     const m = morphologie(u.creature);
-    const f = await Figurine.creer(u.creature, { ...m, hauteur: m.hauteur * PAS * (m.hauteur > 1.8 ? 0.98 : 1.06) }, true).catch(() => null);
+    const f = await Figurine.creer(u.creature, { ...m, hauteur: gabarit(m.hauteur) }, true).catch(() => null);
     if (f && !this.libere && this.piles.get(u.uid) === p) {
       p.fig = f;
-      p.h = f.hauteur;
+      p.h = f.cime;
       f.regarder(u.side === 0);
       f.orienter(cap);
       groupe.add(f.groupe);
@@ -657,16 +671,15 @@ export class SceneCombat implements Tableau {
     pts[0] = p.groupe.position.clone();
     const courbe = new THREE.CatmullRomCurve3(vol ? [pts[0]!, pts[pts.length - 1]!] : pts, false, 'centripetal', 0.5);
     const n = pts.length - 1;
-    if (p.fig) {
-      p.fig.marche = true;
-      p.fig.allonger(11 * this.vitesse);
-    }
+    if (p.fig) p.fig.marche = true;
     const { allure: port } = morphologie(p.creature);
     const sabots = port === 'cavalier' || /_t5/.test(p.creature);
     const lourd = port === 'colosse';
     if (vol) this.bruit('ailes', 1, p.groupe.position);
     let der = -1;
-    await this.tween(dureeTroupe(vol ? Math.max(1, l.length - 1) : n, vol), (x) => {
+    const duree = dureeTroupe(vol ? Math.max(1, l.length - 1) : n, vol);
+    p.fig?.galoper((n * PAS) / duree);
+    await this.tween(duree, (x) => {
       const k = allure(x, n);
       const q = courbe.getPoint(k);
       const t = courbe.getTangent(k);
@@ -710,7 +723,7 @@ export class SceneCombat implements Tableau {
     const tc = nombre(d, 'tourCol');
     const tr = nombre(d, 'tourRow');
     if (!a && tc !== null && tr !== null && c) {
-      c.fig?.lisere(0xff5030, 1);
+      c.fig?.contour(0xff4a24, 2.2);
       await this.effets.volee(centreHex({ col: tc, row: tr }, this.y0 + 1.15), c.groupe.position, c.h, 5, { carreau: true, couleur: 0xffb060 });
       this.encaisser(c, null, degats, pertes);
       await this.attendre(0.45);
@@ -727,7 +740,7 @@ export class SceneCombat implements Tableau {
     if (riposte) this.mention(a, 'Riposte', 'rouge');
     if (tir) {
       const geste = a.fig?.jouer('tir', undefined, this.vitesse) ?? Promise.resolve();
-      c.fig?.lisere(0xff5030, 1);
+      c.fig?.contour(0xff4a24, 2.2);
       await this.attendre(0.12);
       const carreau = a.creature.startsWith('granit');
       /* une grosse troupe tire dru : dix traits au plus, l'œil doit pouvoir les suivre */
@@ -1047,29 +1060,34 @@ export class SceneCombat implements Tableau {
     const ray = this.rayon(x, y);
     const p = this.viser(x, y);
     const h = p ? hexDe(p.x, p.z) : null;
-    const t = new THREE.Vector3();
     let u: string | null = null;
     let mieux = Infinity;
+    let dessus: string | null = null;
     for (const q of this.piles.values()) {
       if (q.morte) continue;
-      /* la case d'abord, le corps ensuite */
-      if (h && q.hex.col === h.col && q.hex.row === h.row) return { h, u: q.uid, p };
-      const c = q.groupe.position;
-      const b = new THREE.Box3(new THREE.Vector3(c.x - 0.15, c.y, c.z - 0.12), new THREE.Vector3(c.x + 0.15, c.y + q.h * 0.92, c.z + 0.12));
-      const i = ray.intersectBox(b, t);
-      if (i && i.distanceTo(ray.origin) < mieux) {
-        mieux = i.distanceTo(ray.origin);
-        u = q.uid;
-      }
+      if (h && q.hex.col === h.col && q.hex.row === h.row) dessus = q.uid;
+      const d = q.fig?.touche(ray) ?? null;
+      if (d === null || d >= mieux) continue;
+      mieux = d;
+      u = q.uid;
     }
+    if (u && !dessus) {
+      /* une case vide derrière une aile ou une cape reste à prendre : seul le corps l'emporte sur elle */
+      const c = this.piles.get(u)!.groupe.position;
+      const q = ray.at(mieux, new THREE.Vector3());
+      if (Math.abs((q.x - c.x) * Math.cos(vue.azimut) - (q.z - c.z) * Math.sin(vue.azimut)) > PAS * 0.36) u = null;
+    }
+    u ??= dessus;
     return { h: u ? this.piles.get(u)!.hex : h, u, p };
   }
 
   /** Met une pile en avant (tour en cours) et une autre sous le curseur. */
   designer(actif: string | null, survol: string | null = null, ennemi = false): void {
     this.activeUid = actif;
+    this.vise = survol ? { uid: survol, ennemi } : null;
     for (const p of this.piles.values()) {
-      p.fig?.lisere(p.uid === survol ? (ennemi ? 0xff5030 : 0xbfe0ff) : 0xffc862, p.uid === survol ? 1.1 : p.uid === actif ? 0.75 : 0);
+      const vu = p.uid === survol;
+      p.fig?.contour(vu ? (ennemi ? 0xff4a24 : 0xbfe0ff) : p.uid === actif ? TOUR : CAMPS[p.camp]!, vu || p.uid === actif ? 2.2 : 0.7, vu || p.uid === actif ? 0.8 : 0.4);
       p.etiquette.classList.toggle('active', p.uid === actif);
     }
   }
@@ -1087,7 +1105,7 @@ export class SceneCombat implements Tableau {
   private cadrage(): number {
     const c = this.camera;
     const v = Math.tan((c.fov * Math.PI) / 360);
-    const l = this.portrait ? 12.2 * RANG : 18.6 * PAS;
+    const l = this.portrait ? 12.7 * RANG : 18.6 * PAS;
     const p = this.portrait ? 16 * PAS : 11.6 * RANG;
     return THREE.MathUtils.clamp(Math.max(l / 2 / (v * c.aspect), (p * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
   }
@@ -1137,7 +1155,7 @@ export class SceneCombat implements Tableau {
       for (const p of this.piles.values()) p.fig?.regarder(p.camp === 0);
     }
     /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
-    if (portrait) this.camera.setViewOffset(l, h, 0, h * 0.05, l, h);
+    if (portrait) this.camera.setViewOffset(l, h, 0, h * 0.062, l, h);
     /* téléphone couché : l'ordre de passage mange le haut, les ordres sont sur le côté */
     else if (this.bas) this.camera.setViewOffset(l, h, 0, -h * 0.03, l, h);
     else this.camera.clearViewOffset();
@@ -1174,10 +1192,13 @@ export class SceneCombat implements Tableau {
     this.terrain.ajuster(this.cam.cible, this.cam.recul);
     this.foret.ajuster(this.cam.cible, this.cam.recul);
     this.grille.animer(dt0);
+    PIXEL.value = this.moteur.canevas.clientHeight ? this.moteur.rendu.domElement.height / this.moteur.canevas.clientHeight : 1;
+    this.site = Math.asin(-this.camera.getWorldDirection(REGARD).y);
     this.contacts.debut();
+    this.socles.debut();
     for (const f of this.heros) {
       f?.animer(dt);
-      if (f) this.contacts.poser(f.groupe.position.x, f.groupe.position.z, 0.44, 0.75);
+      if (f) this.asseoir(f, f.groupe.position, 1, 1);
     }
     for (const m of this.murs.values()) if (m.pied) this.contacts.poser(m.groupe.position.x, m.groupe.position.z, m.pied, 0.8);
     for (const p of this.piles.values()) {
@@ -1193,12 +1214,39 @@ export class SceneCombat implements Tableau {
       if (p.morte) continue;
       const c = p.groupe.position;
       const vol = Math.max(0, c.y - this.y0);
-      this.contacts.poser(c.x, c.z, 0.2 + p.h * 0.24 + vol * 0.2, 0.92 / (1 + vol * 2.2));
-      const q = this.ecran(new THREE.Vector3(c.x + (this.portrait ? 0 : p.camp === 0 ? 0.13 : -0.13), c.y, c.z + (this.portrait ? 0 : 0.15)));
+      const k = this.portrait ? loupe(morphologie(p.creature).hauteur) : 1;
+      p.fig?.groupe.scale.setScalar(k);
+      const joue = p.uid === this.activeUid;
+      this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : CAMPS[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
+      if (p.fig) this.asseoir(p.fig, c, k, 1 / (1 + vol * 2.2));
+      const [x, z] = this.ou(p);
+      const q = this.ecran(new THREE.Vector3(c.x + x, c.y, c.z + z));
       if (q) p.etiquette.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
     }
+    this.socles.fin();
     this.contacts.fin();
     this.particules.envoyer();
+  }
+
+  /**
+   * L'effectif se pose au sol sans cacher ni jambes ni armes : devant les pieds, côté ennemi, ou derrière si la place
+   * est prise ; aux pieds quand on regarde le champ en long, ou quand on est cerné.
+   */
+  private ou(p: Pile): [number, number] {
+    const c = p.groupe.position;
+    if (!this.portrait)
+      for (const sens of p.camp === 0 ? [1, -1] : [-1, 1]) {
+        const x = sens * (Math.min(PAS, p.fig?.devant ?? 0.3) + PAS * 0.2);
+        if (![...this.piles.values()].some((q) => q !== p && !q.morte && Math.abs(q.groupe.position.x - c.x - x) < PAS * 0.75 && Math.abs(q.groupe.position.z - c.z) < RANG * 0.8)) return [x, PAS * 0.12];
+      }
+    return [Math.sin(vue.azimut) * PAS * 0.56, Math.cos(vue.azimut) * PAS * 0.56];
+  }
+
+  /** L'ombre de contact : une nappe sous le corps, un noir plus serré sous chaque pied. */
+  private asseoir(f: Figurine, en: THREE.Vector3, k: number, force: number): void {
+    const [co, si] = [Math.cos(vue.azimut), Math.sin(vue.azimut)];
+    this.contacts.poser(en.x, en.z, f.hauteur * 0.44 * k, 0.8 * force, vue.azimut);
+    for (const [x, z, r] of f.pieds(this.site)) this.contacts.poser(en.x + (x * co + z * si) * k, en.z + (z * co - x * si) * k, r * k, force, vue.azimut);
   }
 
   /** La lumière de derrière, opposée au soleil ; l'éclair la rend blanche et violente. */
@@ -1223,6 +1271,7 @@ export class SceneCombat implements Tableau {
     this.ambiance.liberer();
     this.decor?.liberer();
     this.contacts.liberer();
+    this.socles.liberer();
     this.taches.clear();
   }
 }

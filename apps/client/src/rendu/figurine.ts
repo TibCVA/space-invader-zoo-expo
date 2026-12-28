@@ -5,7 +5,8 @@
  * charger, un coût processeur nul, et la même matière pour toutes les poses.
  */
 import * as THREE from 'three';
-import { charger, RELIEF, type Modele } from './modeles.js';
+import { charger, PENTE, RELIEF, type Modele } from './modeles.js';
+import { ANATOMIES, type Anatomie } from './anatomie.js';
 import { communs, habiller, vue } from './communs.js';
 
 export type Allure = 'bipede' | 'robe' | 'quadrupede' | 'cavalier' | 'aile' | 'rapace' | 'serpent' | 'colosse';
@@ -65,24 +66,32 @@ const CORPS: Record<Allure, string> = {
 
 /**
  * Marionnettes : les peintures s'animent dans leur plan. `o` : point de la toile
- * (x −0,5..0,5, l'avant à droite ; y 0..1), `r` : sa position animée, `pr` : sa
- * profondeur, qui distingue la patte proche de la patte lointaine.
+ * (x −0,5..0,5, l'avant à droite ; y 0..1), `r` : sa position animée. Chaque membre
+ * relevé dans anatomie.ts tourne autour de sa hanche : le pied recule tant qu'il porte,
+ * se lève pour revenir, et la patte entière le suit sans se déchirer.
  */
-const PANTIN_COMMUN = /* glsl */ `float pivoter=0.; float cape=smoothstep(-.06,-.34,o.x)*smoothstep(.1,.3,o.y); r+=vec2(sin(uT*2.6+o.y*8.),sin(uT*2.1+o.x*10.))*.011*cape*(1.+uMarche*1.8)*uVivant;`;
-const PATTES = /* glsl */ `float jambe=smoothstep(.42,.08,o.y); float pas=(o.x>0.?0.:2.3); float s=mix(-1.,1.,smoothstep(.38,.62,pr)); r.x+=sin(uPhase+pas)*s*.085*jambe*uMarche; r.y+=max(0.,cos(uPhase+pas)*s)*.055*jambe*uMarche; r.y+=abs(sin(uPhase))*.045*uMarche;`;
+const PAS = /* glsl */ `uniform vec4 uMembre[4]; uniform vec2 uPied[4];
+vec2 enjambee(vec2 o){ vec2 d=vec2(0.); float w=1e-4;
+  for(int i=0;i<4;i++){ float l=uPied[i].x; if(l<=0.) break; vec2 h=uMembre[i].xy,a=uMembre[i].zw-h; float t=dot(o-h,a)/dot(a,a); float k=smoothstep(l*1.7,l*.75,length(o-h-a*clamp(t,0.,1.)))*smoothstep(.05,.95,t);
+    float f=uPhase+uPied[i].y; d+=k*k*length(a)*vec2(sin(f)*FOULEE,max(0.,cos(f))*.24); w+=k; }
+  return d/w; }
+`;
+/** Demi-course du pied, en part de la longueur du membre. */
+const FOULEE = 0.34;
+const PANTIN_COMMUN = /* glsl */ `float pivoter=0.; float corps=smoothstep(.06,.4,o.y); float cape=smoothstep(-.06,-.34,o.x)*smoothstep(.12,.34,o.y); r+=vec2(sin(uT*2.6+o.y*8.),sin(uT*2.1+o.x*10.))*.010*cape*(1.+uMarche*1.8)*uVivant; if(uMarche>.001) r+=enjambee(o)*uMarche*(1.-uLeger);`;
 const PANTINS: Record<Allure, string> = {
-  bipede: `float jambe=smoothstep(.42,.06,o.y); float c=o.x>0.?0.:3.1416; r.x+=sin(uPhase+c)*.07*jambe*uMarche; r.y+=max(0.,cos(uPhase+c))*.06*jambe*uMarche+abs(sin(uPhase))*.03*uMarche;
+  bipede: `r.y+=abs(sin(uPhase))*.028*uMarche*corps;
     float buste=smoothstep(.3,.75,o.y); r.x+=(uMarche*.045+uAssaut*.15-uCoup*.13-uTir*.035+sin(uPhase)*.012*uMarche)*buste; r.y+=vie*.009*buste-abs(uAssaut)*.03*buste;
     float bras=smoothstep(.05,.24,o.x)*smoothstep(.28,.45,o.y)*smoothstep(.98,.8,o.y); r+=vec2(uAssaut*.12-uTir*.05,uAssaut*-.03+vie*.006)*bras; r.x+=uAssaut*.09;`,
-  robe: `float bas=smoothstep(.45,.0,o.y); r.x+=(sin(uPhase*.6+o.y*7.)*.03*uMarche+sin(uT*1.5+o.x*9.)*.006)*bas; r.y+=abs(sin(uPhase))*.018*uMarche; float buste=smoothstep(.3,.75,o.y); r.x+=(uMarche*.05+uAssaut*.13-uCoup*.12)*buste; r.y+=vie*.01*buste;
+  robe: `float bas=smoothstep(.45,.0,o.y); r.x+=(sin(uPhase*.6+o.y*7.)*.03*uMarche+sin(uT*1.5+o.x*9.)*.006)*bas; r.y+=abs(sin(uPhase))*.02*uMarche*corps; float buste=smoothstep(.3,.75,o.y); r.x+=(uMarche*.05+uAssaut*.13-uCoup*.12)*buste; r.y+=vie*.01*buste;
     float bras=smoothstep(.05,.22,o.x)*smoothstep(.3,.5,o.y); r+=vec2(uAssaut*.1,uTir*.07+uAssaut*.02)*bras; r.x+=uAssaut*.07;`,
-  quadrupede: PATTES + `pivoter=sin(uPhase+.8)*.045*uMarche-uAssaut*.2+uCoup*.12; float tete=smoothstep(.12,.36,o.x)*smoothstep(.3,.55,o.y); r+=vec2(uAssaut*.07,vie*.012-uAssaut*.05+sin(uPhase)*.012*uMarche)*tete; float queue=smoothstep(-.18,-.44,o.x); r.y+=sin(uT*2.3+o.x*9.)*.02*queue; r.y+=vie*.006*smoothstep(.2,.7,o.y); r.x+=uAssaut*.2;`,
-  cavalier: PATTES + `pivoter=sin(uPhase+.8)*.05*uMarche-uAssaut*.17+uCoup*.1; float haut=smoothstep(.5,.78,o.y); r.x+=(uAssaut*.09-uCoup*.12+sin(uPhase+.5)*.014*uMarche)*haut; r.y+=vie*.007*haut; float lance=smoothstep(.16,.42,o.x)*haut; r+=vec2(uAssaut*.09,-uAssaut*.05)*lance; r.x+=uAssaut*.24;`,
+  quadrupede: `r.y+=abs(sin(uPhase))*.035*uMarche*corps; pivoter=sin(uPhase+.8)*.035*uMarche-uAssaut*.2+uCoup*.12; float tete=smoothstep(.12,.36,o.x)*smoothstep(.3,.55,o.y); r+=vec2(uAssaut*.07,vie*.012-uAssaut*.05+sin(uPhase)*.012*uMarche)*tete; float queue=smoothstep(-.18,-.44,o.x); r.y+=sin(uT*2.3+o.x*9.)*.02*queue; r.y+=vie*.006*smoothstep(.2,.7,o.y); r.x+=uAssaut*.2;`,
+  cavalier: `r.y+=abs(sin(uPhase))*.03*uMarche*corps; pivoter=sin(uPhase+.8)*.035*uMarche-uAssaut*.17+uCoup*.1; float haut=smoothstep(.5,.78,o.y); r.x+=(uAssaut*.09-uCoup*.12+sin(uPhase+.5)*.014*uMarche)*haut; r.y+=vie*.007*haut; float lance=smoothstep(.16,.42,o.x)*haut; r+=vec2(uAssaut*.09,-uAssaut*.05)*lance; r.x+=uAssaut*.24;`,
   aile: `float al=smoothstep(.46,.8,o.y)*smoothstep(.16,-.14,o.x); float bat=sin(uT*(2.6+uMarche*5.4))*(.045+.24*uMarche+.2*uAssaut)*uVivant*max(uVol,.45); vec2 ep=o-vec2(.02,.5); r+=vec2(-ep.y,ep.x)*bat*al; r.y+=bat*.18*al; float queue=smoothstep(-.16,-.46,o.x)*smoothstep(.55,.3,o.y); r+=vec2(0.,sin(uT*1.9+o.x*8.)*.022)*queue;
     float tete=smoothstep(.08,.32,o.x)*smoothstep(.45,.68,o.y); r+=vec2(uAssaut*.1-uCoup*.05,vie*.012-uAssaut*.05)*tete; pivoter=-uAssaut*.24+uCoup*.12-.08*uMarche; r.y+=(.15+.045*sin(uT*4.))*uMarche*uVol+vie*.006; r.x+=uAssaut*.2;`,
   rapace: `float al=smoothstep(.42,.75,o.y)*smoothstep(.14,-.12,o.x); float bat=sin(uT*(3.+uMarche*7.))*(.05+.32*uMarche+.26*uAssaut)*uVivant; vec2 ep=o-vec2(.02,.46); r+=vec2(-ep.y,ep.x)*bat*al; r.y+=bat*.2*al; pivoter=-uAssaut*.35+uCoup*.15; r.y+=(.2+.05*sin(uT*5.))*uMarche+vie*.008; r.x+=uAssaut*.24;`,
   serpent: `float h=smoothstep(.15,.95,o.y); r.x+=sin(uT*1.4+o.y*5.)*.022*h*uVivant+sin(uPhase*.8+o.y*6.)*.05*uMarche; r.y+=sin(uT*1.1+o.x*6.)*.01*h; float gueule=h*smoothstep(-.1,.3,o.x); r+=vec2(uAssaut*.24-uCoup*.12,-uAssaut*.1+vie*.012)*gueule; r.x+=uAssaut*.1; pivoter=uCoup*.08;`,
-  colosse: `float jambe=smoothstep(.42,.06,o.y); float c=o.x>0.?0.:3.1416; r.x+=sin(uPhase+c)*.055*jambe*uMarche; r.y+=max(0.,cos(uPhase+c))*.045*jambe*uMarche+abs(sin(uPhase))*.025*uMarche; pivoter=sin(uPhase)*.045*uMarche-uAssaut*.12+uCoup*.08; float bras=smoothstep(.1,.3,o.x)*smoothstep(.25,.5,o.y); r+=vec2(uAssaut*.12,-uAssaut*.16-uTir*.12+vie*.01)*bras; float buste=smoothstep(.3,.8,o.y); r.y+=vie*.012*buste; r.x+=uAssaut*(.08+.08*buste);`,
+  colosse: `r.y+=abs(sin(uPhase))*.022*uMarche*corps; pivoter=sin(uPhase)*.045*uMarche-uAssaut*.12+uCoup*.08; float bras=smoothstep(.1,.3,o.x)*smoothstep(.25,.5,o.y); r+=vec2(uAssaut*.12,-uAssaut*.16-uTir*.12+vie*.01)*bras; float buste=smoothstep(.3,.8,o.y); r.y+=vie*.012*buste; r.x+=uAssaut*(.08+.08*buste);`,
 };
 
 interface Uniformes {
@@ -98,22 +107,71 @@ interface Uniformes {
   uVol: THREE.IUniform<number>;
   uBoite: THREE.IUniform<THREE.Vector3>;
   uEclat: THREE.IUniform<THREE.Vector4>;
-  uLisere: THREE.IUniform<THREE.Vector4>;
   uContour: THREE.IUniform<THREE.Vector4>;
   uLivree: THREE.IUniform<THREE.Vector4>;
   uPeint: THREE.IUniform<THREE.Vector4>;
   uRelief: THREE.IUniform<THREE.Texture | null>;
   uBosse: THREE.IUniform<number>;
+  uMembre: THREE.IUniform<THREE.Vector4[]>;
+  uPied: THREE.IUniform<THREE.Vector2[]>;
+  uLeger: THREE.IUniform<number>;
+  uTon: THREE.IUniform<number>;
+  uPropre: THREE.IUniform<number>;
+  uPixel: THREE.IUniform<number>;
 }
 
-/** Un trait clair contre la silhouette, un trait sombre autour : l'un tranche sur la forêt, l'autre sur la pierre. */
-const CONTOUR = /* glsl */ `if(uContour.a>0.){ vec2 ex=dFdx(vMapUv)*uContour.a,ey=dFdy(vMapUv)*uContour.a; float pr=0.,lo=0.;
-  for(int i=0;i<12;i++){ float t=float(i)*.5236; vec2 o=ex*cos(t)+ey*sin(t); pr=max(pr,texture2D(map,vMapUv+o).a); lo=max(lo,texture2D(map,vMapUv+o*1.8).a); }
-  float d=smoothstep(.36,.6,diffuseColor.a); pr=smoothstep(.36,.6,pr); filet=pr*(1.-d); diffuseColor=vec4(diffuseColor.rgb*d,max(diffuseColor.a,max(pr,lo))); }`;
+/** Clarté minimale d'une peinture : le jour la porte, la nuit la garde lisible, un peu bleutée. */
+const PLANCHER = 'mix(vec3(.1,.095,.09),vec3(.07,.082,.11),uNuit)';
+
+/** Points d'image par point d'écran : les traits gardent leur épaisseur quelle que soit la finesse du rendu. */
+export const PIXEL = { value: 1 };
+
+/**
+ * Le tour de la figure se lit dans le champ de contour (alpha du relief) : un trait d'encre fin,
+ * toujours là, puis au besoin un filet de couleur dehors. `encre` et `filet` servent en fin de calcul.
+ */
+const CONTOUR = /* glsl */ `{ float px=max(length(dFdx(vMapUv)),length(dFdy(vMapUv))); float loin=.044/px; float d=(1.-texture2D(uRelief,vMapUv).a)*loin; float peau=smoothstep(.34,.6,diffuseColor.a);
+  float e1=min(.9*uPixel,loin*.24); float e2=min(e1+uContour.a*uPixel,loin-.6);
+  float t1=1.-smoothstep(e1-.6,e1+.5,d), t2=1.-smoothstep(e2-.6,e2+.5,d); if(uContour.a<=0.) t2=0.;
+  encre=t1*(1.-peau); filet=t2*(1.-t1)*(1.-peau); diffuseColor.a=max(diffuseColor.a,max(t1,t2)); }`;
+
+/** Étoffes aux couleurs du clan : le masque dit où, la peinture garde ses plis ; les ors restent d'or. */
+const LIVREE = /* glsl */ `if(uLivree.a>.001){ vec3 q=diffuseColor.rgb; float gr=q.g/(q.r+.002); float ors=smoothstep(.13,.3,gr)*smoothstep(1.02,.8,gr)*smoothstep(.012,.05,q.r-q.b); float et=texture2D(uRelief,vMapUv).b*(1.-ors*.92)*uLivree.a;
+  float pli=dot(q,vec3(.55,.4,.05))/uTon; vec3 teint=uLivree.rgb*(.1+.92*pow(pli,.85))+vec3(.09)*max(0.,pli-1.35); diffuseColor.rgb=mix(q,teint,et); } diffuseColor.rgb*=1.-.3*smoothstep(.45,1.,lumT(diffuseColor.rgb));`;
 
 export type Geste = 'assaut' | 'tir' | 'coup' | 'mort' | 'sort' | 'joie';
 
 const temps = communs.uT;
+const TEINTE = new THREE.Color();
+/** La toile penche : son bas avance vers le spectateur, sa hauteur s'en trouve un peu réduite. */
+const [CP, SP] = [Math.cos(PENTE), Math.sin(PENTE)];
+const [RAYON, INVERSE, POINT] = [new THREE.Ray(), new THREE.Matrix4(), new THREE.Vector3()];
+
+/** Le contour de chaque dessin en petit, pour savoir si le doigt est dessus. */
+const POCHOIR = 48;
+const pochoirs = new Map<string, Uint8Array | null>();
+function pochoirDe(nom: string, image: unknown): Uint8Array | null {
+  let p = pochoirs.get(nom);
+  if (p === undefined) {
+    const c = document.createElement('canvas');
+    c.width = c.height = POCHOIR;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x?.drawImage(image as CanvasImageSource, 0, 0, POCHOIR, POCHOIR);
+    const d = x?.getImageData(0, 0, POCHOIR, POCHOIR).data;
+    p = d ? pleins(Uint8Array.from({ length: POCHOIR * POCHOIR }, (_, i) => (d[i * 4 + 3]! > 90 ? 1 : 0)), POCHOIR) : null;
+    pochoirs.set(nom, p);
+  }
+  return p;
+}
+
+/** Entre les jambes, sous le ventre : au milieu du dessin, tout ce qui est sous le corps compte pour lui. */
+export function pleins(p: Uint8Array, cote: number): Uint8Array {
+  for (let x = Math.floor(cote * 0.33); x < cote * 0.67; x++)
+    for (let y = 1; y < cote * 0.94; y++) if (p[(y - 1) * cote + x]) p[y * cote + x] = 1;
+  return p;
+}
+
+const SANS: Anatomie = { haut: 1, membres: [] };
 
 /** La toile d'une créature, telle qu'une figurine la demande. */
 export const peinture = (nom: string, horsCarte = false): Promise<Modele> => charger(nom, { neige: false, horsCarte });
@@ -130,12 +188,16 @@ export class Figurine {
   private vitesse = 9;
   private readonly peint: boolean;
   private readonly k: number;
+  private readonly anatomie: Anatomie;
+  private readonly pochoir: Uint8Array | null;
 
-  private constructor(m: Modele, private readonly morpho: Morphologie, horsCarte: boolean) {
+  private constructor(nom: string, m: Modele, private readonly morpho: Morphologie, horsCarte: boolean) {
     const t = m.boite.getSize(new THREE.Vector3());
     const k = morpho.hauteur / t.y;
     this.k = k;
+    this.anatomie = ANATOMIES[nom] ?? SANS;
     this.peint = m.peint;
+    this.pochoir = m.peint && m.matiere.map ? pochoirDe(nom, m.matiere.map.image) : null;
     this.hauteur = morpho.hauteur;
     this.rayon = (Math.max(t.x, t.z) * k) / 2;
     this.graine = Math.random() * 20;
@@ -152,31 +214,37 @@ export class Figurine {
       uVol: { value: morpho.vol ?? 1 },
       uBoite: { value: t.clone().divideScalar(t.y) },
       uEclat: { value: new THREE.Vector4(1, 1, 1, 0) },
-      uLisere: { value: new THREE.Vector4(1, 0.8, 0.3, 0) },
       uContour: { value: new THREE.Vector4(0, 0, 0, 0) },
       uLivree: { value: new THREE.Vector4(1, 1, 1, 0) },
       uPeint: { value: new THREE.Vector4(1, 1, 1, 0) },
       uRelief: { value: m.relief ?? null },
       uBosse: { value: 0.2 },
+      uMembre: { value: Array.from({ length: 4 }, (_, i) => new THREE.Vector4(...(this.anatomie.membres[i]?.slice(0, 4) ?? [0, 0, 0, 0]))) },
+      uPied: { value: Array.from({ length: 4 }, (_, i) => new THREE.Vector2(this.anatomie.membres[i]?.[4] ?? 0, (this.anatomie.membres[i]?.[5] ?? 0) * Math.PI * 2)) },
+      uLeger: { value: (morpho.allure === 'aile' || morpho.allure === 'rapace' || morpho.allure === 'serpent') ? (morpho.vol ?? 1) : 0 },
+      uTon: { value: this.anatomie.ton ?? 0.1 },
+      uPropre: { value: this.anatomie.lueur ? 1 : 0 },
+      uPixel: PIXEL,
     };
     const mat = m.matiere.clone();
     const sommet = m.peint
-      ? /* glsl */ `{ float vie=sin(uT*1.9+uGraine); vec2 o=vec2(uv.x-.5,uv.y); vec2 r=o; float pr=texture2D(uRelief,uv).r; ${PANTIN_COMMUN} ${PANTINS[morpho.allure]} { vec2 c=vec2(0.,.12); float a=pivoter; r=mat2(cos(a),sin(a),-sin(a),cos(a))*(r-c)+c; } vec2 dl=r-o; transformed+=vec3(dl.x,0.,0.)+HAUT_T*dl.y; vHaut=uv.y; } ${RELIEF.sommet}`
+      ? /* glsl */ `{ float vie=sin(uT*1.9+uGraine); vec2 o=vec2(uv.x-.5,uv.y); vec2 r=o; ${PANTIN_COMMUN} ${PANTINS[morpho.allure]} { vec2 c=vec2(0.,.12); float a=pivoter; r=mat2(cos(a),sin(a),-sin(a),cos(a))*(r-c)+c; } vec2 dl=r-o; transformed+=vec3(dl.x,0.,0.)+HAUT_T*dl.y; vHaut=uv.y; } ${RELIEF.sommet}`
       : /* glsl */ `{ float H=uH; vec3 p=position/H; vec3 n=objectNormal; vHaut=p.y; float vie=sin(uT*1.9+uGraine)*uVivant; ${CORPS[morpho.allure]} transformed=p*H; }`;
     const habit = {
       horsCarte,
       neige: false as const,
       uniforms: this.u as unknown as Record<string, THREE.IUniform>,
-      sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}` : DECL,
+      sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}\n#define FOULEE ${FOULEE.toFixed(2)}\nuniform float uLeger; ${PAS}` : DECL,
       sommet,
       ...(m.peint ? { fragNormale: RELIEF.fragNormale } : {}),
-      fragDecl: (m.peint ? RELIEF.fragDecl : '') + 'uniform float uMort; uniform vec4 uEclat,uLisere,uContour,uLivree,uPeint; varying float vHaut; float bordMort,filet=0.;',
-      fragCouleur: /* glsl */ `${m.peint ? CONTOUR : ''} bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } ${m.peint ? '{ float mn=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)); float mx=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)); float pou=smoothstep(.08,.24,mn)*(1.-smoothstep(.14,.36,mx-mn))*smoothstep(.27,.13,vToile.y); if(pou>.2) discard; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.095,.055),pou*.9); }' : ''} if(uLivree.a>.001){ vec3 q=diffuseColor.rgb; float rouge=smoothstep(1.9,3.2,q.r/(max(q.g,q.b)+.004)); float vert=smoothstep(1.02,1.2,q.g/(max(q.r,q.b*1.15)+.002)); float et=max(rouge,vert); float l=dot(q,vec3(.5,.42,.08)); diffuseColor.rgb=mix(q*1.18,uLivree.rgb*(.12+l*4.6),et*uLivree.a); } diffuseColor.rgb=mix(pow(diffuseColor.rgb,vec3(.9))*1.08,uEclat.rgb,uEclat.a*.75);`,
-      /* chez une peinture, `fr` vaut 1 sur toute partie fine : la lumière de bord s'y mêle à la couleur, sinon les jambes s'effacent */
-      fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; { vec3 vv=normalize(cameraPosition-vMonde); float fr=${m.peint ? 'pow(1.-texture2D(uRelief,vToile).g,1.6)' : 'pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4)'}; ${m.peint
-        ? 'totalEmissiveRadiance+=uContour.rgb*filet; float al=diffuseColor.a; float bo=1.-smoothstep(.42,.42+clamp(fwidth(al)*1.3,.12,.4),al); totalEmissiveRadiance+=uLisere.rgb*uLisere.a*(bo*1.5+fr*diffuseColor.rgb*.4);'
-        : 'totalEmissiveRadiance+=uLisere.rgb*fr*uLisere.a*1.6;'} totalEmissiveRadiance+=uSoleilCol*fr*${m.peint ? 'diffuseColor.rgb*.22' : '.05'}; }`,
-      fragFin: 'outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a);',
+      fragDecl: `${m.peint ? RELIEF.fragDecl : ''}uniform float uMort,uTon,uPropre,uPixel; uniform vec4 uEclat,uContour,uLivree,uPeint; varying float vHaut; float bordMort,encre=0.,filet=0.;`,
+      fragCouleur: /* glsl */ `bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } ${m.peint ? LIVREE + CONTOUR : ''} diffuseColor.rgb=mix(diffuseColor.rgb,uEclat.rgb,uEclat.a*.75);`,
+      /* chez une peinture : un plancher de clarté pour que l'ombre et la nuit ne la noient pas, puis le soleil qui prend le bord tourné vers lui */
+      fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; ${m.peint
+        ? `{ vec2 rl=texture2D(uRelief,vToile).gb; float bord=pow(1.-rl.x,1.5); vec3 so=(viewMatrix*vec4(uSoleilDir,0.)).xyz; float contre=bord*max(0.,dot(normal,normalize(so*vec3(1.,1.,.3))));
+          totalEmissiveRadiance+=diffuseColor.rgb*(${PLANCHER}+uSoleilCol*contre*.34); totalEmissiveRadiance+=diffuseColor.rgb*rl.y*uPropre*(.35+uNuit*1.5)*(.88+.12*sin(uT*3.1+vToile.y*9.)); }`
+        : '{ vec3 vv=normalize(cameraPosition-vMonde); float fr=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4); totalEmissiveRadiance+=uSoleilCol*fr*.05; }'}`,
+      fragFin: `outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a); ${m.peint ? 'outgoingLight=mix(mix(outgoingLight,vec3(.016,.012,.012),encre),uContour.rgb,filet);' : ''}`,
     };
     if (!m.peint) mat.metalness = 0.35;
     habiller(mat, habit);
@@ -200,7 +268,7 @@ export class Figurine {
   }
 
   static async creer(nom: string, morpho: Morphologie, horsCarte = false): Promise<Figurine> {
-    return new Figurine(await peinture(nom, horsCarte), morpho, horsCarte);
+    return new Figurine(nom, await peinture(nom, horsCarte), morpho, horsCarte);
   }
 
   /** Joue un geste ; la promesse se résout à sa fin, `surImpact` au moment du contact. */
@@ -231,25 +299,70 @@ export class Figurine {
     this.vitesse = v;
   }
 
+  /** La cadence qui convient à une vitesse au sol, en unités par seconde : le pied qui porte recule d'autant qu'on avance. */
+  galoper(v: number): void {
+    const m = this.anatomie.membres[0];
+    const course = m ? 2 * FOULEE * Math.hypot(m[2] - m[0], m[3] - m[1]) * this.hauteur : 0.2;
+    /* au galop les quatre fers quittent la terre : une foulée porte plus loin que l'appui */
+    this.vitesse = THREE.MathUtils.clamp((Math.PI * v) / (course * (this.anatomie.membres.length > 2 ? 2.1 : 1.25)), 5, 20);
+  }
+
+  /** 1 si la figure regarde à droite de l'écran, −1 sinon. */
+  get sens(): number {
+    return this.mesh.scale.x < 0 ? -1 : 1;
+  }
+
+  /** Le rayon passe-t-il par le dessin lui-même, et non à côté d'une aile ou d'une lance ? À quelle distance ? */
+  touche(rayon: THREE.Ray): number | null {
+    this.mesh.updateWorldMatrix(true, false);
+    const r = RAYON.copy(rayon).applyMatrix4(INVERSE.copy(this.mesh.matrixWorld).invert());
+    const n = r.direction.y * SP + r.direction.z * CP;
+    const t = (0.47 * SP - r.origin.y * SP - r.origin.z * CP) / n;
+    if (!this.pochoir || !(t > 0)) return null;
+    const p = r.at(t, POINT);
+    const [x, y] = [Math.floor((p.x + 0.5) * POCHOIR), Math.floor((0.5 - (p.y - 0.47) * CP + p.z * SP) * POCHOIR)];
+    if (x < 0 || y < 0 || x >= POCHOIR || y >= POCHOIR || !this.pochoir[y * POCHOIR + x]) return null;
+    return p.applyMatrix4(this.mesh.matrixWorld).distanceTo(rayon.origin);
+  }
+
   eclat(couleur: THREE.ColorRepresentation, force: number): void {
     const c = new THREE.Color(couleur);
     this.u.uEclat.value.set(c.r, c.g, c.b, force);
   }
 
-  lisere(couleur: THREE.ColorRepresentation, force: number): void {
-    const c = new THREE.Color(couleur);
-    this.u.uLisere.value.set(c.r, c.g, c.b, force);
-  }
-
-  /** Un filet net tout autour de la silhouette, `epais` en points d'image : il la détache de n'importe quel fond. */
-  contour(couleur: THREE.ColorRepresentation, force: number, epais: number): void {
-    const c = new THREE.Color(couleur).multiplyScalar(force);
+  /** Un filet de couleur autour de la figure, hors de son trait d'encre ; `epais` en points d'écran, 0 pour l'ôter. */
+  contour(couleur: THREE.ColorRepresentation, epais: number, force = 1): void {
+    const c = TEINTE.set(couleur).multiplyScalar(force);
     this.u.uContour.value.set(c.r, c.g, c.b, epais);
   }
 
-  /** Étoffes peintes aux couleurs d'une bannière. */
+  /** Le sommet du dessin, sans la marge de la toile. */
+  get cime(): number {
+    return this.hauteur * this.anatomie.haut * CP;
+  }
+
+  /** Jusqu'où il avance devant son point d'appui, au ras du sol. */
+  get devant(): number {
+    return Math.max(...this.anatomie.membres.map(([, , x, , l]) => x + l), 0.3) * this.hauteur;
+  }
+
+  /**
+   * Où ses pieds touchent terre, autour de son point d'appui : [x vers la droite de l'écran, z vers le spectateur, rayon].
+   * `site` : de combien le regard plonge. Un pied peint plus haut sur la toile se pose plus loin sur le sol.
+   */
+  pieds(site: number): readonly (readonly [number, number, number])[] {
+    const h = this.hauteur;
+    const [c, s, t] = [Math.cos(vue.dresse), Math.sin(vue.dresse), Math.tan(Math.max(0.2, site))];
+    return this.anatomie.membres.map(([, , x, y, l]) => {
+      const haut = 0.47 + (y - 0.51) * CP;
+      const loin = (0.51 - y) * SP;
+      return [x * h * this.sens, (loin * c - haut * s - (haut * c + loin * s) / t) * h, l * h * 2.1] as const;
+    });
+  }
+
+  /** Étoffes peintes aux couleurs d'une bannière, un peu plus franches : de loin, c'est à elles qu'on la reconnaît. */
   livree(couleur: THREE.ColorRepresentation): void {
-    const c = new THREE.Color(couleur);
+    const c = TEINTE.set(couleur).offsetHSL(0, 0.1, 0.01);
     this.u.uLivree.value.set(c.r, c.g, c.b, 1);
   }
 

@@ -98,6 +98,7 @@ function multiplier(vertexShader: string, fragmentShader: string, uniforms: Reco
 export class Contacts {
   readonly mesh: THREE.InstancedMesh;
   private readonly m = new THREE.Matrix4();
+  private readonly e = new THREE.Vector3();
   private n = 0;
   constructor(private readonly y: number, max = 80) {
     const mat = multiplier(
@@ -113,14 +114,56 @@ export class Contacts {
   debut(): void {
     this.n = 0;
   }
-  poser(x: number, z: number, r: number, force: number): void {
+  poser(x: number, z: number, r: number, force: number, azimut = 0): void {
     if (this.n >= this.mesh.instanceMatrix.count) return;
-    this.m.makeScale(r, force, r * 0.62).setPosition(x, this.y + 0.008, z);
+    this.m.makeRotationY(azimut).scale(this.e.set(r, force, r * 0.62)).setPosition(x, this.y + 0.008, z);
     this.mesh.setMatrixAt(this.n++, this.m);
   }
   fin(): void {
     this.mesh.count = this.n;
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  liberer(): void {
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+    this.mesh.dispose();
+  }
+}
+
+/** Le socle de chaque troupe : un disque à la couleur de son camp, doré quand c'est son tour. */
+export class Socles {
+  readonly mesh: THREE.InstancedMesh;
+  private readonly m = new THREE.Matrix4();
+  private n = 0;
+  constructor(private readonly y: number, max = 24) {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uT: communs.uT, uNuit: communs.uNuit },
+      vertexShader: 'varying vec2 v; varying vec3 c; varying float f; void main(){ v=uv*2.-1.; f=instanceMatrix[1][1]; c=instanceColor; vec4 p=instanceMatrix*vec4(position.x,0.,position.z,1.); gl_Position=projectionMatrix*modelViewMatrix*p; }',
+      fragmentShader: /* glsl */ `varying vec2 v; varying vec3 c; varying float f; uniform float uT,uNuit; void main(){ float d=length(v),l=fwidth(d)*1.2; float bord=smoothstep(1.,1.-l,d)*smoothstep(.8-l,.8,d), ourlet=smoothstep(.8,.8-l,d)*smoothstep(.7-l,.7,d); float fond=smoothstep(.8,.3,d)*.12+smoothstep(.35,.8,d)*smoothstep(1.,1.-l,d)*.34;
+        float vif=f>1.5?1.15+.25*sin(uT*4.):1.; vec3 q=c*vif*mix(1.,.72,uNuit); float a=max(bord*.92,fond)*min(1.,f); gl_FragColor=vec4(mix(q,vec3(.02),ourlet*.6),max(a,ourlet*.4*min(1.,f))); }`,
+    });
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mat, max);
+    this.mesh.setColorAt(0, new THREE.Color());
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+    this.mesh.count = 0;
+  }
+  debut(): void {
+    this.n = 0;
+  }
+  /** `force` : 1 au repos, 2 pour la troupe dont c'est le tour. */
+  poser(x: number, z: number, r: number, couleur: THREE.Color, force: number): void {
+    if (this.n >= this.mesh.instanceMatrix.count) return;
+    this.m.makeScale(r, force, r).setPosition(x, this.y + 0.006, z);
+    this.mesh.setMatrixAt(this.n, this.m);
+    this.mesh.setColorAt(this.n++, couleur);
+  }
+  fin(): void {
+    this.mesh.count = this.n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor!.needsUpdate = true;
   }
   liberer(): void {
     this.mesh.geometry.dispose();

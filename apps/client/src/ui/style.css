@@ -207,6 +207,7 @@ a{color:#ffd879}
 .etiquettes{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;contain:strict}
 .pile{position:absolute;left:0;top:0;min-width:26px;padding:1px 6px 2px;border-radius:5px;text-align:center;font:700 13px/1.25 var(--texte);color:#fff8e4;border:1px solid #f1d48a;background:linear-gradient(#8c2f22,#5a1a14);box-shadow:0 1px 4px #000a,inset 0 1px #ffffff30;will-change:transform;font-variant-numeric:tabular-nums}
 .pile.camp1{background:linear-gradient(#2f5d86,#1a3550);border-color:#a9cbe8}
+@media (max-width:560px),(max-height:480px){.pile{min-width:19px;padding:0 4px 1px;font-size:11px;border-radius:4px}}
 .pile.active{box-shadow:0 0 0 2px #ffd77a,0 0 14px #ffc24a}
 .pile.frappe{animation:frappe .45s}
 @keyframes frappe{0%{scale:1.7;filter:brightness(2)}100%{scale:1}}
