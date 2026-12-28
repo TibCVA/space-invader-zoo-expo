@@ -1,11 +1,11 @@
 /** Des événements du moteur aux vignettes : une image, un titre, une phrase. */
 import { ARTIFACTS, BUILDINGS, CREATURES, HEROES, manchette as titreDuFait, type Acte } from '@auvergne/content';
-import { OBJECT_KIND_LABELS, playerName, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
+import { OBJECT_KIND_LABELS, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
 import type { GameEvent, GameSetup, GameState, MapObject, PlayerId, Resources } from '@auvergne/engine';
 import { modeleDe } from '../cite/plan.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 import { couleurDe, imgHeros } from '../ui/bases.js';
-import { chefDe, motDuChef, nomDuSceau } from './nouvelles.js';
+import { chefDe, motDuChef, nomDuSceau, nomNu } from './nouvelles.js';
 
 export interface Annonce {
   clef: number;
@@ -107,7 +107,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     const mot = motDuChef(g, setup, p, acte);
     return mot ? poser({ titre, texte: mot, image: imgHeros(chefDe(g, setup, p)!), couleur: couleurDe(p), longue: true, son: 'alerte' }) : null;
   };
-  const perdu = (p: PlayerId, acte: Acte, quoi: string | undefined): Annonce | null => parLeChef(p, acte, titreDuFait({ acte, qui: playerName(g, p), quoi, chez: 'vous' }));
+  const perdu = (p: PlayerId, acte: Acte, quoi: string | undefined): Annonce | null => parLeChef(p, acte, titreDuFait({ acte, qui: nomNu(g, p), quoi, chez: 'vous' }));
   switch (e.type) {
     case 'ObjectVisited': {
       const h = g.heroes[e.hero];
@@ -188,7 +188,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       return avant?.biens.has(e.seal) ? perdu(e.by, 'sceau', nomDuSceau(g, e.seal)) : null;
     case 'PlayerDefeated':
       taire(i + 1);
-      return parLeChef(e.player, 'ruine', titreDuFait({ acte: 'ruine', qui: playerName(g, e.player) })) ?? poser({ titre: `${g.players[e.player]?.name ?? 'Une maison'} s’éteint`, texte: 'Sa bannière est décrochée, pliée, et rangée sans un mot.', image: '/img/carte/garde.webp', longue: true, son: 'alerte' });
+      return parLeChef(e.player, 'ruine', titreDuFait({ acte: 'ruine', qui: nomNu(g, e.player) })) ?? poser({ titre: `${g.players[e.player]?.name ?? 'Une maison'} s’éteint`, texte: 'Sa bannière est décrochée, pliée, et rangée sans un mot.', image: '/img/carte/garde.webp', longue: true, son: 'alerte' });
     case 'Notice':
       if (e.player !== moi && e.player !== null) return null;
       if (e.severity === 'info' && e.portee !== 'publique') return null;

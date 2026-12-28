@@ -16,6 +16,7 @@ import { getState, poserNotice, useApp } from '../state/store.js';
 import { Bouton, bulle, couleurDe, Cout, Creature, Fanion, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, Portrait, sonner } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { ConseilDeBataille } from './guide.js';
+import { nomNu } from './nouvelles.js';
 import { regie, type Bilan } from './regie.js';
 
 type Mode = { m: 'normal' } | { m: 'sort'; sort: SpellDef } | { m: 'capacite' };
@@ -343,7 +344,7 @@ function Chef({ g, c, camp }: { g: GameState | null; c: CombatState; camp: Camp 
       <div className="txt">
         <div className="ton-or">{h ? HEROES[h.def]?.name : (cite ?? 'Garnison')}</div>
         <div className="petit doux">
-          <Fanion de={j} /> {j ? `${g.players[j]?.name ?? ''}${g.players[j]?.kind === 'ia' ? ', l’ordinateur' : ''}` : 'Neutres'}
+          <Fanion de={j} /> {j ? `${nomNu(g, j)}${g.players[j]?.kind === 'ia' ? ', l’ordinateur' : ''}` : 'Neutres'}
         </div>
         {h && s ? (
           <div className="petit ton-bleu">

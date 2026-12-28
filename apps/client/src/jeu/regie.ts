@@ -25,7 +25,7 @@ import { magasin } from '../ui/magasin.js';
 import { enRechargement, sansRecharger } from '../rechargement.js';
 import { envoler } from './envol.js';
 import { relever } from './exploits.js';
-import { actualiser, chefDe, dejaDit, duRecit, enVue, memoireDe, memoireNeuve, nouvelleDuMatin, retenir, type Memoire } from './nouvelles.js';
+import { actualiser, chefDe, dejaDit, duRecit, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Memoire } from './nouvelles.js';
 import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
@@ -508,8 +508,8 @@ export class Regie {
 
   /** Dans l'attente d'un tour : qui joue, et si c'est la machine. */
   private nomEnAttente(g: GameState, p: PlayerId = g.activePlayer): string | null {
-    const nom = g.players[p]?.name;
-    return nom ? (chefDe(g, getState().setup, p) ? `${nom} (ordinateur)` : nom) : null;
+    if (!g.players[p]) return null;
+    return chefDe(g, getState().setup, p) ? `${nomNu(g, p)} (ordinateur)` : playerName(g, p);
   }
 
   /** les cités et les Sceaux du joueur au dernier calme : une prise ne dit pas à qui */
@@ -602,7 +602,7 @@ export class Regie {
     const mien = getState().selection;
     const face = mien?.kind === 'heros' ? (g.heroes[mien.uid]?.def ?? null) : null;
     const nom = HEROES[h.def]?.name ?? 'Un capitaine';
-    const maison = playerName(g, h.owner);
+    const maison = nomNu(g, h.owner);
     const machine = chefDe(g, getState().setup, h.owner) !== null;
     jouerEffet('alerte');
     c.incanter(h.uid, parseInt(couleurDe(h.owner).slice(1), 16));

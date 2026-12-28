@@ -1,8 +1,8 @@
 /**
  * Ce que les maisons de l'ordinateur ont fait depuis hier, et ce qu'on en dit au joueur : une vignette par matin, au
  * plus, plus souvent les deux premières semaines. Rien n'est inventé. Les bannières se lisent en comparant l'état d'hier
- * à celui de ce matin, ce qui marche aussi en ligne, où il arrive sans événement ; les batailles, les recrues et les
- * repaires viennent du récit du moteur. Une bannière sur une cité ou un Sceau se voit de tous ; le reste se dit sans
+ * à celui de ce matin, ce qui marche aussi en ligne, où il arrive sans événement, comme les recrues là-bas ; les
+ * batailles et les repaires viennent du récit du moteur, et les recrues aussi quand on joue seul. Une bannière sur une cité ou un Sceau se voit de tous ; le reste se dit sans
  * adresse.
  */
 import { gazette, HEROES, manchette, type Acte } from '@auvergne/content';
@@ -34,6 +34,9 @@ export interface Memoire {
   presentes: boolean;
 }
 
+/** Le nom d'une maison, nu : en ligne, le serveur y colle déjà « (ordinateur) », et chaque écran le dit à sa façon. */
+export const nomNu = (g: GameState, p: PlayerId | null): string => playerName(g, p).replace(/ \(ordinateur\)$/, '');
+
 /** Le cousin qui parle au nom d'une maison, si c'est l'ordinateur qui la joue. On ne prête rien à une vraie personne. */
 export function chefDe(g: GameState, setup: GameSetup | null, p: PlayerId): HeroId | null {
   const s = setup?.players.find((x) => x.id === p);
@@ -52,6 +55,8 @@ function releverLesFaits(g: GameState, setup: GameSetup | null, moi: PlayerId, e
   };
   if (enLigne) {
     for (const p of Object.values(g.players)) if (!p.alive) noter('ruine', p.id, '');
+    /* le serveur donne le nom et la bannière de chaque capitaine, jamais l'endroit : qui s'engage se sait donc */
+    for (const h of Object.values(g.heroes)) noter('renfort', h.owner, h.uid, HEROES[h.def]?.name);
     return l;
   }
   for (const o of Object.values(g.objects)) {
@@ -182,7 +187,7 @@ export function nouvelleDuMatin(m: Memoire, g: GameState, setup: GameSetup | nul
     m.attente = m.attente.filter((x) => x !== n && POIDS[x.acte] >= 5);
     /* trois Sceaux font une Couronne : on compte ceux des autres */
     const compte = n.acte === 'sceau' ? ` (${String(g.players[n.maison]!.seals.length)} sur ${String(SEALS_REQUIRED)})` : '';
-    return { ...n, chef, texte: `« ${texte} »`, titre: manchette({ acte: n.acte, qui: playerName(g, n.maison), quoi: n.quoi, chez: n.chez === moi ? 'vous' : n.chez && playerName(g, n.chez) }) + compte };
+    return { ...n, chef, texte: `« ${texte} »`, titre: manchette({ acte: n.acte, qui: nomNu(g, n.maison), quoi: n.quoi, chez: n.chez === moi ? 'vous' : n.chez && nomNu(g, n.chez) }) + compte };
   }
   return null;
 }

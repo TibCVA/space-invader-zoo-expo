@@ -48,6 +48,21 @@ describe('les nouvelles du matin', () => {
     expect(matin()).toBeNull();
   });
 
+  it('en ligne, le serveur écrit déjà « (ordinateur) » dans le nom : la nouvelle ne le répète pas', () => {
+    g.players[elle]!.name = 'Agathe (ordinateur)';
+    neutres()[0]!.owner = elle;
+    expect(matin(1, true)!.titre).toMatch(/^Agathe s’installe /);
+  });
+
+  it('en ligne, un nouveau capitaine se sait par son nom, et ceux du départ ne s’annoncent pas', () => {
+    m = memoireNeuve(g, setup, moi, world, true);
+    expect(matin(1, true)).toBeNull();
+    const h = Object.values(g.heroes).find((x) => x.owner === elle)!;
+    g.heroes['H9'] = { ...h, uid: 'H9', def: 'lise' };
+    expect(matin(1, true)).toMatchObject({ acte: 'renfort', maison: elle, titre: expect.stringContaining('Lise') as string });
+    expect(matin(1, true)).toBeNull();
+  });
+
   it('une par jour au plus, l’important d’abord, et le reste attend son tour', () => {
     neutres()[0]!.owner = elle;
     mines('granit')[0]!.owner = elle;

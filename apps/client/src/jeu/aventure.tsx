@@ -15,6 +15,7 @@ import { annulerChemin, confirmerChemin, dispatch, previsualiserChemin, selectio
 import type { Selection } from '../state/types.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
 import { GrandeCarte, MiniCarte } from './minicarte.js';
+import { nomNu } from './nouvelles.js';
 import { Rencontre } from './rencontre.js';
 import { SuiviQuetes } from './quetes.js';
 import { regie } from './regie.js';
@@ -695,7 +696,7 @@ function FinDuTour({ g, moi, occupe, attente, table }: { g: GameState; moi: Play
         <div className="tuile attente">
           <Icon name="sablier" size={26} />
           <div>
-            <Fanion de={g.activePlayer} /> {attente ?? `${g.players[g.activePlayer]?.name ?? ''}${g.players[g.activePlayer]?.kind === 'ia' ? ' (ordinateur)' : ''}`} réfléchit…
+            <Fanion de={g.activePlayer} /> {attente ?? `${nomNu(g, g.activePlayer)}${g.players[g.activePlayer]?.kind === 'ia' ? ' (ordinateur)' : ''}`} réfléchit…
           </div>
           {table ? <Bouton id="voir-table" taille="mini" onClick={table} aide="Rappeler, passer un tour avec accord, inviter quelqu’un.">La table</Bouton> : null}
         </div>
