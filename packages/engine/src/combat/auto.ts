@@ -88,24 +88,26 @@ export function autoResolve(state: GameState): GameEvent[] {
 }
 
 /**
- * Simulation « à blanc » : rejoue le combat sur une copie de l'état et
- * retourne le vainqueur probable ainsi que les survivants, sans toucher à
- * l'état réel. Utilisée par l'IA d'aventure pour estimer un engagement.
+ * Simulation « à blanc » : règle le combat sur une copie de l'état, sans toucher
+ * à l'état réel. Le hasard étant celui de la partie, c'est exactement ce que
+ * donnera l'ordre `AutoResolveCombat` : `fin` est la bataille telle qu'il la laisse.
  */
 export function previewAutoResolve(state: GameState): {
   winner: 0 | 1 | null;
   survivorsA: number;
   survivorsB: number;
   rounds: number;
+  fin: CombatState | null;
 } {
   const copy = structuredClone(state) as GameState;
   autoResolve(copy);
   const combat: CombatState | null = copy.combat;
-  if (!combat) return { winner: null, survivorsA: 0, survivorsB: 0, rounds: 0 };
+  if (!combat) return { winner: null, survivorsA: 0, survivorsB: 0, rounds: 0, fin: null };
   return {
     winner: combat.winner,
     survivorsA: livingUnits(combat, 0).length,
     survivorsB: livingUnits(combat, 1).length,
     rounds: combat.round,
+    fin: combat,
   };
 }

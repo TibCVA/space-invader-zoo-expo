@@ -3,14 +3,14 @@
  * magasin et le moteur de règles sont les vrais.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chooseCombatAction, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { applyCommand, chooseCombatAction, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { installerTransport } from '../online/api.js';
 import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
-import { adopterEtatDuServeur, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
+import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
 import { navigate } from '../router.js';
 import { Regie } from './regie.js';
 
@@ -280,8 +280,42 @@ describe('ce qui arrive du serveur', () => {
     await ouvrir((g) => bataille(g));
     await vi.waitFor(() => expect(champs()).toHaveLength(1), { timeout: 2000 });
     const rendue = vi.spyOn(await champs()[0]!, 'liberer');
+    const g = getState().game!;
     regie.deleguer();
+    expect(etat()).toMatchObject({ prelude: null, bilan: { propose: true } });
+    expect(getState().game).toBe(g); // un aperçu : la partie n'a pas bougé
+    expect(rendue).not.toHaveBeenCalled();
+
+    const { survivorsA, survivorsB } = applyCommand(g, { type: 'AutoResolveCombat' }, getState().world!).events.find((e) => e.type === 'CombatEnded')!;
+    const annonces = (camp: 0 | 1): [string, number][] => etat().bilan!.apres.units.filter((u) => u.side === camp && u.alive).map((u) => [u.creature, u.count]);
+    expect(annonces(0)).toEqual(survivorsA.map((s) => [s.creature, s.count]));
+    expect(annonces(1)).toEqual(survivorsB.map((s) => [s.creature, s.count]));
+    regie.accepter();
+    expect(getState().game!.combat).toBeNull();
     await vi.waitFor(() => expect(rendue).toHaveBeenCalledTimes(1));
+    expect(etat().bilan).toBeNull();
+  });
+
+  it('résultat refusé : la même bataille se mène à la main, et rien n’est parti au serveur', async () => {
+    const envoye = vi.fn();
+    brancherRelaisDeCommandes(envoye);
+    await ouvrir((g) => bataille(g));
+    await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
+    const g = getState().game!;
+    regie.deleguer();
+    regie.refuser();
+    await vi.waitFor(() => expect(etat()).toMatchObject({ lieu: 'combat', occupe: false, bilan: null, prelude: null }));
+    expect(getState().game).toBe(g);
+    expect(etat().combat).toBe(g.combat);
+    /* au milieu de la mêlée aussi : on regarde, et on reprend la main */
+    regie.deleguer();
+    regie.refuser();
+    expect(etat()).toMatchObject({ lieu: 'combat', bilan: null, combat: g.combat });
+    expect(envoye).not.toHaveBeenCalled();
+    regie.deleguer();
+    regie.accepter();
+    expect(envoye.mock.calls).toEqual([[{ type: 'AutoResolveCombat' }]]);
+    brancherRelaisDeCommandes(() => undefined);
   });
 
   it('en pleine bataille, l’écran suit celle du serveur', async () => {

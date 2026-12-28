@@ -277,7 +277,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
           <Icone nom="sablier" titre="Attendre" touche="P" aide="La troupe rejouera à la fin du round." inactif={!aMoi || !u || u.hasWaited} onClick={() => u && agir({ kind: 'wait', unit: u.uid })} />
           <Icone nom="bouclier" titre="Se défendre" touche="D" aide="La troupe tient sa place et encaisse mieux jusqu’à son prochain tour." inactif={!aMoi} onClick={() => u && agir({ kind: 'defend', unit: u.uid })} />
           <Icone nom="engrenage" titre="Combat automatique" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." presse={auto} onClick={() => setAuto(!auto)} />
-          <Icone nom="vitesse" titre="Finir vite" aide="Règle le reste du combat d’un seul coup." inactif={occupe} onClick={() => regie().finirVite()} />
+          <Icone nom="vitesse" titre="Finir vite" aide="Règle le reste du combat d’un seul coup." inactif={occupe} onClick={() => regie().deleguer()} />
         </div>
       ) : null}
       {ap && visee && !occupe ? <Cadran a={ap} x={visee.x} y={visee.y} doigt={doigt} /> : null}
@@ -549,6 +549,7 @@ const PHRASES_PERDU = ['Officiellement, c’était une reconnaissance.', 'La sou
 
 export function BilanDeBataille(): ReactElement | null {
   const b = utiliser(regie().etat, (e) => e.bilan);
+  const enMelee = utiliser(regie().etat, (e) => e.lieu === 'combat');
   const g = useApp((s) => s.game);
   if (!b || !g) return null;
   const n = b.apres.log.length + b.apres.round;
@@ -562,8 +563,22 @@ export function BilanDeBataille(): ReactElement | null {
       titre={b.gagne ? TITRES_GAGNE[n % TITRES_GAGNE.length] : 'Défaite'}
       icone={<Icon name={b.gagne ? 'banniere' : 'croix'} size={38} />}
       large={720}
-      pied={<Bouton genre="or" onClick={() => void regie().fermerBilan()} id="fermer-bilan">{b.gagne ? 'En avant' : 'Hélas'}</Bouton>}
+      pied={
+        b.propose ? (
+          <>
+            <Bouton id="refuser-bilan" icone="epee" onClick={() => regie().refuser()} aide="Vos capitaines n’ont rien engagé : tout le monde reprend sa place.">
+              {enMelee ? 'Reprendre la main' : 'Livrer la bataille moi-même'}
+            </Bouton>
+            <Bouton id="accepter-bilan" genre="or" onClick={() => regie().accepter()}>
+              Accepter
+            </Bouton>
+          </>
+        ) : (
+          <Bouton genre="or" onClick={() => void regie().fermerBilan()} id="fermer-bilan">{b.gagne ? 'En avant' : 'Hélas'}</Bouton>
+        )
+      }
     >
+      {b.propose ? <p className="petit doux propose">Voilà ce que vos capitaines en feraient sans vous. Rien n’est encore joué.</p> : null}
       <div className="bilan-corps">
         <div>
           {def ? (
