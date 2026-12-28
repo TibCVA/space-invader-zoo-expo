@@ -25,7 +25,7 @@ import { magasin } from '../ui/magasin.js';
 import { enRechargement, sansRecharger } from '../rechargement.js';
 import { envoler } from './envol.js';
 import { relever } from './exploits.js';
-import { actualiser, chefDe, dejaDit, duRecit, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Memoire } from './nouvelles.js';
+import { actualiser, chefDe, dejaDit, duRecit, encoreVraie, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Gazette, type Memoire } from './nouvelles.js';
 import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
@@ -641,19 +641,18 @@ export class Regie {
     actualiser(m, g, setup, moi, this.enLigne);
     const n = nouvelleDuMatin(m, g, setup, moi);
     retenir(partie, m);
-    const tue = this.tue?.partie === partie ? this.tue.a : null;
+    const tue = this.tue?.partie === partie && encoreVraie(this.tue.n, g, moi) ? this.tue.n : null;
     this.tue = null;
-    const a = n ? annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' }) : tue;
-    if (a) void this.crier(a, partie, encore);
+    if (n ?? tue) void this.crier((n ?? tue)!, partie, encore);
   }
-  /** la nouvelle qu'un joueur pressé n'a pas laissé dire : elle attend un matin sans nouvelle */
-  private tue: { partie: string; a: Annonce } | null = null;
+  /** la nouvelle qu'un joueur pressé n'a pas laissé dire : elle attend un matin sans nouvelle, si elle tient toujours */
+  private tue: { partie: string; n: Gazette } | null = null;
   /** Une nouvelle de loin laisse d'abord parler le temps qu'il fait, ou un butin. Pas trop : le joueur est déjà en route. */
-  private async crier(a: Annonce, partie: string, encore: () => boolean): Promise<void> {
+  private async crier(n: Gazette, partie: string, encore: () => boolean): Promise<void> {
     await pause(1500 * this.hate);
     for (let i = 0; i < 8 && encore() && this.etat.lire().annonces.length; i++) await pause(500 * this.hate);
-    if (encore()) this.annoncer(a);
-    else this.tue = { partie, a };
+    if (encore()) this.annoncer(annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' }));
+    else this.tue = { partie, n };
   }
   /** Les présentations sont faites : on ne les refait pas en rouvrant la partie. */
   seRetirer(): void {

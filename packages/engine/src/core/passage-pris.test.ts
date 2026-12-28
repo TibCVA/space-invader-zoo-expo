@@ -1,6 +1,7 @@
 /** La place est déjà prise par un héros de la même maison : celui qui arrive s'arrête devant, et on dit à qui parler. */
 import { expect, it } from 'vitest';
-import { applyCommand, computePath, type GameEvent } from './index.js';
+import type { GameEvent } from '../types.js';
+import { applyCommand, computePath } from './index.js';
 import { heroOf, newGame } from './test-helpers.js';
 
 it('le héros arrêté par un des siens le nomme, qu’il ait fait des pas ou non', () => {

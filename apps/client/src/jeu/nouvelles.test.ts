@@ -1,11 +1,11 @@
 /** Les nouvelles des rivaux : rien que du vrai, une par matin, et chacun se tait quand il n'a rien fait. */
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { applyCommand, createGame, startCombat, weatherStory, type GameEvent, type GameSetup, type GameState, type MapObject, type PlayerId, type TownState, type WorldMap } from '@auvergne/engine';
+import { annonceSansCite, applyCommand, createGame, startCombat, weatherStory, type GameEvent, type GameSetup, type GameState, type MapObject, type PlayerId, type TownState, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import { raconter } from './recits.js';
-import { actualiser, dejaDit, duRecit, memoireNeuve, nouvelleDuMatin, type Gazette, type Memoire } from './nouvelles.js';
+import { actualiser, dejaDit, duRecit, memoireNeuve, nouvelleDuMatin, type Gazette, type Memoire, type Nouvelle } from './nouvelles.js';
 
 let world: WorldMap;
 let setup: GameSetup;
@@ -136,6 +136,37 @@ describe('les nouvelles du matin', () => {
     expect(m.attente).toEqual([]);
   });
 
+  it('ce qui n’est plus vrai ne se raconte pas', () => {
+    const [a, b] = neutres();
+    const mine = mines('ecus')[0]!;
+    const h = Object.values(g.heroes).find((x) => x.owner === elle)!;
+    const dit = (n: Partial<Nouvelle>): Gazette | null => {
+      m = memoireNeuve(g, setup, moi, world, false);
+      m.attente = [{ acte: 'bourg', maison: elle, jour: g.turn, quoi: 'Rien', ...n }];
+      return nouvelleDuMatin(m, g, setup, moi);
+    };
+    /* reprise, puis perdue de nouveau le même jour : elle vous l'a déjà dit en face */
+    m.attente = [{ acte: 'bourg', maison: elle, jour: 1, quoi: a!.name, bien: a!.uid, chez: 'P3' as PlayerId }];
+    dejaDit(m, a!.uid, elle);
+    expect(m.attente).toEqual([]);
+    expect(dit({ bien: b!.uid })).toBeNull();
+    b!.owner = elle;
+    expect(dit({ bien: b!.uid })).not.toBeNull();
+    /* le filon est revenu chez vous */
+    expect(dit({ acte: 'rapine', bien: mine.uid, chez: moi })).toBeNull();
+    /* le capitaine tout juste engagé est déjà rentré à pied ; un inconnu loin des yeux, non */
+    h.downUntilTurn = g.turn + 2;
+    expect(dit({ acte: 'renfort', bien: h.uid })).toBeNull();
+    h.downUntilTurn = g.turn + 1000;
+    expect(dit({ acte: 'renfort', bien: h.uid })).not.toBeNull();
+    /* plus un toit : on ne se vante plus, sauf auprès de sa victime */
+    g.players[elle]!.towns = [];
+    mine.owner = elle;
+    expect(dit({ acte: 'repaire' })).toBeNull();
+    expect(dit({ acte: 'gisement', bien: mine.uid })).toBeNull();
+    expect(dit({ acte: 'rapine', bien: mine.uid, chez: moi })).not.toBeNull();
+  });
+
   it('on ne prête rien à une vraie personne', () => {
     neutres()[0]!.owner = elle;
     const vrai = { ...setup, players: setup.players.map((p) => ({ ...p, kind: 'humain' as const })) };
@@ -171,12 +202,30 @@ describe('ce qui n’attend pas le matin', () => {
   };
   it('votre cité ou votre Sceau perdus, c’est le voleur qui l’annonce, une seule fois', () => {
     const t = neutres()[0]!;
+    t.owner = g.seals['pamole']!.owner = elle;
     const [a, doublon] = dire({ type: 'TownCaptured', town: t.uid, by: elle }, [t.uid]);
     expect(a).toMatchObject({ titre: `Agathe vous prend ${t.name}`, image: '/img/portraits/agathe.webp' });
     expect(doublon).toBeNull();
     const [s, encore] = dire({ type: 'SealTaken', seal: 'pamole', by: elle }, ['pamole']);
     expect(s!.titre).toMatch(/^Agathe vous prend le Sceau/);
     expect(encore).toBeNull();
+  });
+  it('une cité prise et reprise dans la foulée : seul le dernier venu s’annonce', () => {
+    const t = neutres()[0]!;
+    t.owner = moi;
+    expect(dire({ type: 'TownCaptured', town: t.uid, by: elle }, [t.uid])[0]).toBeNull();
+  });
+  it('la maison qu’on dit sans toit en a repris un, ou n’est plus : la ligne se tait', () => {
+    const p = g.players[elle]!;
+    const ligne = (text: string) => raconter([{ ...avis, severity: 'warn', text } as GameEvent], 0, g, moi);
+    const chute = annonceSansCite(p.name);
+    expect(ligne(chute)).toBeNull();
+    p.towns = [];
+    expect(ligne(chute)?.texte).toBe(chute);
+    expect(ligne(`${p.name} lève un Sceau.`)).not.toBeNull();
+    p.alive = false;
+    expect(ligne(`${p.name} lève un Sceau.`)).toBeNull();
+    expect(ligne(`${p.name}tte lève un Sceau.`)).not.toBeNull();
   });
   it('ce qui n’était pas à vous attendra les nouvelles', () => {
     expect(dire({ type: 'TownCaptured', town: neutres()[0]!.uid, by: elle })).toEqual([null, null]);
