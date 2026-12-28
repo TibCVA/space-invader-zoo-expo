@@ -21,7 +21,7 @@ export const CARTES: readonly Carte[] = [
 ];
 
 /** La carte des parties neuves. */
-export const CARTE_DU_JOUR = '4.0.0-forez';
+export const CARTE_DU_JOUR = '5.0.0-forez';
 
 const majeur = (version: string): string => version.split('.')[0] ?? '';
 const carte = (version: string): Carte | undefined => CARTES.find((c) => majeur(c.version) === majeur(version));
