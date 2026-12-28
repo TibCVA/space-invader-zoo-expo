@@ -259,6 +259,7 @@ export class Place {
     else this.pose(g, lisse([boite(0.24, 0.2, prof, 0, 0.62), ...[-1, 0, 1].map((i) => boite(0.08, 0.1, 0.08, -0.08, 0.82, i * 0.13))]), this.pierre);
     if (etat < 2) {
       const p = this.pose(g, new THREE.BoxGeometry(0.05, 0.62, prof * 0.92), this.bois, -0.06, 0.31, 0);
+      p.name = 'battant';
       if (etat === 1) p.rotation.set(0.05, 0.12, 0.09);
     }
     return g;

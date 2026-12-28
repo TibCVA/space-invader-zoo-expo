@@ -275,6 +275,11 @@ export interface Gestes {
   clic(x: number, y: number, bouton: number): void;
   survol(x: number, y: number): void;
   quitter(): void;
+  /** ce qu'on saisit pour le traîner, au lieu de promener la vue : vrai si quelque chose s'y prend */
+  saisir?(x: number, y: number, doigt: boolean): boolean;
+  trainer?(x: number, y: number): void;
+  /** `false` : le geste s'est interrompu, tout revient à sa place */
+  lacher?(pose: boolean): void;
 }
 
 /** Torsion des deux doigts (en radians) sous laquelle un pincement n'est qu'un zoom. */
@@ -294,6 +299,11 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
   /* on ne tourne le pays que si les deux doigts le demandent franchement */
   let torsion = 0;
   let milieu: THREE.Vector3 | null = null;
+  let porte = false;
+  const rendre = (pose: boolean): void => {
+    if (porte) g.lacher?.(pose);
+    porte = false;
+  };
   const centre = (): { x: number; y: number } => {
     const [a, b] = [...pts.values()];
     return { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 };
@@ -314,6 +324,7 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
       glisse = false;
       prise = plan(e.clientX, e.clientY);
     } else {
+      rendre(false);
       glisse = true;
       const [a, b] = [...pts.values()];
       ecart = Math.hypot(a!.x - b!.x, a!.y - b!.y);
@@ -361,10 +372,12 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
     if (!depart) return;
     if (!glisse && Math.hypot(e.clientX - depart.x, e.clientY - depart.y) > (e.pointerType === 'mouse' ? 5 : 11)) {
       glisse = true;
+      porte = depart.b === 0 && (g.saisir?.(depart.x, depart.y, e.pointerType !== 'mouse') ?? false);
       prise = plan(e.clientX, e.clientY);
       el.style.cursor = 'grabbing';
     }
     if (!glisse) return;
+    if (porte) return g.trainer?.(e.clientX, e.clientY);
     if (depart.b === 2 || depart.b === 1) cam.tourner(-dx * 0.006);
     else {
       const q = plan(e.clientX, e.clientY);
@@ -379,6 +392,7 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
   const haut = (e: PointerEvent): void => {
     if (!pts.delete(e.pointerId)) return;
     el.style.cursor = '';
+    rendre(true);
     if (pts.size === 0) cam.lacher();
     if (pts.size === 0 && depart) {
       if (!glisse) g.clic(e.clientX, e.clientY, depart.b);
@@ -394,6 +408,7 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
   const annule = (e: PointerEvent): void => {
     if (!pts.delete(e.pointerId)) return;
     el.style.cursor = '';
+    rendre(false);
     depart = null;
     glisse = true;
     if (pts.size === 0) {
