@@ -1,6 +1,8 @@
 {
  "version": "3.0.0-imagegen-2026-08-20",
  "budgetOctets": 16777216,
+ "budgetPremierOctets": 12450000,
+ "budgetBatailleOctets": 6000000,
  "noteInvite": "Le champ invite contient l’invite canonique de régénération, normalisée à partir de l’appel initial et conservant toutes ses contraintes matérielles. L’ordre et les espaces exacts de l’appel interactif initial ne sont pas exposés comme métadonnée par l’outil intégré.",
  "noteGraine": "ImageGen intégré ne fournit pas de graine numérique. Le champ graine conserve donc honnêtement l’identifiant de génération; invite, generationId et sha256 assurent la traçabilité sans prétendre à une régénération bit-identique.",
  "entrees": [

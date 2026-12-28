@@ -22,6 +22,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
+from scipy.signal import find_peaks
 
 from figures_fiches import FIGURES
 
@@ -237,9 +238,8 @@ def contour(al):
     return np.clip(1 - flou(d, 0.8) / (PORTEE * t), 0, 1)
 
 
-def relief(nom, al, plan):
+def relief(nom, al, plan, t=RELIEF):
     """Quatre canaux dans une petite image : profondeur, épaisseur, étoffe ou lueur, champ de contour."""
-    t = RELIEF
     a = np.asarray(Image.fromarray(al).resize((t, t), Image.Resampling.BOX))
     m = a > 0.43
     f = f'{SOURCES}/profondeurs/{nom}.webp'
@@ -259,7 +259,34 @@ def ecrire(x, chemin, **o):
     return os.path.getsize(chemin)
 
 
-def anatomie(rgb, al, plan, cadre, fiche):
+def appuis(al, c):
+    """Où une figure sans fiche de membres touche terre : les creux du bas de sa silhouette."""
+    plein = nd.binary_opening(al > 0.5, iterations=3)
+    bas = nd.gaussian_filter1d(np.where(plein.any(0), N - 1.0 - np.argmax(plein[::-1], 0), 0), 4)
+    creux = find_peaks(np.pad(bas, 1), height=bas.max() - 0.17 * c, prominence=0.03 * c, distance=0.05 * c)[0] - 1
+    return [(x, bas[x], 0.055 * c) for x in sorted(sorted(creux, key=lambda x: -bas[x])[:4])]
+
+
+def pattes(al, c):
+    """Les membres d'une monture, à défaut de fiche : de chaque sabot on remonte la patte jusqu'au ventre."""
+    plein, pieds = al > 0.5, appuis(al, c)
+    r = []
+    for (x, y, l), phase in zip(pieds, ((0, 0.5, 0.35, 0.85) if len(pieds) > 2 else (0, 0.5))):
+        k, y1, larges = float(x), y - 0.02 * c, []
+        while y1 > y - 0.28 * c:
+            rang = np.flatnonzero(plein[int(y1)])
+            if not len(rang) or np.abs(rang - k).min() > 0.03 * c:
+                break
+            morceau = next(m for m in np.split(rang, np.flatnonzero(np.diff(rang) > 1) + 1) if np.abs(m - k).min() <= 0.03 * c)
+            if len(larges) > 12 and len(morceau) > 2 * np.median(larges):
+                break
+            larges.append(len(morceau))
+            k, y1 = np.clip(morceau.mean(), x - 0.12 * c, x + 0.12 * c), y1 - 3
+        r.append((k, min(y1, y - 0.15 * c), x, y - 0.02 * c, l, phase))
+    return r
+
+
+def anatomie(nom, rgb, al, plan, cadre, fiche):
     x0, y0, c = cadre
     miroir = fiche.get('miroir', False)
     X = lambda x: round(float((-1 if miroir else 1) * ((x - x0) / c - 0.5)), 3)
@@ -267,9 +294,12 @@ def anatomie(rgb, al, plan, cadre, fiche):
     haut = np.percentile(np.where(al > 0.5)[0], 0.4)
     lin = np.where(rgb < 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
     sorte = {'lueur': True} if 'lueur' in fiche else {'ton': round(float((lin @ np.array([0.55, 0.4, 0.05]))[plan > 0.7].mean()), 4)} if 'teint' in fiche else {}
+    membres = fiche.get('membres') or (pattes(al, c) if 'dessin' in fiche and 'comme' not in fiche else [])
+    pose = {'appuis': [[X(x), Y(y), round(float(l) / c, 3)] for x, y, l in appuis(al, c)]} if 'comme' in fiche and not nom.endswith('_chute') else {}
     return {
         'haut': Y(haut),
-        'membres': [[X(hx), Y(hy), X(px), Y(py), round(l / c, 3), ph] for hx, hy, px, py, l, ph in fiche.get('membres', [])],
+        'membres': [[X(hx), Y(hy), X(px), Y(py), round(float(l) / c, 3), ph] for hx, hy, px, py, l, ph in membres],
+        **pose,
         **sorte,
     }
 
@@ -387,9 +417,9 @@ def produire(nom):
     loin = nd.distance_transform_edt(fin < 0.03) > 14
     couleur = np.where(loin[..., None], couleur[fin > 0.9].mean(0), couleur)
     poids = ecrire(np.dstack([couleur, fin]), f'{IMAGES}/creatures/{nom}.webp', quality=86, exact=True)
-    pr = ecrire(relief(nom, np.ascontiguousarray(fin), np.ascontiguousarray(p)), f'{IMAGES}/creatures/relief/{nom}.webp', quality=86, exact=True)
+    pr = ecrire(relief(nom, np.ascontiguousarray(fin), np.ascontiguousarray(p), RELIEF // 2 if nom.endswith('_chute') else RELIEF), f'{IMAGES}/creatures/relief/{nom}.webp', quality=86, exact=True)
     print(f'{nom:18s} {poids / 1024:6.1f} Ko  relief {pr / 1024:5.1f} Ko', flush=True)
-    mesures = anatomie(rgb, al, plan, cadre, fiche)
+    mesures = anatomie(nom, rgb, al, plan, cadre, fiche)
     return {**mesures, 'toile': toile} if toile else mesures
 
 
@@ -408,7 +438,9 @@ def consigner(parts):
     for k in parts:
         fichier = f'creatures/{k}.webp'
         if fichier not in par:
-            par[fichier] = dict(clef=f'creature_{k}', fichier=fichier, categorie='creature')
+            # le poids des deux premières se compte à part : elles ne viennent qu'en bataille, ou avec leur héros
+            sorte = 'attitude' if 'comme' in FIGURES[k] else 'cavalier' if 'dessin' in FIGURES[k] else 'creature'
+            par[fichier] = dict(clef=f'creature_{k}', fichier=fichier, categorie=sorte)
             man['entrees'].append(par[fichier])
         par[fichier].update(largeur=FIGURES[k].get('taille', TAILLE), hauteur=FIGURES[k].get('taille', TAILLE), octets=os.path.getsize(f'{IMAGES}/{fichier}'), sha256=hashlib.sha256(open(f'{IMAGES}/{fichier}', 'rb').read()).hexdigest())
     open(m, 'w', encoding='utf-8').write(json.dumps(man, ensure_ascii=False, indent=1) + '\n')
@@ -427,6 +459,8 @@ export interface Anatomie {
   readonly ton?: number;
   /** des flammes, une sève ou un souffle brillent d'eux-mêmes */
   readonly lueur?: boolean;
+  /** une attitude : où elle touche terre, [x, y, demi-largeur] */
+  readonly appuis?: readonly (readonly [number, number, number])[];
   /** une attitude : de combien agrandir sa toile, et de combien l'avancer, pour la poser sur la figure de repos */
   readonly toile?: readonly [number, number];
 }

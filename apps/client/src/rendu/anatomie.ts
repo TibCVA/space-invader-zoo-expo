@@ -11,6 +11,8 @@ export interface Anatomie {
   readonly ton?: number;
   /** des flammes, une sève ou un souffle brillent d'eux-mêmes */
   readonly lueur?: boolean;
+  /** une attitude : où elle touche terre, [x, y, demi-largeur] */
+  readonly appuis?: readonly (readonly [number, number, number])[];
   /** une attitude : de combien agrandir sa toile, et de combien l'avancer, pour la poser sur la figure de repos */
   readonly toile?: readonly [number, number];
 }
