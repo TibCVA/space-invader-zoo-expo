@@ -3,7 +3,7 @@ import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { ARTIFACTS, HEROES, provocation, replique, SPELLS } from '@auvergne/content';
-import { HERO_DOWN_DAYS, HERO_RECALL_COST, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellPowerOf, spellTargets, unitDef, unitLabel } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, HERO_RECALL_COST, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, ResourceKey, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
@@ -263,7 +263,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       <div className="outils outils-c">
         <Icone nom="pas" titre={rapide ? 'Allure rapide' : 'Allure posée'} aide="Change la vitesse des animations de combat." presse={rapide} onClick={() => { const v = rapide ? 1 : 2; regie().vitesse = v; choisirAllure(v); if (regie().combat) regie().combat!.vitesse = v; setRapide(!rapide); }} />
         <Icone nom="oeil" titre="Zone de danger" touche="V" aide="Montre toutes les cases que l’ennemi peut frapper à son prochain tour." presse={danger} onClick={() => setDanger(!danger)} />
-        <Icone nom="banniere" titre="Se rendre" aide="Votre armée est perdue, mais votre héros rentrera à la cité." onClick={() => setRendre(true)} />
+        <Icone nom="banniere" titre="Se rendre" aide="Vous perdez l’armée et les trésors du héros. On vous redemande avant." onClick={() => setRendre(true)} />
       </div>
       <Chef g={g} c={c} camp={0} />
       <Chef g={g} c={c} camp={1} />
@@ -283,12 +283,37 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       {ap && visee && !occupe ? <Cadran a={ap} x={visee.x} y={visee.y} doigt={doigt} /> : null}
       {livre && g && camp !== null && monHeros ? <Sorts g={g} c={c} camp={camp} fermer={() => setLivre(false)} prendre={(s) => { setLivre(false); if (/^all_|battlefield/.test(s.target)) agir({ kind: 'cast', spell: s.id }); else setMode({ m: 'sort', sort: s }); }} /> : null}
       {vu ? <FichePile u={vu} fermer={() => setFiche(null)} /> : null}
-      {rendre ? (
-        <Fenetre titre="Abandonner le champ ?" onFermer={() => setRendre(false)} large={420} pied={<><Bouton onClick={() => setRendre(false)}>Tenir bon</Bouton><Bouton genre="rouge" onClick={() => { setRendre(false); agir({ kind: 'surrender' }); }} inactif={!aMoi}>Se rendre</Bouton></>}>
-          <p>Vos troupes seront perdues et l’adversaire gardera le terrain. On dira que c’était tactique.</p>
-        </Fenetre>
-      ) : null}
+      {rendre && g && camp !== null ? <Reddition g={g} c={c} camp={camp} fermer={() => setRendre(false)} ceder={aMoi ? () => { setRendre(false); agir({ kind: 'surrender' }); } : null} /> : null}
     </div>
+  );
+}
+
+/** Se rendre coûte cher : on montre tout ce qui reste sur le champ avant de laisser dire oui. */
+function Reddition({ g, c, camp, fermer, ceder }: { g: GameState; c: CombatState; camp: Camp; fermer: () => void; ceder: (() => void) | null }): ReactElement {
+  const h = heroOfSide(g, c, camp);
+  const troupes = c.units.filter((x) => x.side === camp && x.alive && x.slot >= 0);
+  const tresors = h ? unboundArtifacts(h) : [];
+  const cite = camp === 1 && c.defender.town ? g.towns[c.defender.town]?.name : null;
+  const preneur = heroOfSide(g, c, camp === 0 ? 1 : 0);
+  return (
+    <Fenetre titre="Se rendre ?" onFermer={fermer} large={520} pied={<><Bouton id="tenir-bon" onClick={fermer}>Tenir bon</Bouton><Bouton id="ceder" genre="rouge" onClick={() => ceder?.()} inactif={!ceder}>Tout laisser</Bouton></>}>
+      <p>On ne vous rendra rien. Voici ce que vous laissez sur le champ, sans retour possible.</p>
+      <h4 className="laisse">Toutes vos troupes</h4>
+      <div className="rangee-laissee">
+        {troupes.map((x) => <Creature key={x.uid} pile={{ creature: x.creature, count: x.count }} />)}
+      </div>
+      {tresors.length ? (
+        <>
+          <h4 className="laisse">{tresors.length > 1 ? `Vos ${tresors.length} trésors` : 'Votre trésor'}</h4>
+          <div className="tuile gains">
+            {tresors.map((a, i) => <span key={i} {...bulle(<><strong>{ARTIFACTS[a]?.name}</strong><div className="conte petit">{ARTIFACTS[a]?.lore}</div></>)}><Icon name={ARTIFACTS[a]?.icon ?? 'etoile'} size={30} /> {ARTIFACTS[a]?.name}</span>)}
+          </div>
+          <p className="petit doux">{preneur ? `${HEROES[preneur.def]?.name} les ramasse, et ne dira pas merci.` : 'Perdus pour tout le monde.'}{h?.artifacts.relique ? ' La relique, elle, ne vous quitte pas.' : ''}</p>
+        </>
+      ) : null}
+      {cite ? <p className="ton-rouge laisse">La cité de {cite} change de maître.</p> : null}
+      {h ? <p className="petit doux laisse">{HEROES[h.def]?.name ?? 'Votre héros'} rentre à pied, absent {HERO_DOWN_DAYS} jours, ou de retour tout de suite si vous payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
+    </Fenetre>
   );
 }
 

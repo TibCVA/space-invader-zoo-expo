@@ -252,6 +252,7 @@ export {
   casualtiesOf,
   standingStacks,
   survivingArmy,
+  unboundArtifacts,
 } from './outcome.js';
 
 /* ──────────────────────────────── Journal ───────────────────────────────── */

@@ -161,6 +161,10 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
         son: aMoi ? 'victoire' : 'alerte',
       });
     }
+    case 'HeroBlocked': {
+      const h = g.heroes[e.hero];
+      return h?.owner === moi ? poser({ titre: 'On ne passe pas', texte: e.reason, image: imgHeros(h.def), couleur: couleurDe(moi), longue: true, son: 'clic_lourd' }) : null;
+    }
     case 'WeekPassed': {
       const w = weekEventOf(e.eventKey);
       return w ? poser({ titre: w.name, texte: w.text, image: '/img/carte/quete.webp', longue: true, son: 'page' }) : null;

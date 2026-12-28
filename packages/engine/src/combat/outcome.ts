@@ -115,7 +115,8 @@ function recoudre(combat: CombatState, winner: 0 | 1, events: GameEvent[]): void
 
 /* ──────────────────────────────── Butin ─────────────────────────────────── */
 
-function unboundArtifacts(hero: HeroInstance): ArtifactId[] {
+/** Les trésors qu'un héros vaincu laisse sur le champ : tout, sauf les reliques. */
+export function unboundArtifacts(hero: HeroInstance): ArtifactId[] {
   const out: ArtifactId[] = [];
   for (const slot of Object.keys(hero.artifacts) as ArtifactSlot[]) {
     const id = hero.artifacts[slot];
