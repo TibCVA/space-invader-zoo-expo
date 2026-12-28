@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { chebyshev, estGrandeQuete, sameCoord, visionOf } from '@auvergne/engine';
 import type { GameState, HeroInstance, HeroUid, MapCoord, MapObject, ObjectUid, PlayerId, TownUid, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from './camera.js';
-import { Chantiers, fondre } from './chantier.js';
+import { Chantiers, fondre, oublier } from './chantier.js';
 import { aspectDe } from './cites.js';
 import { Effets } from './effets.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
@@ -465,7 +465,8 @@ export class SceneAventure implements Tableau {
       if (!q.groupe.visible) continue;
       const c = q.groupe.position;
       if (Math.abs(c.x - this.cam.cible.x) > 60 || Math.abs(c.z - this.cam.cible.z) > 60) continue;
-      const d = essai(c, q.taille * 0.42, q.lieu.haut * 0.85);
+      /* une cité déborde de tours : le doigt n'y prend que son emprise, sinon elle avale la source et l'auberge d'à côté */
+      const d = essai(c, Math.min(q.taille * 0.42, q.objet.data.townUid ? 1.05 : Infinity), q.lieu.haut * 0.85);
       if (d < mieux) {
         mieux = d;
         objet = q.objet;
@@ -1360,6 +1361,7 @@ export class SceneAventure implements Tableau {
     this.acheverLesMarches();
     this.debranche();
     for (const p of this.poses.values()) p.figurine?.liberer();
+    oublier(this.scene);
     for (const f of this.mourants) f.liberer();
     this.effets.liberer();
     for (const j of this.jetons.values()) j.fig?.liberer();

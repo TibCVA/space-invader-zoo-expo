@@ -5,7 +5,7 @@ import { SIEGE_WALL_COL, creatureDef, hexKey, hexLine, hexPath, livingUnits, uni
 import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
 import { chargerFeuillage, coussin, matiereFeuillage, uPercee, Vegetation } from '../carte/foret.js';
-import { fondre } from '../carte/chantier.js';
+import { fondre, oublier } from '../carte/chantier.js';
 import { cite, defenseDe, donjon } from '../carte/cites.js';
 import { lieu, type Piece } from '../carte/lieux.js';
 import { construireRelief, type Relief } from '../carte/relief.js';
@@ -231,8 +231,8 @@ export class SceneCombat implements Tableau {
     const x0 = Math.floor(ici.col + 0.5 - CX);
     const z0 = Math.floor(ici.row + 0.5 - CZ);
     const semer = async (toutes: readonly Piece[], x: number, z: number, k = 1): Promise<void> => {
-      /* ce qui sort de l'atelier se fond en un seul maillage, comme sur la carte */
-      const volumes = toutes.filter((p) => ficheBatie(p.m));
+      /* ce qui sort de l'atelier se fond en un seul maillage, comme sur la carte ; un moulin garde sa roue, donc reste à part */
+      const volumes = toutes.filter((p) => ficheBatie(p.m) && !ficheBatie(p.m)!.mobiles);
       if (volumes.length) {
         const m = await fondre(volumes.map((p) => ({ ...p, t: p.t * k, x: (p.x ?? 0) * k, z: (p.z ?? 0) * k })), (a, b) => this.relief.hauteur(x + a, z + b)).catch(() => null);
         if (this.libere) return m?.geometry.dispose();
@@ -281,7 +281,9 @@ export class SceneCombat implements Tableau {
       m.castShadow = m.receiveShadow = true;
       return m;
     };
-    this.place = new Place(faction, rangAssiege(c.obstacles), matiereFeuillage(this.feuilles, 0.04, this.moteur.qualite, true));
+    this.assiege = Boolean(c.siege);
+    /* hors d'un siège, un mur n'est qu'un vieux pan de pierre, à demi ruiné, au milieu du champ */
+    this.place = new Place(faction, this.assiege ? rangAssiege(c.obstacles) : 2, matiereFeuillage(this.feuilles, 0.04, this.moteur.qualite, true));
     const attente: Promise<void>[] = [];
     for (const o of c.obstacles) {
       const p = centreHex(o.at, this.y0);
@@ -316,16 +318,17 @@ export class SceneCombat implements Tableau {
     await Promise.all(attente);
   }
   private place!: Place;
+  private assiege = false;
   private granit: THREE.MeshStandardMaterial | null = null;
 
   private dresserMur(o: CombatObstacle): void {
     const clef = `${o.at.col},${o.at.row}`;
     this.murs.get(clef)?.groupe.removeFromParent();
     const etat = o.state ?? 0;
-    const m = o.kind === 'porte' ? this.place.porte(RANG, etat) : this.place.mur(RANG * 1.04, etat, o.at.row + 5);
+    const m = o.kind === 'porte' ? this.place.porte(RANG, etat) : this.place.mur(RANG * 1.04, this.assiege ? etat : 1, o.at.row + 5);
     m.position.copy(centreHex(o.at, this.y0));
-    /* le mur est droit : on gomme le décalage d'un rang sur deux */
-    m.position.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
+    /* le mur d'une place est droit : on gomme le décalage d'un rang sur deux ; une ruine reste sur sa case */
+    if (this.assiege) m.position.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
     this.scene.add(m);
     this.murs.set(clef, { groupe: m, etat });
   }
@@ -1198,6 +1201,7 @@ export class SceneCombat implements Tableau {
     this.ambiance.liberer();
     this.decor?.liberer();
     this.contacts.liberer();
+    oublier(this.scene);
     this.taches.clear();
   }
 }

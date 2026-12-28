@@ -84,6 +84,11 @@ export async function fondre(pieces: readonly Piece[], sol: Sol = () => 0, horsC
   return mesh;
 }
 
+/** Rend la mémoire de tout ce qui a été fondu sous `racine` : contrairement aux modèles de l'atelier, ces maillages ne servent qu'une fois. */
+export function oublier(racine: THREE.Object3D): void {
+  racine.traverse((m) => m.name === 'cite' && (m as THREE.Mesh).geometry.dispose());
+}
+
 const memePiece = (a: Piece, b: Piece): boolean => a.m === b.m && a.x === b.x && a.z === b.z && a.t === b.t;
 
 /** Ce qui sort de terre et ce qui y rentre, d'un aspect à l'autre. */
