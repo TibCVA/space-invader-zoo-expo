@@ -7,6 +7,7 @@ Chaque lieu de la carte est un petit programme Python qui assemble des pièces (
 | `matieres.py` | fabrique les seize matières (`matieres-*.webp`, `reliefs-*.webp`) |
 | `atelier.py` | l'établi : la classe `Ouvrage`, ses primitives et sa finition |
 | `exemples.py`, … | les lieux eux-mêmes, une fonction par modèle |
+| `lieux_cites.py` | les cités, pièce par pièce : la cour, les maisons, les hôtels de ville, les cinq couches de l'enceinte et le donjon de chaque camp |
 | `voir.mjs` | photographie des modèles sous la vraie lumière du jeu, à côté de la peinture d'origine |
 
 ```bash
@@ -26,6 +27,17 @@ node tools/lieux3d/voir.mjs sortie.jpg --detail auberge    # six angles
 - **La nuit** : au moins une fenêtre ou une lanterne qui luit dans les lieux habités.
 - **Couleurs du pays** : granit gris-blond, ardoise et lauze grises au Granit (bannières rouges `0xA52330`, or), bardeaux verts moussus et eaux turquoise à l'Ermitage, tuile rouge en accent seulement.
 - **Budget** : 7 000 triangles pour un lieu, 14 000 pour une capitale, 2 000 pour un objet ramassé ou un rocher. `biseau=0` sur les petites pièces en économise les trois quarts.
+
+## Les cités
+
+Une cité de la carte n'est pas un modèle : `apps/client/src/carte/cites.ts` la compose d'après ce qui est bâti, puis `carte/chantier.ts` fond le tout en un seul maillage. Toutes les pièces de `lieux_cites.py` partagent donc la même échelle (en mètres), la même origine et le même tracé (`TRACE`, la porte devant).
+
+- `<camp>-enceinte-1` (palissade) **se remplace** par `-2` (rempart) ; `-3` (tours), `-4` (citadelle) et `-5` (château) **s'ajoutent** par-dessus. Une couche ne redessine jamais la précédente.
+- `<camp>-donjon` est à part : la carte le pose à l'angle du fond, l'écran de siège derrière les lignes.
+- Les ouvrages communs (`cite-*`, `hotel-ville-*`) sont peints aux couleurs du Granit ; l'Ermitage les verdit au moment de les fondre.
+- Rien ne dépasse l'emprise de la ville ni ne s'approche de la porte où le héros s'arrête (`cites.test.ts`), et la capitale entière tient sous 40 000 triangles.
+
+Dans l'écran de la cité, les murs sont peints : `tools/enceintes.py` découpe leurs pans, leurs bastions et leurs donjons dans nos propres peintures.
 
 ## Sources
 

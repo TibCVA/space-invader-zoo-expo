@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { BUILDINGS, CREATURES, HEROES, SPELLS } from '@auvergne/content';
 import { HERO_RECALL_COST, townIncome, weeklyGrowth } from '@auvergne/engine';
 import type { BuildingId, GameState, ResourceKey, Resources, TownState } from '@auvergne/engine';
+import { apportDeDefense } from '../cite/defenses.js';
 import { modeleDe } from '../cite/plan.js';
 import { navigate } from '../router.js';
 import { apercuEchange, conseilDeChantier, destinataireRecrues, lignees, marcheOuvert, minimumUtile, offresAmelioration, offresBatiments, offresRecrues, ongletDe, panierRecrues, taverneDe, type Lignee, type OffreBatiment } from '../screens/cite-offres.js';
@@ -117,7 +118,7 @@ function Cite({ g, moi, t }: { g: GameState; moi: NonNullable<GameState['activeP
         {survol && !p ? (
           <div className="bat-nom" style={{ left: survol.x, top: survol.y }}>
             {BUILDINGS[survol.id]?.name}
-            <small>{apport(survol.id)}</small>
+            <small>{apport(survol.id, t)}</small>
           </div>
         ) : null}
         {main && !t.builtThisTurn && !p ? <Reperes g={g} t={t} ouvrir={(id) => { setAccent(id); setSurvol(null); ouvrir('ouvrage'); }} /> : null}
@@ -165,8 +166,8 @@ function familleDe(id: BuildingId): 'cite' | 'troupes' | 'defense' | 'savoir' {
   if (d.grants.some((x) => x.kind === 'mage_guild' || x.kind === 'mana')) return 'savoir';
   return 'cite';
 }
-/** Ce que rapporte un ouvrage, dit en une ligne. */
-export function apport(id: BuildingId): string {
+/** Ce que rapporte un ouvrage, dit en une ligne ; une défense se compare à ce que la cité `t` a déjà. */
+export function apport(id: BuildingId, t?: TownState): string {
   const d = BUILDINGS[id];
   if (!d) return '';
   return d.grants
@@ -181,7 +182,7 @@ export function apport(id: BuildingId): string {
         case 'mage_guild':
           return `Sorts du cercle ${x.level}`;
         case 'defense':
-          return x.towers ? `Murs et ${x.towers} tours pour les sièges` : 'Des murs pour les sièges';
+          return apportDeDefense(id, t);
         case 'tavern':
           return 'Embauche de héros';
         case 'market':
@@ -220,14 +221,14 @@ function Case({ l, choisi, avoir, montrerRefus, choisir, batir }: { l: Lignee; c
 const manque = (o: OffreBatiment, avoir: Resources | undefined): boolean => Object.entries(o.cout).some(([c, v]) => (v ?? 0) > (avoir?.[c as ResourceKey] ?? 0));
 
 /** L'ouvrage choisi, sa raison d'être, et le bouton qui le lève. */
-function Devis({ id, offre, avoir, main, batir }: { id: BuildingId; offre: OffreBatiment | null; avoir: Resources | undefined; main: boolean; batir: (o: OffreBatiment) => void }): ReactElement {
+function Devis({ t, id, offre, avoir, main, batir }: { t: TownState; id: BuildingId; offre: OffreBatiment | null; avoir: Resources | undefined; main: boolean; batir: (o: OffreBatiment) => void }): ReactElement {
   const d = BUILDINGS[id];
   return (
     <div className="devis">
       <img src={imgBatiment(id)} alt="" />
       <div className="dit">
         <h3>{d?.name}</h3>
-        <p className="ton-vert">{apport(id)}</p>
+        <p className="ton-vert">{apport(id, t)}</p>
         <p className="conte petit">{d?.description.replace(/ (Recrutement hebdomadaire|Permet d'élever) .*$/, '')}</p>
         {offre?.refus ? <p className="petit ton-rouge">{offre.refus}</p> : null}
       </div>
@@ -259,7 +260,7 @@ function Batir({ g, t, main, fermer }: { g: GameState; t: TownState; main: boole
     leverOuvrage(t, o);
   };
   return (
-    <Fenetre titre={`Bâtir à ${t.name}`} icone={<Icon name="marteau" size={34} />} onFermer={fermer} large={1060} pied={<Devis id={(vu.suite?.id ?? vu.debout)!} offre={vu.suite} avoir={avoir} main={main} batir={batir} />}>
+    <Fenetre titre={`Bâtir à ${t.name}`} icone={<Icon name="marteau" size={34} />} onFermer={fermer} large={1060} pied={<Devis t={t} id={(vu.suite?.id ?? vu.debout)!} offre={vu.suite} avoir={avoir} main={main} batir={batir} />}>
       <p className="petit doux" style={{ marginBottom: 8 }}>
         {t.builtThisTurn ? 'Les compagnons ont fini leur journée : un seul ouvrage par jour. Revenez demain.' : conseil ? 'Un ouvrage par jour. Les cases dorées sont à votre portée.' : 'Un ouvrage par jour, et rien d’abordable aujourd’hui. Les caisses font grise mine.'}
       </p>
@@ -284,7 +285,7 @@ function Ouvrage({ g, t, id, main, fermer }: { g: GameState; t: TownState; id: B
   }, [vu, aVenir]);
   return (
     <Fenetre basse titre={BUILDINGS[vu]?.name ?? ''} onFermer={fermer} large={720}>
-      <Devis id={vu} offre={aVenir} avoir={t.owner ? g.players[t.owner]!.resources : undefined} main={main} batir={(o) => { fermer(); leverOuvrage(t, o); }} />
+      <Devis t={t} id={vu} offre={aVenir} avoir={t.owner ? g.players[t.owner]!.resources : undefined} main={main} batir={(o) => { fermer(); leverOuvrage(t, o); }} />
     </Fenetre>
   );
 }
@@ -311,7 +312,7 @@ function Reperes({ g, t, ouvrir }: { g: GameState; t: TownState; ouvrir: (id: Bu
   return (
     <div className="reperes" ref={boite}>
       {l.map((o) => (
-        <button key={o.id} type="button" className={`repere${o.id === conseil ? ' conseil' : ''}`} data-chantier={o.id} aria-label={`Bâtir ${o.nom}`} onClick={() => { cacherBulle(); sonner('clic'); ouvrir(o.id); }} {...bulle(<><strong>{o.nom}</strong><div className="petit ton-vert">{apport(o.id)}</div><Cout cout={o.cout} /></>)}>
+        <button key={o.id} type="button" className={`repere${o.id === conseil ? ' conseil' : ''}`} data-chantier={o.id} aria-label={`Bâtir ${o.nom}`} onClick={() => { cacherBulle(); sonner('clic'); ouvrir(o.id); }} {...bulle(<><strong>{o.nom}</strong><div className="petit ton-vert">{apport(o.id, t)}</div><Cout cout={o.cout} /></>)}>
           <Icon name="marteau" size={20} />
         </button>
       ))}

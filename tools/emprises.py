@@ -15,6 +15,8 @@ RACINE = pathlib.Path(__file__).resolve().parent.parent / "apps/client"
 PIED = 0.035
 sortie = {}
 for f in sorted((RACINE / "public/img/batiments").glob("*.webp")):
+    if f.stem.startswith(("enceinte-", "bastion-", "donjon-")):  # taillés par enceintes.py, posés sur les murs et non sur un terrain
+        continue
     a = np.asarray(Image.open(f).convert("RGBA")).astype(float) / 255
     n = a.shape[0]
     # l'ombre bleutée peinte sous le dessin est effacée au rendu : elle ne compte pas

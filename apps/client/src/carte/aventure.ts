@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { chebyshev, estGrandeQuete, sameCoord, visionOf } from '@auvergne/engine';
 import type { GameState, HeroInstance, HeroUid, MapCoord, MapObject, ObjectUid, PlayerId, TownUid, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from './camera.js';
+import { Chantiers, fondre } from './chantier.js';
+import { aspectDe } from './cites.js';
 import { Effets } from './effets.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
 import { lieu, type Lieu } from './lieux.js';
@@ -48,6 +50,9 @@ export interface Marche {
   apres?: GameState;
   visites?: ReadonlySet<ObjectUid>;
 }
+
+/** Ce qu'un lieu occupe, pour le doigt qui le touche. */
+const envergure = (l: Lieu): number => l.pieces.reduce((m, p) => Math.max(m, (p.h ? p.t * 0.7 : p.t) + Math.abs(p.x ?? 0)), 0.9);
 
 interface Pose {
   objet: MapObject;
@@ -151,6 +156,7 @@ export class SceneAventure implements Tableau {
   private presse = 1;
   private readonly effets: Effets;
   private readonly seuils: Seuils;
+  private readonly chantiers: Chantiers;
   /** ce que les héros emportent, et ce qui tombe : plus un lieu, mais encore un spectacle */
   private readonly departs = new Set<Depart>();
   private readonly mourants = new Set<Figurine>();
@@ -203,6 +209,7 @@ export class SceneAventure implements Tableau {
     this.scene.add(this.particules.points, this.lueurs.points);
     this.effets = new Effets(this.scene);
     this.seuils = new Seuils(this.effets, this.particules, (b) => this.evenements.bruit?.(b));
+    this.chantiers = new Chantiers(this.effets, this.particules, (p, r, n) => this.seuils.poussiere(p, r, n), (b) => this.evenements.bruit?.(b));
 
     const n = monde.cols * monde.rows;
     this.brumeCible = new Uint8Array(n * 2);
@@ -628,10 +635,18 @@ export class SceneAventure implements Tableau {
   private poserObjet(g: GameState, o: MapObject, immediat: boolean): void {
     const ville = o.kind === 'ville' || o.kind === 'village' ? g.towns[String(o.data['townUid'])] : null;
     const garde = !ville ? [...(o.guard ?? [])].sort((a, b) => Number(b.creature.match(/t(\d)/)?.[1] ?? 0) - Number(a.creature.match(/t(\d)/)?.[1] ?? 0))[0]?.creature : null;
-    const clef = `${o.kind}|${ville?.faction ?? ''}|${garde ?? ''}`;
+    const cite = ville && lieu(o, ville.faction, ville.built);
+    const clef = `${o.kind}|${cite ? `${ville.faction} ${aspectDe(cite)}` : ''}|${garde ?? ''}`;
     const deja = this.poses.get(o.uid);
     if (deja && deja.clef === clef) {
       deja.objet = o;
+      return;
+    }
+    /* la cité a grandi : on la rebâtit sur place ; chez soi, le nouvel ouvrage sort de terre */
+    if (deja && cite) {
+      const avant = deja.clef.split(' ')[0] === clef.split(' ')[0] ? deja.lieu.pieces : null;
+      Object.assign(deja, { objet: o, lieu: cite, clef, taille: envergure(cite) });
+      this.batir(deja, !immediat && ville.owner === this.vu ? avant : null);
       return;
     }
     /* le lieu reste, sa garde tombe */
@@ -646,16 +661,17 @@ export class SceneAventure implements Tableau {
       return;
     }
     if (deja) this.retirer(o.uid, deja, false);
-    const l = lieu(o, ville?.faction ?? 'granit');
+    const l = cite ?? lieu(o, 'granit');
     const groupe = new THREE.Group();
     const c = SceneAventure.centre(o);
     groupe.position.set(c.x, this.relief.hauteur(c.x, c.z), c.z);
     groupe.visible = false;
-    const taille = l.pieces.reduce((m, p) => Math.max(m, (p.h ? p.t * 0.7 : p.t) + Math.abs(p.x ?? 0)), 0.9);
+    const taille = envergure(l);
     const pose: Pose = { objet: o, lieu: l, groupe, figurine: null, taille, clef, rang: -1, maitre: null, leve: 1, fumee: l.fumee ? new THREE.Vector3(...l.fumee) : null };
     this.poses.set(o.uid, pose);
     const tour = (((Number(o.uid.replace(/\D/g, '')) || 0) * 37) % 100) / 100 - 0.5;
-    for (const p of l.pieces)
+    if (cite) this.batir(pose, null);
+    for (const p of cite ? [] : l.pieces)
       void exemplaire(p.m, p.t, { parHauteur: p.h, habit: { lueur: 2.2 } })
         .then((m) => {
           if (this.poses.get(o.uid) !== pose) return;
@@ -692,6 +708,27 @@ export class SceneAventure implements Tableau {
         })
         .catch(() => undefined);
     }
+  }
+
+  /** Pose la cité telle qu'elle est bâtie, d'un seul tenant ; `avant` : d'où elle vient, quand on doit la voir grandir. */
+  private batir(p: Pose, avant: Lieu['pieces'] | null): void {
+    const { clef, groupe, lieu: l } = p;
+    const { x, y, z } = groupe.position;
+    const sol = (dx: number, dz: number): number => this.relief.hauteur(x + dx, z + dz) - y;
+    const valide = (): boolean => p.clef === clef && this.poses.get(p.objet.uid) === p;
+    if (avant) p.leve = 0;
+    void fondre(l.pieces, sol)
+      .then(async (m) => {
+        if (!valide()) return m.geometry.dispose();
+        const f = (m.userData['bati'] as FicheBatie).fumees?.[0];
+        p.fumee = f ? new THREE.Vector3(...(f as [number, number, number])) : null;
+        /* on revient de la cité, parfois de loin : le regard se pose sur ce qui va sortir de terre */
+        if (avant && !this.marches.size && Math.hypot(this.cam.cible.x - x, this.cam.cible.z - z) > this.cam.recul * 0.35) void this.cam.voler(x, z + 0.4, undefined, 0.6);
+        /* le chantier fini, le drapeau remonte au nouveau sommet */
+        if (avant) await this.chantiers.lever(groupe, avant, l.pieces, m, sol, valide, () => void this.hissages.add(p));
+        else this.chantiers.poser(groupe, m);
+      })
+      .catch(() => undefined);
   }
 
   /** Un garde tombe : il faut l'animer jusqu'au bout de sa chute. */
@@ -839,11 +876,12 @@ export class SceneAventure implements Tableau {
   private hisser(p: Pose): void {
     const o = p.objet;
     const f = p.lieu.drapeau!;
-    const h = o.kind === 'ville' ? 1.7 : o.kind === 'village' ? 1.45 : 1.05;
+    /* sur un toit, la hampe est courte ; plantée au sol, elle doit dépasser ce qui l'entoure */
+    const h = f[1] ? 0.85 : o.kind === 'village' ? 1.45 : 1.05;
     const s = o.kind === 'ville' ? 1.5 : 1.1;
     const x = p.groupe.position.x + f[0];
     const z = p.groupe.position.z + f[2];
-    const y = this.relief.hauteur(x, z);
+    const y = f[1] ? p.groupe.position.y + f[1] : this.relief.hauteur(x, z);
     const mat = THREE.MathUtils.smoothstep(p.leve, 0, 0.3);
     const drap = THREE.MathUtils.smootherstep(p.leve, 0.25, 1);
     MAT.compose(PT.set(x, y, z), BIAIS, ECH.set(1, h * mat + 0.001, 1));
@@ -864,7 +902,7 @@ export class SceneAventure implements Tableau {
       if (p.rang < 0) continue;
       this.drapeaux.draps.getColorAt(p.rang, TON);
       const f = p.lieu.drapeau!;
-      const en = p.groupe.position.clone().add(new THREE.Vector3(f[0] + 0.2, p.objet.kind === 'ville' ? 1.6 : 1, f[2]));
+      const en = p.groupe.position.clone().add(new THREE.Vector3(f[0] + 0.2, f[1] ? f[1] + 0.7 : 1, f[2]));
       this.particules.emettre({ grain: 'eclat', en, nombre: 26, couleur: TON, couleur2: 0xfff2c8, rayon: 0.2, vitesse: 1.4, gravite: -1.2, duree: 0.9, taille: 0.24 });
     }
     this.drapeaux.mats.instanceMatrix.needsUpdate = this.drapeaux.draps.instanceMatrix.needsUpdate = true;
@@ -1229,6 +1267,7 @@ export class SceneAventure implements Tableau {
     this.effets.animer(vif);
     this.animerDeparts(vif);
     this.animerDrapeaux(vif);
+    this.chantiers.animer(vif);
     if (this.presse > 1 && !this.marches.size && !this.effets.actifs && !this.hissages.size) this.presse = 1;
     this.cam.animer(dt, temps);
     /* la boussole tourne : les dessins nous suivent du regard */

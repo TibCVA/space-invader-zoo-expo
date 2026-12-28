@@ -12,6 +12,15 @@ export interface Place {
   fumee?: boolean;
 }
 
+/** Un mur d'un seul tenant : ses angles, de gauche à droite, chacun avec son pied et la hauteur du mur là. */
+export interface Courtine {
+  pts: [x: number, y: number, h: number][];
+  des: number;
+  jusque?: number;
+  /** il enjambe la rivière */
+  eau?: boolean;
+}
+
 export interface Plan {
   /** dimensions de la peinture */
   l: number;
@@ -19,8 +28,12 @@ export interface Plan {
   places: Record<string, Place>;
   /** terrains à bâtir : aucun ouvrage ne descend plus bas que le bord avant du sien */
   sols: [number, number][][];
-  /** ouvrages de défense : dessin, place, premier niveau où il paraît */
-  murs: { dessin: string; p: Place; des: number; jusque?: number }[];
+  /** ouvrages de défense : dessin, place, premier et dernier niveau où il paraît ; `rang` = hauteur d'image où le ranger, si ce n'est pas son pied ; `racines` = seulement quand le mur de racines tient la porte */
+  murs: { dessin: string; p: Place; des: number; jusque?: number; rang?: number; racines?: true }[];
+  /** murs tendus d'une tour à l'autre */
+  courtines: Courtine[];
+  /** de combien la vue descend au repos, en part de la hauteur : l'enceinte de devant sort de sous les tuiles du bas */
+  repos?: number;
   garnison: { taille: number; en: [number, number][] };
   sentiers: { taille: number; pts: [number, number][] }[];
   cheminees: [number, number][];
@@ -28,8 +41,14 @@ export interface Plan {
   vols: { x: number; y: number; z: number; r: number }[];
 }
 
+/** Les ouvrages qui passent devant un mur rangé à la hauteur `rang` et tendu de `x0` à `x1` : lui, reste derrière eux. */
+export const devantLeMur = (plan: Plan, rang: number, x0: number, x1: number): Place[] =>
+  Object.values(plan.places).filter((p) => p.y > rang && p.y - p.w < rang && p.x + p.w * 0.45 > x0 && p.x - p.w * 0.45 < x1);
+
 const feu = (x: number, y: number, w: number): Place => ({ x, y, w, fumee: true });
 const ici = (x: number, y: number, w: number): Place => ({ x, y, w });
+
+const mur = (des: number, ...pts: Courtine['pts']): Courtine => ({ pts, des });
 
 const PLANS: Record<string, Plan> = {
   granit: {
@@ -68,13 +87,33 @@ const PLANS: Record<string, Plan> = {
       [[800, 985], [860, 900], [1150, 900], [1170, 985], [1100, 1040], [980, 1045], [860, 1000]],
     ],
     murs: [
-      { dessin: 'tours', p: ici(990, 1018, 320), des: 1 },
-      { dessin: 'tour-0', p: ici(110, 850, 150), des: 2 },
-      { dessin: 'tour-0', p: ici(668, 1112, 180), des: 2 },
-      { dessin: 'tour-3', p: ici(1398, 846, 165), des: 3 },
-      { dessin: 'tour-3', p: ici(436, 1072, 165), des: 3 },
-      { dessin: 'tour-0', p: ici(1800, 482, 125), des: 4 },
-      { dessin: 'tour-3', p: ici(722, 366, 120), des: 4 },
+      { dessin: 'bastion-granit', p: ici(112, 905, 140), des: 1, jusque: 1, rang: 1025 },
+      { dessin: 'bastion-granit', p: ici(436, 1072, 150), des: 1, jusque: 1, rang: 1095 },
+      { dessin: 'bastion-granit', p: ici(676, 1126, 160), des: 1, jusque: 1, rang: 1130 },
+      { dessin: 'bastion-granit', p: ici(1412, 868, 138), des: 1, jusque: 1, rang: 925 },
+      { dessin: 'tours', p: ici(1008, 1030, 360), des: 2 },
+      { dessin: 'tour-3', p: ici(108, 905, 175), des: 2, rang: 1025 },
+      { dessin: 'tour-0', p: ici(436, 1076, 185), des: 2, rang: 1095 },
+      { dessin: 'tour-3', p: ici(672, 1130, 205), des: 2, rang: 1130 },
+      { dessin: 'tour-0', p: ici(1410, 870, 175), des: 2, rang: 925 },
+      { dessin: 'tour-3', p: ici(1758, 618, 135), des: 2, rang: 880 },
+      { dessin: 'donjon-citadelle', p: ici(1018, 892, 145), des: 3, jusque: 3, rang: 1000 },
+      { dessin: 'tour-0', p: ici(632, 705, 125), des: 3, rang: 712 },
+      { dessin: 'tour-0', p: ici(738, 745, 125), des: 3, rang: 800 },
+      { dessin: 'donjon-chateau', p: ici(1022, 895, 185), des: 4, rang: 1000 },
+      { dessin: 'tour-3', p: ici(447, 590, 130), des: 4, rang: 650 },
+      { dessin: 'tour-0', p: ici(1806, 492, 125), des: 4, rang: 560 },
+      { dessin: 'tour-3', p: ici(1552, 292, 105), des: 4, rang: 400 },
+      { dessin: 'tour-3', p: ici(718, 372, 120), des: 4, rang: 480 },
+    ],
+    courtines: [
+      mur(0, [98, 900, 92], [432, 1064, 104], [668, 1122, 108], [885, 995, 96]),
+      { ...mur(0, [1145, 995, 96], [1408, 854, 88], [1755, 612, 74]), jusque: 1 },
+      mur(2, [1085, 1024, 100], [1408, 854, 88], [1755, 612, 74]),
+      mur(3, [452, 598, 62], [625, 700, 70]),
+      mur(3, [738, 742, 70], [900, 878, 82]),
+      mur(4, [1552, 292, 46], [1802, 490, 56]),
+      mur(4, [452, 580, 54], [716, 370, 48]),
     ],
     garnison: { taille: 74, en: [[905, 1062], [968, 1078], [842, 1090], [1034, 1070], [780, 1120], [908, 1118], [1092, 1048]] },
     sentiers: [
@@ -123,13 +162,31 @@ const PLANS: Record<string, Plan> = {
       [[520, 1370], [550, 1310], [720, 1310], [740, 1370], [700, 1420], [620, 1420], [560, 1390]],
     ],
     murs: [
-      { dessin: 'tours', p: ici(643, 1400, 242), des: 1 },
-      { dessin: 'tour-0', p: ici(118, 1262, 120), des: 2 },
-      { dessin: 'tour-0', p: ici(418, 1470, 150), des: 2 },
-      { dessin: 'tour-3', p: ici(832, 1118, 130), des: 3 },
-      { dessin: 'tour-3', p: ici(212, 1352, 125), des: 3 },
-      { dessin: 'tour-0', p: ici(1032, 722, 105), des: 4 },
-      { dessin: 'tour-3', p: ici(372, 690, 100), des: 4 },
+      { dessin: 'bastion-granit', p: ici(112, 1262, 112), des: 1, jusque: 1, rang: 1375 },
+      { dessin: 'bastion-granit', p: ici(418, 1484, 128), des: 1, jusque: 1, rang: 1490 },
+      { dessin: 'bastion-granit', p: ici(812, 1118, 108), des: 1, jusque: 1, rang: 1170 },
+      { dessin: 'tours', p: ici(643, 1405, 262), des: 2 },
+      { dessin: 'tour-3', p: ici(110, 1262, 140), des: 2, rang: 1375 },
+      { dessin: 'tour-0', p: ici(212, 1366, 140), des: 2, rang: 1400 },
+      { dessin: 'tour-3', p: ici(418, 1488, 160), des: 2, rang: 1490 },
+      { dessin: 'tour-0', p: ici(812, 1120, 135), des: 2, rang: 1170 },
+      { dessin: 'tour-3', p: ici(1080, 950, 92), des: 2, rang: 1090 },
+      { dessin: 'tour-0', p: ici(694, 1206, 118), des: 2, rang: 1212 },
+      { dessin: 'donjon-citadelle', p: ici(650, 1306, 106), des: 3, jusque: 3, rang: 1380 },
+      { dessin: 'tour-0', p: ici(300, 978, 100), des: 3, rang: 985 },
+      { dessin: 'donjon-chateau', p: ici(654, 1306, 136), des: 4, rang: 1380 },
+      { dessin: 'tour-3', p: ici(162, 878, 105), des: 4, rang: 930 },
+      { dessin: 'tour-0', p: ici(1070, 772, 105), des: 4, rang: 775 },
+      { dessin: 'tour-3', p: ici(952, 588, 92), des: 4, rang: 690 },
+      { dessin: 'tour-3', p: ici(370, 692, 100), des: 4, rang: 790 },
+    ],
+    courtines: [
+      mur(0, [104, 1255, 82], [210, 1358, 88], [418, 1486, 96], [562, 1382, 82]),
+      mur(0, [700, 1190, 74], [812, 1112, 74], [1066, 944, 62]),
+      mur(3, [168, 882, 54], [300, 974, 60]),
+      mur(3, [372, 1050, 58], [588, 1236, 66]),
+      mur(4, [170, 866, 48], [368, 690, 42]),
+      mur(4, [952, 586, 40], [1068, 770, 46]),
     ],
     garnison: { taille: 66, en: [[600, 1462], [668, 1456], [545, 1500], [615, 1530], [500, 1545], [560, 1585], [680, 1510]] },
     sentiers: [
@@ -143,6 +200,7 @@ const PLANS: Record<string, Plan> = {
   ermitage: {
     l: 2048,
     h: 1152,
+    repos: 0.036,
     places: {
       hotel: ici(985, 372, 372),
       guilde: ici(659, 398, 270), caravanserail: feu(820, 428, 215),
@@ -172,16 +230,39 @@ const PLANS: Record<string, Plan> = {
       [[695, 1005], [760, 965], [860, 960], [960, 1000], [1040, 1030], [1048, 1092], [960, 1122], [880, 1112], [760, 1062]],
     ],
     murs: [
-      { dessin: 'palissade', p: ici(880, 1095, 331), des: 0, jusque: 0 },
-      { dessin: 'tours', p: ici(880, 1095, 295), des: 1 },
-      { dessin: 'tour-3', p: ici(152, 912, 165), des: 2 },
-      { dessin: 'tour-3', p: ici(1420, 1062, 170), des: 2 },
-      { dessin: 'tour-0', p: ici(1345, 345, 115), des: 3 },
-      { dessin: 'tour-0', p: ici(365, 482, 120), des: 3 },
-      { dessin: 'tour-3', p: ici(1905, 845, 165), des: 4 },
-      { dessin: 'tour-0', p: ici(1590, 592, 118), des: 4 },
+      { dessin: 'palissade', p: ici(880, 1095, 340), des: 0, jusque: 1 },
+      { dessin: 'bastion-ermitage', p: ici(236, 1088, 205), des: 1, jusque: 1, rang: 1100 },
+      { dessin: 'bastion-ermitage', p: ici(1402, 1092, 215), des: 1, jusque: 1, rang: 1100 },
+      { dessin: 'bastion-ermitage', p: ici(1868, 958, 190), des: 1, jusque: 1, rang: 1010 },
+      { dessin: 'tours', p: ici(880, 1095, 325), des: 2 },
+      { dessin: 'tour-3', p: ici(742, 1080, 172), des: 2, rang: 1104, racines: true },
+      { dessin: 'tour-3', p: ici(1058, 1130, 182), des: 2, rang: 1132, racines: true },
+      { dessin: 'tour-3', p: ici(236, 1088, 205), des: 2, rang: 1100 },
+      { dessin: 'tour-3', p: ici(1402, 1092, 215), des: 2, rang: 1100 },
+      { dessin: 'tour-3', p: ici(1868, 958, 190), des: 2, rang: 1010 },
+      { dessin: 'donjon-citadelle', p: ici(889, 972, 145), des: 3, jusque: 3, rang: 1060 },
+      { dessin: 'tour-3', p: ici(178, 800, 150), des: 3, rang: 805 },
+      { dessin: 'tour-3', p: ici(560, 786, 140), des: 3, rang: 800 },
+      { dessin: 'tour-3', p: ici(712, 818, 140), des: 3, rang: 860 },
+      { dessin: 'donjon-chateau', p: ici(892, 975, 185), des: 4, rang: 1060 },
+      { dessin: 'tour-3', p: ici(365, 486, 125), des: 4, rang: 490 },
+      { dessin: 'tour-3', p: ici(528, 352, 110), des: 4, rang: 420 },
+      { dessin: 'tour-3', p: ici(1345, 352, 115), des: 4, rang: 356 },
+      { dessin: 'tour-3', p: ici(1545, 346, 115), des: 4, rang: 356 },
+      { dessin: 'tour-3', p: ici(1815, 352, 120), des: 4, rang: 356 },
     ],
-    garnison: { taille: 60, en: [[262, 1048], [334, 1062], [406, 1068], [478, 1066], [550, 1056], [618, 1040], [200, 1026]] },
+    courtines: [
+      mur(0, [0, 880, 100], [236, 1076, 118], [545, 1140, 122], [735, 1078, 116]),
+      { ...mur(0, [1020, 1125, 118], [1400, 1080, 120]), eau: true },
+      mur(0, [1400, 1080, 120], [1640, 1004, 116], [1866, 948, 110], [2048, 868, 100]),
+      mur(3, [0, 745, 74], [178, 796, 78], [560, 782, 76]),
+      mur(3, [712, 812, 74], [850, 868, 76], [1040, 886, 76]),
+      mur(4, [365, 482, 62], [528, 350, 56], [866, 258, 50]),
+      mur(4, [1140, 338, 54], [1345, 350, 56]),
+      { ...mur(4, [1345, 350, 56], [1545, 344, 56]), eau: true },
+      mur(4, [1545, 344, 56], [1815, 350, 58]),
+    ],
+    garnison: { taille: 60, en: [[838, 1120], [905, 1134], [770, 1128], [972, 1146], [706, 1140], [840, 1148], [640, 1148]] },
     sentiers: [
       { taille: 48, pts: [[300, 905], [500, 920], [720, 900]] },
       { taille: 40, pts: [[700, 700], [790, 730], [880, 760], [1060, 780]] },
@@ -225,15 +306,37 @@ const PLANS: Record<string, Plan> = {
       [[388, 1315], [430, 1278], [520, 1278], [600, 1308], [642, 1340], [642, 1392], [560, 1405], [470, 1382], [400, 1352]],
     ],
     murs: [
-      { dessin: 'palissade', p: ici(515, 1385, 244), des: 0, jusque: 0 },
-      { dessin: 'tours', p: ici(515, 1385, 217), des: 1 },
-      { dessin: 'tour-3', p: ici(62, 1318, 110), des: 2 },
-      { dessin: 'tour-3', p: ici(800, 1345, 125), des: 2 },
-      { dessin: 'tour-0', p: ici(868, 695, 100), des: 3 },
-      { dessin: 'tour-0', p: ici(175, 765, 100), des: 3 },
-      { dessin: 'tour-3', p: ici(1080, 1195, 105), des: 4 },
+      { dessin: 'palissade', p: ici(515, 1385, 244), des: 0, jusque: 1 },
+      { dessin: 'bastion-ermitage', p: ici(150, 1430, 140), des: 1, jusque: 1, rang: 1440 },
+      { dessin: 'bastion-ermitage', p: ici(812, 1375, 140), des: 1, jusque: 1, rang: 1390 },
+      { dessin: 'tours', p: ici(515, 1385, 236), des: 2 },
+      { dessin: 'tour-3', p: ici(412, 1374, 122), des: 2, rang: 1392, racines: true },
+      { dessin: 'tour-3', p: ici(644, 1402, 128), des: 2, rang: 1404, racines: true },
+      { dessin: 'tour-3', p: ici(150, 1434, 145), des: 2, rang: 1440 },
+      { dessin: 'tour-3', p: ici(812, 1378, 145), des: 2, rang: 1390 },
+      { dessin: 'tour-3', p: ici(1060, 1275, 125), des: 2, rang: 1310 },
+      { dessin: 'donjon-citadelle', p: ici(522, 1294, 96), des: 3, jusque: 3, rang: 1360 },
+      { dessin: 'tour-3', p: ici(104, 1093, 100), des: 3, rang: 1100 },
+      { dessin: 'tour-3', p: ici(296, 1086, 105), des: 3, rang: 1092 },
+      { dessin: 'tour-3', p: ici(400, 1160, 105), des: 3, rang: 1200 },
+      { dessin: 'donjon-chateau', p: ici(524, 1296, 122), des: 4, rang: 1360 },
+      { dessin: 'tour-3', p: ici(118, 775, 98), des: 4, rang: 780 },
+      { dessin: 'tour-3', p: ici(222, 668, 90), des: 4, rang: 725 },
+      { dessin: 'tour-3', p: ici(826, 690, 92), des: 4, rang: 692 },
+      { dessin: 'tour-3', p: ici(926, 692, 92), des: 4, rang: 694 },
     ],
-    garnison: { taille: 58, en: [[150, 1384], [212, 1398], [274, 1400], [336, 1394], [398, 1386], [180, 1442], [246, 1448]] },
+    courtines: [
+      mur(0, [0, 1335, 72], [150, 1424, 76], [300, 1450, 78], [408, 1372, 72]),
+      { ...mur(0, [618, 1400, 76], [810, 1370, 76]), eau: true },
+      mur(0, [810, 1370, 76], [1058, 1270, 70], [1152, 1225, 66]),
+      mur(3, [0, 1066, 54], [104, 1090, 56], [296, 1082, 54]),
+      mur(3, [400, 1158, 54], [510, 1226, 58], [650, 1200, 56]),
+      mur(4, [0, 800, 46], [118, 772, 46], [222, 666, 42], [400, 604, 38]),
+      mur(4, [700, 672, 42], [826, 688, 44]),
+      { ...mur(4, [826, 688, 44], [926, 690, 44]), eau: true },
+      mur(4, [926, 690, 44], [1152, 668, 44]),
+    ],
+    garnison: { taille: 58, en: [[470, 1428], [532, 1440], [408, 1440], [594, 1452], [352, 1466], [452, 1484], [528, 1492]] },
     sentiers: [
       { taille: 40, pts: [[130, 1230], [260, 1240], [420, 1235]] },
       { taille: 36, pts: [[420, 1060], [500, 1090], [620, 1100]] },
@@ -249,6 +352,9 @@ export function planDe(f: FactionId, portrait: boolean): Plan {
 }
 
 export const DEFENSES = ['palissade', 'rempart', 'tours', 'citadelle', 'chateau'];
+
+/** Le dessin des courtines à ce niveau de défense : du bois, puis la pierre du Granit ou les racines de l'Ermitage. */
+export const panDe = (f: FactionId, niveau: number): string => (niveau < 1 ? 'enceinte-palissade' : f === 'ermitage' ? 'enceinte-racines' : 'enceinte-rempart');
 
 /** Emplacement d'un bâtiment (clef du plan) ; `null` pour les ouvrages de défense, qui font le tour. */
 export function placeDe(id: BuildingId): string | null {

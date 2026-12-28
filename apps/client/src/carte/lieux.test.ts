@@ -7,13 +7,16 @@ import { lieu } from './lieux.js';
 
 const dessins = new Set(Object.keys(import.meta.glob('../../public/img/**/*.webp')).map((c) => c.replace('../../public', '')));
 
+/** Les morceaux de cité n'existent qu'en volume : aucune peinture ne montre une enceinte vue d'en haut. */
+const EN_VOLUME = /^cite-|-enceinte-|-repaire$/;
+
 describe('les lieux de la carte', () => {
   it('ont tous leur dessin et leur relief', () => {
     const perdus = new Set<string>();
     for (const graine of [1, 7, 20250816])
       for (const o of buildWorld(graine).objects as unknown as MapObject[])
         for (const f of ['granit', 'ermitage'] as const)
-          for (const { m } of lieu(o, f).pieces)
+          for (const { m } of lieu(o, f).pieces.filter((p) => !EN_VOLUME.test(p.m)))
             for (const url of [dessin(m), dessin(m).replace(/([^/]+)$/, 'relief/$1')]) if (!dessins.has(url)) perdus.add(`${o.kind} : ${url}`);
     expect([...perdus]).toEqual([]);
   });
