@@ -5,7 +5,9 @@
  * d'une partie, un siège à forces égales finit-il à une heure raisonnable, un mage vaut-il un guerrier ? À relancer
  * dès qu'on touche à une créature, à un sort, aux murs ou à la conduite de l'ordinateur.
  *
- *   pnpm batailles [--n 24] [--regles 2] [--seulement clans|sieges|heros]
+ *   pnpm batailles [--n 24] [--regles 2] [--graine 1000] [--seulement clans|sieges|heros]
+ *
+ * Les réglages des règles 2 ont été cherchés sur la graine 1000 : elle les flatte. Pour juger, en prendre une autre.
  */
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -101,13 +103,15 @@ export interface Bilan {
   mana: number;
 }
 
+let premiereGraine = 1000;
+
 /** Fait battre deux armées `n` fois, chacune à son tour à l'attaque ; dans un siège ou un `assaut`, toujours la première. */
 export function duels(a: Armee, b: Armee, n: number, r: Reglage): Bilan {
   const total = { victoires: 0, rounds: 0, enlisees: 0, fuites: 0, mana: 0 };
   let joues = 0;
   for (let i = 0; i < n; i++) {
     for (const inverse of r.assaut ? [false] : [false, true]) {
-      const seed = 1000 + i * 17 + (inverse ? 7 : 0);
+      const seed = premiereGraine + i * 17 + (inverse ? 7 : 0);
       const chefs = r.capitaines?.(seed);
       const [x, y] = inverse ? [varier(b, seed), varier(a, seed + 1)] : [varier(a, seed), varier(b, seed + 1)];
       const [hx, hy] = chefs ? (inverse ? [chefs[1], chefs[0]] : chefs) : [undefined, undefined];
@@ -208,6 +212,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const n = Number(option('n', '24'));
   const regles = Number(option('regles', String(REGLES_DU_JOUR)));
   const quoi = option('seulement', '');
+  premiereGraine = Number(option('graine', '1000'));
   if (quoi === '') {
     const depart = Date.now();
     console.log(`Le banc des batailles, règles ${regles}. « ! » : hors de la fourchette visée. Effectifs variés de 15 % en plus ou en moins.`);
