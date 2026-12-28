@@ -687,6 +687,110 @@
       "essais": 1,
       "remarque": "Bois inclinés vers le sol et pattes repliées, yeux clos.",
       "sha256": "a8dcb28f6e490c7bee3b8c10bfa02110bc302e7904803e267af5e5a5f7f607af"
+    },
+    {
+      "clef": "ermitage_t5_up-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t5_up-frappe.webp",
+      "generationId": "exec-b7ad20e0-1800-48f7-89c4-4c1b4ce4b8fb",
+      "essais": 1,
+      "remarque": "Les flammes claires sont reliées aux bois et au pelage, l’antérieur est replié.",
+      "sha256": "1908858c7a48647f9a5f72c2cc431f2d584773c8eb67a0b2c16f32977225ad91"
+    },
+    {
+      "clef": "ermitage_t5_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t5_up-chute.webp",
+      "generationId": "exec-12bba253-524e-4296-a9a1-27a7ade54a31",
+      "essais": 3,
+      "generationIds": [
+        "exec-f1e138dc-f62f-408e-acc2-b0da7276fe22",
+        "exec-97dcdf07-1ba3-47dd-be18-1c5903719381",
+        "exec-12bba253-524e-4296-a9a1-27a7ade54a31"
+      ],
+      "remarque": "Troisième essai sur trois. Cerf couché, yeux clos, bois basculés vers le dos. Les trois essais gardent le cou relevé et les bois au-dessus du sol.",
+      "sha256": "57a13362beaec97305922095b2c3205d1e426d3bed1fa4b643abebba51b065ab"
+    },
+    {
+      "clef": "ermitage_t6-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t6-garde.webp",
+      "generationId": "exec-16b82ea5-3330-4c22-94ff-03b784c0bbe9",
+      "essais": 3,
+      "generationIds": [
+        "exec-309afc0c-4c26-4b94-a025-f6eaad9c64d0",
+        "exec-d1144512-5bbf-4de5-8596-34418a7c8824",
+        "exec-16b82ea5-3330-4c22-94ff-03b784c0bbe9"
+      ],
+      "remarque": "Troisième essai. Colosse de face, poings aux genoux. La tête en pierre reste peu distincte des fougères.",
+      "sha256": "564f2d8bfce8521891e5b4813fad10d2ea2ba9ccabd5a3a797ba39f417f0f86a"
+    },
+    {
+      "clef": "ermitage_t6-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t6-chute.webp",
+      "generationId": "exec-9c0f153e-7dcc-4458-9b3b-2d89f313f82e",
+      "essais": 1,
+      "remarque": "Dos au sol, tête et main ouverte visibles au milieu des blocs de pierre.",
+      "sha256": "25c3105539b5eec4808e1a22d18414aba0f6da8b67e04994e3de2e88451220b9"
+    },
+    {
+      "clef": "ermitage_t6_up-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t6_up-frappe.webp",
+      "generationId": "exec-b4d93779-f00a-4d32-a05d-c5bf1bdfe47c",
+      "essais": 1,
+      "remarque": "Main ouverte vers la droite, paume vide. Aucun rocher en vol.",
+      "sha256": "c6075c69fac67544690f946f43e5b34fb6662201f70eba76c276b51ce3175234"
+    },
+    {
+      "clef": "ermitage_t6_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t6_up-chute.webp",
+      "generationId": "exec-9ecc6fd5-2737-4cf3-8236-bb5878ef968f",
+      "essais": 2,
+      "generationIds": [
+        "exec-1b4ad0a1-7fe5-418a-9681-4d71aa7b88dd",
+        "exec-9ecc6fd5-2737-4cf3-8236-bb5878ef968f"
+      ],
+      "remarque": "Deuxième essai. Main ouverte au premier plan, le colosse repose contre le rocher et les sapins restent sur son dos.",
+      "sha256": "f7161e3c88f1dce91c2b1cd1235209739462652714ec6e987228014132bd340a"
+    },
+    {
+      "clef": "ermitage_t7-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t7-frappe.webp",
+      "generationId": "exec-0bc32293-3c40-40c5-a55f-c688e4544a68",
+      "essais": 1,
+      "remarque": "Cou déployé, crocs et langue visibles, gouttes reliées aux écailles.",
+      "sha256": "a738271615d7608cbdbbeebe31245f9ad8a9c4bbfd56da4e94ddfc3f71de27b6"
+    },
+    {
+      "clef": "ermitage_t7-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t7-chute.webp",
+      "generationId": "exec-d0009da9-e0b5-4881-9cf3-62df7f2bfdfc",
+      "essais": 1,
+      "remarque": "Une aile recouvre les anneaux aplatis, le museau touche le sol.",
+      "sha256": "6480b9970c2248677ad5a9ace12517548b7e2db4a45bd133fc58dedfe686ffe9"
+    },
+    {
+      "clef": "ermitage_t7_up-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t7_up-garde.webp",
+      "generationId": "exec-51dcc5ea-8996-4fcb-863b-7b1655371332",
+      "essais": 1,
+      "remarque": "Dragon sur ses anneaux, ailes à demi repliées et gueule fermée, sans souffle.",
+      "sha256": "a10f30edfe393edcf4bfa835852443c7af21e64fcf7b23b97d5e58013e5b6754"
+    },
+    {
+      "clef": "ermitage_t7_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t7_up-chute.webp",
+      "generationId": "exec-f1001a1d-db12-4fbd-be76-bb19bbc2e356",
+      "essais": 1,
+      "remarque": "Tête au sol, une aile étendue et l’autre pliée sur le dos.",
+      "sha256": "6d239b5db96deccf53ab554a83c433c07bf38a22eada60ce66c992b8fd088e25"
     }
   ]
 }
