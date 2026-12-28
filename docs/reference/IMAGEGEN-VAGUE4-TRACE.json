@@ -351,6 +351,82 @@
       "essais": 1,
       "remarque": "L’arbalète au sol touche la main du tireur.",
       "sha256": "00ee65bfbe1245925a86d135ae0d723d10e7d80a3f80f23e24d3ab59d8dd8b55"
+    },
+    {
+      "clef": "granit_t3_up-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t3_up-garde.webp",
+      "generationId": "exec-4d0a30cb-2e02-4017-a383-65c34aa2c968",
+      "essais": 1,
+      "remarque": "Arbalète sur l’épaule, main sur le carquois.",
+      "sha256": "362e943cd27ff47800b49ca112d12cc0984ab91199940a9a1a8c081a0cd18c19"
+    },
+    {
+      "clef": "granit_t3_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t3_up-chute.webp",
+      "generationId": "exec-e779803f-70b2-4411-ab25-ba8dd57253f7",
+      "essais": 1,
+      "remarque": "Arbalète sur la poitrine et cape verte déployée.",
+      "sha256": "beba0c2df468c84cd19d079f6b50512988223fea7a24dca10d23e282b1bd7ec4"
+    },
+    {
+      "clef": "granit_t4-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t4-garde.webp",
+      "generationId": "exec-45a929d6-ec6a-4284-8c52-8ff1dd080c2b",
+      "essais": 1,
+      "remarque": "Fil enroulé à hauteur de la taille.",
+      "sha256": "3474bbd8471582a35f2535f4a63bf4cb27dbbcb64e6287be147a35bb8426f8b6"
+    },
+    {
+      "clef": "granit_t4-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t4-chute.webp",
+      "generationId": "exec-0732296d-1ca8-4811-8801-4864a9555715",
+      "essais": 2,
+      "generationIds": [
+        "exec-356fe2d7-150e-4041-bd4b-f0e79f5141ee",
+        "exec-0732296d-1ca8-4811-8801-4864a9555715"
+      ],
+      "remarque": "Second essai retenu. La couturière repose sur le côté, le haut du buste relevé.",
+      "sha256": "426e93350f9b7f19d0bdc10fa49570bba8400a736fdb4f94e4d08ef0ef09dbc7"
+    },
+    {
+      "clef": "granit_t4_up-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t4_up-garde.webp",
+      "generationId": "exec-b3cafe40-340a-4675-8ca3-06adceaffb62",
+      "essais": 1,
+      "remarque": "Bannière derrière la couturière et fil d’or tendu.",
+      "sha256": "9b719499d68b5d7aa0c28cd6686fdff415ec12fef3a5faee2bae5755dd7069cf"
+    },
+    {
+      "clef": "granit_t4_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t4_up-chute.webp",
+      "generationId": "exec-3f43e0e3-b739-4daf-a517-495f60041ee4",
+      "essais": 1,
+      "remarque": "Bannière retombée sur l’épaule et main en appui au sol.",
+      "sha256": "9d6fe1a802755a6b42b5d9d5db766d0bb372d3cf765e9a6e588fb4527097c7f4"
+    },
+    {
+      "clef": "granit_t5-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t5-frappe.webp",
+      "generationId": "exec-8aa97a17-386b-47ec-98f2-703c88c221e3",
+      "essais": 1,
+      "remarque": "Deux antérieurs levés et défenses dirigées vers le haut.",
+      "sha256": "5f7cd2c37420f19e0beab88aeb443d73eca5b659e65f2079dd4e5e75b116f9eb"
+    },
+    {
+      "clef": "granit_t5-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t5-chute.webp",
+      "generationId": "exec-18a7ef1f-51b5-40cb-bd76-f4753a529ef4",
+      "essais": 1,
+      "remarque": "Groin au sol et membres repliés sous l’armure.",
+      "sha256": "9b393abd3d91b3745c3e5038764eef481aab35d6a3e75ec7d050874520bee6a7"
     }
   ]
 }
