@@ -397,10 +397,10 @@ export class SceneCombat implements Tableau {
     const clef = `${o.at.col},${o.at.row}`;
     this.murs.get(clef)?.groupe.removeFromParent();
     const etat = o.state ?? 0;
-    const m = o.kind === 'porte' ? this.place.porte(RANG, etat) : this.place.mur(RANG * 1.04, this.assiege ? etat : 1, o.at.row + 5);
+    const m = o.kind === 'porte' ? this.place.porte(RANG, etat) : this.place.mur(RANG * 1.04, etat, o.at.row + 5);
     m.position.copy(centreHex(o.at, this.y0));
     /* le mur d'une place est droit : on gomme le décalage d'un rang sur deux ; une ruine reste sur sa case */
-    if (this.assiege) m.position.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
+    m.position.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
     this.scene.add(m);
     this.murs.set(clef, { groupe: m, etat });
   }
