@@ -29,21 +29,31 @@
       taux de victoire des premières semaines), et pas seulement à l'œil.
 
 ## 4. Lisibilité
-- [ ] Tous les lieux de la carte sont très distincts et très visibles.
-- [ ] Même exigence pour les bâtiments cliquables des châteaux et pour les combats.
+- [x] Tous les lieux de la carte sont très distincts et très visibles. Deux genres de lieux n'ont jamais la même allure
+      (`carte/lieux.test.ts` : 25 genres, 52 allures sur une carte), chacun scintille tant qu'il a quelque chose à
+      donner (`lueurs.test.ts`), et son drapeau porte les armes de son maître (`ui/blason.ts`).
+- [x] Même exigence pour les bâtiments cliquables des châteaux et pour les combats. Aucun ouvrage n'en cache un autre
+      (`cite/plan.test.ts`), un échafaudage se dresse là où l'on peut bâtir. En bataille, chaque troupe porte l'écu de
+      sa maison, et sur un téléphone tenu droit toutes tiennent entières dans l'écran (photo 390×844).
 
 ## 5. Achats et interface
-- [ ] Acheter un bâtiment, un héros, des combattants : simple, très clair, le moins de clics possible, instantané.
-- [ ] Étudier ce que HMM3 et HMM4 font bien dans leur interface, et reprendre les bonnes idées
-      (tout recruter d'un coup, clic droit pour l'info, double-clic, raccourcis, héros suivant…).
+- [x] Acheter un bâtiment, un héros, des combattants : simple, très clair, le moins de clics possible, instantané.
+      Depuis la cité : un ouvrage en deux touches (son échafaudage, « Bâtir »), toutes les recrues en une
+      (« Tout recruter »), un héros en deux (l'auberge, « Engager »).
+- [x] Étudier ce que HMM3 et HMM4 font bien dans leur interface, et reprendre les bonnes idées
+      (tout recruter d'un coup, clic droit pour l'info, double-clic, raccourcis, héros suivant…). Tout y est : les
+      touches sont dans `jeu/aventure.tsx`, `jeu/cite.tsx` et `jeu/combat.tsx`, et un résultat rapide se refuse.
 - [ ] Interface très belle.
 
 ## 6. Beauté et fluidité
 - [ ] Extrêmement beau **et** jamais saccadé : un jeu de 2025, pas des années 2000. Budget d'images mesuré.
+      Les iPhone récents partent au niveau haut et en redescendent seuls s'ils peinent (`rendu/qualite.ts`,
+      `rendu/moteur.ts`) ; la cadence sur un vrai appareil reste à mesurer.
 
 ## 7. Histoire et humour
-- [ ] Des anecdotes historiques, avec leurs références, rattachées aux endroits clés.
-- [ ] Les héros sont les cousins : ton humoristique, à cultiver.
+- [x] Des anecdotes historiques, avec leurs références, rattachées aux endroits clés (`content/anecdotes.ts` : une source
+      par anecdote, et ce que le jeu invente est dit ; `anecdotes.test.ts`).
+- [x] Les héros sont les cousins : ton humoristique, à cultiver (`content/heroes.ts`, `content/repliques.ts`).
   - **Loïc** : spécialiste de la crypto-monnaie, hyper tête en l'air, oublie tout, tout le temps malade.
   - **Anastasia** : la femme d'affaires, hyper indépendante.
   - **Clotilde** : la médecin hyper sportive.
@@ -56,8 +66,9 @@
 - [x] Hyper simple : jouer seul, ou jouer à plusieurs. Seul : « Jouer seul », son cousin, « En route ! ».
 
 ## 9. PC et iPhone
-- [ ] Hyper jouable à la souris **et au pavé tactile** (défilement à deux doigts, pincement).
-- [ ] Hyper jouable au doigt sur iPhone : intuitif, optimal.
+- [x] Hyper jouable à la souris **et au pavé tactile** (défilement à deux doigts, pincement) : `carte/camera.test.ts`.
+- [ ] Hyper jouable au doigt sur iPhone : intuitif, optimal. Gestes vérifiés (`carte/camera.test.ts`), boutons de
+      bataille nommés ; reste à l'essayer sur un vrai iPhone, ce que personne n'a encore fait ici.
 
 ## 9 bis. Rythme (demande du 26 décembre)
 - [x] Déplacement du héros sur la carte, déplacement et animations des troupes en combat : **au bon rythme**,
