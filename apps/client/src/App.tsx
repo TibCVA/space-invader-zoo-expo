@@ -11,6 +11,7 @@ import { Guide } from './jeu/guide.js';
 import { Accueil, NouvellePartie, Options, PartiesGardees, reprendre } from './jeu/menus.js';
 import { regie } from './jeu/regie.js';
 import { Presentations } from './jeu/rivaux.js';
+import { FinDuSiege, LeconDeMimi } from './jeu/siege.js';
 import { Rupture, SuiviEnLigne } from './jeu/suivi.js';
 import { MotDuRetour } from './jeu/tablee.js';
 import { abonnerRappels, partiesEnAttente, titreDocument } from './online/rappels.js';
@@ -38,6 +39,7 @@ function Ecrans(): ReactElement {
   const decor = utiliser(regie().etat, (e) => e.decor);
   const lieu = utiliser(regie().etat, (e) => e.lieu);
   const enPartie = r.name.startsWith('partie');
+  const siege = r.name === 'siege';
   const repris = useRef(false);
   const attentes = useSyncExternalStore(abonnerRappels, partiesEnAttente);
   useEffect(() => void (document.title = titreDocument(TITRE, attentes)), [attentes]);
@@ -48,7 +50,7 @@ function Ecrans(): ReactElement {
     if (r.name === 'nouvelle-partie' || (enPartie && !jeu)) regie().devancer();
     if (!enPartie) {
       repris.current = false;
-      if (lieu === 'menu') void regie().accueillir();
+      if (lieu === 'menu' && r.name !== 'siege') void regie().accueillir();
       return;
     }
     if (!jeu) {
@@ -67,6 +69,12 @@ function Ecrans(): ReactElement {
     })();
   }, [r, jeu, monde, enPartie]);
 
+  useEffect(() => {
+    if (!siege) return;
+    void regie().ouvrirLeSiege();
+    return () => regie().quitterLeSiege();
+  }, [siege]);
+
   return (
     <>
       {!enPartie && !decor && lieu === 'menu' ? <div className="toile" /> : null}
@@ -82,6 +90,13 @@ function Ecrans(): ReactElement {
           <FinDePartie />
           <Passation />
           {enLigne ? <MotDuRetour code={enLigne} /> : null}
+        </>
+      ) : null}
+      {siege && jeu ? (
+        <>
+          <EcranCombat />
+          <LeconDeMimi />
+          <FinDuSiege />
         </>
       ) : null}
       {enPartie ? <Annonces /> : null}

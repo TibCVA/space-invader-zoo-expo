@@ -12,6 +12,7 @@ import { capacite } from '../logique/mots.js';
 import { effetsSort } from '../logique/effets.js';
 import { difficulteDe, LIBELLES_DIFFICULTE, TONS_DIFFICULTE } from '../screens/estimation.js';
 import { nombre, pluriel } from '../screens/format.js';
+import { navigate, route } from '../router.js';
 import { getState, poserNotice, useApp } from '../state/store.js';
 import { Bouton, bulle, couleurDe, Cout, Creature, Fanion, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, Portrait, sonner, style } from '../ui/bases.js';
 import { livreeDe } from '../ui/blason.js';
@@ -391,7 +392,7 @@ function Retraite({ g, c, camp, fermer, attente, partir }: { g: GameState; c: Co
   const refus = refusDeFuir(g, c, camp) ?? attente;
   const sesTresors = tresors.length > 1 ? `ses ${tresors.length} trésors` : tresors.length ? 'son trésor' : null;
   return (
-    <Fenetre titre="Quitter le champ ?" onFermer={fermer} large={620} pied={<Bouton id="tenir-bon" genre="or" onClick={fermer}>Tenir bon</Bouton>}>
+    <Fenetre titre="Quitter le champ ?" onFermer={fermer} large={620} pied={<>{route().name === 'siege' ? <Bouton id="quitter-siege" onClick={() => navigate({ name: 'accueil' })}>Revenir à l’accueil</Bouton> : null}<Bouton id="tenir-bon" genre="or" onClick={fermer}>Tenir bon</Bouton></>}>
       <h4 className="laisse">Dans les deux cas, vous laissez ces troupes</h4>
       <div className="rangee-laissee">
         {troupes.map((x) => <Creature key={x.uid} pile={{ creature: x.creature, count: x.count }} />)}
@@ -762,7 +763,7 @@ function gainsDe(b: Bilan, g: GameState, moi: string | undefined): { butin: Part
   }
   return { butin, objets: [...objets] };
 }
-function Pertes({ b, camp, titre }: { b: Bilan; camp: Camp; titre: string }): ReactElement {
+export function Pertes({ b, camp, titre }: { b: Bilan; camp: Camp; titre: string }): ReactElement {
   const l = b.avant.units.filter((u) => u.side === camp).map((u) => ({ u, n: u.startCount - (b.apres.units.find((x) => x.uid === u.uid)?.count ?? 0) })).filter((x) => x.n > 0);
   return (
     <div style={{ marginBottom: 14 }}>

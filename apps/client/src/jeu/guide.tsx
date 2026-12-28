@@ -1,8 +1,9 @@
 /** Le conseil d'Agathe, ou de Mimi si Agathe est de la partie : une chose à la fois, au moment où elle sert. */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { heroOfSide, regles } from '@auvergne/engine';
 import { proprietaireLieu } from '../carte/pavois.js';
 import { offresRecrues } from '../screens/cite-offres.js';
-import { useApp } from '../state/store.js';
+import { getState, useApp } from '../state/store.js';
 import { Bouton } from '../ui/bases.js';
 import { TELEPHONE, utiliser } from '../ui/magasin.js';
 import { regie, type Lieu } from './regie.js';
@@ -33,7 +34,10 @@ const CONSEILS: readonly Conseil[] = [
   { id: 'sortir', lieu: 'cite', titre: 'On ne vit pas que de murs', texte: 'Prenez une troupe de la garnison, posez-la chez votre héros : un clic pour prendre, un clic pour poser. Puis retournez sur la carte.', quand: () => true, fait: () => false },
   { id: 'finir', lieu: 'carte', titre: 'La journée est faite ?', texte: 'Quand plus personne ne peut marcher, le sablier en bas à droite termine le tour. Demain, tout le monde aura de nouvelles jambes.', quand: (s) => { const h = heros(s); return Boolean(h && h.movement < 200); }, fait: (s) => (s.game?.turn ?? 1) > 1 },
   { id: 'mine', lieu: 'carte', titre: 'La richesse est sous terre', texte: 'Une mine à vos couleurs rapporte tous les jours, même quand vous dormez. Elle a souvent un gardien. Il dort aussi, mais moins bien.', quand: (s) => (s.game?.turn ?? 1) > 1, fait: (s) => mines(s) > 0 },
-  { id: 'combat', lieu: 'combat', titre: 'À vous de jouer', texte: doigt ? 'Cases vertes : votre troupe peut y marcher. Ennemi en rouge : touchez-le pour voir les dégâts, puis encore pour frapper. De dos, ça fait plus mal, et il ne riposte pas toujours.' : 'Cases vertes : votre troupe peut y marcher. Ennemi en rouge : survolez-le pour lire les dégâts, cliquez pour frapper. Le côté du curseur choisit le côté de l’attaque. De dos, ça fait plus mal.', quand: () => true, fait: () => false },
+  { id: 'combat', lieu: 'combat', titre: 'À vous de jouer', texte: `${doigt ? 'Touchez une case verte pour y marcher, un ennemi en rouge pour lire les dégâts, puis encore pour frapper.' : 'Cliquez une case verte pour y marcher, un ennemi en rouge pour frapper : le côté du curseur choisit le côté de l’attaque.'} De dos, ça fait plus mal.`, quand: () => true, fait: () => false },
+  { id: 'ranger', lieu: 'combat', titre: 'Chacun à sa place', texte: 'Avant le premier coup, glissez vos troupes sur les cases claires : les tireurs derrière, les costauds devant. Pas envie ? « Au combat ! », et c’est parti.', quand: (s) => Boolean(s.game?.combat?.placement), fait: () => false },
+  { id: 'siege', lieu: 'combat', titre: 'Toc toc', texte: 'Votre catapulte tire toute seule, une pierre par round. Attendez la brèche hors de portée des tours, puis entrez tous ensemble.', quand: (s) => Boolean(s.game?.combat?.catapulte && s.game.combat.attacker.player === s.localPlayer), fait: () => false },
+  { id: 'sort', lieu: 'combat', titre: 'Et un sort par-dessus', texte: 'Le livre lance un sort par round, sans prendre le tour de personne : lancez d’abord, frappez ensuite.', quand: (s) => Boolean(s.game?.combat && regles(s.game.combat).sortGratuit && (heroOfSide(s.game, s.game.combat, s.game.combat.attacker.player === s.localPlayer ? 0 : 1)?.spells.length ?? 0) > 0), fait: () => false },
   { id: 'attendre', lieu: 'combat', titre: 'L’art de ne rien faire', texte: 'Le sablier fait attendre une troupe jusqu’à la fin du round. Laissez l’ennemi s’avancer, puis frappez le premier. C’est mesquin. C’est excellent.', quand: () => true, fait: () => false },
   { id: 'niveau', lieu: 'carte', titre: 'Second héros, second souffle', texte: 'La taverne d’une cité loue des héros. Le premier se bat, le second ramasse. À la fin, ils se disputent le mérite.', quand: (s) => (s.game?.turn ?? 1) >= 4 && (mienne(s)?.resources.ecus ?? 0) > 3500, fait: (s) => (mienne(s)?.heroes.length ?? 0) > 1 },
 ];
@@ -62,7 +66,7 @@ const conseillere = (s: AppState): keyof typeof VOIX => (s.setup?.players.some((
 /** Les conseils de bataille se donnent avant la bataille : pendant, ils cacheraient les troupes. Un par combat. */
 export function ConseilDeBataille(): ReactElement | null {
   const qui = useApp(conseillere);
-  const [c] = useState(() => (localStorage.getItem('auvergne.guide.v1') === 'non' ? undefined : CONSEILS.find((x) => x.lieu === 'combat' && !lire().includes(x.id))));
+  const [c] = useState(() => (localStorage.getItem('auvergne.guide.v1') === 'non' ? undefined : CONSEILS.find((x) => x.lieu === 'combat' && !lire().includes(x.id) && x.quand(getState()))));
   useEffect(() => {
     if (c) retenir([...new Set([...lire(), c.id])]);
   }, [c]);

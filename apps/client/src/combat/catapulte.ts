@@ -25,7 +25,7 @@ export class Catapulte {
   }
 
   static async creer(t: Theatre, effets: Effets, en: THREE.Vector3): Promise<Catapulte> {
-    const m = await exemplaire('catapulte', 1.12, { habit: { horsCarte: true } });
+    const m = await exemplaire('catapulte', 1.02, { habit: { horsCarte: true } });
     const c = new Catapulte(t, effets, m.children[0]!);
     m.rotation.y = Math.PI / 2;
     c.groupe.add(m);

@@ -144,6 +144,10 @@ export function Accueil(): ReactElement {
             Jouer seul
             <small>contre l’ordinateur</small>
           </Bouton>
+          <Bouton id="siege" taille="grand" icone="tour" onClick={() => navigate({ name: 'siege' })}>
+            Un siège pour commencer
+            <small>10 min</small>
+          </Bouton>
           <Bouton id="en-ligne" taille="grand" icone="cloche" onClick={() => navigate({ name: 'en-ligne' })}>
             Avec les cousins
             {enAttente ? <small className="puce bon">à vous !</small> : <small>chacun chez soi</small>}

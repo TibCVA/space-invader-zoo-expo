@@ -18,7 +18,7 @@ import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
 import { derniereEnLigne, partieReprenable } from '../state/persistence.js';
-import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, resteUnHumain, selectionner, subscribe } from '../state/store.js';
+import { chargerPartie, passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, quitterPartie, resteUnHumain, selectionner, subscribe, viderSauvegarde } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { couleurDe, imgHeros } from '../ui/bases.js';
 import { magasin } from '../ui/magasin.js';
@@ -192,6 +192,37 @@ export class Regie {
     }
     if (this.etat.lire().lieu === 'carte' && !this.ouvre) demarrerTheme('aventure');
     void this.suivre();
+  }
+
+  /** Le siège d'ouverture : une bataille montée d'avance, sans carte autour. La partie en cours, déjà gardée, attend son tour. */
+  async ouvrirLeSiege(): Promise<void> {
+    const voulu = (): boolean => route().name === 'siege';
+    this.poser({ bilan: null, chargement: { texte: 'On sort les échelles de la grange…', k: 0.2 } });
+    void viderSauvegarde();
+    try {
+      const siege = await (await import('../state/siege.js')).siegeDOuverture();
+      if (!voulu()) return this.patienter(null);
+      this.quitterCombat();
+      this.quitterCite();
+      this.moteur.reposer();
+      this.carte?.liberer();
+      this.carte = null;
+      this.mondeCharge = null;
+      chargerPartie({ ...siege, demo: true });
+      this.poser({ lieu: 'combat', combat: null, cite: null, prelude: null, fin: null, annonces: [], jour: null, passation: null });
+      this.fermerVitrine();
+      await this.livrer();
+    } catch {
+      this.patienter(null);
+    }
+    if (!voulu() || this.combat) return;
+    navigate({ name: 'accueil' }, true);
+    poserNotice('Le siège n’a pas pu se monter. Réessayez dans un instant.');
+  }
+
+  quitterLeSiege(): void {
+    quitterPartie();
+    this.quitter();
   }
 
   private async deplierLaCarte(game: GameState, world: WorldMap, moi: PlayerId): Promise<void> {
@@ -934,8 +965,11 @@ export class Regie {
   /** Le résultat proposé convient : cette fois, l'ordre part. */
   accepter(): void {
     if (!this.etat.lire().bilan?.propose) return;
-    if (this.ordonner({ type: 'AutoResolveCombat' }).ok) void this.fermerBilan();
-    else this.refuser();
+    const { bilan } = this.etat.lire();
+    if (!this.ordonner({ type: 'AutoResolveCombat' }).ok) this.refuser();
+    /* au siège d'ouverture, il n'y a pas de carte où revenir : le mot de la fin prend la suite */
+    else if (route().name === 'siege') this.poser({ bilan: { ...bilan!, propose: false } });
+    else void this.fermerBilan();
   }
 
   /** Il ne convient pas : la même bataille, mêmes troupes, est à mener soi-même. */

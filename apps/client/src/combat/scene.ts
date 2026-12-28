@@ -415,7 +415,7 @@ export class SceneCombat implements Tableau {
       this.ouvrages.push({ cases, en, face, e });
     }
     if (!c.catapulte) return;
-    const [x, z] = [CX - PAS * 8.9, CZ + RANG * 1.6];
+    const [x, z] = [CX - PAS * 8.75, CZ - RANG * 0.9];
     /* sans son modèle, la pierre part quand même */
     this.machine = await Catapulte.creer(this.theatre, this.effets, new THREE.Vector3(x, this.relief.hauteur(x, z), z)).catch(() => null);
     if (this.machine) this.scene.add(this.machine.groupe);
@@ -1389,7 +1389,7 @@ export class SceneCombat implements Tableau {
     /* en portrait, c'est la rangée la plus proche qui déborde : ses deux bouts tiennent, ailes et effectifs compris ;
        sur un écran court, c'est la hauteur, moins les 215 points que prennent les boutons du haut et du bas */
     if (this.portrait) return Math.max(2.6 / (v * c.aspect) + 7.25 * PAS * Math.cos(DROIT[1]), 3.65 / (v * (1 - 215 / this.toile.h)));
-    return THREE.MathUtils.clamp(Math.max((18.6 * PAS) / 2 / (v * c.aspect), (11.6 * RANG * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
+    return THREE.MathUtils.clamp(Math.max(((this.machine ? 19.6 : 18.6) * PAS) / 2 / (v * c.aspect), (11.6 * RANG * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
   }
 
   private ras = 0;
