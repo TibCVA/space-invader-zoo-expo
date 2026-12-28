@@ -62,7 +62,7 @@ const PATIENCE_MS = 6000;
 /** L'air du guet ne revient pas plus souvent. */
 const REPOS_DU_GUET = 240;
 /** Morceaux comprimés gardés en mémoire ; les autres reviennent du cache du navigateur. */
-const GARDES = 3;
+const GARDES = 4;
 /** Un cinquantième de seconde de silence, pour débloquer une platine. */
 const SILENCE = `data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACA${'gICA'.repeat(53)}`;
 
@@ -70,6 +70,8 @@ interface Platine {
   readonly el: HTMLAudioElement;
   readonly gain: GainNode;
   morceau: Morceau | null;
+  /** Vrai dès qu'elle a joué : elle n'a plus besoin d'un geste. */
+  ouverte: boolean;
   /** Fin prévue du fondu de sortie, à l'horloge du contexte. */
   libre: number;
 }
@@ -101,6 +103,8 @@ export class Musique {
   private minuteur: ReturnType<typeof setTimeout> | null = null;
   private endormi = false;
   private readonly fichiers = new Map<Morceau, Promise<string | null>>();
+  /** Morceaux redemandés après un échec de lecture. */
+  private readonly redemandes = new Set<Morceau>();
   private file: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly graph: AudioGraph) {
@@ -131,14 +135,16 @@ export class Musique {
         gain.gain.value = 0;
         this.graph.ctx.createMediaElementSource(el).connect(gain);
         gain.connect(this.sortie);
-        const p: Platine = { el, gain, morceau: null, libre: 0 };
+        const p: Platine = { el, gain, morceau: null, ouverte: false, libre: 0 };
         el.addEventListener('ended', () => this.fini(p));
         el.addEventListener('timeupdate', () => this.surveiller(p));
+        el.addEventListener('error', () => this.illisible(p));
         this.platines.push(p);
         el.src = SILENCE;
-        el.play().catch(() => undefined);
       }
     }
+    /* le premier geste a pu se perdre pendant que le jeu se chargeait : on réessaie au suivant */
+    for (const p of this.platines) if (!p.ouverte && !p.morceau && p.el.paused) p.el.play().then(() => (p.ouverte = true), () => undefined);
     this.relancer();
   }
 
@@ -295,19 +301,13 @@ export class Musique {
     const jeton = (this.jeton += 1);
     const perime = (): boolean => jeton !== this.jeton;
     this.vise = morceau;
-    const secours = (): void => {
-      if (perime() || !this.joue) return;
-      this.compositeur ??= new Composer(this.graph);
-      this.compositeur.setIntensity(this.palier);
-      this.compositeur.play(this.joue === 'siege' ? 'combat' : this.joue, this.region);
-    };
-    const patience = setTimeout(secours, PATIENCE_MS);
+    const patience = setTimeout(() => !perime() && this.secourir(), PATIENCE_MS);
     const url = this.platines.length > 0 ? await this.chercher(morceau) : null;
     clearTimeout(patience);
     if (perime()) return;
     if (url === null) {
       this.vise = null;
-      return secours();
+      return morceau === 'guet' ? this.suivant(2) : this.secourir();
     }
     const p = this.platines.filter((x) => x !== this.actuelle).sort((x, y) => x.libre - y.libre)[0] as Platine;
     /* la platine finit peut-être encore le fondu d'avant : on l'abrège, sans la couper net */
@@ -318,7 +318,7 @@ export class Musique {
     }
     p.el.src = url;
     p.morceau = morceau;
-    if (a > 0) p.el.addEventListener('loadedmetadata', () => void (p.el.currentTime = a), { once: true });
+    p.el.onloadedmetadata = a > 0 ? () => void (p.el.currentTime = a) : null;
     this.actuelle = p;
     this.vise = null;
     this.entendus = [...this.entendus.filter((m) => m !== morceau), morceau];
@@ -329,8 +329,30 @@ export class Musique {
     this.compositeur?.stop(1800);
     if (this.endormi) return;
     /* refusé hors d'un geste : le prochain geste relancera */
-    await p.el.play().catch(() => undefined);
-    if (this.joue === 'aventure') void this.chercher('bataille');
+    await p.el.play().then(() => this.redemandes.delete(morceau), () => undefined);
+    if (this.joue === 'aventure') for (const m of ['guet', 'bataille'] as const) void this.chercher(m);
+  }
+
+  private secourir(): void {
+    if (!this.joue) return;
+    this.compositeur ??= new Composer(this.graph);
+    this.compositeur.setIntensity(this.palier);
+    this.compositeur.play(this.joue === 'siege' ? 'combat' : this.joue, this.region);
+  }
+
+  /**
+   * Fichier abîmé, ou perdu : Safari oublie parfois ceux qu'on garde quand la page dort
+   * longtemps. On le redemande une fois ; s'il échoue encore, le compositeur prend la relève.
+   */
+  private illisible(p: Platine): void {
+    const { morceau } = p;
+    if (p !== this.actuelle || !morceau) return;
+    const a = p.el.currentTime;
+    this.actuelle = null;
+    this.fichiers.delete(morceau);
+    if (this.redemandes.has(morceau)) return this.secourir();
+    this.redemandes.add(morceau);
+    void this.lancer(morceau, a, 0.4);
   }
 
   /** Les batailles s'enchaînent sans trou : la reprise part pendant que la fin résonne. */

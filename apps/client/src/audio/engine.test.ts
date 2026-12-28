@@ -249,6 +249,8 @@ class FakeContext {
 class FakeAudio {
   static tous: FakeAudio[] = [];
   static geste = true;
+  static abimes: RegExp | null = null;
+  onloadedmetadata: (() => void) | null = null;
   src = '';
   preload = '';
   paused = true;
@@ -261,9 +263,8 @@ class FakeAudio {
   constructor() {
     FakeAudio.tous.push(this);
   }
-  addEventListener(nom: string, f: () => void, o?: { once?: boolean }): void {
-    const g = o?.once ? () => (this.ecoutes.set(nom, (this.ecoutes.get(nom) ?? []).filter((x) => x !== g)), f()) : f;
-    this.ecoutes.set(nom, [...(this.ecoutes.get(nom) ?? []), g]);
+  addEventListener(nom: string, f: () => void): void {
+    this.ecoutes.set(nom, [...(this.ecoutes.get(nom) ?? []), f]);
   }
   emettre(nom: string): void {
     for (const f of this.ecoutes.get(nom) ?? []) f();
@@ -271,11 +272,15 @@ class FakeAudio {
   async play(): Promise<void> {
     this.debloque ||= FakeAudio.geste;
     if (!this.debloque) throw new Error('NotAllowedError');
+    if (FakeAudio.abimes?.test(this.src)) {
+      this.emettre('error');
+      throw new Error('NotSupportedError');
+    }
     if (this.src !== this.joues.at(-1)) {
       this.joues.push(this.src);
       this.currentTime = 0;
       this.ended = false;
-      this.emettre('loadedmetadata');
+      this.onloadedmetadata?.();
     }
     this.paused = false;
   }
@@ -669,6 +674,7 @@ describe('musique', () => {
     delai = 0;
     FakeAudio.tous = [];
     FakeAudio.geste = true;
+    FakeAudio.abimes = null;
     ctx.state = 'running';
     vi.stubGlobal('Audio', FakeAudio);
     vi.stubGlobal('fetch', async (url: string) => {
@@ -806,6 +812,43 @@ describe('musique', () => {
     await courir(1);
     expect(entendus()).toHaveLength(1);
     m.dispose();
+  });
+
+  it('ouvre les deux platines au geste suivant quand le premier s’est perdu', async () => {
+    const { m } = await musique();
+    FakeAudio.geste = false;
+    m.geste();
+    await courir(1);
+    FakeAudio.geste = true;
+    m.geste();
+    await courir(1);
+    FakeAudio.geste = false;
+    m.jouer('combat');
+    await courir(2);
+    m.jouer('siege');
+    await courir(2);
+    expect(entendus()).toContain('siege');
+    m.dispose();
+    expectClean();
+  });
+
+  it('redemande une fois un morceau devenu illisible, puis laisse jouer le compositeur', async () => {
+    const { m } = await musique();
+    m.geste();
+    m.jouer('siege');
+    await courir(5);
+    FakeAudio.tous.find((a) => !a.paused)!.emettre('error');
+    await courir(1);
+    expect(demandes).toEqual(['/son/musique/siege.mp3', '/son/musique/siege.mp3']);
+    expect(entendus()).toContain('siege');
+    FakeAudio.abimes = /festin/;
+    m.jouer('cite_granit');
+    const avant = ctx.createdNodes;
+    await courir(4);
+    expect(demandes.filter((u) => u.includes('festin'))).toHaveLength(2);
+    expect(ctx.createdNodes - avant).toBeGreaterThan(20);
+    m.dispose();
+    expectClean();
   });
 
   it('coupée, ne télécharge rien ; rallumée, joue le thème du moment', async () => {

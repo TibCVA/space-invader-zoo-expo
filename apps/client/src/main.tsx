@@ -21,10 +21,9 @@ import { brancherAudio } from './son.js';
 bootstrapEngine();
 brancherAudio();
 applySettings(loadSettings());
-/* le son attend un geste : les navigateurs l'exigent, et c'est poli. Au doigt, seul le lever compte ;
-   on réessaie à chaque fois, car un appel téléphonique peut couper le son en route */
-window.addEventListener('pointerdown', (e) => void (e.pointerType === 'mouse' && eveillerAudio()));
-for (const geste of ['pointerup', 'keydown']) addEventListener(geste, eveillerAudio);
+/* le son attend un geste : les navigateurs l'exigent, et c'est poli. Au doigt, seul le lever compte, et Safari
+   n'ouvre sûrement le son qu'à `touchend` et `click` ; on réessaie à chaque fois, car un appel peut le couper en route */
+for (const geste of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(geste, eveillerAudio);
 /* un morceau du jeu a disparu du serveur : une nouvelle version est en ligne */
 addEventListener('vite:preloadError', morceauManquant);
 
