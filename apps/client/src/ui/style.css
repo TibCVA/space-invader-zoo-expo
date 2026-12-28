@@ -191,14 +191,26 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
 a{color:#ffd879}
 
 /* ── Quêtes ── */
-.suivi-q{display:grid;gap:4px;padding:8px 10px;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%}
-.suivi-q>span{display:flex;align-items:center;gap:7px;min-height:26px;font-size:.92em}
-.suivi-q img,.suivi-q svg{width:24px;height:24px;object-fit:contain;flex:none}
+.suivi-q{padding:0;overflow:hidden}.suivi-q button{display:grid;gap:1px;padding:3px 10px 5px;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%;background:none;border:0}.suivi-q button:hover{background:#ffe3a014}
+.suivi-q .but-q,.reste-q>span{display:flex;align-items:center;gap:7px;min-height:22px;font-size:.92em}
+.suivi-q .but-q{min-height:30px;padding:3px 10px;color:#ffe3a0;background:linear-gradient(90deg,#5a3f1488,#5a3f1422);border-bottom:1px solid #a57a3366}.suivi-q .but-q:hover{background:#6b4b1a99}.but-q small{font-weight:700;font-size:1.05em}.but-q.alerte,.but-q.alerte small{color:#ff9c86}
+.fanions-q{display:flex;gap:3px;margin-left:auto}.suivi-q .fanions-q .fanion-q{margin:0;width:12px}.fanion-q.tombe{opacity:.25}.fanions-q+small{margin-left:0!important}
+.suivi-q img,.suivi-q svg{width:21px;height:21px;object-fit:contain;flex:none}
 .suivi-q small{margin-left:auto;color:#ffe3a0}.suivi-q .jalons,.suivi-q .fanion-q{margin-left:auto}
 .suivi-q .pris{opacity:.6}.fanion-q{width:14px;height:16px;clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
 .jalons{display:inline-flex;gap:4px}
 .jalons i{width:10px;height:10px;transform:rotate(45deg);border:1px solid #a57a33;background:#0a0f17;border-radius:2px}
 .jalons i.fait{background:linear-gradient(135deg,#ffe9a8,#e0982c);border-color:#ffe9a8;box-shadow:0 0 7px #ffbe45aa}
+.victoire{display:grid;gap:10px}.victoire h3{color:#ffe3a0;margin-top:4px}.victoire .avec-b{display:flex;align-items:center;justify-content:space-between;gap:10px}.avec-b .btn{flex:none}.victoire ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.but-v{font-size:1.16em;line-height:1.35;text-align:center;padding:12px 16px;border:1px solid #a57a33;border-radius:10px;background:linear-gradient(#5a3f1455,#5a3f1418)}.but-v b{color:#ffd35c}.but-v small{display:block;font-size:.8em;opacity:.85;margin-top:3px}
+.clan-v{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:4px 12px;padding:7px 10px;border-radius:9px;border:1px solid #ffffff1c;border-left:5px solid var(--c);background:#0a0f1788}.clan-v>div{display:grid}.clan-v .btn{grid-column:4}
+.clan-v .etat-v{padding:2px 10px;border-radius:99px;border:1px solid #6fae5c;color:#b6e6a4;font-size:.86em;font-weight:700;white-space:nowrap}.clan-v.sursis .etat-v{border-color:#d0634c;color:#ff9c86}.clan-v.tombe .etat-v{border-color:#ffffff33;color:#a8adb5}
+.clan-v.tombe{filter:grayscale(.85);opacity:.62}.sans-tete{display:grid;place-items:center;width:52px;height:52px}
+.treve-v{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:9px;background:#0a0f1788;border:1px solid #ffffff1c}.treve-v svg{flex:none}.treve-v p{margin:0;line-height:1.3}.treve-v b{color:#ffe3a0}
+.victoire .lots-v{grid-template-columns:repeat(3,minmax(0,1fr))}.lots-v li{display:flex;align-items:center;gap:9px;padding:8px;border-radius:9px;background:#0a0f1766;border:1px solid #ffffff14}.lots-v img{width:44px;height:44px;object-fit:contain;flex:none}.lots-v li>span{display:grid;line-height:1.2;gap:2px}.lots-v b{color:#ffe3a0;font-size:.95em}
+@media (max-width:620px),(max-height:480px){.clan-v{grid-template-columns:auto minmax(0,1fr) auto}.clan-v .etat-v{grid-column:3;grid-row:1/3;justify-self:end}.clan-v .etat-v:has(+.btn){grid-row:1}.clan-v .btn{grid-column:3;grid-row:2}.clan-v>div,.clan-v>.portrait,.clan-v>.sans-tete{grid-row:1/3}}
+@media (max-width:620px){.victoire{gap:7px}.victoire h3{font-size:1.02em;margin-top:2px}.victoire .lots-v{grid-template-columns:minmax(0,1fr);gap:5px}.lots-v li{padding:4px 8px}.lots-v img{width:34px;height:34px}.clan-v{padding:6px 9px;gap:3px 10px}.but-v{font-size:1.02em;padding:7px 10px;line-height:1.25}}
+@media (max-height:480px) and (min-width:621px){.victoire{gap:6px}.victoire h3{font-size:1em;margin:0}.but-v{padding:5px 12px;font-size:1.02em;line-height:1.2}.clans-v{grid-template-columns:repeat(2,minmax(0,1fr))}.clan-v{padding:4px 8px;gap:2px 9px;--t:44px}}
 .quete{display:grid;grid-template-columns:104px 1fr;gap:16px;padding:14px;align-items:center}
 .quete>img{width:104px;height:104px;object-fit:contain;filter:drop-shadow(0 5px 7px #000b)}
 .quete .ico-q{display:grid;place-items:center}

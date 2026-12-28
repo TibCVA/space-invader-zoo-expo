@@ -301,6 +301,7 @@ export type { GabelleReport } from './gabelle.js';
 /* ── Victoire ───────────────────────────────────────────────────────────── */
 
 export {
+  JOURS_SANS_CITE,
   VICTORY_TUNING,
   breakClaim,
   centersHeld,
