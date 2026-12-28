@@ -1,8 +1,10 @@
 /** Chaque créature et chaque héros monté a son dessin, son relief, et des pieds qui tombent juste. */
 import { CREATURE_LIST } from '@auvergne/content';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ANATOMIES } from './anatomie.js';
-import { pleins } from './figurine.js';
+import { Assise } from './assise.js';
+import { pleins, type Figurine } from './figurine.js';
 import { plat } from './modeles.js';
 
 const IMAGES = Object.keys(import.meta.glob('../../public/img/creatures/**/*.webp')).join();
@@ -36,5 +38,15 @@ describe('les figures peintes', () => {
     expect(p[15 * 20 + corps]).toBe(1);
     expect(p[15 * 20 + aile]).toBe(vide);
     expect(p[2 * 20 + corps]).toBe(vide);
+  });
+
+  it('à flanc de colline, la monture se couche sur la pente ; le fantassin reste d’aplomb', () => {
+    const pose = (pattes: number): number => {
+      const f = { groupe: new THREE.Group(), sens: 1, hauteur: 1, pente: 0, pieds: () => [-0.4, 0.4, -0.2, 0.2].slice(0, pattes).map((x) => [x, 0, 0.1]) };
+      new Assise((x) => x * 0.1).poser(f as unknown as Figurine, new THREE.Group(), 0, 0.7);
+      return f.pente;
+    };
+    expect(pose(4)).toBeCloseTo(Math.atan(0.1), 3);
+    expect(pose(2)).toBe(0);
   });
 });

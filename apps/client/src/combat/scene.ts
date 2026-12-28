@@ -52,6 +52,8 @@ interface Pile {
   morte: boolean;
   /** où se pose son effectif, autour de son point d'appui */
   place?: Ecart;
+  /** une autre troupe lui passe-t-elle devant ? */
+  masquee?: boolean;
 }
 
 /** Vue couchée : assez basse pour que le champ ait de la profondeur, assez haute pour lire les cases. */
@@ -702,7 +704,7 @@ export class SceneCombat implements Tableau {
     const tc = nombre(d, 'tourCol');
     const tr = nombre(d, 'tourRow');
     if (!a && tc !== null && tr !== null && c) {
-      c.fig?.contour(0xff4a24, 2.2);
+      c.fig?.contour(0xff4a24, 3.5, 0.9);
       await this.effets.volee(centreHex({ col: tc, row: tr }, this.y0 + 1.15), c.groupe.position, c.h, 5, { carreau: true, couleur: 0xffb060 });
       this.encaisser(c, null, degats, pertes);
       await this.attendre(0.45);
@@ -719,7 +721,7 @@ export class SceneCombat implements Tableau {
     if (riposte) this.mention(a, 'Riposte', 'rouge');
     if (tir) {
       const geste = a.fig?.jouer('tir', undefined, this.vitesse) ?? Promise.resolve();
-      c.fig?.contour(0xff4a24, 2.2);
+      c.fig?.contour(0xff4a24, 3.5, 0.9);
       await this.attendre(0.12);
       const carreau = a.creature.startsWith('granit');
       /* une grosse troupe tire dru : dix traits au plus, l'œil doit pouvoir les suivre */
@@ -1039,6 +1041,12 @@ export class SceneCombat implements Tableau {
     const ray = this.rayon(x, y);
     const p = this.viser(x, y);
     const h = p ? hexDe(p.x, p.z) : null;
+    /* une troupe cachée derrière une autre se touche par son effectif, toujours à découvert */
+    const r = this.moteur.canevas.getBoundingClientRect();
+    for (const q of this.piles.values()) {
+      const e = !q.morte && q.masquee && q.place ? this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position)) : null;
+      if (e && Math.abs(x - r.left - e.x) < 12 && Math.abs(y - r.top - e.y) < 10) return { h: q.hex, u: q.uid, p };
+    }
     let dessus: string | null = null;
     const touches: { q: Pile; loin: number }[] = [];
     for (const q of this.piles.values()) {
@@ -1200,7 +1208,7 @@ export class SceneCombat implements Tableau {
       this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : CAMPS[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
       if (p.fig) this.asseoir(p.fig, c, k, 1 / (1 + vol * 2.2));
       /* une troupe par image cherche sa place : l'œil n'y voit rien, le téléphone non plus */
-      if (!p.place || n++ === tour) p.place = this.ou(p);
+      if (!p.place || n++ === tour) [p.place, p.masquee] = [this.ou(p), this.couverte(p)];
       const q = this.ecran(new THREE.Vector3(...p.place).add(c));
       if (q) p.etiquette.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
     }
@@ -1225,6 +1233,14 @@ export class SceneCombat implements Tableau {
     const l: Ecart[] = this.portrait ? pieds : [sol(sens * pres, PAS * 0.12), sol(-sens * pres, PAS * 0.12), ...pieds];
     l.push([0, p.h * (p.fig?.groupe.scale.x ?? 1) + PAS * 0.1, 0]);
     return l.find((q) => this.degage(p, REGARD.set(c.x + q[0], c.y + q[1], c.z + q[2]))) ?? l[0]!;
+  }
+
+  /** Une troupe plus proche passe-t-elle devant le milieu de son corps ? */
+  private couverte(p: Pile): boolean {
+    const [o, en] = [this.camera.position, p.groupe.position.clone()];
+    en.y += p.h * (p.fig?.groupe.scale.x ?? 1) * 0.5;
+    const [loin, rayon] = [en.distanceTo(o), new THREE.Ray(o, en.sub(o).normalize())];
+    return [...this.piles.values()].some((q) => q !== p && !q.morte && (q.fig?.touche(rayon) ?? Infinity) < loin);
   }
 
   /** La pastille posée là ne couvre-t-elle personne d'autre, ni la pastille d'un voisin ? */
