@@ -210,7 +210,10 @@ def etoffe(rgb, al, fiche):
             # le rouge froid d'une cape, jamais le roux chaud d'une robe de bœuf ou d'un cuir
             w = lisse(0.55, 0.4, np.maximum(g, b) / (r + 1e-3)) * lisse(-0.03, 0.05, (b - g) / (r + 1e-3)) * lisse(0.05, 0.11, r - g)
         elif quoi == 'violet':
-            w = lisse(0.03, 0.09, b - g) * lisse(0.0, 0.05, r - g) * lisse(1.02, 0.9, r / (b + 1e-3))
+            w = lisse(0.04, 0.1, b - g) * lisse(0.03, 0.1, r - g) * lisse(1.55, 1.3, r / (b + 1e-3))
+        elif quoi == 'sapin':
+            # un vert franc, jamais le bleu-vert de l'eau
+            w = lisse(1.0, 1.12, g / (r + 1e-3)) * lisse(1.12, 1.26, g / (b + 1e-3)) * lisse(0.02, 0.05, g - np.minimum(r, b))
         elif quoi == 'vert':
             w = lisse(0.97, 1.08, g / (r + 1e-3)) * lisse(0.9, 1.02, g / (b + 1e-3)) * lisse(0.008, 0.028, g - np.minimum(r, b))
         else:
