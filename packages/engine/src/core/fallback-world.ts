@@ -44,8 +44,7 @@ import {
   SEALS_REQUIRED,
   WEATHER_FALLBACK,
   WEATHER_LABELS,
-  WEATHER_WEIGHTS,
-  WEATHER_KINDS,
+  WEATHER_DRAW,
 } from './constants.js';
 import { content, type WorldModulePack } from './registry.js';
 import { revealFog } from './fog.js';
@@ -556,10 +555,7 @@ export function weatherModifiers(w: WeatherKind): {
 }
 
 export function drawWeather(state: GameState): WeatherKind {
-  return pickWeighted(
-    state.rng,
-    WEATHER_KINDS.map((k) => ({ item: k, weight: WEATHER_WEIGHTS[k] })),
-  );
+  return pickWeighted(state.rng, WEATHER_DRAW);
 }
 
 export function advanceWeather(state: GameState): GameEvent[] {

@@ -105,7 +105,7 @@ const NOMS: Record<string, string> = {
   'sys:protection': 'Protection magique',
   'sys:memoire_foret': 'Mémoire : futaie',
   'sys:memoire_hauteur': 'Mémoire : surplomb',
-  'sys:memoire_brume': 'Mémoire : brume',
+  'sys:memoire_pluie': 'Mémoire : pluie',
   'sys:memoire_rocher': 'Mémoire : rocher',
   'sys:memoire_source': 'Mémoire : source',
 };

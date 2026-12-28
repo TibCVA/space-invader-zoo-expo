@@ -151,14 +151,12 @@ export const SCENES_DES_DAMES: ScenesDesDames = {
     demain: {
       eclaircie: '« Demain, il fera beau. Je n’y suis pour rien, alors je peux le dire. »',
       pluie: 'Lilette lève la cuillère et regarde tomber une goutte. « Demain, pareil, mais partout. »',
-      brume: '« Demain, tu ne verras plus tes pieds. Compte-les avant de partir. »',
       givre: 'La louche est prise dans le chaudron. Lilette tire dessus, sans étonnement. « Du givre, demain. »',
       vent: 'Sur le buffet, la chouette vient de poser une patte sur le chapeau de Lilette. « Du vent, demain. Des crêtes. »',
     },
     apres: {
       eclaircie: '« Et le jour suivant, du soleil. Tu en profiteras pour faire une bêtise. »',
       pluie: '« Le jour suivant, il pleuvra. Les grenouilles sont déjà au courant. »',
-      brume: '« Le jour suivant, la brume. On dira encore que c’est mon chaudron. »',
       givre: '« Le jour suivant, il gèlera. Rentre tes géraniums, et ton avant-garde. »',
       vent: '« Le jour suivant, ça soufflera. Ce que tu perdras, tu le retrouveras chez le voisin. »',
     },

@@ -118,11 +118,10 @@ export const NOMS_SCEAUX: Readonly<Record<SealId, string>> = {
   brumes: 'Marche des Brumes',
 };
 
-/** Nom français des cinq temps. */
+/** Nom français des quatre temps. */
 export const NOMS_METEO: Readonly<Record<WeatherKind, string>> = {
   eclaircie: 'Éclaircie',
   pluie: 'Pluie',
-  brume: 'Brume',
   givre: 'Givre',
   vent: 'Vent',
 };

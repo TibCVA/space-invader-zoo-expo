@@ -6,9 +6,10 @@
  * La scène tient dans `hero.rencontre` : `dame:mimi:<remarque>[:<qui ou quoi>]`,
  * `dame:lilette:<demain>:<après-demain>:<suite>`.
  */
-import { weekOf, type GameEvent, type GameState, type HeroInstance, type MapObject, type PlayerId, type RemarqueDeMimi, type RencontreDef, type WeatherKind } from '../types.js';
+import { weekOf, type GameEvent, type GameState, type HeroInstance, type MapObject, type PlayerId, type RemarqueDeMimi, type RencontreDef } from '../types.js';
 import { armyPower, content, estGrandeCarte } from '../core/index.js';
 import { LEDGER_UID, dataBag, ledgerString, nomDuHeros, setLedgerString } from './common.js';
+import { cielLisible } from './weather.js';
 
 /** Au-dessus, Mimi demande ce qu'on compte en faire ; en dessous, où sont passés les autres. */
 const BOURSE_PLEINE = 20000;
@@ -42,7 +43,7 @@ export function sceneDeLaSemaine(state: GameState, hero: HeroInstance, obj: MapO
   const clef = `dame.${dame}.${hero.owner}`;
   const [semaine, dites = ''] = (ledgerString(state, clef) ?? '').split('@');
   if (semaine === String(weekOf(state.turn))) return null;
-  let scene = `lilette:${state.weather.forecast.join(':')}:${weekOf(state.turn) % scenes.lilette.suites.length}`;
+  let scene = `lilette:${state.weather.forecast.map(cielLisible).join(':')}:${weekOf(state.turn) % scenes.lilette.suites.length}`;
   let memoire = '';
   if (dame === 'mimi') {
     /* une remarque ne se fait qu'une fois ; le reste du temps, elle a d'autres sujets */
@@ -71,8 +72,8 @@ export function dameDef(id: string, state: GameState): RencontreDef | null {
   if (!scenes) return null;
   if (dame === 'lilette') {
     const l = scenes.lilette;
-    const demain = l.demain[quoi as WeatherKind];
-    const apres = l.apres[arg as WeatherKind];
+    const demain = l.demain[cielLisible(quoi)];
+    const apres = l.apres[cielLisible(arg)];
     const choix = l.suites[Number(suite)];
     return demain && apres && choix ? { id, titre: 'Lilette a regardé dans le chaudron', image: '/img/portraits/lilette.webp', texte: `${demain} ${apres}`, choix } : null;
   }

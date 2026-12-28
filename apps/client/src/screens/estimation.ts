@@ -495,7 +495,7 @@ function utiliteDuLieu(o: MapObject): string | null {
     case 'auberge':
       return 'De nouveaux capitaines pour vos tavernes, et une rumeur qui dévoile un lieu.';
     case 'belvedere':
-      return 'De là-haut, tout le pays alentour sort de la brume.';
+      return 'De là-haut, on découvre tout le pays alentour.';
     case 'temple':
       return `+1 de moral pendant ${T.oratoireJours} jours.`;
     case 'fontaine':

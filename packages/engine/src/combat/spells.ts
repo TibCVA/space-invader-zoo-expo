@@ -396,8 +396,9 @@ export function castCombatSpell(
         break;
       }
       case 'weather_shift': {
-        combat.weather = side === 0 ? 'eclaircie' : 'brume';
-        journal(`Le ciel change : ${combat.weather}.`, {
+        /* l'assaillant écarte la pluie ; l'assiégé l'appelle sur les cordes d'en face */
+        combat.weather = side === 0 ? 'eclaircie' : 'pluie';
+        journal(side === 0 ? 'Le ciel se dégage.' : 'Il se met à pleuvoir.', {
           meteo: combat.weather,
         });
         break;

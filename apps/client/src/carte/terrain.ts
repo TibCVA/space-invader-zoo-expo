@@ -283,7 +283,7 @@ export class Terrain {
         float pav=smoothstep(.2,.66,pe.r+(menu-.5)*.42+(grain-.5)*.24)*sec; couche(sol,5.,xz,.9,pav,.72,.9);
         /* la grève : galets gris, vase, puis le fond sous l'eau */
         float gr=smoothstep(.82,.62,dEau+(menu-.5)*.26+(grain-.5)*.12+(moyen-.5)*.24)*max(raide,smoothstep(.66,.6,dEau)); if(gr>.004){ Sol g=sol; couche(g,4.,xz,.62,1.,.8,.7); float lg=dot(g.c,vec3(.3,.6,.1)); g.c=mix(g.c,vec3(1.34,1.22,.98)*lg,.72)*(.7+.5*grain); sol.c=mix(sol.c,g.c,gr); sol.n=mix(sol.n,g.n,gr); sol.r=mix(sol.r,g.r,gr); }
-        float mouille=clamp(smoothstep(.80,.60,dEau+(menu-.5)*.08)+uMouille*.55+ma.b*.15,0.,1.); sol.c*=mix(1.,.5,mouille); sol.r=mix(sol.r,.5,mouille*.8);
+        float mouille=clamp(smoothstep(.80,.60,dEau+(menu-.5)*.08)+uMouille*.38+ma.b*.15,0.,1.); sol.c*=mix(1.,.5,mouille); sol.r=mix(sol.r,.5,mouille*.8);
         float prof=smoothstep(.64,.14,dEau); if(prof>0.){ sol.c*=mix(vec3(1.),vec3(.42,.72,.66),prof);
           #ifndef LEGER
             float ca=min(texture2D(uRides,xz*.42+uT*vec2(.021,.013)).a,texture2D(uRides,xz*.55+.4-uT*vec2(.017,.024)).a); sol.c*=1.+ca*1.7*(1.-uNuit*.8)*smoothstep(0.,.25,prof);
@@ -298,6 +298,8 @@ export class Terrain {
         if(uAnneau.w>.001) sol.c*=mix(1.,.5,smoothstep(1.,.15,length((xz-uAnneau.xy)*vec2(1.5,2.1)))*uAnneau.w);
         diffuseColor.rgb=sol.c;`,
       fragRugosite: 'roughnessFactor=sol.r;',
+      /* sous la neige, on suit encore la route : les pas et les roues l'ont dégagée */
+      fonte: 'max(pav,cheval)*.8',
       fragNormale: /* glsl */ `{ vec3 nn=normalize(nMonde+sol.n*.9); normal=normalize((viewMatrix*vec4(nn,0.)).xyz); }`,
       fragEmission: /* glsl */ `
         if(uSurvol.z>0.){ vec2 c=abs(vMonde.xz-uSurvol.xy-.5); float d=max(c.x,c.y); float q=length(max(c-.34,0.))-.1; float li=smoothstep(.05,.0,abs(q))*step(d,.6); totalEmissiveRadiance+=mix(vec3(1.,.8,.35),vec3(1.,.25,.15),uSurvol.w)*li*uSurvol.z*.9; }

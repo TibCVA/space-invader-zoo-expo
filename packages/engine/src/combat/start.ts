@@ -432,8 +432,6 @@ export function weatherLabel(w: CombatState['weather']): string {
       return 'éclaircie';
     case 'pluie':
       return 'pluie';
-    case 'brume':
-      return 'brume';
     case 'givre':
       return 'givre';
     case 'vent':

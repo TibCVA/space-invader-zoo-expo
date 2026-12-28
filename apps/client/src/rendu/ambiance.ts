@@ -32,12 +32,12 @@ const CLEFS: Clef[] = [
   { h: 1, hauteur: 44, azimut: 50, soleil: 0xc3d4f2, force: 2.9, zenith: 0x263753, horizon: 0x5b7090, sol: 0x2c333d, ambiante: 1, brume: 0x51647f, expo: 1.95, nuit: 1, sature: 0.92 },
 ];
 
+/** Aucun temps ne voile la carte : l'air du lointain (`brume`) reste à peu près celui d'un beau jour. */
 const METEO: Record<WeatherKind, { soleil: number; gris: number; brume: number }> = {
   eclaircie: { soleil: 1, gris: 0, brume: 1 },
   vent: { soleil: 0.95, gris: 0.1, brume: 0.8 },
-  pluie: { soleil: 0.42, gris: 0.7, brume: 1.7 },
-  brume: { soleil: 0.55, gris: 0.55, brume: 3 },
-  givre: { soleil: 0.85, gris: 0.35, brume: 1.3 },
+  pluie: { soleil: 0.58, gris: 0.5, brume: 1.05 },
+  givre: { soleil: 0.85, gris: 0.35, brume: 1 },
 };
 
 /** Les passes de filtrage du ciel, telles que Three les enchaîne (version figée dans package.json). */
@@ -116,7 +116,8 @@ export class Ambiance {
     const t = THREE.MathUtils.smoothstep((h - a.h) / (b.h - a.h), 0, 1);
     const m = (x: number, y: number): number => x + (y - x) * t;
     const col = (x: number, y: number): THREE.Color => new THREE.Color(x).lerp(new THREE.Color(y), t);
-    const w = METEO[this.meteo];
+    /* une partie commencée avant le retrait de la brume s'ouvre par temps clair */
+    const w = METEO[this.meteo] ?? METEO.eclaircie;
     const gris = (c: THREE.Color): THREE.Color => {
       const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
       return c.lerp(new THREE.Color(l * 0.82, l * 0.86, l * 0.92), w.gris);

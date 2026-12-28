@@ -221,13 +221,13 @@ describe('mécaniques de faction', () => {
     expect(hasEffect(plain.combat.units[0], FX.forest)).toBe(false);
   });
 
-  it('Mémoire de la Forêt : brume, hauteur et rocher ont chacun leur effet', () => {
-    const mist = makeBattle({
+  it('Mémoire de la Forêt : pluie, hauteur et rocher ont chacun leur effet', () => {
+    const averse = makeBattle({
       attackerArmy: army(['ermitage_t3', 10]),
       defenderArmy: army(['granit_t1', 10]),
-      weather: 'brume',
+      weather: 'pluie',
     });
-    expect(hasEffect(mist.combat.units[0], FX.mist)).toBe(true);
+    expect(hasEffect(averse.combat.units[0], FX.rain)).toBe(true);
 
     const height = makeBattle({
       attackerArmy: army(['ermitage_t4', 10]),

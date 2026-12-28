@@ -101,8 +101,6 @@ vec3 couvrir(vec3 c, vec3 w, float dist){
   #ifndef SANS_AIR
   float air=1.-exp(-pow(dist/uAirPortee,2.2)*uAirDensite); float bas=smoothstep(6.,0.,w.y)*.1*uAirDensite; vec3 vers=normalize(w-cameraPosition); float dor=pow(max(dot(vers,uSoleilDir),0.),6.);
   c=mix(c,uBrumeAir*(.62+.5*dor)+uSoleilCol*dor*.06,clamp(air+bas*smoothstep(8.,40.,dist),0.,.92));
-  /* jour de brume : des nappes qui glissent sur les prés, jamais assez épaisses pour cacher un lieu */
-  if(uAirDensite>2.){ float nappe=smoothstep(.4,.72,bruits(w.xz*.15+vec2(uT*.03,uT*.017))); c=mix(c,uBrumeAir*.86,.06+nappe*.34); }
   #endif
   #ifndef SANS_CARTE
   vec2 b=lireBrume(w.xz); float g=dot(c,vec3(.3,.59,.11)); c=mix(mix(vec3(g),c,.62)*vec3(.74,.75,.8),c,b.g*.85+.15); c*=mix(.3,1.,smoothstep(.44,.86,b.r));
@@ -124,6 +122,8 @@ export interface Habit {
   lueur?: number;
   /** neige sur les faces tournées vers le ciel */
   neige?: boolean | 'poudre';
+  /** GLSL, de 0 à 1 : ce que la neige laisse à découvert (les chemins battus) */
+  fonte?: string;
   /** effondre les sommets situés sous la brume (arbres, herbes) */
   masquer?: boolean;
   uniforms?: Record<string, THREE.IUniform>;
@@ -181,7 +181,7 @@ export function habiller<M extends THREE.MeshStandardMaterial | THREE.MeshPhysic
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>\n${h.fragNormale ?? ''}
-          ${h.neige === false ? '' : `{ vec3 nm=inverseTransformDirection(normal,viewMatrix); float nb=bruits(vMonde.xz*.42); float ng=uGivre*${h.neige === 'poudre' ? 'smoothstep(.86,1.,nm.y+(bruit(vMonde.xz*5.)-.5)*.16)*.42' : 'smoothstep(.38,.54,nm.y*.62+(nb-.5)*.5+(bruit(vMonde.xz*9.)-.5)*.14)*.82'}; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.4,.49,.64),vec3(.62,.69,.79),nb),ng); }`}`,
+          ${h.neige === false ? '' : `{ vec3 nm=inverseTransformDirection(normal,viewMatrix); float nb=bruits(vMonde.xz*.42); float ng=uGivre*${h.neige === 'poudre' ? 'smoothstep(.86,1.,nm.y+(bruit(vMonde.xz*5.)-.5)*.16)*.42' : 'smoothstep(.38,.54,nm.y*.62+(nb-.5)*.5+(bruit(vMonde.xz*9.)-.5)*.14)*.82'}${h.fonte ? `*(1.-${h.fonte})` : ''}; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.4,.49,.64),vec3(.62,.69,.79),nb),ng); }`}`,
         )
         .replace(
           '#include <emissivemap_fragment>',

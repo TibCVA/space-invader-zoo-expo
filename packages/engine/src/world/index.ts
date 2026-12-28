@@ -265,6 +265,7 @@ export {
   WEATHER_SYSTEM_TUNING,
   WEATHER_TUNING,
   canDelayFront,
+  cielLisible,
   delayFront,
   drawWeather,
   forecastSentence,
