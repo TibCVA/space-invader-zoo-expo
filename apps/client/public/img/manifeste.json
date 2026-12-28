@@ -2909,7 +2909,7 @@
   {
    "clef": "creature_granit_t2_frappe",
    "fichier": "creatures/granit_t2_frappe.webp",
-   "categorie": "creature",
+   "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
    "octets": 46226,
@@ -2918,7 +2918,7 @@
   {
    "clef": "creature_granit_t2_chute",
    "fichier": "creatures/granit_t2_chute.webp",
-   "categorie": "creature",
+   "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
    "octets": 28432,
@@ -2927,7 +2927,7 @@
   {
    "clef": "creature_ermitage_t3_frappe",
    "fichier": "creatures/ermitage_t3_frappe.webp",
-   "categorie": "creature",
+   "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
    "octets": 33056,
@@ -2936,7 +2936,7 @@
   {
    "clef": "creature_ermitage_t3_chute",
    "fichier": "creatures/ermitage_t3_chute.webp",
-   "categorie": "creature",
+   "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
    "octets": 34186,
@@ -2945,7 +2945,7 @@
   {
    "clef": "creature_granit_t7_frappe",
    "fichier": "creatures/granit_t7_frappe.webp",
-   "categorie": "creature",
+   "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
    "octets": 54276,
@@ -2954,7 +2954,7 @@
   {
    "clef": "creature_granit_t7_chute",
    "fichier": "creatures/granit_t7_chute.webp",
-   "categorie": "creature",
+   "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
    "octets": 43026,
@@ -2963,7 +2963,7 @@
   {
    "clef": "creature_heros_agathe",
    "fichier": "creatures/heros_agathe.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 94122,
@@ -2972,7 +2972,7 @@
   {
    "clef": "creature_heros_josephine",
    "fichier": "creatures/heros_josephine.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 77170,
@@ -2981,7 +2981,7 @@
   {
    "clef": "creature_heros_paul",
    "fichier": "creatures/heros_paul.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 79792,
@@ -2990,7 +2990,7 @@
   {
    "clef": "creature_heros_anastasia",
    "fichier": "creatures/heros_anastasia.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 78216,
@@ -2999,7 +2999,7 @@
   {
    "clef": "creature_heros_auguste",
    "fichier": "creatures/heros_auguste.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 73512,
@@ -3008,7 +3008,7 @@
   {
    "clef": "creature_heros_caroline",
    "fichier": "creatures/heros_caroline.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 58998,
@@ -3017,7 +3017,7 @@
   {
    "clef": "creature_heros_clotilde",
    "fichier": "creatures/heros_clotilde.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 78604,
@@ -3026,7 +3026,7 @@
   {
    "clef": "creature_heros_georges",
    "fichier": "creatures/heros_georges.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 83628,
@@ -3035,7 +3035,7 @@
   {
    "clef": "creature_heros_loic",
    "fichier": "creatures/heros_loic.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 73526,
@@ -3044,7 +3044,7 @@
   {
    "clef": "creature_heros_matthieu",
    "fichier": "creatures/heros_matthieu.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 86966,
@@ -3053,7 +3053,7 @@
   {
    "clef": "creature_heros_thibaut",
    "fichier": "creatures/heros_thibaut.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 70180,
@@ -3062,7 +3062,7 @@
   {
    "clef": "creature_heros_thomas",
    "fichier": "creatures/heros_thomas.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 76928,
@@ -3071,7 +3071,7 @@
   {
    "clef": "creature_heros_alice",
    "fichier": "creatures/heros_alice.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 87926,
@@ -3080,7 +3080,7 @@
   {
    "clef": "creature_heros_come",
    "fichier": "creatures/heros_come.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 68406,
@@ -3089,7 +3089,7 @@
   {
    "clef": "creature_heros_gustave",
    "fichier": "creatures/heros_gustave.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 92358,
@@ -3098,7 +3098,7 @@
   {
    "clef": "creature_heros_ines",
    "fichier": "creatures/heros_ines.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 75512,
@@ -3107,7 +3107,7 @@
   {
    "clef": "creature_heros_jean",
    "fichier": "creatures/heros_jean.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 84872,
@@ -3116,7 +3116,7 @@
   {
    "clef": "creature_heros_jules",
    "fichier": "creatures/heros_jules.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 82456,
@@ -3125,7 +3125,7 @@
   {
    "clef": "creature_heros_lise",
    "fichier": "creatures/heros_lise.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 82614,
@@ -3134,7 +3134,7 @@
   {
    "clef": "creature_heros_mathilde",
    "fichier": "creatures/heros_mathilde.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 85884,
@@ -3143,7 +3143,7 @@
   {
    "clef": "creature_heros_roxane",
    "fichier": "creatures/heros_roxane.webp",
-   "categorie": "creature",
+   "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
    "octets": 67262,

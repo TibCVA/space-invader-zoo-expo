@@ -490,10 +490,10 @@ def consigner(parts):
     for k in parts:
         fichier = f'creatures/{k}.webp'
         if fichier not in par:
-            # le poids des deux premières se compte à part : elles ne viennent qu'en bataille, ou avec leur héros
-            sorte = 'attitude' if 'comme' in FIGURES[k] else 'cavalier' if 'dessin' in FIGURES[k] else 'creature'
-            par[fichier] = dict(clef=f'creature_{k}', fichier=fichier, categorie=sorte)
+            par[fichier] = dict(clef=f'creature_{k}', fichier=fichier)
             man['entrees'].append(par[fichier])
+        # le poids des deux premières se compte à part : elles ne viennent qu'en bataille, ou avec leur héros
+        par[fichier]['categorie'] = 'attitude' if 'comme' in FIGURES[k] else 'cavalier' if 'dessin' in FIGURES[k] else 'creature'
         par[fichier].update(largeur=FIGURES[k].get('taille', TAILLE), hauteur=FIGURES[k].get('taille', TAILLE), octets=os.path.getsize(f'{IMAGES}/{fichier}'), sha256=hashlib.sha256(open(f'{IMAGES}/{fichier}', 'rb').read()).hexdigest())
     open(m, 'w', encoding='utf-8').write(json.dumps(man, ensure_ascii=False, indent=1) + '\n')
 

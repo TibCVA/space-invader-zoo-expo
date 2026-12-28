@@ -361,7 +361,9 @@ export class Figurine {
       uFondu: { value: 0 },
       ...(couche ? { uSouple: { value: 0 }, uContour: { value: new THREE.Vector4() }, uEclat: { value: new THREE.Vector4() } } : {}),
     };
-    const t = (this.toiles[quoi] = this.tendre(nom, m, u, a));
+    const tendue = this.tendre(nom, m, u, a);
+    /* sans appuis relevés, l'ombre de contact reste celle du repos */
+    const t = (this.toiles[quoi] = couche || tendue.pieds.length ? tendue : { ...tendue, pieds: this.dessin.pieds });
     const [e, avance] = a.toile;
     t.mesh.visible = false;
     t.mesh.scale.setScalar(e);
