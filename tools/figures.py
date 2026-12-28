@@ -333,6 +333,10 @@ def deteindre(f, al, sur, brut, violet=False):
 def detourer(nom, fiche):
     """Un dessin de la vague 4 : le magenta du fond part, ce qu'il a déteint sur le bord aussi."""
     a = lire(f"{RACINE}/docs/reference/vague4/{fiche['dessin']}.webp")
+    if 'tourne' in fiche:
+        # un corps vu de trop haut se couche ; la toile s'agrandit d'autant, `echelle` en tient compte
+        i = Image.fromarray((a[..., :3] * 255).astype(np.uint8)).rotate(-fiche['tourne'], Image.Resampling.BICUBIC, expand=True, fillcolor=tuple(int(v * 255) for v in a[4, 4, :3]))
+        a = np.dstack([np.asarray(i.resize((N, N), Image.Resampling.LANCZOS)).astype(np.float32) / 255, np.ones((N, N), np.float32)])
     if (a[..., 3] < 0.03).mean() > 0.05:
         return a[..., :3], morceaux(a[..., :3], lisse(0.16, 0.86, a[..., 3]), fiche)
     rgb = a[..., :3]

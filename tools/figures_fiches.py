@@ -205,6 +205,33 @@ r('granit_t1_chute', echelle=1.15)
 r('granit_t1_up_frappe', echelle=1.12)
 r('granit_t1_up_chute', echelle=1.06)
 r('granit_t2_up_garde', echelle=0.97)
+r('ermitage_t1_frappe', echelle=1.07)
+r('ermitage_t1_chute', echelle=0.96)
+r('ermitage_t1_up_frappe', echelle=1.12)
+r('ermitage_t2_garde', echelle=0.95)
+r('ermitage_t2_up_garde', echelle=0.9)
+r('ermitage_t2_up_chute', echelle=0.96)
+r('ermitage_t3_up_frappe', echelle=1.2)
+r('ermitage_t3_up_chute', echelle=1.1)
+r('ermitage_t4_garde', echelle=1.05)
+r('ermitage_t4_up_garde', echelle=0.86)
+r('ermitage_t4_up_chute', echelle=0.95)
+r('ermitage_t5_frappe', echelle=1.14)
+r('ermitage_t5_up_frappe', echelle=1.08)
+r('ermitage_t5_up_chute', echelle=0.86)
+r('ermitage_t7_frappe', echelle=1.2)
+r('ermitage_t7_chute', echelle=1.15)
+r('ermitage_t7_up_chute', echelle=1.04)
+r('granit_t3_up_garde', echelle=0.91)
+r('granit_t3_up_chute', echelle=1.04)
+r('granit_t4_up_garde', echelle=1.02)
+r('granit_t4_up_chute', echelle=0.85)
+r('granit_t5_frappe', echelle=1.07)
+r('granit_t6_frappe', echelle=1.22)
+r('granit_t6_chute', echelle=1.05)
+r('granit_t6_up_frappe', echelle=1.2)
+# vu du dessus, le vieux pèlerin semblait debout : on le couche
+r('ermitage_t1_up_chute', tourne=36, echelle=1.5)
 # cavaliers : jambe arrière proche, arrière lointaine, puis les deux de devant
 r('heros_agathe', membres=[(270, 680, 95, 875, 38, 0), (330, 715, 160, 905, 38, .5), (660, 680, 900, 915, 42, .85), (750, 640, 745, 810, 40, .35)])
 r('heros_josephine', membres=[(200, 690, 150, 885, 50, 0), (330, 700, 385, 880, 48, .5), (680, 690, 765, 905, 55, .85), (590, 740, 500, 870, 45, .35)])
@@ -242,7 +269,7 @@ def _vague4():
             nom, o = f'heros_{b}', dict(teint=[('violet' if b == 'jules' else 'vert' if b in ERMITAGE else 'cramoisi', None)], **({'violet': 0.22} if b == 'jules' else {}))
         elif a in FIGURES and b in ('garde', 'frappe', 'chute'):
             de = FIGURES[a]
-            o = dict(comme=a, taille={'garde': 640, 'frappe': 512, 'chute': 448}[b], **({'lueur': de['lueur']} if 'lueur' in de else {}), **({'teint': [(q, None) for q, _ in de['teint'][:1]]} if 'teint' in de else {}))
+            o = dict(comme=a, taille={'garde': 640, 'frappe': 512, 'chute': 448}[b], **{k: de[k] for k in ('lueur', 'miroir') if k in de}, **({'teint': [(q, None) for q, _ in de['teint'][:1]]} if 'teint' in de else {}))
             nom = f'{a}_{b}'
         else:
             continue
