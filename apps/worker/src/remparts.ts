@@ -4,6 +4,7 @@
  *   npx tsx src/remparts.ts                         → 10 soirées à trois maisons, la première défendue coup par coup
  *   npx tsx src/remparts.ts 6 --carte 5 --jours 56  → huit semaines sur la grande carte
  *   npx tsx src/remparts.ts 10 --defense toujours   → toutes les batailles subies ; « jamais » : aucune, comme en ligne
+ *   npx tsx src/remparts.ts 10 --profil equilibre  → un seul niveau partout, comme une vraie partie contre l'ordinateur
  *   npx tsx src/remparts.ts 10 --de 10 --journal a.jsonl, puis : npx tsx src/remparts.ts lire a.jsonl
  *
  * La première maison est un joueur : l'ordinateur la mène, la partie la croit humaine, et ses batailles subies se jouent
@@ -47,12 +48,12 @@ interface Releve {
   folles: number;
 }
 
-function jouer(o: { carte: number; graine: number; rotation: number; maisons: number; jours: number; defense: Defense }): Releve {
+function jouer(o: { carte: number; graine: number; rotation: number; maisons: number; jours: number; defense: Defense; profils: readonly BotProfileId[] }): Releve {
   const carte = carteNumero(o.carte);
   brancher(carte);
   resetBotMemory();
   const world = carte.buildWorld(o.graine);
-  const setup = buildSetup({ ...DEFAULT_OPTIONS, seed: o.graine, players: o.maisons, profiles: BOT_PROFILE_IDS, rotation: o.rotation, carte: o.carte, ...(o.carte === 6 ? { duration: 'eclair' as const, victory: 'conquerant' as const } : {}) });
+  const setup = buildSetup({ ...DEFAULT_OPTIONS, seed: o.graine, players: o.maisons, profiles: o.profils, rotation: o.rotation, carte: o.carte, ...(o.carte === 6 ? { duration: 'eclair' as const, victory: 'conquerant' as const } : {}) });
   const lui = setup.players[0]!;
   const moi: PlayerId = lui.id;
   lui.kind = 'humain';
@@ -171,11 +172,13 @@ if (args[0] === 'lire') {
   const de = Number(option(args, 'de') ?? 0);
   const graine = Number(option(args, 'graine') ?? 20250816);
   const defense = (option(args, 'defense') ?? 'compte') as Defense;
+  const profil = option(args, 'profil') as BotProfileId | undefined;
+  if (profil && !BOT_PROFILE_IDS.includes(profil)) throw new Error(`Profil inconnu : ${profil}`);
   const journal = option(args, 'journal');
   const l: Releve[] = [];
   for (let i = de; i < de + Math.max(1, Number(args[0] ?? 10)); i++) {
     const t = Date.now();
-    const r = jouer({ carte, graine: graine + i * 7919, rotation: i, maisons, jours, defense });
+    const r = jouer({ carte, graine: graine + i * 7919, rotation: i, maisons, jours, defense, profils: profil ? [profil] : BOT_PROFILE_IDS });
     l.push(r);
     if (journal) appendFileSync(journal, `${JSON.stringify(r)}\n`);
     console.log(`${String(i + 1).padStart(3)}  ${r.profils.join(', ').padEnd(34)} ${String(r.jours).padStart(3)} j${r.bloquee ? ' BLOQUÉE' : ''}  en vue ${String(r.vu ?? '—').padStart(3)}  touché ${String(r.touche ?? '—').padStart(3)}  appels ${String(r.appels).padStart(2)}  mines reprises ${String(r.reprises).padStart(2)}  ${((Date.now() - t) / 1000).toFixed(0)} s`);

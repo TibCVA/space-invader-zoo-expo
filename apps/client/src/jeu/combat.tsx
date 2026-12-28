@@ -577,7 +577,7 @@ function Camp1({ g, c, camp }: { g: GameState; c: CombatState; camp: Camp }): Re
 
 const TITRES_GAGNE = ['Victoire', 'Le champ est à vous', 'Affaire classée'];
 const PHRASES_GAGNE = ['On en reparlera longtemps, surtout vous.', 'Les corneilles prennent des notes.', 'Personne n’a perdu ses bottes. Un miracle.', 'Le soir, chacun racontera qu’il était devant.'];
-const PHRASES_PERDU = ['Officiellement, c’était une reconnaissance.', 'La soupe attendra. Vous aussi, un peu.', 'On a connu des jours plus secs.', 'Votre héros se remettra. Sa fierté, moins vite.'];
+const PHRASES_PERDU = ['Officiellement, c’était une reconnaissance.', 'La soupe attendra. Vous aussi, un peu.', 'On a connu des jours plus secs.', 'Les murs se remettront. La garnison, moins vite.'];
 
 export function BilanDeBataille(): ReactElement | null {
   const b = utiliser(regie().etat, (e) => e.bilan);
