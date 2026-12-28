@@ -891,7 +891,7 @@ export class Regie {
     const heure = this.carte?.heureVoulue ?? 0.3;
     const monter = async (): Promise<SceneCombat> => {
       const { SceneCombat } = await import('../combat/scene.js');
-      const s = await SceneCombat.creer(this.moteur, world, g, heure);
+      const s = await SceneCombat.creer(this.moteur, world, g, heure, getState().localPlayer);
       await this.moteur.appreter(s, () => this.champ === champ);
       return s;
     };

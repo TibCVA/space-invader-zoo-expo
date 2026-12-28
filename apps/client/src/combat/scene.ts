@@ -2,8 +2,8 @@
 import { lieuDuCombat } from '../logique/combat.js';
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
-import { SIEGE_WALL_COL, creatureDef, hexKey, hexLine, hexPath, livingUnits, unitDef } from '@auvergne/engine';
-import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, PlayerId, WorldMap } from '@auvergne/engine';
+import { SIEGE_WALL_COL, creatureDef, hexKey, hexLine, hexPath, isExplored, livingUnits, unitDef } from '@auvergne/engine';
+import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, MapObject, PlayerId, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
 import { chargerFeuillage, matiereFeuillage, uPercee, Vegetation } from '../carte/foret.js';
 import { fondre, oublier } from '../carte/chantier.js';
@@ -27,7 +27,7 @@ import { CHAMPS, obstacleDe } from './champs.js';
 import { Contacts, Decor, rocherDeCase, Socles } from './decor.js';
 import { Effets, FEU, SPECTRE, VENIN, type SonCombat } from './effets.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
-import { Horizon } from './horizon.js';
+import { Horizon, reperesDe } from './horizon.js';
 import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS, siteDe } from './lieu.js';
 import { matierePierre, Place, rangAssiege } from './murs.js';
 import { coupDeGrace, Realisateur, type GrandCoup } from './realisateur.js';
@@ -213,8 +213,10 @@ export class SceneCombat implements Tableau {
     );
   }
 
-  static async creer(moteur: Moteur, monde: WorldMap, g: GameState, heure = 0.3): Promise<SceneCombat> {
+  static async creer(moteur: Moteur, monde: WorldMap, g: GameState, heure = 0.3, vu: PlayerId | null = null): Promise<SceneCombat> {
     const c = g.combat!;
+    /* une cité jamais vue ne se trahit pas au bout du champ ; celle qu'on assiège est déjà devant nous */
+    const connue = (o: MapObject): boolean => !(c.siege && o.data['townUid'] === c.defender.town) && (!vu || isExplored(g, vu, monde, o.at));
     const ville = c.defender.town ? g.towns[c.defender.town] : null;
     const hA = c.attacker.hero ? g.heroes[c.attacker.hero] : null;
     const hD = c.defender.hero ? g.heroes[c.defender.hero] : null;
@@ -250,8 +252,8 @@ export class SceneCombat implements Tableau {
     s.horizon = new Horizon(sol, s.y0, c.region, graine, moteur.qualite);
     s.scene.add(s.decor.groupe, s.horizon.groupe);
     /* sans ce décor on se bat quand même : un fichier absent ne bloque rien */
-    await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.decor.planter().catch(() => undefined), s.horizon.peupler(monde, g, ici, (x, z) => surPlace(x - Math.floor(ici.col + 0.5 - CX), z - Math.floor(ici.row + 0.5 - CZ))).catch(() => undefined)]);
-    void s.planterDecor(monde, g, ici, Boolean(c.siege), ville?.faction ?? 'granit', ville?.built ?? [], site === 'lac');
+    await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.decor.planter().catch(() => undefined), s.horizon.peupler(reperesDe(monde, g, ici, c.region, graine, (o) => connue(o) && !surPlace(o.at.col - Math.floor(ici.col + 0.5 - CX), o.at.row - Math.floor(ici.row + 0.5 - CZ)))).catch(() => undefined)]);
+    void s.planterDecor(monde, g, ici, connue, Boolean(c.siege), ville?.faction ?? 'granit', ville?.built ?? [], site === 'lac');
     const chefs: [typeof hA, number, number][] = [[hA, -1, 0], [hD, 1, 1]];
     for (const [h, cote] of chefs) {
       if (!h || (c.siege && cote === 1)) continue;
@@ -310,7 +312,7 @@ export class SceneCombat implements Tableau {
 
   /* ───────────────── Décor ───────────────── */
 
-  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, siege: boolean, faction: 'granit' | 'ermitage', bati: readonly string[], lac: boolean): Promise<void> {
+  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, connue: (o: MapObject) => boolean, siege: boolean, faction: 'granit' | 'ermitage', bati: readonly string[], lac: boolean): Promise<void> {
     const x0 = Math.floor(ici.col + 0.5 - CX);
     const z0 = Math.floor(ici.row + 0.5 - CZ);
     const semer = async (toutes: readonly Piece[], x: number, z: number, k = 1): Promise<void> => {
@@ -339,7 +341,7 @@ export class SceneCombat implements Tableau {
       const x = c.x - x0;
       const z = c.z - z0;
       if (!surPlace(x, z)) continue;
-      if (siege && o.kind === 'ville') continue;
+      if (o.kind === 'ville' && !connue(o)) continue;
       /* rien ne se bâtit au milieu du lac */
       if (lac && z < CZ - 4 && this.relief.hauteur(x, z) < this.y0 - 0.25) continue;
       const v = o.kind === 'ville' || o.kind === 'village' ? g.towns[String(o.data['townUid'])] : null;
@@ -1452,6 +1454,8 @@ export class SceneCombat implements Tableau {
     this.ambiance.liberer();
     this.decor?.liberer();
     this.horizon?.liberer();
+    /* les murs d'une place ne servent qu'à ce siège */
+    if (this.assiege) for (const { groupe } of this.murs.values()) groupe.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     this.pays.liberer();
     this.contacts.liberer();
     this.socles.liberer();

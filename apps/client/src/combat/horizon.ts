@@ -4,11 +4,11 @@
  * pays, ou à défaut un clocher. On le voit à l'ouverture et chaque fois que la caméra descend.
  */
 import * as THREE from 'three';
-import type { GameState, MapCoord, RegionId, WorldMap } from '@auvergne/engine';
+import type { GameState, MapCoord, MapObject, RegionId, WorldMap } from '@auvergne/engine';
 import { fondre } from '../carte/chantier.js';
 import type { Piece } from '../carte/lieux.js';
 import { lieu } from '../carte/lieux.js';
-import { MONUMENTS, placesDe } from '../carte/monuments.js';
+import { MONUMENTS, placesDe, type Place } from '../carte/monuments.js';
 import { PAYS } from '../carte/pays.js';
 import { alea, bruit2 } from '../carte/relief.js';
 import { ficheBatie } from '../rendu/batisse.js';
@@ -38,6 +38,34 @@ export const relever = (dx: number, dz: number, vue: 0 | 1): number => {
   if (a < -Math.PI) a += 2 * Math.PI;
   return cap + (a / Math.PI) * arc;
 };
+
+/** Ce qu'on reconnaît au loin : ses pièces, et de quel côté du champ il se tient. */
+export interface Repere {
+  readonly pieces: Piece[];
+  readonly dx: number;
+  readonly dz: number;
+}
+/** La cité la plus proche, le monument du pays ; à défaut un clocher, et deux fermes où l'on cultive. `visible` : cette cité peut-elle se montrer là-bas ? */
+export function reperesDe(monde: WorldMap, g: GameState, ici: MapCoord, region: RegionId, graine: number, visible: (o: MapObject) => boolean): Repere[] {
+  const loin = (p: MapCoord): number => Math.hypot(p.col - ici.col, p.row - ici.row);
+  const vers = (p: MapCoord): Pick<Repere, 'dx' | 'dz'> => ({ dx: p.col - ici.col, dz: p.row - ici.row });
+  const l: Repere[] = [];
+  const [ville] = monde.objects.filter((o) => o.kind === 'ville' && loin(o.at) < 42 && visible(o)).sort((a, b) => loin(a.at) - loin(b.at));
+  if (ville) {
+    const v = g.towns[String(ville.data['townUid'])];
+    l.push({ pieces: lieu(ville, v?.faction ?? 'granit', v?.built).pieces.map((p) => agrandir(p, 1.15)), ...vers(ville.at) });
+  }
+  /* le monument du pays où l'on est passe avant celui du voisin, même plus proche */
+  const rang = (p: Place): number => loin(p) + (p.pays === region ? 0 : 99);
+  const [monument] = placesDe(monde).filter((p) => loin(p) < 46).sort((a, b) => rang(a) - rang(b));
+  if (monument) {
+    const { nom, echelle } = MONUMENTS[monument.pays];
+    l.push({ pieces: [{ m: nom, t: ampleur(nom) * echelle * 1.15 }], ...vers(monument) });
+  }
+  if (!l.length)
+    l.push({ pieces: [{ m: 'chapelle-0', t: 1.9, r: 0.3 }, { m: 'ferme-0', t: 1.5, x: -1.6, z: 0.6, r: 0.5 }, ...(CHAMPS[region].lointain.champs ? [{ m: 'ferme-1', t: 1.45, x: 1.7, z: 0.7, r: -0.5 }] : [])], dx: alea(graine, 1) - 0.5, dz: alea(graine, 2) - 0.5 });
+  return l;
+}
 
 export class Horizon {
   readonly groupe = new THREE.Group();
@@ -137,23 +165,8 @@ export class Horizon {
     return m;
   }
 
-  /** Ce qu'on reconnaît au loin : la cité la plus proche, le monument du pays ; à défaut un clocher, et deux fermes où l'on cultive. */
-  async peupler(monde: WorldMap, g: GameState, ici: MapCoord, dejaLa: (x: number, z: number) => boolean): Promise<void> {
-    const loin = (x: number, z: number): number => Math.hypot(x - ici.col, z - ici.row);
-    const l: { pieces: Piece[]; dx: number; dz: number }[] = [];
-    const villes = monde.objects.filter((o) => o.kind === 'ville' && !dejaLa(o.at.col, o.at.row)).sort((a, b) => loin(a.at.col, a.at.row) - loin(b.at.col, b.at.row));
-    const [ville] = villes;
-    if (ville && loin(ville.at.col, ville.at.row) < 42) {
-      const v = g.towns[String(ville.data['townUid'])];
-      l.push({ pieces: lieu(ville, v?.faction ?? 'granit', v?.built).pieces.map((p) => agrandir(p, 1.15)), dx: ville.at.col - ici.col, dz: ville.at.row - ici.row });
-    }
-    const monument = placesDe(monde).filter((p) => loin(p.col, p.row) < 46 && !dejaLa(p.col, p.row)).sort((a, b) => loin(a.col, a.row) - loin(b.col, b.row))[0];
-    if (monument) {
-      const { nom, echelle } = MONUMENTS[monument.pays];
-      l.push({ pieces: [{ m: nom, t: ampleur(nom) * echelle * 1.15 }], dx: monument.col - ici.col, dz: monument.row - ici.row });
-    }
-    if (!l.length)
-      l.push({ pieces: [{ m: 'chapelle-0', t: 1.9, r: 0.3 }, { m: 'ferme-0', t: 1.5, x: -1.6, z: 0.6, r: 0.5 }, ...(CHAMPS[this.region].lointain.champs ? [{ m: 'ferme-1', t: 1.45, x: 1.7, z: 0.7, r: -0.5 }] : [])], dx: alea(this.graine, 1) - 0.5, dz: alea(this.graine, 2) - 0.5 });
+  /** Pose au loin ce que `reperesDe` a retenu. */
+  async peupler(l: readonly Repere[]): Promise<void> {
     /* deux repères côte à côte se gêneraient : chacun garde son côté */
     const caps = ([0, 1] as const).map((vue) => l.map((r) => relever(r.dx, r.dz, vue)));
     if (l.length > 1) for (const [vue, c] of caps.entries()) {
