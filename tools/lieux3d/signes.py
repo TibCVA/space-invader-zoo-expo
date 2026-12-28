@@ -222,9 +222,12 @@ def aiguille():
 
 
 def vache():
-    """Une Salers, acajou, cornes en lyre, qui a vu passer d'autres héros."""
+    """Une Ferrandaise, rouge et blanche, cornes en lyre, qui a vu passer d'autres héros."""
     o = Ouvrage('signe-vache', 420)
-    bete(o, 0x7A3E26, 0x64301E, 1.0, 0.6, 0.27, cornes=0xF2E8D0)
+    bete(o, 0xB05A34, 0xF4EADA, 1.1, 0.62, 0.28, cornes=0xE8D8B0)
+    # sa grande tache blanche, de l'échine au ventre, et la croupe
+    o.tube([(-0.16, 0.63, 0), (0.0, 0.625, 0), (0.17, 0.64, 0)], [0.24, 0.3, 0.25], 'uni', 0xF4EADA, 7)
+    o.tube([(-0.56, 0.61, 0), (-0.5, 0.62, 0), (-0.42, 0.63, 0)], [0.13, 0.27, 0.24], 'uni', 0xF4EADA, 7)
     finir(o, crasse=0, mousse=0)
 
 

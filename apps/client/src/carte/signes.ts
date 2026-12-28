@@ -13,8 +13,8 @@ import { alea, type Relief } from './relief.js';
 const COTE = 24;
 /** cases par mètre de l'atelier */
 const ECHELLE = 0.44;
-/** les bêtes regardent où elles veulent ; le reste se tourne vers nous */
-const LIBRES = /moutons|vache/;
+/** les bêtes montrent un flanc ou l'autre ; le reste nous fait face */
+const BETES = /moutons|vache/;
 const OU: Readonly<Record<string, 'pre' | 'bois' | undefined>> = { prairie: 'pre', pente: 'pre', lande: 'pre', humide: 'pre', foret: 'bois' };
 
 interface Pose {
@@ -83,7 +83,7 @@ export class Signes {
           if (place === 'voie' ? voie < 0.12 || voie > 0.6 : place !== ou || voie > 0.3) continue;
           if ((h -= part) >= 0) continue;
           if (r0.peint(x, z, 2) < 0.7 || r0.peint(x, z, 1) > 0.02 || r0.normale(x, z)[1] < 0.92) break;
-          l.push({ nom: `signe-${nom}`, x, z, tour: (alea(c, r, 304) - 0.5) * (LIBRES.test(nom) ? 6.28 : 1.1), taille: ECHELLE * (0.88 + alea(c, r, 305) * 0.26) });
+          l.push({ nom: `signe-${nom}`, x, z, tour: (alea(c, r, 304) - 0.5) * 1.1 + (BETES.test(nom) && alea(c, r, 306) < 0.5 ? Math.PI : 0), taille: ECHELLE * (0.88 + alea(c, r, 305) * 0.26) });
           break;
         }
       }
