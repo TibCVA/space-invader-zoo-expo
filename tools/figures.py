@@ -188,7 +188,7 @@ def etoffe(rgb, al, fiche):
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     for quoi, ou in fiche.get('teint', []):
         if quoi == 'rouge':
-            w = lisse(0.56, 0.36, np.maximum(g, b) / (r + 1e-3)) * lisse(0.03, 0.08, r - g)
+            w = lisse(0.5, 0.36, np.maximum(g, b) / (r + 1e-3)) * lisse(0.05, 0.11, r - g)
         elif quoi == 'vert':
             w = lisse(0.97, 1.08, g / (r + 1e-3)) * lisse(0.9, 1.02, g / (b + 1e-3)) * lisse(0.008, 0.028, g - np.minimum(r, b))
         else:

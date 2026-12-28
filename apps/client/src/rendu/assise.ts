@@ -12,8 +12,8 @@ const SOMMETS = (NX + 1) * (NZ + 1);
 const SOMMET = 'varying vec2 v; attribute vec2 plan; void main(){ v=plan; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 const FRAGMENT = /* glsl */ `varying vec2 v; uniform vec3 uPieds[4]; uniform vec4 uCercle; uniform vec3 uCorps; uniform float uForce;
 void main(){
-  float libre=1.; for(int i=0;i<4;i++){ if(uPieds[i].z<=0.) break; vec2 q=(v-uPieds[i].xy)/vec2(uPieds[i].z,uPieds[i].z*.6); libre*=1.-.8*exp(-dot(q,q)*1.6); }
-  vec2 c=(v-uCorps.xy)/vec2(uCorps.z,uCorps.z*.5); libre*=1.-.5*exp(-dot(c,c)*1.5); float noir=(1.-libre)*uForce;
+  float libre=1.; for(int i=0;i<4;i++){ if(uPieds[i].z<=0.) break; vec2 q=(v-uPieds[i].xy)/vec2(uPieds[i].z,uPieds[i].z*.6); libre*=1.-.88*exp(-dot(q,q)*1.4); }
+  vec2 c=(v-uCorps.xy)/vec2(uCorps.z,uCorps.z*.5); libre*=1.-.62*exp(-dot(c,c)*1.3); float noir=(1.-libre)*uForce;
   vec2 a=(v-uCorps.xy)/vec2(uCercle.a+.0001,uCercle.a*.58+.0001); float r=length(a); float l=fwidth(r); float an=uCercle.a>0.?smoothstep(1.+l,1.,r)*(smoothstep(.86-l,.86,r)*.85+smoothstep(.2,.95,r)*.28):0.;
   float al=an+noir*(1.-an); gl_FragColor=vec4(mix(vec3(.02,.018,.03),uCercle.rgb,an/max(al,1e-3)),al);
   #include <tonemapping_fragment>

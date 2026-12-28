@@ -1155,7 +1155,7 @@ export class SceneCombat implements Tableau {
       for (const p of this.piles.values()) p.fig?.regarder(p.camp === 0);
     }
     /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
-    if (portrait) this.camera.setViewOffset(l, h, 0, h * 0.062, l, h);
+    if (portrait) this.camera.setViewOffset(l, h, 0, h * 0.046, l, h);
     /* téléphone couché : l'ordre de passage mange le haut, les ordres sont sur le côté */
     else if (this.bas) this.camera.setViewOffset(l, h, 0, -h * 0.03, l, h);
     else this.camera.clearViewOffset();

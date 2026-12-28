@@ -303,8 +303,8 @@ export class Figurine {
   galoper(v: number): void {
     const m = this.anatomie.membres[0];
     const course = m ? 2 * FOULEE * Math.hypot(m[2] - m[0], m[3] - m[1]) * this.hauteur : 0.2;
-    /* au galop les quatre fers quittent la terre : une foulée porte plus loin que l'appui */
-    this.vitesse = THREE.MathUtils.clamp((Math.PI * v) / (course * (this.anatomie.membres.length > 2 ? 2.1 : 1.25)), 5, 20);
+    /* à la course, on quitte la terre entre deux appuis : une foulée porte presque deux fois plus loin que le pas */
+    this.vitesse = THREE.MathUtils.clamp((Math.PI * v) / (course * 1.8), 5, 19);
   }
 
   /** 1 si la figure regarde à droite de l'écran, −1 sinon. */
@@ -353,7 +353,9 @@ export class Figurine {
   pieds(site: number): readonly (readonly [number, number, number])[] {
     const h = this.hauteur;
     const [c, s, t] = [Math.cos(vue.dresse), Math.sin(vue.dresse), Math.tan(Math.max(0.2, site))];
-    return this.anatomie.membres.map(([, , x, y, l]) => {
+    return this.anatomie.membres.map(([, , x, cheville, l]) => {
+      /* le relevé est pris à la cheville : la semelle est un peu plus bas */
+      const y = cheville - 0.022;
       const haut = 0.47 + (y - 0.51) * CP;
       const loin = (0.51 - y) * SP;
       return [x * h * this.sens, (loin * c - haut * s - (haut * c + loin * s) / t) * h, l * h * 2.1] as const;
