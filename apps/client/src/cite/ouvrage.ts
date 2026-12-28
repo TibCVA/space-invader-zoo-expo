@@ -104,6 +104,8 @@ export class Ouvrage {
   protected readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   protected readonly u: Record<string, THREE.IUniform>;
   protected readonly forme: Silhouette;
+  /** son ombre au sol ; celles de l'enceinte se fondent ensemble (`ombres.ts`) */
+  readonly portee: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
 
   /** largeur dans le monde */
   readonly large: number;
@@ -157,7 +159,7 @@ export class Ouvrage {
     this.mesh.scale.setScalar(large);
     this.mesh.renderOrder = 10 + rang;
     this.groupe.add(this.mesh);
-    if (opacite >= 1) this.groupe.add(this.ombre(lumiere, rang, geo));
+    if (opacite >= 1) this.groupe.add((this.portee = this.ombre(lumiere, rang)));
   }
 
   static async dresser(id: BuildingId, dessin: string, o: Pose): Promise<Ouvrage> {
@@ -166,7 +168,7 @@ export class Ouvrage {
   }
 
   /** Assise et ombre portée, à l'opposé du soleil. */
-  protected ombre(lumiere: Lumiere, rang: number, _geo: THREE.BufferGeometry): THREE.Mesh {
+  protected ombre(lumiere: Lumiere, rang: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
     const f = this.forme;
     const m = new THREE.Mesh(
       plan,
@@ -174,7 +176,7 @@ export class Ouvrage {
         transparent: true,
         depthWrite: false,
         uniforms: { uJour: lumiere.uJour, uForme: { value: f.ombre } } as unknown as Record<string, THREE.IUniform>,
-        vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*p; }',
         /* un liseré serré sous les murs, et l'ombre plus douce que le soleil allonge */
         fragmentShader: /* glsl */ `varying vec2 vUv; uniform sampler2D uForme; uniform vec3 uJour; void main(){ float a=texture2D(uForme,vUv).r*.8; float b=0.; for(int i=1;i<5;i++) b=max(b,texture2D(uForme,vUv+vec2(uJour.x*.028,.006)*float(i)).r*(.56-.09*float(i))); gl_FragColor=vec4(vec3(.012,.014,.022),max(a,b)); }`,
       }),

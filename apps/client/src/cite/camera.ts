@@ -38,6 +38,8 @@ export class CameraDiorama {
   private a = 16 / 9;
   private peinture = 16 / 9;
   private pivot = 28;
+  /** ce qu'on peut voir sous la peinture (son bord se prolonge en miroir), en part de sa hauteur */
+  private dessous = 0;
   private h = 900;
   private vol: { x: number; y: number; s: number; x1: number; y1: number; s1: number; t: number; d: number } | null = null;
 
@@ -47,9 +49,10 @@ export class CameraDiorama {
     this.camera.lookAt(OEIL.clone().add(AXE));
   }
 
-  regler(peinture: number, pivot: number): void {
+  regler(peinture: number, pivot: number, dessous = 0): void {
     this.peinture = peinture;
     this.pivot = pivot;
+    this.dessous = dessous;
   }
 
   cadre(a: number, h: number): void {
@@ -72,7 +75,7 @@ export class CameraDiorama {
     const mx = Math.max(0, this.peinture * T - t * this.a);
     const my = Math.max(0, T - t);
     this.vx = THREE.MathUtils.clamp(this.vx, -mx, mx);
-    this.vy = THREE.MathUtils.clamp(this.vy, -my, my);
+    this.vy = THREE.MathUtils.clamp(this.vy, -my - this.dessous * 2 * T, my);
   }
 
   /** `u, v` de la peinture vers tangentes */

@@ -12,6 +12,7 @@ import type { PostTraitement } from '../rendu/post.js';
 import { brancher, CameraDiorama, pixel } from './camera.js';
 import { Diorama, eclairer, type Lumiere } from './diorama.js';
 import { Courtine } from './courtine.js';
+import { Ombres } from './ombres.js';
 import { DUREE_CHANTIER, Ouvrage } from './ouvrage.js';
 import { carrure, DEFENSES, modeleDe, panDe, placeDe, type Courtine as Pan, type Place } from './plan.js';
 
@@ -140,15 +141,20 @@ export class SceneCite implements Tableau {
     this.ouvrages.clear();
     this.clefSoldats = '';
     this.sonder();
-    this.cam.regler(d.aspect, this.etages[Math.floor(this.etages.length / 2)]?.z ?? 28);
+    this.cam.regler(d.aspect, this.etages[Math.floor(this.etages.length / 2)]?.z ?? 28, portrait ? 0 : 0.062);
     this.scene.add(d.groupe);
     await this.synchroniser(this.ville);
     void this.peupler();
   }
 
+  /** Sur un téléphone couché, l'image est déjà rognée en haut : on n'y descend pas. */
+  private get repos(): number {
+    return 0.5 - (this.camera.aspect < 1.95 ? (this.diorama.plan.repos ?? 0) : 0);
+  }
+
   /** Arrivée : on s'approche un peu de la place. */
   private entree(): void {
-    this.cam.viser(0.5, 0.5, 1);
+    this.cam.viser(0.5, this.repos, 1);
     this.cam.poser();
   }
 
@@ -273,8 +279,15 @@ export class SceneCite implements Tableau {
         o.liberer();
         this.ouvrages.delete(clef);
       }
+    this.ombrer();
     void this.ranger(t);
     return neufs.flat();
+  }
+
+  private readonly ombres = new Ombres();
+  private ombrer(): void {
+    this.scene.add(this.ombres.groupe);
+    this.ombres.refaire([...this.ouvrages.values()].filter((o) => DEFENSES.includes(o.id)));
   }
 
   /* ───────────────── Le petit monde ───────────────── */
@@ -445,7 +458,7 @@ export class SceneCite implements Tableau {
   }
 
   private reculer(): void {
-    if (!this.libere && this.fantomeVoulu === null) this.cam.viser(0.5, 0.5, 1, 1.1);
+    if (!this.libere && this.fantomeVoulu === null) this.cam.viser(0.5, this.repos, 1, 1.1);
   }
 
   /** Amène un chantier au centre de l'image, d'assez loin pour qu'il y tienne ; `haut` le remonte d'autant d'écrans. */
@@ -465,6 +478,7 @@ export class SceneCite implements Tableau {
     this.fantomeVoulu = id;
     for (const f of this.fantomes.splice(0)) f.liberer();
     for (const o of this.ouvrages.values()) o.groupe.visible = true;
+    this.ombrer();
     if (!id) {
       if (!this.enChantier) this.reculer();
       return;
@@ -487,6 +501,7 @@ export class SceneCite implements Tableau {
       /* ce que le nouveau mur remplace s'efface derrière lui */
       const reste = this.debout(apres);
       for (const [clef, o] of this.ouvrages) o.groupe.visible = !pieces.has(clef) && reste.has(clef);
+      this.ombrer();
     });
   }
 
@@ -618,6 +633,7 @@ export class SceneCite implements Tableau {
     this.debranche();
     for (const o of this.ouvrages.values()) o.liberer();
     for (const f of this.fantomes) f.liberer();
+    this.ombres.liberer();
     for (const p of [...this.soldats, ...this.passants]) {
       p.ombre.geometry.dispose();
       p.f.liberer();

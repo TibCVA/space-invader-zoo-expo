@@ -32,6 +32,8 @@ export interface Plan {
   murs: { dessin: string; p: Place; des: number; jusque?: number; rang?: number; racines?: true }[];
   /** murs tendus d'une tour à l'autre */
   courtines: Courtine[];
+  /** de combien la vue descend au repos, en part de la hauteur : l'enceinte de devant sort de sous les tuiles du bas */
+  repos?: number;
   garnison: { taille: number; en: [number, number][] };
   sentiers: { taille: number; pts: [number, number][] }[];
   cheminees: [number, number][];
@@ -194,6 +196,7 @@ const PLANS: Record<string, Plan> = {
   ermitage: {
     l: 2048,
     h: 1152,
+    repos: 0.036,
     places: {
       hotel: ici(985, 372, 372),
       guilde: ici(659, 398, 270), caravanserail: feu(820, 428, 215),
