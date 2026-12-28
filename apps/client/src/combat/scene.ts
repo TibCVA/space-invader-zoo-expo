@@ -735,7 +735,8 @@ export class SceneCombat implements Tableau {
     void this.attendre(contact - 0.3).then(() => {
       if (this.libere || this.cam.recul < recul * 1.15) return;
       this.foyer = { en: en.clone(), acteurs: new Set(acteurs) };
-      this.cam.approcher(en.x, en.z, recul, this.portrait ? 0.66 : 0.36, 0.8);
+      /* un mur qui tombe se regarde de plus haut : ses tours le cacheraient */
+      this.cam.approcher(en.x, en.z, recul, this.portrait ? 0.66 : coup === 'breche' ? 0.64 : 0.36, 0.8);
     });
     return true;
   }
