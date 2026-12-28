@@ -1,7 +1,7 @@
-/** Le même moteur joue sur l'une ou l'autre carte : les capitales, le brouillard et la marche suivent le monde reçu. */
+/** Le même moteur joue sur toutes les cartes : les capitales, le brouillard et la marche suivent le monde reçu. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { applyCommand, computePath, createGame, type GameSetup, type GameState, type WorldMap } from '@auvergne/engine';
-import { MAP_VERSION, START_KEYS, START_POSITIONS } from '@auvergne/map';
+import { MAP_VERSION, START_POSITIONS, departsDe } from '@auvergne/map';
 import { CARTES, construireMonde } from '@auvergne/map/versions';
 import { bootstrapEngine } from './index.js';
 
@@ -13,7 +13,7 @@ const setup = (mapVersion: string): GameSetup => ({
   victory: 'derniere_banniere',
   players: [
     { id: 'P1', name: 'Thibaut', faction: 'granit', kind: 'humain', start: 'cervieres', hero: 'thibaut' },
-    { id: 'P2', name: 'Agathe', faction: 'ermitage', kind: 'humain', start: 'renaudie', hero: 'agathe' },
+    { id: 'P2', name: 'Agathe', faction: 'ermitage', kind: 'humain', start: departsDe(mapVersion).includes('renaudie') ? 'renaudie' : 'viscomtat', hero: 'agathe' },
   ],
 });
 
@@ -28,7 +28,7 @@ describe.each(CARTES.map((c) => c.version))('sur la carte %s', (version) => {
   });
 
   it('chaque capitale est à sa place, et chaque héros devant la sienne', () => {
-    for (const depart of START_KEYS) {
+    for (const depart of departsDe(version)) {
       const lieu = monde.objects.find((o) => o.kind === 'ville' && o.data.start === depart)!;
       expect(partie.towns[lieu.data.townUid as string]).toMatchObject({ at: lieu.at, name: lieu.data.name, isCapital: true });
     }
