@@ -52,7 +52,7 @@ export function enEtoffe<M extends THREE.MeshStandardMaterial | THREE.MeshBasicM
     /* le fil clair, en plein soleil, brûlerait l'image */
     fragCouleur: `{ vec3 et=texture2D(uEtoffes,vEtoffe).rgb; diffuseColor.rgb*=et*(1.-.32*et.r); } ${h.fragCouleur ?? ''}`,
     /* la toile laisse passer le jour : à contre-jour, on lit encore les armes */
-    fragEmission: 'totalEmissiveRadiance+=diffuseColor.rgb*.3*(1.-uNuit*.8);',
+    fragEmission: `totalEmissiveRadiance+=diffuseColor.rgb*.3*(1.-uNuit*.8); ${h.fragEmission ?? ''}`,
   });
 }
 

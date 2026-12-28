@@ -107,7 +107,8 @@ export class Ambiance {
         void main(){ vec3 d=normalize(vD); float y=d.y; vec3 c=mix(hor,zen,pow(clamp(y,0.,1.),.55)); c=mix(c,mix(hor,sol,.12)*.92,smoothstep(0.,-.16,y));
           float s=max(dot(d,sun),0.); c+=cs*(pow(s,900.)*18.+pow(s,24.)*.35+pow(s,5.)*.14);
           if(y>.02){ vec2 p=d.xz/(y+.16)*1.3+uT*.006; float f=fbm(p); float k=smoothstep(.52-gris*.3,.86-gris*.3,f)*smoothstep(.02,.2,y); float e=fbm(p+sun.xz*.18); vec3 nu=mix(hor*1.15+cs*.12,zen*.6+hor*.25,smoothstep(.35,.8,e)); c=mix(c,nu,k*.85);
-            vec2 g=d.xz/(1.+y)*90.; float et=step(.985,h(floor(g)))*smoothstep(.5,.05,length(fract(g)-.5)); c+=et*nuit*(1.-k)*.9; }
+            /* des étoiles de un à trois pixels, toutes différentes : plus grosses, elles flottent comme des boules */
+            vec2 g=d.xz/(1.+y)*150.,i=floor(g); float r=.1+.16*h(i+3.); float et=step(.982,h(i))*smoothstep(r,r*.3,length(fract(g)-.3-.4*vec2(h(i+7.),h(i+11.)))); c+=et*nuit*(1.-k)*(.35+r*3.); }
           gl_FragColor=vec4(c,1.); }`,
       }),
     );

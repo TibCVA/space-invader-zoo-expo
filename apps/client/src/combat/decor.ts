@@ -351,6 +351,8 @@ export class Decor {
       horsCarte: true,
       sommet: '{ float l=uv.x; float ph=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).x*3.+(instanceMatrix*vec4(0.,0.,0.,1.)).z; transformed.z+=(sin(l*7.-uT*5.2*uVent+ph)*.05+sin(l*12.-uT*7.+ph)*.018)*l; transformed.y-=l*l*.07; }',
       fragCouleur: 'if(vDrap.x>1.-.24*(1.-abs(vDrap.y*2.-1.))) discard; diffuseColor.rgb*=.75+.4*bruits(vDrap*9.);',
+      /* sous la lune bleue, un drap rouge deviendrait noir : on ne saurait plus à qui est le camp */
+      fragEmission: 'totalEmissiveRadiance+=diffuseColor.rgb*.3*uNuit;',
     });
     const toiles = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.38, 12, 3).translate(0.32, 1.13, 0), etoffe, l.length);
     const armes = teindre(toiles, l.length);
