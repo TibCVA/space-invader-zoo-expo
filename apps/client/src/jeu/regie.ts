@@ -4,9 +4,9 @@
  * l'interface ce qu'il faut montrer. Aucune règle ici.
  */
 import { allureChoisie } from '../logique/rythme.js';
-import { replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
-import { applyCombatAction, dayOf, fogAt, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
-import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
+import { HEROES, provocation, replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
+import { applyCombatAction, dayOf, fogAt, playerName, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
+import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroInstance, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
 import type { Vector3 } from 'three';
 import type { SceneAventure } from '../carte/aventure.js';
 import type { SceneCite } from '../cite/scene.js';
@@ -20,11 +20,13 @@ import { navigate, route } from '../router.js';
 import { derniereEnLigne, partieReprenable } from '../state/persistence.js';
 import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, resteUnHumain, selectionner, subscribe } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
+import { couleurDe, imgHeros } from '../ui/bases.js';
 import { magasin } from '../ui/magasin.js';
 import { enRechargement, sansRecharger } from '../rechargement.js';
 import { envoler } from './envol.js';
 import { relever } from './exploits.js';
-import { dureeAnnonce, raconter, type Annonce } from './recits.js';
+import { actualiser, chefDe, dejaDit, duRecit, enVue, memoireDe, memoireNeuve, nouvelleDuMatin, retenir, type Memoire } from './nouvelles.js';
+import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
 
@@ -62,6 +64,8 @@ export interface EtatRegie {
   fin: { gagne: boolean; raison: string } | null;
   /** ce que le héros vient de dire, au-dessus de sa barre */
   parole: { clef: number; heros: HeroUid; texte: string } | null;
+  /** premier matin : la carte de visite des autres maisons est sur la table */
+  presentation: boolean;
 }
 
 let clefs = 1;
@@ -74,7 +78,7 @@ type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
 const ECOLES = { braises: [0xff7a22, 'flamme'], sources: [0x4fb8ff, 'vague'], brumes: [0xb9a8ff, 'spectre'], racines: [0x7ed04a, 'ronces'] } as const;
 
 export class Regie {
-  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null });
+  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null, presentation: false });
   carte: SceneAventure | null = null;
   combat: SceneCombat | null = null;
   cite: SceneCite | null = null;
@@ -186,7 +190,7 @@ export class Regie {
     this.quitterCite();
     this.tourPris = '';
     this.jourVu = '';
-    this.poser({ lieu: 'carte', chargement: { texte: 'On relève le cadastre du Forez…', k: 0.05 }, bilan: null, combat: null, prelude: null, annonces: [], cite: null, fin: null });
+    this.poser({ lieu: 'carte', chargement: { texte: 'On relève le cadastre du Forez…', k: 0.05 }, bilan: null, combat: null, prelude: null, annonces: [], cite: null, fin: null, presentation: false });
     await pause(30);
     this.moteur.reposer();
     this.carte?.liberer();
@@ -226,7 +230,7 @@ export class Regie {
   private demarrerJour(g: GameState, moi: PlayerId): void {
     if (g.activePlayer !== moi) {
       const autre = g.players[g.activePlayer];
-      this.poser({ attente: autre?.name ?? null });
+      this.poser({ attente: this.nomEnAttente(g) });
       /* à plusieurs sur le même écran, le sort peut donner la main à un autre */
       if (autre?.kind === 'humain' && !this.enLigne) this.poser({ passation: g.activePlayer });
       return;
@@ -241,7 +245,7 @@ export class Regie {
     this.quitterCombat();
     if (this.cite && this.carte) this.moteur.montrer(this.carte);
     this.quitterCite();
-    this.poser({ lieu: 'menu', occupe: false, bilan: null, prelude: null, combat: null, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
+    this.poser({ lieu: 'menu', occupe: false, bilan: null, prelude: null, combat: null, presentation: false, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
     void this.accueillir();
   }
 
@@ -301,6 +305,7 @@ export class Regie {
     this.caler();
     this.accueillirNouvelles();
     this.annoncerBataille();
+    this.matin();
     const { game: g, localPlayer: moi } = getState();
     if (g && moi && !this.enBataille()) for (const x of relever(g, moi)) this.annoncer({ clef: Date.now() + Math.random(), titre: `Exploit : ${x.nom}`, texte: x.texte, image: null, icone: x.icone, son: 'niveau', longue: true });
   }
@@ -317,7 +322,7 @@ export class Regie {
     if (!resteUnHumain(g, getState().setup)) return this.finir(false, 'Votre dernière bannière est tombée. Le Forez s’arrangera sans vous, et sûrement mal.');
     if (!this.enLigne) return;
     if (!g.players[moi]?.alive) return this.finir(false, 'Votre maison est éteinte. Les autres continuent sans vous.');
-    if (g.activePlayer !== moi) return this.poser({ attente: g.players[g.activePlayer]?.name ?? null });
+    if (g.activePlayer !== moi) return this.poser({ attente: this.nomEnAttente(g) });
     if (this.jourVu === `${moi}:${g.turn}`) return;
     this.demarrerJour(g, moi);
     jouerEffet('page');
@@ -391,6 +396,11 @@ export class Regie {
     const c = this.carte;
     if (!g || !moi || !c || !world) return;
     this.lot++;
+    const { setup } = getState();
+    const biens = new Set(this.biens);
+    const m = this.memoire(g, moi, world);
+    if (evs.some((e) => e.type === 'HeroMoved' || e.type === 'TurnEnded')) this.seRetirer();
+    m.attente.push(...duRecit(evs, g, setup, moi));
     if (this.etat.lire().lieu === 'carte') this.poser({ caisse: this.avantGains(g.players[moi]!.resources, evs, moi) });
     this.touches.clear();
     const dernierPas = evs.reduce((k, e, i) => (e.type === 'HeroMoved' ? i : k), -1);
@@ -410,7 +420,8 @@ export class Regie {
             this.portee = null;
             if (mien && e.path.length > 5) this.parler(e.hero, 'marche');
             const visites = this.releverRecettes(evs, i);
-            await c.marcher(e.hero, e.path, { suivre: true, rapide: mien ? this.hate : this.hate * 0.6, apres: g, visites });
+            if (mien || !h) await c.marcher(e.hero, e.path, { suivre: true, rapide: this.hate, apres: g, visites });
+            else await this.regarderPasser(h, e.path, m, { apres: g, visites });
             /* tant qu'une marche reste à montrer, les autres pions ne sautent pas à leur arrivée */
             if (i >= dernierPas) c.synchroniser(g, moi);
             if (mien && h && h.movement < 100 && !g.combat) this.parler(e.hero, 'fatigue');
@@ -431,7 +442,6 @@ export class Regie {
           }
           break;
         case 'TurnStarted': {
-          const p = g.players[e.player];
           const humain = getState().setup?.players.find((q) => q.id === e.player)?.kind === 'humain';
           if (e.player === moi) {
             c.synchroniser(g, moi);
@@ -443,10 +453,13 @@ export class Regie {
             this.releve(g, moi);
             const s = getState().selection;
             /* le voilà de retour à la cité, ou un autre prend le relais : on le regarde, où qu'il soit */
-            if (s?.kind === 'heros' && this.debout(g, s.uid, moi) && (s !== avant || this.absent === s.uid)) c.choisir(s.uid, true);
+            if (s?.kind === 'heros' && this.debout(g, s.uid, moi) && (s !== avant || this.absent === s.uid)) {
+              this.quittee = null;
+              c.choisir(s.uid, true);
+            }
             this.absent = s?.kind === 'heros' && !this.debout(g, s.uid, moi) ? s.uid : null;
           } else {
-            this.poser({ attente: p?.name ?? null });
+            this.poser({ attente: this.nomEnAttente(g, e.player) });
             if (humain && !this.enLigne) this.poser({ passation: e.player });
           }
           break;
@@ -472,14 +485,174 @@ export class Regie {
         default:
           break;
       }
-      const a = raconter(evs, i, g, moi);
+      const a = raconter(evs, i, g, moi, { setup, biens });
       if (a) {
+        /* une perte ne s'annonce qu'une fois, et ce qui change encore de mains n'est déjà plus à nous */
+        const bien = e.type === 'TownCaptured' ? e.town : e.type === 'SealTaken' ? e.seal : null;
+        if (bien && biens.delete(bien) && 'by' in e) dejaDit(m, bien, e.by);
         if (a.son) jouerEffet(a.son);
         this.annoncer(a);
         if (surCarte) await this.souffler(a.longue ? 900 : 420);
       }
     }
-    if (g.combat) await pause(250);
+    if (g.combat) {
+      this.quittee = null;
+      return pause(250);
+    }
+    if (g.activePlayer === moi) await this.revenir();
+    /* l'ordinateur joue plus vite qu'on ne raconte : tant qu'il reste à montrer, le magasin parle d'un rival qui n'est pas encore là */
+    if (!getState().queue.length) await this.guetter();
+  }
+
+  /* ───────────────── Les rivaux ───────────────── */
+
+  /** Dans l'attente d'un tour : qui joue, et si c'est la machine. */
+  private nomEnAttente(g: GameState, p: PlayerId = g.activePlayer): string | null {
+    const nom = g.players[p]?.name;
+    return nom ? (chefDe(g, getState().setup, p) ? `${nom} (ordinateur)` : nom) : null;
+  }
+
+  /** les cités et les Sceaux du joueur au dernier calme : une prise ne dit pas à qui */
+  private biens: ReadonlySet<string> = new Set();
+  private souvenir: { partie: string; m: Memoire } | null = null;
+  private memoire(g: GameState, moi: PlayerId, world: WorldMap): Memoire {
+    const partie = `${g.id}:${moi}`;
+    if (this.souvenir?.partie !== partie) {
+      const m = memoireDe(partie) ?? memoireNeuve(g, getState().setup, moi, world, this.enLigne);
+      this.souvenir = { partie, m };
+      retenir(partie, m);
+    }
+    return this.souvenir!.m;
+  }
+
+  /** Hors de l'écran, ou caché sous ce qui le borde. */
+  private loin(at: MapCoord): boolean {
+    const p = this.carte!.ecran(this.carte!.point(at));
+    return !p || p.x < innerWidth * 0.15 || p.x > innerWidth * 0.85 || p.y < innerHeight * 0.2 || p.y > innerHeight * 0.7;
+  }
+  /** ce que l'on regardait avant qu'un rival n'attire l'œil, et l'endroit où il l'a mené */
+  private quittee: { x: number; z: number; la: MapCoord } | null = null;
+  /** La main revient au joueur : la vue aussi, sauf s'il l'a déjà emmenée ailleurs. */
+  private async revenir(): Promise<void> {
+    const q = this.quittee;
+    const c = this.carte;
+    this.quittee = null;
+    if (!q || !c || this.etat.lire().lieu !== 'carte') return;
+    if (Math.hypot(c.cam.cible.x - q.la.col, c.cam.cible.z - q.la.row) < 5) await c.cam.voler(q.x, q.z, undefined, 0.8);
+  }
+
+  /**
+   * Un rival marche en partie sous nos yeux : on ne montre que cela. La caméra le prend où il sort de l'ombre et le
+   * laisse où il y rentre ; un inconnu s'arrête le temps de se présenter, tant qu'on le voit.
+   */
+  private async regarderPasser(h: HeroInstance, chemin: readonly MapCoord[], m: Memoire, marche: { apres: GameState; visites: ReadonlySet<ObjectUid> }): Promise<void> {
+    const { localPlayer: moi, world } = getState();
+    const c = this.carte;
+    if (!moi || !world || !c) return;
+    /* l'état raconté, pas celui du magasin : la suite s'y joue déjà, et notre vue y a pu changer */
+    const yeux = chemin.map((p) => fogAt(marche.apres, moi, world, p) === 2);
+    const [de, a] = [yeux.indexOf(true), yeux.lastIndexOf(true)];
+    if (de < 0) return c.deplacer(h.uid, chemin.at(-1)!);
+    const inconnu = !m.vus.includes(h.uid);
+    const pas = { suivre: true, rapide: inconnu ? this.hate : this.hate * 0.6, ...marche };
+    this.quittee = { x: this.quittee?.x ?? c.cam.cible.x, z: this.quittee?.z ?? c.cam.cible.z, la: chemin[a]! };
+    if (de > 0) c.deplacer(h.uid, chemin[de - 1]!);
+    /* d'abord l'endroit, puis le passant : une caméra qui court après lui arrive quand il est parti */
+    if (this.loin(chemin[de]!)) await c.cam.voler(chemin[de]!.col + 0.5, chemin[de]!.row + 0.5, undefined, 0.7 * this.hate);
+    const halte = inconnu ? Math.min(a, de + 2) : a;
+    await c.marcher(h.uid, chemin.slice(de, halte + 1), pas);
+    if (inconnu) await this.rencontrer(h, m);
+    if (halte < a) await c.marcher(h.uid, chemin.slice(halte + 1, a + 1), pas);
+    if (a === chemin.length - 1) return;
+    /* deux pas encore, et l'ombre l'avale : la caméra n'y va pas */
+    await c.marcher(h.uid, chemin.slice(a + 1, a + 3), { ...pas, suivre: false });
+    c.deplacer(h.uid, chemin.at(-1)!);
+  }
+
+  private guet = false;
+  /** Un capitaine inconnu est-il sous nos yeux ? Qu'il soit venu, ou que l'on vienne de le découvrir. */
+  private async guetter(): Promise<void> {
+    const { game: g, localPlayer: moi, world } = getState();
+    if (this.guet || !g || !moi || !world || this.etat.lire().lieu !== 'carte') return;
+    this.guet = true;
+    try {
+      const m = this.memoire(g, moi, world);
+      const inconnus = enVue(g, moi, world).filter((h) => !m.vus.includes(h.uid));
+      if (inconnus.length) this.carte?.synchroniser(g, moi);
+      for (const h of inconnus) await this.rencontrer(h, m, true);
+    } finally {
+      this.guet = false;
+    }
+  }
+
+  /**
+   * Un capitaine rival paraît pour la première fois : la caméra y va s'il est hors de l'écran, il se présente à sa
+   * façon, et l'on revient où l'on en était.
+   */
+  private async rencontrer(h: HeroInstance, m: Memoire, revenir = false): Promise<void> {
+    const { game: g, localPlayer: moi } = getState();
+    const c = this.carte;
+    if (!g || !moi || !c) return;
+    m.vus.push(h.uid);
+    retenir(this.souvenir!.partie, m);
+    const loin = revenir && this.loin(h.at);
+    const { x, z } = c.cam.cible;
+    /* un peu plus bas que le milieu de l'écran : la vignette occupe le haut */
+    if (loin) await c.cam.voler(h.at.col + 0.5, h.at.row - 0.2, undefined, 0.8);
+    const mien = getState().selection;
+    const face = mien?.kind === 'heros' ? (g.heroes[mien.uid]?.def ?? null) : null;
+    const nom = HEROES[h.def]?.name ?? 'Un capitaine';
+    const maison = playerName(g, h.owner);
+    const machine = chefDe(g, getState().setup, h.owner) !== null;
+    jouerEffet('alerte');
+    c.incanter(h.uid, parseInt(couleurDe(h.owner).slice(1), 16));
+    this.annoncer(annonce({ titre: nom === maison ? `${nom} est en vue !` : `${nom} est en vue, pour ${maison}`, texte: machine ? `« ${provocation(h.def, face, m.vus.length - 1)} »` : 'En personne, avec son armée. Un signe de la main ne coûte rien.', image: imgHeros(h.def), couleur: couleurDe(h.owner), longue: true }));
+    await this.souffler(2000);
+    if (loin && !g.combat) await c.cam.voler(x, z, undefined, 0.8);
+  }
+
+  /**
+   * Le matin, quand la main est au joueur : le premier jour, on fait les présentations ; les suivants, une maison
+   * rivale donne de ses nouvelles, s'il y en a. Rien n'attend un clic.
+   */
+  private matin(): void {
+    const { game: g, localPlayer: moi, world, setup } = getState();
+    if (!g || !moi || !world || this.etat.lire().passation || g.phase === 'termine') return;
+    this.biens = new Set<string>([...(g.players[moi]?.towns ?? []), ...(g.players[moi]?.seals ?? [])]);
+    if (g.activePlayer !== moi || this.etat.lire().lieu !== 'carte') return;
+    const m = this.memoire(g, moi, world);
+    const { partie } = this.souvenir!;
+    /* en ligne, les autres ont bougé sans qu'on le voie : c'est maintenant qu'on les découvre */
+    if (this.enLigne) void this.guetter();
+    const encore = (): boolean => this.souvenir?.partie === partie && getState().game?.turn === g.turn && this.etat.lire().lieu === 'carte';
+    if (!m.presentes) {
+      m.presentes = true;
+      /* le jour s'annonce d'abord ; qui l'a déjà fini, ou visite sa cité, sera présenté à son retour */
+      void pause(2300 * this.hate).then(() => (encore() ? this.poser({ presentation: true }) : (m.presentes = false)));
+    }
+    if (m.jour === g.turn) return;
+    actualiser(m, g, setup, moi, this.enLigne);
+    const n = nouvelleDuMatin(m, g, setup, moi);
+    retenir(partie, m);
+    const tue = this.tue?.partie === partie ? this.tue.a : null;
+    this.tue = null;
+    const a = n ? annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' }) : tue;
+    if (a) void this.crier(a, partie, encore);
+  }
+  /** la nouvelle qu'un joueur pressé n'a pas laissé dire : elle attend un matin sans nouvelle */
+  private tue: { partie: string; a: Annonce } | null = null;
+  /** Une nouvelle de loin laisse d'abord parler le temps qu'il fait, ou un butin. Pas trop : le joueur est déjà en route. */
+  private async crier(a: Annonce, partie: string, encore: () => boolean): Promise<void> {
+    await pause(1500 * this.hate);
+    for (let i = 0; i < 8 && encore() && this.etat.lire().annonces.length; i++) await pause(500 * this.hate);
+    if (encore()) this.annoncer(a);
+    else this.tue = { partie, a };
+  }
+  /** Les présentations sont faites : on ne les refait pas en rouvrant la partie. */
+  seRetirer(): void {
+    if (!this.etat.lire().presentation) return;
+    this.poser({ presentation: false });
+    if (this.souvenir) retenir(this.souvenir.partie, this.souvenir.m);
   }
 
   private sousTitreDuJour(g: GameState, suite: readonly GameEvent[]): string {
@@ -659,6 +832,7 @@ export class Regie {
     this.carte?.synchroniser(g, j, true);
     this.demarrerJour(g, j);
     void this.carte?.aube();
+    this.matin();
   }
 
   /* ───────────────── Combat ───────────────── */

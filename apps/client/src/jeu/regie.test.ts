@@ -3,14 +3,14 @@
  * magasin et le moteur de règles sont les vrais.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chooseCombatAction, createGame, startCombat, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { chooseCombatAction, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { installerTransport } from '../online/api.js';
 import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
-import { adopterEtatDuServeur, chargerPartie, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
+import { adopterEtatDuServeur, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
 import { navigate } from '../router.js';
 import { Regie } from './regie.js';
 
@@ -18,7 +18,7 @@ const scenes = vi.hoisted(() => {
   const rien = (): void => undefined;
   const tard = (): Promise<void> => Promise.resolve();
   const carton = (): object => ({
-    evenements: {}, cam: { placer: rien, voler: tard }, ambiance: { heure: 0.3 }, etiquettes: { remove: rien },
+    evenements: {}, cam: { placer: rien, voler: vi.fn(tard), cible: { x: 0, z: 0 } }, point: rien, ecran: () => null, incanter: rien, deplacer: rien, ambiance: { heure: 0.3 }, etiquettes: { remove: rien },
     acheverLesMarches: rien, synchroniser: rien, reglerHeure: rien, choisir: rien, montrerChemin: rien, montrerPortee: rien, marcher: tard, nuit: tard, aube: tard, liberer: rien, ouverture: tard, jouer: tard, victoire: tard,
   });
   return { carte: vi.fn(async () => carton()), combat: vi.fn(async () => carton()), cite: vi.fn(async () => carton()) };
@@ -52,6 +52,8 @@ beforeEach(() => {
   regie = new Regie({ montrer: () => undefined, reposer: () => undefined, appreter: () => Promise.resolve(), voiler: () => Promise.resolve() } as unknown as Moteur);
 });
 afterEach(() => {
+  /* abonnée au magasin, elle prendrait les événements des essais suivants */
+  regie['suivre'] = async () => undefined;
   reinitialiser();
   vi.unstubAllGlobals();
   for (const s of Object.values(scenes)) s.mockClear();
@@ -75,6 +77,109 @@ const bataille = (g: GameState, count = 30): void => {
   g.combat = startCombat(g, { attacker: { player: moi, hero: a!.uid, army: a!.army }, defender: { player: autre, hero: d!.uid, town: null, army: d!.army }, terrain: 'plaine', region: 'centre', siege: false } as never);
   g.phase = 'combat';
 };
+
+/** La même partie sur cet appareil, l'autre maison menée par l'ordinateur. */
+const enSolo = async (f: (g: GameState) => void = () => undefined): Promise<void> => {
+  const kind = 'ia' as const;
+  chargerPartie({ state: modifie((g) => { g.players[autre]!.kind = kind; f(g); }), world, setup: { ...setup, players: setup.players.map((p) => (p.id === autre ? { ...p, kind } : p)) }, localPlayer: moi });
+  regie.hate = 0.01;
+  await regie.entrer();
+};
+/** Pose un capitaine rival au pied de la capitale du joueur. */
+const paraitre = (g: GameState): void => {
+  const lui = Object.values(g.heroes).find((h) => h.owner === autre)!;
+  lui.inTown = null;
+  lui.at = { ...g.towns[g.players[moi]!.towns[0]!]!.at };
+};
+
+describe('les rivaux', () => {
+  it('on n’annonce personne avant que son pion soit là', async () => {
+    await enSolo();
+    regie['souffler'] = async () => undefined;
+    regie['deroule'] = true;
+    paraitre(getState().game!);
+    const vus = (): number => etat().annonces.filter((a) => a.titre.endsWith('est en vue !')).length;
+    /* le moteur a de l'avance : la marche qui l'amène reste à raconter */
+    empilerEvenements([{ type: 'TurnEnded', player: autre } as GameEvent]);
+    await regie['derouler']([]);
+    expect(vus()).toBe(0);
+    consommerEvenements();
+    await regie['derouler']([]);
+    expect(vus()).toBe(1);
+  });
+
+  it('un capitaine inconnu paraît : la caméra y va, il se présente, et l’on n’en parle plus', async () => {
+    await enSolo();
+    const g = getState().game!;
+    paraitre(g);
+    dispatch({ type: 'BuildInTown', town: g.players[moi]!.towns[0]!, building: 'palissade' });
+    await vi.waitFor(() => expect(etat().annonces.some((a) => a.titre.endsWith('est en vue !'))).toBe(true), 4000);
+    expect(regie.carte!.cam.voler).toHaveBeenCalled();
+    dispatch({ type: 'EndTurn' });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(etat().annonces.filter((a) => a.titre.includes('en vue'))).toHaveLength(1);
+  });
+
+  it('un rival qui passe ne se montre que tant qu’on le voit, et la vue revient', async () => {
+    await enSolo();
+    const g = structuredClone(getState().game!);
+    const lui = Object.values(g.heroes).find((h) => h.owner === autre)!;
+    const { row } = g.towns[g.players[moi]!.towns[0]!]!.at;
+    const chemin = Array.from({ length: 12 }, (_, i) => ({ col: 20 + i, row }));
+    const { fog } = g.players[moi]!;
+    fog.fill(1);
+    for (const i of [3, 4, 5, 6, 7]) fog[row * world.cols + 20 + i] = 2;
+    const carte = regie.carte!;
+    const { cible } = carte.cam;
+    const marches = vi.spyOn(carte, 'marcher').mockImplementation(async (_, p, o) => void (o!.suivre && Object.assign(cible, { x: p.at(-1)!.col, z: p.at(-1)!.row })));
+    const sauts = vi.spyOn(carte, 'deplacer');
+    chargerPartie({ state: g, world, setup: getState().setup!, localPlayer: moi });
+    regie['souffler'] = async () => undefined;
+    await regie['derouler']([{ type: 'HeroMoved', hero: lui.uid, path: chemin, cost: 0 } as unknown as GameEvent]);
+    const vues = marches.mock.calls.map(([, p, o]) => [p[0]!.col - 20, p.at(-1)!.col - 20, o!.suivre]);
+    /* il paraît, s'arrête pour se présenter, repart, et s'enfonce sans la caméra */
+    expect(vues).toEqual([[3, 5, true], [6, 7, true], [8, 9, false]]);
+    expect(sauts.mock.calls.map(([, p]) => p.col - 20)).toEqual([2, 11]);
+    expect(vi.mocked(carte.cam.voler).mock.lastCall!.slice(0, 2)).toEqual([0, 0]);
+    expect(etat().annonces.filter((a) => a.titre.endsWith('est en vue !'))).toHaveLength(1);
+  });
+
+  it('le premier matin, on se présente, et une seule fois', async () => {
+    await enSolo();
+    await vi.waitFor(() => expect(etat().presentation).toBe(true));
+    regie.seRetirer();
+    await regie.entrer();
+    await new Promise((r) => setTimeout(r, 60));
+    expect(etat().presentation).toBe(false);
+  });
+
+  it('qui finit son tour sans attendre retrouve la nouvelle un matin plus calme', async () => {
+    await enSolo((g) => { g.turn = 2; });
+    const prendre = (f: (g: GameState) => void): void => { const g = structuredClone(getState().game!); f(g); chargerPartie({ state: g, world, setup: getState().setup!, localPlayer: moi }); };
+    const dites = (): number => etat().annonces.filter((a) => a.titre.includes('s’installe')).length;
+    prendre((g) => { g.turn = 3; Object.values(g.towns).find((t) => !t.owner && !t.isCapital)!.owner = autre; });
+    prendre((g) => { g.turn = 4; });
+    await vi.waitFor(() => expect(regie['tue']).not.toBeNull());
+    expect(dites()).toBe(0);
+    prendre((g) => { g.turn = 5; });
+    await vi.waitFor(() => expect(dites()).toBe(1));
+  });
+
+  it('une partie déjà commencée se rouvre sans présentations ni vieilles nouvelles', async () => {
+    await enSolo((g) => {
+      g.turn = 9;
+      Object.values(g.towns).find((t) => !t.owner)!.owner = autre;
+      paraitre(g);
+    });
+    await new Promise((r) => setTimeout(r, 60));
+    expect([etat().presentation, etat().annonces]).toEqual([false, []]);
+  });
+
+  it('pendant son tour, l’attente dit que c’est l’ordinateur', async () => {
+    await enSolo((g) => void (g.activePlayer = autre));
+    expect(etat().attente).toBe(`${depart.players[autre]!.name} (ordinateur)`);
+  });
+});
 
 describe('ce qui arrive du serveur', () => {
   it('la main revient : l’attente se lève et le jour s’annonce, une seule fois', async () => {

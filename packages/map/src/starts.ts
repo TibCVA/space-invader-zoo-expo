@@ -162,6 +162,54 @@ export const START_SETS: Readonly<Record<2 | 3 | 4 | 5, StartKey[][]>> = {
   5: [['arconsat', 'viscomtat', 'cervieres', 'noiretable', 'renaudie']],
 };
 
+/**
+ * Les mêmes combinaisons pour la carte 5, resserrées.
+ *
+ * Elle couvre le même pays au double de surface : avec les ensembles ci-dessus, la rivale la plus proche s'y trouvait
+ * à huit jours de marche en moyenne, contre moins de cinq sur la carte 4. On y assemble donc des voisines, et l'on
+ * retombe à moins de sept. À deux, on évite le tête-à-tête de Cervières et Noirétable, plus court que tout ce que
+ * proposait la carte 4. Chaque village garde au moins une combinaison ; La Renaudie, loin de tout, reçoit la moins
+ * lointaine de ses rivales.
+ *
+ * Cela raccourcit la route et les parties, sans rendre le rythme de la carte 4 : les chiffres sont dans
+ * docs/22-GRANDE-CARTE.md, « Quand on croise ses rivaux ».
+ */
+const SETS_GRANDE_CARTE: typeof START_SETS = {
+  2: [
+    ['arconsat', 'viscomtat'],
+    ['viscomtat', 'cervieres'],
+    ['arconsat', 'cervieres'],
+    ['viscomtat', 'noiretable'],
+    ['viscomtat', 'renaudie'],
+  ],
+  3: [
+    ['arconsat', 'viscomtat', 'cervieres'],
+    ['viscomtat', 'cervieres', 'noiretable'],
+    ['arconsat', 'cervieres', 'noiretable'],
+    ['viscomtat', 'noiretable', 'renaudie'],
+  ],
+  4: [
+    ['arconsat', 'viscomtat', 'cervieres', 'noiretable'],
+    ['viscomtat', 'cervieres', 'noiretable', 'renaudie'],
+    ['arconsat', 'viscomtat', 'cervieres', 'renaudie'],
+  ],
+  5: START_SETS[5],
+};
+
+/** Les combinaisons de départs d'une partie neuve, selon la version de sa carte. */
+export const combinaisonsDeDeparts = (carte: string): typeof START_SETS => (Number.parseInt(carte, 10) >= 5 ? SETS_GRANDE_CARTE : START_SETS);
+
+/**
+ * Les places d'une partie neuve, celle du premier joueur en tête. Le hasard choisit l'ensemble, puis la place qu'il y
+ * occupe, sans que l'un décide de l'autre : chaque village de chaque ensemble peut lui échoir.
+ */
+export function placer(ensembles: readonly StartKey[][], hasard: number, depart: StartKey | null = null): StartKey[] {
+  const possibles = depart ? ensembles.filter((l) => l.includes(depart)) : ensembles;
+  const l = possibles[hasard % possibles.length] ?? ensembles[0]!;
+  const rang = depart && l.includes(depart) ? l.indexOf(depart) : Math.floor(hasard / possibles.length) % l.length;
+  return [...l.slice(rang), ...l.slice(0, rang)];
+}
+
 /** Centres neutres capturables (document maître §3.6). */
 export interface NeutralCenter {
   anchor: AnchorKey;

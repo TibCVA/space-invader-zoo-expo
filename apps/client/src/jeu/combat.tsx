@@ -343,7 +343,7 @@ function Chef({ g, c, camp }: { g: GameState | null; c: CombatState; camp: Camp 
       <div className="txt">
         <div className="ton-or">{h ? HEROES[h.def]?.name : (cite ?? 'Garnison')}</div>
         <div className="petit doux">
-          <Fanion de={j} /> {j ? g.players[j]?.name : 'Neutres'}
+          <Fanion de={j} /> {j ? `${g.players[j]?.name ?? ''}${g.players[j]?.kind === 'ia' ? ', l’ordinateur' : ''}` : 'Neutres'}
         </div>
         {h && s ? (
           <div className="petit ton-bleu">

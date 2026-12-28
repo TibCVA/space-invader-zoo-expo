@@ -1,23 +1,27 @@
 /** Des événements du moteur aux vignettes : une image, un titre, une phrase. */
-import { ARTIFACTS, BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
-import { OBJECT_KIND_LABELS, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
-import type { GameEvent, GameState, MapObject, PlayerId, Resources } from '@auvergne/engine';
+import { ARTIFACTS, BUILDINGS, CREATURES, HEROES, manchette as titreDuFait, type Acte } from '@auvergne/content';
+import { OBJECT_KIND_LABELS, playerName, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
+import type { GameEvent, GameSetup, GameState, MapObject, PlayerId, Resources } from '@auvergne/engine';
 import { modeleDe } from '../cite/plan.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
+import { couleurDe, imgHeros } from '../ui/bases.js';
+import { chefDe, motDuChef, nomDuSceau } from './nouvelles.js';
 
 export interface Annonce {
   clef: number;
   titre: string;
   texte: string;
   image: string | null;
+  /** un visage plutôt qu'un objet : son cadre porte la couleur de sa maison */
+  couleur?: string;
   icone?: string;
   delta?: Partial<Resources>;
   longue?: boolean;
   son?: CleEffet;
 }
 
-/** Le temps de la lire : trois secondes pour « +500 écus », dix pour un paragraphe. Un toucher la congédie avant. */
-export const dureeAnnonce = (a: Annonce): number => Math.min(10_000, Math.max(a.longue ? 4400 : 2600, 1000 + 38 * (a.titre.length + a.texte.length)));
+/** Le temps de la lire : trois secondes pour « +500 écus », dix pour un paragraphe, un peu plus quand un cousin parle. Un toucher la congédie avant. */
+export const dureeAnnonce = (a: Annonce): number => Math.min(10_000, Math.max(a.longue ? 4400 : 2600, (a.couleur ? 2400 : 1000) + 38 * (a.titre.length + a.texte.length)));
 
 let clefs = 1;
 const vus = new WeakSet<GameEvent>();
@@ -82,10 +86,28 @@ function manchette(o: MapObject, result: string, relique: string | null): { titr
 }
 const NOMS_D_ARTEFACTS: ReadonlySet<string> = new Set(Object.values(ARTIFACTS).map((a) => a.name));
 
-export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi: PlayerId): Annonce | null {
+export const annonce = (a: Omit<Annonce, 'clef'>): Annonce => ({ clef: clefs++, ...a });
+
+/** Ce que le joueur tenait avant ces nouvelles, et qui joue qui. */
+export interface Contexte {
+  setup: GameSetup | null;
+  /** ses cités et ses Sceaux */
+  biens: ReadonlySet<string>;
+}
+
+export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi: PlayerId, avant?: Contexte): Annonce | null {
   const e = evs[i]!;
   if (vus.has(e)) return null;
-  const poser = (a: Omit<Annonce, 'clef'>): Annonce => ({ clef: clefs++, ...a });
+  const poser = annonce;
+  /** la phrase officielle qui double la vignette : on la laisse au Journal */
+  const taire = (j: number): void => void (evs[j]?.type === 'Notice' && vus.add(evs[j]!));
+  const setup = avant?.setup ?? null;
+  /** l'annonce vient du cousin en personne, son portrait aux couleurs de sa maison */
+  const parLeChef = (p: PlayerId, acte: Acte, titre: string): Annonce | null => {
+    const mot = motDuChef(g, setup, p, acte);
+    return mot ? poser({ titre, texte: mot, image: imgHeros(chefDe(g, setup, p)!), couleur: couleurDe(p), longue: true, son: 'alerte' }) : null;
+  };
+  const perdu = (p: PlayerId, acte: Acte, quoi: string | undefined): Annonce | null => parLeChef(p, acte, titreDuFait({ acte, qui: playerName(g, p), quoi, chez: 'vous' }));
   switch (e.type) {
     case 'ObjectVisited': {
       const h = g.heroes[e.hero];
@@ -127,6 +149,10 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     case 'TownCaptured': {
       const t = g.towns[e.town];
       const aMoi = e.by === moi;
+      taire(i + 1);
+      /* une cité d'autrui attendra les nouvelles du matin ; la vôtre, non */
+      if (!aMoi && chefDe(g, setup, e.by))
+        return avant?.biens.has(e.town) ? perdu(e.by, 'bourg', t?.name) : null;
       return poser({
         titre: aMoi ? `${t?.name ?? 'La cité'} est à vous !` : `${t?.name ?? 'Une cité'} est tombée`,
         texte: aMoi ? 'Votre bannière monte au donjon. Quelqu’un a déjà commandé à boire.' : `${g.players[e.by]?.name ?? 'Une maison'} y a planté sa bannière.`,
@@ -139,8 +165,12 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       const w = weekEventOf(e.eventKey);
       return w ? poser({ titre: w.name, texte: w.text, image: '/img/carte/quete.webp', longue: true, son: 'page' }) : null;
     }
-    case 'WeatherChanged':
+    case 'WeatherChanged': {
+      /* le même ciel qu'hier ne mérite pas une vignette de plus : il est écrit en haut de l'écran */
+      const suite = evs[i + 1];
+      if (suite?.type === 'Notice' && suite.severity === 'info' && !suite.text.startsWith(weatherStory(e.current))) return null;
       return poser({ titre: weatherName(e.current), texte: weatherStory(e.current), image: null, longue: true });
+    }
     case 'BuildingBuilt': {
       if (g.towns[e.town]?.owner !== moi) return null;
       const b = BUILDINGS[e.building];
@@ -152,8 +182,13 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       const d = HEROES[h.def];
       return poser({ titre: `${d?.name ?? 'Un héros'} vous rejoint`, texte: d?.devise ? `« ${d.devise} »` : 'Solde payée, bottes cirées, on part quand vous voulez.', image: `/img/portraits/${h.def}.webp`, longue: true, son: 'recrutement' });
     }
+    case 'SealTaken':
+      if (e.by === moi || !chefDe(g, setup, e.by)) return null;
+      taire(i + 1);
+      return avant?.biens.has(e.seal) ? perdu(e.by, 'sceau', nomDuSceau(g, e.seal)) : null;
     case 'PlayerDefeated':
-      return poser({ titre: `${g.players[e.player]?.name ?? 'Une maison'} s’éteint`, texte: 'Sa bannière est décrochée, pliée, et rangée sans un mot.', image: '/img/carte/garde.webp', longue: true, son: 'alerte' });
+      taire(i + 1);
+      return parLeChef(e.player, 'ruine', titreDuFait({ acte: 'ruine', qui: playerName(g, e.player) })) ?? poser({ titre: `${g.players[e.player]?.name ?? 'Une maison'} s’éteint`, texte: 'Sa bannière est décrochée, pliée, et rangée sans un mot.', image: '/img/carte/garde.webp', longue: true, son: 'alerte' });
     case 'Notice':
       if (e.player !== moi && e.player !== null) return null;
       if (e.severity === 'info' && e.portee !== 'publique') return null;

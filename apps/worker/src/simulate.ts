@@ -21,7 +21,7 @@
  *     Les durées mesurées sont rapportées mais n'influencent rien : deux
  *     exécutions de la même graine produisent le même `hash` final.
  */
-import { START_SETS, type StartKey } from '@auvergne/map';
+import { combinaisonsDeDeparts, type StartKey } from '@auvergne/map';
 import { FACTIONS, HEROES } from '@auvergne/content';
 import {
   applyCommand,
@@ -170,6 +170,8 @@ export interface GameOptions {
   maxTurns?: number;
   /** la carte où l'on joue : 4 ou 5 */
   carte: number;
+  /** combinaisons de départs à essayer à la place de celles du jeu */
+  ensembles?: readonly StartKey[][];
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
@@ -204,7 +206,7 @@ export const plafondDeTours = (monde: WorldMap, joueurs: number): number =>
  */
 export function buildSetup(options: GameOptions): GameSetup {
   const count = Math.max(2, Math.min(5, options.players));
-  const sets = START_SETS[count as 2 | 3 | 4 | 5];
+  const sets = options.ensembles ?? combinaisonsDeDeparts(String(options.carte))[count as 2 | 3 | 4 | 5];
   const tour = Math.floor(options.rotation / count);
   const set = sets[tour % sets.length];
   const cycle = Math.floor(tour / sets.length);
@@ -602,6 +604,10 @@ function parseArgs(argv: readonly string[]): CliOptions {
         cli.carte = Number(value);
         i++;
         break;
+      case '--departs':
+        cli.ensembles = String(value ?? '').split(',').map((l) => l.split('-') as StartKey[]);
+        i++;
+        break;
       case '--rapide':
       case '--fast':
         cli.fast = true;
@@ -638,6 +644,7 @@ function printUsage(): void {
       '  --duree D         eclair | standard | saga',
       '  --victoire V      couronne | derniere_banniere | maitre_marches | chronique',
       '  --carte N         4 (113 × 184) ou 5 (160 × 262) ; défaut : celle du jour',
+      '  --departs a-b,c-d d’autres ensembles de départs que ceux du jeu (arconsat-viscomtat…)',
       '  --sortie F        écrit le rapport JSON dans le fichier F',
       '  --rapide          ne rejoue pas les commandes (deux fois plus rapide)',
       '  --json            écrit le JSON sur la sortie standard',

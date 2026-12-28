@@ -171,6 +171,10 @@ export type StartKey = 'arconsat' | 'viscomtat' | 'cervieres' | 'noiretable' | '
 
 /** Combinaisons équilibrées prédéfinies pour 2, 3 et 4 joueurs. */
 export const START_SETS: Readonly<Record<2 | 3 | 4 | 5, StartKey[][]>>;
+/** Celles d'une partie neuve, selon la version de sa carte : plus resserrées sur la grande. */
+export function combinaisonsDeDeparts(carte: string): typeof START_SETS;
+/** Les places tirées au sort, celle du premier joueur en tête ; `depart` : la sienne, s'il l'a choisie. */
+export function placer(ensembles: readonly StartKey[][], hasard: number, depart?: StartKey | null): StartKey[];
 ```
 
 Le relief est un **champ d'altitude réel** synthétisé depuis les altitudes connues

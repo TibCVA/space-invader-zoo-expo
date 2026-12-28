@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { CONTENT_VERSION, HEROES } from '@auvergne/content';
 import type { FactionId, GameSetup, HeroId, PlayerId } from '@auvergne/engine';
-import { START_SETS, type StartKey } from '@auvergne/map';
+import { combinaisonsDeDeparts, placer, type StartKey } from '@auvergne/map';
 import { deserializeState, type SaveSlot } from '@auvergne/protocol';
 import { appliquerVolumes, demarrerTheme } from '../landing/audio-bridge.js';
 import { applySettings, loadSettings, saveSettings, type Finesse, type GameSettings } from '../landing/settings.js';
@@ -258,11 +258,7 @@ export function NouvellePartie(): ReactElement {
       /* navigation privée : tant pis pour la mémoire */
     }
     effacerLocal();
-    const jeux = START_SETS[maisons as 2 | 3 | 4 | 5];
-    const possibles = depart ? jeux.filter((l) => l.includes(depart)) : jeux;
-    const places = [...(possibles[de % possibles.length] ?? jeux[0]!)];
-    if (depart) places.sort((a, b) => Number(b === depart) - Number(a === depart));
-    else if (de % 2) places.reverse();
+    const places = placer(combinaisonsDeDeparts(carteNeuve())[maisons as 2 | 3 | 4 | 5], de, depart);
     const tous = [...elus, choix, ...rivaux];
     const setup: GameSetup = {
       seed: graine(),
@@ -284,7 +280,8 @@ export function NouvellePartie(): ReactElement {
     }, 40);
   };
   const noms = rivaux.map((r) => HEROES[r.hero]?.name ?? '');
-  const resume = [noms.length ? `Contre ${noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0]}` : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`, estUnEssai(carteNeuve()) ? 'nouvelle carte à l’essai' : null].filter(Boolean).join(' · ');
+  const liste = noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0];
+  const resume = [noms.length ? null : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`, estUnEssai(carteNeuve()) ? 'nouvelle carte à l’essai' : null].filter(Boolean).join(' · ');
   return (
     <Page
       titre={joueurs > 1 ? `Joueur ${elus.length + 1}, qui êtes-vous ?` : 'Qui êtes-vous ?'}
@@ -293,7 +290,7 @@ export function NouvellePartie(): ReactElement {
         <>
           <button type="button" className="btn resume" id="reglages" onClick={() => { sonner('clic'); setReglages(true); }}>
             <Icon name="engrenage" size={22} />
-            <span>{resume}</span>
+            <span>{liste ? <>Contre l’ordinateur<span className="au-large"> : {liste}</span> · </> : null}{resume}</span>
           </button>
           <Bouton id="lancer-partie" genre="or" taille="grand" icone="banniere" inactif={parti} son="clic_lourd" onClick={suivant}>
             {parti ? 'On attelle…' : dernier ? 'En route !' : 'Au suivant'}
@@ -311,6 +308,7 @@ export function NouvellePartie(): ReactElement {
             </div>
             {rivaux.length ? (
               <div className="rivaux">
+                <b>L’ordinateur jouera</b>
                 {rivaux.map((r) => <span key={r.hero}><img src={imgHeros(r.hero)} alt="" />{HEROES[r.hero]?.name}</span>)}
                 <Bouton taille="mini" genre="nu" onClick={() => setDe(graine())}>D’autres rivaux</Bouton>
               </div>

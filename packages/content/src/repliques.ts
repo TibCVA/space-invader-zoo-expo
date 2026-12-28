@@ -157,7 +157,7 @@ const COMMUNE: Voix = {
   tresor: ['Bonne pioche.', 'Personne n’a rien vu ? Parfait.'],
   niveau: ['On ne m’y reprendra plus. Ou alors mieux.'],
   fatigue: ['Halte. Les bottes demandent grâce.'],
-  defi: ['Écartez-vous, le comté passe.'],
+  defi: ['Écartez-vous, le comté passe.', 'Rien de personnel. On me paie à la journée.', 'Vous êtes chez nous. Depuis ce matin.', 'Pas de prisonniers : on n’a plus de place à table.'],
 };
 
 export const voixDe = (h: HeroId): Voix => VOIX[h] ?? COMMUNE;
@@ -168,5 +168,5 @@ export function replique(h: HeroId, o: Occasion, n: number): string {
   return l[Math.abs(Math.trunc(n)) % l.length]!;
 }
 
-/** Ce que `h` lance à `rival` avant de croiser le fer. */
-export const provocation = (h: HeroId, rival: HeroId | null): string => (rival ? voixDe(h).contre?.[rival] : undefined) ?? voixDe(h).defi[0]!;
+/** Ce que `h` lance à `rival` avant de croiser le fer ; `n` départage ceux qui n'ont pas de voix à eux. */
+export const provocation = (h: HeroId, rival: HeroId | null, n = 0): string => (rival ? voixDe(h).contre?.[rival] : undefined) ?? replique(h, 'defi', n);
