@@ -290,11 +290,11 @@ describe('ce qui arrive du serveur', () => {
     await regie.livrer();
     const g = getState().game!;
     expect(await regie.agir(chooseCombatAction(g, g.combat!)!)).toBe(true);
-    expect(scenes.combat).toHaveBeenCalledTimes(1);
+    expect(champs()).toHaveLength(1);
 
     recevoir((x) => bataille(x, 12));
     await vi.waitFor(() => expect(etat().combat).toEqual(getState().game!.combat));
-    expect(scenes.combat).toHaveBeenCalledTimes(2);
+    expect(champs()).toHaveLength(2);
 
     recevoir((x) => {
       x.combat = null;
