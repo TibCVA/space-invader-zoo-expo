@@ -487,7 +487,7 @@ export function Options(): ReactElement {
       </div>
       <div className="section">
         <h3>Défendre moi-même</h3>
-        <p className="petit doux">Quand l’ordinateur attaque pendant son tour, dans une partie sur cet appareil. En ligne, et dans les parties d’avant, vos capitaines s’en chargent seuls.</p>
+        <p className="petit doux" style={{ marginBottom: 10 }}>Quand l’ordinateur attaque pendant son tour, dans une partie sur cet appareil. En ligne, et dans les parties d’avant, vos capitaines s’en chargent seuls.</p>
         <div className="choix" role="radiogroup" aria-label="Défendre moi-même">
           {DEFENSES.map((d) => (
             <button key={d.id} type="button" role="radio" aria-checked={r.defense === d.id} className="tuile carton" onClick={() => { sonner('clic'); poser({ defense: d.id }); }}>
