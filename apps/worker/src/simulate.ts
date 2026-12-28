@@ -604,6 +604,10 @@ function parseArgs(argv: readonly string[]): CliOptions {
         cli.carte = Number(value);
         i++;
         break;
+      case '--departs':
+        cli.ensembles = String(value ?? '').split(',').map((l) => l.split('-') as StartKey[]);
+        i++;
+        break;
       case '--rapide':
       case '--fast':
         cli.fast = true;
@@ -640,6 +644,7 @@ function printUsage(): void {
       '  --duree D         eclair | standard | saga',
       '  --victoire V      couronne | derniere_banniere | maitre_marches | chronique',
       '  --carte N         4 (113 × 184) ou 5 (160 × 262) ; défaut : celle du jour',
+      '  --departs a-b,c-d d’autres ensembles de départs que ceux du jeu (arconsat-viscomtat…)',
       '  --sortie F        écrit le rapport JSON dans le fichier F',
       '  --rapide          ne rejoue pas les commandes (deux fois plus rapide)',
       '  --json            écrit le JSON sur la sortie standard',
