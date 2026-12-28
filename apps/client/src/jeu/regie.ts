@@ -424,7 +424,15 @@ export class Regie {
     const biens = new Set(this.biens);
     const m = this.memoire(g, moi, world);
     if (evs.some((e) => e.type === 'HeroMoved' || e.type === 'TurnEnded')) this.seRetirer();
-    m.attente.push(...duRecit(evs, g, setup, moi));
+    /* à plusieurs sur le même écran, chacun aura son rapport à son matin, que l'appareil ait été chez lui ou non */
+    for (const p of this.enLigne ? [moi] : (setup?.players ?? []).flatMap((x) => (x.kind === 'humain' ? x.id : []))) {
+      const partie = `${g.id}:${p}`;
+      const sienne = p === moi ? m : memoireDe(partie);
+      const recit = sienne ? duRecit(evs, g, setup, p) : [];
+      if (!sienne || !recit.length) continue;
+      sienne.attente.push(...recit);
+      retenir(partie, sienne);
+    }
     if (this.etat.lire().lieu === 'carte') this.poser({ caisse: this.avantGains(g.players[moi]!.resources, evs, moi) });
     this.touches.clear();
     const dernierPas = evs.reduce((k, e, i) => (e.type === 'HeroMoved' ? i : k), -1);

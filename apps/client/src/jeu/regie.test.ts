@@ -3,7 +3,7 @@
  * magasin et le moteur de règles sont les vrais.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyCommand, chooseCombatAction, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, applyCommand, chooseCombatAction, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { installerTransport } from '../online/api.js';
@@ -12,6 +12,7 @@ import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
 import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, passerLAppareil, poserNotice, previsualiserChemin, quitterPartie, reinitialiser, selectionner } from '../state/store.js';
 import { navigate } from '../router.js';
+import { memoireDe } from './nouvelles.js';
 import { Regie } from './regie.js';
 
 const scenes = vi.hoisted(() => {
@@ -524,6 +525,23 @@ describe('aux remparts', () => {
     regie.accepterPassation();
     expect(getState().localPlayer).toBe(moi);
     await vi.waitFor(() => expect(etat()).toMatchObject({ passation: null, prelude: { defender: { player: moi } } }));
+  });
+
+  it('l’escarmouche d’un joueur qui n’a pas l’appareil l’attend dans son carnet, pour son matin', async () => {
+    const carnet = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => carnet.get(k) ?? null, setItem: (k: string, v: string) => void carnet.set(k, v) });
+    const tiers = 'P3' as PlayerId;
+    await enSolo((g) => void (g.players[tiers] = { ...structuredClone(g.players[moi]!), id: tiers, heroes: [], towns: [] }));
+    passerLAppareil(tiers);
+    const g = getState().game!;
+    const lui = Object.values(g.heroes).find((h) => h.owner === autre)!;
+    await regie['derouler']([
+      { type: 'HeroMoved', hero: lui.uid, path: [], costSpent: 0 },
+      { type: 'CombatStarted', combat: 'C' },
+      { type: 'ResourcesChanged', player: autre, delta: { ecus: 50 }, reason: 'Dépouilles de la bataille' },
+      { type: 'Notice', player: moi, level: 'info', text: `On l’attend dans ${HERO_DOWN_DAYS} jours, vexé mais entier.` },
+    ] as GameEvent[]);
+    expect(memoireDe(`${g.id}:${moi}`)?.attente).toMatchObject([{ acte: 'duel', maison: autre, chez: moi }]);
   });
 });
 

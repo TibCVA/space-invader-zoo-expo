@@ -116,7 +116,7 @@ export function Passation(): ReactElement | null {
         <h1 style={{ color: '#ffe3a0', margin: '16px 0 4px' }}>
           <Fanion de={j} /> {p.name}
         </h1>
-        <p className="conte" style={{ marginBottom: 20 }}>{siege ? `${titreDeLAlerte(g, siege)} ! Passez-lui l’appareil, et vite.` : 'C’est à vous. Les autres regardent ailleurs, promis.'}</p>
+        <p className="conte" style={{ marginBottom: 20 }}>{siege ? `${titreDeLAlerte(g, siege)} ! Passez l’appareil à ${p.name}, et vite.` : 'C’est à vous. Les autres regardent ailleurs, promis.'}</p>
         <Bouton id="prendre-la-main" genre="or" taille="grand" onClick={() => regie().accepterPassation()}>{siege ? 'J’arrive !' : 'Je prends la main'}</Bouton>
       </div>
     </div>

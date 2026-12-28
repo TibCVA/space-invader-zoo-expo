@@ -278,7 +278,7 @@ export function rankTargets(
   const role = options.role ?? 'tete';
   const tete = role === 'tete';
   const pille = role === 'pillard';
-  /* La capitale de la proie est connue de tous : c'est vers elle qu'un pillard marche, sans détour. */
+  /* La capitale de la proie est connue de tous, et la route qui y mène se trace d'un doigt pour un joueur aussi : il y marche sans détour. */
   const la = pille ? view.enemyTowns.find((t) => t.town.owner === options.proie && t.town.isCapital)?.town.at : undefined;
   const reste = la ? cells(hero.at, la) : 0;
   const nous = armyPowerOf(hero.army);

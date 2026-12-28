@@ -78,6 +78,7 @@ const PLANCHES: readonly Planche[] = [
     points: [
       ['pas', <>Chaque héros a des <b>points de marche</b>, rendus chaque matin. La route va plus vite que la forêt.</>],
       ['marteau', <><b>Un seul bâtiment</b> par cité et par jour. Le reste, autant que votre bourse le permet.</>],
+      ['cloche', <>L’ordinateur vous attaque ? La cloche sonne : <b>défendez-vous</b>, ou laissez faire vos capitaines. En ligne, ils s’en chargent seuls.</>],
     ],
     qui: 'mimi',
     mot: 'On joue chacun son tour. Et on ne regarde pas dans l’assiette des autres.',
