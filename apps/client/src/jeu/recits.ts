@@ -112,7 +112,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
   /** l'annonce vient du cousin en personne, son portrait aux couleurs de sa maison */
   const parLeChef = (p: PlayerId, acte: Acte, titre: string): Annonce | null => {
     const mot = motDuChef(g, setup, p, acte);
-    return mot ? poser({ titre, texte: mot, image: imgHeros(chefDe(g, setup, p)!), couleur: couleurDe(p), longue: true, son: 'alerte' }) : null;
+    return mot ? poser({ titre, texte: mot, image: imgHeros(chefDe(g, setup, p)!), couleur: couleurDe(p), longue: true, son: acte === 'bourg' ? 'tocsin' : 'alerte' }) : null;
   };
   const perdu = (p: PlayerId, acte: Acte, quoi: string | undefined): Annonce | null => parLeChef(p, acte, titreDuFait({ acte, qui: nomNu(g, p), quoi, chez: 'vous' }));
   switch (e.type) {
@@ -167,7 +167,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
         texte: aMoi ? 'Votre bannière monte au donjon. Quelqu’un a déjà commandé à boire.' : `${g.players[e.by]?.name ?? 'Une maison'} y a planté sa bannière.`,
         image: '/img/carte/ville.webp',
         longue: true,
-        son: aMoi ? 'victoire' : 'alerte',
+        son: aMoi ? 'ville_prise' : avant?.biens.has(e.town) ? 'tocsin' : 'alerte',
       });
     }
     case 'HeroBlocked': {

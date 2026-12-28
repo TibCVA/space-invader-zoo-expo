@@ -11,7 +11,6 @@
 
 import type { CadenceName, ModeName, RhythmName } from './theory.js';
 import type { InstrumentName } from './instruments.js';
-import type { AmbienceKey } from './ambience.js';
 import type { RegionId } from '@auvergne/engine';
 
 /** Clefs imposées par `docs/02-API.md`. */
@@ -100,8 +99,6 @@ export interface ThemeDef {
   readonly layers: readonly LayerDef[];
   /** Bourdon tenu : degré et niveau, ou `null` pour aucun. */
   readonly bourdon: { readonly degree: number; readonly level: number; readonly octave: number } | null;
-  /** Ambiance suggérée quand le thème démarre sans consigne contraire. */
-  readonly ambience: AmbienceKey;
   /** Le thème boucle-t-il, ou se joue-t-il une seule fois ? */
   readonly loop: boolean;
   /** Mobilité mélodique, 0–1. */
@@ -133,7 +130,6 @@ const ACCUEIL: ThemeDef = Object.freeze({
   loop: true,
   mobility: 0.32,
   ornamentation: 0.3,
-  ambience: 'vent',
   bourdon: { degree: 0, level: 0.62, octave: 0 },
   sections: Object.freeze([
     section({ name: 'ouverture', bars: 4, melody: false, cadence: 'ouverte', shift: 0, level: 0.55 }),
@@ -165,7 +161,6 @@ const AVENTURE: ThemeDef = Object.freeze({
   loop: true,
   mobility: 0.52,
   ornamentation: 0.28,
-  ambience: 'foret',
   bourdon: { degree: 0, level: 0.5, octave: 0 },
   sections: Object.freeze([
     section({ name: 'départ', bars: 8, melody: true, cadence: 'ouverte', shift: 0, level: 0.78 }),
@@ -200,7 +195,6 @@ const CITE_GRANIT: ThemeDef = Object.freeze({
   loop: true,
   mobility: 0.38,
   ornamentation: 0.18,
-  ambience: 'foire',
   bourdon: { degree: 0, level: 0.58, octave: 0 },
   sections: Object.freeze([
     section({ name: 'porte', bars: 6, melody: false, cadence: 'ouverte', shift: 0, level: 0.6 }),
@@ -233,7 +227,6 @@ const CITE_ERMITAGE: ThemeDef = Object.freeze({
   loop: true,
   mobility: 0.34,
   ornamentation: 0.36,
-  ambience: 'foret',
   bourdon: { degree: 0, level: 0.54, octave: 0 },
   sections: Object.freeze([
     section({ name: 'lisière', bars: 6, melody: false, cadence: 'ouverte', shift: 0, level: 0.5 }),
@@ -268,7 +261,6 @@ const COMBAT: ThemeDef = Object.freeze({
   loop: true,
   mobility: 0.72,
   ornamentation: 0.2,
-  ambience: 'aucune',
   bourdon: { degree: 0, level: 0.66, octave: 0 },
   sections: Object.freeze([
     section({ name: 'engagement', bars: 8, melody: true, cadence: 'ouverte', shift: 0, level: 0.86 }),
@@ -301,7 +293,6 @@ const VICTOIRE: ThemeDef = Object.freeze({
   loop: false,
   mobility: 0.56,
   ornamentation: 0.34,
-  ambience: 'cloches',
   bourdon: { degree: 0, level: 0.44, octave: 0 },
   sections: Object.freeze([
     section({ name: 'proclamation', bars: 6, melody: true, cadence: 'ouverte', shift: 0, level: 0.94 }),
@@ -333,7 +324,6 @@ const DEFAITE: ThemeDef = Object.freeze({
   loop: false,
   mobility: 0.24,
   ornamentation: 0.1,
-  ambience: 'vent',
   bourdon: { degree: 0, level: 0.5, octave: 0 },
   sections: Object.freeze([
     section({ name: 'silence', bars: 4, melody: false, cadence: 'ouverte', shift: 0, level: 0.4 }),
@@ -387,8 +377,6 @@ export interface RegionColour {
   readonly brightness: number;
   /** Correction de réverbération, −0,3 à +0,3. */
   readonly wet: number;
-  /** Ambiance associée. */
-  readonly ambience: AmbienceKey;
 }
 
 const colour = (d: RegionColour): RegionColour => Object.freeze(d);
@@ -404,7 +392,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'psalterion',
     brightness: 0.16,
     wet: -0.12,
-    ambience: 'foire',
   }),
   /** La Durolle et ses moulins : le roulement de l'eau et des rouets. */
   vallee_durolle: colour({
@@ -416,7 +403,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'vielle',
     brightness: 0.06,
     wet: 0.04,
-    ambience: 'riviere',
   }),
   lac_sagnes: colour({
     label: 'eaux dormantes du Lac',
@@ -427,7 +413,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'choeur',
     brightness: -0.14,
     wet: 0.2,
-    ambience: 'riviere',
   }),
   maison_tresor: colour({
     label: 'seuil de la Maison du Trésor',
@@ -438,7 +423,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'cloche',
     brightness: -0.04,
     wet: 0.22,
-    ambience: 'vent',
   }),
   /** Le vent de Cervières : haut, sec, coupant. */
   chatellenie_cervieres: colour({
@@ -450,7 +434,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'vielle',
     brightness: 0.2,
     wet: -0.08,
-    ambience: 'vent',
   }),
   futaies_viscomtat: colour({
     label: 'futaies de Viscomtat',
@@ -461,7 +444,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'flute',
     brightness: -0.02,
     wet: 0.1,
-    ambience: 'foret',
   }),
   /** La brume des Bois Noirs : le mode le plus sombre du jeu. */
   coeur_bois_noirs: colour({
@@ -473,7 +455,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'choeur',
     brightness: -0.22,
     wet: 0.26,
-    ambience: 'foret',
   }),
   pays_noiretable: colour({
     label: 'pays de Noirétable',
@@ -484,7 +465,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'cordes',
     brightness: 0,
     wet: 0.02,
-    ambience: 'vent',
   }),
   /** Les cloches de l'Hermitage : tout le reste s'efface derrière elles. */
   hermitage_peyrotine: colour({
@@ -496,7 +476,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'cloche',
     brightness: 0.08,
     wet: 0.28,
-    ambience: 'cloches',
   }),
   /** Les roches de Pamole : granit nu, quintes à vide, presque pas de mélodie. */
   vollore_pamole: colour({
@@ -508,7 +487,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'cordes',
     brightness: -0.16,
     wet: 0.14,
-    ambience: 'vent',
   }),
   marche_renaudie: colour({
     label: 'marche de La Renaudie',
@@ -519,7 +497,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'tambour',
     brightness: 0.12,
     wet: -0.04,
-    ambience: 'foire',
   }),
   grande_chaussee: colour({
     label: 'grande chaussée',
@@ -530,7 +507,6 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     feature: 'tambour',
     brightness: 0.1,
     wet: -0.06,
-    ambience: 'foret',
   }),
 });
 

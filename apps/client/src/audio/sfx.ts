@@ -19,7 +19,7 @@
 
 import { noiseBuffer, type AudioGraph } from './context.js';
 import { createRng, midiToFreq, type Rng } from './theory.js';
-import { PRISES, chargerPrises, fichiersDe, type ClePrise, type Prise, type Son } from './prises.js';
+import { COURANTES, PRISES, chargerPrises, fichiersDe, type ClePrise, type Prise, type Son } from './prises.js';
 import { playCloche, playPsalterion, voiceBus, type VoiceBus } from './instruments.js';
 
 /** Clefs imposées par `docs/02-API.md`, puis celles des bruits enregistrés. */
@@ -79,6 +79,16 @@ export const SFX_LABELS: Readonly<Record<SfxKey, string>> = Object.freeze({
   grille: 'herse',
   coffre: 'coffre',
   foyer: 'feu qui crépite',
+  tocsin: 'tocsin',
+  cor: 'cor de guerre',
+  treuil: 'treuil qu’on bande',
+  catapulte: 'tir de catapulte',
+  impact_mur: 'pierre sur la muraille',
+  breche: 'brèche',
+  belier: 'coup de bélier',
+  porte_brisee: 'porte qui cède',
+  ville_prise: 'foule d’une cité prise',
+  sacre: 'sacre',
 });
 
 export const SFX_KEYS: readonly SfxKey[] = Object.freeze(Object.keys(SFX_LABELS) as SfxKey[]);
@@ -279,6 +289,7 @@ export class SfxPlayer {
   private readonly parClef = new Map<SfxKey, number>();
   private readonly sons = new Map<string, Son>();
   private readonly derniere = new Map<SfxKey, string>();
+  private readonly demandees = new Set<SfxKey>();
   private chargement: Promise<void> | null = null;
 
   constructor(graph: AudioGraph) {
@@ -292,14 +303,27 @@ export class SfxPlayer {
     return this.active;
   }
 
-  /** Va chercher les enregistrements, une seule fois. Les effets n'attendent pas la fin. */
+  /** Va chercher les enregistrements courants, une seule fois. Les effets n'attendent pas la fin. */
   charger(): Promise<void> {
-    return (this.chargement ??= chargerPrises(this.graph.ctx, this.sons));
+    return (this.chargement ??= this.preparer(COURANTES));
+  }
+
+  preparer(cles: readonly ClePrise[]): Promise<void> {
+    return chargerPrises(this.graph.ctx, this.sons, cles);
   }
 
   play(key: SfxKey, options: OptionsEffet = {}): void {
-    if (!SFX_LABELS[key]) return;
+    if (!SFX_LABELS[key] || this.graph.volumes().effets === 0) return;
     const prise: Prise | undefined = PRISES[key as ClePrise];
+    if (prise?.rare && !this.demandees.has(key)) {
+      /* première demande : le bruit part dès qu'il arrive, à moins que le moment ne soit passé */
+      this.demandees.add(key);
+      const t = this.graph.now();
+      void this.preparer([key as ClePrise]).then(() => {
+        if (this.graph.ctx.state === 'running' && this.graph.now() - t < 1.5) this.play(key, options);
+      });
+      return;
+    }
     if (this.active >= VOICE_BUDGET && !prise?.gros) return;
     if (prise && (this.parClef.get(key) ?? 0) >= prise.voix) return;
 

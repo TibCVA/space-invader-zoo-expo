@@ -123,6 +123,9 @@ class FakeOscillator extends FakeSource {
 class FakeBufferSource extends FakeSource {
   buffer: FakeBuffer | null = null;
   loop = false;
+  loopStart = 0;
+  loopEnd = 0;
+  onended: (() => void) | null = null;
   readonly playbackRate = new FakeParam('bufferSource.playbackRate', 1);
   override start(when = 0, offset = 0): void {
     if (!this.buffer) fail('source sans tampon', 'bufferSource');
@@ -220,6 +223,9 @@ class FakeContext {
     tampon.getChannelData(0).fill(0.5, 1200);
     return tampon;
   }
+  createMediaElementSource(): FakeNode {
+    return this.track(new FakeNode('mediaElement'));
+  }
   createPeriodicWave(real: Float32Array, imag: Float32Array): object {
     if (real.length !== imag.length) fail('onde périodique déséquilibrée', `${real.length}`);
     return { real, imag };
@@ -236,6 +242,62 @@ class FakeContext {
   /** Avance l'horloge, comme le ferait la carte son. */
   advance(seconds: number): void {
     this.currentTime += seconds;
+  }
+}
+
+/** Un élément `<audio>` qui avance avec l'horloge du test. Sans geste, Safari refuse `play()`. */
+class FakeAudio {
+  static tous: FakeAudio[] = [];
+  static geste = true;
+  static abimes: RegExp | null = null;
+  onloadedmetadata: (() => void) | null = null;
+  src = '';
+  preload = '';
+  paused = true;
+  ended = false;
+  currentTime = 0;
+  readonly duration = 100;
+  readonly joues: string[] = [];
+  private debloque = false;
+  private readonly ecoutes = new Map<string, (() => void)[]>();
+  constructor() {
+    FakeAudio.tous.push(this);
+  }
+  addEventListener(nom: string, f: () => void): void {
+    this.ecoutes.set(nom, [...(this.ecoutes.get(nom) ?? []), f]);
+  }
+  emettre(nom: string): void {
+    for (const f of this.ecoutes.get(nom) ?? []) f();
+  }
+  async play(): Promise<void> {
+    this.debloque ||= FakeAudio.geste;
+    if (!this.debloque) throw new Error('NotAllowedError');
+    if (FakeAudio.abimes?.test(this.src)) {
+      this.emettre('error');
+      throw new Error('NotSupportedError');
+    }
+    if (this.src !== this.joues.at(-1)) {
+      this.joues.push(this.src);
+      this.currentTime = 0;
+      this.ended = false;
+      this.onloadedmetadata?.();
+    }
+    this.paused = false;
+  }
+  pause(): void {
+    this.paused = true;
+  }
+  removeAttribute(): void {
+    this.src = '';
+  }
+  avancer(s: number): void {
+    if (this.paused || !this.src.startsWith('blob:')) return;
+    this.currentTime += s;
+    this.emettre('timeupdate');
+    if (this.currentTime < this.duration) return;
+    this.paused = true;
+    this.ended = true;
+    this.emettre('ended');
   }
 }
 
@@ -270,6 +332,15 @@ function run(seconds: number, step = 0.05): void {
   for (let i = 0; i < ticks; i += 1) {
     ctx.advance(step);
     vi.advanceTimersByTime(step * 1000);
+  }
+}
+
+/** La même course, en laissant aboutir ce qui attend un fichier. */
+async function courir(seconds: number, step = 0.25): Promise<void> {
+  for (let i = 0; i < Math.round(seconds / step); i += 1) {
+    ctx.advance(step);
+    for (const a of FakeAudio.tous) a.avancer(step);
+    await vi.advanceTimersByTimeAsync(step * 1000);
   }
 }
 
@@ -455,13 +526,35 @@ describe('enregistrements', () => {
   }
   afterEach(() => vi.unstubAllGlobals());
 
-  it('a tous ses fichiers, sans orphelin, sous 1,6 Mo', async () => {
+  it('a tous ses fichiers, sans orphelin, et se tient à son poids', async () => {
     const { PRISES, fichiersDe } = await import('./prises.js');
-    const dossier = new URL('../../public/son/', import.meta.url);
-    const presents = (readdirSync(dossier) as string[]).sort();
-    const attendus = new Set((Object.keys(PRISES) as (keyof typeof PRISES)[]).flatMap(fichiersDe).map((n) => `${n}.mp3`));
-    expect(presents).toEqual([...attendus].sort());
-    expect(presents.reduce((s, f) => s + (statSync(new URL(f, dossier)).size as number), 0)).toBeLessThan(1_600_000);
+    const { NAPPES, PASSAGES, fichiersDuPassage } = await import('./ambience.js');
+    const { MORCEAUX } = await import('./musique.js');
+    const verifier = (sous: string, noms: string[], plafond: number): void => {
+      const dossier = new URL(`../../public/son/${sous}`, import.meta.url);
+      const presents = (readdirSync(dossier) as string[]).filter((f) => f.endsWith('.mp3')).sort();
+      expect(presents).toEqual([...new Set(noms)].map((n) => `${n}.mp3`).sort());
+      expect(presents.reduce((s, f) => s + (statSync(new URL(f, dossier)).size as number), 0)).toBeLessThan(plafond);
+    };
+    verifier('', (Object.keys(PRISES) as (keyof typeof PRISES)[]).flatMap(fichiersDe), 1_600_000);
+    verifier('musique/', [...MORCEAUX], 8_000_000);
+    verifier('nature/', [...Object.keys(NAPPES), ...(Object.keys(PASSAGES) as (keyof typeof PASSAGES)[]).flatMap(fichiersDuPassage)], 2_500_000);
+  });
+
+  it('ne charge un bruit des grandes heures qu’à sa première demande, et le joue s’il arrive à temps', async () => {
+    const { player } = await lecteur();
+    const vus = vi.fn(async (_url: string) => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
+    vi.stubGlobal('fetch', vus);
+    ctx.state = 'running';
+    player.play('tocsin');
+    expect(ctx.sources).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(vus.mock.calls.map(([u]) => u)).toEqual(['/son/tocsin.mp3']);
+    expect(ctx.sources).toHaveLength(1);
+    run(2);
+    player.play('tocsin');
+    expect(ctx.sources).toHaveLength(2);
+    expectClean();
   });
 
   it('part à l’attaque, change de variante à chaque coup et suit la hauteur demandée', async () => {
@@ -514,37 +607,273 @@ describe('enregistrements', () => {
   });
 });
 
-describe('ambiances', () => {
-  it('enchaîne les cinq nappes et le silence sans faute', async () => {
+describe('nature', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  async function controleur(ambiance = 54) {
+    const demandes: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => (demandes.push(url), { ok: !url.includes('perdu'), arrayBuffer: async () => new ArrayBuffer(8) }));
+    ctx.state = 'running';
     const { createAudioGraph, DEFAULT_VOLUMES } = await import('./context.js');
-    const { AmbienceController, AMBIENCE_KEYS } = await import('./ambience.js');
-    const graph = await createAudioGraph({ ...DEFAULT_VOLUMES });
-    if (!graph) return;
-    const controller = new AmbienceController(graph);
-    for (const key of AMBIENCE_KEYS) {
-      controller.set(key, 600);
-      expect(controller.key).toBe(key);
-      run(4);
-    }
-    controller.suspend();
-    run(2);
-    controller.resume();
-    run(2);
-    controller.dispose();
+    const { AmbienceController } = await import('./ambience.js');
+    const graph = (await createAudioGraph({ ...DEFAULT_VOLUMES, ambiance }))!;
+    return { graph, demandes, c: new AmbienceController(graph) };
+  }
+
+  it('fond un décor dans l’autre, boucle sur la longueur exacte et laisse passer un bruit de loin en loin', async () => {
+    const { c, demandes } = await controleur();
+    c.regler({ nappes: { foret: 0.75, ruisseau: 0.5 }, passages: ['chouette'], attente: [5, 5] });
+    await courir(1);
+    expect(demandes).toEqual(['/son/nature/foret.mp3', '/son/nature/ruisseau.mp3']);
+    const [foret, ruisseau] = ctx.sources;
+    expect(foret!.loop).toBe(true);
+    expect(foret!.loopEnd - foret!.loopStart).toBeCloseTo(24, 6);
+    await courir(6);
+    expect(demandes[2]).toMatch(/chouette-[12]/);
+    expect(ctx.sources).toHaveLength(3);
+    /* le même décor redit ne rallume rien */
+    c.regler({ nappes: { foret: 0.75, ruisseau: 0.5 }, passages: ['chouette'], attente: [5, 5] });
+    c.regler({ nappes: { foret: 0.25 } });
+    await courir(20);
+    expect(foret!.stopped).toBe(false);
+    expect(ruisseau!.stopped).toBe(true);
+    c.suspend();
+    c.resume();
+    c.dispose();
+    expect(foret!.stopped).toBe(true);
     expectClean();
   });
 
-  it('ignore une demande identique à la nappe en cours', async () => {
+  it('ne télécharge ni ne joue rien quand l’ambiance est coupée, et revient avec le curseur', async () => {
+    const { graph, c, demandes } = await controleur(0);
+    c.regler({ nappes: { monts: 1 }, passages: ['loup'], attente: [1, 1] });
+    await courir(5);
+    expect(demandes).toEqual([]);
+    graph.setBusVolume('ambiance', 40);
+    c.volume(40);
+    await courir(3);
+    expect(demandes).toHaveLength(2);
+    graph.setBusVolume('ambiance', 0);
+    c.volume(0);
+    const n = ctx.sources.length;
+    await courir(5);
+    expect(ctx.sources).toHaveLength(n);
+    expect(ctx.sources[0]!.stopped).toBe(true);
+    c.dispose();
+    expectClean();
+  });
+});
+
+describe('musique', () => {
+  let demandes: string[];
+  /** Fichiers perdus, et délai du réseau. */
+  let perdu: RegExp;
+  let delai: number;
+  beforeEach(() => {
+    demandes = [];
+    perdu = /^$/;
+    delai = 0;
+    FakeAudio.tous = [];
+    FakeAudio.geste = true;
+    FakeAudio.abimes = null;
+    ctx.state = 'running';
+    vi.stubGlobal('Audio', FakeAudio);
+    vi.stubGlobal('fetch', async (url: string) => {
+      demandes.push(url);
+      if (delai) await new Promise((r) => setTimeout(r, delai));
+      return { ok: !perdu.test(url), status: 404, blob: async () => url };
+    });
+    vi.stubGlobal('URL', { createObjectURL: (u: string) => `blob:${/(\w+)\.mp3/.exec(u)![1]}`, revokeObjectURL: () => undefined });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function musique(volume = 62) {
     const { createAudioGraph, DEFAULT_VOLUMES } = await import('./context.js');
-    const { AmbienceController } = await import('./ambience.js');
-    const graph = await createAudioGraph({ ...DEFAULT_VOLUMES });
-    if (!graph) return;
-    const controller = new AmbienceController(graph);
-    controller.set('foret');
-    const after = ctx.createdNodes;
-    controller.set('foret');
-    expect(ctx.createdNodes).toBe(after);
-    controller.dispose();
+    const { Musique } = await import('./musique.js');
+    const graph = (await createAudioGraph({ ...DEFAULT_VOLUMES, musique: volume }))!;
+    return { graph, m: new Musique(graph) };
+  }
+  const entendus = (): string[] => FakeAudio.tous.filter((a) => !a.paused && a.src.startsWith('blob:')).map((a) => a.src.slice(5));
+
+  it('garde le même luth de l’accueil à la carte, puis fait tourner les morceaux avec des silences', async () => {
+    const { m } = await musique();
+    m.geste();
+    m.jouer('accueil');
+    await courir(30);
+    expect(entendus()).toEqual(['chemins']);
+    m.jouer('aventure');
+    await courir(30);
+    expect(entendus()).toEqual(['chemins']);
+    expect(FakeAudio.tous.flatMap((a) => a.joues).filter((s) => s === 'blob:chemins')).toHaveLength(1);
+    const suite: string[] = [];
+    let silence = 0;
+    for (let i = 0; i < 700; i += 1) {
+      await courir(1);
+      const [la] = entendus();
+      if (!la) silence += 1;
+      else if (suite.at(-1) !== la) suite.push(la);
+    }
+    expect(new Set(suite)).toEqual(new Set(['chemins', 'barde', 'moissons']));
+    expect(silence).toBeGreaterThan(100);
+    m.dispose();
+    expectClean();
+  });
+
+  it('commence par l’air du pays', async () => {
+    const { m } = await musique();
+    m.geste();
+    m.jouer('aventure', 'grande_chaussee');
+    await courir(2);
+    expect(entendus()).toEqual(['moissons']);
+    m.dispose();
+  });
+
+  it('reprend la carte où elle s’était tue, et une bataille s’enchaîne sans trou', async () => {
+    const { m } = await musique();
+    m.geste();
+    m.jouer('aventure', 'lac_sagnes');
+    await courir(40);
+    m.jouer('combat');
+    await courir(3);
+    expect(entendus()).toEqual(['bataille']);
+    for (let i = 0; i < 260; i += 1) {
+      await courir(1);
+      expect(entendus()).toContain('bataille');
+    }
+    m.arreter(0.5);
+    await courir(1);
+    expect(entendus()).toEqual([]);
+    m.jouer('victoire');
+    await courir(110);
+    expect(m.theme).toBeNull();
+    m.jouer('aventure');
+    await courir(3);
+    expect(entendus()).toEqual(['chemins']);
+    expect(FakeAudio.tous.find((a) => !a.paused)!.currentTime).toBeGreaterThan(38);
+    m.dispose();
+    expectClean();
+  });
+
+  it('joue l’air du guet une fois quand un rival approche, puis revient', async () => {
+    const { m } = await musique();
+    m.geste();
+    m.jouer('aventure', 'lac_sagnes');
+    await courir(20);
+    m.intensifier('tension');
+    await courir(3);
+    expect(entendus()).toEqual(['guet']);
+    m.intensifier('calme');
+    m.intensifier('tension');
+    await courir(105);
+    expect(entendus()).toEqual(['chemins']);
+    m.dispose();
+    expectClean();
+  });
+
+  it('laisse le compositeur jouer quand un morceau manque ou tarde, puis lui reprend la main', async () => {
+    const { graph, m } = await musique();
+    perdu = /siege/;
+    m.geste();
+    m.jouer('siege');
+    let avant = ctx.createdNodes;
+    await courir(3);
+    expect(ctx.createdNodes - avant).toBeGreaterThan(20);
+    expect(m.theme).toBe('siege');
+    delai = 9000;
+    m.jouer('cite_granit');
+    await courir(5);
+    avant = ctx.createdNodes;
+    await courir(3);
+    expect(ctx.createdNodes - avant).toBeGreaterThan(10);
+    await courir(6);
+    expect(entendus()).toEqual(['festin']);
+    avant = ctx.createdNodes;
+    await courir(5);
+    expect(ctx.createdNodes).toBe(avant);
+    expect(graph.volumes().musique).toBe(62);
+    m.dispose();
+    expectClean();
+  });
+
+  it('attend un geste quand le navigateur refuse, et se relance après un appel', async () => {
+    const { m } = await musique();
+    FakeAudio.geste = false;
+    m.geste();
+    m.jouer('aventure');
+    await courir(2);
+    expect(entendus()).toEqual([]);
+    FakeAudio.geste = true;
+    m.geste();
+    await courir(1);
+    expect(entendus()).toHaveLength(1);
+    m.endormir();
+    await courir(1);
+    expect(entendus()).toEqual([]);
+    m.reveiller();
+    await courir(1);
+    expect(entendus()).toHaveLength(1);
+    m.dispose();
+  });
+
+  it('ouvre les deux platines au geste suivant quand le premier s’est perdu', async () => {
+    const { m } = await musique();
+    FakeAudio.geste = false;
+    m.geste();
+    await courir(1);
+    FakeAudio.geste = true;
+    m.geste();
+    await courir(1);
+    FakeAudio.geste = false;
+    m.jouer('combat');
+    await courir(2);
+    m.jouer('siege');
+    await courir(2);
+    expect(entendus()).toContain('siege');
+    m.dispose();
+    expectClean();
+  });
+
+  it('redemande une fois un morceau devenu illisible, puis laisse jouer le compositeur', async () => {
+    const { m } = await musique();
+    m.geste();
+    m.jouer('siege');
+    await courir(30);
+    const [perdue] = FakeAudio.tous.filter((a) => !a.paused);
+    perdue!.pause();
+    perdue!.emettre('error');
+    await courir(1);
+    expect(FakeAudio.tous.find((a) => !a.paused && a.currentTime > 25)).toBeDefined();
+    expect(demandes).toEqual(['/son/musique/siege.mp3', '/son/musique/siege.mp3']);
+    expect(entendus()).toContain('siege');
+    FakeAudio.abimes = /festin/;
+    m.jouer('cite_granit');
+    const avant = ctx.createdNodes;
+    await courir(4);
+    expect(demandes.filter((u) => u.includes('festin'))).toHaveLength(2);
+    expect(ctx.createdNodes - avant).toBeGreaterThan(20);
+    m.dispose();
+    expectClean();
+  });
+
+  it('coupée, ne télécharge rien ; rallumée, joue le thème du moment', async () => {
+    const { graph, m } = await musique(0);
+    m.geste();
+    m.jouer('accueil');
+    m.jouer('aventure');
+    m.jouer('combat');
+    await courir(10);
+    expect(demandes).toEqual([]);
+    graph.setBusVolume('musique', 30);
+    m.doser(30);
+    m.doser(31);
+    await courir(2);
+    expect(demandes).toEqual(['/son/musique/bataille.mp3']);
+    expect(entendus()).toEqual(['bataille']);
+    graph.setBusVolume('musique', 0);
+    m.doser(0);
+    await courir(100);
+    expect(entendus()).toEqual([]);
+    m.dispose();
+    expectClean();
   });
 });
 
@@ -644,11 +973,11 @@ describe('façade AudioEngine', () => {
     expect(engine.silentMode).toBe(true);
     expect(() => engine.playTheme('aventure', 'vallee_durolle')).not.toThrow();
     expect(() => engine.sfx('clic')).not.toThrow();
-    expect(() => engine.ambience('foret')).not.toThrow();
+    expect(() => engine.ambience({ nappes: { foret: 1 } })).not.toThrow();
     expect(() => engine.stopTheme()).not.toThrow();
     expect(() => engine.setBus('musique', 40)).not.toThrow();
     expect(engine.theme).toBeNull();
-    expect(engine.ambienceKey).toBe('aucune');
+    expect(engine.nappes).toEqual([]);
     await engine.dispose();
   });
 
@@ -660,14 +989,14 @@ describe('façade AudioEngine', () => {
 
     // Consignes données avant le geste utilisateur.
     engine.playTheme('accueil');
-    engine.ambience('vent');
+    engine.ambience({ nappes: { monts: 1 } });
     engine.setIntensity('tension');
     expect(engine.ready).toBe(false);
 
     await engine.init();
     expect(engine.ready).toBe(true);
     expect(engine.theme).toBe('accueil');
-    expect(engine.ambienceKey).toBe('vent');
+    expect(engine.nappes).toEqual(['monts']);
     run(6);
     expectClean();
     await engine.dispose();
@@ -756,6 +1085,31 @@ describe('façade AudioEngine', () => {
     delete (globalThis as unknown as { localStorage?: unknown }).localStorage;
   });
 
+  it('tout coupé reste tout coupé après un rechargement : rien ne joue, rien ne se télécharge', async () => {
+    const store = new Map([['auvergne.audio', '{"musique":0,"effets":0,"ambiance":0}']]);
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+    const reseau = vi.fn();
+    vi.stubGlobal('fetch', reseau);
+    vi.stubGlobal('Audio', FakeAudio);
+    vi.resetModules();
+    const { AudioEngine } = await import('./index.js');
+    const engine = AudioEngine.get();
+    /* les moteurs des épreuves d'avant finissent leur file */
+    await courir(1);
+    reseau.mockClear();
+    engine.playTheme('accueil');
+    engine.ambience({ nappes: { foret: 1 }, passages: ['coq'] });
+    await engine.init();
+    await courir(60);
+    engine.playTheme('siege');
+    engine.setIntensity('combat', 0.8);
+    await courir(60);
+    expect(reseau).not.toHaveBeenCalled();
+    expect(engine.getVolumes()).toEqual({ musique: 0, effets: 0, ambiance: 0 });
+    await engine.dispose();
+    vi.unstubAllGlobals();
+  });
+
   it('se tait en arrière-plan et repart au retour', async () => {
     const listeners = new Map<string, () => void>();
     let visibility: DocumentVisibilityState = 'visible';
@@ -771,7 +1125,7 @@ describe('façade AudioEngine', () => {
     const engine = AudioEngine.get();
     await engine.init();
     engine.playTheme('aventure');
-    engine.ambience('foret');
+    engine.ambience({ nappes: { foret: 1 } });
     run(4);
 
     visibility = 'hidden';

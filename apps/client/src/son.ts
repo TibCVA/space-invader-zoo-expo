@@ -66,8 +66,8 @@ const FACADE_AUDIO: MoteurAudio = {
   setBus(bus, volume): void {
     differer((m) => m.setBus(bus, volume));
   },
-  playTheme(theme): void {
-    differer((m) => m.playTheme(theme));
+  playTheme(theme, region): void {
+    differer((m) => m.playTheme(theme, region));
   },
   stopTheme(fadeMs): void {
     differer((m) => m.stopTheme(fadeMs));
@@ -75,8 +75,14 @@ const FACADE_AUDIO: MoteurAudio = {
   sfx(key, options): void {
     differer((m) => m.sfx(key, options));
   },
-  ambience(key): void {
-    differer((m) => m.ambience(key));
+  ambience(decor): void {
+    differer((m) => m.ambience(decor));
+  },
+  setRegion(region): void {
+    differer((m) => m.setRegion(region));
+  },
+  setIntensity(palier, force): void {
+    differer((m) => m.setIntensity(palier, force));
   },
 };
 

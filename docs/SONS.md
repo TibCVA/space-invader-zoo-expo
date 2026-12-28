@@ -1,29 +1,85 @@
-# Les bruitages
+# La musique et les bruits
 
-Les bruits du monde sont des enregistrements, dans `apps/client/public/son/` : MP3 mono, 44,1 kHz,
--16 LUFS pour la plupart. Les bruits très brefs (cordes, flèches, pas, pièces, coffre, feu, chutes) visent
-de -18 à -29 : plus haut, leurs crêtes s'écraseraient. Leur dosage les remonte d'autant. Une fois décodé,
-aucun fichier ne dépasse -1 dBFS. La musique, les ambiances et l'interface restent synthétisées par
-`apps/client/src/audio/`.
+Tout ce qu'on entend du monde est enregistré, dans `apps/client/public/son/` :
+
+- `musique/` : dix morceaux, MP3 stéréo à 32 kHz, tous à -18 LUFS (même volume perçu), 7,8 Mo en tout. Ils se
+  lisent au fil de l'eau, un seul à la fois, jamais décodés d'un bloc.
+- `nature/` : neuf boucles de fond (MP3 mono à 24 kHz, -26 LUFS) et les bruits qu'on entend de loin en loin,
+  cloches, chouette, troupeau, forge.
+- les autres : bruits du jeu, MP3 mono à 44,1 kHz, -16 LUFS pour la plupart. Les bruits très brefs (cordes, flèches,
+  pas, pièces, coffre, feu, chutes) visent de -18 à -29 : plus haut, leurs crêtes s'écraseraient. Leur dosage
+  les remonte d'autant.
+
+Une fois décodé, aucun fichier ne dépasse -1 dBFS. L'interface reste synthétisée par `apps/client/src/audio/`, et
+le compositeur y joue encore quand un morceau manque ou tarde.
 
 **Droits.** Toutes les prises sont en [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.fr) :
 usage commercial libre, sans mention obligatoire. La licence a été lue sur la page de chaque source, et
-`tools/sons.py` refuse une prise freesound dont la page dirait autre chose. Les auteurs sont cités par
+`tools/sons.py` refuse un morceau ou une prise dont la page dirait autre chose. Les auteurs sont cités par
 courtoisie. Les fichiers de freesound viennent de l'écoute en haute qualité du site (MP3 128 kbit/s),
 l'original demandant un compte.
+
+**Choisis sans les entendre.** Les morceaux ont été jugés par la mesure : durée, sonie, écrêtage, silences, clics,
+début et fin. Écartés : *Market Day* (écrasé, -8 LUFS), *Imminent Battle* (cinq décibels au-dessus du plafond),
+*Death to the King* (écrêté), *Winter Courtyard*, *Grasslands* et *Some Militaristic Tune* (coupés net à la fin),
+*War Theme* (chœurs). Quatre morceaux sont abrégés là où ils se répètent : les deux passages se recollent sur la
+même attaque, calés à l'échantillon près.
+
+**Boucles.** La fin d'une boucle se fond dans son début, et le fichier déborde d'un quart de seconde de chaque côté :
+quel que soit le décalage ajouté par le décodeur, `loopStart` et `loopEnd` tombent sur un signal continu.
 
 **Changer un bruit.** Modifier sa recette dans `tools/sons.py`, puis :
 
 ```sh
 python3 -m venv /tmp/sons && /tmp/sons/bin/pip install numpy scipy py7zr   # et ffmpeg
 /tmp/sons/bin/python tools/sons.py /tmp/sons/prises lame-1 lame-2          # sans clef : tout
+/tmp/sons/bin/python tools/sons.py /tmp/sons/prises musique/barde nature/foret
 ```
 
-Les prises vont dans le dossier donné, hors du dépôt ; les fichiers et le tableau ci-dessous sont
+Les prises vont dans le dossier donné, hors du dépôt ; les fichiers et les tableaux ci-dessous sont
 réécrits. Dosage, nombre de variantes et de voix, synthèse de secours : `apps/client/src/audio/prises.ts`.
 `epee` et `arc`, les anciennes clefs, jouent les fichiers de `lame` et de `corde`.
 
-<!-- tableau : tools/sons.py -->
+## Musique
+
+<!-- musique : tools/sons.py -->
+
+| Fichier | Durée | Sonie (LUFS) | Crête (dBTP) | Ko | Enregistrement d’origine — auteur (tous CC0) |
+|---|---|---|---|---|---|
+| `musique/chemins.mp3` | 137 s, abrégé | -18.0 | -1.5 | 1197 | [Exploration_0.mp3](https://opengameart.org/content/medieval-exploration) — RandomMind |
+| `musique/barde.mp3` | 153 s, entier | -18.0 | -2.8 | 1322 | [The_Bards_Tale.mp3](https://opengameart.org/content/medieval-the-bards-tale) — RandomMind |
+| `musique/moissons.mp3` | 121 s, abrégé | -18.0 | -5.3 | 1084 | [harvestseason_2.mp3](https://opengameart.org/content/medieval-harvest-season) — RandomMind |
+| `musique/festin.mp3` | 74 s, abrégé | -18.0 | -3.5 | 704 | [Kings_Feast_0.mp3](https://opengameart.org/content/medieval-kings-feast) — RandomMind |
+| `musique/ermitage.mp3` | 101 s, entier | -18.0 | -2.3 | 998 | [The_Old_Tower_Inn.mp3](https://opengameart.org/content/medieval-the-old-tower-inn) — RandomMind |
+| `musique/bataille.mp3` | 73 s, entier | -17.9 | -4.3 | 703 | [battle_8.mp3](https://opengameart.org/content/medieval-battle) — RandomMind |
+| `musique/siege.mp3` | 90 s, abrégé | -17.9 | -4.2 | 816 | [the_march_of_devils_dome_2.mp3](https://opengameart.org/content/the-march-of-devils-dome) — Eldritch Grim |
+| `musique/guet.mp3` | 24 s, entier | -18.0 | -5.2 | 153 | [medieval_standoff.wav](https://opengameart.org/content/medieval-standoff) — Umplix |
+| `musique/victoire.mp3` | 32 s, entier | -18.0 | -6.0 | 270 | [victory_0.mp3](https://opengameart.org/content/medieval-victory-theme) — RandomMind |
+| `musique/defaite.mp3` | 44 s, entier | -17.9 | -8.0 | 374 | [defeat_0.mp3](https://opengameart.org/content/medieval-defeat-theme) — RandomMind |
+
+<!-- fin -->
+
+## Nature, en boucle
+
+<!-- nappes : tools/sons.py -->
+
+| Boucle | Durée | Sonie (LUFS) | Crête (dBTP) | Ko | Prises d’origine — auteur (toutes CC0) |
+|---|---|---|---|---|---|
+| `nature/foret.mp3` | 24 s | -25.9 | -12.1 | 153 | [English Spring](https://freesound.org/people/GowlerMusic/sounds/434080/) — GowlerMusic |
+| `nature/nuit.mp3` | 24 s | -25.8 | -16.9 | 145 | [AMBIENCE NIGHT FIELD CRICKET 01.wav](https://freesound.org/people/sengjinn/sounds/175020/) — sengjinn ; [amb_forest_night.wav](https://freesound.org/people/Dokuta_Gerovv/sounds/662095/) — Dokuta_Gerovv |
+| `nature/prairie.mp3` | 24 s | -26.3 | -13.2 | 142 | [Summer meadow - Houghton Lodge](https://freesound.org/people/richwise/sounds/815552/) — richwise |
+| `nature/monts.mp3` | 24 s | -25.8 | -8.9 | 142 | [Forest, Winter, Light Wind](https://freesound.org/people/Kinoton/sounds/352436/) — Kinoton ; [breeze.wav](https://freesound.org/people/keweldog/sounds/181801/) — keweldog |
+| `nature/ruisseau.mp3` | 24 s | -26.1 | -8.4 | 281 | [Small stream in forest](https://freesound.org/people/Cinetony/sounds/559955/) — Cinetony |
+| `nature/etang.mp3` | 18 s | -26.0 | -8.2 | 183 | [Water lapping on lake Pukaki,South Island,New Zealand.mp3](https://freesound.org/people/laughatlantic/sounds/528067/) — laughatlantic |
+| `nature/pluie.mp3` | 18 s | -26.1 | -8.4 | 132 | [Rainy forest](https://freesound.org/people/Throndronis/sounds/799518/) — Throndronis |
+| `nature/bourg.mp3` | 24 s | -26.0 | -11.1 | 161 | [medieval_village_atmosphere.wav](https://freesound.org/people/ramonmineiro/sounds/578072/) — ramonmineiro |
+| `nature/melee.mp3` | 18 s | -26.0 | -12.3 | 130 | [S30-20 Large crowd fighting indoors with swords in BG.wav](https://freesound.org/people/craigsmith/sounds/675093/) — craigsmith |
+
+<!-- fin -->
+
+## Bruits
+
+<!-- bruits : tools/sons.py -->
 
 | Fichier | Durée | Sonie (LUFS) | Crête (dBFS) | Ko | Prises d’origine — auteur (toutes CC0) |
 |---|---|---|---|---|---|
@@ -99,3 +155,33 @@ réécrits. Dosage, nombre de variantes et de voix, synthèse de secours : `apps
 | `piece-1.mp3` | 0.70 s | -20.2 | -1.2 | 10 | [handleCoins.ogg](https://opengameart.org/content/50-rpg-sound-effects) — Kenney |
 | `piece-2.mp3` | 0.38 s | -20.1 | -2.3 | 6 | [handleCoins2.ogg](https://opengameart.org/content/50-rpg-sound-effects) — Kenney ; [item_coins_01.ogg](https://opengameart.org/content/80-cc0-rpg-sfx) — rubberduck |
 | `piece-3.mp3` | 0.51 s | -20.0 | -1.3 | 7 | [item_coins_03.ogg](https://opengameart.org/content/80-cc0-rpg-sfx) — rubberduck ; [handleCoins.ogg](https://opengameart.org/content/50-rpg-sound-effects) — Kenney |
+| `tocsin.mp3` | 4.98 s | -17.0 | -7.0 | 50 | [St Peters Church, Kinver - Distant Tolling Bell](https://freesound.org/people/TicAshfield/sounds/824588/) — TicAshfield |
+| `cor.mp3` | 5.93 s | -16.0 | -5.0 | 48 | [War Horn Blast](https://freesound.org/people/jocmusic/sounds/482686/) — jocmusic ; [Distant War Horn.wav](https://freesound.org/people/DeVern/sounds/512490/) — DeVern |
+| `treuil.mp3` | 3.37 s | -18.0 | -3.9 | 46 | [ratchet.wav](https://freesound.org/people/Nomadyag/sounds/193058/) — Nomadyag ; [creak1.ogg](https://opengameart.org/content/50-rpg-sound-effects) — Kenney ; [creak3.ogg](https://opengameart.org/content/50-rpg-sound-effects) — Kenney ; [Bed creak.wav](https://freesound.org/people/MootMcnoodles/sounds/444389/) — MootMcnoodles |
+| `catapulte.mp3` | 1.67 s | -16.0 | -2.4 | 15 | [wood_slam_03.ogg](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) — rubberduck ; [R01-03-Catapult Launch and Hit Target.wav](https://freesound.org/people/craigsmith/sounds/479921/) — craigsmith ; [bfh1_wood_hit_01.ogg](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) — rubberduck ; [swish-9.wav](https://opengameart.org/content/swishes-sound-pack) — artisticdude |
+| `impact_mur-1.mp3` | 1.56 s | -16.0 | -1.9 | 16 | [Rock Smash](https://freesound.org/people/NeoSpica/sounds/512243/) — NeoSpica ; [Concrete SMASH 2](https://freesound.org/people/magnuswaker/sounds/522099/) — magnuswaker ; [Fall debris (crash)](https://freesound.org/people/xkeril/sounds/703248/) — xkeril ; [bfh1_rock_falling_01.ogg](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) — rubberduck |
+| `impact_mur-2.mp3` | 1.78 s | -16.0 | -2.2 | 21 | [Rock Smash](https://freesound.org/people/NeoSpica/sounds/512243/) — NeoSpica ; [Concrete SMASH 2](https://freesound.org/people/magnuswaker/sounds/522099/) — magnuswaker ; [Stone crash](https://freesound.org/people/discofield/sounds/711657/) — discofield ; [bfh1_rock_falling_03.ogg](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) — rubberduck |
+| `breche.mp3` | 3.34 s | -16.0 | -3.1 | 40 | [Concrete SMASH 2](https://freesound.org/people/magnuswaker/sounds/522099/) — magnuswaker ; [Smashed/demolished brick wall crumbling/caving in](https://freesound.org/people/Squirrel_404/sounds/829103/) — Squirrel_404 ; [Big falling debris (crash)](https://freesound.org/people/xkeril/sounds/703247/) — xkeril ; [bfh1_rock_falling_03.ogg](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) — rubberduck |
+| `belier-1.mp3` | 1.23 s | -16.0 | -2.6 | 10 | [S35-06 Battering ram bangs against heavy door.wav](https://freesound.org/people/craigsmith/sounds/675969/) — craigsmith ; [Concrete SMASH 2](https://freesound.org/people/magnuswaker/sounds/522099/) — magnuswaker |
+| `belier-2.mp3` | 1.37 s | -16.0 | -2.7 | 11 | [S35-06 Battering ram bangs against heavy door.wav](https://freesound.org/people/craigsmith/sounds/675969/) — craigsmith ; [Concrete SMASH 2](https://freesound.org/people/magnuswaker/sounds/522099/) — magnuswaker |
+| `porte_brisee.mp3` | 2.61 s | -16.0 | -4.8 | 32 | [S35-06 Battering ram bangs against heavy door.wav](https://freesound.org/people/craigsmith/sounds/675969/) — craigsmith ; [Wooden Door breaks](https://freesound.org/people/Saladsounds/sounds/723974/) — Saladsounds ; [Wooden Ship Break](https://freesound.org/people/Kodack/sounds/257752/) — Kodack ; [metal_slam_01.ogg](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) — rubberduck |
+| `ville_prise.mp3` | 5.08 s | -18.0 | -7.5 | 50 | [R25-22-Large Excited Crowd.wav](https://freesound.org/people/craigsmith/sounds/486195/) — craigsmith ; [R08-07-Men Cheering at Event.wav](https://freesound.org/people/craigsmith/sounds/480793/) — craigsmith ; [Middle Ages War Cry 3.wav](https://freesound.org/people/joelcarrsound/sounds/521831/) — joelcarrsound ; [Rowdy Group Hype Yell 1 - WITHOUT reverb.wav](https://freesound.org/people/WelvynZPorterSamples/sounds/621373/) — WelvynZPorterSamples |
+| `sacre.mp3` | 9.72 s | -17.0 | -6.2 | 85 | [Trumpet Fanfare](https://freesound.org/people/bevibeldesign/sounds/350428/) — bevibeldesign ; [R04-59-Short Bell Tolls.wav](https://freesound.org/people/craigsmith/sounds/479985/) — craigsmith ; [R25-22-Large Excited Crowd.wav](https://freesound.org/people/craigsmith/sounds/486195/) — craigsmith |
+| `nature/chouette-1.mp3` | 2.49 s | -16.0 | -9.2 | 21 | [Tawny owl hooting](https://freesound.org/people/Patrick_Corra/sounds/745208/) — Patrick_Corra |
+| `nature/chouette-2.mp3` | 2.67 s | -16.0 | -8.7 | 24 | [Tawny owl hooting](https://freesound.org/people/Patrick_Corra/sounds/745208/) — Patrick_Corra |
+| `nature/hibou.mp3` | 4.15 s | -16.0 | -9.0 | 26 | [Owl Hoot](https://freesound.org/people/Breviceps/sounds/465697/) — Breviceps |
+| `nature/loup.mp3` | 6.37 s | -16.0 | -11.0 | 44 | [Howling wolves](https://freesound.org/people/Kingcornz/sounds/378334/) — Kingcornz |
+| `nature/alouette.mp3` | 7.79 s | -16.0 | -7.1 | 83 | [skylark.wav](https://freesound.org/people/Andy_Gardner/sounds/277149/) — Andy_Gardner |
+| `nature/corbeau-1.mp3` | 1.54 s | -16.0 | -6.8 | 15 | [Raven 2.mp3](https://freesound.org/people/Bidone/sounds/67356/) — Bidone |
+| `nature/corbeau-2.mp3` | 1.38 s | -16.0 | -4.1 | 14 | [Crow 01.wav](https://freesound.org/people/LiftPizzas/sounds/611151/) — LiftPizzas |
+| `nature/coq.mp3` | 2.37 s | -16.0 | -7.0 | 21 | [Rooster_crowing.wav](https://freesound.org/people/Lydmakeren/sounds/510906/) — Lydmakeren |
+| `nature/cloches-1.mp3` | 7.22 s | -16.0 | -6.2 | 51 | [R04-59-Short Bell Tolls.wav](https://freesound.org/people/craigsmith/sounds/479985/) — craigsmith |
+| `nature/cloches-2.mp3` | 9.51 s | -16.0 | -6.0 | 66 | [enkhuizen catholic church.wav](https://freesound.org/people/odilonmarcenaro/sounds/120833/) — odilonmarcenaro |
+| `nature/troupeau-1.mp3` | 7.04 s | -16.0 | -2.7 | 74 | [sheep bells.wav](https://freesound.org/people/runeble/sounds/402638/) — runeble |
+| `nature/troupeau-2.mp3` | 7.02 s | -16.0 | -1.8 | 75 | [Sheep bells.wav](https://freesound.org/people/banasz/sounds/583809/) — banasz ; [Lambs bleating](https://freesound.org/people/satoristudios3/sounds/692899/) — satoristudios3 |
+| `nature/estive.mp3` | 8.13 s | -16.0 | -3.9 | 84 | [Cows in the Alps 002](https://freesound.org/people/TheWoodlandNomad/sounds/363106/) — TheWoodlandNomad |
+| `nature/forge-1.mp3` | 3.73 s | -16.1 | -1.4 | 22 | [Hammer hitting an anvil](https://freesound.org/people/draftcraft/sounds/434339/) — draftcraft |
+| `nature/forge-2.mp3` | 6.42 s | -16.0 | -5.4 | 34 | [Hammer and anvil](https://freesound.org/people/Duasun/sounds/321889/) — Duasun |
+| `nature/moulin.mp3` | 7.25 s | -16.0 | -2.3 | 67 | [Wooden Gear inside of old Watermill](https://freesound.org/people/tombinambur/sounds/347628/) — tombinambur |
+| `nature/grincement.mp3` | 3.18 s | -16.0 | -1.3 | 40 | [Tree creaks](https://freesound.org/people/Sacha.Julien/sounds/726217/) — Sacha.Julien |
+| `nature/tambours.mp3` | 7.60 s | -16.0 | -7.3 | 46 | [R29-58-Huge Drum or Fantasy Footsteps..wav](https://freesound.org/people/craigsmith/sounds/487076/) — craigsmith |

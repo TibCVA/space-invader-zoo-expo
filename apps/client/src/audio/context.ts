@@ -35,7 +35,7 @@ export const BUS_NAMES: readonly BusName[] = Object.freeze(['musique', 'effets',
 export const DEFAULT_VOLUMES: Readonly<BusVolumes> = Object.freeze({
   musique: 62,
   effets: 78,
-  ambiance: 52,
+  ambiance: 54,
 });
 
 /**
@@ -292,6 +292,10 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
   const Ctor = audioContextCtor();
   if (!Ctor) return null;
 
+  // iPhone : le jeu suit l'interrupteur silencieux et se mêle à la musique des autres applications.
+  const { audioSession } = navigator as { audioSession?: { type: string } };
+  if (audioSession) audioSession.type = 'ambient';
+
   let ctx: AudioContext;
   try {
     ctx = new Ctor({ latencyHint: 'interactive' });
@@ -336,9 +340,23 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
     // --- Bus ---------------------------------------------------------------
     // Une convolution par bus, toutes construites depuis la même méthode mais
     // avec des longueurs différentes : la musique respire dans une nef, les
-    // effets dans une salle, l'ambiance entre les deux.
+    // effets dans une salle, l'ambiance entre les deux. Une convolution pèse plusieurs
+    // Mo : chacune naît à son premier usage, et celle de la musique ne sert qu'au
+    // compositeur de repli.
     const dry = {} as Record<BusName, GainNode>;
-    const wet = {} as Record<BusName, GainNode>;
+    const salles: Partial<Record<BusName, GainNode>> = {};
+    const salle = (name: BusName): GainNode => (salles[name] ??= reverberer(name));
+    const wet: Readonly<Record<BusName, GainNode>> = {
+      get musique() {
+        return salle('musique');
+      },
+      get effets() {
+        return salle('effets');
+      },
+      get ambiance() {
+        return salle('ambiance');
+      },
+    };
     const volume = {} as Record<BusName, GainNode>;
     const current: BusVolumes = { ...volumes };
     // Entre la musique et la somme : s'efface sous les gros coups sans toucher au réglage du joueur.
@@ -346,9 +364,7 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
     sourdine.gain.value = 1;
     sourdine.connect(sum);
 
-    for (let i = 0; i < BUS_NAMES.length; i += 1) {
-      const name = BUS_NAMES[i] as BusName;
-
+    for (const name of BUS_NAMES) {
       const busVolume = ctx.createGain();
       busVolume.gain.value = volumeToGain(current[name]) * BUS_HEADROOM[name];
       busVolume.connect(name === 'musique' ? sourdine : sum);
@@ -358,7 +374,9 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
       dryIn.gain.value = 1;
       dryIn.connect(busVolume);
       dry[name] = dryIn;
+    }
 
+    const reverberer = (name: BusName): GainNode => {
       // Départ réverbération : pas de grave (qui boue), pas de sifflante.
       const wetIn = ctx.createGain();
       wetIn.gain.value = 1;
@@ -374,7 +392,7 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
         ctx,
         BUS_REVERB_SECONDS[name],
         3.1,
-        0x5eed1e + i * 7919,
+        0x5eed1e + BUS_NAMES.indexOf(name) * 7919,
       );
 
       const tone = ctx.createBiquadFilter();
@@ -389,9 +407,9 @@ export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph 
       preHigh.connect(convolver);
       convolver.connect(tone);
       tone.connect(wetReturn);
-      wetReturn.connect(busVolume);
-      wet[name] = wetIn;
-    }
+      wetReturn.connect(volume[name]);
+      return wetIn;
+    };
 
     const graph: AudioGraph = {
       ctx,

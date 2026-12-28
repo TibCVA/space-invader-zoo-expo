@@ -9,7 +9,7 @@ import { setupDePapier } from '../online/serveur-de-papier.js';
 vi.mock('../carte/aventure.js', () => ({ SceneAventure: {} }));
 vi.mock('../combat/scene.js', () => ({ SceneCombat: {} }));
 vi.mock('../cite/scene.js', () => ({ SceneCite: {}, vitrine: () => ({}) }));
-vi.mock('../landing/audio-bridge.js', () => ({ demarrerTheme: () => undefined, jouerEffet: () => undefined, reglerAmbiance: () => undefined }));
+vi.mock('../landing/audio-bridge.js', () => ({ demarrerTheme: () => undefined, jouerEffet: () => undefined, reglerAmbiance: () => undefined, reglerTension: () => undefined, taireTheme: () => undefined }));
 
 const { interlocuteur } = await import('./rencontre.js');
 const { dureeAnnonce, raconter } = await import('./recits.js');

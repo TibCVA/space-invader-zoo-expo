@@ -263,10 +263,13 @@ export class AudioEngine {
   static get(): AudioEngine;
   init(): Promise<void>;               // à rappeler à chaque geste : c'est lui qui ouvre le son
   setBus(bus: 'musique'|'effets'|'ambiance', volume0to100: number): void;
-  playTheme(theme: 'accueil'|'aventure'|'cite_granit'|'cite_ermitage'|'combat'|'victoire'|'defaite', region?: RegionId): void;
+  // enregistrements de public/son/musique, lus au fil de l'eau ; le compositeur tant qu'ils ne sont pas là
+  playTheme(theme: 'accueil'|'aventure'|'cite_granit'|'cite_ermitage'|'combat'|'siege'|'victoire'|'defaite', region?: RegionId): void;
   stopTheme(fadeMs?: number): void;
   sfx(key: SfxKey, options?: { volume?: number; hauteur?: number; pan?: number }): void; // sans effet tant que le contexte est arrêté
-  ambience(key: 'foret'|'riviere'|'vent'|'foire'|'cloches'|'aucune'): void;
+  ambience(decor: Decor | null): void; // nappes dosées de 0 à 1, bruits de passage ; le jeu passe par jeu/oreille.ts
+  setIntensity(palier: 'calme'|'tension'|'combat', force?: number): void;
+  setRegion(region: RegionId | undefined): void;
   get ready(): boolean;
 }
 export type SfxKey =
@@ -276,7 +279,9 @@ export type SfxKey =
   | 'pas_terre'|'pas_pierre'|'piece'|'construction'|'epee'|'arc'|'impact'|'mort'
   | 'corde'|'sifflement'|'fleche'|'lancer'|'fracas'|'lame'|'griffe'|'masse'
   | 'flamme'|'explosion'|'tonnerre'|'vague'|'givre'|'ronces'|'spectre'|'soin'|'faveur'|'malefice'
-  | 'clameur'|'pas'|'galop'|'ailes'|'porte'|'grille'|'coffre'|'foyer';
+  | 'clameur'|'pas'|'galop'|'ailes'|'porte'|'grille'|'coffre'|'foyer'
+  // les grandes heures, chargées à leur première demande (ou dès le thème 'siege')
+  | 'tocsin'|'cor'|'treuil'|'catapulte'|'impact_mur'|'breche'|'belier'|'porte_brisee'|'ville_prise'|'sacre';
 ```
 
 ---

@@ -83,5 +83,5 @@ Point de santé : `GET /health` · Diagnostic sans secret : `GET /api/diagnostic
 
 ## Licence et contenu
 
-Créatures, sorts, héros, textes, dessins et musique sont originaux : rien ne vient d'une œuvre existante.
-Les sols (Poly Haven), les pièces de charpente et de pierre du MegaKit médiéval et les arbres de Quaternius, et les bruitages (voir `docs/SONS.md`) sont des matières libres, sous licence CC0. Les lieux de la carte sont modelés par programme : `tools/lieux3d/LISEZMOI.md`.
+Créatures, sorts, héros, textes et dessins sont originaux : rien ne vient d'une œuvre existante.
+Les sols (Poly Haven), les pièces de charpente et de pierre du MegaKit médiéval et les arbres de Quaternius, la musique et les bruitages (voir `docs/SONS.md`) sont des matières libres, sous licence CC0. Les lieux de la carte sont modelés par programme : `tools/lieux3d/LISEZMOI.md`.

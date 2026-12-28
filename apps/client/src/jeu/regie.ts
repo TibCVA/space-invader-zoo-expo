@@ -11,7 +11,7 @@ import type { Vector3 } from 'three';
 import type { SceneAventure } from '../carte/aventure.js';
 import type { SceneCite } from '../cite/scene.js';
 import type { SceneCombat } from '../combat/scene.js';
-import { demarrerTheme, jouerEffet, reglerAmbiance } from '../landing/audio-bridge.js';
+import { demarrerTheme, jouerEffet, taireTheme } from '../landing/audio-bridge.js';
 import { campDuJoueur, type Camp } from '../logique/combat.js';
 import { casesAtteignables } from '../logique/portee.js';
 import { envoisEnVol } from '../online/relais.js';
@@ -26,6 +26,7 @@ import { enRechargement, sansRecharger } from '../rechargement.js';
 import { envoler } from './envol.js';
 import { relever } from './exploits.js';
 import { actualiser, chefDe, dejaDit, duRecit, encoreVraie, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Gazette, type Memoire } from './nouvelles.js';
+import { ouvrirLOreille } from './oreille.js';
 import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
@@ -345,7 +346,11 @@ export class Regie {
   private finir(gagne: boolean, raison: string): void {
     if (this.etat.lire().fin) return;
     this.poser({ fin: { gagne, raison }, attente: null });
-    demarrerTheme(gagne ? 'victoire' : 'defaite');
+    if (!gagne) return demarrerTheme('defaite');
+    /* le sacre d'abord, la musique quand la foule s'apaise */
+    taireTheme(600);
+    jouerEffet('sacre');
+    void pause(6500).then(() => this.etat.lire().fin && demarrerTheme('victoire'));
   }
 
   /**
@@ -622,7 +627,7 @@ export class Regie {
     const nom = HEROES[h.def]?.name ?? 'Un capitaine';
     const maison = nomNu(g, h.owner);
     const machine = chefDe(g, getState().setup, h.owner) !== null;
-    jouerEffet('alerte');
+    jouerEffet('cor');
     c.incanter(h.uid, parseInt(couleurDe(h.owner).slice(1), 16));
     this.annoncer(annonce({ titre: nom === maison ? `${nom} est en vue !` : `${nom} est en vue, pour ${maison}`, texte: machine ? `« ${provocation(h.def, face, m.vus.length - 1)} »` : 'En personne, avec son armée. Un signe de la main ne coûte rien.', image: imgHeros(h.def), couleur: couleurDe(h.owner), longue: true }));
     await this.souffler(2000);
@@ -867,7 +872,7 @@ export class Regie {
     /* la garnison d'en face n'est parfois connue ici que de loin : on attend celle du serveur,
        dont la réponse rappelle cette fonction, sous peine de fêter une victoire qui n'a pas eu lieu */
     if (this.enLigne && envoisEnVol() > 0) return;
-    jouerEffet('alerte');
+    jouerEffet(combat.siege && campDuJoueur(combat, getState().localPlayer!) === 1 ? 'tocsin' : 'alerte');
     this.poser({ prelude: combat });
     /* l'annonce se déploie d'abord ; le champ de bataille se prépare pendant qu'on la lit */
     void pause(450).then(() => {
@@ -937,8 +942,14 @@ export class Regie {
   refuser(): void {
     if (!this.etat.lire().bilan?.propose) return;
     this.poser({ bilan: null });
-    if (this.etat.lire().lieu === 'combat') demarrerTheme('combat');
+    if (this.etat.lire().lieu === 'combat') this.airDeBataille();
     else void this.livrer();
+  }
+
+  /** Sous des murs, ou la couronne en jeu, la musique n'est pas celle d'une rencontre. */
+  private airDeBataille(): void {
+    const g = getState().game;
+    demarrerTheme(g?.combat?.siege || g?.claim ? 'siege' : 'combat');
   }
 
   /** Une bataille s'ouvre : d'ici à ce que la main soit rendue, rien ne doit la reproposer ni l'ouvrir une seconde fois. */
@@ -958,7 +969,7 @@ export class Regie {
     const { game: g, world } = getState();
     if (!g?.combat || !world) return;
     this.poser({ prelude: null, occupe: true });
-    demarrerTheme('combat');
+    this.airDeBataille();
     const montee = this.dresserLeChamp(g, world);
     montee.catch(() => undefined);
     await this.moteur.voiler(1, 0.4);
@@ -1015,6 +1026,7 @@ export class Regie {
     this.poser({ combat: apres });
     if (apres.finished) {
       const camp = campDuJoueur(avant, s.localPlayer!) ?? 0;
+      taireTheme(500);
       await scene.victoire(apres.winner ?? 0);
       this.conclure(g, avant, apres, camp, r.events);
     }
@@ -1029,9 +1041,10 @@ export class Regie {
     const apres = copie.combat;
     resolveCombatOutcome(copie);
     const gagne = apres.winner === camp;
-    demarrerTheme(gagne ? 'victoire' : 'defaite');
-    jouerEffet(gagne ? 'victoire' : 'defaite');
+    /* un souffle de silence, puis l'air qui dit l'issue */
+    taireTheme(500);
     this.poser({ bilan: { gagne, camp, avant, apres, evenements: [...evenements], propose } });
+    void pause(750).then(() => this.etat.lire().bilan && demarrerTheme(gagne ? 'victoire' : 'defaite'));
   }
 
   /** on range la bataille : la suite des nouvelles attend que le gardien soit tombé */
@@ -1204,7 +1217,7 @@ export function monterRegie(canevas: HTMLCanvasElement): Regie {
     const m = new Moteur(canevas);
     une = new Regie(m);
     m.demarrer();
-    reglerAmbiance('vent');
+    ouvrirLOreille(une);
   }
   return une;
 }

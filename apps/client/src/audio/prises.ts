@@ -1,12 +1,12 @@
 /**
  * Les bruits enregistrés : `public/son/`, sources et licences dans docs/SONS.md.
  *
- * Ils se chargent en fond après le premier geste. Rien ne les attend : tant
- * qu'un fichier manque, la synthèse de `sfx.ts` joue à sa place.
+ * Ils se chargent en fond après le premier geste, sauf ceux des grandes heures. Rien ne
+ * les attend : tant qu'un fichier manque, la synthèse de `sfx.ts` joue à sa place.
  */
 
 /** Synthèse la plus proche, pour le temps du chargement. */
-type Repli = 'clic_lourd' | 'page' | 'construction' | 'recrutement' | 'pas_terre' | 'epee' | 'arc' | 'impact' | 'sort' | 'niveau';
+type Repli = 'clic_lourd' | 'page' | 'construction' | 'recrutement' | 'pas_terre' | 'epee' | 'arc' | 'impact' | 'sort' | 'niveau' | 'alerte' | 'victoire';
 
 export interface Prise {
   /** Nombre de variantes : `lame-1.mp3`… ou `givre.mp3` s'il n'y en a qu'une. */
@@ -19,6 +19,8 @@ export interface Prise {
   readonly repli?: Repli;
   /** Gros coup : il passe toujours, et la musique s'efface dessous. */
   readonly gros?: true;
+  /** Bruit des grandes heures : il ne se charge qu'au siège, ou à sa première demande. */
+  readonly rare?: true;
   /** Fichiers d'une autre clef. */
   readonly de?: string;
 }
@@ -59,6 +61,16 @@ export const PRISES = {
   faveur: { variantes: 1, niveau: 0.9, voix: 2, repli: 'niveau' },
   malefice: { variantes: 1, niveau: 1, voix: 2, repli: 'sort' },
   foyer: { variantes: 1, niveau: 1.75, voix: 1, repli: 'page' },
+  tocsin: { variantes: 1, niveau: 1, voix: 1, repli: 'alerte', rare: true },
+  cor: { variantes: 1, niveau: 0.9, voix: 1, repli: 'alerte', rare: true },
+  treuil: { variantes: 1, niveau: 0.9, voix: 1, repli: 'clic_lourd', rare: true },
+  catapulte: { variantes: 1, niveau: 1.4, voix: 2, repli: 'construction', rare: true },
+  impact_mur: { variantes: 2, niveau: 1.6, voix: 2, repli: 'construction', rare: true, gros: true },
+  breche: { variantes: 1, niveau: 1.8, voix: 1, repli: 'construction', rare: true, gros: true },
+  belier: { variantes: 2, niveau: 1.5, voix: 1, repli: 'construction', rare: true, gros: true },
+  porte_brisee: { variantes: 1, niveau: 1.7, voix: 1, repli: 'construction', rare: true, gros: true },
+  ville_prise: { variantes: 1, niveau: 1, voix: 1, repli: 'victoire', rare: true },
+  sacre: { variantes: 1, niveau: 1, voix: 1, repli: 'victoire', rare: true },
 } as const satisfies Record<string, Prise>;
 
 export type ClePrise = keyof typeof PRISES;
@@ -83,9 +95,15 @@ function attaque(tampon: AudioBuffer): number {
   return 0;
 }
 
-/** Charge et décode tout, trois fichiers à la fois ; un fichier perdu se tait. */
-export async function chargerPrises(ctx: BaseAudioContext, sons: Map<string, Son>): Promise<void> {
-  const file = [...new Set((Object.keys(PRISES) as ClePrise[]).flatMap(fichiersDe))];
+const CLES = Object.keys(PRISES) as ClePrise[];
+const rare = (cle: ClePrise): boolean => (PRISES[cle] as Prise).rare === true;
+export const COURANTES = CLES.filter((c) => !rare(c));
+/** Ce qu'un siège fait entendre : à charger quand il s'ouvre. */
+export const DE_SIEGE = ['treuil', 'catapulte', 'impact_mur', 'breche', 'belier', 'porte_brisee'] as const satisfies readonly ClePrise[];
+
+/** Charge et décode ces clefs, trois fichiers à la fois ; un fichier perdu se tait. */
+export async function chargerPrises(ctx: BaseAudioContext, sons: Map<string, Son>, cles: readonly ClePrise[]): Promise<void> {
+  const file = [...new Set(cles.flatMap(fichiersDe))].filter((nom) => !sons.has(nom));
   const suivre = async (): Promise<void> => {
     for (let nom = file.shift(); nom !== undefined; nom = file.shift()) {
       try {
