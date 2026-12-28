@@ -18,7 +18,7 @@ import { peindreMini } from './parchemin.js';
 import { chargerSols, Terrain } from './terrain.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import type { FicheBatie } from '../rendu/batisse.js';
-import { morphologie } from '../rendu/bestiaire.js';
+import { cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
 import { Assise } from '../rendu/assise.js';
 import { Figurine, PIXEL } from '../rendu/figurine.js';
@@ -929,7 +929,8 @@ export class SceneAventure implements Tableau {
         this.jetons.set(h.uid, j);
         const jet = j;
         const faction = g.players[h.owner]?.faction ?? 'granit';
-        void Figurine.creer(faction === 'granit' ? 'granit_t6_up' : 'heros_ermitage', { allure: 'cavalier', hauteur: faction === 'granit' ? 1.66 : 1.56 }).then((f) => {
+        const { nom, morpho } = cavalier(h.def, faction, false);
+        void Figurine.creer(nom, morpho).then((f) => {
           if (this.jetons.get(h.uid) !== jet) {
             f.liberer();
             return;

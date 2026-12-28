@@ -7,7 +7,9 @@
  */
 import * as THREE from 'three';
 import './aventure.js';
+import { HERO_LIST } from '@auvergne/content';
 import type { FactionId } from '@auvergne/engine';
+import { cavalier } from '../rendu/bestiaire.js';
 import { geometrieBatie, matiereBatie, NOMS_BATIS } from '../rendu/batisse.js';
 import { peinture } from '../rendu/figurine.js';
 import type { Qualite } from '../rendu/qualite.js';
@@ -16,13 +18,15 @@ import { chargerSols } from './terrain.js';
 
 /** Les modèles qu'on ne croise pas en début de partie : ils viendront à leur heure. */
 const RARES = /^(demeure|ressource|tente-clef|garde-frontiere|coffre-couvercle|moulin-0-roue|taverne|cite-(guilde|marche)|hotel-ville-\d|granit-porte-farges|ermitage-scriptorium|.*-(demeure-[67]|capitole|enceinte-\d|donjon|repaire))$/;
+/** Les deux cavaliers communs, tant qu'il reste un héros sans le sien. */
+const COMMUNS = (['granit', 'ermitage'] as const).flatMap((clan) => HERO_LIST.map((h) => cavalier(h.id, clan, false).nom)).filter((n) => !HERO_LIST.some((h) => n === `heros_${h.id}`));
 const BETES = ['granit', 'ermitage'].flatMap((clan) => [1, 2, 3, 4, 5, 6, 7].map((n) => `${clan}_t${n}`));
 
 export async function devancerLaCarte(q: Qualite): Promise<void> {
   /* ce qui retient le rideau, puis les lieux, puis leurs gardes */
   await Promise.allSettled([chargerSols(q), chargerFeuillage(q)]);
   await Promise.allSettled([matiereBatie(), ...NOMS_BATIS.filter((n) => !RARES.test(n)).map(geometrieBatie)]);
-  await Promise.allSettled([...BETES, 'granit_t6_up', 'heros_ermitage'].map((n) => peinture(n)));
+  await Promise.allSettled([...BETES, ...new Set(COMMUNS)].map((n) => peinture(n)));
 }
 
 /** La carte est là, le joueur l'explore : on approche sa cité et le premier champ de bataille. */

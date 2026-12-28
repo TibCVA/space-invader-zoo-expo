@@ -1,5 +1,7 @@
 /** Morphologies : une ligne par créature. Hauteurs en cases de combat (1 case = 1 unité). */
-import type { Morphologie } from './figurine.js';
+import type { FactionId, HeroId } from '@auvergne/engine';
+import { ANATOMIES } from './anatomie.js';
+import type { Attitude, Morphologie } from './figurine.js';
 
 const B: Record<string, Morphologie> = {
   granit_t1: { allure: 'bipede', hauteur: 1.35 },
@@ -21,4 +23,40 @@ const B: Record<string, Morphologie> = {
 export function morphologie(id: string): Morphologie {
   const base = B[id.replace(/_up$/, '')] ?? { allure: 'bipede', hauteur: 1.4 };
   return id.endsWith('_up') ? { ...base, hauteur: base.hauteur * 1.07, ...(id === 'ermitage_t7_up' ? { allure: 'aile', vol: 0.35 } : {}), ...(id === 'granit_t2_up' ? { allure: 'robe' } : {}) } : base;
+}
+
+/** Les attitudes peintes d'une créature : on lit la liste des mesures, on ne demande jamais un dessin qui n'existe pas. */
+export const attitudesDe = (id: string): Attitude[] => (['garde', 'frappe', 'chute'] as const).filter((a) => `${id}_${a}` in ANATOMIES);
+
+/** La taille de chaque cavalier, un cheval ordinaire valant 1 : la bête, plus ce qu'on brandit au-dessus d'elle. */
+export const MONTURES: Record<HeroId, number> = {
+  paul: 1.04, // grand destrier noir
+  thibaut: 1.05, // cheval de trait, longue mire
+  loic: 0.92, // mulet chargé de sel
+  matthieu: 0.98,
+  clotilde: 1.02, // jument au grand galop
+  caroline: 0.96,
+  thomas: 1, // bouquetin géant
+  georges: 1.05, // cheval de trait bardé
+  auguste: 1.05,
+  josephine: 1, // bœuf de Salers
+  anastasia: 1.03,
+  mathilde: 0.9, // âne et ses deux paniers
+  agathe: 1, // cerf, et la chouette au poing
+  roxane: 0.95,
+  jean: 0.95, // loup géant
+  alice: 0.92, // sanglier
+  ines: 0.95, // poney, haut bourdon
+  gustave: 1.06, // taureau de pierre
+  come: 1.06, // cheval maigre, girouette au bout d'une perche
+  lise: 1.02, // cheval d'eau
+  jules: 0.98,
+};
+
+/** La figure d'un héros monté : la sienne si elle est peinte, sinon celle de son clan. */
+export function cavalier(heros: HeroId, clan: FactionId, enBataille: boolean): { nom: string; morpho: Morphologie } {
+  const nom = `heros_${heros}`;
+  const granit = clan === 'granit';
+  const hauteur = nom in ANATOMIES ? (enBataille ? 1.36 : 1.62) * (MONTURES[heros] ?? 1) : enBataille ? 1.36 : granit ? 1.66 : 1.56;
+  return { nom: nom in ANATOMIES ? nom : granit ? 'granit_t6_up' : 'heros_ermitage', morpho: { allure: 'cavalier', hauteur } };
 }
