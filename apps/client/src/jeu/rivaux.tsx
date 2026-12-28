@@ -5,7 +5,7 @@ import { useApp } from '../state/store.js';
 import { Bouton, couleurDe, imgHeros, style } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { Medaillon } from './dames.js';
-import { chefDe } from './nouvelles.js';
+import { chefDe, nomNu } from './nouvelles.js';
 import { regie } from './regie.js';
 
 const VENTS = ['à l’est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l’ouest', 'au nord-ouest', 'au nord', 'au nord-est'] as const;
@@ -54,7 +54,7 @@ export function Presentations(): ReactElement | null {
             <li key={p.id} style={style({ '--maison': couleurDe(p.id) })}>
               {hero ? <img src={imgHeros(hero)} alt="" /> : null}
               <span>
-                <b>{p.name} <em>{chefDe(g, setup, p.id) !== null ? 'ordinateur' : 'en personne'}</em></b>
+                <b>{nomNu(g, p.id)} <em>{chefDe(g, setup, p.id) !== null ? 'ordinateur' : 'en personne'}</em></b>
                 {ville ? <small>{ville.name}{chez ? `, ${cap(chez.at, ville.at)}` : ''}{n ? <>, à {n} jour{n > 1 ? 's' : ''}<span className="au-large"> de marche</span></> : null}</small> : null}
               </span>
             </li>

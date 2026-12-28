@@ -9,6 +9,7 @@ import { navigate } from '../router.js';
 import { Bouton, couleurDe, Cout, Fanion, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { Medaillon } from './dames.js';
+import { nomNu } from './nouvelles.js';
 import { dureeAnnonce } from './recits.js';
 import { regie } from './regie.js';
 
@@ -148,7 +149,7 @@ export function FinDePartie(): ReactElement | null {
       {r.map((x) => (
         <div key={x.player} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0' }}>
           <span>
-            <Fanion de={x.player} /> {g.players[x.player]?.name}{g.players[x.player]?.kind === 'ia' ? <small className="doux"> (ordinateur)</small> : null}
+            <Fanion de={x.player} /> {nomNu(g, x.player)}{g.players[x.player]?.kind === 'ia' ? <small className="doux"> (ordinateur)</small> : null}
           </span>
           <b className="nb">{nombre(x.total)}</b>
         </div>
