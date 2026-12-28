@@ -74,7 +74,7 @@ export interface EtatRegie {
 let clefs = 1;
 const titreDuJour = (t: number): string => (dayOf(t) === 1 ? `Semaine ${weekOf(t)}` : `Jour ${dayOf(t)}`);
 /** Ce qui distingue deux moments d'une bataille. */
-const empreinte = (c: CombatState | null): string => (c ? JSON.stringify([c.round, c.activeIndex, c.order, c.units]) : '');
+const empreinte = (c: CombatState | null): string => (c ? JSON.stringify([c.round, c.activeIndex, c.order, c.units, c.placement, c.catapulte]) : '');
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
 /** Teinte et bruit de chaque école, sur la carte. */
@@ -1020,6 +1020,12 @@ export class Regie {
     const apres = copie.combat;
     const r = this.ordonner({ type: 'CombatAction', action: a });
     if (!r.ok) return false;
+    /* ranger une troupe, montrer un mur : rien à raconter, la main reste au joueur */
+    if (a.kind === 'place' || a.kind === 'aim') {
+      this.poser({ combat: apres });
+      void scene.synchroniser(apres);
+      return true;
+    }
     this.poser({ occupe: true });
     const lignes: CombatLogEntry[] = apres.log.slice(avant.log.length);
     await scene.jouer(lignes, avant, apres);

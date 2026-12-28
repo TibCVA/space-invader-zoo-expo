@@ -260,6 +260,16 @@ a{color:#ffd879}
 .degats b{display:block;font-size:30px;line-height:1;color:#ff6a4a;-webkit-text-stroke:.6px #40100a}
 .degats small{display:block;font-size:14px;color:#ffe2c8}
 .mention{font-size:19px;color:#f5e6c0}
+/* l'état d'un ouvrage : une jauge de pierre, cerclée d'or quand la catapulte le vise */
+.ouvrage{position:absolute;left:0;top:0;width:44px;height:8px;border:1px solid #1a120a;border-radius:4px;background:#1a120acc;box-shadow:0 1px 3px #000a;will-change:transform}
+.ouvrage i{display:block;height:100%;width:calc(var(--k,1)*100%);border-radius:3px;background:linear-gradient(#efe6d2,#a89d86);transition:width .5s}
+.ouvrage.fendu i{background:linear-gradient(#ffb469,#c4481f)}
+/* chaque ouvrage debout offre une cible large comme le doigt */
+.pointage .ouvrage::before{content:'';position:absolute;left:50%;top:50%;width:38px;height:38px;translate:-50% -50%;border:2px dashed #ff9d6a;border-radius:50%;background:#ff5a2a2e;animation:mire 1.4s ease-in-out infinite}.pointage .ouvrage.mire::before{border-style:solid;border-color:#ffd77a;background:#ffc84a40}.pointage .pile{opacity:.35}
+@keyframes mire{50%{scale:1.12}}
+.ouvrage.mire{border-color:#ffd77a;box-shadow:0 0 0 1px #ffd77a,0 0 10px #ffb02e}
+.ouvrage.mire::after{content:'';position:absolute;left:50%;top:-15px;translate:-50% 0;border:6px solid transparent;border-top:9px solid #ffce5e;border-bottom:0;filter:drop-shadow(0 1px 1px #000)}
+@media (max-width:560px),(max-height:480px){.ouvrage{width:30px;height:7px}}
 .incantation{position:absolute;left:50%;top:17%;translate:-50% 0;font-family:var(--titre);font-weight:800;font-size:clamp(24px,4.6vw,46px);letter-spacing:.03em;white-space:nowrap;color:#fff8e6;text-shadow:0 0 22px var(--c),0 0 6px var(--c),0 3px 4px #000;pointer-events:none;animation:incanter 1.9s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes incanter{0%{opacity:0;scale:1.35}14%{opacity:1;scale:1}72%{opacity:1;scale:1.03}100%{opacity:0;scale:1.08}}
 @keyframes monter{0%{opacity:0;transform:translateY(14px) scale(.5)}14%{opacity:1;transform:translateY(-6px) scale(1.18)}28%{transform:translateY(-12px) scale(1)}72%{opacity:1}100%{opacity:0;transform:translateY(-52px)}}
@@ -271,9 +281,16 @@ a{color:#ffd879}
 .ordre .crea{border-width:2px;border-color:var(--c)}
 .ordre .crea::after{content:'';position:absolute;right:1px;top:1px;width:15px;height:16px;background:var(--ecu) center/contain no-repeat}
 .ordre .crea.tete1{--t:60px;border-color:#ffe09a;box-shadow:0 0 0 2px #ffce5e,0 0 16px #ffb83c}
+.tete-o{position:relative}.tete-o>svg{position:absolute;left:-3px;top:-3px;padding:1px;border-radius:50%;background:#0d1420;border:1px solid #ffce5e;pointer-events:none}
 .ordre .round{font:700 .78em/1.1 var(--titre);color:#ffe3a0;padding:0 6px;text-align:center}
 .cmd{position:absolute;left:50%;bottom:calc(12px + var(--hb));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:9px 12px}
 .cmd .icone{width:62px;height:64px;grid-template-rows:1fr auto;padding:4px 1px 5px}.cmd .icone svg{width:32px;height:32px}
+.rangement .btn{white-space:nowrap;padding:0 34px;min-height:64px;animation:appel 1.8s ease-in-out infinite}
+@keyframes appel{50%{box-shadow:0 0 0 3px #ffd77a66,0 0 26px #ffb02e}}
+/* le sort du round attend : il ne coûte rien, autant le voir */
+.sortilege{display:contents}.sortilege.pret .icone{border-color:#8fd0ff;box-shadow:0 0 0 1px #8fd0ff,0 0 14px #3f9dff;color:#dff1ff}
+.retraite{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.retraite section{display:grid;grid-template-rows:auto 1fr auto auto;gap:8px;padding:12px 14px}.retraite h4{display:flex;align-items:center;gap:8px;color:#ffe3a0}
+.note-sort{display:flex;align-items:center;gap:9px;margin-bottom:12px;padding:7px 12px;border:1px solid #6fb4e866;border-radius:8px;background:#12324a66}.note-sort svg{flex:none}
 .mot{font:700 12px/1 var(--texte);white-space:nowrap;text-shadow:0 1px 2px #000}.outils-c .mot{display:none}
 .chef{position:absolute;bottom:calc(12px + var(--hb));display:flex;gap:10px;align-items:center;padding:8px 12px 8px 8px;--t:62px}
 .chef.g{left:calc(10px + var(--hg))}.chef.d{right:calc(10px + var(--hd));flex-direction:row-reverse;padding:8px 8px 8px 12px;text-align:right}
@@ -465,6 +482,7 @@ a{color:#ffd879}
   /* tout ce qui n'est pas un ordre tient sur une ligne, sous l'ordre de passage : le champ garde ses quatre coins */
   .chef.g,.chef.d{--t:42px;padding:3px;bottom:auto;top:calc(66px + var(--ht));left:auto;right:calc(6px + var(--hd))}.combat:has(.chef.d) .chef.g{right:calc(62px + var(--hd))}.chef .txt{display:none}
   .cmd{width:min(calc(100% - 12px),540px);gap:5px;padding:6px;bottom:calc(8px + var(--hb))}.cmd .icone{flex:1;width:0;height:58px}.cmd .icone svg{width:30px;height:30px}
+  .rangement .btn{flex:3.4;padding:0 8px;min-height:58px;font-size:1.1em}.rangement .icone{flex:1}.retraite{grid-template-columns:1fr;gap:8px;margin:10px 0}
   .blason-cite{width:40px;height:40px}.face-a-face{gap:6px;--t:46px}.contre{font-size:1em}
   .outils.outils-c{top:calc(66px + var(--ht));flex-direction:row;gap:4px}.outils-c .icone{width:54px;height:50px;grid-template-rows:1fr auto;padding:3px 0 5px}.outils-c .icone svg{width:26px;height:26px}.outils-c .mot{display:block}
   .grimoire{grid-template-columns:1fr;gap:7px}.sort{display:grid;grid-template-columns:52px 1fr auto;text-align:left;gap:0 10px;padding:8px 10px}.sort .fond-sort{grid-row:1/3}.sort strong{align-self:end}.sort .effet{grid-column:2}.sort .mana{grid-column:3;grid-row:1/3;align-self:center}.sort>.ton-rouge{grid-column:2/4}
@@ -501,6 +519,7 @@ a{color:#ffd879}
   .garnisons{--t:32px;padding:5px 8px;gap:4px;flex:none}.garnisons .ligne{gap:4px}.garnisons .ligne>*{--t:32px!important}.crea b{font-size:.74em;padding:0 4px}
   .ordre{padding:4px 8px;top:calc(4px + var(--ht))}.ordre .crea{--t:33px}.ordre .crea.tete1{--t:42px}.chef{--t:44px;bottom:calc(6px + var(--hb));padding:5px}
   .cmd{left:auto;right:calc(6px + var(--hd));bottom:auto;top:50%;transform:translateY(-50%);flex-direction:column;gap:5px;padding:6px}:is(.cmd,.outils-c) .icone{width:54px;height:46px;grid-template-rows:1fr auto;padding:3px 0 4px}:is(.cmd,.outils-c) .icone svg{width:24px;height:24px}.mot,.outils-c .mot{display:block;font-size:11px}
+  .rangement{flex-direction:column-reverse}.rangement .btn{padding:0 10px;min-height:60px;font-size:.9em;white-space:normal;width:104px}.rangement .icone{width:100%}
   .menu{grid-template-columns:1fr 1fr;width:620px;margin-top:12px}.menu #reprendre{grid-column:1/-1}.menu .btn{min-height:50px}.enseigne{max-width:660px}.enseigne h1 img{width:300px}.pensee,.sous-titre{display:none}
   .clans{grid-template-columns:minmax(0,1fr) 250px minmax(0,1fr);gap:12px}.elu .effigie{height:120px}.elu .bio,.elu .suite{display:none}.elu .mots{padding:0 12px 10px;margin-top:-34px}.elu h2{font-size:1.4em}.clan>header{min-height:0}.clan>header img{width:48px;height:44px}.clan>header p{display:none}.cousins{grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px}
   .fiche{top:calc(62px + var(--ht));width:290px;max-height:calc(100% - 76px - var(--barre,67px) - var(--ht) - var(--hb));overflow-y:auto}

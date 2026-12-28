@@ -3,11 +3,11 @@ import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { ARTIFACTS, HEROES, provocation, replique } from '@auvergne/content';
-import { HERO_DOWN_DAYS, HERO_RECALL_COST, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, HERO_RECALL_COST, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, casesPermises, cibleDeCatapulte, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, nomDOuvrage, reachableHexes, refusDeFuir, regles, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel, zoneDePlacement } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, ResourceKey, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
-import { actionAttaque, actionDuMoteur, apercu, approches, campDuJoueur, effetsVisibles, meilleureApproche, menaces, moteurJoue, peutTirer, type Apercu, type Approche, type Camp } from '../logique/combat.js';
+import { actionAttaque, actionDuMoteur, apercu, approches, campDuJoueur, effetsVisibles, meilleureApproche, menaces, moteurJoue, ordreDuRoundSuivant, peutTirer, type Apercu, type Approche, type Camp } from '../logique/combat.js';
 import { capacite } from '../logique/mots.js';
 import { effetsSort } from '../logique/effets.js';
 import { difficulteDe, LIBELLES_DIFFICULTE, TONS_DIFFICULTE } from '../screens/estimation.js';
@@ -20,14 +20,14 @@ import { ConseilDeBataille } from './guide.js';
 import { nomNu } from './nouvelles.js';
 import { regie, type Bilan } from './regie.js';
 
-type Mode = { m: 'normal' } | { m: 'sort'; sort: SpellDef } | { m: 'capacite' };
+type Mode = { m: 'normal' } | { m: 'sort'; sort: SpellDef } | { m: 'capacite' } | { m: 'pointer' };
 interface Visee {
   u: string;
   approche: Approche | null;
   x: number;
   y: number;
 }
-let doigt = false;
+let doigt = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => (doigt = e.pointerType !== 'mouse'), { capture: true });
 
 const NOMS_ANGLES = { face: 'De face', flanc: 'De flanc', dos: 'Dans le dos' } as const;
@@ -56,10 +56,16 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   const [fiche, setFiche] = useState<string | null>(null);
   const [rapide, setRapide] = useState(regie().vitesse > 1);
   const [rendre, setRendre] = useState(false);
+  /** la troupe qu'on est en train de ranger, et où elle peut aller */
+  const [tenue, tenir] = useState<{ u: string; cases: readonly HexCoord[] } | null>(null);
+  /** la troupe dont on a déjà lancé le sort : il lui reste son tour */
+  const [enchantee, enchanter] = useState<string | null>(null);
 
   const u = activeUnit(c);
   const machine = moteurJoue(c, camp);
-  const aMoi = !occupe && !fini && !machine && !auto && u !== null && u.side === camp;
+  /* avant le premier coup, chacun range ses troupes : aucune n'a encore la main */
+  const range = c.placement !== undefined && camp !== null && !fini && !auto && !occupe;
+  const aMoi = !occupe && !fini && !machine && !auto && !range && u !== null && u.side === camp;
   const portee = useMemo(() => (u && aMoi ? new Map(reachableHexes(c, u).map((h) => [hexKey(h), h])) : new Map<number, HexCoord>()), [c, u, aMoi]);
   /** ce que la pile en jeu peut frapper, et comment */
   const cibles = useMemo(() => {
@@ -74,17 +80,25 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   const peril = useMemo(() => (danger && camp !== null ? menaces(c, camp) : null), [danger, c, camp]);
   const visables = useMemo(() => (mode.m === 'sort' && camp !== null ? new Set(c.units.filter((x) => x.alive && spellTargets(c, mode.sort, camp, x.uid).length).map((x) => x.uid)) : new Set<string>()), [mode, c, camp]);
 
+  const zone = useMemo(() => new Set(range ? zoneDePlacement(c, camp).map(hexKey) : []), [range, c, camp]);
+  const mire = c.catapulte ? cibleDeCatapulte(c) : null;
+
   /* remise à zéro à chaque changement de main */
   useEffect(() => {
     setMode({ m: 'normal' });
     viser(null);
     setVers(null);
+    tenir(null);
   }, [c, occupe]);
 
   const agir = useCallback((a: CombatAction): void => {
     viser(null);
     setVers(null);
     setMode({ m: 'normal' });
+    if (a.kind === 'cast') {
+      const x = getState().game?.combat;
+      enchanter(x ? (activeUnit(x)?.uid ?? null) : null);
+    } else enchanter(null);
     void regie().agir(a);
   }, []);
 
@@ -109,8 +123,17 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     const de = visee?.approche && visee.approche.cout > 0 ? hexKey(visee.approche.at) : -1;
     const fv = vers ? hexKey(vers) : -1;
     const occ = new Map(c.units.filter((x) => x.alive).map((x) => [hexKey(x.at), x]));
+    const permises = new Set(tenue?.cases.map(hexKey));
+    s.pointer(mode.m === 'pointer');
     s.peindre((k, h): Teinte => {
       const la = occ.get(k);
+      if (mode.m === 'pointer') return (fortificationAt(c, h)?.state ?? 2) < 2 ? (mire && hexKey(mire) === k ? 'visee' : 'cible') : 'rien';
+      if (range) {
+        if (la?.uid === tenue?.u && tenue) return 'actif';
+        if (tenue && !permises.has(k)) return 'rien';
+        if (tenue && k === fv) return 'approche';
+        return zone.has(k) ? 'rang' : peril?.has(k) ? 'menace' : 'rien';
+      }
       if (cible && k === hexKey(cible.at)) return 'visee';
       if (k === de) return 'approche';
       if (la && la.uid === u?.uid && !fini && !occupe) return 'actif';
@@ -125,12 +148,39 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       return portee.has(k) ? 'portee' : 'rien';
     });
     const sv = visee?.u ?? (vers ? (occ.get(hexKey(vers))?.uid ?? null) : null);
-    s.designer(fini ? null : (u?.uid ?? null), sv, sv ? findUnit(c, sv)?.side !== camp : false);
-  }, [c, u, portee, cibles, visee, vers, mode, visables, peril, camp, fini, occupe]);
+    s.designer(fini ? null : range ? (tenue?.u ?? null) : (u?.uid ?? null), sv, sv ? findUnit(c, sv)?.side !== camp : false);
+  }, [c, u, portee, cibles, visee, vers, mode, visables, peril, camp, fini, occupe, range, tenue, zone, mire]);
+
+  /* ranger ses troupes : la scène les fait suivre la main */
+  useEffect(() => {
+    const s = regie().combat;
+    if (!s || !range) return;
+    const miennes = (uid: string): readonly HexCoord[] | null => {
+      const q = findUnit(c, uid);
+      return q && q.side === camp ? casesPermises(c, q) : null;
+    };
+    s.rangement = {
+      cases: miennes,
+      survol: (uid, h) => {
+        tenir((t) => (t?.u === uid ? t : { u: uid, cases: miennes(uid) ?? [] }));
+        setVers(h);
+      },
+      poser: (uid, h) => {
+        tenir(null);
+        setVers(null);
+        if (!h) return;
+        sonner('pas');
+        agir({ kind: 'place', unit: uid, to: h });
+      },
+    };
+    return () => {
+      s.rangement = null;
+    };
+  }, [range, c, camp, agir]);
 
   /* gestes */
-  const etat = useRef({ c, u, aMoi, mode, cibles, portee, visee, camp, visables });
-  etat.current = { c, u, aMoi, mode, cibles, portee, visee, camp, visables };
+  const etat = useRef({ c, u, aMoi, mode, cibles, portee, visee, camp, visables, range, tenue });
+  etat.current = { c, u, aMoi, mode, cibles, portee, visee, camp, visables, range, tenue };
   useEffect(() => {
     const s = regie().combat;
     if (!s) return;
@@ -151,20 +201,41 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       if (!q) return null;
       return { u: uid, approche: q.tir ? null : choisir(q.l, au), x, y };
     };
-    let px = 0;
-    let py = 0;
     s.evenements.survol = (h, uid, au, x, y) => {
-      [px, py] = [x, y];
       const e = etat.current;
       setVers((v) => (v && h && v.col === h.col && v.row === h.row ? v : h));
       if (!e.aMoi || e.mode.m !== 'normal' || !uid || !e.cibles.has(uid)) return viser(null);
       viser(mettreEnJoue(uid, au, x, y));
     };
-    s.evenements.clic = (h, uid, au, bouton) => {
+    s.evenements.clic = (h, uid, au, bouton, x, y) => {
       const e = etat.current;
       if (bouton === 2) {
         if (e.mode.m !== 'normal') setMode({ m: 'normal' });
+        else if (e.tenue) tenir(null);
         else setFiche(uid);
+        return;
+      }
+      if (e.mode.m === 'pointer') {
+        const f = s.ouvrageSous(x, y);
+        if (!f) return poserNotice('Visez un mur, une tour ou la porte.');
+        sonner('clic');
+        agir({ kind: 'aim', target: fortificationUid(f) });
+        return;
+      }
+      if (e.range) {
+        const q = uid ? findUnit(e.c, uid) : null;
+        const but = q && q.side === e.camp ? q.at : h;
+        if (e.tenue && q?.uid === e.tenue.u) return tenir(null);
+        if (e.tenue && but && e.tenue.cases.some((x) => x.col === but.col && x.row === but.row)) {
+          sonner('pas');
+          return agir({ kind: 'place', unit: e.tenue.u, to: but });
+        }
+        if (q && q.side === e.camp) {
+          sonner('clic');
+          return tenir({ u: q.uid, cases: casesPermises(e.c, q) });
+        }
+        if (q) return setFiche(q.uid);
+        poserNotice(e.tenue ? 'Pas ici. Les cases éclairées sont les vôtres.' : 'Touchez d’abord une de vos troupes, puis la case où la poser.');
         return;
       }
       if (!e.aMoi || !e.u) return;
@@ -186,7 +257,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         const q = findUnit(e.c, uid);
         if (!q) return;
         if (q.side === e.u.side) return setFiche(uid);
-        const v = doigt && e.visee?.u === uid ? e.visee : mettreEnJoue(uid, au, px, py);
+        const v = doigt && e.visee?.u === uid ? e.visee : mettreEnJoue(uid, au, x, y);
         if (!v) return poserNotice(`${unitLabel(e.u)} ne peut pas encore atteindre cette troupe.`);
         if (doigt && e.visee?.u !== uid) {
           sonner('clic');
@@ -224,12 +295,14 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   useEffect(() => {
     const t = (e: KeyboardEvent): void => {
       if (fenetreOuverte() || e.ctrlKey || e.metaKey) return;
-      const { u: q, aMoi: ok, camp: k } = etat.current;
+      const { u: q, aMoi: ok, camp: k, range: avant } = etat.current;
       const x = e.key.toLowerCase();
       if (x === 'escape') {
         setMode({ m: 'normal' });
         viser(null);
-      } else if (x === 'v') setDanger((v) => !v);
+        tenir(null);
+      } else if (avant && x === 'enter') agir({ kind: 'start' });
+      else if (x === 'v') setDanger((v) => !v);
       else if (x === 'a') setAuto((v) => !v);
       else if (ok && q && (x === 'd' || x === ' ')) {
         e.preventDefault();
@@ -245,33 +318,51 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   const capOk = u && cap ? canUseAbility(c, u) : null;
   const monHeros = g && camp !== null ? heroOfSide(g, c, camp) : null;
   const dejaLance = c.spellCastThisRound[moi] === true;
+  const gratuit = regles(c).sortGratuit;
+  const rienALancer = !monHeros || !monHeros.spells.some((x) => spellDef(x, c)?.scope !== 'aventure');
   const cible = visee ? findUnit(c, visee.u) : null;
   const ap = u && cible && visee ? apercu(c, u, cible, visee.approche) : null;
   const vu = fiche ? findUnit(c, fiche) : null;
 
   let consigne: string | null = null;
   if (!fini && !occupe) {
-    if (machine) consigne = 'L’adversaire réfléchit…';
+    if (mode.m === 'pointer') consigne = `Touchez l’ouvrage à abattre. Les servants visent ${mire ? nomDOuvrage(mire) : 'ce qu’ils peuvent'}.`;
+    else if (range) consigne = tenue ? 'Et maintenant, sa case. Une autre troupe ? Elles échangent leurs places.' : doigt ? 'Rangez vos troupes : glissez-les du doigt, ou touchez la troupe, puis la case.' : 'Rangez vos troupes : glissez-les, ou cliquez la troupe, puis la case.';
+    else if (machine) consigne = 'L’adversaire réfléchit…';
     else if (auto) consigne = 'Le capitaine s’en charge. Touchez « Auto » pour reprendre la main.';
     else if (mode.m === 'sort') consigne = mode.sort.target === 'hex' ? `${mode.sort.name} : choisissez une case.` : mode.sort.target === 'line' ? `${mode.sort.name} : choisissez où finit la ligne.` : `${mode.sort.name} : choisissez une troupe en surbrillance.`;
     else if (mode.m === 'capacite') consigne = 'Choisissez une troupe ennemie ou un pan de mur.';
+    else if (gratuit && u && enchantee === u.uid) consigne = `Le sort est parti, et ${unitLabel(u)} ${u.count > 1 ? 'ont' : 'a'} encore ${u.count > 1 ? 'leur' : 'son'} tour.`;
     else if (u && c.round === 1 && c.log.length < 4) consigne = Math.min(innerWidth, innerHeight) < 600 ? 'Case verte : marcher. Ennemi rouge : frapper.' : `${unitLabel(u)} : une case verte pour marcher, un ennemi en rouge pour frapper.`;
   }
 
   return (
     <div className="hud combat">
-      <Ordre c={c} actif={u?.uid ?? null} survoler={(x) => setVers(x ? (findUnit(c, x)?.at ?? null) : null)} montrer={setFiche} />
+      <Ordre c={c} actif={range ? null : (u?.uid ?? null)} survoler={(x) => setVers(x ? (findUnit(c, x)?.at ?? null) : null)} montrer={setFiche} />
       <div className="outils outils-c">
         <Icone nom="pas" titre={rapide ? 'Allure rapide' : 'Allure posée'} mot={rapide ? 'Rapide' : 'Posé'} aide="Change la vitesse des animations de combat." presse={rapide} onClick={() => { const v = rapide ? 1 : 2; regie().vitesse = v; choisirAllure(v); if (regie().combat) regie().combat!.vitesse = v; setRapide(!rapide); }} />
         <Icone nom="oeil" titre="Zone de danger" mot="Danger" touche="V" aide="Montre toutes les cases que l’ennemi peut frapper à son prochain tour." presse={danger} onClick={() => setDanger(!danger)} />
-        <Icone nom="banniere" titre="Se rendre" mot="Se rendre" aide="Vous perdez l’armée et les trésors du héros. On vous redemande avant." onClick={() => setRendre(true)} />
+        <Icone nom="banniere" titre="Fuir ou se rendre" mot="Retraite" aide="On vous dit d’abord ce que vous gardez, et ce que vous laissez." onClick={() => setRendre(true)} />
+        {c.catapulte && camp === 0 && mire ? (
+          <Icone nom="tour" id="viser" titre="Pointer la catapulte" mot="Viser" aide={c.catapulte.vise ? `Elle tire toute seule, une pierre par round. Elle vise ${nomDOuvrage(mire)}. Changez de cible quand vous voulez : cela ne prend le tour de personne.` : `Elle tire toute seule, une pierre par round, sur ${nomDOuvrage(mire)}. Il faut un capitaine qui connaît la Balistique pour choisir la cible.`} presse={mode.m === 'pointer'} inactif={!c.catapulte.vise || (!aMoi && !range)} onClick={() => setMode(mode.m === 'pointer' ? { m: 'normal' } : { m: 'pointer' })} />
+        ) : null}
       </div>
       <Chef g={g} c={c} camp={0} />
       <Chef g={g} c={c} camp={1} />
       {consigne && !(doigt && ap) ? <div className="consigne">{consigne}</div> : null}
-      {!fini && camp !== null ? (
+      {range ? (
+        <div className="tuile cmd rangement" role="toolbar" aria-label="Avant la bataille">
+          <Icone nom="engrenage" titre="Combat automatique" mot="Auto" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." onClick={() => setAuto(true)} />
+          <Bouton id="au-combat" genre="or" taille="grand" icone="epee" onClick={() => agir({ kind: 'start' })}>
+            Au combat !
+          </Bouton>
+          <Icone nom="vitesse" titre="Finir vite" mot="Finir" aide="Règle tout le combat d’un seul coup." inactif={occupe} onClick={() => regie().deleguer()} />
+        </div>
+      ) : !fini && camp !== null ? (
         <div className="tuile cmd" role="toolbar" aria-label="Ordres">
-          <Icone nom="livre" titre="Lancer un sort" mot="Sort" touche="G" aide={!monHeros ? 'Pas de héros, pas de magie.' : dejaLance ? 'Un seul sort par round.' : `${monHeros.mana} points de mana.`} inactif={!aMoi || !monHeros || dejaLance} onClick={() => setLivre(true)} />
+          <span className={`sortilege${aMoi && !rienALancer && !dejaLance ? ' pret' : ''}`}>
+            <Icone nom="livre" id="sort" titre="Lancer un sort" mot={dejaLance ? 'Lancé' : 'Sort'} touche="G" aide={!monHeros ? 'Pas de héros, pas de magie.' : dejaLance ? 'Un seul sort par round. Le prochain au round suivant.' : `${monHeros.mana} points de mana. ${gratuit ? 'Un sort par round, en plus du tour de la troupe : elle joue ensuite.' : 'Un sort par round, et il prend le tour de la troupe.'}`} inactif={!aMoi || !monHeros || dejaLance} onClick={() => setLivre(true)} />
+          </span>
           {cap && u ? (
             <Icone nom={cap.kind === 'boulder' ? 'mine' : cap.kind === 'cleanse' ? 'goutte' : 'etoile'} titre={capacite(cap).nom} mot={cap.kind === 'boulder' ? 'Rocher' : 'Pouvoir'} aide={capOk?.ok ? capacite(cap).texte : capOk?.reason} inactif={!aMoi || !capOk?.ok} presse={mode.m === 'capacite'} point={cap.kind === 'boulder' ? boulderUses(u) : null} onClick={() => (cap.kind === 'boulder' ? setMode(mode.m === 'capacite' ? { m: 'normal' } : { m: 'capacite' }) : agir({ kind: 'ability', unit: u.uid }))} />
           ) : null}
@@ -284,36 +375,51 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       {ap && visee && !occupe ? <Cadran a={ap} x={visee.x} y={visee.y} doigt={doigt} /> : null}
       {livre && g && camp !== null && monHeros ? <Sorts g={g} c={c} camp={camp} fermer={() => setLivre(false)} prendre={(s) => { setLivre(false); if (/^all_|battlefield/.test(s.target)) agir({ kind: 'cast', spell: s.id }); else setMode({ m: 'sort', sort: s }); }} /> : null}
       {vu ? <FichePile u={vu} fermer={() => setFiche(null)} /> : null}
-      {rendre && g && camp !== null ? <Reddition g={g} c={c} camp={camp} fermer={() => setRendre(false)} ceder={aMoi ? () => { setRendre(false); agir({ kind: 'surrender' }); } : null} /> : null}
+      {rendre && g && camp !== null ? <Retraite g={g} c={c} camp={camp} fermer={() => setRendre(false)} attente={range ? 'Lancez d’abord la bataille.' : aMoi ? null : 'Attendez le tour d’une de vos troupes.'} partir={(kind) => { setRendre(false); agir({ kind }); }} /> : null}
     </div>
   );
 }
 
-/** Se rendre coûte cher : on montre tout ce qui reste sur le champ avant de laisser dire oui. */
-function Reddition({ g, c, camp, fermer, ceder }: { g: GameState; c: CombatState; camp: Camp; fermer: () => void; ceder: (() => void) | null }): ReactElement {
+/** Deux façons de quitter le champ. Chacune dit en une phrase ce qu'on garde et ce qu'on perd, avant de laisser dire oui. */
+function Retraite({ g, c, camp, fermer, attente, partir }: { g: GameState; c: CombatState; camp: Camp; fermer: () => void; attente: string | null; partir: (k: 'flee' | 'surrender') => void }): ReactElement {
   const h = heroOfSide(g, c, camp);
+  const nom = HEROES[h?.def ?? '']?.name ?? 'Votre capitaine';
   const troupes = c.units.filter((x) => x.side === camp && x.alive && x.slot >= 0);
   const tresors = h ? unboundArtifacts(h) : [];
   const cite = camp === 1 && c.defender.town ? g.towns[c.defender.town]?.name : null;
   const preneur = heroOfSide(g, c, camp === 0 ? 1 : 0);
+  const refus = refusDeFuir(g, c, camp) ?? attente;
+  const sesTresors = tresors.length > 1 ? `ses ${tresors.length} trésors` : tresors.length ? 'son trésor' : null;
   return (
-    <Fenetre titre="Se rendre ?" onFermer={fermer} large={520} pied={<><Bouton id="tenir-bon" onClick={fermer}>Tenir bon</Bouton><Bouton id="ceder" genre="rouge" onClick={() => ceder?.()} inactif={!ceder}>Tout laisser</Bouton></>}>
-      <p>On ne vous rendra rien. Voici ce que vous laissez sur le champ, sans retour possible.</p>
-      <h4 className="laisse">Toutes vos troupes</h4>
+    <Fenetre titre="Quitter le champ ?" onFermer={fermer} large={620} pied={<Bouton id="tenir-bon" genre="or" onClick={fermer}>Tenir bon</Bouton>}>
+      <h4 className="laisse">Dans les deux cas, vous laissez ces troupes</h4>
       <div className="rangee-laissee">
         {troupes.map((x) => <Creature key={x.uid} pile={{ creature: x.creature, count: x.count }} />)}
       </div>
+      <div className="retraite">
+        <section className="tuile">
+          <h4><Icon name="pas" size={26} /> Fuir</h4>
+          <p>{nom} file avec {sesTresors ?? 'ses bottes'}, et laisse l’armée derrière.</p>
+          <Bouton id="fuir" onClick={() => partir('flee')} inactif={refus ?? false}>Prendre la fuite</Bouton>
+          {refus ? <p className="petit ton-rouge">{refus}</p> : null}
+        </section>
+        <section className="tuile">
+          <h4><Icon name="banniere" size={26} /> Se rendre</h4>
+          <p>
+            {sesTresors ? `L’armée et ${sesTresors} restent sur le champ${preneur ? ` : ${HEROES[preneur.def]?.name} les ramasse` : ''}.` : 'L’armée reste sur le champ, et on ne vous rendra rien.'}
+            {h?.artifacts.relique ? ' La relique, elle, ne vous quitte pas.' : ''}
+            {cite ? <b className="ton-rouge"> La cité de {cite} change de maître.</b> : null}
+          </p>
+          <Bouton id="ceder" genre="rouge" onClick={() => partir('surrender')} inactif={attente ?? false}>Tout laisser</Bouton>
+          {attente ? <p className="petit ton-rouge">{attente}</p> : null}
+        </section>
+      </div>
       {tresors.length ? (
-        <>
-          <h4 className="laisse">{tresors.length > 1 ? `Vos ${tresors.length} trésors` : 'Votre trésor'}</h4>
-          <div className="tuile gains">
-            {tresors.map((a, i) => <span key={i} {...bulle(<><strong>{ARTIFACTS[a]?.name}</strong><div className="conte petit">{ARTIFACTS[a]?.lore}</div></>)}><Icon name={ARTIFACTS[a]?.icon ?? 'etoile'} size={30} /> {ARTIFACTS[a]?.name}</span>)}
-          </div>
-          <p className="petit doux">{preneur ? `${HEROES[preneur.def]?.name} les ramasse, et ne dira pas merci.` : 'Perdus pour tout le monde.'}{h?.artifacts.relique ? ' La relique, elle, ne vous quitte pas.' : ''}</p>
-        </>
+        <div className="tuile gains">
+          {tresors.map((a, i) => <span key={i} {...bulle(<><strong>{ARTIFACTS[a]?.name}</strong><div className="conte petit">{ARTIFACTS[a]?.lore}</div></>)}><Icon name={ARTIFACTS[a]?.icon ?? 'etoile'} size={30} /> {ARTIFACTS[a]?.name}</span>)}
+        </div>
       ) : null}
-      {cite ? <p className="ton-rouge laisse">La cité de {cite} change de maître.</p> : null}
-      {h ? <p className="petit doux laisse">{HEROES[h.def]?.name ?? 'Votre héros'} rentre à pied, absent {HERO_DOWN_DAYS} jours, ou de retour tout de suite si vous payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
+      {h ? <p className="petit doux">Ensuite, {nom} rentre à pied : absent {HERO_DOWN_DAYS} jours, ou de retour tout de suite si vous payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
     </Fenetre>
   );
 }
@@ -322,7 +428,7 @@ function Reddition({ g, c, camp, fermer, ceder }: { g: GameState; c: CombatState
 
 function Ordre({ c, actif, survoler, montrer }: { c: CombatState; actif: string | null; survoler: (u: string | null) => void; montrer: (u: string) => void }): ReactElement {
   const suite = c.order.slice(c.activeIndex).map((x) => findUnit(c, x)).filter((x): x is CombatUnit => Boolean(x?.alive));
-  const apres = [...c.units].filter((x) => x.alive).sort((a, b) => b.initiative - a.initiative);
+  const apres = useMemo(() => ordreDuRoundSuivant(c), [c]);
   const maison = (x: CombatUnit): string | null => (x.side === 0 ? c.attacker : c.defender).player;
   return (
     <div className="tuile ordre" aria-label="Ordre de passage">
@@ -332,7 +438,7 @@ function Ordre({ c, actif, survoler, montrer }: { c: CombatState; actif: string 
         {Math.max(1, c.round)}
       </div>
       {suite.slice(0, 9).map((x) => (
-        <Tete key={x.uid} u={x} maison={maison(x)} tete={x.uid === actif} survoler={survoler} montrer={montrer} />
+        <Tete key={x.uid} u={x} maison={maison(x)} tete={x.uid === actif} marque={x.hasWaited ? 'sablier' : null} survoler={survoler} montrer={montrer} />
       ))}
       {suite.length < 9 ? (
         <>
@@ -342,17 +448,18 @@ function Ordre({ c, actif, survoler, montrer }: { c: CombatState; actif: string 
             {c.round + 1}
           </div>
           {apres.slice(0, 9 - suite.length).map((x) => (
-            <Tete key={`s${x.uid}`} u={x} maison={maison(x)} tete={false} survoler={survoler} montrer={montrer} />
+            <Tete key={`s${x.uid}`} u={x} maison={maison(x)} tete={false} marque={x.defending ? 'bouclier' : null} survoler={survoler} montrer={montrer} />
           ))}
         </>
       ) : null}
     </div>
   );
 }
-function Tete({ u, maison, tete, survoler, montrer }: { u: CombatUnit; maison: string | null; tete: boolean; survoler: (u: string | null) => void; montrer: (u: string) => void }): ReactElement {
+function Tete({ u, maison, tete, marque, survoler, montrer }: { u: CombatUnit; maison: string | null; tete: boolean; /** elle a attendu, ou elle tient sa garde */ marque: 'sablier' | 'bouclier' | null; survoler: (u: string | null) => void; montrer: (u: string) => void }): ReactElement {
   return (
-    <span style={style(livreeDe(maison))} onPointerEnter={() => survoler(u.uid)} onPointerLeave={() => survoler(null)}>
+    <span className="tete-o" style={style(livreeDe(maison))} onPointerEnter={() => survoler(u.uid)} onPointerLeave={() => survoler(null)}>
       <Creature pile={{ creature: u.creature, count: u.count }} classe={tete ? 'tete1' : ''} onClick={() => montrer(u.uid)} aide={<FicheVive u={u} />} />
+      {marque ? <Icon name={marque} size={18} title={marque === 'sablier' ? 'a attendu' : 'se défend'} /> : null}
     </span>
   );
 }
@@ -487,6 +594,10 @@ function Sorts({ g, c, camp, fermer, prendre }: { g: GameState; c: CombatState; 
   const l = h.spells.map((x) => spellDef(x, c)).filter((s): s is SpellDef => s !== null && s.scope !== 'aventure').sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
   return (
     <Fenetre titre="Grimoire" icone={<Icon name="livre" size={34} />} onFermer={fermer} large={760} pied={<span className="res ton-bleu" style={{ marginRight: 'auto' }}><Icon name="goutte" size={20} /> {h.mana} points de mana</span>}>
+      <p className="petit note-sort">
+        <Icon name="sablier" size={20} />
+        {regles(c).sortGratuit ? <span><b className="ton-or">Un sort par round, en plus du reste.</b> La troupe en jeu garde son tour : lancez, puis faites-la marcher ou frapper.</span> : <span>Un sort par round, et il prend le tour de la troupe en jeu.</span>}
+      </p>
       {l.length ? (
         <div className="grimoire">
           {l.map((s) => {
@@ -614,7 +725,7 @@ export function BilanDeBataille(): ReactElement | null {
               <p className="replique">«&nbsp;{replique(def, b.gagne ? 'victoire' : 'defaite', n)}&nbsp;»</p>
             </div>
           ) : <p className="conte" style={{ textAlign: 'center', marginBottom: 14 }}>{(b.gagne ? PHRASES_GAGNE : PHRASES_PERDU)[n % 4]}</p>}
-          {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} rentre à pied : on l’attend à la cité dans {HERO_DOWN_DAYS} jours, ou tout de suite si vous lui payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
+          {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{b.apres.fuite ? 'L’armée est perdue, les trésors sont saufs. ' : ''}{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} rentre à pied : on l’attend à la cité dans {HERO_DOWN_DAYS} jours, ou tout de suite si vous lui payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
           {b.gagne && (xp > 0 || Object.keys(butin).length || objets.length) ? (
             <div className="tuile gains">
               {xp > 0 && h ? (

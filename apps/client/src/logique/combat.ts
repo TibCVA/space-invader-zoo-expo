@@ -1,5 +1,5 @@
 /** Lecture du combat pour l'écran : rien n'est recalculé, tout vient du moteur. */
-import { FX, activeUnit, attackAngle, canBeShotAt, chooseCombatAction, damageRange, hasEffect, hexDistance, hexKey, livingUnits, neighbors, reachableAttackHexes, reachableHexes, unitDef, unitLabel } from '@auvergne/engine';
+import { FX, activeUnit, attackAngle, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, hexDistance, hexKey, livingUnits, neighbors, reachableAttackHexes, reachableHexes, unitDef, unitLabel } from '@auvergne/engine';
 import type { AttackAngle, CombatAction, CombatState, CombatUnit, GameState, HexCoord, PlayerId } from '@auvergne/engine';
 
 export type Camp = 0 | 1;
@@ -8,10 +8,18 @@ export function campDuJoueur(c: CombatState, joueur: PlayerId): Camp | null {
   return c.attacker.player === joueur ? 0 : c.defender.player === joueur ? 1 : null;
 }
 
-/** L'adversaire, les gardes neutres et les combats observés sont joués par le moteur. */
+/** L'adversaire, les gardes neutres et les combats observés sont joués par le moteur ; tant que le joueur range ses troupes, tout le monde l'attend. */
 export function moteurJoue(c: CombatState, camp: Camp | null): boolean {
+  if (c.placement && camp !== null) return false;
   const a = activeUnit(c);
   return !c.finished && a !== null && a.alive && a.side !== camp;
+}
+
+/** Qui jouera au round suivant, dans l'ordre que tiendra le moteur : plus personne n'attend, chacun repart de son initiative. */
+export function ordreDuRoundSuivant(c: CombatState): CombatUnit[] {
+  const demain: CombatState = { ...c, activeIndex: 0, units: c.units.map((u) => ({ ...u, hasWaited: false })) };
+  buildInitiativeOrder(demain);
+  return demain.order.map((x) => findUnit(c, x)).filter((x): x is CombatUnit => x !== null);
 }
 
 export function actionDuMoteur(g: GameState): CombatAction | null {
