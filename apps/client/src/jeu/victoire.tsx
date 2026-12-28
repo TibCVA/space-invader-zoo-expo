@@ -6,6 +6,7 @@ import { pluriel } from '../screens/format.js';
 import { clansDe, rivauxDebout, type Clan } from './clans.js';
 import { IMAGES, jours, joursDeTreve } from './quetes.js';
 import { regie } from './regie.js';
+import { useApp } from '../state/store.js';
 
 /** Le gros lot de chaque grande quête, en une ligne. */
 const GAINS: Record<GrandeQuete['id'], string> = {
@@ -45,7 +46,8 @@ function LigneClan({ c, voir }: { c: Clan; voir: () => void }): ReactElement {
 }
 
 export function CommentGagner({ g, monde, moi, fermer, quetes }: { g: GameState; monde: WorldMap; moi: PlayerId; fermer: () => void; quetes: () => void }): ReactElement {
-  const clans = clansDe(g, monde, moi);
+  const setup = useApp((s) => s.setup);
+  const clans = clansDe(g, monde, moi, setup);
   const reste = rivauxDebout(g, moi);
   const treve = joursDeTreve(g);
   return (

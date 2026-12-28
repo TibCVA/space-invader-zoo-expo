@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createGame, type GameState, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { construireMonde } from '@auvergne/map/versions';
-import { ficheDuRepere, poser, reperesDe, toucher } from './reperes.js';
+import { VOISINAGE, ficheDuRepere, poser, reperesDe, toucher } from './reperes.js';
 
 let monde: WorldMap;
 let base: GameState;
@@ -48,9 +48,17 @@ describe('les repères de la mini-carte', () => {
   it('distinguent ce que le héros peut battre de ce qui le dépasse, comme la fiche du lieu', () => {
     const g = neuve(2);
     const l = reperesDe(g, monde, 'P1', mene(g)).filter((r) => r.sorte === 'combat');
-    for (const r of l) expect(['sans_peril', 'aise', 'favorable'].includes(ficheDuRepere(g, monde, 'P1', mene(g), r)!.difficulte!)).toBe(r.vif);
+    for (const r of l.filter((x) => x.pres)) expect(['sans_peril', 'aise', 'favorable'].includes(ficheDuRepere(g, monde, 'P1', mene(g), r)!.difficulte!)).toBe(r.vif);
     expect(new Set(l.map((r) => r.vif)).size).toBe(2);
     expect(new Set(l.map((r) => r.poids)).size).toBe(3);
+    /* un héros aguerri gagnerait presque partout : seuls les combats du voisinage ressortent, le reste du pays s'efface */
+    mene(g).army[0] = { creature: 'granit_t7', count: 200 } as never;
+    const fort = reperesDe(g, monde, 'P1', mene(g)).filter((r) => r.sorte === 'combat');
+    expect(fort.some((r) => r.vif)).toBe(true);
+    for (const r of fort) expect(Math.hypot(r.x - 0.5 - mene(g).at.col, r.y - 0.5 - mene(g).at.row) <= VOISINAGE).toBe(r.pres);
+    expect(fort.filter((r) => r.pres).length).toBeLessThan(fort.length / 5);
+    /* personne sur pied : rien n'est à la portée de personne */
+    expect(reperesDe(g, monde, 'P1', null).some((r) => r.vif)).toBe(false);
   });
 
   it('fondent les combats serrés, sans en perdre un, et gardent le héros par-dessus tout', () => {

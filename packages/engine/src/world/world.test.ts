@@ -10,6 +10,7 @@ import {
   registerWorldModule,
   resetEngineModules,
 } from '../core/index.js';
+import { weatherLabel } from '../combat/start.js';
 import { newGame } from '../core/test-helpers.js';
 import { worldModulePack } from './index.js';
 import {
@@ -325,6 +326,7 @@ describe('météo', () => {
 
     const recu = structuredClone(vieille.weather);
     expect(weatherName(brume)).toBe(weatherName('eclaircie'));
+    expect(weatherLabel(brume)).toBe(weatherLabel('eclaircie'));
     expect(weatherModifiers(brume)).toEqual(weatherModifiers('eclaircie'));
     expect(forecastSentence(vieille)).toBe(forecastSentence(temoin));
     expect(vieille.weather).toEqual(recu);

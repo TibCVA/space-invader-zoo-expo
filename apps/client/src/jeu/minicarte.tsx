@@ -1,5 +1,5 @@
 /** La mini-carte : le pays connu, les châteaux, les héros, les combats, et ce que regarde la caméra. */
-import { useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameState, HeroInstance, PlayerId, WorldMap } from '@auvergne/engine';
 import { finesseMini, MARGE } from '../carte/parchemin.js';
@@ -17,6 +17,8 @@ interface Vue {
   /** le héros que l'on mène */
   heros: HeroInstance | null;
 }
+/** Un survol, un appui, ou le clic qui suit : le clic ne dit pas partout si c'était un doigt. */
+type Geste = React.PointerEvent | React.MouseEvent;
 /** Un point de la carte, en cases, et ce qui s'y trouve. */
 interface Point {
   x: number;
@@ -45,13 +47,13 @@ function Dessin({ p, clef }: { p: Pose; clef: string }): ReactElement {
   const c = r.de ? couleurDe(r.de) : '#c3c8cc';
   const k = t / 12;
   if (r.sorte === 'bien') return <rect x={p.x - t} y={p.y - t} width={t * 2} height={t * 2} rx="1" fill={c} stroke={NUIT} strokeWidth="1.2" />;
-  if (r.sorte === 'combat' && !r.vif && r.poids < 3) return <circle cx={p.cx} cy={p.cy} r={t} fill="#b8432f" stroke={NUIT} strokeWidth="1.1" />;
+  if (r.sorte === 'combat' && !r.pres) return <circle cx={p.cx} cy={p.cy} r={t} fill="#e4553c" stroke={NUIT} strokeWidth="1.1" />;
   if (r.sorte === 'combat')
     return (
-      <g transform={`translate(${p.cx} ${p.cy}) scale(${t / 9})`} fill="none" strokeLinecap="round" opacity={r.vif ? 1 : 0.86}>
+      <g transform={`translate(${p.cx} ${p.cy}) scale(${t / 9})`} fill="none" strokeLinecap="round">
         <path d={LAMES + GARDES} stroke={NUIT} strokeWidth="6" />
-        <path d={LAMES} stroke={r.vif ? '#ff4a2e' : '#a24b41'} strokeWidth="3" />
-        <path d={GARDES} stroke={r.vif ? '#ffe2a0' : '#b7a184'} strokeWidth="2.6" />
+        <path d={LAMES} stroke={r.vif ? '#ff4a2e' : '#d5705c'} strokeWidth="3" />
+        <path d={GARDES} stroke={r.vif ? '#ffe2a0' : '#d3c3a4'} strokeWidth="2.6" />
       </g>
     );
   if (r.sorte === 'insigne')
@@ -144,7 +146,7 @@ function peindreFond(cv: HTMLCanvasElement, monde: WorldMap, fog: Uint8Array | u
 }
 
 /** Le pays et ses repères, à la taille que lui donne la page. `vers` reçoit chaque survol et chaque toucher. */
-function Pays({ g, monde, moi, heros, vise, vers }: Vue & { vise?: Point | null; vers: (p: Point | null, e: React.PointerEvent) => void }): ReactElement {
+function Pays({ g, monde, moi, heros, vise, vers }: Vue & { vise?: Point | null; vers: (p: Point | null, e: Geste) => void }): ReactElement {
   const boite = useRef<HTMLDivElement>(null);
   const toile = useRef<HTMLCanvasElement>(null);
   const cadre = useRef<SVGGElement>(null);
@@ -185,14 +187,16 @@ function Pays({ g, monde, moi, heros, vise, vers }: Vue & { vise?: Point | null;
   const reperes = useMemo(() => (w ? reperesDe(g, monde, moi, heros) : []), [g, monde, moi, heros, w > 0]);
   const echelle = w > 260 ? 1.35 : w > 180 ? 1 : 0.8;
   const poses = useMemo(() => poser(reperes, monde.cols, monde.rows, w, h, echelle), [reperes, monde, w, h, echelle]);
-  const lire = (e: React.PointerEvent): void => {
+  const doigt = useRef(false);
+  const lire = (e: Geste): void => {
+    if ('pointerType' in e) doigt.current = e.type === 'click' ? doigt.current : e.pointerType !== 'mouse';
     const b = e.currentTarget.getBoundingClientRect();
     const [x, y] = [((e.clientX - b.left) / b.width) * w, ((e.clientY - b.top) / b.height) * h];
-    const r = toucher(poses, x, y, e.pointerType === 'mouse' ? 2 : 8);
+    const r = toucher(poses, x, y, doigt.current ? 8 : 2);
     vers({ x: (x / w) * monde.cols, y: (y / h) * monde.rows, r }, e);
   };
   return (
-    <div ref={boite} className="pays-mini" style={style({ '--forme': `${monde.cols}/${monde.rows}` })} role="img" aria-label="Carte du pays connu" onPointerDown={lire} onPointerMove={lire} onPointerLeave={(e) => vers(null, e)}>
+    <div ref={boite} className="pays-mini" style={style({ '--forme': `${monde.cols}/${monde.rows}` })} role="img" aria-label="Carte du pays connu" onPointerDown={lire} onPointerMove={lire} onClick={lire} onPointerLeave={(e) => vers(null, e)}>
       <canvas ref={toile} />
       <svg viewBox={`0 0 ${w || 1} ${h || 1}`} aria-hidden="true">
         <g ref={cadre} fill="none">
@@ -239,7 +243,8 @@ export function MiniCarte({ agrandir, ...v }: Vue & { agrandir: () => void }): R
   const [dit, dire] = useState<{ r: Repere; x: number; y: number } | null>(null);
   const attente = useRef(0);
   useEffect(() => () => clearTimeout(attente.current), []);
-  const vers = (p: Point | null, e: React.PointerEvent): void => {
+  const vers = (p: Point | null, e: Geste): void => {
+    if (e.type === 'click' || !('pointerType' in e)) return;
     if (p && (e.type === 'pointerdown' || e.buttons)) allerA(p);
     const r = p?.r ?? null;
     /* la bulle se tient à gauche de la carte : elle n'en couvre rien */
@@ -266,10 +271,11 @@ const LEGENDE: readonly (readonly [Partial<Repere> & Pick<Repere, 'sorte'>, numb
   [{ sorte: 'cite', mien: true }, 11, 'Vos châteaux'],
   [{ sorte: 'cite' }, 10, 'Autres châteaux'],
   [{ sorte: 'bourg' }, 9, 'Bourgs'],
-  [{ sorte: 'combat', vif: true }, 7.5, 'Combats à votre portée'],
-  [{ sorte: 'combat' }, 3, 'Trop forts pour l’instant'],
-  [{ sorte: 'combat', poids: 3 }, 7, 'Vraies armées'],
+  [{ sorte: 'combat', pres: true, vif: true }, 7.5, 'Combat gagnable'],
+  [{ sorte: 'combat', pres: true }, 7, 'Combat trop fort'],
+  [{ sorte: 'combat' }, 3.4, 'Combat lointain'],
   [{ sorte: 'insigne' }, 8, 'Sceaux et trésor'],
+  [{ sorte: 'bien', mien: true }, 4, 'Mines, lieux tenus'],
 ];
 
 function Legende({ moi, heros }: { moi: PlayerId; heros: HeroInstance | null }): ReactElement {
@@ -280,10 +286,18 @@ function Legende({ moi, heros }: { moi: PlayerId; heros: HeroInstance | null }):
           <img src={imgHeros(heros.def)} alt="" /> Votre héros
         </li>
       ) : null}
+      <li>
+        <svg viewBox="-15 -15 30 30" width="30" height="30" aria-hidden="true">
+          <path d="M-7 0L0 13.4L7 0M-7 -4a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" fill={NUIT} stroke={NUIT} strokeWidth="5" strokeLinejoin="round" />
+          <path d="M-7 0L0 13L7 0Z" fill="#ff3b28" />
+          <circle cy="-4" r="6.6" fill="#5b6472" stroke="#ff3b28" strokeWidth="3" />
+        </svg>
+        Héros d’un rival
+      </li>
       {LEGENDE.map(([r, t, nom]) => (
         <li key={nom}>
           <svg viewBox="-15 -15 30 30" width="30" height="30" aria-hidden="true">
-            <Dessin clef="" p={{ x: 0, y: 0, cx: 0, cy: 0, t, autres: [], r: { uid: '', x: 0, y: 0, poids: 2, vif: false, mien: false, de: r.mien ? moi : null, ...r } }} />
+            <Dessin clef="" p={{ x: 0, y: 0, cx: 0, cy: 0, t, autres: [], r: { uid: '', x: 0, y: 0, poids: 2, pres: false, vif: false, mien: false, de: r.mien ? moi : null, ...r } }} />
           </svg>
           {nom}
         </li>
@@ -297,25 +311,37 @@ export function GrandeCarte({ fermer, ...v }: Vue & { fermer: () => void }): Rea
   const [vise, viser] = useState<Point | null>(null);
   /* au doigt, pas de survol : on touche une fois pour savoir, une fois pour partir */
   const [doigt, auDoigt] = useState(useTelephone());
+  /* téléphone couché : le pays, tout en hauteur, garde une taille lisible et se fait défiler ; il s'ouvre sur le héros */
+  const cadre = useRef<HTMLDivElement>(null);
+  const [defile, defiler] = useState(false);
+  useLayoutEffect(() => {
+    const c = cadre.current!;
+    defiler(c.scrollHeight > c.clientHeight + 8);
+    if (v.heros) c.scrollTop = ((v.heros.at.row + 0.5) / v.monde.rows) * c.scrollHeight - c.clientHeight / 2;
+  }, []);
   const partir = (p: Point): void => {
     allerA(p);
     fermer();
   };
-  const vers = (p: Point | null, e: React.PointerEvent): void => {
-    auDoigt(e.pointerType !== 'mouse');
-    if (e.pointerType === 'mouse') {
-      if (e.type === 'pointerdown' && p) partir(p);
-      else viser(p?.r ? { x: p.r.x, y: p.r.y, r: p.r } : null);
+  const vers = (p: Point | null, e: Geste): void => {
+    /* c'est le clic qui décide : un doigt qui fait défiler la carte ne va nulle part */
+    if (e.type !== 'click') {
+      if (!('pointerType' in e)) return;
+      auDoigt(e.pointerType !== 'mouse');
+      if (e.pointerType === 'mouse') viser(p?.r ? { x: p.r.x, y: p.r.y, r: p.r } : null);
       return;
     }
-    if (e.type !== 'pointerdown' || !p) return;
-    if (vise && (p.r ? p.r.uid === vise.r?.uid : !vise.r && Math.hypot(p.x - vise.x, p.y - vise.y) < 6)) partir(vise);
+    if (!p) return;
+    if (!doigt) partir(p);
+    else if (vise && (p.r ? p.r.uid === vise.r?.uid : !vise.r && Math.hypot(p.x - vise.x, p.y - vise.y) < 6)) partir(vise);
     else viser(p.r ? { x: p.r.x, y: p.r.y, r: p.r } : p);
   };
   return (
     <Fenetre titre="Le pays connu" icone={<Icon name="carte" size={28} />} large={700} onFermer={fermer}>
       <div className="grande-c">
-        <Pays {...v} vise={vise} vers={vers} />
+        <div className="cadre-c" ref={cadre}>
+          <Pays {...v} vise={vise} vers={vers} />
+        </div>
         <div className="cote-c" aria-live="polite">
           {vise ? (
             <div className="dit-c">
@@ -323,7 +349,7 @@ export function GrandeCarte({ fermer, ...v }: Vue & { fermer: () => void }): Rea
               {doigt ? <Bouton genre="or" taille="mini" onClick={() => partir(vise)}>Aller voir</Bouton> : null}
             </div>
           ) : (
-            <p className="petit doux">{doigt ? 'Touchez un lieu pour savoir, encore pour aller voir.' : 'Survolez un lieu pour savoir ce que c’est, cliquez pour aller voir.'}</p>
+            <p className="petit doux">{doigt ? `${defile ? 'Faites glisser la carte. ' : ''}Touchez un lieu pour savoir, encore pour aller voir.` : 'Survolez un lieu pour savoir ce que c’est, cliquez pour aller voir.'}</p>
           )}
           <Legende moi={v.moi} heros={v.heros} />
         </div>

@@ -153,6 +153,8 @@ export function EcranAventure(): ReactElement | null {
   if (!joueur) return null;
   const h = sel?.kind === 'heros' ? (g.heroes[sel.uid] ?? null) : null;
   const mien = h && h.owner === moi && surPied(g, h) ? h : null;
+  /* une cité choisie, ou rien du tout : la mini-carte garde quand même un héros bien en vue */
+  const repere = mien ?? joueur.heroes.map((u) => g.heroes[u]).find((x) => surPied(g, x)) ?? null;
   const tombe = mien ? null : (h?.owner === moi ? h : joueur.heroes.map((u) => g.heroes[u]).find((x) => x && !surPied(g, x))) ?? null;
   const niveau = occupe || g.activePlayer !== moi ? null : joueur.heroes.map((u) => g.heroes[u]).find((x) => x?.pendingLevelUp);
   const aMoi = g.activePlayer === moi;
@@ -169,14 +171,14 @@ export function EcranAventure(): ReactElement | null {
           {telephone ? (
             <>
               <Icone id="bouton-carte" nom="carte" titre="Carte du pays" aide="Châteaux, héros et combats des terres connues." onClick={() => setVolet('carte')} />
-              <Icone id="comment-gagner" nom="competence_seigneurie" titre="Comment gagner" aide="Le but du jeu, et où en est chaque clan." onClick={() => setVolet('victoire')} />
+              <Icone id="comment-gagner" nom="competence_seigneurie" titre="Comment gagner" aide="Le but du jeu, et où en est chaque clan." point={joueur.towns.length ? null : '!'} onClick={() => setVolet('victoire')} />
             </>
           ) : (
             <Icone nom="loupe" titre="Vue d’ensemble" aide="Prendre de la hauteur, puis revenir." onClick={() => vueLarge()} />
           )}
         </div>
         <aside className="flanc">
-          <MiniCarte g={g} monde={monde} moi={moi} heros={mien} agrandir={() => setVolet('carte')} />
+          <MiniCarte g={g} monde={monde} moi={moi} heros={repere} agrandir={() => setVolet('carte')} />
           <SuiviQuetes g={g} monde={monde} moi={moi} ouvrir={() => setVolet('journal')} gagner={() => setVolet('victoire')} />
           <div className="tuile rang" aria-label="Vos héros">
             {joueur.heroes.map((u) => {
@@ -201,7 +203,7 @@ export function EcranAventure(): ReactElement | null {
       {volet === 'sorts' && mien ? <Grimoire uid={mien.uid} fermer={() => setVolet(null)} viser={setCibler} /> : null}
       {volet === 'royaume' ? <Royaume fermer={() => setVolet(null)} /> : null}
       {volet === 'journal' ? <Journal fermer={() => setVolet(null)} /> : null}
-      {volet === 'carte' ? <GrandeCarte g={g} monde={monde} moi={moi} heros={mien} fermer={() => setVolet(null)} /> : null}
+      {volet === 'carte' ? <GrandeCarte g={g} monde={monde} moi={moi} heros={repere} fermer={() => setVolet(null)} /> : null}
       {volet === 'victoire' ? <CommentGagner g={g} monde={monde} moi={moi} fermer={() => setVolet(null)} quetes={() => setVolet('journal')} /> : null}
       {volet === 'menu' ? <MenuPartie fermer={() => setVolet(null)} table={() => setVolet('table')} /> : null}
       {volet === 'table' && enLigne ? <FenetreTablee code={enLigne} fermer={() => setVolet(null)} /> : null}

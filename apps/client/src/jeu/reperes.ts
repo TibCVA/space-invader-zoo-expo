@@ -22,12 +22,16 @@ export interface Repere {
   mien: boolean;
   /** combats : de 1, une poignée de rôdeurs, à 3, une vraie armée ; les autres valent 1 */
   poids: 1 | 2 | 3;
-  /** combats : le héros choisi devrait l'emporter. Héros : c'est lui que l'on mène. */
+  /** combats : à un ou deux jours du héros. Au-delà ce ne sont que des points : un héros aguerri, dans un pays découvert, en gagnerait trois cents. */
+  pres: boolean;
+  /** combats : tout près, et le héros choisi devrait l'emporter. Héros : c'est lui que l'on mène. */
   vif: boolean;
 }
 
 /** La force, telle que le joueur la devine, à partir de laquelle une garde passe au cran suivant. */
 const CRANS = [5000, 12000] as const;
+/** Deux journées de cheval, en cases, à vol d'oiseau. */
+export const VOISINAGE = 40;
 const GAGNABLE: ReadonlySet<Difficulte> = new Set<Difficulte>(['sans_peril', 'aise', 'favorable']);
 const RANG: Record<Sorte, number> = { bien: 0, combat: 1, insigne: 2, bourg: 3, cite: 4, heros: 5 };
 
@@ -41,21 +45,22 @@ export function reperesDe(g: GameState, monde: WorldMap, moi: PlayerId, heros: H
   for (const o of Object.values(g.objects)) {
     if (o.spent || !vu(o.at)) continue;
     const de = proprietaireLieu(g, o);
-    const r = { uid: o.uid, x: o.at.col + 0.5, y: o.at.row + 0.5, de, mien: de === moi, poids: 1 as const, vif: false };
+    const r = { uid: o.uid, x: o.at.col + 0.5, y: o.at.row + 0.5, de, mien: de === moi, poids: 1 as const, pres: false, vif: false };
     if (o.kind === 'ville' || o.kind === 'village') l.push({ ...r, sorte: o.kind === 'ville' ? 'cite' : 'bourg' });
     else if (o.kind === 'sceau' || o.kind === 'maison_tresor') l.push({ ...r, sorte: 'insigne' });
     else if (o.guard?.length && !r.mien) {
       const f = ficheDuLieu(g, o, regard);
       const force = forceMediane(f.force);
-      l.push({ ...r, sorte: 'combat', poids: force < CRANS[0] ? 1 : force < CRANS[1] ? 2 : 3, vif: !heros || GAGNABLE.has(f.difficulte!) });
+      const pres = heros !== null && Math.hypot(o.at.col - heros.at.col, o.at.row - heros.at.row) <= VOISINAGE;
+      l.push({ ...r, sorte: 'combat', poids: force < CRANS[0] ? 1 : force < CRANS[1] ? 2 : 3, pres, vif: pres && GAGNABLE.has(f.difficulte!) });
     } else if (de) l.push({ ...r, sorte: 'bien' });
   }
   for (const h of Object.values(g.heroes)) {
     const mien = h.owner === moi;
     if (h.downUntilTurn > g.turn || (!mien && vu(h.at) !== 2)) continue;
-    l.push({ sorte: 'heros', uid: h.uid, def: h.def, x: h.at.col + 0.5, y: h.at.row + 0.5, de: h.owner, mien, poids: 1, vif: h.uid === heros?.uid });
+    l.push({ sorte: 'heros', uid: h.uid, def: h.def, x: h.at.col + 0.5, y: h.at.row + 0.5, de: h.owner, mien, poids: 1, pres: false, vif: h.uid === heros?.uid });
   }
-  return l.sort((a, b) => RANG[a.sorte] - RANG[b.sorte] || Number(a.mien) - Number(b.mien) || Number(a.vif) - Number(b.vif) || a.poids - b.poids || a.y - b.y);
+  return l.sort((a, b) => RANG[a.sorte] - RANG[b.sorte] || Number(a.mien) - Number(b.mien) || Number(a.pres) - Number(b.pres) || Number(a.vif) - Number(b.vif) || a.poids - b.poids || a.y - b.y);
 }
 
 /** La même fiche que sur la carte : ce que dit la mini-carte ne la contredit jamais. */
@@ -82,14 +87,14 @@ export interface Pose {
   autres: Repere[];
 }
 
-/** Demi-tailles, sur la petite mini-carte. Un combat trop fort n'est qu'une pointe rouge, sauf si c'est une vraie armée. */
-const TAILLE = { bien: 2.6, combat: [5, 6, 7.4], retrait: [1.9, 2.4, 4.6], insigne: 6.5, bourg: [8, 9.5], cite: [11, 14], heros: [10, 14] } as const;
+/** Demi-tailles, sur la petite mini-carte. Un combat trop fort se fait plus discret, un combat lointain n'est qu'un point. */
+const TAILLE = { bien: 2.6, combat: [5, 6, 7.4], retrait: [4.2, 4.8, 5.6], lointain: [2, 2.4, 3], insigne: 6.5, bourg: [8, 9.5], cite: [11, 14], heros: [10, 14] } as const;
 
 /** En dessous de cet écart, deux combats n'en font qu'un à l'écran. */
 const SERRE = 7.5;
 
 const tailleDe = (r: Repere): number => {
-  if (r.sorte === 'combat') return TAILLE[r.vif ? 'combat' : 'retrait'][r.poids - 1]!;
+  if (r.sorte === 'combat') return TAILLE[r.vif ? 'combat' : r.pres ? 'retrait' : 'lointain'][r.poids - 1]!;
   if (r.sorte === 'heros') return TAILLE.heros[Number(r.vif)]!;
   if (r.sorte === 'bourg' || r.sorte === 'cite') return TAILLE[r.sorte][Number(r.mien)]!;
   return TAILLE[r.sorte];
