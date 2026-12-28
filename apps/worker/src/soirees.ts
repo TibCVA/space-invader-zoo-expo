@@ -4,6 +4,7 @@
  *   npx tsx src/soirees.ts                             → 60 parties à trois maisons, tous les niveaux d'ordinateur
  *   npx tsx src/soirees.ts 30 --maisons 2              → des duels ; la troisième capitale est neutre
  *   npx tsx src/soirees.ts 30 --immobile               → la première maison bâtit et recrute sans jamais sortir de chez elle
+ *   npx tsx src/soirees.ts 30 --joueur                 → la première maison passe pour un joueur : trêves, clémence et raids la concernent
  *   npx tsx src/soirees.ts 30 --profil expert          → un seul niveau partout, pour comparer départs et clans
  *   npx tsx src/soirees.ts 30 --de 30 --journal a.jsonl → les parties 30 à 59, notées à mesure
  *   npx tsx src/soirees.ts lire a.jsonl b.jsonl        → le bilan de séries déjà jouées
@@ -50,13 +51,14 @@ interface Soiree {
 /** Une capitale d'écart : à ce compte, la fin ne se discute pas. */
 const ECART_NET = 10;
 
-function jouer(o: { graine: number; rotation: number; maisons: number; profils: readonly BotProfileId[]; immobile: boolean }): Soiree {
+function jouer(o: { graine: number; rotation: number; maisons: number; profils: readonly BotProfileId[]; immobile: boolean; joueur: boolean }): Soiree {
   const carte = carteNumero(6);
   brancher(carte);
   resetBotMemory();
   const t0 = Date.now();
   const world = carte.buildWorld(o.graine);
   const setup = buildSetup({ ...DEFAULT_OPTIONS, seed: o.graine, players: o.maisons, profiles: o.profils, rotation: o.rotation, carte: 6, duration: 'eclair', victory: 'conquerant' });
+  if (o.joueur) setup.players[0]!.kind = 'humain';
   let state: GameState = createGame(setup, world);
   const fige = o.immobile ? setup.players[0]!.id : null;
   const r = { choc: null as number | null, prise: null as number | null, tours: 0, ordres: 0, refus: 0 };
@@ -143,6 +145,8 @@ if (args[0] === 'lire') {
 } else {
   const pris = args.indexOf('--immobile');
   const immobile = pris >= 0 && args.splice(pris, 1).length > 0;
+  const assis = args.indexOf('--joueur');
+  const joueur = assis >= 0 && args.splice(assis, 1).length > 0;
   const maisons = Number(option(args, 'maisons') ?? 3);
   const de = Number(option(args, 'de') ?? 0);
   const graine = Number(option(args, 'graine') ?? 20250816);
@@ -151,7 +155,7 @@ if (args[0] === 'lire') {
   if (profil && !BOT_PROFILE_IDS.includes(profil)) throw new Error(`Profil inconnu : ${profil}`);
   const l: Soiree[] = [];
   for (let i = de; i < de + Math.max(1, Number(args[0] ?? 60)); i++) {
-    const s = jouer({ graine: graine + i * 7919, rotation: i, maisons, profils: profil ? [profil] : BOT_PROFILE_IDS, immobile });
+    const s = jouer({ graine: graine + i * 7919, rotation: i, maisons, profils: profil ? [profil] : BOT_PROFILE_IDS, immobile, joueur });
     l.push(s);
     if (journal) appendFileSync(journal, `${JSON.stringify(s)}\n`);
     console.log(`${String(i + 1).padStart(3)}  jour ${String(s.jours).padStart(2)} ${s.fin.padEnd(8)} choc ${String(s.choc ?? '—').padStart(2)}  ${s.clans.map((c) => `${c.depart}/${c.clan}/${c.profil}${c.immobile ? '*' : ''} ${String(c.points)}${c.debout ? '' : '†'}`).join('  ')}  ${(s.ms / 1000).toFixed(0)} s`);

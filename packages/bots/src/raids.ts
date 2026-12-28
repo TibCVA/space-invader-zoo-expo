@@ -1,8 +1,9 @@
 /**
- * Les raids : dès la deuxième semaine, une maison envoie un capitaine léger prendre les mines du voisin.
+ * Les raids : dès la deuxième semaine, une maison envoie un capitaine léger prendre les mines d'un joueur voisin.
  *
  * Il apporte de la présence, pas de la dureté : il ne vise que des gisements, évite tout ce qui est plus fort que lui et
- * ne touche jamais une cité. Une maison n'en subit qu'un à la fois, et personne n'en envoie en « Promenade ».
+ * ne touche jamais une cité. Un joueur n'en subit qu'un à la fois, et personne n'en envoie en « Promenade ». Entre
+ * ordinateurs, personne ne regarde : s'y piller ne ferait que raboter le meilleur (mesuré : quinze victoires de moins sur cent).
  */
 import { computePath, regles, type GameState, type HeroInstance, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
 
@@ -19,10 +20,7 @@ function foyer(state: GameState, p: PlayerId): MapCoord | null {
   return (villes.find((t) => t.isCapital) ?? null)?.at ?? null;
 }
 
-/**
- * Le voisin que cette maison va piller, ou `null`. Le partage est le même vu de partout : les joueurs d'abord, puis les
- * plus proches voisins ; chacun n'a qu'une proie, et chaque proie qu'un pillard.
- */
+/** Le joueur que cette maison va piller, ou `null`. Le partage est le même vu de partout : les plus proches voisins d'abord. */
 export function proieDe(state: GameState, moi: PlayerId): PlayerId | null {
   const des = regles(state).raidsDes;
   if (des === 0) return null;
@@ -32,8 +30,8 @@ export function proieDe(state: GameState, moi: PlayerId): PlayerId | null {
   });
   const paires = debout
     .filter((a) => !a.joueur && botProfile(state.players[a.id]!.aiProfile).id !== 'prudent')
-    .flatMap((a) => debout.filter((b) => b.id !== a.id).map((b) => ({ de: a.id, vers: b.id, joueur: b.joueur, loin: cells(a.at, b.at) })))
-    .sort((a, b) => Number(b.joueur) - Number(a.joueur) || a.loin - b.loin || (a.de + a.vers < b.de + b.vers ? -1 : 1));
+    .flatMap((a) => debout.filter((b) => b.joueur).map((b) => ({ de: a.id, vers: b.id, loin: cells(a.at, b.at) })))
+    .sort((a, b) => a.loin - b.loin || (a.de + a.vers < b.de + b.vers ? -1 : 1));
   const pris = new Set<string>();
   for (const { de, vers, loin } of paires) {
     if (pris.has(`de ${de}`) || pris.has(`vers ${vers}`)) continue;
@@ -44,10 +42,13 @@ export function proieDe(state: GameState, moi: PlayerId): PlayerId | null {
   return null;
 }
 
-/** Celui qu'on envoie : jamais un chef, et le plus avancé des autres par la route, pour que ce soit le même demain. */
+/**
+ * Celui qu'on envoie : jamais un chef, et le plus avancé des autres par la route, pour que ce soit le même demain.
+ * Il faut être trois debout : quelqu'un doit rester s'occuper de la maison.
+ */
 export function pillardDe(state: GameState, world: WorldMap, view: Perception, roles: Readonly<Record<string, string>>, proie: PlayerId): HeroInstance | null {
   const la = foyer(state, proie);
-  if (!la) return null;
+  if (!la || view.heroes.length < 3) return null;
   const route = (h: HeroInstance): number => computePath(world, state, h, la)?.costs.reduce((a, c) => a + c, 0) ?? Infinity;
   const l = view.heroes.filter((h) => roles[h.uid] !== 'tete' && armyPowerOf(h.army) > 0).map((h) => ({ h, loin: route(h) }));
   return l.filter((x) => x.loin < Infinity).sort((a, b) => a.loin - b.loin || (a.h.uid < b.h.uid ? -1 : 1))[0]?.h ?? null;

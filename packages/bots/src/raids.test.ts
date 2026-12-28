@@ -1,4 +1,4 @@
-/** Les raids : un seul par maison visée, jamais en « Promenade », jamais dans les premiers jours, jamais contre plus fort que soi. */
+/** Les raids : un seul par joueur visé, jamais en « Promenade », jamais dans les premiers jours, jamais contre plus fort que soi. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createGame, linkEngineModules, type GameSetup, type GameState, type HeroInstance, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { CONTENT_VERSION } from '@auvergne/content';
@@ -48,9 +48,8 @@ describe('les raids', () => {
     expect(proies(partie('agressif', 'equilibre', 20, 1))).toEqual([]);
   });
 
-  it('un seul à la fois par maison visée, et personne n’en envoie en « Promenade »', () => {
-    const l = proies(partie('agressif', 'expert'));
-    expect(new Set(l).size).toBe(l.length);
+  it('un seul à la fois, chez un joueur, et personne n’en envoie en « Promenade »', () => {
+    expect(proies(partie('agressif', 'expert'))).toEqual(['P2']);
     const s = partie('prudent', 'expert');
     expect(proieDe(s, 'P1')).toBeNull();
     expect(proieDe(s, 'P3')).toBe('P2');
@@ -63,8 +62,11 @@ describe('les raids', () => {
       const chef = s.heroes[s.players.P1!.heroes[0]!]!;
       chef.army = [{ creature: 'granit_t3', count: 80 }, null, null, null, null, null, null];
       const leger: HeroInstance = { ...structuredClone(chef), uid: 'H9', inTown: null, army: [{ creature: 'granit_t1', count: 12 }, null, null, null, null, null, null] };
-      s.heroes.H9 = leger;
-      s.players.P1!.heroes.push('H9');
+      /* un troisième reste à la maison : à deux, on ne part pas */
+      for (const h of [leger, { ...structuredClone(leger), uid: 'Z1' }]) {
+        s.heroes[h.uid] = h;
+        s.players.P1!.heroes.push(h.uid);
+      }
       s.players.P1!.fog.fill(2);
       return { s, leger };
     };
@@ -74,10 +76,16 @@ describe('les raids', () => {
       const profil = botProfile('agressif');
       const vue = perceive(s, monde, 'P1');
       const plan = planStrategy(s, monde, vue, profil);
-      expect([plan.proie, plan.roles.H9]).toEqual(['P2', 'pillard']);
+      expect([plan.proie, plan.roles.H9, plan.roles.Z1]).toEqual(['P2', 'pillard', 'eclaireur']);
       const cibles = rankTargets(s, monde, vue, profil, leger, { objective: 'harcelement', role: 'pillard', maxWeeks: 5, claimed: new Set(), proie: 'P2' });
       expect(cibles.length).toBeGreaterThan(0);
       expect(cibles.filter((c) => !['gisement', 'butin', 'lisiere', 'heros'].includes(c.kind))).toEqual([]);
+    });
+
+    it('attend d’être trois à la maison', () => {
+      const { s } = enRaid();
+      s.heroes.Z1!.downUntilTurn = s.turn + 5;
+      expect(planStrategy(s, monde, perceive(s, monde, 'P1'), botProfile('agressif')).proie).toBeNull();
     });
 
     it('se sauve devant plus fort que lui, là où un chef resterait', () => {
