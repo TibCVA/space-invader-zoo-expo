@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TERRAINS, type Terrain as Nature, type WorldMap } from '@auvergne/engine';
 import * as essences from './arbres.js';
 import type { Detail } from './arbres.js';
+import { HERBE, Pays, teindre, tirer, type Semence } from './pays.js';
 import { alea, bruit2, TUILE, type Relief } from './relief.js';
 import { habiller, retenir } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
@@ -119,11 +120,17 @@ const ESSENCES = {
   bouleau: { faire: essences.bouleau, graines: [1, 5], taille: 1.22 },
   pin: { faire: essences.pin, graines: [4, 9], taille: 1.45 },
   buisson: { faire: essences.buisson, graines: [2, 5, 6], taille: 0.4 },
+  peuplier: { faire: essences.peuplier, graines: [2, 6], taille: 1.95 },
+  genevrier: { faire: essences.genevrier, graines: [1, 4], taille: 0.62 },
+  genet: { faire: essences.genet, graines: [1, 3], taille: 0.44 },
+  rosier: { faire: essences.rosier, graines: [2, 5], taille: 0.42 },
+  /** les fûts gris que l'eau ou la foudre a tués */
+  chandelle: { faire: essences.boisMort, graines: [0, 3], taille: 1.5 },
   mort: { faire: essences.boisMort, graines: [0, 1, 2], taille: 0.75 },
 } as const;
-type Espece = keyof typeof ESSENCES;
-/** Au loin, trois silhouettes suffisent ; la teinte fait le reste. */
-const DE_LOIN: Partial<Record<Espece, readonly [Espece, number, number, number]>> = { sapin: ['sapin', 1, 1, 1], hetre: ['hetre', 1, 1, 1], bouleau: ['hetre', 1.35, 1.2, 1.4], buisson: ['hetre', 0.85, 0.85, 0.95], chene: ['chene', 1, 1, 1], pin: ['chene', 0.78, 0.96, 1.35] };
+export type Espece = keyof typeof ESSENCES;
+/** Au loin, trois silhouettes suffisent ; la teinte et la carrure font le reste. */
+const DE_LOIN: Partial<Record<Espece, readonly [Espece, number, number, number, number?]>> = { sapin: ['sapin', 1, 1, 1], hetre: ['hetre', 1, 1, 1], bouleau: ['hetre', 1.35, 1.2, 1.4], buisson: ['hetre', 0.85, 0.85, 0.95], chene: ['chene', 1, 1, 1], pin: ['chene', 0.78, 0.96, 1.35], peuplier: ['chene', 1, 1, 1, 0.42], genevrier: ['sapin', 1.1, 1.1, 1.1, 0.8], genet: ['hetre', 3.4, 1.8, 0.6], rosier: ['hetre', 2.8, 0.95, 2.4], chandelle: ['chandelle', 1, 1, 1] };
 
 /** Les plantes basses : case de l'atlas, largeur, hauteur. */
 const PLANTES: readonly (readonly [number, number, number])[] = [
@@ -134,6 +141,12 @@ const PLANTES: readonly (readonly [number, number, number])[] = [
   /* nappes : graminées, coquelicots, bleuets, digitales, marguerites, herbe drue, gentianes, arnicas */
   [0, 0.42, 0.34], [1, 0.36, 0.26], [2, 0.36, 0.26], [3, 0.36, 0.42], [4, 0.36, 0.26], [5, 0.44, 0.27], [6, 0.38, 0.27], [7, 0.36, 0.26],
 ];
+/** Le gazon prend la couleur de son pré. */
+const [REGAIN, SECHE] = [new THREE.Color(), new THREE.Color()];
+const brinDe = (regain: number, sec: number, h: number): THREE.Color => {
+  const c = REGAIN.setHex(regain).lerp(SECHE.setHex(sec), h * 0.9);
+  return new THREE.Color().setRGB(c.r * 3, c.g * 2.45, c.b * 6, THREE.LinearSRGBColorSpace);
+};
 const NOMS = Object.keys(ESSENCES) as Espece[];
 
 interface Semis {
@@ -177,6 +190,7 @@ export class Vegetation {
     private readonly libres: Set<number>,
     /** terrain qui doit rester lisible : ni buisson, ni genêt, ni callune */
     private readonly rase: (x: number, z: number) => boolean = () => false,
+    private readonly pays = new Pays(),
   ) {
     this.mArbre = matiereFeuillage(ramures ?? tex, 0.03, q, false, 'arbre');
     this.mHerbe = matiereFeuillage(tex, 0.16, q, false, 'nappe');
@@ -208,18 +222,10 @@ export class Vegetation {
     return this.relief.peint(x, z, 1) > 0.05 + marge || this.relief.peint(x, z, 0) > 0.05 || this.relief.peint(x, z, 2) < 0.62 - marge;
   }
 
-  /** Quelle essence pousse là : le chêne dans les prés, le hêtre et le sapin au bois, pins et bouleaux sur les hauteurs. */
-  private essence(n: Nature, c: number, r: number, k: number, alt: number, oree: boolean): Espece {
-    const h = alea(c, r, 50 + k);
-    const h2 = alea(c, r, 55 + k);
-    const nappe = (bruit2(c * 0.12 + 90, r * 0.12) - 0.5) * 0.9;
-    if (n === 'foret') {
-      if (h < 0.34 - alt * this.relief.echelle * 0.018 + nappe + (oree ? 0.22 : 0)) return h2 < (oree ? 0.5 : 0.7) ? 'hetre' : h2 < 0.8 ? 'chene' : 'bouleau';
-      return bruit2(c * 0.17 + 33, r * 0.17 + 71) > 0.72 && h2 < 0.38 ? 'pin' : 'sapin';
-    }
-    if (n === 'prairie') return h < 0.42 ? 'chene' : h < 0.7 ? 'hetre' : h < 0.88 ? 'bouleau' : 'sapin';
-    if (n === 'rocher') return h < 0.55 ? 'pin' : h < 0.88 ? 'sapin' : 'bouleau';
-    return h < 0.3 ? 'pin' : h < 0.62 ? 'bouleau' : h < 0.8 ? 'hetre' : 'sapin';
+  /** Quelle essence pousse là : celles de son pays, qui aiment se tenir entre elles. */
+  private essence(l: readonly Semence<Espece>[], c: number, r: number, k: number): Semence<Espece> {
+    const entre = Math.min(0.999, Math.max(0, (bruit2(c * 0.15 + 90, r * 0.15) - 0.5) * 1.7 + 0.5));
+    return tirer(l, entre * 0.55 + alea(c, r, 50 + k) * 0.45)!;
   }
 
   private planter(tuile: Tuile): NonNullable<Tuile['rangs']> {
@@ -246,14 +252,15 @@ export class Vegetation {
         const n = this.nature(c, r);
         const i = r * this.monde.cols + c;
         if (!n || n === 'eau' || this.libres.has(i)) continue;
+        const { flore } = this.pays.en(c + 0.5, r + 0.5);
         const dense = bruit2(c * 0.21 + 3, r * 0.21 + 8);
         const voisins = this.bois(c, r);
         const oree = n === 'foret' ? voisins < 4 : voisins > 0;
         let nb = 0;
-        if (n === 'foret') nb = this.q.arbres * (oree ? 0.85 : 0.72) * (0.7 + dense * 0.6);
-        else if (n === 'prairie') nb = (dense > 0.68 ? 0.5 : 0.07) + (oree ? 0.25 : 0);
-        else if (n === 'pente' || n === 'lande') nb = (dense > 0.6 ? 0.45 : 0.12) + (oree ? 0.2 : 0);
-        else if (n === 'rocher') nb = 0.3;
+        if (n === 'foret') nb = this.q.arbres * (oree ? 0.85 : 0.72) * (0.7 + dense * 0.6) * flore.bois;
+        else if (n === 'prairie') nb = ((dense > 0.68 ? 0.5 : 0.07) + (oree ? 0.25 : 0)) * flore.bosquets;
+        else if (n === 'pente' || n === 'lande') nb = ((dense > 0.6 ? 0.45 : 0.12) + (oree ? 0.2 : 0)) * flore.bosquets;
+        else if (n === 'rocher') nb = 0.3 * Math.min(1.6, flore.bosquets);
         nb = Math.floor(nb + alea(c, r, 20));
         /* devant un lieu ou un objet, les arbres restent bas ; un rang plus loin et sur les côtés, ils grandissent doucement */
         const libre = (dc: number, dr: number): boolean => this.libres.has(i + dr * this.monde.cols + dc);
@@ -263,30 +270,27 @@ export class Vegetation {
           const z = r + 0.08 + alea(c, r, 40 + k) * 0.84;
           if (this.occupe(x, z)) continue;
           const alt = this.relief.hauteur(x, z);
-          const esp = this.essence(n, c, r, k, alt, oree);
+          const [esp, , tons] = this.essence(n === 'foret' ? flore.foret : flore.pres, c, r, k);
           const s = i * 9 + k;
           /* les vieux dominent, les jeunes comblent ; l'orée descend vers le pré */
           const age = alea(c, r, 60 + k);
-          const taille = ESSENCES[esp].taille * (0.58 + age * 0.62) * devant * (n === 'rocher' ? 0.6 : 1) * (oree && n === 'foret' ? 0.88 : 1);
+          const taille = ESSENCES[esp].taille * (0.58 + age * 0.62) * devant * (devant === 1 ? flore.haut : 1) * (n === 'rocher' ? 0.6 : 1) * (oree && n === 'foret' ? 0.88 : 1);
           const larg = taille * (0.92 + alea(c, r, 95 + k) * 0.24);
-          const t = alea(c, r, 100 + k);
-          const v = 0.86 + alea(c, r, 110 + k) * 0.3;
-          const automne = (esp === 'hetre' || esp === 'bouleau') && bruit2(c * 0.3 + 40, r * 0.3) + t * 0.35 > 0.92;
-          const col = automne ? new THREE.Color(2.1 * v, (0.92 + t * 0.5) * v, 0.42 * v) : esp === 'sapin' ? new THREE.Color((0.86 + t * 0.4) * v, v * 1.02, (0.86 + t * 0.2) * v) : esp === 'pin' ? new THREE.Color(1.1 * v, 1.05 * v, 0.95 * v) : new THREE.Color((0.98 + t * 0.34) * v, v * 1.08, 0.88 * v);
+          const col = teindre(tons, alea(c, r, 100 + k), 0.86 + alea(c, r, 110 + k) * 0.3);
           semer(esp, silhouette(esp, alea(s, 12)), { m: poser(x, z, alt - 0.02, larg, taille, s, 0.1), c: col });
         }
         /* l'ourlet : buissons des deux côtés de l'orée, et le bois tombé qu'on ne ramasse pas */
-        const nBuissons = n === 'chemin' || n === 'route' || n === 'falaise' ? 0 : Math.floor((oree ? (n === 'foret' ? 1.3 : 1.1) : n === 'foret' ? 0.35 : n === 'prairie' && dense > 0.62 ? 0.3 : 0.07) * (this.fin ? 1 : 0.6) + alea(c, r, 21));
+        const nBuissons = n === 'chemin' || n === 'route' || n === 'falaise' ? 0 : Math.floor((oree ? (n === 'foret' ? 1.3 : 1.1) : n === 'foret' ? 0.35 : n === 'prairie' && dense > 0.62 ? 0.3 : 0.07) * (this.fin ? 1 : 0.6) * flore.fourres + alea(c, r, 21));
         for (let k = 0; k < nBuissons; k++) {
           const x = c + alea(c, r, 130 + k);
           const z = r + alea(c, r, 140 + k);
           if (this.occupe(x, z) || this.rase(x, z)) continue;
           const s = i * 9 + k + 5;
-          const taille = ESSENCES.buisson.taille * (0.55 + alea(s, 13) * 0.75) * Math.max(0.7, devant);
-          const v = 0.8 + alea(s, 14) * 0.45;
-          semer('buisson', silhouette('buisson', alea(s, 15)), { m: poser(x, z, this.relief.hauteur(x, z) - 0.03, taille * 1.15, taille, s, 0.2), c: new THREE.Color((0.95 + alea(s, 16) * 0.35) * v, v, 0.82 * v) });
+          const [esp, , tons] = tirer(flore.buissons, alea(s, 17))!;
+          const taille = ESSENCES[esp].taille * (0.55 + alea(s, 13) * 0.75) * Math.max(0.7, devant);
+          semer(esp, silhouette(esp, alea(s, 15)), { m: poser(x, z, this.relief.hauteur(x, z) - 0.03, taille * 1.15, taille, s, 0.2), c: teindre(tons, alea(s, 16), 0.8 + alea(s, 14) * 0.45) });
         }
-        if (alea(c, r, 22) < (n === 'foret' ? (oree ? 0.22 : 0.1) : oree ? 0.08 : n === 'pente' || n === 'rocher' ? 0.05 : 0.012)) {
+        if (alea(c, r, 22) < flore.bois_mort * (n === 'foret' ? (oree ? 0.22 : 0.1) : oree ? 0.08 : n === 'pente' || n === 'rocher' ? 0.05 : 0.012)) {
           const x = c + 0.2 + alea(c, r, 150) * 0.6;
           const z = r + 0.2 + alea(c, r, 160) * 0.6;
           if (!this.occupe(x, z) && !this.rase(x, z)) {
@@ -320,10 +324,10 @@ export class Vegetation {
       rangs[1].push(moyen);
       rangs[0].push(this.fin ? lot(l, this.geometrie(esp, Number(v), 0), moyen) : moyen);
     }
-    for (const esp of ['sapin', 'hetre', 'chene'] as const) {
+    for (const esp of ['sapin', 'hetre', 'chene', 'chandelle'] as const) {
       const siens = [...listes].flatMap(([clef, l]) => {
-        const [vers, vr, vg, vb] = DE_LOIN[clef.split(' ')[0] as Espece] ?? [];
-        return vers === esp ? l.map((a) => ({ m: a.m, c: a.c.clone().setRGB(a.c.r * vr!, a.c.g * vg!, a.c.b * vb!, THREE.LinearSRGBColorSpace) })) : [];
+        const [vers, vr, vg, vb, large = 1] = DE_LOIN[clef.split(' ')[0] as Espece] ?? [];
+        return vers === esp ? l.map((a) => ({ m: large === 1 ? a.m : a.m.clone().scale(new THREE.Vector3(large, 1, large)), c: a.c.clone().setRGB(a.c.r * vr!, a.c.g * vg!, a.c.b * vb!, THREE.LinearSRGBColorSpace) })) : [];
       });
       if (siens.length) rangs[2].push(lot(siens, this.geometrie(esp, silhouette(esp, 0), 2)));
     }
@@ -358,44 +362,30 @@ export class Vegetation {
           const h = alea(c, r, g0 + 100 + k);
           const s = 0.75 + alea(c, r, g0 + 150 + k) * 0.6;
           const a = alea(c, r, g0 + 200 + k);
-          const sec = bruit2(x * 0.11, z * 0.11);
-          const vert = new THREE.Color(0.8 + sec * 0.65, 0.98, 0.7);
-          /* les nappes se lisent d'en haut : leurs verts s'accordent au pré, au soleil */
-          const pre = new THREE.Color(1.75 + sec * 0.9, 1.85, 1.15);
-          const paille = new THREE.Color(1.75 + sec * 0.4, 1.7, 1.25);
+          const { flore, sol } = this.pays.en(x, z);
           if (!enNappes) {
             const fleuri = bruit2(c * 0.35 + 11, r * 0.35 + 5);
-            const g = n === 'humide' ? (h < 0.5 ? 3 : 0) : fleuri > 0.62 && h < 0.4 ? 1 : fleuri < 0.34 && h < 0.35 ? 2 : 0;
-            ajout(g, x, z, s, a, g === 3 ? new THREE.Color(0.95, 0.95, 0.95) : vert);
+            const g = n === 'humide' ? (h < 0.5 ? 3 : 0) : fleuri > 0.62 && h < 0.4 * flore.fleurettes ? 1 : fleuri < 0.34 && h < 0.35 * flore.fleurettes ? 2 : 0;
+            ajout(g, x, z, s, a, g === 3 ? new THREE.Color(0.95, 0.95, 0.95) : brinDe(sol.regain, sol.sec, bruit2(x * 0.11, z * 0.11)));
             continue;
           }
           if (this.rase(x, z)) continue;
-          /* les nappes : un bruit dit où, un autre dit quoi ; elles s'éclaircissent sur leurs bords */
-          const nappe = bruit2(x * 0.42 + 11, z * 0.42 + 5) * 0.65 + bruit2(x * 1.1 + 3, z * 1.1) * 0.35;
-          const haute = bruit2(x * 0.3 + 60, z * 0.3 + 27) * 0.7 + bruit2(x * 0.9, z * 0.9 + 14) * 0.3;
-          const quoi = Math.floor(bruit2(x * 0.13 + 7, z * 0.13 + 31) * 1.6 * 4 + 3) % 4;
-          const clair = new THREE.Color(1, 1, 1).multiplyScalar(0.85 + h * 0.25);
-          if (n === 'foret' || oree) {
-            if (h < (n === 'foret' ? 0.5 : 0.32)) ajout(4, x, z, s, a, new THREE.Color(1.1 + sec * 0.5, 1.2, 0.85));
-            else if (h < 0.62) ajout(13, x, z, s, a, new THREE.Color(1.25 + sec * 0.4, 1.35, 0.95));
-            else if (h > 0.95) ajout(11, x, z, s, a, clair);
-            else if (h > 0.88) ajout(14, x, z, s, a, clair);
-            else if (h > 0.8) ajout(6, x, z, s, a, clair);
-          } else if (n === 'lande' || n === 'pente' || n === 'rocher') {
-            if (nappe > 0.56 - (n === 'lande' ? 0.16 : 0) && h < 0.7) ajout(5, x, z, s * 1.05, a, new THREE.Color(0.8 + sec * 0.3, 0.8 + sec * 0.2, 0.82));
-            else if (haute > 0.52 && h < 0.8) ajout(8, x, z, s * 0.85, a, paille);
-            else if (h > 0.975) ajout(7, x, z, s, a, new THREE.Color(0.82, 0.8, 0.7));
-            else if (h > 0.93) ajout(14, x, z, s * 0.8, a, clair);
-          } else if (n === 'humide') {
-            if (h < 0.55) ajout(3, x, z, s * 1.2, a, clair);
-            else if (h < 0.75) ajout(13, x, z, s, a, pre);
-          } else if (n === 'prairie') {
-            if (nappe > 0.57 && h < 0.35 + (nappe - 0.57) * 5) ajout([12, 9, 10, 15][quoi]!, x, z, s * 0.9, a, clair);
-            else if (haute > 0.55 && h < 0.3 + (haute - 0.55) * 5) ajout(k % 3 ? 8 : 13, x, z, s * 0.95, a, k % 3 ? paille : pre);
-            else if (haute < 0.42 && h > 0.55) ajout(13, x, z, s * 0.85, a, pre);
-            else if (h > 0.985) ajout(14, x, z, s * 0.8, a, clair);
-            else if (h > 0.98 && !lieu) ajout(7, x, z, s, a, new THREE.Color(0.82, 0.8, 0.7));
-          } else if (h > 0.8) ajout(13, x, z, s * 0.8, a, pre);
+          if (n === 'humide' && h < 0.55) {
+            ajout(3, x, z, s * 1.2, a, new THREE.Color(1, 1, 1));
+            continue;
+          }
+          /* les nappes : chaque plante a ses taches, qui s'éclaircissent sur leurs bords */
+          const plantes = n === 'foret' || oree ? flore.sousBois : n === 'lande' ? (flore.landes ?? flore.herbes) : flore.herbes;
+          const grain = bruit2(x * 1.1 + 3, z * 1.1) * 0.3;
+          let v = n === 'chemin' || n === 'route' ? h * 3 : h;
+          for (const [i, [nom, part, tons]] of plantes.entries()) {
+            const la = part * Math.min(1.7, Math.max(0, (bruit2(x * 0.33 + i * 17 + 11, z * 0.33 + i * 29 + 5) * 0.7 + grain - 0.3) * 3.8));
+            if (v < la) {
+              ajout(HERBE[nom] + (HERBE[nom] < 8 ? 8 : -8), x, z, s, a, teindre(tons, alea(c, r, g0 + 250 + k), 0.85 + (v / la) * 0.25));
+              break;
+            }
+            v -= la;
+          }
         }
       }
     if (!l.length) return null;

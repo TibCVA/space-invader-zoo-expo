@@ -88,7 +88,7 @@ export function alea(x: number, y: number, k = 0): number {
 }
 
 /** Flou gaussien séparable, bords répétés. Là où tout vaut `fond` à portée du flou, rien ne bouge : on passe. */
-function flou(src: Float32Array, w: number, h: number, sigma: number, fond = NaN): Float32Array {
+export function flou(src: Float32Array, w: number, h: number, sigma: number, fond = NaN): Float32Array {
   const r = Math.ceil(sigma * 2.5);
   const k = Float64Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) * (i - r)) / (2 * sigma * sigma)));
   const s = k.reduce((x, y) => x + y, 0);

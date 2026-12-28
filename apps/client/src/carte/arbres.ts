@@ -135,6 +135,8 @@ interface Port {
   readonly ampleur: number;
   /** 0 : ramures couchées sur la masse, lisse ; 2 : en bataille, silhouette déchiquetée */
   readonly desordre: number;
+  /** en fleurs : la couleur des ramures fleuries, et leur part */
+  readonly fleur?: readonly [V3, number];
 }
 
 const au = (a: number, r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
@@ -186,6 +188,7 @@ function houppier(p: Port, graine: number, detail: Detail): THREE.BufferGeometry
       const cote = m.r * p.ampleur * [1, 1.28, 1.75][detail]! * (0.78 + alea(s, 7) * 0.5);
       const vif = 0.82 + alea(s, 8) * 0.42;
       const chaud = (alea(s, 9) - 0.5) * 0.22;
+      const [fr, fv, fb] = p.fleur && alea(s, 12) < p.fleur[1] ? p.fleur[0] : [1, 1, 1];
       const teinte = (q: V3): V3 => {
         let o = mele(0.5, 1.08, borne(0.5 + ((q[1] - m.c[1]) / (m.r * m.e)) * 0.5, 0, 1)) * mele(0.72, 1.08, borne((q[1] - bas) / (haut - bas), 0, 1));
         for (const a of p.masses) {
@@ -193,7 +196,7 @@ function houppier(p: Port, graine: number, detail: Detail): THREE.BufferGeometry
           const d = Math.hypot(q[0] - a.c[0], (q[1] - a.c[1]) / a.e, q[2] - a.c[2]) / a.r;
           if (d < 1.05) o *= mele(q[1] < a.c[1] ? 0.45 : 0.72, 1, borne(d / 1.05, 0, 1));
         }
-        return [o * vif * (1 + chaud), o * vif, o * vif * (0.92 - chaud * 0.6)];
+        return [o * vif * (1 + chaud) * fr, o * vif * fv, o * vif * (0.92 - chaud * 0.6) * fb];
       };
       /* un rameau qui pend garde la tête en haut */
       const tour = p.pendant ? (alea(s, 10) - 0.5) * 0.5 : alea(s, 10) * 6.283;
@@ -258,6 +261,31 @@ export function buisson(graine: number, d: Detail): THREE.BufferGeometry {
   for (let i = 0; i < 3; i++) masses.push({ c: au(i * 2.09 + A(i, 1), 0.36 + A(i, 2) * 0.18, 0.2 + A(i, 3) * 0.14), r: 0.28 + A(i, 4) * 0.1, e: 0.75 });
   return houppier({ feuille: graine % 2 ? 'dense' : 'hetre', ecorce: RUDE, tronc: [], rayon: 0, masses, ramures: [30, 16, 7], ampleur: 0.62, desordre: 1.5 }, graine, d);
 }
+
+/** Peuplier : une plume dressée au bord des routes. */
+export function peuplier(graine: number, d: Detail): THREE.BufferGeometry {
+  const A = (i: number, k: number): number => alea(graine * 53 + i, k);
+  const masses: Masse[] = [];
+  for (let i = 0; i < 7; i++) masses.push({ c: au(i * 2.4 + A(i, 1), 0.02 + A(i, 2) * 0.035, 0.24 + i * 0.112), r: 0.115 * Math.sin(0.75 + i * 0.36) + A(i, 3) * 0.015, e: 1.35 });
+  return houppier({ feuille: 'chene', ecorce: RUDE, tronc: fut(graine, 0.85, 0.03), rayon: 0.026, masses, ramures: [84, 38, 12], ampleur: 0.85, desordre: 0.8 }, graine, d);
+}
+
+/** Genévrier : un fuseau sombre et serré, planté dans la pierraille. */
+export function genevrier(graine: number, d: Detail): THREE.BufferGeometry {
+  const A = (i: number, k: number): number => alea(graine * 59 + i, k);
+  const masses: Masse[] = [0.16, 0.4, 0.64, 0.86].map((y, i) => ({ c: au(A(i, 1) * 6, 0.05 + A(i, 2) * 0.05, y), r: 0.2 - i * 0.032, e: 1.1 }));
+  return houppier({ feuille: 'pin', ecorce: RUDE, tronc: [], rayon: 0, masses, ramures: [40, 20, 7], ampleur: 0.75, desordre: 1.2 }, graine, d);
+}
+
+/** Un buisson en fleurs : `fleur` multiplie le vert de la planche. */
+const fleuri = (fleur: V3, part: number) => (graine: number, d: Detail): THREE.BufferGeometry => {
+  const A = (i: number, k: number): number => alea(graine * 61 + i, k);
+  const masses: Masse[] = [{ c: [0, 0.44, 0], r: 0.4, e: 0.85 }];
+  for (let i = 0; i < 4; i++) masses.push({ c: au(i * 1.57 + A(i, 1), 0.34 + A(i, 2) * 0.16, 0.24 + A(i, 3) * 0.26), r: 0.24 + A(i, 4) * 0.1, e: 0.85 });
+  return houppier({ feuille: 'dense', ecorce: RUDE, tronc: [], rayon: 0, masses, ramures: [44, 24, 10], ampleur: 0.56, desordre: 1.5, fleur: [fleur, part] }, graine, d);
+};
+export const genet = fleuri([5.2, 2.5, 0.5], 0.62);
+export const rosier = fleuri([5, 0.95, 4.2], 0.5);
 
 /** Quatre silhouettes de sapin : l'élancé, l'ample, le vieux troué par les hivers, le jeune. */
 const SAPINS = [

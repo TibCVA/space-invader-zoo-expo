@@ -14,6 +14,7 @@ import { PASSAGE, RAMASSES, Seuils } from './seuils.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 import { allure, dureeMarche } from '../logique/rythme.js';
 import { Parchemin } from './feuilles.js';
+import { eteinte, glisser, Pays } from './pays.js';
 import { peindreMini } from './parchemin.js';
 import { chargerSols, Terrain } from './terrain.js';
 import { Ambiance } from '../rendu/ambiance.js';
@@ -187,6 +188,9 @@ export class SceneAventure implements Tableau {
   /** les tuiles du pays qui peuvent se voir : celles où l'on a mis le pied, et une d'avance tout autour */
   private readonly ouvertes: Uint8Array;
   private readonly regardee = new THREE.Vector3(Infinity);
+  private readonly lumierePays = eteinte();
+  private readonly ombres = new THREE.Color();
+  private readonly lumieres = new THREE.Color();
   private porteeTex: THREE.DataTexture;
   private readonly pluie: THREE.LineSegments;
 
@@ -196,6 +200,7 @@ export class SceneAventure implements Tableau {
     readonly relief: Relief,
     readonly terrain: Terrain,
     private readonly foret: Vegetation,
+    private readonly pays: Pays,
   ) {
     const sol = (x: number, z: number): number => relief.hauteur(x, z);
     this.cam = new CameraStrategie(32, { x0: 1, x1: monde.cols - 1, z0: 1, z1: monde.rows - 1 }, sol);
@@ -338,9 +343,10 @@ export class SceneAventure implements Tableau {
       ...['700 40px Cinzel', '900 40px Cinzel', "italic 600 40px 'EB Garamond'"].map((p) => document.fonts.load(p).catch(() => [])),
     ]);
     avance(0.6);
-    const foret = new Vegetation(monde, relief, moteur.qualite, feuilles, libres);
+    const pays = new Pays(monde);
+    const foret = new Vegetation(monde, relief, moteur.qualite, feuilles, libres, undefined, pays);
     avance(0.75);
-    const s = new SceneAventure(moteur, monde, relief, new Terrain(relief, sols), foret);
+    const s = new SceneAventure(moteur, monde, relief, new Terrain(relief, sols, pays), foret, pays);
     await s.poserDrapeaux();
     avance(0.8);
     return s;
@@ -1260,6 +1266,17 @@ export class SceneAventure implements Tableau {
     this.lueurs.poser(vus, this.vu);
   }
 
+  /** La lumière glisse vers celle du pays qu'on regarde. */
+  private eclairer(dt: number): void {
+    const { x, z } = this.cam.cible;
+    const a = this.ambiance;
+    const net = a.pays === null || this.regardee.distanceTo(this.cam.cible) > 40;
+    const ecart = glisser(this.lumierePays, this.pays.lumiere(x, z), net ? 1 : 1 - Math.exp(-dt * 1.6));
+    if (ecart < 0.002 && !net) return;
+    a.pays = this.lumierePays;
+    a.appliquer();
+  }
+
   animer(dt: number, temps: number): void {
     const vif = dt * this.presse;
     for (const f of [...this.marches.values()]) f(dt);
@@ -1276,6 +1293,7 @@ export class SceneAventure implements Tableau {
     }
     this.animerBrume(dt);
     const a = this.ambiance;
+    this.eclairer(dt);
     if (Math.abs(a.heure - this.heureVoulue) > 0.0005) {
       a.heure += Math.sign(this.heureVoulue - a.heure) * Math.min(Math.abs(this.heureVoulue - a.heure), dt * this.vitesseHeure);
       a.appliquer();
@@ -1284,6 +1302,8 @@ export class SceneAventure implements Tableau {
     const e = this.moteur.post.etalonnage;
     e.exposition = a.exposition;
     e.saturation = a.sature * 1.04;
+    e.ombres = this.ombres.fromArray(this.lumierePays.ombres);
+    e.lumieres = this.lumieres.fromArray(this.lumierePays.lumieres);
     e.nuit = a.nuit;
     e.foyer = this.cam.recul;
     /* par paliers : tant qu'elle ne change pas, le bord des ombres ne bouge pas d'un point quand on zoome */
@@ -1385,6 +1405,7 @@ export class SceneAventure implements Tableau {
     this.lueurs.liberer();
     this.ambiance.liberer();
     this.parchemin.liberer();
+    this.pays.liberer();
     for (const t of [this.foyers, this.brumeTex, this.porteeTex]) t.dispose();
   }
 }

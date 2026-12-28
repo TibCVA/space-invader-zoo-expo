@@ -1,6 +1,7 @@
 /** Le sol du pays : relief en tuiles à niveaux de détail, huit matières mélangées par leur hauteur. */
 import * as THREE from 'three';
 import { Pierres } from './ponts.js';
+import { Pays } from './pays.js';
 import { FIN, TUILE, type Relief } from './relief.js';
 import { habiller, retenir } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
@@ -223,6 +224,7 @@ export class Terrain {
   constructor(
     private readonly relief: Relief,
     s: Sols,
+    pays = new Pays(),
   ) {
     const tex = (d: Uint8Array, w: number, h: number): THREE.DataTexture => {
       const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, w, h);
@@ -243,8 +245,11 @@ export class Terrain {
     vide.needsUpdate = true;
     this.uPortee.value = vide;
     this.matiere = habiller(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, envMapIntensity: 0.55 }), {
-      uniforms: { uSolC: { value: s.couleur }, uSolR: { value: s.relief }, uPeinture: { value: peinture }, uMatieres: { value: matieres }, uForme: { value: forme }, uFormeTaille: { value: new THREE.Vector2(relief.hc, relief.hr) }, uRides: { value: rides() }, uPortee: this.uPortee, uPorteeForce: this.uPorteeForce, uSurvol: this.uSurvol, uGrille: this.uGrille, uAnneau: this.uAnneau, uEchelle: { value: relief.echelle } },
-      fragDecl: /* glsl */ `${leger ? '#define LEGER\n' : ''}${GLSL_SOLS}${GLSL_COUCHES} uniform sampler2D uPeinture,uMatieres,uForme,uRides,uPortee; uniform vec2 uFormeTaille; uniform float uPorteeForce,uGrille,uEchelle; uniform vec4 uSurvol,uAnneau; Sol sol; vec3 nMonde;`,
+      uniforms: { uSolC: { value: s.couleur }, uSolR: { value: s.relief }, uPeinture: { value: peinture }, uMatieres: { value: matieres }, uForme: { value: forme }, uFormeTaille: { value: new THREE.Vector2(relief.hc, relief.hr) }, uRides: { value: rides() }, uPays: { value: pays.sol }, uPortee: this.uPortee, uPorteeForce: this.uPorteeForce, uSurvol: this.uSurvol, uGrille: this.uGrille, uAnneau: this.uAnneau, uEchelle: { value: relief.echelle } },
+      /* le pays change si lentement que le lire aux sommets suffit : rien de plus à payer par point d'image */
+      sommetDecl: 'precision highp sampler2DArray; uniform sampler2DArray uPays; varying vec4 vPays[7];',
+      sommet: /* glsl */ `{ vec2 u=(position.xz+(vec2(bruit(position.xz*.23),bruit(position.xz*.23+40.))-.5)*5.)/uCarteTaille; for(int i=0;i<7;i++){ vec4 p=textureLod(uPays,vec3(u,float(i)),0.); vPays[i]=vec4(p.rgb*p.rgb,p.a); } }`,
+      fragDecl: /* glsl */ `${leger ? '#define LEGER\n' : ''}varying vec4 vPays[7]; ${GLSL_SOLS}${GLSL_COUCHES} uniform sampler2D uPeinture,uMatieres,uForme,uRides,uPortee; uniform vec2 uFormeTaille; uniform float uPorteeForce,uGrille,uEchelle; uniform vec4 uSurvol,uAnneau; Sol sol; vec3 nMonde;`,
       fragCouleur: /* glsl */ `
         vec2 xz=vMonde.xz; gdx=dFdx(xz); gdy=dFdy(xz); mdx=dFdx(vMonde); mdy=dFdy(vMonde);
         vec4 mo=texture2D(uForme,(xz*${FIN.toFixed(1)}+.5)/uFormeTaille); vec2 mn=mo.rg*2.-1.; nMonde=vec3(mn.x,sqrt(max(.04,1.-dot(mn,mn))),mn.y);
@@ -256,26 +261,33 @@ export class Terrain {
         sol.c=vec3(.2,.3,.1); sol.n=vec3(0.); sol.r=.95;
         /* les prés : herbe grasse des fonds, regain, herbe sèche des hauts ; puis les parcelles de foin */
         couche(sol,0.,xz,.42,1.,.94,.55); float lh=dot(sol.c,vec3(.3,.6,.1))/.155;
-        vec3 tein=mix(vec3(.135,.265,.07),vec3(.27,.40,.105),smoothstep(.3,.7,vaste)); tein=mix(tein,vec3(.45,.40,.155),smoothstep(.42,.86,grand*.7+moyen*.3+(vMonde.y*uEchelle-6.)*.02)*.85); tein=mix(tein,vec3(.10,.235,.085),smoothstep(1.5,.75,dEau)*.7);
+        vec3 gras=vPays[0].rgb,regain=vPays[1].rgb,blond=vPays[2].rgb,pierre=vPays[5].rgb*4.;
+        vec3 tein=mix(gras,regain,smoothstep(.3,.7,vaste)); tein=mix(tein,blond,smoothstep(.42,.86,grand*.7+moyen*.3+(vMonde.y*uEchelle-6.)*.02)*.85); tein=mix(tein,gras*vec3(.74,.89,1.21),smoothstep(1.5,.75,dEau)*.7);
+        /* là où le pays peut s'étaler : ni voie, ni roche, ni rive */
+        float libre=(1.-smoothstep(.1,.4,max(ma.g,ma.b)))*smoothstep(.45,.2,voie)*smoothstep(1.,1.35,dEau)*smoothstep(.2,.1,pente);
         float pre=(1.-smoothstep(.06,.3,max(max(ma.r,ma.g),max(ma.b,pe.a))))*smoothstep(.13,.05,pente)*smoothstep(.45,.2,voie)*smoothstep(1.,1.35,dEau);
-        if(pre>.01){ vec2 q=mat2(.86,-.5,.5,.86)*xz/vec2(5.6,3.7)+(vec2(bruit(xz*.19),bruit(xz*.19+31.))-.5)*1.1; vec2 id=floor(q),f=abs(fract(q)-.5); float ti=hachage(id*.37+.71); float be=smoothstep(.495,.43,max(f.x,f.y)+(menu-.5)*.05); float foin=be*pre*step(.6,ti);
-          float an=q.y*8.5+(menu-.5)*.25; float andain=mix(.5,.5+.5*sin(an*6.283),smoothstep(.75,.25,fwidth(an))); vec3 tf=ti>.82?mix(vec3(.40,.34,.115),vec3(.60,.48,.19),andain):mix(vec3(.20,.31,.075),vec3(.36,.43,.13),andain); tein=mix(tein,tf,foin*.8); }
+        if(pre>.01){ vec2 q=mat2(.86,-.5,.5,.86)*xz/vec2(5.6,3.7)+(vec2(bruit(xz*.19),bruit(xz*.19+31.))-.5)*1.1; vec2 id=floor(q),f=abs(fract(q)-.5); float ti=hachage(id*.37+.71); float be=smoothstep(.495,.43,max(f.x,f.y)+(menu-.5)*.05); float cu=vPays[0].a; float foin=be*pre*step(1.-cu,ti)*step(.01,cu);
+          float an=q.y*8.5+(menu-.5)*.25; float andain=mix(.5,.5+.5*sin(an*6.283),smoothstep(.75,.25,fwidth(an))); vec3 tf=ti>1.-cu*.45?blond*mix(vec3(.89,.85,.74),vec3(1.33,1.2,1.22),andain):ti<1.16-cu&&cu>.6?mix(vec3(.13,.075,.04),vec3(.27,.165,.09),andain):regain*mix(vec3(.74,.77,.71),vec3(1.33,1.07,1.24),andain); tein=mix(tein,tf,foin*.8); }
         sol.c=mix(sol.c,tein*lh,.72); sol.c*=.8+.4*moyen;
-        couche(sol,7.,xz,.5,smoothstep(.25,.75,ma.r),.95,.6);
-        if(ma.r>.02){ float br=smoothstep(.42,.72,bruits(xz*2.6)); sol.c=mix(sol.c,mix(vec3(.20,.21,.09),vec3(.27,.13,.20),br*.8),smoothstep(.3,.8,ma.r)*.6); }
-        couche(sol,1.,xz,.45,pe.a*.96,.95,.7);
+        /* la lande, et ce qu'elle gagne sur les prés de son pays */
+        float ta=vPays[1].a; float lande=max(ma.r,ta>.01?libre*smoothstep(.1,-.08,bruits(xz*.21+70.)-mix(.2,.8,ta)):0.);
+        couche(sol,7.,xz,.5,smoothstep(.25,.75,lande),.95,.6);
+        if(lande>.02){ float br=smoothstep(.42,.72,bruits(xz*2.6)); sol.c=mix(sol.c,mix(vPays[3].rgb,vPays[4].rgb,br*.8),smoothstep(.3,.8,lande)*mix(.6,.85,smoothstep(0.,.3,ta))); }
+        couche(sol,1.,xz,.45,pe.a*.96,.95,.7); sol.c*=mix(vec3(1.),vPays[6].rgb*4.,pe.a);
         couche(sol,6.,xz,.4,smoothstep(.2,.8,ma.b)*.9,.6,.6);
         /* un marais : de la mousse, et des flaques qui prennent le ciel */
         float marais=smoothstep(.25,.75,ma.b)*(1.-smoothstep(.1,.5,max(pe.r,pe.g))); float flaque=smoothstep(.54,.6,bruits(xz*.95+7.))*marais*step(pente,.12);
+        /* les mares : de vraies nappes dans les creux d'un pays de tourbe, cernées de vase */
+        float tourbe=vPays[2].a; if(tourbe>.01){ float m=bruits(xz*.34+7.)+tourbe*.2+(menu-.5)*.03, l=libre*smoothstep(.05,.02,pente); sol.c*=1.-.55*l*smoothstep(.75,.8,m); flaque=max(flaque,l*smoothstep(.795,.81,m)); }
         sol.c=mix(sol.c,mix(vec3(.10,.15,.045),vec3(.23,.25,.08),moyen)*(.6+1.3*dot(sol.c,vec3(.3,.6,.1))/.12*.5),marais*.72);
         /* rochers et falaises : la pierre par plaques, en lits superposés ; l'herbe reprend les replats */
         if(max(roche,fal)>.01){ float ro=roche*(1.-smoothstep(.9,.985,nMonde.y)*smoothstep(.42,.6,moyen)*.75);
-          paroi(sol,2.,.34,ro,.85,1.1,np); paroi(sol,3.,.3,fal*smoothstep(.25,.6,moyen+fal*.25),.8,1.2,np); sol.c=mix(sol.c,sol.c*vec3(1.16,1.06,.9),max(ro,fal));
+          paroi(sol,2.,.34,ro,.85,1.1,np); paroi(sol,3.,.3,fal*smoothstep(.25,.6,moyen+fal*.25),.8,1.2,np); sol.c=mix(sol.c,sol.c*pierre,max(ro,fal));
           float et=vMonde.y*2.9+bruits(xz*.33)*2.2+menu*.35, st=fract(et), li=floor(et); float joint=smoothstep(.17,.02,st)+smoothstep(.93,1.,st)*.7; float pa=max(ro,fal)*smoothstep(.14,.4,pente);
           sol.c*=mix(vec3(1.),mix(vec3(.80,.84,.93),vec3(1.16,1.07,.94),hachage(vec2(li*.31,.7)))*(1.-joint*.5*smoothstep(.3,.6,moyen)),pa); sol.n.y+=(st-.45)*1.3*pa;
           sol.c=mix(sol.c,sol.c*vec3(1.2,1.12,.55),smoothstep(.6,.78,bruits(xz*1.4+vMonde.y))*max(ro,fal)*.55); }
         /* éboulis et gravier au pied des roches */
-        float eb=smoothstep(.92,.6,mo.b)*smoothstep(.18,.5,max(ma.g,ma.a))*(1.-fal); if(eb>.01){ Sol g=sol; couche(g,4.,xz,.75,1.,.9,.9); g.c=mix(g.c,vec3(1.36,1.2,.92)*dot(g.c,vec3(.34)),.7)*1.1; float m=eb*smoothstep(.3,.62,menu*.5+moyen*.5+eb*.25); sol.c=mix(sol.c,g.c,m); sol.n=mix(sol.n,g.n,m); }
+        float eb=max(smoothstep(.92,.6,mo.b)*smoothstep(.18,.5,max(ma.g,ma.a))*(1.-fal),vPays[3].a*libre*(1.-pe.a)*smoothstep(.44,.66,bruits(xz*.31+15.))); if(eb>.01){ Sol g=sol; couche(g,4.,xz,.75,1.,.9,.9); g.c=mix(g.c,pierre*vec3(1.17,1.13,1.02)*dot(g.c,vec3(.34)),.7)*1.1; float m=eb*smoothstep(.3,.62,menu*.5+moyen*.5+eb*.25); sol.c=mix(sol.c,g.c,m); sol.n=mix(sol.n,g.n,m); }
         float raide=1.-smoothstep(.3,.5,pente);
         /* la terre s'use au bord des chemins, l'herbe mord sur leurs bords */
         float use=smoothstep(.6,.94,voie+(moyen-.5)*.62+(grain-.5)*.2)*(1.-pe.a*.5)*raide; couche(sol,7.,xz,.55,use*.72,.95,.6); sol.c*=mix(vec3(1.),vec3(1.12,1.02,.84),smoothstep(.2,.7,voie)*.6);
