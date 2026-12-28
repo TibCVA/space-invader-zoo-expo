@@ -350,6 +350,8 @@ export {
   guardPower,
   joiningStacks,
   parleyChance,
+  parole,
+  phraseDeParole,
   parleySentence,
   powerRatioBp,
   resolveParley,

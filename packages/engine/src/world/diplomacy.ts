@@ -2,8 +2,8 @@
  * Diplomatie : parlementer avec les gardes neutres.
  *
  * Dans le Forez, une bande armée qui garde un gué ou une mine n'est pas un
- * monstre : c'est une compagnie sans maître. Un héros doté de Diplomatie peut
- * lui parler avant de la combattre. Quatre issues, dans l'ordre de faveur :
+ * monstre : c'est une compagnie sans maître. Un héros qui a la parole
+ * (`Regles.paroles`) peut lui parler avant de la combattre. Quatre issues, dans l'ordre de faveur :
  *
  *  - `ralliement`  : la compagnie rejoint la bannière sans rien demander ;
  *  - `engagement`  : elle rejoint contre une solde, payée sur-le-champ ;
@@ -23,9 +23,10 @@ import {
   type HeroInstance,
   type MapObject,
   type Resources,
+  type SkillId,
 } from '../types.js';
 import { nextInt } from '../rng.js';
-import { addToArmy, armyPower, clampInt, content } from '../core/index.js';
+import { addToArmy, armyPower, clampInt, content, regles } from '../core/index.js';
 import {
   canPay,
   describeDelta,
@@ -46,8 +47,6 @@ import { skillRank } from './hero-stats.js';
  * automatiquement, et une compagnie écrasée finit toujours par s'écarter.
  */
 export const DIPLOMACY_TUNING = {
-  /** Identifiant de la compétence de diplomatie dans le contenu. */
-  skillId: 'diplomatie',
   /** Chance de base d'obtenir une issue pacifique, par rang (0 à 3), en BP. */
   baseByRank: [0, 1800, 3400, 5200] as const,
   /** Part de la chance convertie en ralliement gratuit, par rang, en BP. */
@@ -99,6 +98,23 @@ export function guardPower(guard: readonly ArmyStack[] | undefined): number {
   return total;
 }
 
+/** Le talent par lequel ce héros se fait entendre des compagnies sans maître, et son rang. */
+export function parole(state: GameState, hero: HeroInstance): { talent: SkillId; rank: 0 | 1 | 2 | 3 } {
+  let mieux: { talent: SkillId; rank: 0 | 1 | 2 | 3 } = { talent: 'diplomatie', rank: 0 };
+  for (const talent of regles(state).paroles) {
+    const rank = skillRank(hero, talent);
+    if (rank > mieux.rank) mieux = { talent, rank };
+  }
+  return mieux;
+}
+
+/** Ce qu'un talent de parole apporte à ce rang, pour la fiche du héros ; `null` si ce talent n'en est pas un ici. */
+export function phraseDeParole(state: GameState, talent: SkillId, rank: 1 | 2 | 3): string | null {
+  if (!regles(state).paroles.includes(talent)) return null;
+  const part = ['', 'la moitié de leurs hommes', 'plus des deux tiers de leurs hommes', 'tous leurs hommes'][rank];
+  return `Parle aux compagnies sans maître : ${part} peuvent vous suivre`;
+}
+
 /** Prime de spécialité diplomatique du héros, en points de base additionnels. */
 export function diplomacySpecialtyBp(hero: HeroInstance): number {
   const def = content().HEROES[hero.def];
@@ -128,24 +144,24 @@ export function parleyChance(
   hero: HeroInstance,
   guard: readonly ArmyStack[] | undefined,
 ): ParleyChance {
-  const rank = skillRank(hero, DIPLOMACY_TUNING.skillId);
+  const { rank, talent } = parole(state, hero);
   const factors: { label: string; bp: number }[] = [];
   const wageOf = (): number =>
     Math.max(DIPLOMACY_TUNING.wageFloor, guardPower(guard) * DIPLOMACY_TUNING.wagePerPower);
 
-  // Sans Diplomatie, on ne parlemente pas : on charge ou l'on contourne.
+  // Sans un talent de parole, on ne parlemente pas : on charge ou l'on contourne.
   if (rank === 0) {
     return {
       totalBp: 0,
       freeBp: 0,
       wage: wageOf(),
-      factors: [{ label: 'Aucune Diplomatie', bp: 0 }],
+      factors: [{ label: 'Aucun beau parleur', bp: 0 }],
       rank,
     };
   }
 
   let total: number = DIPLOMACY_TUNING.baseByRank[rank];
-  if (total > 0) factors.push({ label: `Diplomatie (rang ${rank})`, bp: total });
+  if (total > 0) factors.push({ label: `${content().SKILLS[talent]?.name ?? 'Diplomatie'} (rang ${rank})`, bp: total });
 
   const specialty = diplomacySpecialtyBp(hero);
   if (specialty > 0) {

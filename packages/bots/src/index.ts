@@ -230,7 +230,7 @@ function resolveBattles(planner: Planner): void {
 
 function phaseHeroes(planner: Planner): void {
   for (const hero of planner.view.allHeroes) {
-    const levelUp = planLevelUp(planner.profile, hero);
+    const levelUp = planLevelUp(planner.state, planner.profile, hero);
     if (levelUp) emit(planner, levelUp);
   }
   for (const hero of planner.view.allHeroes) {

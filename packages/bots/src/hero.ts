@@ -13,6 +13,7 @@ import {
   HERO_LIMIT,
   canEquip,
   freeSlotFor,
+  regles,
   townHasGrant,
   type ArmyStack,
   type ArtifactSlot,
@@ -130,13 +131,15 @@ const SKILL_VALUE: Readonly<Record<string, Readonly<Record<SkillId, number>>>> =
 
 /** Note d'une offre de compétence, rang compris. */
 export function skillOfferValue(
+  state: GameState,
   profile: BotProfile,
   hero: HeroInstance,
   skill: SkillId,
   rank: number,
 ): number {
   const table = SKILL_VALUE[profile.id] ?? SKILL_VALUE.equilibre;
-  const base = table[skill] ?? 40;
+  /* Un talent qui parle aux compagnies vaut au moins la Diplomatie. */
+  const base = Math.max(table[skill] ?? 40, regles(state).paroles.includes(skill) ? table.diplomatie ?? 40 : 0);
   const known = hero.skills.find((s) => s.skill === skill);
   // Monter un rang sur une compétence déjà tenue vaut mieux que disperser.
   const upgradeBonus = known ? 22 + known.rank * 8 : 0;
@@ -146,12 +149,12 @@ export function skillOfferValue(
 }
 
 /** Commande de montée de niveau pour un héros qui attend son choix. */
-export function planLevelUp(profile: BotProfile, hero: HeroInstance): Command | null {
+export function planLevelUp(state: GameState, profile: BotProfile, hero: HeroInstance): Command | null {
   const pending = hero.pendingLevelUp;
   if (!pending) return null;
   const [a, b] = pending.choices;
-  const va = skillOfferValue(profile, hero, a.skill, a.rank);
-  const vb = skillOfferValue(profile, hero, b.skill, b.rank);
+  const va = skillOfferValue(state, profile, hero, a.skill, a.rank);
+  const vb = skillOfferValue(state, profile, hero, b.skill, b.rank);
   const chosen = vb > va ? b : a;
   return { type: 'ChooseLevelUp', hero: hero.uid, skill: chosen.skill };
 }

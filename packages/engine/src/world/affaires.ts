@@ -9,9 +9,8 @@ import type { GameEvent, GameState, HeroInstance, MapObject, RencontreChoix, Ren
 import { REGIONS } from '../types.js';
 import { armySlotsFree, content, recruitCost } from '../core/index.js';
 import { canPay, dataInt, dataString, describeDelta, milliers, notice, objectName } from './common.js';
-import { DIPLOMACY_TUNING, applyParley, guardPower, joiningStacks, parleyChance, resolveParley, stackNames } from './diplomacy.js';
+import { applyParley, guardPower, joiningStacks, parleyChance, parole, resolveParley, stackNames } from './diplomacy.js';
 import { estGrandeQuete } from './grandes-quetes.js';
-import { skillRank } from './hero-stats.js';
 import { OBJECT_TUNING, questSentence, questTerms } from './objects.js';
 
 const PASSER: RencontreChoix = { texte: 'Passer votre chemin.', issues: [{ poids: 1, texte: '' }] };
@@ -124,7 +123,7 @@ export function parlementer(state: GameState, hero: HeroInstance, obj: MapObject
 
 /** La proposition d'une compagnie qui veut bien vous suivre. */
 export function offreDeLaCompagnie(state: GameState, hero: HeroInstance, obj: MapObject, solde: number): RencontreDef {
-  const troupe = joiningStacks(obj.guard, skillRank(hero, DIPLOMACY_TUNING.skillId));
+  const troupe = joiningStacks(obj.guard, parole(state, hero).rank);
   const place = troupe.some((s) => armySlotsFree(hero.army, s.creature));
   const chef = [...(obj.guard ?? [])].sort((a, b) => guardPower([b]) - guardPower([a]))[0];
   const qui = stackNames(troupe);
@@ -146,7 +145,7 @@ export function offreDeLaCompagnie(state: GameState, hero: HeroInstance, obj: Ma
 
 /** La compagnie passe sous la bannière du héros ; le lieu qu'elle gardait est libre. */
 export function enrolerLaCompagnie(state: GameState, hero: HeroInstance, obj: MapObject, solde: number): GameEvent[] {
-  const joining = joiningStacks(obj.guard, skillRank(hero, DIPLOMACY_TUNING.skillId));
+  const joining = joiningStacks(obj.guard, parole(state, hero).rank);
   return applyParley(state, hero, obj, { kind: solde > 0 ? 'engagement' : 'ralliement', joining, wage: solde, text: `${stackNames(joining)} vous suivent.` });
 }
 

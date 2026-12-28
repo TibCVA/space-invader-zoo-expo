@@ -1,7 +1,7 @@
 /** La fiche du héros, son grimoire de campagne et ses montées de niveau. */
 import { useState, type ReactElement } from 'react';
 import { ARTIFACTS, HEROES, replique, SKILLS, SPELLS } from '@auvergne/content';
-import { coutDuSort, heroProgress, heroStats } from '@auvergne/engine';
+import { coutDuSort, heroProgress, heroStats, phraseDeParole } from '@auvergne/engine';
 import type { ArtifactSlot, HeroUid } from '@auvergne/engine';
 import { RANGS, NOMS_EMPLACEMENTS, nombre, ORDRE_EMPLACEMENTS, signe } from '../screens/format.js';
 import { besaceDuHeros, choixDeNiveau, commandeDeNiveau, commandeDequipement, commandeDeRetrait, commandeDeSort, rangeesDArmee, sortsDAventure } from '../screens/heros-actions.js';
@@ -80,7 +80,7 @@ export function FicheHeros({ uid, fermer, lecture }: { uid: HeroUid; fermer: () 
                 {h.skills.map((x) => {
                   const k = SKILLS[x.skill];
                   return k ? (
-                    <div key={x.skill} className="tuile" style={{ display: 'flex', gap: 9, padding: 8, alignItems: 'center' }} {...bulle(<><strong>{k.name}</strong>{k.description}<div className="petit ton-or">{k.ranks[x.rank - 1]}</div></>)}>
+                    <div key={x.skill} className="tuile" style={{ display: 'flex', gap: 9, padding: 8, alignItems: 'center' }} {...bulle(<><strong>{k.name}</strong>{k.description}<div className="petit ton-or">{k.ranks[x.rank - 1]}</div>{phraseDeParole(g, x.skill, x.rank)}</>)}>
                       <Icon name={k.icon} size={36} />
                       <div style={{ minWidth: 0 }}>
                         <div>{k.name}</div>
@@ -203,7 +203,7 @@ export function Niveau({ uid }: { uid: HeroUid }): ReactElement | null {
   const g = useApp((s) => s.game);
   const h = g?.heroes[uid];
   const c = h ? choixDeNiveau(h) : null;
-  if (!h || !c) return null;
+  if (!g || !h || !c) return null;
   const d = HEROES[h.def]!;
   return (
     <Fenetre titre={`${d.name} passe au niveau ${h.level}`} large={640} icone={<Portrait heros={h.def} taille={54} couleur={couleurDe(h.owner)} />}>
@@ -228,7 +228,7 @@ export function Niveau({ uid }: { uid: HeroUid }): ReactElement | null {
             <Icon name={SKILLS[v.skill]?.icon ?? 'etoile'} size={72} />
             <h3 style={{ marginTop: 6 }}>{v.titre}</h3>
             <div className="petit doux">{SKILLS[v.skill]?.description}</div>
-            {v.effets.map((e, i) => (
+            {[phraseDeParole(g, v.skill, v.rank), ...v.effets].filter(Boolean).map((e, i) => (
               <div key={i} className="petit ton-vert">
                 {e}
               </div>
