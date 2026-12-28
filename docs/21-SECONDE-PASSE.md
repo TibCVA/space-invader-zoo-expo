@@ -39,7 +39,7 @@
 ## 5. Achats et interface
 - [x] Acheter un bâtiment, un héros, des combattants : simple, très clair, le moins de clics possible, instantané.
       Depuis la cité : un ouvrage en deux touches (son échafaudage, « Bâtir »), toutes les recrues en une
-      (« Tout recruter »), un héros en deux (l'auberge, « Engager »).
+      (« Tout recruter »), un héros en deux (la taverne, « Engager »).
 - [x] Étudier ce que HMM3 et HMM4 font bien dans leur interface, et reprendre les bonnes idées
       (tout recruter d'un coup, clic droit pour l'info, double-clic, raccourcis, héros suivant…). Tout y est : les
       touches sont dans `jeu/aventure.tsx`, `jeu/cite.tsx` et `jeu/combat.tsx`, et un résultat rapide se refuse.
