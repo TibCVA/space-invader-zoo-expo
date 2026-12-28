@@ -548,7 +548,7 @@ const ERMITAGE_SPECIALS: readonly BuildingDef[] = [
     faction: 'ermitage',
     name: 'Mur de racines',
     description:
-      "Haie vive doublée d'un rempart que les racines ont fini par absorber. Il ne se démolit pas : il se recoud, plus lentement qu'on ne l'abat mais sans jamais s'arrêter.",
+      "Haie vive doublée d'un rempart que les racines ont fini par absorber. Trois rangs d'épaisseur et deux tours dans les branches : l'assaillant passe la journée à chercher où est la porte.",
     cost: { ecus: 4200, bois: 22, granit: 8, essence: 8 },
     requires: ['rempart'],
     grants: [
