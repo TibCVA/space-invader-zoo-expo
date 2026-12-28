@@ -227,6 +227,8 @@ export class Regie {
     this.sieges++;
     quitterPartie();
     this.quitter();
+    /* « Une vraie partie » ne repasse pas par l'accueil : sans cela, l'air de la victoire y tourne encore */
+    demarrerTheme('accueil');
   }
 
   private async deplierLaCarte(game: GameState, world: WorldMap, moi: PlayerId): Promise<void> {
