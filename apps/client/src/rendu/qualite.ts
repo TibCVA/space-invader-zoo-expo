@@ -22,7 +22,7 @@ export interface Qualite {
 export const QUALITES: Record<NomQualite, Qualite> = {
   eco: { nom: 'eco', dpr: 1, msaa: 0, ombres: 1024, ao: false, flou: false, herbe: 0, arbres: 2, texturesFines: false, particules: 0.4, anisotropie: 1 },
   moyen: { nom: 'moyen', dpr: 2.5, msaa: 4, ombres: 1536, ao: false, flou: false, herbe: 9, arbres: 3, texturesFines: false, particules: 0.7, anisotropie: 8 },
-  haut: { nom: 'haut', dpr: 2.5, msaa: 4, ombres: 2048, ao: true, flou: true, herbe: 26, arbres: 4, texturesFines: true, particules: 1, anisotropie: 8 },
+  haut: { nom: 'haut', dpr: 2, msaa: 4, ombres: 2048, ao: true, flou: true, herbe: 26, arbres: 4, texturesFines: true, particules: 1, anisotropie: 8 },
   ultra: { nom: 'ultra', dpr: 2, msaa: 4, ombres: 4096, ao: true, flou: true, herbe: 44, arbres: 5, texturesFines: true, particules: 1.5, anisotropie: 16 },
 };
 

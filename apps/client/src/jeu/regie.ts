@@ -118,6 +118,7 @@ export class Regie {
     }
     /* un téléphone tenu droit a sa peinture : la carte graphique se repose, et la carte se prépare plus tôt */
     if (matchMedia('(orientation:portrait) and (max-width:900px)').matches) {
+      this.moteur.reposer();
       this.devancer();
       return;
     }
@@ -203,6 +204,8 @@ export class Regie {
     this.carte?.liberer();
     this.carte = null;
     this.portee = null;
+    /* ce qui se racontait sur l'autre carte s'est arrêté avec elle */
+    this.deroule = false;
     const { SceneAventure } = await import('../carte/aventure.js');
     const etapes = ['On plante les sapins, un par un…', 'On remplit les ruisseaux…', 'On réveille les gardes…', 'On chauffe la soupe…'];
     const carte = await SceneAventure.creer(this.moteur, world, (k) => this.poser({ chargement: { texte: etapes[Math.min(3, Math.floor(k * 4))]!, k } }));
@@ -250,6 +253,8 @@ export class Regie {
     /* une marche en cours attend d'être dessinée : la carte s'en va, on la conclut */
     this.carte?.acheverLesMarches();
     this.quitterCombat();
+    /* une bataille rendue ne finit pas ses gestes : la partie rouverte attendrait toujours leur fin */
+    this.ouvre = this.referme = false;
     if (this.cite && this.carte) this.moteur.montrer(this.carte);
     this.quitterCite();
     this.poser({ lieu: 'menu', occupe: false, bilan: null, prelude: null, combat: null, presentation: false, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });

@@ -10,7 +10,7 @@ import { installerTransport } from '../online/api.js';
 import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
-import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
+import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, poserNotice, previsualiserChemin, quitterPartie, reinitialiser, selectionner } from '../state/store.js';
 import { navigate } from '../router.js';
 import { Regie } from './regie.js';
 
@@ -316,6 +316,35 @@ describe('ce qui arrive du serveur', () => {
     regie.accepter();
     expect(envoye.mock.calls).toEqual([[{ type: 'AutoResolveCombat' }]]);
     brancherRelaisDeCommandes(() => undefined);
+  });
+
+  it('quitter pendant un geste de la scène ne fige pas la partie suivante', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const jamais = (): Promise<void> => new Promise(() => undefined);
+    const partir = (): void => {
+      regie.quitter();
+      quitterPartie();
+    };
+    /* la bataille s'ouvrait */
+    await ouvrir((g) => bataille(g));
+    await vi.waitFor(() => expect(champs()).toHaveLength(1), { timeout: 2000 });
+    Object.assign(await champs()[0]!, { ouverture: jamais });
+    void regie.livrer();
+    await vi.waitFor(() => expect(etat().lieu).toBe('combat'));
+    partir();
+    expect(etat().lieu).toBe('menu');
+    await ouvrir((g) => bataille(g));
+    await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
+    partir();
+    /* la nuit tombait sur la carte ; une autre partie, un autre pays */
+    await ouvrir();
+    Object.assign(regie.carte!, { nuit: jamais });
+    empilerEvenements([{ type: 'TurnEnded', player: moi } as GameEvent]);
+    await vi.waitFor(() => expect(regie['deroule']).toBe(true));
+    partir();
+    chargerPartie({ state: modifie((g) => bataille(g)), world: { ...world }, setup, localPlayer: moi, enLigne: 'FOREZ-7K2P' });
+    await regie.entrer();
+    await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
   });
 
   it('en pleine bataille, l’écran suit celle du serveur', async () => {

@@ -1280,7 +1280,7 @@ export class SceneCombat implements Tableau {
       if (q === p || q.morte) continue;
       if (q.place) {
         const v = this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position));
-        if (v && Math.abs(v.x - e.x) < 26 && Math.abs(v.y - e.y) < 17) return false;
+        if (v && Math.abs(v.x - e.x) < 38 && Math.abs(v.y - e.y) < 17) return false;
       }
       if (rayons.some((r) => (q.fig?.touche(r) ?? null) !== null)) return false;
     }

@@ -66,6 +66,20 @@ describe('le décor du menu', () => {
   });
 });
 
+describe('le voile', () => {
+  it('n’attend jamais une image qui ne viendra pas : le moteur au repos le pose aussitôt', async () => {
+    choix = 'eco';
+    const m = neuf();
+    m.montrer(tableau(false));
+    const tombe = m.voiler(1, 0.4);
+    m.reposer();
+    await tombe;
+    expect(m.post.etalonnage.voile).toBe(1);
+    await m.voiler(0, 0.3);
+    expect(m.post.etalonnage.voile).toBe(0);
+  });
+});
+
 describe('le téléphone mis d’office au niveau haut', () => {
   const peiner = (choisi: 'haut' | null, ips: number): string => {
     choix = choisi;

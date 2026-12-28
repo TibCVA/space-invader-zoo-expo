@@ -57,7 +57,11 @@ export class Moteur {
     this.post = new PostTraitement(this.rendu, this.qualite);
     this.redimensionner();
     addEventListener('resize', this.redimensionner);
-    canevas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+    canevas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      /* perdu sous les yeux du joueur : la mémoire a manqué. En arrière-plan, iOS le fait à tout le monde. */
+      if (this.aLEssai && !document.hidden) retenirTropLourd();
+    });
     canevas.addEventListener('webglcontextrestored', () => location.reload());
     document.addEventListener('visibilitychange', () => {
       this.dernier = 0;
@@ -94,8 +98,10 @@ export class Moteur {
     t.taille?.(l, h);
   }
 
-  /** Plus rien à dessiner derrière un rideau opaque : toute la machine va à la scène qui se prépare. */
+  /** Plus rien à dessiner derrière un rideau opaque : la machine se repose, ou se donne à la scène qui se prépare. */
   reposer(): void {
+    /* sans tableau, un voile en cours ne finirait jamais, et l'on attend sa fin */
+    if (this.fondu) void this.voiler(this.fondu.vers, 0);
     this.tableau = null;
   }
 
@@ -167,9 +173,14 @@ export class Moteur {
 
   /** Voile l'image (0 = clair, 1 = voilé) en `duree` secondes. */
   voiler(vers: number, duree = 0.35): Promise<void> {
+    this.fondu?.fin();
+    this.fondu = null;
+    if (!this.tableau || !duree) {
+      this.post.etalonnage.voile = vers;
+      return Promise.resolve();
+    }
     return new Promise((fin) => {
-      this.fondu?.fin();
-      this.fondu = { de: this.post.etalonnage.voile, vers, t: 0, duree: Math.max(0.001, duree), fin };
+      this.fondu = { de: this.post.etalonnage.voile, vers, t: 0, duree, fin };
     });
   }
 
