@@ -42,6 +42,9 @@ interface Releve {
   /** prises de gisements à un autre joueur, et semaines × gisements tenus */
   reprises: number;
   gisementsSemaines: number;
+  /** ceux qui ont changé de main plus d'une fois dans la même semaine, et plus de deux */
+  navettes: number;
+  folles: number;
 }
 
 function jouer(o: { carte: number; graine: number; rotation: number; maisons: number; jours: number; defense: Defense }): Releve {
@@ -54,7 +57,8 @@ function jouer(o: { carte: number; graine: number; rotation: number; maisons: nu
   const moi: PlayerId = lui.id;
   lui.kind = 'humain';
   let state: GameState = createGame(setup, world);
-  const r: Releve = { graine: o.graine, jours: 0, finie: false, bloquee: false, vainqueur: null, profils: setup.players.map((p) => p.aiProfile!), vu: null, touche: null, appels: 0, pire: 0, appelsParSemaine: [], subies: 0, tenues: 0, rouverts: 0, alteres: 0, reprises: 0, gisementsSemaines: 0 };
+  const r: Releve = { graine: o.graine, jours: 0, finie: false, bloquee: false, vainqueur: null, profils: setup.players.map((p) => p.aiProfile!), vu: null, touche: null, appels: 0, pire: 0, appelsParSemaine: [], subies: 0, tenues: 0, rouverts: 0, alteres: 0, reprises: 0, gisementsSemaines: 0, navettes: 0, folles: 0 };
+  const prises = new Map<string, number>();
 
   const enVue = (at: MapCoord): boolean => state.players[moi]!.fog[at.row * world.cols + at.col] === 2;
   const suivre = (evs: readonly GameEvent[], avant: GameState): void => {
@@ -69,6 +73,11 @@ function jouer(o: { carte: number; graine: number; rotation: number; maisons: nu
       proprietaires.set(e.object, voleur);
       if (!vole || vole === voleur) continue;
       r.reprises++;
+      const clef = `${e.object} ${String(Math.floor((jour - 1) / 7))}`;
+      const fois = (prises.get(clef) ?? 0) + 1;
+      prises.set(clef, fois);
+      if (fois === 2) r.navettes++;
+      if (fois === 3) r.folles++;
       if (vole === moi) r.touche ??= jour;
     }
   };
@@ -145,7 +154,9 @@ function bilan(l: readonly Releve[]): void {
   console.log(`  appels aux remparts       ${moyenne(l.map((r) => r.appels)).toFixed(1)} par partie (${l.map((r) => r.appels).join(' ')}), au pire ${String(Math.max(...l.map((r) => r.pire)))} dans la journée ; défenses réussies ${String(somme((r) => r.tenues))} sur ${String(somme((r) => r.subies))}`);
   const semaines = Math.max(...l.map((r) => r.appelsParSemaine.length));
   console.log(`  … semaine par semaine     ${Array.from({ length: semaines }, (_, i) => moyenne(l.filter((r) => r.jours > i * 7).map((r) => r.appelsParSemaine[i] ?? 0)).toFixed(1)).join('  ')}`);
-  console.log(`  une mine change de main   ${(somme((r) => r.reprises) / Math.max(1, somme((r) => r.gisementsSemaines))).toFixed(2)} fois par semaine`);
+  const tenus = Math.max(1, somme((r) => r.gisementsSemaines));
+  const part = (n: number): string => `${((100 * n) / tenus).toFixed(1)} %`;
+  console.log(`  une mine change de main   ${(somme((r) => r.reprises) / tenus).toFixed(2)} fois par semaine ; deux fois ou plus dans ${part(somme((r) => r.navettes))} des cas, trois fois ou plus dans ${part(somme((r) => r.folles))}`);
 }
 
 /* ── Ligne de commande ───────────────────────────────────────────────────── */
