@@ -188,7 +188,7 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
   coeur_bois_noirs: {
     sol: { gras: 0x4a5c45, regain: 0x5b6c4e, sec: 0x6e7557, lande: 0x3f4b40, fleur: 0x52614f, tapis: 0.42, champs: 0, mares: 0, pierraille: 0, roche: [0.78, 0.84, 0.93], humus: [0.95, 0.95, 1.05] },
     flore: {
-      bois: 1.1, haut: 1.2, bosquets: 2.7, fourres: 0.4, bois_mort: 2.4, fleurettes: 0,
+      bois: 1.1, haut: 1.2, bosquets: 3.7, fourres: 0.4, bois_mort: 2.4, fleurettes: 0,
       foret: [['sapin', 1, ton(0.52, 0.72, 0.85, 0.4)]],
       pres: [['sapin', 6, ton(0.52, 0.72, 0.85, 0.4)], ['chandelle', 1, ton(1, 1.05, 1.1, 0.2)]],
       buissons: [['buisson', 1, ton(0.6, 0.72, 0.72)]],
