@@ -154,7 +154,7 @@ function clans(n: number, regles: number): void {
     const [er, gr] = [armee('ermitage', e), armee('granit', e)];
     const parTerrain = terrains.map((terrain) => duels(er, gr, terrain === 'prairie' ? n * 3 : Math.ceil(n / 2), { regles, terrain }));
     const niveau = 4 + 2 * k;
-    const menes = duels(er, gr, n, { regles, capitaines: (g) => [capitaine('H1', 'P1', tourner(['jean', 'lise', 'gustave', 'ines'], g), niveau, g), capitaine('H2', 'P2', tourner(['paul', 'loic', 'georges', 'clotilde'], g), niveau, g)] });
+    const menes = duels(er, gr, n, { regles, capitaines: (g) => [capitaine('H1', 'P1', tourner(['jean', 'lise', 'gustave', 'ines'], g), niveau, g), capitaine('H2', 'P2', tourner(['paul', 'loic', 'georges', 'clotilde'], Math.floor(g / 4)), niveau, g)] });
     console.log(e.nom.padEnd(28) + parTerrain.map((b, i) => pc(b.victoires, i === 0 ? entre(40, 60) : entre(25, 75))).join('') + pc(menes.victoires, entre(35, 65)) + nb(parTerrain[0]!.rounds).padStart(10) + pc(parTerrain[0]!.enlisees, entre(0, 5)));
   }
 }
@@ -182,7 +182,7 @@ function heros(n: number, regles: number): void {
   for (const [niveau, k] of [[5, 1], [9, 3], [13, 4], [17, 5]] as const) {
     const l = (['granit', 'ermitage'] as const).map((c) => {
       const troupe = armee(c, ETAPES[k]!);
-      return duels(troupe, troupe, n, { regles, capitaines: (g) => [capitaine('H1', 'P1', tourner(MAGES, g), niveau, g), capitaine('H2', 'P2', tourner(GUERRIERS, g * 5), niveau, g)] });
+      return duels(troupe, troupe, n, { regles, capitaines: (g) => [capitaine('H1', 'P1', tourner(MAGES, g), niveau, g), capitaine('H2', 'P2', tourner(GUERRIERS, Math.floor(g / MAGES.length)), niveau, g)] });
     });
     const m = (f: (b: Bilan) => number): number => (f(l[0]!) + f(l[1]!)) / 2;
     console.log(`niv. ${niveau}, ${ETAPES[k]!.nom.replace('semaines', 'sem.')}`.padEnd(30) + l.map((b) => pc(b.victoires, entre(35, 65))).join('') + pc(m((b) => b.victoires), entre(45, 55)) + nb(m((b) => b.rounds)).padStart(10) + pc(m((b) => b.mana), () => true));
