@@ -66,11 +66,11 @@ def rocher_noir():
 def bloc():
     """Un bloc bleu à moitié débité : les coins sont encore dedans, les carriers sont allés manger."""
     o = obstacle('bloc', 504)
-    o.pave(1.75, 0.95, 1.2, 'roche', 0xC4D2E2, (0, -0.04, 0), 8, biseau=0.05)
-    o.pave(0.92, 0.72, 0.95, 'roche', 0xD6E2EE, (-0.32, 0.9, -0.04), (0, -14, 3), biseau=0.05)
+    o.pave(1.75, 0.95, 1.2, 'taille', 0xC4D2E2, (0, -0.04, 0), 8, biseau=0.05)
+    o.pave(0.92, 0.72, 0.95, 'taille', 0xD6E2EE, (-0.32, 0.9, -0.04), (0, -14, 3), biseau=0.05)
     for i in range(3):
         o.pave(0.1, 0.24, 0.1, 'fer', 0xA8B0B8, (0.3 + 0.19 * i, 0.84, 0.16 - 0.03 * i), biseau=0)
-    o.pave(0.5, 0.3, 0.42, 'roche', 0xAAB8C8, (0.72, 0, 0.78), 34, biseau=0.04)
+    o.pave(0.5, 0.3, 0.42, 'taille', 0xAAB8C8, (0.72, 0, 0.78), 34, biseau=0.04)
     o.tube([(0.98, 0, -0.1), (0.62, 1.5, 0.1)], 0.05, 'bois', 0xE0B878, 5)
     finir(o, mousse=0.05)
 
@@ -78,7 +78,7 @@ def bloc():
 def aiguille():
     o = obstacle('aiguille', 505)
     for i, (x, z, l, h, a) in enumerate(((-0.1, -0.1, 0.95, 2.5, 9), (0.6, 0.18, 0.7, 1.6, -20), (-0.68, 0.2, 0.66, 1.3, 34), (0.14, 0.7, 0.75, 0.65, 60))):
-        o.pave(l, h, l * 0.8, 'roche', hexa(0xC4D0DE) * (0.92 + 0.1 * (i % 3)), (x, -0.12, z), (3 - 4 * (i % 2), a, 6 - 5 * i), biseau=0.07, evase=0.42)
+        o.pave(l, h, l * 0.8, 'taille', hexa(0xC4D0DE) * (0.92 + 0.1 * (i % 3)), (x, -0.12, z), (3 - 4 * (i % 2), a, 6 - 5 * i), biseau=0.07, evase=0.42)
     finir(o, mousse=0.35)
 
 
@@ -99,7 +99,7 @@ def muret(nom='muret', teinte=0xDCD2C0, mousse=0.15, graine=507):
         l = 2.1 / 5
         for i in range(n):
             for z in (-p / 4, p / 4):
-                o.pave(l * g.uniform(0.86, 1.08), 0.33 * g.uniform(0.9, 1.08), p * 0.52, 'roche', hexa(teinte) * g.uniform(0.8, 1.15), (-1.05 + l * (i + 0.5 + 0.5 * (y in (0.31, 0.92))) - 0.1 * (y > 0.3) + g.uniform(-0.04, 0.04), y, z + g.uniform(-0.04, 0.04)), g.uniform(-7, 7), biseau=0.03)
+                o.pave(l * g.uniform(0.86, 1.08), 0.33 * g.uniform(0.9, 1.08), p * 0.52, 'taille', hexa(teinte) * g.uniform(0.72, 1.15), (-1.05 + l * (i + 0.5 + 0.5 * (y in (0.31, 0.92))) - 0.1 * (y > 0.3) + g.uniform(-0.04, 0.04), y, z + g.uniform(-0.04, 0.04)), g.uniform(-7, 7), biseau=0.03)
     o.roche(0.5, 0.34, 0.44, 3, 1, teinte, (0.85, 0, 0.62), 20)
     o.roche(0.36, 0.26, 0.34, 4, 1, teinte, (0.45, 0, 0.78), 70)
     if mousse > 0.8:
@@ -143,11 +143,11 @@ def abreuvoir():
     o = obstacle('abreuvoir', 510)
     with o.repere((0, 0, 0), 10):
         for z in (-0.44, 0.44):
-            o.pave(2.05, 0.72, 0.2, 'roche', 0xE8DFCC, (0, 0, z), biseau=0.05)
+            o.pave(2.05, 0.72, 0.2, 'taille', 0xE8DFCC, (0, 0, z), biseau=0.05)
         for x in (-0.93, 0.93):
-            o.pave(0.2, 0.72, 0.72, 'roche', 0xDCD2C0, (x, 0, 0), biseau=0.04)
-        o.ajouter([(-0.85, 0.6, -0.36), (0.85, 0.6, -0.36), (0.85, 0.6, 0.36), (-0.85, 0.6, 0.36)], [(0, 1, 0)] * 4, [(0, 0), (1.7, 0), (1.7, 0.7), (0, 0.7)], [(0, 2, 1), (0, 3, 2)], 'eau', 0x4FA8C0, 0.25)
-    o.pave(0.5, 1.45, 0.44, 'roche', 0xE8DFCC, (-0.62, 0, -0.72), (0, 8, 3), biseau=0.06, evase=0.8)
+            o.pave(0.2, 0.72, 0.72, 'taille', 0xDCD2C0, (x, 0, 0), biseau=0.04)
+        o.ajouter([(-0.85, 0.6, -0.36), (0.85, 0.6, -0.36), (0.85, 0.6, 0.36), (-0.85, 0.6, 0.36)], [(0, 1, 0)] * 4, [(0, 0), (1.7, 0), (1.7, 0.7), (0, 0.7)], [(0, 2, 1), (0, 3, 2)], 'eau', 0x3A6A70, 0.1)
+    o.pave(0.5, 1.45, 0.44, 'taille', 0xE8DFCC, (-0.62, 0, -0.72), (0, 8, 3), biseau=0.06, evase=0.8)
     o.tube([(-0.6, 1.12, -0.5), (-0.56, 1.1, -0.2)], 0.06, 'fer', 0x8A929C, 6)
     o.tube([(-0.56, 1.08, -0.2), (-0.55, 0.86, -0.12), (-0.55, 0.6, -0.1)], [0.035, 0.045, 0.06], 'eau', 0xBFE8F0, 5)
     finir(o, mousse=0.35)
@@ -209,7 +209,7 @@ def souche():
 
 def souche_noire():
     """La foudre est tombée là. Depuis, ça luit."""
-    souche_de('souche-noire', 532, 0x8E98A4, 0.58, 1.35, 1.0, lambda o: [(o.cylindre(k * 0.22, k * 0.7, 'uni', 0xD8E8F0, k * 0.16, 5, (x, y, z)), o.tournage([(k * 0.62, 0), (k * 0.5, k * 0.36), (0, k * 0.58)], 'uni', 0x58C8E8, 8, (x, y + k * 0.6, z), vif=80, eclat=0.75)) for x, y, z, k in ((0.52, 0.28, 0.5, 0.4), (0.78, 0.06, 0.55, 0.3), (0.2, 0.2, 0.78, 0.34), (-0.6, 0.1, 0.62, 0.3))], 0.4)
+    souche_de('souche-noire', 532, 0x8E98A4, 0.58, 1.35, 1.0, lambda o: [(o.cylindre(k * 0.22, k * 0.7, 'uni', 0xD8E8F0, k * 0.16, 5, (x, y, z)), o.tournage([(k * 0.62, 0), (k * 0.5, k * 0.36), (0, k * 0.58)], 'uni', 0x6CD8B8, 8, (x, y + k * 0.6, z), vif=80, eclat=0.5)) for x, y, z, k in ((0.52, 0.28, 0.5, 0.4), (0.78, 0.06, 0.55, 0.3), (0.2, 0.2, 0.78, 0.34), (-0.6, 0.1, 0.62, 0.3))], 0.4)
 
 
 def chandelle():
@@ -317,7 +317,7 @@ def tourbe():
     for y, n in ((0, 5), (0.3, 4), (0.6, 3), (0.9, 2), (1.2, 1)):
         for i in range(n):
             for z in (-0.3, 0.3):
-                o.pave(0.42, 0.28, 0.56, 'uni', hexa(0x7A5236) * g.uniform(0.75, 1.35), ((i - (n - 1) / 2) * 0.43, y, z), g.uniform(-7, 7), biseau=0.04)
+                o.pave(0.42, 0.28, 0.56, 'enduit', hexa(0x74604E) * g.uniform(0.75, 1.3), ((i - (n - 1) / 2) * 0.43, y, z), g.uniform(-7, 7), biseau=0.04)
     o.tube([(1.0, 0.1, 0.55), (0.8, 1.7, 0.3)], 0.05, 'bois', 0xE0B878, 5)
     o.pave(0.36, 0.5, 0.06, 'fer', 0x9AA2AC, (1.02, -0.04, 0.56), (8, 0, 8), biseau=0)
     finir(o, mousse=0)
@@ -355,10 +355,10 @@ def cepes():
     for x, z, k, t in ((-0.25, -0.15, 1.65, 0xC8502E), (0.62, 0.1, 1.15, 0xD8662E), (-0.6, 0.62, 0.8, 0xD8662E), (0.3, 0.75, 0.62, 0xC8502E)):
         o.tournage([(k * 0.26, 0), (k * 0.3, k * 0.18), (k * 0.2, k * 0.72)], 'uni', 0xF6E8CC, 11, (x, 0, z), vif=80)
         o.tournage([(k * 0.2, 0.02), (k * 0.56, 0), (k * 0.58, k * 0.1), (k * 0.44, k * 0.34), (k * 0.2, k * 0.46), (0, k * 0.49)], 'uni', t, 13, (x, k * 0.66, z), vif=70)
-        for i in range(5):
-            a, b = 72 * i + 20, 0.36 * k
+        for i in range(4):
+            a, b = 90 * i + 20, 0.36 * k
             p, q = pol(a, b)
-            o.roche(0.15 * k, 0.06 * k, 0.15 * k, 1, 1, 0xF8ECD8, (x + p, k * 0.66 + k * 0.36, z + q), 0, 30, 'uni', 0, 1)
+            o.roche(0.15 * k, 0.06 * k, 0.15 * k, 1, 0, 0xF8ECD8, (x + p, k * 0.66 + k * 0.36, z + q), 0, 30, 'uni', 0, 1)
     feuilles_mortes(o, [(*(lambda q: (q[0], 0.06, q[1]))(pol(41 * i, 0.6 + 0.05 * i)), 8, i * 47) for i in range(9)], 0.5, (0xF2B838, 0xE08A2C, 0xD0662A))
     finir(o, mousse=0)
 
@@ -369,21 +369,21 @@ def ronces():
     """Des mûres au milieu, bien sûr. Hors de portée, bien sûr."""
     o = obstacle('ronces', 551)
     g = o.hasard
-    o.feuillage(0.92, 0.5, 0.82, 52, 0.52, 0x4E7234, 2, (0, 0.4, 0))
+    o.feuillage(1.05, 0.62, 0.95, 60, 0.56, 0x4E7234, 2, (0, 0.5, 0))
     for i in range(7):
         x, z = pol(51 * i + 9, 1.05)
         q, r = pol(51 * i + 40, 0.35)
-        o.tube([(q, 0.1, r), ((x + q) * 0.55, 1.15 * g.uniform(0.8, 1.05), (z + r) * 0.55), (x, 0.05, z)], [0.05, 0.04, 0.02], 'uni', 0xA0483E, 5)
+        o.tube([(q, 0.1, r), ((x + q) * 0.55, 1.35 * g.uniform(0.8, 1.05), (z + r) * 0.55), (x, 0.05, z)], [0.05, 0.04, 0.02], 'uni', 0xA0483E, 5)
     for i in range(12):
         x, z = pol(137.5 * i, 0.3 + 0.05 * i)
-        o.roche(0.14, 0.15, 0.14, i, 1, (0x3A1E4E, 0xB02A3A)[i % 3 == 0], (x, 0.72 - 0.035 * i, z), 0, 30, 'uni', 0, 1)
+        o.roche(0.14, 0.15, 0.14, i, 1, (0x3A1E4E, 0xB02A3A)[i % 3 == 0], (x, 0.98 - 0.045 * i, z), 0, 30, 'uni', 0, 1)
     finir(o, mousse=0)
 
 
 def fougeres():
     o = obstacle('fougeres', 552)
     o.roche(0.9, 0.5, 0.8, 9, 1, 0xA8AEA0, (0.1, 0, -0.1), 20)
-    for x, z, r, t in ((-0.35, 0.3, 1.05, 0x86C040), (0.45, 0.25, 0.95, 0x74AE38), (0.0, -0.4, 1.1, 0x7AB43C), (0.1, 0.6, 0.75, 0x92CC48)):
+    for x, z, r, t in ((-0.4, 0.3, 1.25, 0x86C040), (0.5, 0.25, 1.15, 0x74AE38), (0.0, -0.45, 1.3, 0x7AB43C), (0.1, 0.6, 0.95, 0x92CC48)):
         fougere(o, (x, 0.05, z), r, t, 11)
     finir(o, mousse=1.2)
 
@@ -394,14 +394,15 @@ def gerbes():
     for i in range(5):
         x, z = pol(72 * i + 10, 0.52)
         t = (13 * cos(rad(72 * i + 10)) * -1, 0, 13 * sin(rad(72 * i + 10)))
-        o.tournage([(0.4, 0), (0.2, 0.62), (0.23, 0.74), (0.46, 1.25), (0.2, 1.36), (0, 1.28)], 'chaume', (0xFFDE88, 0xF4CC6C)[i % 2], 9, (x, 0, z), t, vif=80)
+        o.tournage([(0.4, 0), (0.2, 0.62), (0.23, 0.74), (0.44, 1.2), (0.36, 1.42), (0.16, 1.55), (0, 1.58)], 'chaume', (0xFFDE88, 0xF4CC6C)[i % 2], 9, (x, 0, z), t, vif=80)
         o.tournage([(0.23, 0.6), (0.25, 0.68), (0.24, 0.76)], 'uni', 0xC8402E, 8, (x, 0, z), t)
+    brins(o, 24, 0.75, 0.5, (0xFFE8A0, 0xF0C860), 0.09, (0, 1.32, 0), 0.5)
     finir(o, mousse=0)
 
 
 def genets():
     o = obstacle('genets', 554)
-    for x, z, r in ((-0.38, -0.1, 0.62), (0.42, 0.05, 0.56), (0.0, 0.5, 0.44)):
+    for x, z, r in ((-0.4, -0.12, 0.7), (0.45, 0.05, 0.62), (0.0, 0.52, 0.5)):
         brins(o, 9, r * 0.35, 1.0 + r * 0.45, (0x4E7A3A, 0x5E8A44), 0.07, (x, 0, z), 1.1)
         o.feuillage(r * 0.92, r * 0.8, r * 0.86, 16, 0.4, 0x5E8A44, 3, (x, r * 0.95, z))
         o.feuillage(r, r * 0.86, r * 0.92, 28, 0.27, 0xFFD42E, 1, (x, r * 1.05, z), ecart=0.05)
@@ -411,16 +412,16 @@ def genets():
 def bruyere():
     o = obstacle('bruyere', 555)
     o.roche(1.0, 0.62, 0.8, 21, 1, 0xC4C0CC, (0.1, 0, -0.15), 30)
-    for x, z, r, t in ((-0.55, 0.15, 0.55, 0xC070B4), (0.55, 0.4, 0.5, 0xD088C4), (0.0, 0.62, 0.42, 0xB060A4), (0.62, -0.4, 0.45, 0xC070B4), (-0.35, -0.62, 0.45, 0xD088C4)):
-        o.feuillage(r, r * 0.72, r, 15, 0.42, 0x6A7A4A, 3, (x, r * 0.42, z))
-        o.feuillage(r * 1.05, r * 0.85, r * 1.05, 18, 0.34, t, 3, (x, r * 0.6, z), ecart=0.06)
+    for x, z, r, t in ((-0.55, 0.15, 0.62, 0xC070B4), (0.55, 0.4, 0.58, 0xD088C4), (0.0, 0.65, 0.5, 0xB060A4), (0.62, -0.4, 0.52, 0xC070B4), (-0.35, -0.6, 0.52, 0xD088C4)):
+        o.feuillage(r, r * 0.72, r, 15, 0.42, 0x6A7A4A, 3, (x, r * 0.32, z))
+        o.feuillage(r * 1.05, r * 0.85, r * 1.05, 18, 0.34, t, 3, (x, r * 0.5, z), ecart=0.06)
     finir(o, mousse=0.3)
 
 
 def genevrier():
     o = obstacle('genevrier', 556)
-    for x, z, r, h in ((-0.4, -0.15, 0.46, 0.68), (0.35, -0.2, 0.42, 0.6), (0.05, 0.42, 0.44, 0.44)):
-        o.feuillage(r, h, r, 30, 0.42, 0x6E9A8C, 3, (x, h * 0.95, z), ecart=0.12)
+    for x, z, r, h in ((-0.45, -0.15, 0.56, 0.72), (0.42, -0.25, 0.5, 0.64), (0.08, 0.48, 0.52, 0.5)):
+        o.feuillage(r, h, r, 44, 0.3, 0x62865E, 3, (x, h * 0.9, z), ecart=0.1)
         for i in range(5):
             q, s = pol(137.5 * i, r * 0.92)
             o.roche(0.1, 0.1, 0.1, i, 1, 0x4A5AA0, (x + q, h * (0.6 + 0.2 * i % 1), z + s), 0, 30, 'uni', 0, 1)
@@ -431,18 +432,18 @@ def genevrier():
 def rosier():
     """Les roses de la châtelaine. On s'y pique, on s'excuse."""
     o = obstacle('rosier', 557)
-    o.feuillage(0.95, 0.58, 0.85, 46, 0.5, 0x527E3E, 1, (0, 0.55, 0))
+    o.feuillage(1.05, 0.68, 0.95, 54, 0.52, 0x527E3E, 1, (0, 0.62, 0))
     for i in range(17):
         y = 1 - 1.15 * (i + 0.5) / 17
         a = 137.5 * i
         k = math.sqrt(1 - y * y)
-        o.roche(0.27, 0.24, 0.27, i, 1, (0xF07AA8, 0xF8B0C8, 0xE04A7E)[i % 3], (sin(rad(a)) * k * 0.98, 0.48 + y * 0.62, cos(rad(a)) * k * 0.9), 0, 30, 'uni', 0, 1)
+        o.roche(0.27, 0.24, 0.27, i, 1, (0xF07AA8, 0xF8B0C8, 0xE04A7E)[i % 3], (sin(rad(a)) * k * 1.06, 0.56 + y * 0.72, cos(rad(a)) * k * 0.98), 0, 30, 'uni', 0, 1)
     finir(o, mousse=0)
 
 
 def joncs():
     o = obstacle('joncs', 558)
-    o.tournage([(1.02, -0.02), (0.7, 0.14), (0, 0.2)], 'uni', 0x5E4630, 12, vif=80)
+    o.tournage([(1.02, -0.02), (0.7, 0.14), (0, 0.2)], 'uni', 0x7A6040, 12, vif=80)
     for x, z in ((-0.42, -0.1), (0.4, -0.2), (0.05, 0.45)):
         brins(o, 15, 0.3, 1.25, (0x9A9A4E, 0xB4A458, 0x7E8E46), 0.085, (x, 0.1, z), 0.9)
     for i in range(9):

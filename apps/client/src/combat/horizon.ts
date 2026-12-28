@@ -21,7 +21,7 @@ const [PRES, LOIN] = [20, 64];
 /** un repère se pose là, à cette distance du champ */
 const REPERE = 27;
 /** on regarde vers le nord, ou vers l'est sur un téléphone tenu droit : ce que chacun montre de part et d'autre, en radians */
-const VUES = [{ cap: -Math.PI / 2, arc: 0.3 }, { cap: 0, arc: 0.07 }] as const;
+const VUES = [{ cap: -Math.PI / 2, arc: 0.3, ecart: 0.17 }, { cap: 0, arc: 0.06, ecart: 0.07 }] as const;
 /** un feuillage tel que la planche le peint, avant la teinte du pays */
 const FEUILLE = [0.075, 0.105, 0.03] as const;
 
@@ -78,7 +78,8 @@ export class Horizon {
       const a = Math.atan2(z - CZ, x - CX);
       const la = lisse(arc + 0.28, arc + 0.04, Math.abs(a - cap)) * lisse(9, 3.5, Math.abs(r - REPERE - 1));
       h += (this.y0 + 0.2 - h) * la;
-      b *= 1 - la;
+      /* un rideau de bois devant : la cité dépasse de ses arbres au lieu d'être posée comme un jouet */
+      b = b * (1 - la) + la * 0.8 * lisse(1.6, 1, Math.abs(r - REPERE + 3)) * lisse(0.25, 0.45, bruit2(x * 0.5 + g, z * 0.5));
     }
     return [h + (bord - h) * lisse(8, 0, hors), b];
   }
@@ -154,7 +155,7 @@ export class Horizon {
     /* deux repères côte à côte se gêneraient : chacun garde son côté */
     const caps = ([0, 1] as const).map((vue) => l.map((r) => relever(r.dx, r.dz, vue)));
     if (l.length > 1) for (const [vue, c] of caps.entries()) {
-      const ecart = VUES[vue]!.arc * 0.62 - Math.abs(c[0]! - c[1]!) / 2;
+      const ecart = VUES[vue]!.ecart - Math.abs(c[0]! - c[1]!) / 2;
       const sens = c[0]! < c[1]! ? 1 : -1;
       if (ecart > 0) [c[0], c[1]] = [c[0]! - ecart * sens, c[1]! + ecart * sens];
     }

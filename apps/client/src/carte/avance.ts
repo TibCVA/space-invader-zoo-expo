@@ -17,7 +17,7 @@ import { chargerFeuillage } from './foret.js';
 import { chargerSols } from './terrain.js';
 
 /** Les modèles qu'on ne croise pas en début de partie : ils viendront à leur heure. */
-const RARES = /^(monument-.*|signe-.*|demeure|ressource|tente-clef|garde-frontiere|coffre-couvercle|moulin-0-roue|taverne|cite-(guilde|marche)|hotel-ville-\d|granit-porte-farges|ermitage-scriptorium|.*-(demeure-[67]|capitole|enceinte-\d|donjon|repaire))$/;
+const RARES = /^(monument-.*|signe-.*|obstacle-.*|demeure|ressource|tente-clef|garde-frontiere|coffre-couvercle|moulin-0-roue|taverne|cite-(guilde|marche)|hotel-ville-\d|granit-porte-farges|ermitage-scriptorium|.*-(demeure-[67]|capitole|enceinte-\d|donjon|repaire))$/;
 const BETES = ['granit', 'ermitage'].flatMap((clan) => [1, 2, 3, 4, 5, 6, 7].map((n) => `${clan}_t${n}`));
 /** Les deux cavaliers communs, tant qu'il reste un héros sans le sien. */
 const COMMUNS = (['granit', 'ermitage'] as const).flatMap((clan) => HERO_LIST.map((h) => cavalier(h.id, clan, false).nom)).filter((n) => !HERO_LIST.some((h) => n === `heros_${h.id}`));
@@ -34,5 +34,5 @@ export async function devancerLaSuite(q: Qualite, clan: FactionId, portrait: boo
   const [{ chargerNature }, { toilesDe }] = await Promise.all([import('../combat/decor.js'), import('../cite/diorama.js'), import('../combat/scene.js'), import('../cite/scene.js')]);
   const { ciels, masque, profondeur } = toilesDe(clan, portrait, heure);
   const images = new THREE.ImageLoader();
-  await Promise.allSettled([chargerNature(q), ...[...ciels, masque, profondeur].map((u) => images.loadAsync(u))]);
+  await Promise.allSettled([chargerNature(q), ...NOMS_BATIS.filter((n) => n.startsWith('obstacle-')).map(geometrieBatie), ...[...ciels, masque, profondeur].map((u) => images.loadAsync(u))]);
 }

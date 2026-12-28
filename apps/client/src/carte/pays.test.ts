@@ -3,6 +3,7 @@ import { CELL_PASSABLE, CELL_ROAD, REGIONS } from '@auvergne/engine';
 import { CARTES, construireMonde } from '@auvergne/map/versions';
 import fiches from '../rendu/batis.json';
 import { MONUMENTS, placer } from './monuments.js';
+import { CHAMPS } from '../combat/champs.js';
 import { PAYS, Pays } from './pays.js';
 
 const connus = new Set(Object.keys(fiches));
@@ -27,7 +28,7 @@ describe('les douze pays', () => {
     });
 
   it('ne nomment que des volumes qui existent', () => {
-    const noms = [...Object.values(MONUMENTS).map((m) => m.nom), ...Object.values(PAYS).flatMap((p) => p.signes.map(([n]) => `signe-${n}`))];
+    const noms = [...Object.values(MONUMENTS).map((m) => m.nom), ...Object.values(PAYS).flatMap((p) => p.signes.map(([n]) => `signe-${n}`)), ...Object.values(CHAMPS).flatMap((c) => [...c.bords.map(([n]) => n), ...Object.values(c.obstacles).flat().map((n) => `obstacle-${n}`)])];
     expect(noms.filter((n) => !connus.has(n))).toEqual([]);
   });
 

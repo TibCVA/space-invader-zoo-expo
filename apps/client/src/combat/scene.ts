@@ -358,7 +358,7 @@ export class SceneCombat implements Tableau {
 
   private async dresserObstacles(c: CombatState, faction: 'granit' | 'ermitage'): Promise<void> {
     this.assiege = Boolean(c.siege);
-    this.place = new Place(faction, this.assiege ? rangAssiege(c.obstacles) : 2, matiereFeuillage(this.feuilles, 0.04, this.moteur.qualite, true));
+    this.place = new Place(faction, rangAssiege(c.obstacles), matiereFeuillage(this.feuilles, 0.04, this.moteur.qualite, true));
     const attente: Promise<void>[] = [];
     for (const o of c.obstacles) {
       const p = centreHex(o.at, this.y0);
@@ -372,7 +372,7 @@ export class SceneCombat implements Tableau {
       } else if (o.kind !== 'fosse') {
         const nom = obstacleDe(c.region, o);
         attente.push(
-          (nom ? batisse(nom).then((m) => (m.scale.setScalar(PAS / CASE), m)) : rocherDeCase(this.moteur.qualite, PAS, o.at.col * 3 + o.at.row))
+          (nom ? batisse(nom).then((m) => (m.scale.setScalar((PAS / CASE) * 1.18), m)) : rocherDeCase(this.moteur.qualite, PAS, o.at.col * 3 + o.at.row))
             .catch(() => rocherDeCase(this.moteur.qualite, PAS, o.at.col * 3 + o.at.row))
             .then((m) => {
               m.position.copy(p);
@@ -1193,10 +1193,14 @@ export class SceneCombat implements Tableau {
   }
 
   peindre(f: (clef: number, h: HexCoord) => Teinte): void {
-    const fosses = new Set(this.combat.obstacles.filter((o) => o.kind === 'fosse').map((o) => hexKey(o.at)));
+    /* une case prise se voit au sol, avant même de reconnaître ce qui la barre */
+    const prises = new Map<number, Teinte>();
+    for (const o of this.combat.obstacles)
+      if (o.kind === 'fosse') prises.set(hexKey(o.at), 'fosse');
+      else if (o.blocksMove && !this.assiege) prises.set(hexKey(o.at), 'barree');
     this.grille.peindre((k, h) => {
       const t = f(k, h);
-      return t === 'rien' && fosses.has(k) ? 'fosse' : t;
+      return t === 'rien' ? (prises.get(k) ?? t) : t;
     });
   }
 

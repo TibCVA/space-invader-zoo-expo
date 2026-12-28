@@ -61,7 +61,7 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, region: Re
       } else if (d < RAYON_ARENE + 2.5 && (nom === 'eau' || nom === 'falaise')) t = T(sol);
       pays[i] = d < 9 + o * 2 ? chez : m.region[j]!;
       /* à l'est, une trouée : c'est par là que le téléphone tenu droit voit l'horizon */
-      const trouee = dx > 0 ? 1 - 0.8 * marche(4.2, 1.2, Math.abs(dz + 0.6 + o)) : 1;
+      const trouee = dx > 0 ? 1 - marche(4.2 + dx * 0.12, 1.2 + dx * 0.08, Math.abs(dz + 0.6 + o)) : 1;
       const flanc = marche(4.9, 9.5, Math.abs(dx) + o * 1.1) * marche(6, 1, dz) * trouee;
       const derriere = marche(4.6, 10.5, -dz + o * 1.2);
       const lisse = marche(0, 1, (d - RAYON_ARENE) / 9);
@@ -84,7 +84,7 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, region: Re
             t = T('eau');
             h = centre - 20;
           } else if (nom === 'eau') h = centre - 20;
-          else if (vide && dz < 2.5 && o > -0.1 && Math.abs(dx) > 6.5) t = T('foret');
+          else if (vide && dz < 2.5 && o > -0.1 && trouee > 0.6 && Math.abs(dx) > 6.5) t = T('foret');
         } else {
           /* pré ou lande : l'arène est un replat au-dessus d'une vallée */
           h += flanc * cotes * 78 * (1 - derriere * 0.6) - derriere * fond * (125 - Math.abs(dx) * 5);
@@ -92,6 +92,7 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, region: Re
           else if (vide && site === 'lande' && Math.abs(dx) > 6 && o < -0.35) t = T('rocher');
         }
       }
+      if (h > centre) h = centre + (h - centre) * (0.12 + 0.88 * trouee);
       /* les arbres qu'aucune vue ne montre ne coûtent rien */
       if (t === T('foret') && (dx > 15 || dx < -9 - Math.max(0, -dz) * 0.7 || dz < -15 || dz > 5)) t = T('prairie');
       terrain[i] = t;

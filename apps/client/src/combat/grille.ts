@@ -29,7 +29,7 @@ export function hexDe(x: number, z: number): HexCoord | null {
   return mieux;
 }
 
-export type Teinte = 'rien' | 'portee' | 'chemin' | 'cible' | 'visee' | 'actif' | 'survol' | 'menace' | 'approche' | 'sort' | 'fosse' | 'allie';
+export type Teinte = 'rien' | 'portee' | 'chemin' | 'cible' | 'visee' | 'actif' | 'survol' | 'menace' | 'approche' | 'sort' | 'fosse' | 'allie' | 'barree';
 /* rvb, fond, bord */
 const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
   rien: [1, 0.96, 0.82, 0, 0.25],
@@ -44,6 +44,7 @@ const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
   sort: [0.45, 0.7, 1, 0.26, 0.9],
   fosse: [0.12, 0.2, 0.24, 0.75, 0.3],
   allie: [0.4, 0.75, 1, 0.2, 0.75],
+  barree: [0.07, 0.055, 0.045, 0.5, 0.1],
 };
 
 /** Les cases où la pile en jeu peut se trouver ce tour-ci : elles forment un seul terrain, cerné d'un trait. */
