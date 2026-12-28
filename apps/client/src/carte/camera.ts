@@ -24,6 +24,8 @@ export class CameraStrategie {
   max = 46;
   /** inclinaison en radians aux deux extrêmes du zoom */
   incl: [number, number] = [0.66, 1.05];
+  /** hauteur minimale au-dessus du sol */
+  plancher = 2;
   private vol: { de: THREE.Vector3; vers: THREE.Vector3; r0: number; r1: number; t: number; duree: number; fin: () => void } | null = null;
   /** élan du geste, en cases par seconde ; il ne court qu'une fois le doigt levé */
   private inertie = new THREE.Vector2();
@@ -262,7 +264,7 @@ export class CameraStrategie {
     const [x, y, z] = [lerp(this.cible.x, this.plan?.x ?? 0, s), this.cible.y, lerp(this.cible.z, this.plan?.z ?? 0, s)];
     c.position.set(x + Math.sin(this.azimut) * h, y + Math.sin(p) * r, z + Math.cos(this.azimut) * h);
     /* jamais dans la montagne */
-    c.position.y = Math.max(c.position.y, this.sol(c.position.x, c.position.z) + 2 - 1.2 * s);
+    c.position.y = Math.max(c.position.y, this.sol(c.position.x, c.position.z) + lerp(this.plancher, 0.8, s));
     c.lookAt(x, y + 0.4, z);
     if (this.secousse > 0.002) {
       c.position.x += Math.sin(temps * 61) * this.secousse;

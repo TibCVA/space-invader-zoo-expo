@@ -44,6 +44,8 @@ export class Horizon {
   private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** chaque repère et ses deux places : au nord, à l'est */
   private readonly reperes: { objet: THREE.Object3D; places: readonly [THREE.Vector3, THREE.Vector3] }[] = [];
+  /** hauteur du replat des repères, au nord et à l'est : celle où le champ s'arrête */
+  private readonly replat: readonly number[];
   private portrait = false;
   private mort = false;
 
@@ -54,6 +56,7 @@ export class Horizon {
     private readonly graine: number,
     q: Qualite,
   ) {
+    this.replat = VUES.map(({ cap }) => Math.min(y0 + 1.5, Math.max(y0 - 3, sol(Math.min(COLS - 0.5, CX + Math.cos(cap) * LOIN), Math.max(0.5, CZ + Math.sin(cap) * LOIN)))));
     this.mesh = this.modeler(q.nom === 'eco' ? 90 : q.nom === 'moyen' ? 150 : 250, q.nom === 'eco' ? 12 : q.nom === 'moyen' ? 17 : 26);
     this.groupe.add(this.mesh);
   }
@@ -73,15 +76,14 @@ export class Horizon {
     const crete = n + (1 - Math.abs(2 * n - 1) - n) * aigu;
     let h = this.y0 - 1.6 + (haut * 0.75 + 1.6) * t ** 1.25 + (crete - 0.5) * haut * (0.3 + 0.7 * t) + (bruit2(x * 0.21 + g, z * 0.21) - 0.5) * haut * 0.16;
     let b = lisse(0.06, -0.06, bruit2(x * 0.11 + g * 5, z * 0.11) - bois * 1.06 + 0.03);
-    for (const vue of [0, 1] as const) {
-      const { cap, arc } = VUES[vue];
-      const a = Math.atan2(z - CZ, x - CX);
-      const la = lisse(arc + 0.28, arc + 0.04, Math.abs(a - cap)) * lisse(9, 3.5, Math.abs(r - REPERE - 1));
-      h += (this.y0 + 0.2 - h) * la;
+    h += (bord - h) * lisse(8, 0, hors);
+    for (const [vue, { cap, arc }] of VUES.entries()) {
+      const la = lisse(arc + 0.34, arc + 0.12, Math.abs(Math.atan2(z - CZ, x - CX) - cap)) * lisse(9, 4, Math.abs(r - REPERE - 1));
+      h += (this.replat[vue]! - h) * la;
       /* un rideau de bois devant : la cité dépasse de ses arbres au lieu d'être posée comme un jouet */
       b = b * (1 - la) + la * 0.8 * lisse(1.6, 1, Math.abs(r - REPERE + 3)) * lisse(0.25, 0.45, bruit2(x * 0.5 + g, z * 0.5));
     }
-    return [h + (bord - h) * lisse(8, 0, hors), b];
+    return [h, b];
   }
 
   private modeler(n: number, rangs: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {

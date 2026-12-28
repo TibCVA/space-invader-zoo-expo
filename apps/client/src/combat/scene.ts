@@ -1223,6 +1223,7 @@ export class SceneCombat implements Tableau {
     this.ras = k;
     const vers = (jeu: number, ras: number): number => jeu + (ras - jeu) * k;
     this.cam.incl = this.portrait ? [vers(DROIT[0], 0.12), vers(DROIT[1], 0.12)] : [vers(INCLINAISON[0], 0.2), INCLINAISON[1]];
+    this.cam.plancher = vers(2, this.portrait ? 1.5 : 1.3);
     /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
     if (this.portrait) this.camera.setViewOffset(l, h, 0, h * vers(0.046, -0.15), l, h);
     /* téléphone couché : l'ordre de passage mange le haut, les ordres sont sur le côté */

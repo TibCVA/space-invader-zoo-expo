@@ -84,7 +84,7 @@ export const CHAMPS: Readonly<Record<RegionId, Champ>> = {
     obstacles: { rocher: ['meulon', 'tonneaux'], souche: ['buches'], ronce: ['gerbes'], mur: ['charrette'] },
   },
   hermitage_peyrotine: {
-    flanc: 1, fond: 1.1, bois: 0.35, tapis: 0.55, clair: 1.08, amas: 0.8, muret: true,
+    flanc: 1, fond: 1.1, bois: 0.35, tapis: 0.42, clair: 1.12, amas: 0.8, muret: true,
     bords: [['signe-ruches', 1], ['signe-calvaire', 0.7], ['signe-ruches', 0.9]],
     lointain: { haut: 8.5, aigu: 0.5, bois: 0.25, champs: 0 },
     obstacles: { rocher: ['ruches', 'rocher-clair'], souche: ['pin-tordu'], ronce: ['bruyere'], mur: ['croix'] },

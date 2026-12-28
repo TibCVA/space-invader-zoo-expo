@@ -60,8 +60,8 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, region: Re
         if (nom !== 'route' && nom !== 'chemin') t = T(sol);
       } else if (d < RAYON_ARENE + 2.5 && (nom === 'eau' || nom === 'falaise')) t = T(sol);
       pays[i] = d < 9 + o * 2 ? chez : m.region[j]!;
-      /* à l'est, une trouée : c'est par là que le téléphone tenu droit voit l'horizon */
-      const trouee = dx > 0 ? 1 - marche(4.2 + dx * 0.12, 1.2 + dx * 0.08, Math.abs(dz + 0.6 + o)) : 1;
+      /* le téléphone tenu droit regarde d'ouest en est : la caméra a sa place d'un côté, l'horizon de l'autre */
+      const trouee = dx > 0 ? 1 - marche(4.2 + dx * 0.12, 1.2 + dx * 0.08, Math.abs(dz + 0.6 + o)) : 1 - marche(4, 1.6, Math.abs(dz));
       const flanc = marche(4.9, 9.5, Math.abs(dx) + o * 1.1) * marche(6, 1, dz) * trouee;
       const derriere = marche(4.6, 10.5, -dz + o * 1.2);
       const lisse = marche(0, 1, (d - RAYON_ARENE) / 9);
