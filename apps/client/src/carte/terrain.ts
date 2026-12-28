@@ -292,7 +292,7 @@ export class Terrain {
           sol.c*=mix(vec3(1.),mix(vec3(.80,.84,.93),vec3(1.16,1.07,.94),hachage(vec2(li*.31,.7)))*(1.-joint*.5*smoothstep(.3,.6,moyen)),pa); sol.n.y+=(st-.45)*1.3*pa;
           sol.c=mix(sol.c,sol.c*vec3(1.2,1.12,.55),smoothstep(.6,.78,bruits(xz*1.4+vMonde.y))*max(ro,fal)*.55); }
         /* éboulis et gravier au pied des roches */
-        float eb=max(smoothstep(.92,.6,mo.b)*smoothstep(.18,.5,max(ma.g,ma.a))*(1.-fal),vPays[3].a*libre*(1.-pe.a)*smoothstep(.44,.66,bruits(xz*.31+15.))); if(eb>.03){ Sol g=sol; couche(g,4.,xz,.75,1.,.9,.9); g.c=mix(g.c,pierre*vec3(1.17,1.13,1.02)*dot(g.c,vec3(.34)),.7)*1.1; float m=eb*smoothstep(.3,.62,menu*.5+moyen*.5+eb*.25); sol.c=mix(sol.c,g.c,m); sol.n=mix(sol.n,g.n,m); }
+        float eb=smoothstep(.92,.6,mo.b)*smoothstep(.18,.5,max(ma.g,ma.a))*(1.-fal), cailloux=vPays[3].a*libre*(1.-pe.a); if(cailloux>eb) eb=max(eb,cailloux*smoothstep(.44,.66,bruits(xz*.31+15.))); if(eb>.03){ Sol g=sol; couche(g,4.,xz,.75,1.,.9,.9); g.c=mix(g.c,pierre*vec3(1.17,1.13,1.02)*dot(g.c,vec3(.34)),.7)*1.1; float m=eb*smoothstep(.3,.62,menu*.5+moyen*.5+eb*.25); sol.c=mix(sol.c,g.c,m); sol.n=mix(sol.n,g.n,m); }
         float raide=1.-smoothstep(.3,.5,pente);
         /* la terre s'use au bord des chemins, l'herbe mord sur leurs bords */
         float use=smoothstep(.6,.94,voie+(moyen-.5)*.62+(grain-.5)*.2)*(1.-pe.a*.5)*raide; couche(sol,7.,xz,.55,use*.72,.95,.6); sol.c*=mix(vec3(1.),vec3(1.12,1.02,.84),smoothstep(.2,.7,voie)*.6);

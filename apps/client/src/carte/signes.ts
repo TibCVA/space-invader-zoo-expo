@@ -45,15 +45,16 @@ export class Signes {
     for (let r = 0; r < monde.rows; r += COTE) for (let c = 0; c < monde.cols; c += COTE) this.tuiles.push({ c, r, etat: 'friche', mesh: null });
   }
 
-  /** Sème ce qui approche, une tuile par image, et rend la mémoire de ce qui est loin. */
+  /** Sème ce qui approche, une tuile par image et la plus proche d'abord, et rend la mémoire de ce qui est loin. */
   ajuster(cible: THREE.Vector3, portee: number): void {
-    let semee = false;
+    let proche: Tuile | null = null;
+    let mieux = portee;
     for (const t of this.tuiles) {
       const loin = Math.max(Math.abs(t.c + COTE / 2 - cible.x), Math.abs(t.r + COTE / 2 - cible.z)) - COTE / 2;
       if (t.mesh) t.mesh.visible = loin < portee;
-      if (t.etat === 'friche' && loin < portee && !semee) {
-        semee = true;
-        void this.semer(t);
+      if (t.etat === 'friche' && loin < mieux) {
+        mieux = loin;
+        proche = t;
       } else if (t.etat === 'semee' && loin > portee + 40) {
         t.mesh?.geometry.dispose();
         t.mesh?.removeFromParent();
@@ -61,6 +62,7 @@ export class Signes {
         t.etat = 'friche';
       }
     }
+    if (proche) void this.semer(proche);
   }
 
   /** Ce qui se pose dans une tuile : jamais sur l'eau, la roche ou la chaussée, ni contre un lieu. */
