@@ -18,7 +18,7 @@ import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
 import { derniereEnLigne, partieReprenable } from '../state/persistence.js';
-import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, resteUnHumain, selectionner, subscribe } from '../state/store.js';
+import { chargerPartie, passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, quitterPartie, resteUnHumain, selectionner, subscribe, viderSauvegarde } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { couleurDe, imgHeros } from '../ui/bases.js';
 import { magasin } from '../ui/magasin.js';
@@ -79,7 +79,7 @@ export interface EtatRegie {
 let clefs = 1;
 const titreDuJour = (t: number): string => (dayOf(t) === 1 ? `Semaine ${weekOf(t)}` : `Jour ${dayOf(t)}`);
 /** Ce qui distingue deux moments d'une bataille. */
-const empreinte = (c: CombatState | null): string => (c ? JSON.stringify([c.round, c.activeIndex, c.order, c.units]) : '');
+const empreinte = (c: CombatState | null): string => (c ? JSON.stringify([c.round, c.activeIndex, c.order, c.units, c.placement, c.catapulte]) : '');
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
 /** Teinte et bruit de chaque école, sur la carte. */
@@ -197,6 +197,43 @@ export class Regie {
     }
     if (this.etat.lire().lieu === 'carte' && !this.ouvre) demarrerTheme('aventure');
     void this.suivre();
+  }
+
+  private sieges = 0;
+  /** Le siège d'ouverture : une bataille montée d'avance, sans carte autour. La partie en cours, déjà gardée, attend son tour. */
+  async ouvrirLeSiege(): Promise<void> {
+    /* sorti, puis revenu avant que le premier soit monté : seul le dernier demandé s'ouvre */
+    const n = ++this.sieges;
+    const voulu = (): boolean => n === this.sieges;
+    this.poser({ bilan: null, chargement: { texte: 'On sort les échelles de la grange…', k: 0.2 } });
+    void viderSauvegarde();
+    try {
+      const siege = await (await import('../state/siege.js')).siegeDOuverture();
+      if (!voulu()) return;
+      this.quitterCombat();
+      this.quitterCite();
+      this.moteur.reposer();
+      this.carte?.liberer();
+      this.carte = null;
+      this.mondeCharge = null;
+      chargerPartie({ ...siege, demo: true });
+      this.poser({ lieu: 'combat', combat: null, cite: null, prelude: null, fin: null, annonces: [], jour: null, passation: null });
+      this.fermerVitrine();
+      await this.livrer();
+    } catch {
+      /* dit ci-dessous */
+    }
+    if (!voulu() || this.combat) return;
+    navigate({ name: 'accueil' }, true);
+    poserNotice('Le siège n’a pas pu se monter. Réessayez dans un instant.');
+  }
+
+  quitterLeSiege(): void {
+    this.sieges++;
+    quitterPartie();
+    this.quitter();
+    /* « Une vraie partie » ne repasse pas par l'accueil : sans cela, l'air de la victoire y tourne encore */
+    demarrerTheme('accueil');
   }
 
   private async deplierLaCarte(game: GameState, world: WorldMap, moi: PlayerId): Promise<void> {
@@ -1032,8 +1069,11 @@ export class Regie {
   /** Le résultat proposé convient : cette fois, l'ordre part. */
   accepter(): void {
     if (!this.etat.lire().bilan?.propose) return;
-    if (this.ordonner({ type: 'AutoResolveCombat' }).ok) void this.fermerBilan();
-    else this.refuser();
+    const { bilan } = this.etat.lire();
+    if (!this.ordonner({ type: 'AutoResolveCombat' }).ok) this.refuser();
+    /* au siège d'ouverture, il n'y a pas de carte où revenir : le mot de la fin prend la suite */
+    else if (route().name === 'siege') this.poser({ bilan: { ...bilan!, propose: false } });
+    else void this.fermerBilan();
   }
 
   /** Il ne convient pas : la même bataille, mêmes troupes, est à mener soi-même. */
@@ -1071,10 +1111,12 @@ export class Regie {
     const montee = this.dresserLeChamp(g, world);
     montee.catch(() => undefined);
     await this.moteur.voiler(1, 0.4);
+    /* sorti pendant que le voile tombait : l'accueil est déjà là, on ne le recouvre pas */
+    if (this.etat.lire().lieu === 'menu') return this.moteur.voiler(0, 0.3);
     this.moteur.reposer();
     this.fermerLeChamp();
     /* le champ est d'ordinaire prêt : on n'annonce que ce qui fait vraiment attendre */
-    const patience = setTimeout(() => this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
+    const patience = setTimeout(() => this.champ?.scene === montee && this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
     try {
       const scene = await montee;
       /* partie quittée pendant qu'on dégageait le terrain : la scène est déjà rendue */
@@ -1118,6 +1160,12 @@ export class Regie {
     const apres = copie.combat;
     const r = this.ordonner({ type: 'CombatAction', action: a });
     if (!r.ok) return false;
+    /* ranger une troupe, montrer un mur : rien à raconter, la main reste au joueur */
+    if (a.kind === 'place' || a.kind === 'aim') {
+      this.poser({ combat: apres });
+      void scene.synchroniser(apres);
+      return true;
+    }
     this.poser({ occupe: true });
     const lignes: CombatLogEntry[] = apres.log.slice(avant.log.length);
     await scene.jouer(lignes, avant, apres);

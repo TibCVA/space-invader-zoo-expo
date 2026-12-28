@@ -1,6 +1,8 @@
-/** Les règles du jeu, racontées par Mimi : sept images qu'on fait glisser du doigt, une idée par image. */
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+/** Les règles du jeu, racontées par Mimi : huit images qu'on fait glisser du doigt, une idée par image. */
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { REGLES_DU_JOUR, regles as reglesDe, type Regles as ReglesDuMoteur } from '@auvergne/engine';
 import { navigate } from '../router.js';
+import { getState } from '../state/store.js';
 import { Bouton, Icon, sonner } from '../ui/bases.js';
 import { imgDame, imgRonde } from './dames.js';
 import { jouer, Page } from './menus.js';
@@ -28,7 +30,8 @@ const Objet = ({ src, nom, or }: { src: string; nom: string; or?: string }): Rea
 
 const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
-const PLANCHES: readonly Planche[] = [
+/** Une partie garde ses règles toute sa vie : ces pages disent celles de la partie ouverte, sinon celles du jour. */
+const planches = (r: ReglesDuMoteur): readonly Planche[] => [
   {
     titre: 'Le but du jeu',
     idee: <>Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres.</>,
@@ -137,11 +140,32 @@ const PLANCHES: readonly Planche[] = [
       </div>
     ),
     points: [
+      ...(r.colonnesDeDepart ? [['pas', <>Avant le premier coup, <b>rangez vos troupes</b> dans les cases claires. La Tactique en ouvre davantage.</>] as const] : []),
       ['combat', <>Les troupes jouent chacune leur tour. Frapper <b>de flanc ou de dos</b> fait plus mal.</>],
+      ['banniere', r.fuite ? <>Ça tourne mal ? <b>Fuir</b> laisse l’armée et sauve les trésors. <b>Se rendre</b> laisse tout.</> : <>Ça tourne mal ? On peut <b>se rendre</b>, mais on laisse l’armée et les trésors.</>],
       ['vitesse', <>Avant de partir, le jeu dit si le combat est <b>facile ou dangereux</b>. Vous pouvez aussi le laisser se jouer tout seul.</>],
     ],
     qui: 'mimi',
     mot: 'On vise, on tape, et après on se serre la main.',
+  },
+  {
+    titre: 'Prendre une cité',
+    idee: r.catapulte ? <>Votre <b>catapulte</b> tire toute seule, une pierre par round. Ouvrez une <b>brèche</b>, et entrez.</> : <>Un mur se bat à la main. Abattez la <b>porte</b> ou un pan de mur, et entrez.</>,
+    scene: (
+      <div className="r-but">
+        <img className="fort" src={`${CREA}granit_t5_up.webp`} alt="" />
+        <span className="r-epees"><Icon name="marteau" size={64} /></span>
+        <img className="fort" src={`${BAT}tours.webp`} alt="" />
+      </div>
+    ),
+    points: [
+      ...(r.catapulte ? [['oeil', <>Un héros qui connaît la <b>Balistique</b> choisit sa cible : un mur, une tour, ou la porte.</>] as const] : []),
+      ['tour', <>Les <b>tours</b> tirent à chaque round. Moins on traîne dans le pré, mieux on se porte.</>],
+      ['epee', <>Une troupe au pied du mur peut le frapper. Celles qui <b>volent</b> passent par-dessus.</>],
+      ['bouclier', <>Chez vous, c’est pareil dans l’autre sens : des murs, des tours, et <b>quelqu’un derrière</b>.</>],
+    ],
+    qui: 'mimi',
+    mot: 'On frappe avant d’entrer. Vous, vous frappez beaucoup.',
   },
   {
     titre: 'Grandir, et la magie',
@@ -154,7 +178,7 @@ const PLANCHES: readonly Planche[] = [
     ),
     points: [
       ['etoile', <>À chaque niveau, vous choisissez <b>une compétence</b>. Elle reste pour toute la partie.</>],
-      ['livre', <>La <b>guilde</b> de la cité enseigne les sorts : éclairs, brasiers, brumes. Un sort par round de combat.</>],
+      ['livre', <>La <b>guilde</b> de la cité enseigne les sorts : éclairs, brasiers, brumes. En bataille, <b>un sort par round</b>{r.sortGratuit ? ', en plus du tour de vos troupes' : ', qui prend le tour de la troupe'}.</>],
     ],
     qui: 'lilette',
     mot: 'Va me voir à Chabreloche. Apporte du sel. Je t’apprendrai où chercher.',
@@ -164,7 +188,8 @@ const PLANCHES: readonly Planche[] = [
 export function Regles(): ReactElement {
   const bande = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
-  const n = PLANCHES.length;
+  const pages = useMemo(() => planches(reglesDe(getState().game ?? { regles: REGLES_DU_JOUR })), []);
+  const n = pages.length;
   const aller = (k: number): void => {
     const b = bande.current;
     if (!b || k < 0 || k >= n) return;
@@ -189,14 +214,14 @@ export function Regles(): ReactElement {
         <>
           <Bouton genre="nu" inactif={i === 0} onClick={() => aller(i - 1)}>Avant</Bouton>
           <span className="r-points" role="tablist" aria-label="Les règles">
-            {PLANCHES.map((p, k) => <button key={p.titre} type="button" role="tab" aria-selected={k === i} aria-label={p.titre} onClick={() => aller(k)} />)}
+            {pages.map((p, k) => <button key={p.titre} type="button" role="tab" aria-selected={k === i} aria-label={p.titre} onClick={() => aller(k)} />)}
           </span>
           {i < n - 1 ? <Bouton id="regle-suivante" genre="or" onClick={() => aller(i + 1)}>Suite</Bouton> : <Bouton id="regles-jouer" genre="or" icone="banniere" onClick={() => jouer(1)}>Jouer&nbsp;!</Bouton>}
         </>
       }
     >
       <div className="regles" ref={bande} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
-        {PLANCHES.map((p, k) => (
+        {pages.map((p, k) => (
           <article key={p.titre} className={`regle${k === i ? ' la' : ''}`} aria-hidden={k !== i}>
             <div className="r-scene">{p.scene}</div>
             <div className="r-mots">

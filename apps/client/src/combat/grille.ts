@@ -29,7 +29,7 @@ export function hexDe(x: number, z: number): HexCoord | null {
   return mieux;
 }
 
-export type Teinte = 'rien' | 'portee' | 'chemin' | 'cible' | 'visee' | 'actif' | 'survol' | 'menace' | 'approche' | 'sort' | 'fosse' | 'allie';
+export type Teinte = 'rien' | 'portee' | 'chemin' | 'cible' | 'visee' | 'actif' | 'survol' | 'menace' | 'approche' | 'sort' | 'fosse' | 'allie' | 'rang';
 /* rvb, fond, bord */
 const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
   rien: [1, 0.96, 0.82, 0, 0.25],
@@ -44,10 +44,12 @@ const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
   sort: [0.45, 0.7, 1, 0.26, 0.9],
   fosse: [0.12, 0.2, 0.24, 0.75, 0.3],
   allie: [0.4, 0.75, 1, 0.2, 0.75],
+  /* où ranger ses troupes : la seule chose à voir, avant la bataille */
+  rang: [0.6, 1, 0.38, 0.42, 0.95],
 };
 
 /** Les cases où la pile en jeu peut se trouver ce tour-ci : elles forment un seul terrain, cerné d'un trait. */
-const TERRAIN = new Set<Teinte>(['portee', 'chemin', 'approche', 'actif']);
+const TERRAIN = new Set<Teinte>(['portee', 'chemin', 'approche', 'actif', 'rang']);
 
 /** Les six voisines, dans l'ordre des arêtes du dessin : E, SE, SO puis O, NO, NE. */
 export function voisines(h: HexCoord): HexCoord[] {
@@ -117,10 +119,11 @@ export class Grille {
       this.but.set([r, g, b, a], i * 4);
       this.bordBut[i] = e;
     }
-    const ouvert = t.includes('portee');
+    const range = t.includes('rang');
+    const ouvert = range || t.includes('portee');
     this.petit.value = petitEcran();
     /* sur un petit écran, ce qui est hors de portée s'assombrit : un fond négatif est un voile */
-    if (ouvert && this.petit.value) for (let i = 0; i < N; i++) if (t[i] === 'rien') this.but[i * 4 + 3] = -0.3;
+    if (range || (ouvert && this.petit.value)) for (let i = 0; i < N; i++) if (t[i] === 'rien') this.but[i * 4 + 3] = range ? -0.42 : -0.3;
     const dedans = (h: HexCoord): boolean => h.col >= 0 && h.col < HEX_COLS && h.row >= 0 && h.row < HEX_ROWS && TERRAIN.has(t[h.row * HEX_COLS + h.col]!);
     for (let i = 0; i < N; i++) {
       const h = { col: i % HEX_COLS, row: Math.floor(i / HEX_COLS) };

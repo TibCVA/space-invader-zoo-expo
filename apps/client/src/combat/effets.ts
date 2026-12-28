@@ -16,7 +16,8 @@ import { Blocs, Filantes } from './projections.js';
 export type SonCombat =
   | 'corde' | 'sifflement' | 'fleche' | 'lancer' | 'fracas' | 'lame' | 'griffe' | 'masse' | 'impact'
   | 'flamme' | 'explosion' | 'tonnerre' | 'vague' | 'givre' | 'ronces' | 'spectre' | 'soin' | 'faveur' | 'malefice'
-  | 'mort' | 'clameur' | 'pas' | 'galop' | 'ailes';
+  | 'mort' | 'clameur' | 'pas' | 'galop' | 'ailes'
+  | 'treuil' | 'catapulte' | 'impact_mur' | 'breche' | 'porte_brisee';
 
 /** Ce que les effets empruntent à la scène. */
 export interface Theatre {
@@ -539,6 +540,12 @@ export class Effets {
     this.viser(de, vers, haut, 0xffc27a, duree);
     await this.t.attendre(0.22);
     this.t.son('lancer', 1, de);
+    await this.pierre(de, vers, r, haut, duree);
+    this.fracasser(vers.clone().setY(this.t.sol + 0.15), 0.6);
+  }
+
+  /** La pierre en l'air, et sa traînée. */
+  async pierre(de: THREE.Vector3, vers: THREE.Vector3, r: number, haut: number, duree: number): Promise<void> {
     const g = new THREE.IcosahedronGeometry(r, 1);
     const q = g.attributes['position']!;
     for (let i = 0; i < q.count; i++) {
@@ -558,7 +565,18 @@ export class Effets {
     m.removeFromParent();
     g.dispose();
     m.material.dispose();
-    this.fracasser(vers.clone().setY(this.t.sol + 0.15), 0.6);
+  }
+
+  /** La pierre tombe court : la terre vole, rien ne casse. */
+  labourer(p: THREE.Vector3): void {
+    const { particules, cam } = this.t;
+    this.t.son('masse', 0.8, p);
+    this.trace(p, 0.45, [0, 0, 0x2a2118], 9);
+    cam.secouer(0.05);
+    this.souffleAuSol(p, 0.45, 0x8d7a58);
+    this.blocs.lancer(p.clone().setY(this.t.sol + 0.05), 12, 1.5, 0.05, 0x5a4630);
+    particules.emettre({ grain: 'debris', en: p, nombre: 34, couleur: 0x6b5236, couleur2: 0x4d6a2c, rayon: 0.12, vitesse: 1.6, vers: V(0, 2.4, 0), gravite: -7, duree: 1.1, taille: 0.06 });
+    particules.emettre({ grain: 'poussiere', en: p, nombre: 12, couleur: 0x9a8560, rayon: 0.2, vitesse: 0.5, vers: V(0, 0.9, 0), duree: 1.4, taille: 0.45 });
   }
 
   /** Boule de feu (ou de venin, ou de brume) : charge, vol, explosion. */

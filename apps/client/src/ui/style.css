@@ -260,6 +260,16 @@ a{color:#ffd879}
 .degats b{display:block;font-size:30px;line-height:1;color:#ff6a4a;-webkit-text-stroke:.6px #40100a}
 .degats small{display:block;font-size:14px;color:#ffe2c8}
 .mention{font-size:19px;color:#f5e6c0}
+/* l'état d'un ouvrage : une jauge de pierre, cerclée d'or quand la catapulte le vise */
+.ouvrage{position:absolute;left:0;top:0;width:44px;height:8px;border:1px solid #1a120a;border-radius:4px;background:#1a120acc;box-shadow:0 1px 3px #000a;will-change:transform}
+.ouvrage i{display:block;height:100%;width:calc(var(--k,1)*100%);border-radius:3px;background:linear-gradient(#efe6d2,#a89d86);transition:width .5s}
+.ouvrage.fendu i{background:linear-gradient(#ffb469,#c4481f)}
+/* chaque ouvrage debout offre une cible large comme le doigt */
+.pointage .ouvrage::before{content:'';position:absolute;left:50%;top:50%;width:38px;height:38px;translate:-50% -50%;border:2px dashed #ff9d6a;border-radius:50%;background:#ff5a2a2e;animation:mire 1.4s ease-in-out infinite}.pointage .ouvrage.mire::before{border-style:solid;border-color:#ffd77a;background:#ffc84a40}.pointage .pile{opacity:.35}
+@keyframes mire{50%{scale:1.12}}
+.ouvrage.mire{border-color:#ffd77a;box-shadow:0 0 0 1px #ffd77a,0 0 10px #ffb02e}
+.ouvrage.mire::after{content:'';position:absolute;left:50%;top:-15px;translate:-50% 0;border:6px solid transparent;border-top:9px solid #ffce5e;border-bottom:0;filter:drop-shadow(0 1px 1px #000)}
+@media (max-width:560px),(max-height:480px){.ouvrage{width:30px;height:7px}}
 .incantation{position:absolute;left:50%;top:17%;translate:-50% 0;font-family:var(--titre);font-weight:800;font-size:clamp(24px,4.6vw,46px);letter-spacing:.03em;white-space:nowrap;color:#fff8e6;text-shadow:0 0 22px var(--c),0 0 6px var(--c),0 3px 4px #000;pointer-events:none;animation:incanter 1.9s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes incanter{0%{opacity:0;scale:1.35}14%{opacity:1;scale:1}72%{opacity:1;scale:1.03}100%{opacity:0;scale:1.08}}
 @keyframes monter{0%{opacity:0;transform:translateY(14px) scale(.5)}14%{opacity:1;transform:translateY(-6px) scale(1.18)}28%{transform:translateY(-12px) scale(1)}72%{opacity:1}100%{opacity:0;transform:translateY(-52px)}}
@@ -271,9 +281,20 @@ a{color:#ffd879}
 .ordre .crea{border-width:2px;border-color:var(--c)}
 .ordre .crea::after{content:'';position:absolute;right:1px;top:1px;width:15px;height:16px;background:var(--ecu) center/contain no-repeat}
 .ordre .crea.tete1{--t:60px;border-color:#ffe09a;box-shadow:0 0 0 2px #ffce5e,0 0 16px #ffb83c}
+.tete-o{position:relative}.tete-o>svg{position:absolute;left:-3px;top:-3px;padding:1px;border-radius:50%;background:#0d1420;border:1px solid #ffce5e;pointer-events:none}
 .ordre .round{font:700 .78em/1.1 var(--titre);color:#ffe3a0;padding:0 6px;text-align:center}
 .cmd{position:absolute;left:50%;bottom:calc(12px + var(--hb));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:9px 12px}
 .cmd .icone{width:62px;height:64px;grid-template-rows:1fr auto;padding:4px 1px 5px}.cmd .icone svg{width:32px;height:32px}
+.rangement .btn{white-space:nowrap;padding:0 34px;min-height:64px;animation:appel 1.8s ease-in-out infinite}
+@keyframes appel{50%{box-shadow:0 0 0 3px #ffd77a66,0 0 26px #ffb02e}}
+/* Mimi, pendant le siège d'ouverture : elle parle à la place de la consigne, et se tait quand il y a une cible à choisir */
+.combat:has(+.lecon)>.consigne:not(.geste){display:none}.combat:has(>.consigne.geste)+.lecon{display:none}
+.lecon{position:absolute;left:0;right:0;margin:0 auto;bottom:calc(98px + var(--hb));width:min(640px,calc(100vw - 20px));display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 12px 9px 9px;text-align:left;font-size:1em;color:inherit;cursor:pointer;animation:parait .3s;pointer-events:auto}.lecon>svg{align-self:start;opacity:.7}.lecon .conte{line-height:1.3}
+.suite-siege{text-align:center;margin-top:6px}.suite-siege h3{color:#ffe3a0;margin-bottom:4px}
+/* le sort du round attend : il ne coûte rien, autant le voir */
+.sortilege{display:contents}.sortilege.pret .icone{border-color:#8fd0ff;box-shadow:0 0 0 1px #8fd0ff,0 0 14px #3f9dff;color:#dff1ff}
+.retraite{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.retraite section{display:grid;grid-template-rows:auto 1fr auto auto;gap:8px;padding:12px 14px}.retraite h4{display:flex;align-items:center;gap:8px;color:#ffe3a0}
+.note-sort{display:flex;align-items:center;gap:9px;margin-bottom:12px;padding:7px 12px;border:1px solid #6fb4e866;border-radius:8px;background:#12324a66}.note-sort svg{flex:none}
 .mot{font:700 12px/1 var(--texte);white-space:nowrap;text-shadow:0 1px 2px #000}.outils-c .mot{display:none}
 .chef{position:absolute;bottom:calc(12px + var(--hb));display:flex;gap:10px;align-items:center;padding:8px 12px 8px 8px;--t:62px}
 .chef.g{left:calc(10px + var(--hg))}.chef.d{right:calc(10px + var(--hd));flex-direction:row-reverse;padding:8px 8px 8px 12px;text-align:right}
@@ -454,6 +475,7 @@ a{color:#ffd879}
   .presentations{left:8px;right:8px;top:calc(70px + var(--ht));width:auto;max-width:460px;margin:0 auto;padding:9px 10px;gap:7px}.presentations h4{font-size:1.06em}.presentations .machine{display:none}.presentations ul{gap:6px}.presentations li{padding:4px 8px 4px 4px;gap:9px}.presentations li img{width:44px;height:50px}.presentations .mimi .medaillon{width:42px!important;height:42px!important}.presentations .mimi p{font-size:.98em}
   .duo,.duo.du-heros{grid-template-columns:minmax(0,1fr)}
   .accueil{background:linear-gradient(0deg,#05080ce0 6%,#05080ca6 34%,#05080c00 62%)}
+  .menu #siege{font-size:.95em;gap:8px;letter-spacing:0}.menu #siege small{margin-left:auto}
   .enseigne{align-self:end;padding:0;max-width:none;min-width:0;width:100%}.menu{width:100%}.pensee{display:none}.menu-bas{justify-content:space-between;flex-wrap:nowrap}.menu-bas .btn{padding:8px 3px;font-size:.78em;gap:4px;white-space:nowrap}.menu-bas svg,.menu-bas img{width:20px;height:20px}.menu .btn{white-space:nowrap;padding:12px 16px}
   .clans{grid-template-columns:minmax(0,1fr);gap:11px}.page>.corps:has(.clans){padding:10px 12px}.clan.granit,.clan.ermitage,.elu{grid-column:1;grid-row:auto}.elu{order:-1}
   .elu{display:grid;grid-template-columns:128px minmax(0,1fr)}.elu .effigie{height:100%;min-height:168px;max-height:230px;-webkit-mask:linear-gradient(270deg,#0000,#000 26%);mask:linear-gradient(270deg,#0000,#000 26%)}
@@ -465,6 +487,8 @@ a{color:#ffd879}
   /* tout ce qui n'est pas un ordre tient sur une ligne, sous l'ordre de passage : le champ garde ses quatre coins */
   .chef.g,.chef.d{--t:42px;padding:3px;bottom:auto;top:calc(66px + var(--ht));left:auto;right:calc(6px + var(--hd))}.combat:has(.chef.d) .chef.g{right:calc(62px + var(--hd))}.chef .txt{display:none}
   .cmd{width:min(calc(100% - 12px),540px);gap:5px;padding:6px;bottom:calc(8px + var(--hb))}.cmd .icone{flex:1;width:0;height:58px}.cmd .icone svg{width:30px;height:30px}
+  .lecon{left:8px;right:8px;width:auto;bottom:calc(84px + var(--hb));padding:5px 9px 5px 6px;gap:8px;font-size:.88em}.lecon .medaillon{width:46px!important;height:46px!important}
+  .rangement .btn{flex:3.4;padding:0 8px;min-height:58px;font-size:1.1em}.rangement .icone{flex:1}.retraite{grid-template-columns:1fr;gap:8px;margin:10px 0}
   .blason-cite{width:40px;height:40px}.face-a-face{gap:6px;--t:46px}.contre{font-size:1em}
   .outils.outils-c{top:calc(66px + var(--ht));flex-direction:row;gap:4px}.outils-c .icone{width:54px;height:50px;grid-template-rows:1fr auto;padding:3px 0 5px}.outils-c .icone svg{width:26px;height:26px}.outils-c .mot{display:block}
   .grimoire{grid-template-columns:1fr;gap:7px}.sort{display:grid;grid-template-columns:52px 1fr auto;text-align:left;gap:0 10px;padding:8px 10px}.sort .fond-sort{grid-row:1/3}.sort strong{align-self:end}.sort .effet{grid-column:2}.sort .mana{grid-column:3;grid-row:1/3;align-self:center}.sort>.ton-rouge{grid-column:2/4}
@@ -476,10 +500,12 @@ a{color:#ffd879}
   .lots{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.lot{grid-template-rows:52px auto;padding:3px 2px 6px}.lot img{width:70px;height:70px;margin-top:-14px}.lot b{font-size:.66em;letter-spacing:-.02em;hyphens:auto;overflow-wrap:anywhere}.lot .cout,.lot .refus,.lot>.petit{display:none}.crans{top:3px;right:3px;gap:2px}.crans i{width:5px;height:5px}
   .devis{grid-template-columns:64px 1fr;gap:4px 10px}.devis>img{width:84px;height:84px;margin:-8px -10px}.devis p{font-size:.86em}.fenetre>footer .devis .conte{display:none}.payer{grid-column:1/-1;display:flex;justify-content:space-between;min-width:0}
   .renfort{--t:40px;padding:5px 8px}.renfort .armee{flex:1;gap:3px;min-width:0}.renfort .cout{font-size:.74em}.renfort>.doux{display:none}
-  .fenetre{--l:100%}.fenetre>footer:has(#accepter-bilan) .btn{flex:1 1 auto}.cadre{border-width:16px;border-image-width:16px}.cadre>.fond{inset:-13px}
+  .fenetre{--l:100%}.fenetre>footer:has(#accepter-bilan,#vraie-partie) .btn{flex:1 1 auto}.fenetre>footer #vraie-partie{min-width:100%;order:-1}.cadre{border-width:16px;border-image-width:16px}.cadre>.fond{inset:-13px}
 }
 @media (min-width:500px){.troupe{grid-template-columns:repeat(7,minmax(0,96px))}}
 @media (max-width:389px){.actions .tiroir>svg{display:none}.entete{gap:5px}.entete .tiroir{gap:4px}.entete .date{padding:2px 6px}}
+/* un petit téléphone, barres du navigateur ouvertes : cinq boutons, et l'enseigne au-dessus */
+@media (max-width:620px) and (max-height:690px){.menu{gap:8px;margin-top:12px}.menu .btn{min-height:50px;padding-block:7px}.enseigne .sous-titre{display:none}.enseigne h1 img{width:min(100%,290px)}}
 @media (max-width:389px),(max-height:480px) and (max-width:700px){.tresor{gap:4px 6px;padding:9px}.tresor>div{gap:6px}.tresor img{width:32px}}
 @media (max-width:374px){.barre-heros .actions .icone:last-child{display:none}.entete .date{font-size:.8em}}
 @media (max-width:349px){.presentations .au-large{display:none}.entete .tiroir{min-width:0}.entete .tiroir>img{width:28px}.entete .tiroir>svg{display:none}.actions .tiroir>img{width:24px}.entete .date{padding:2px 6px;font-size:.78em}.tresor img{width:28px;height:28px}.tresor>div{min-height:36px}}
@@ -501,6 +527,8 @@ a{color:#ffd879}
   .garnisons{--t:32px;padding:5px 8px;gap:4px;flex:none}.garnisons .ligne{gap:4px}.garnisons .ligne>*{--t:32px!important}.crea b{font-size:.74em;padding:0 4px}
   .ordre{padding:4px 8px;top:calc(4px + var(--ht))}.ordre .crea{--t:33px}.ordre .crea.tete1{--t:42px}.chef{--t:44px;bottom:calc(6px + var(--hb));padding:5px}
   .cmd{left:auto;right:calc(6px + var(--hd));bottom:auto;top:50%;transform:translateY(-50%);flex-direction:column;gap:5px;padding:6px}:is(.cmd,.outils-c) .icone{width:54px;height:46px;grid-template-rows:1fr auto;padding:3px 0 4px}:is(.cmd,.outils-c) .icone svg{width:24px;height:24px}.mot,.outils-c .mot{display:block;font-size:11px}
+  .lecon{right:0;width:min(460px,56vw);bottom:calc(6px + var(--hb));font-size:.84em;padding:5px 9px 5px 6px}.lecon .medaillon{width:42px!important;height:42px!important}
+  .rangement{flex-direction:column-reverse}.rangement .btn{padding:0 10px;min-height:60px;font-size:.9em;white-space:normal;width:104px}.rangement .icone{width:100%}
   .menu{grid-template-columns:1fr 1fr;width:620px;margin-top:12px}.menu #reprendre{grid-column:1/-1}.menu .btn{min-height:50px}.enseigne{max-width:660px}.enseigne h1 img{width:300px}.pensee,.sous-titre{display:none}
   .clans{grid-template-columns:minmax(0,1fr) 250px minmax(0,1fr);gap:12px}.elu .effigie{height:120px}.elu .bio,.elu .suite{display:none}.elu .mots{padding:0 12px 10px;margin-top:-34px}.elu h2{font-size:1.4em}.clan>header{min-height:0}.clan>header img{width:48px;height:44px}.clan>header p{display:none}.cousins{grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px}
   .fiche{top:calc(62px + var(--ht));width:290px;max-height:calc(100% - 76px - var(--barre,67px) - var(--ht) - var(--hb));overflow-y:auto}
@@ -566,7 +594,7 @@ body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.treso
 .regle ul{list-style:none;margin:0;padding:0;display:grid;gap:11px}.regle ul li{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center;line-height:1.35;font-size:clamp(1em,1.3vw,1.18em)}
 .r-dit{display:flex;align-items:center;gap:13px;margin-top:18px}.r-dit .medaillon{width:62px;height:62px}.r-dit .conte{font-size:1.24em;line-height:1.25}
 .r-scene figure{margin:0;display:grid;justify-items:center;gap:6px;text-align:center}.r-scene figcaption{line-height:1.2;color:#ffe9b4;font-weight:600;text-shadow:0 2px 6px #000}.r-scene figcaption b{display:block;font-weight:400;font-size:.86em;color:#d8e6d0}
-.r-but{display:flex;align-items:center;gap:2%}.r-but .fort{width:44%;max-height:330px;object-fit:contain}.r-epees{animation:battre 1.6s infinite}
+.r-but{display:flex;align-items:center;gap:2%}.r-but .fort{width:44%;min-width:0;flex:0 1 44%;max-height:330px;object-fit:contain}.r-epees{animation:battre 1.6s infinite}
 .r-duo{display:flex;align-items:center;gap:4%;justify-content:center;width:100%}.r-duo img{height:clamp(130px,30vh,270px);max-width:100%;object-fit:contain;border-radius:12px}
 .r-tour{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.r-tour li{display:grid;justify-items:center;align-content:center;gap:8px;width:clamp(86px,9.4vw,128px);height:clamp(94px,10.4vw,138px);border-radius:14px;border:1px solid #a17a3a;background:linear-gradient(180deg,#2b3950f5,#121a27f5);box-shadow:0 8px 20px #000a}.r-tour li:last-child{border-color:#ffd27a;background:linear-gradient(180deg,#6b4c1cf5,#2d1f0af5)}
 .r-semaine{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:2.6fr repeat(6,1fr);gap:clamp(4px,.7vw,9px);width:100%}.r-semaine li{display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:6px;height:clamp(170px,32vh,270px);border-radius:10px;border:1px solid #7a5c2b;background:#121a27f0;padding:8px 2px}.r-semaine .lundi{border-color:#ffd27a;background:linear-gradient(180deg,#5b4119f5,#1a1610f5)}.r-semaine b{color:#ffe3a0;font-size:.92em}.r-semaine span{position:relative;width:100%;height:100%;min-height:0}.r-semaine span img{position:absolute;object-fit:contain}.r-semaine span img:nth-child(1){width:76%;height:66%;left:20%;top:0}.r-semaine span img:nth-child(2){width:58%;height:52%;left:0;bottom:0}.r-semaine span img:nth-child(3){width:54%;height:48%;right:0;bottom:0}.r-semaine .sou{height:clamp(26px,4vw,44px)}

@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import type { TownUid } from '@auvergne/engine';
 import { jetonDe, retenirJeton } from './online/api.js';
 
-const SIMPLES = ['nouvelle-partie', 'charger', 'codex', 'regles', 'options', 'en-ligne', 'partie'] as const;
+const SIMPLES = ['nouvelle-partie', 'charger', 'codex', 'regles', 'options', 'en-ligne', 'siege', 'partie'] as const;
 
 export type Route =
   | { readonly name: 'accueil' }

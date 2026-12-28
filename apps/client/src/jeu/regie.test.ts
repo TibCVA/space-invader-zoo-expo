@@ -349,6 +349,28 @@ describe('ce qui arrive du serveur', () => {
     await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
   });
 
+  it('sorti du siège d’ouverture puis revenu aussitôt : il s’ouvre ; sorti pour de bon, rien ne recouvre l’accueil', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    void regie.ouvrirLeSiege();
+    regie.quitterLeSiege();
+    await regie.ouvrirLeSiege();
+    expect(etat()).toMatchObject({ lieu: 'combat', chargement: null });
+    expect(scenes.combat).toHaveBeenCalledTimes(1);
+    regie.quitterLeSiege();
+    /* le voile tombait déjà */
+    let tombe = (): void => undefined;
+    Object.assign(regie.moteur, { voiler: () => new Promise<void>((r) => (tombe = r)) });
+    const ouverture = regie.ouvrirLeSiege();
+    await vi.waitFor(() => expect(etat().lieu).toBe('combat'), { timeout: 20000 });
+    regie.quitterLeSiege();
+    Object.assign(regie.moteur, { voiler: () => Promise.resolve() });
+    tombe();
+    await ouverture;
+    await new Promise((r) => setTimeout(r, 250));
+    expect(etat()).toMatchObject({ lieu: 'menu', chargement: null });
+    expect(getState().game).toBeNull();
+  });
+
   it('en pleine bataille, l’écran suit celle du serveur', async () => {
     await ouvrir((g) => bataille(g));
     await vi.waitFor(() => expect(etat().prelude).not.toBeNull());
