@@ -2984,6 +2984,87 @@
    "hauteur": 640,
    "octets": 79792,
    "sha256": "d63fd8a1cb244ea7cc2bd8b8206602b2d23e4cec6597774b179398e93cf1ac4d"
+  },
+  {
+   "clef": "creature_heros_anastasia",
+   "fichier": "creatures/heros_anastasia.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 78216,
+   "sha256": "cc1425db3a3da55a0380b6a604d6d1e29f28fb1f396f81cdf1312289e6637713"
+  },
+  {
+   "clef": "creature_heros_auguste",
+   "fichier": "creatures/heros_auguste.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 73512,
+   "sha256": "ac3db586c871526357aba4d4f3c941d71bebb6682aca6a89c4570313521d3392"
+  },
+  {
+   "clef": "creature_heros_caroline",
+   "fichier": "creatures/heros_caroline.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 58998,
+   "sha256": "8d92669019591b2377ad85f2d953f65168bd479417df4a3f3b102ea94ce1c538"
+  },
+  {
+   "clef": "creature_heros_clotilde",
+   "fichier": "creatures/heros_clotilde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 78604,
+   "sha256": "982d725ada7f0b754074e3abf1aa91c6f87b4adc805d5b8906b26b69ee2aa1c5"
+  },
+  {
+   "clef": "creature_heros_georges",
+   "fichier": "creatures/heros_georges.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 83628,
+   "sha256": "6eca3496a4c47ed9f2828fc0c8d9c1d3ea87040e5dd07d0916288b69d2819c7e"
+  },
+  {
+   "clef": "creature_heros_loic",
+   "fichier": "creatures/heros_loic.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 73526,
+   "sha256": "ea8bde15991b3bab013b1ef5ece50beb1991766951d100f24ebb3e3c1c9724d8"
+  },
+  {
+   "clef": "creature_heros_matthieu",
+   "fichier": "creatures/heros_matthieu.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 86966,
+   "sha256": "79cd3ac0801cef7af078a36c62242869e9e23580e65a1c0a12b59b960a9bd721"
+  },
+  {
+   "clef": "creature_heros_thibaut",
+   "fichier": "creatures/heros_thibaut.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 70180,
+   "sha256": "a1b6d8505626ddcb255de25966d19916dce5f4d2fb6044f158c6f0e684c3bdc2"
+  },
+  {
+   "clef": "creature_heros_thomas",
+   "fichier": "creatures/heros_thomas.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 76928,
+   "sha256": "07c4d57f6469d3d10946fd9ebd5a5819d50c09b9bd1f183fa6e565c7af571843"
   }
  ]
 }
