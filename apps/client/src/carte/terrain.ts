@@ -270,15 +270,18 @@ export class Terrain {
           float an=q.y*8.5+(menu-.5)*.25; float andain=mix(.5,.5+.5*sin(an*6.283),smoothstep(.75,.25,fwidth(an))); vec3 tf=ti>1.-cu*.45?blond*mix(vec3(.89,.85,.74),vec3(1.33,1.2,1.22),andain):ti<1.16-cu&&cu>.6?mix(vec3(.13,.075,.04),vec3(.27,.165,.09),andain):regain*mix(vec3(.74,.77,.71),vec3(1.33,1.07,1.24),andain); tein=mix(tein,tf,foin*.8); }
         sol.c=mix(sol.c,tein*lh,.72); sol.c*=.8+.4*moyen;
         /* la lande, et ce qu'elle gagne sur les prés de son pays */
-        float ta=vPays[1].a; float lande=max(ma.r,ta>.01?libre*smoothstep(.1,-.08,bruits(xz*.21+70.)-mix(.2,.8,ta)):0.);
+        float ta=vPays[1].a; float lande=max(ma.r,ta>.01?libre*smoothstep(.09,-.05,bruits(xz*.21+70.)+(moyen-.5)*.2+(menu-.5)*.1-mix(.2,.8,ta)):0.);
         couche(sol,7.,xz,.5,smoothstep(.25,.75,lande),.95,.6);
-        if(lande>.02){ float br=smoothstep(.42,.72,bruits(xz*2.6)); sol.c=mix(sol.c,mix(vPays[3].rgb,vPays[4].rgb,br*.8),smoothstep(.3,.8,lande)*mix(.6,.85,smoothstep(0.,.3,ta))); }
+        if(lande>.02){ float br=smoothstep(.42,.72,bruits(xz*2.6)), epais=smoothstep(0.,.3,ta); vec3 fl=mix(vPays[3].rgb,vPays[4].rgb,br*.8);
+          /* un tapis de pays garde son grain : la litière et les touffes se voient sous la couleur */
+          if(epais>0.){ couche(sol,1.,xz,.62,lande*epais*(.35+.4*moyen),.95,.8); fl*=mix(1.,clamp(dot(sol.c,vec3(.3,.6,.1))/.075,.35,1.7)*(.72+.5*moyen),epais); }
+          sol.c=mix(sol.c,fl,smoothstep(.3,.8,lande)*mix(.6,.88,epais)); }
         couche(sol,1.,xz,.45,pe.a*.96,.95,.7); sol.c*=mix(vec3(1.),vPays[6].rgb*4.,pe.a);
         couche(sol,6.,xz,.4,smoothstep(.2,.8,ma.b)*.9,.6,.6);
         /* un marais : de la mousse, et des flaques qui prennent le ciel */
         float marais=smoothstep(.25,.75,ma.b)*(1.-smoothstep(.1,.5,max(pe.r,pe.g))); float flaque=smoothstep(.54,.6,bruits(xz*.95+7.))*marais*step(pente,.12);
         /* les mares : de vraies nappes dans les creux d'un pays de tourbe, cernées de vase */
-        float tourbe=vPays[2].a; if(tourbe>.01){ float m=bruits(xz*.34+7.)+tourbe*.2+(menu-.5)*.03, l=libre*smoothstep(.05,.02,pente); sol.c*=1.-.55*l*smoothstep(.75,.8,m); flaque=max(flaque,l*smoothstep(.795,.81,m)); }
+        float tourbe=vPays[2].a; if(tourbe>.01){ float m=bruits(xz*.3+7.)+tourbe*.27+(menu-.5)*.04, l=libre*smoothstep(.05,.02,pente); sol.c*=1.-.55*l*smoothstep(.75,.8,m); flaque=max(flaque,l*smoothstep(.795,.81,m)); }
         sol.c=mix(sol.c,mix(vec3(.10,.15,.045),vec3(.23,.25,.08),moyen)*(.6+1.3*dot(sol.c,vec3(.3,.6,.1))/.12*.5),marais*.72);
         /* rochers et falaises : la pierre par plaques, en lits superposés ; l'herbe reprend les replats */
         if(max(roche,fal)>.01){ float ro=roche*(1.-smoothstep(.9,.985,nMonde.y)*smoothstep(.42,.6,moyen)*.75);

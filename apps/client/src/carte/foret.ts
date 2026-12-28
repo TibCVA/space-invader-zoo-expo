@@ -120,7 +120,7 @@ const ESSENCES = {
   bouleau: { faire: essences.bouleau, graines: [1, 5], taille: 1.22 },
   pin: { faire: essences.pin, graines: [4, 9], taille: 1.45 },
   buisson: { faire: essences.buisson, graines: [2, 5, 6], taille: 0.4 },
-  peuplier: { faire: essences.peuplier, graines: [2, 6], taille: 1.95 },
+  peuplier: { faire: essences.peuplier, graines: [2, 6], taille: 2.7 },
   genevrier: { faire: essences.genevrier, graines: [1, 4], taille: 0.62 },
   genet: { faire: essences.genet, graines: [1, 3], taille: 0.44 },
   rosier: { faire: essences.rosier, graines: [2, 5], taille: 0.42 },
@@ -130,7 +130,7 @@ const ESSENCES = {
 } as const;
 export type Espece = keyof typeof ESSENCES;
 /** Au loin, trois silhouettes suffisent ; la teinte et la carrure font le reste. */
-const DE_LOIN: Partial<Record<Espece, readonly [Espece, number, number, number, number?]>> = { sapin: ['sapin', 1, 1, 1], hetre: ['hetre', 1, 1, 1], bouleau: ['hetre', 1.35, 1.2, 1.4], buisson: ['hetre', 0.85, 0.85, 0.95], chene: ['chene', 1, 1, 1], pin: ['chene', 0.78, 0.96, 1.35], peuplier: ['chene', 1, 1, 1, 0.42], genevrier: ['sapin', 1.1, 1.1, 1.1, 0.8], genet: ['hetre', 3.4, 1.8, 0.6], rosier: ['hetre', 2.8, 0.95, 2.4], chandelle: ['chandelle', 1, 1, 1] };
+const DE_LOIN: Partial<Record<Espece, readonly [Espece, number, number, number, number?]>> = { sapin: ['sapin', 1, 1, 1], hetre: ['hetre', 1, 1, 1], bouleau: ['hetre', 1.35, 1.2, 1.4], buisson: ['hetre', 0.85, 0.85, 0.95], chene: ['chene', 1, 1, 1], pin: ['chene', 0.78, 0.96, 1.35], peuplier: ['chene', 1, 1, 1, 0.34], genevrier: ['sapin', 1.1, 1.1, 1.1, 0.8], genet: ['hetre', 3.4, 1.8, 0.6], rosier: ['hetre', 2.8, 0.95, 2.4], chandelle: ['chandelle', 1, 1, 1] };
 
 /** Les plantes basses : case de l'atlas, largeur, hauteur. */
 const PLANTES: readonly (readonly [number, number, number])[] = [
