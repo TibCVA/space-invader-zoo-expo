@@ -14,7 +14,7 @@ import { revisiteDe } from '../screens/visite.js';
 import { annulerChemin, confirmerChemin, dispatch, previsualiserChemin, selectionner, useApp } from '../state/store.js';
 import type { Selection } from '../state/types.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
-import { MiniCarte } from './minicarte.js';
+import { GrandeCarte, MiniCarte } from './minicarte.js';
 import { Rencontre } from './rencontre.js';
 import { SuiviQuetes } from './quetes.js';
 import { regie } from './regie.js';
@@ -22,7 +22,7 @@ import { imageDuLieu, nomDuLieu } from './recits.js';
 import { Journal, MenuPartie, Royaume } from './royaume.js';
 import { FenetreTablee } from './tablee.js';
 
-export type Volet = 'heros' | 'sorts' | 'royaume' | 'journal' | 'menu' | 'table' | null;
+export type Volet = 'heros' | 'sorts' | 'royaume' | 'journal' | 'carte' | 'menu' | 'table' | null;
 
 /** Ce que l'on regarde : un lieu, une cité, un héros ou un coin de lande. */
 type Regarde = { quoi: 'objet'; uid: string } | { quoi: 'heros'; uid: string } | { quoi: 'case'; col: number; row: number };
@@ -126,6 +126,9 @@ export function EcranAventure(): ReactElement | null {
         case 'r':
           setVolet('royaume');
           break;
+        case 'm':
+          setVolet('carte');
+          break;
         case 'e':
           document.getElementById('fin-du-tour')?.click();
           break;
@@ -159,10 +162,14 @@ export function EcranAventure(): ReactElement | null {
           <Icone nom="menu" titre="Menu" aide="Sauvegarder, options, retour à l’accueil." onClick={() => setVolet('menu')} />
           <Icone nom="banniere" titre="Royaume" touche="R" aide="Vos cités, vos héros, vos revenus et vos rivaux." onClick={() => setVolet('royaume')} />
           <Icone nom="parchemin" titre="Quêtes et journal" touche="J" aide="Les Trois Rochers, le Trésor de Cervières, et tout ce qui s’est passé." onClick={() => setVolet('journal')} />
-          <Icone nom="loupe" titre="Vue d’ensemble" aide="Prendre de la hauteur, puis revenir." onClick={() => vueLarge()} />
+          {telephone ? (
+            <Icone id="bouton-carte" nom="carte" titre="Carte du pays" aide="Châteaux, héros et combats des terres connues." onClick={() => setVolet('carte')} />
+          ) : (
+            <Icone nom="loupe" titre="Vue d’ensemble" aide="Prendre de la hauteur, puis revenir." onClick={() => vueLarge()} />
+          )}
         </div>
         <aside className="flanc">
-          <MiniCarte g={g} monde={monde} moi={moi} />
+          <MiniCarte g={g} monde={monde} moi={moi} heros={mien} agrandir={() => setVolet('carte')} />
           <SuiviQuetes g={g} monde={monde} moi={moi} ouvrir={() => setVolet('journal')} />
           <div className="tuile rang" aria-label="Vos héros">
             {joueur.heroes.map((u) => {
@@ -187,6 +194,7 @@ export function EcranAventure(): ReactElement | null {
       {volet === 'sorts' && mien ? <Grimoire uid={mien.uid} fermer={() => setVolet(null)} viser={setCibler} /> : null}
       {volet === 'royaume' ? <Royaume fermer={() => setVolet(null)} /> : null}
       {volet === 'journal' ? <Journal fermer={() => setVolet(null)} /> : null}
+      {volet === 'carte' ? <GrandeCarte g={g} monde={monde} moi={moi} heros={mien} fermer={() => setVolet(null)} /> : null}
       {volet === 'menu' ? <MenuPartie fermer={() => setVolet(null)} table={() => setVolet('table')} /> : null}
       {volet === 'table' && enLigne ? <FenetreTablee code={enLigne} fermer={() => setVolet(null)} /> : null}
       {niveau?.pendingLevelUp && !volet ? <Niveau uid={niveau.uid} /> : null}
