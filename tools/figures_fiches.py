@@ -191,7 +191,7 @@ RETOUCHES: dict[str, dict] = {}
 
 
 def r(nom, **o):
-    RETOUCHES[nom] = o
+    RETOUCHES.setdefault(nom, {}).update(o)
 
 
 r('granit_t2_frappe', echelle=1.1)
@@ -213,6 +213,9 @@ r('heros_loic', membres=[(270, 720, 185, 885, 44, 0), (340, 690, 410, 900, 44, .
 r('heros_matthieu', membres=[(300, 690, 200, 890, 44, 0), (400, 700, 455, 880, 44, .5), (690, 700, 635, 900, 44, .85), (790, 680, 875, 880, 44, .35)])
 r('heros_thibaut', membres=[(300, 690, 220, 885, 52, 0), (410, 700, 465, 880, 52, .5), (690, 680, 810, 900, 52, .85), (610, 700, 565, 895, 52, .35)])
 r('heros_thomas', membres=[(270, 700, 180, 890, 48, 0), (390, 720, 495, 875, 48, .5), (610, 680, 620, 900, 48, .85), (800, 620, 780, 770, 48, .35)])
+# leur cape tire vers le vermillon ; leur monture n'a rien de roux, tout le rouge est donc de l'étoffe
+for _n in ('auguste', 'loic'):
+    r(f'heros_{_n}', teint=[('rouge', None)])
 
 
 def _vague4():
