@@ -214,11 +214,11 @@ export function pleins(p: Uint8Array, cote: number): Uint8Array {
   return p;
 }
 
-/** Où est le haut du corps sur sa toile, et à combien au-dessus des pieds. */
-function teteDe(p: Uint8Array | null): readonly [number, number] {
+/** Où est le haut du corps sur sa toile, et à combien au-dessus des pieds ; une aile levée n'est pas une tête, le corps entier compte alors. */
+function teteDe(p: Uint8Array | null, ailee: boolean): readonly [number, number] {
   const haut = p ? Math.floor(p.indexOf(1) / POCHOIR) : -1;
   if (haut < 0) return [0, 0.8];
-  const bas = haut + Math.ceil((POCHOIR * (1 - MARGE) - haut) * 0.16);
+  const bas = haut + Math.ceil((POCHOIR * (1 - MARGE) - haut) * (ailee ? 1 : 0.16));
   let [n, x] = [0, 0];
   for (let i = haut * POCHOIR; i < bas * POCHOIR; i++) if (p![i]) [n, x] = [n + 1, x + (i % POCHOIR) + 0.5];
   return [x / n / POCHOIR - 0.5, 1 - (haut + bas) / 2 / POCHOIR - MARGE];
@@ -359,7 +359,7 @@ export class Figurine {
     /* le relevé d'un membre est pris à la cheville : la semelle est un peu plus bas */
     const pieds = a.appuis ?? a.membres.map(([, , x, cheville, l]) => [x, cheville - 0.022, l] as const);
     const pochoir = m.peint && m.matiere.map ? pochoirDe(nom, m.matiere.map.image) : null;
-    const [x, v] = teteDe(pochoir);
+    const [x, v] = teteDe(pochoir, /aile|rapace|serpent/.test(morpho.allure));
     return { mesh, u, pochoir, e, haut: y(a.haut), tete: [avance + x * e, v], pieds: pieds.map(([x, v, l]) => [avance + x * e, y(v), l * e] as const) };
   }
 
@@ -606,8 +606,8 @@ export class Figurine {
       u.uMort.value = Math.max(0, (t - 0.4) / 0.6);
     }
     /* la pose de frappe arrive au plus vif de l'élan, un peu avant le contact ; un tireur vise d'emblée, un lanceur a lâché */
-    const [de, a] = g.g === 'assaut' ? [0.31, 0.7] : g.g === 'tir' || g.g === 'sort' ? [frappe ? 0.2 : 0.02, 0.74] : [2, 2];
-    if (g.g !== 'mort' && g.g !== 'releve') this.montrer(t >= de && t < a ? this.frappe : this.repos, (t < a ? 0.1 : 0.17) * g.duree);
+    const [de, a] = g.g === 'assaut' ? [0.3, 0.7] : g.g === 'tir' || g.g === 'sort' ? [frappe ? 0.2 : 0.02, 0.74] : [2, 2];
+    if (g.g !== 'mort' && g.g !== 'releve') this.montrer(t >= de && t < a ? this.frappe : this.repos, (t < a ? 0.08 : 0.17) * g.duree);
     if (frappe) {
       /* déjà tendue par le peintre, elle s'étire moins, et se déploie en arrivant */
       frappe.u.uAssaut.value = u.uAssaut.value * 0.5;
