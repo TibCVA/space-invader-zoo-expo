@@ -217,7 +217,7 @@ export function manchette({ acte, qui, quoi = '', chez }: Fait): string {
     case 'capitale':
       return chez === 'vous' ? `${qui} vous prend ${quoi}` : chez ? `${qui} chasse ${chez} ${/^(Le|Les) /.test(quoi) ? quoi : deNom(quoi)}` : `${qui} s’empare ${deNom(quoi)}`;
     case 'sceau':
-      return `${qui} tient le ${quoi}`;
+      return chez === 'vous' ? `${qui} vous prend le ${quoi}` : `${qui} tient le ${quoi}`;
     case 'ruine':
       return `La maison ${deNom(qui)} s’éteint`;
     case 'duel':

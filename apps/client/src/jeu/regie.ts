@@ -396,7 +396,7 @@ export class Regie {
     const c = this.carte;
     if (!g || !moi || !c || !world) return;
     this.lot++;
-    const avant = { setup: getState().setup, cites: this.cites };
+    const avant = { setup: getState().setup, biens: this.biens };
     const m = this.memoire(g, moi, world);
     if (evs.some((e) => e.type === 'HeroMoved' || e.type === 'TurnEnded')) this.seRetirer();
     m.attente.push(...batailles(evs, g, avant.setup, moi));
@@ -501,8 +501,8 @@ export class Regie {
     return nom ? (chefDe(g, getState().setup, p) ? `${nom} (ordinateur)` : nom) : null;
   }
 
-  /** les cités du joueur au dernier calme : une prise ne dit pas à qui */
-  private cites: ReadonlySet<TownUid> = new Set();
+  /** les cités et les Sceaux du joueur au dernier calme : une prise ne dit pas à qui */
+  private biens: ReadonlySet<string> = new Set();
   private souvenir: { partie: string; m: Memoire } | null = null;
   private memoire(g: GameState, moi: PlayerId, world: WorldMap): Memoire {
     const partie = `${g.id}:${moi}`;
@@ -561,7 +561,7 @@ export class Regie {
   private matin(): void {
     const { game: g, localPlayer: moi, world, setup } = getState();
     if (!g || !moi || !world || this.etat.lire().passation || g.phase === 'termine') return;
-    this.cites = new Set(g.players[moi]?.towns);
+    this.biens = new Set<string>([...(g.players[moi]?.towns ?? []), ...(g.players[moi]?.seals ?? [])]);
     if (g.activePlayer !== moi || this.etat.lire().lieu !== 'carte') return;
     const m = this.memoire(g, moi, world);
     const { partie } = this.souvenir!;
@@ -577,7 +577,13 @@ export class Regie {
     actualiser(m, g, setup, moi, this.enLigne);
     const n = nouvelleDuMatin(m, g, setup, moi);
     retenir(partie, m);
-    if (n) void pause(1500 * this.hate).then(() => encore() && this.annoncer(annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' })));
+    if (n) void this.crier(annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' }), encore);
+  }
+  /** Une nouvelle de loin ne presse pas : elle attend que le temps qu'il fait, ou un butin, ait fini de parler. */
+  private async crier(a: Annonce, encore: () => boolean): Promise<void> {
+    await pause(1500 * this.hate);
+    for (let i = 0; i < 20 && encore() && this.etat.lire().annonces.length; i++) await pause(500 * this.hate);
+    if (encore()) this.annoncer(a);
   }
   /** Les présentations sont faites : on ne les refait pas en rouvrant la partie. */
   seRetirer(): void {

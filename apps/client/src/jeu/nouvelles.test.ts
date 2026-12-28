@@ -4,6 +4,7 @@ import { applyCommand, createGame, startCombat, type GameEvent, type GameSetup, 
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { setupDePapier } from '../online/serveur-de-papier.js';
+import { raconter } from './recits.js';
 import { actualiser, batailles, memoireNeuve, nouvelleDuMatin, type Gazette, type Memoire } from './nouvelles.js';
 
 let world: WorldMap;
@@ -51,7 +52,7 @@ describe('les nouvelles du matin', () => {
     neutres()[0]!.owner = elle;
     mines('granit')[0]!.owner = elle;
     g.seals['pamole']!.owner = elle;
-    expect(matin()!.acte).toBe('sceau');
+    expect(matin()).toMatchObject({ acte: 'sceau', titre: expect.stringMatching(/^Agathe tient le Sceau .*\(\d sur 3\)$/) as string });
     expect(matin()!.acte).toBe('bourg');
     /* la carrière d'avant-hier n'est plus une nouvelle */
     expect(matin()).toBeNull();
@@ -119,6 +120,30 @@ describe('les nouvelles du matin', () => {
     expect(matin()).toBeNull();
     neutres()[1]!.owner = elle;
     expect(matin()!.acte).toBe('bourg');
+  });
+});
+
+describe('ce qui n’attend pas le matin', () => {
+  const avis: GameEvent = { type: 'Notice', severity: 'danger', portee: 'publique', player: null, text: 'La même chose, en officiel.' } as GameEvent;
+  const dire = (e: GameEvent, biens: string[] = []) => {
+    const evs = [e, { ...avis }];
+    return evs.map((_, i) => raconter(evs, i, g, moi, { setup, biens: new Set(biens) }));
+  };
+  it('votre cité ou votre Sceau perdus, c’est le voleur qui l’annonce, une seule fois', () => {
+    const t = neutres()[0]!;
+    const [a, doublon] = dire({ type: 'TownCaptured', town: t.uid, by: elle }, [t.uid]);
+    expect(a).toMatchObject({ titre: `Agathe vous prend ${t.name}`, image: '/img/portraits/agathe.webp' });
+    expect(doublon).toBeNull();
+    const [s, encore] = dire({ type: 'SealTaken', seal: 'pamole', by: elle }, ['pamole']);
+    expect(s!.titre).toMatch(/^Agathe vous prend le Sceau/);
+    expect(encore).toBeNull();
+  });
+  it('ce qui n’était pas à vous attendra les nouvelles', () => {
+    expect(dire({ type: 'TownCaptured', town: neutres()[0]!.uid, by: elle })).toEqual([null, null]);
+    expect(dire({ type: 'SealTaken', seal: 'pamole', by: elle })).toEqual([null, null]);
+  });
+  it('une maison qui s’éteint a le dernier mot', () => {
+    expect(dire({ type: 'PlayerDefeated', player: elle } as GameEvent)[0]).toMatchObject({ titre: 'La maison d’Agathe s’éteint', image: '/img/portraits/agathe.webp' });
   });
 });
 

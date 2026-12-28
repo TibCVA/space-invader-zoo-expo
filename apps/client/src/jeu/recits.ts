@@ -1,11 +1,11 @@
 /** Des événements du moteur aux vignettes : une image, un titre, une phrase. */
 import { ARTIFACTS, BUILDINGS, CREATURES, HEROES, manchette as titreDuFait, type Acte } from '@auvergne/content';
 import { OBJECT_KIND_LABELS, playerName, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
-import type { GameEvent, GameSetup, GameState, MapObject, PlayerId, Resources, TownUid } from '@auvergne/engine';
+import type { GameEvent, GameSetup, GameState, MapObject, PlayerId, Resources } from '@auvergne/engine';
 import { modeleDe } from '../cite/plan.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 import { couleurDe, imgHeros } from '../ui/bases.js';
-import { chefDe, motDuChef } from './nouvelles.js';
+import { chefDe, motDuChef, nomDuSceau } from './nouvelles.js';
 
 export interface Annonce {
   clef: number;
@@ -91,7 +91,8 @@ export const annonce = (a: Omit<Annonce, 'clef'>): Annonce => ({ clef: clefs++, 
 /** Ce que le joueur tenait avant ces nouvelles, et qui joue qui. */
 export interface Contexte {
   setup: GameSetup | null;
-  cites: ReadonlySet<TownUid>;
+  /** ses cités et ses Sceaux */
+  biens: ReadonlySet<string>;
 }
 
 export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi: PlayerId, avant?: Contexte): Annonce | null {
@@ -106,6 +107,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     const mot = motDuChef(g, setup, p, acte);
     return mot ? poser({ titre, texte: mot, image: imgHeros(chefDe(g, setup, p)!), couleur: couleurDe(p), longue: true, son: 'alerte' }) : null;
   };
+  const perdu = (p: PlayerId, acte: Acte, quoi: string | undefined): Annonce | null => parLeChef(p, acte, titreDuFait({ acte, qui: playerName(g, p), quoi, chez: 'vous' }));
   switch (e.type) {
     case 'ObjectVisited': {
       const h = g.heroes[e.hero];
@@ -150,7 +152,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       taire(i + 1);
       /* une cité d'autrui attendra les nouvelles du matin ; la vôtre, non */
       if (!aMoi && chefDe(g, setup, e.by))
-        return avant?.cites.has(e.town) ? parLeChef(e.by, 'bourg', titreDuFait({ acte: 'bourg', qui: playerName(g, e.by), quoi: t?.name, chez: 'vous' })) : null;
+        return avant?.biens.has(e.town) ? perdu(e.by, 'bourg', t?.name) : null;
       return poser({
         titre: aMoi ? `${t?.name ?? 'La cité'} est à vous !` : `${t?.name ?? 'Une cité'} est tombée`,
         texte: aMoi ? 'Votre bannière monte au donjon. Quelqu’un a déjà commandé à boire.' : `${g.players[e.by]?.name ?? 'Une maison'} y a planté sa bannière.`,
@@ -177,8 +179,9 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       return poser({ titre: `${d?.name ?? 'Un héros'} vous rejoint`, texte: d?.devise ? `« ${d.devise} »` : 'Solde payée, bottes cirées, on part quand vous voulez.', image: `/img/portraits/${h.def}.webp`, longue: true, son: 'recrutement' });
     }
     case 'SealTaken':
-      if (e.by !== moi && chefDe(g, setup, e.by)) taire(i + 1);
-      return null;
+      if (e.by === moi || !chefDe(g, setup, e.by)) return null;
+      taire(i + 1);
+      return avant?.biens.has(e.seal) ? perdu(e.by, 'sceau', nomDuSceau(g, e.seal)) : null;
     case 'PlayerDefeated':
       taire(i + 1);
       return parLeChef(e.player, 'ruine', titreDuFait({ acte: 'ruine', qui: playerName(g, e.player) })) ?? poser({ titre: `${g.players[e.player]?.name ?? 'Une maison'} s’éteint`, texte: 'Sa bannière est décrochée, pliée, et rangée sans un mot.', image: '/img/carte/garde.webp', longue: true, son: 'alerte' });

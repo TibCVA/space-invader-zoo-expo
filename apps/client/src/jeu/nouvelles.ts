@@ -5,7 +5,7 @@
  * récit du moteur. Une bannière sur une cité ou un Sceau se voit de tous ; le reste se dit sans adresse.
  */
 import { gazette, HEROES, manchette, type Acte } from '@auvergne/content';
-import { fogAt, HERO_DOWN_DAYS, playerName, type GameEvent, type GameSetup, type GameState, type HeroId, type HeroInstance, type HeroUid, type ObjectUid, type PlayerId, type TownUid, type WorldMap } from '@auvergne/engine';
+import { fogAt, HERO_DOWN_DAYS, playerName, SEALS_REQUIRED, type GameEvent, type GameSetup, type GameState, type HeroId, type HeroInstance, type HeroUid, type ObjectUid, type PlayerId, type WorldMap } from '@auvergne/engine';
 
 export interface Nouvelle {
   acte: Acte;
@@ -18,7 +18,8 @@ export interface Nouvelle {
 /** Ce que ce navigateur retient des rivaux, d'un matin à l'autre. */
 export interface Memoire {
   jour: number;
-  villes: Record<TownUid, PlayerId | null>;
+  /** qui tient chaque cité et chaque Sceau : une bannière se voit de partout */
+  bannieres: Record<string, PlayerId | null>;
   faits: string[];
   /** les gisements du joueur : on lui dira qui les lui prend */
   mines: ObjectUid[];
@@ -48,7 +49,6 @@ function releverLesFaits(g: GameState, setup: GameSetup | null, moi: PlayerId, e
   const noter = (acte: Acte, maison: PlayerId | null | undefined, clef: string, quoi?: string): void => {
     if (maison && maison !== moi && chefDe(g, setup, maison)) l.set(`${acte}:${maison}:${clef}`, { acte, maison, jour: g.turn, ...(quoi ? { quoi } : {}) });
   };
-  for (const [s, { owner }] of Object.entries(g.seals)) noter('sceau', owner, s, sceau(g, s));
   if (enLigne) {
     for (const p of Object.values(g.players)) if (!p.alive) noter('ruine', p.id, '');
     return l;
@@ -62,34 +62,37 @@ function releverLesFaits(g: GameState, setup: GameSetup | null, moi: PlayerId, e
   }
   return l;
 }
-function sceau(g: GameState, s: string): string {
+export function nomDuSceau(g: GameState, s: string): string {
   const o = Object.values(g.objects).find((x) => x.kind === 'sceau' && x.data['seal'] === s);
   return String(o?.data['name'] ?? 'Sceau des Marches');
 }
 
 const minesDe = (g: GameState, moi: PlayerId): ObjectUid[] => Object.values(g.objects).filter((o) => o.kind === 'mine' && o.owner === moi).map((o) => o.uid);
-const villesDe = (g: GameState): Memoire['villes'] => Object.fromEntries(Object.values(g.towns).map((t) => [t.uid, t.owner]));
+const bannieresDe = (g: GameState): Memoire['bannieres'] => Object.fromEntries([...Object.values(g.towns).map((t) => [t.uid, t.owner] as const), ...Object.entries(g.seals).map(([s, { owner }]) => [s, owner] as const)]);
 
 export function memoireNeuve(g: GameState, setup: GameSetup | null, moi: PlayerId, world: WorldMap, enLigne: boolean): Memoire {
-  return { jour: g.turn, villes: villesDe(g), faits: [...releverLesFaits(g, setup, moi, enLigne).keys()], mines: minesDe(g, moi), attente: [], dites: {}, derniere: null, vus: enVue(g, moi, world).map((h) => h.uid), presentes: g.turn > 1 };
+  return { jour: g.turn, bannieres: bannieresDe(g), faits: [...releverLesFaits(g, setup, moi, enLigne).keys()], mines: minesDe(g, moi), attente: [], dites: {}, derniere: null, vus: enVue(g, moi, world).map((h) => h.uid), presentes: g.turn > 1 };
 }
 
 /** Compare à la dernière fois, et range ce qui a changé dans ce qu'il reste à raconter. */
 export function actualiser(m: Memoire, g: GameState, setup: GameSetup | null, moi: PlayerId, enLigne: boolean): void {
   const faits = releverLesFaits(g, setup, moi, enLigne);
-  const villes = villesDe(g);
+  const bannieres = bannieresDe(g);
   /* une sauvegarde plus ancienne a été rouverte : ce qu'on savait n'est pas encore arrivé */
   if (g.turn < m.jour) Object.assign(m, { attente: [], derniere: null, dites: {} });
   else {
     const connus = new Set(m.faits);
     for (const [k, n] of faits) if (!connus.has(k) && !(n.acte === 'gisement' && m.mines.some((u) => k.endsWith(`:${u}`)))) m.attente.push(n);
-    for (const [t, a] of Object.entries(villes)) {
-      const avant = m.villes[t] ?? null;
-      const cite = g.towns[t]!;
+    for (const [t, a] of Object.entries(bannieres)) {
+      const avant = m.bannieres[t] ?? null;
+      if (a === avant) continue;
+      const cite = g.towns[t];
+      const quoi = cite?.name ?? nomDuSceau(g, t);
       /* reprise avant qu'on ait eu le temps de le dire : la nouvelle est morte */
-      if (a !== avant) m.attente = m.attente.filter((n) => n.quoi !== cite.name);
-      if (!a || a === avant || a === moi || !chefDe(g, setup, a) || (avant === moi && !enLigne)) continue;
-      m.attente.push({ acte: cite.isCapital ? 'capitale' : 'bourg', maison: a, jour: g.turn, quoi: cite.name, ...(avant ? { chez: avant } : {}) });
+      m.attente = m.attente.filter((n) => n.quoi !== quoi);
+      /* la vôtre, on vous l'a dit sur le moment ; en ligne, c'est ici qu'on l'apprend */
+      if (!a || a === moi || !chefDe(g, setup, a) || (avant === moi && !enLigne)) continue;
+      m.attente.push({ acte: !cite ? 'sceau' : cite.isCapital ? 'capitale' : 'bourg', maison: a, jour: g.turn, quoi, ...(avant ? { chez: avant } : {}) });
     }
     if (!enLigne)
       for (const uid of m.mines) {
@@ -97,7 +100,7 @@ export function actualiser(m: Memoire, g: GameState, setup: GameSetup | null, mo
         if (o?.owner && o.owner !== moi && chefDe(g, setup, o.owner)) m.attente.push({ acte: 'rapine', maison: o.owner, jour: g.turn, quoi: String(o.data['name'] ?? 'Filon'), chez: moi });
       }
   }
-  Object.assign(m, { jour: g.turn, villes, faits: [...faits.keys()], mines: minesDe(g, moi) });
+  Object.assign(m, { jour: g.turn, bannieres, faits: [...faits.keys()], mines: minesDe(g, moi) });
 }
 
 /** À partir de cette force abattue, une victoire sur des gardiens vaut qu'on en parle. */
@@ -170,7 +173,9 @@ export function nouvelleDuMatin(m: Memoire, g: GameState, setup: GameSetup | nul
     m.derniere = { jour, maison: n.maison, acte: n.acte };
     /* les broutilles de la veille s'en vont avec elle ; l'important attend demain */
     m.attente = m.attente.filter((x) => x !== n && POIDS[x.acte] >= 5);
-    return { ...n, chef, texte: `« ${texte} »`, titre: manchette({ acte: n.acte, qui: playerName(g, n.maison), quoi: n.quoi, chez: n.chez === moi ? 'vous' : n.chez && playerName(g, n.chez) }) };
+    /* trois Sceaux font une Couronne : on compte ceux des autres */
+    const compte = n.acte === 'sceau' ? ` (${String(g.players[n.maison]!.seals.length)} sur ${String(SEALS_REQUIRED)})` : '';
+    return { ...n, chef, texte: `« ${texte} »`, titre: manchette({ acte: n.acte, qui: playerName(g, n.maison), quoi: n.quoi, chez: n.chez === moi ? 'vous' : n.chez && playerName(g, n.chez) }) + compte };
   }
   return null;
 }
