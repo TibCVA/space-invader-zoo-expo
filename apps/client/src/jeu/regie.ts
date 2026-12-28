@@ -541,7 +541,8 @@ export class Regie {
     const p = c.ecran(c.point(h.at));
     const loin = revenir && (!p || p.x < innerWidth * 0.15 || p.x > innerWidth * 0.85 || p.y < innerHeight * 0.2 || p.y > innerHeight * 0.7);
     const { x, z } = c.cam.cible;
-    if (loin) await c.cam.voler(h.at.col + 0.5, h.at.row + 0.5, undefined, 0.8);
+    /* un peu plus bas que le milieu de l'écran : la vignette occupe le haut */
+    if (loin) await c.cam.voler(h.at.col + 0.5, h.at.row - 0.2, undefined, 0.8);
     const mien = getState().selection;
     const face = mien?.kind === 'heros' ? (g.heroes[mien.uid]?.def ?? null) : null;
     const nom = HEROES[h.def]?.name ?? 'Un capitaine';
@@ -550,7 +551,7 @@ export class Regie {
     jouerEffet('alerte');
     c.incanter(h.uid, parseInt(couleurDe(h.owner).slice(1), 16));
     this.annoncer(annonce({ titre: nom === maison ? `${nom} est en vue !` : `${nom} est en vue, pour ${maison}`, texte: machine ? `« ${provocation(h.def, face)} »` : 'En personne, avec son armée. Un signe de la main ne coûte rien.', image: imgHeros(h.def), couleur: couleurDe(h.owner), longue: true }));
-    await this.souffler(1700);
+    await this.souffler(2000);
     if (loin && !g.combat) await c.cam.voler(x, z, undefined, 0.8);
   }
 

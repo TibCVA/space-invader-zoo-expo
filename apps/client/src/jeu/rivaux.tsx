@@ -50,7 +50,7 @@ export function Presentations(): ReactElement | null {
               {hero ? <img src={imgHeros(hero)} alt="" /> : null}
               <span>
                 <b>{p.name} <em>{chefDe(g, setup, p.id) !== null ? 'ordinateur' : 'en personne'}</em></b>
-                {ville ? <small>{ville.name}{chez ? `, ${cap(chez.at, ville.at)}` : ''}{n ? `, à ${n} jours de marche` : ''}</small> : null}
+                {ville ? <small>{ville.name}{chez ? `, ${cap(chez.at, ville.at)}` : ''}{n ? <>, à {n} jour{n > 1 ? 's' : ''}<span className="au-large"> de marche</span></> : null}</small> : null}
               </span>
             </li>
           );
