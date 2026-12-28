@@ -50,6 +50,10 @@ describe('les cités de la carte', () => {
           expect(Math.max(-x0, x1) * k + Math.abs(p.x ?? 0), p.m).toBeLessThan(large);
           expect(z1 * k + (p.z ?? 0), p.m).toBeLessThan(devant);
         }
+    /* au premier jour, il attend juste devant la porte, à 1,5 du centre : la barbacane ne doit pas lui passer devant */
+    const barbacane = cite('granit', DEFENSES).pieces.find((p) => p.m === 'granit-enceinte-5')!;
+    const b = fiche[barbacane.m]!.boite as [number, number, number, number, number, number];
+    expect((b[5] * barbacane.t) / Math.max(b[3] - b[0], b[5] - b[2])).toBeLessThan(1.6);
   });
 
   it('ne lèvent que ce qui est nouveau : les tours montent, le rempart ne bouge pas', () => {

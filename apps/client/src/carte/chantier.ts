@@ -15,6 +15,9 @@ const VERT: Readonly<Record<number, readonly [number, number, number]>> = { 6: [
 
 type Sol = (x: number, z: number) => number;
 
+/** Au bord d'un talus, ce qui touche terre (chemin, douve, pied des murs) descend jusqu'au sol ; `y` : hauteur dans la pièce, `ecart` : du sol d'ici à celui de la pièce. */
+export const descente = (y: number, ecart: number): number => Math.min(0, ecart) * Math.min(1, Math.max(0, (0.16 - y) / 0.1));
+
 /** Fond des pièces en un seul maillage posé à l'origine, à l'échelle 1 : cases de la carte. */
 export async function fondre(pieces: readonly Piece[], sol: Sol = () => 0, horsCarte = false): Promise<THREE.Mesh> {
   const volumes = pieces.filter((p) => ficheBatie(p.m));
@@ -45,7 +48,8 @@ export async function fondre(pieces: readonly Piece[], sol: Sol = () => 0, horsC
       const [q, r] = [(s + j) * 3, (s + j) * 4];
       const [x, z, u, w] = [P[a]!, P[a + 2]!, N[b]!, N[b + 2]!];
       pos[q] = (x * c + z * d) * k + dx;
-      pos[q + 1] = P[a + 1]! * k + dy;
+      const y = P[a + 1]! * k;
+      pos[q + 1] = y + dy + (y < 0.16 ? descente(y, sol(pos[q]!, (z * c - x * d) * k + dz) - dy) : 0);
       pos[q + 2] = (z * c - x * d) * k + dz;
       nor[r] = u * c + w * d;
       nor[r + 1] = N[b + 1]!;
