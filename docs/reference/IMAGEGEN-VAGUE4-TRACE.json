@@ -1,0 +1,98 @@
+{
+  "version": "4.0.0",
+  "outil": "ImageGen",
+  "note": "Invites et modèles de docs/reference/vague4/consignes.json dans l’ordre indiqué. Export WebP qualité 92 sur fond magenta uni, sans détourage. Le cadrage est ajusté à l’export pour conserver les marges et la ligne de sol.",
+  "entrees": [
+    {
+      "clef": "granit_t2-frappe",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/granit_t2-frappe.webp",
+      "generationId": "exec-85377b39-7e7b-49f9-a129-0b68a530cf8d",
+      "essais": 1,
+      "remarque": "Garde tourné vers la droite, les deux mains levées et la lame abaissée.",
+      "sha256": "ebb8a359d009c98faef874474d0e0455c2234fd99e3d87d4f4462bd768df459b"
+    },
+    {
+      "clef": "granit_t2-chute",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/granit_t2-chute.webp",
+      "generationId": "exec-98cfb1a7-a57f-4c36-ad36-88d955b3cf83",
+      "essais": 3,
+      "generationIds": [
+        "exec-98cfb1a7-a57f-4c36-ad36-88d955b3cf83",
+        "exec-9d8f6648-5a5f-4da7-861b-1cf4c585511a",
+        "exec-6b41d446-3b38-4ce8-828c-c1adf34392a9"
+      ],
+      "remarque": "Premier essai retenu sur trois. Les trois versions donnent des grains de sel isolés à la sortie de la bourse. Le vérificateur en signale 9 sur la version retenue. Le garde est à plat ventre, la tête encore relevée.",
+      "sha256": "1e39a81a38aeaab822bfa2b1f611de53cfa481f585e203b79bf2c9ab32558b84"
+    },
+    {
+      "clef": "ermitage_t3-frappe",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/ermitage_t3-frappe.webp",
+      "generationId": "exec-c9670e6d-243c-47fd-bcda-400444380153",
+      "essais": 1,
+      "remarque": "Loup en extension vers la droite, gueule ouverte et quatre pattes en l’air.",
+      "sha256": "0338a124949128da251b7f7cd29e46be2c2470dcc52ae9f6bea1c64c275816d4"
+    },
+    {
+      "clef": "ermitage_t3-chute",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/ermitage_t3-chute.webp",
+      "generationId": "exec-f40d364e-0df1-4868-bae9-79be837f9e5d",
+      "essais": 1,
+      "remarque": "Loup couché sur le flanc, tête au sol et yeux fermés.",
+      "sha256": "a24488d9139f20c7c5a38f96ad0f63df78113d806326fe214b07241fe06a37c2"
+    },
+    {
+      "clef": "granit_t7-frappe",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/granit_t7-frappe.webp",
+      "generationId": "exec-0ca754c8-e935-40d2-b34d-554fb5a3788b",
+      "essais": 1,
+      "remarque": "Griffon en attaque, ailes relevées et deux serres ouvertes vers l’avant.",
+      "sha256": "b2bf1da11630c830803d3c24d1da64ef7267c3687ac69700eb54ca509a6f21c9"
+    },
+    {
+      "clef": "granit_t7-chute",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/granit_t7-chute.webp",
+      "generationId": "exec-b431382d-4ea6-45f5-8184-604ad9b23eb8",
+      "essais": 1,
+      "remarque": "Griffon au sol, une aile étalée et l’autre repliée.",
+      "sha256": "559057db27fe80591a606e7e18b858396aa25096b234e458ea3b32daa5e2fb66"
+    },
+    {
+      "clef": "cavalier-agathe",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/cavalier-agathe.webp",
+      "generationId": "exec-1c7e2ada-50f1-47a2-9337-6ede2d55f958",
+      "essais": 3,
+      "generationIds": [
+        "exec-5ca5664e-7fb4-4955-b44b-630c3905612e",
+        "exec-4b94ee50-268d-4965-ad83-4092a84c1e32",
+        "exec-1c7e2ada-50f1-47a2-9337-6ede2d55f958"
+      ],
+      "remarque": "Troisième essai retenu. Le vert de la cape et du tapis de selle se distingue mieux du costume. Les quatre pattes du cerf et les deux ailes de la chouette sont visibles.",
+      "sha256": "50a02e841def35330a3d229dd9b76444cddad5796424bcb785329fd1ba5c6968"
+    },
+    {
+      "clef": "cavalier-josephine",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/cavalier-josephine.webp",
+      "generationId": "exec-f8d98619-64c9-48c9-80aa-b46d55e931ee",
+      "essais": 1,
+      "remarque": "Joséphine salue de la main sur le Salers. Le pain, la broche et la cloche sont visibles.",
+      "sha256": "2eaa6f387a4e0d0a6f8f7643dc7611d2631f89e48905d901c4e6b83da53dd072"
+    },
+    {
+      "clef": "cavalier-paul",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/cavalier-paul.webp",
+      "generationId": "exec-3e766882-f414-4c91-9384-a4ee0e1a9d2b",
+      "essais": 1,
+      "remarque": "Paul tend son épée vers la droite. Le cheval noir lève un antérieur.",
+      "sha256": "f3e7ba84e0d0be964a44fdccb4980be72ec10c7f4bb1795fa68c5d257d12c996"
+    }
+  ]
+}
