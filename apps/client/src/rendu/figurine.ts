@@ -135,8 +135,13 @@ const CONTOUR = /* glsl */ `{ float px=max(length(dFdx(vMapUv)),length(dFdy(vMap
   float t1=1.-smoothstep(e1-.6,e1+.5,d), t2=1.-smoothstep(e2-.6,e2+.5,d); if(uContour.a<=0.) t2=0.;
   encre=t1*(1.-peau); filet=t2*(1.-t1)*(1.-peau); diffuseColor.a=max(diffuseColor.a,max(t1,t2)); }`;
 
-/** La peinture relue un cran plus fine que ne le voudrait sa taille à l'écran, puis un rien de contraste : elle reste nette et franche de loin. */
-const NETTETE = /* glsl */ `{ vec4 net=texture2D(map,vMapUv,-.5); vec3 q=diffuse*net.rgb; float l=lumT(q); q=mix(vec3(l),q,1.06)*(.76+.34*smoothstep(0.,.3,l)); diffuseColor=vec4(max(q,0.),opacity*net.a); }`;
+/**
+ * La peinture relue un cran plus fine que ne le voudrait sa taille à l'écran, puis un rien de contraste : elle reste nette et franche de loin.
+ * Le liseré d'or des tableaux, fait pour un fond noir, s'éteint au bord : au grand jour il cernait d'orange les deux camps. Les rouges restent.
+ */
+const NETTETE = /* glsl */ `{ vec4 net=texture2D(map,vMapUv,-.5); vec3 q=diffuse*net.rgb; float l=lumT(q);
+  float dore=smoothstep(.34,.12,texture2D(uRelief,vMapUv).g)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,q.g/(q.r+.002)); q=mix(q,l*vec3(.62,.55,.46),dore*.72); l=lumT(q);
+  q=mix(vec3(l),q,1.06)*(.76+.34*smoothstep(0.,.3,l)); diffuseColor=vec4(max(q,0.),opacity*net.a); }`;
 
 /** Étoffes aux couleurs du clan : le masque dit où, la peinture garde ses plis ; les ors restent d'or. */
 const LIVREE = /* glsl */ `if(uLivree.a>.001){ vec3 q=diffuseColor.rgb; float gr=q.g/(q.r+.002); float ors=smoothstep(.13,.3,gr)*smoothstep(1.02,.8,gr)*smoothstep(.012,.05,q.r-q.b); float et=texture2D(uRelief,vMapUv).b*(1.-ors*.92)*uLivree.a;
