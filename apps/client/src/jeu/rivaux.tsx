@@ -59,7 +59,7 @@ export function Presentations(): ReactElement | null {
       {machines === rivaux.length ? <p className="petit machine">C’est l’ordinateur qui {un ? 'joue cette maison' : 'les joue'}. Inutile de {un ? 'lui' : 'leur'} téléphoner.</p> : null}
       <div className="mimi">
         <Medaillon de="mimi" taille={52} />
-        <p className="conte">«&nbsp;Reste au chaud, et tu risques de ne voir personne avant un mois. Va donc sonner chez eux.&nbsp;»</p>
+        <p className="conte">«&nbsp;Reste au chaud, et tu risques un mois sans visite. Va donc sonner chez eux.&nbsp;»</p>
       </div>
       <Bouton id="presentations-vu" taille="mini" genre="or" onClick={() => regie().seRetirer()}>J’irai les voir</Bouton>
     </aside>
