@@ -115,7 +115,7 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
   },
   /* la gorge verte : mousse sur tout, fougères jusqu'aux genoux, l'eau n'est jamais loin */
   vallee_durolle: {
-    sol: { gras: 0x447a3c, regain: 0x639648, sec: 0x86a956, lande: 0x3f6b36, fleur: 0x5f8f42, tapis: 0.25, champs: 0, mares: 0.2, pierraille: 0.05, roche: [0.78, 1.12, 0.52], humus: [0.95, 1.7, 0.75] },
+    sol: { gras: 0x447a3c, regain: 0x639648, sec: 0x86a956, lande: 0x3f6b36, fleur: 0x5f8f42, tapis: 0.25, champs: 0, mares: 0.2, pierraille: 0, roche: [0.78, 1.12, 0.52], humus: [0.95, 1.7, 0.75] },
     flore: {
       bois: 1.05, haut: 1.05, bosquets: 1.5, fourres: 1.6, bois_mort: 1.3, fleurettes: 0.4,
       foret: [['hetre', 5, ton(0.68, 1.02, 0.66)], ['chene', 2, ton(0.62, 0.95, 0.7)], ['sapin', 1, ton(0.7, 1.15, 0.8)]],
@@ -157,7 +157,7 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
   },
   /* la campagne du château : terre rose, chênes ronds, haies de roses, tout est tenu */
   chatellenie_cervieres: {
-    sol: { gras: 0x71964e, regain: 0x9bb062, sec: 0xcfae98, lande: 0xb08678, fleur: 0xd0a898, tapis: 0.5, champs: 0.3, mares: 0, pierraille: 0.1, roche: [1.62, 1.08, 0.98], humus: [2, 1.3, 1.25], couvert: 0.45 },
+    sol: { gras: 0x71964e, regain: 0x9bb062, sec: 0xcfae98, lande: 0xb08678, fleur: 0xd0a898, tapis: 0.5, champs: 0.3, mares: 0, pierraille: 0, roche: [1.62, 1.08, 0.98], humus: [2, 1.3, 1.25], couvert: 0.45 },
     flore: {
       bois: 0.62, haut: 0.95, bosquets: 0.8, fourres: 3.4, bois_mort: 0.2, fleurettes: 1,
       foret: [['chene', 1, ton(1.12, 1.2, 0.85)]],
@@ -185,7 +185,7 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
   },
   /* la sapinière noire : on n'y voit pas au travers, et la terre est noire */
   coeur_bois_noirs: {
-    sol: { gras: 0x4a5c45, regain: 0x5b6c4e, sec: 0x6e7557, lande: 0x3f4b40, fleur: 0x52614f, tapis: 0.55, champs: 0, mares: 0.1, pierraille: 0.05, roche: [0.78, 0.84, 0.93], humus: [0.95, 0.95, 1.05] },
+    sol: { gras: 0x4a5c45, regain: 0x5b6c4e, sec: 0x6e7557, lande: 0x3f4b40, fleur: 0x52614f, tapis: 0.55, champs: 0, mares: 0, pierraille: 0, roche: [0.78, 0.84, 0.93], humus: [0.95, 0.95, 1.05] },
     flore: {
       bois: 1.35, haut: 1.3, bosquets: 4, fourres: 0.4, bois_mort: 2.4, fleurettes: 0,
       foret: [['sapin', 1, ton(0.52, 0.72, 0.85, 0.4)]],
@@ -213,7 +213,7 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
   },
   /* la montagne mauve : bruyère à perte de vue, pins tordus, silence */
   hermitage_peyrotine: {
-    sol: { gras: 0x7a7550, regain: 0x95805f, sec: 0xa98c6c, lande: 0x66525a, fleur: 0x9a6c8c, tapis: 0.98, champs: 0, mares: 0.1, pierraille: 0.15, roche: [1.02, 0.98, 1.08], humus: [1.35, 1, 1.35] },
+    sol: { gras: 0x7a7550, regain: 0x95805f, sec: 0xa98c6c, lande: 0x66525a, fleur: 0x9a6c8c, tapis: 0.98, champs: 0, mares: 0, pierraille: 0.15, roche: [1.02, 0.98, 1.08], humus: [1.35, 1, 1.35] },
     flore: {
       bois: 0.85, haut: 1.05, bosquets: 0.6, fourres: 0.2, bois_mort: 0.6, fleurettes: 0,
       foret: [['pin', 1, ton(0.85, 0.98, 0.95)]],

@@ -271,12 +271,13 @@ export class Terrain {
           float an=q.y*8.5+(menu-.5)*.25; float andain=mix(.5,.5+.5*sin(an*6.283),smoothstep(.75,.25,fwidth(an))); vec3 tf=ti>1.-cu*mix(.45,.58,coteau)?blond*mix(vec3(.89,.85,.74),vec3(1.33,1.2,1.22),andain):ti<1.2-cu&&coteau>0.?mix(vec3(.13,.075,.04),vec3(.27,.165,.09),andain):regain*mix(vec3(.74,.77,.71),vec3(1.33,1.07,1.24),andain); tein=mix(tein,tf,foin*mix(.8,1.,coteau)); }
         sol.c=mix(sol.c,tein*lh,.72); sol.c*=.8+.4*moyen;
         /* la lande, et ce qu'elle gagne sur les prés de son pays */
-        float ta=vPays[1].a; float lande=max(ma.r,ta>.01?libre*smoothstep(.09,-.05,bruits(xz*.21+70.)+(moyen-.5)*.2+(menu-.5)*.1-mix(.2,.8,ta)):0.);
-        couche(sol,7.,xz,.5,smoothstep(.25,.75,lande),.95,.6);
-        if(lande>.02){ float br=smoothstep(.42,.72,bruits(xz*2.6)), epais=smoothstep(0.,.3,ta); vec3 fl=mix(vPays[3].rgb,vPays[4].rgb,br*.8);
-          /* un tapis de pays garde son grain : la litière et les touffes se voient sous la couleur */
-          if(epais>0.){ couche(sol,1.,xz,.62,lande*epais*(.35+.4*moyen),.95,.8); fl*=mix(1.,clamp(dot(sol.c,vec3(.3,.6,.1))/.075,.35,1.7)*(.72+.5*moyen),epais); }
-          sol.c=mix(sol.c,fl,smoothstep(.3,.8,lande)*mix(.6,.88,epais)); }
+        float ta=vPays[1].a; float lande=max(ma.r,ta>.01?libre*smoothstep(.11,-.08,bruits(xz*.21+70.)+(moyen-.5)*.2+(menu-.5)*.1-mix(.2,.8,ta)):0.);
+        /* une seule matière à la fois, bruyère ou litière : deux coûteraient une lecture de plus par point */
+        bool tapis=lande>.02&&smoothstep(0.,.3,ta)>.15+.7*menu; if(!tapis) couche(sol,7.,xz,.5,smoothstep(.25,.75,lande),.95,.6);
+        if(lande>.02){ float br=smoothstep(.42,.72,bruits(xz*2.6)); vec3 fl=mix(vPays[3].rgb,vPays[4].rgb,br*.8);
+          /* un tapis de pays garde son grain : la litière se voit sous la couleur, et ronge son bord */
+          if(tapis){ Sol g=sol; couche(g,1.,xz,.62,1.,.95,.8); float grain=dot(g.c,vec3(.3,.6,.1))/.057, m=smoothstep(.2,.75,lande+(grain-1.)*.12); sol.c=mix(sol.c,fl*clamp(grain,.35,1.7)*(.72+.5*moyen),m*.9); sol.n=mix(sol.n,g.n,m); sol.r=mix(sol.r,g.r,m); }
+          else sol.c=mix(sol.c,fl,smoothstep(.3,.8,lande)*.6); }
         couche(sol,1.,xz,.45,pe.a*.96,.95,.7); sol.c*=mix(vec3(1.),vPays[6].rgb*4.,pe.a);
         couche(sol,6.,xz,.4,smoothstep(.2,.8,ma.b)*.9,.6,.6);
         /* un marais : de la mousse, et des flaques qui prennent le ciel */
@@ -291,7 +292,7 @@ export class Terrain {
           sol.c*=mix(vec3(1.),mix(vec3(.80,.84,.93),vec3(1.16,1.07,.94),hachage(vec2(li*.31,.7)))*(1.-joint*.5*smoothstep(.3,.6,moyen)),pa); sol.n.y+=(st-.45)*1.3*pa;
           sol.c=mix(sol.c,sol.c*vec3(1.2,1.12,.55),smoothstep(.6,.78,bruits(xz*1.4+vMonde.y))*max(ro,fal)*.55); }
         /* éboulis et gravier au pied des roches */
-        float eb=max(smoothstep(.92,.6,mo.b)*smoothstep(.18,.5,max(ma.g,ma.a))*(1.-fal),vPays[3].a*libre*(1.-pe.a)*smoothstep(.44,.66,bruits(xz*.31+15.))); if(eb>.01){ Sol g=sol; couche(g,4.,xz,.75,1.,.9,.9); g.c=mix(g.c,pierre*vec3(1.17,1.13,1.02)*dot(g.c,vec3(.34)),.7)*1.1; float m=eb*smoothstep(.3,.62,menu*.5+moyen*.5+eb*.25); sol.c=mix(sol.c,g.c,m); sol.n=mix(sol.n,g.n,m); }
+        float eb=max(smoothstep(.92,.6,mo.b)*smoothstep(.18,.5,max(ma.g,ma.a))*(1.-fal),vPays[3].a*libre*(1.-pe.a)*smoothstep(.44,.66,bruits(xz*.31+15.))); if(eb>.03){ Sol g=sol; couche(g,4.,xz,.75,1.,.9,.9); g.c=mix(g.c,pierre*vec3(1.17,1.13,1.02)*dot(g.c,vec3(.34)),.7)*1.1; float m=eb*smoothstep(.3,.62,menu*.5+moyen*.5+eb*.25); sol.c=mix(sol.c,g.c,m); sol.n=mix(sol.n,g.n,m); }
         float raide=1.-smoothstep(.3,.5,pente);
         /* la terre s'use au bord des chemins, l'herbe mord sur leurs bords */
         float use=smoothstep(.6,.94,voie+(moyen-.5)*.62+(grain-.5)*.2)*(1.-pe.a*.5)*raide; couche(sol,7.,xz,.55,use*.72,.95,.6); sol.c*=mix(vec3(1.),vec3(1.12,1.02,.84),smoothstep(.2,.7,voie)*.6);
