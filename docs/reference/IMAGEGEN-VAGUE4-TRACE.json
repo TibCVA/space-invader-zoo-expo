@@ -93,6 +93,87 @@
       "essais": 1,
       "remarque": "Paul tend son épée vers la droite. Le cheval noir lève un antérieur.",
       "sha256": "f3e7ba84e0d0be964a44fdccb4980be72ec10c7f4bb1795fa68c5d257d12c996"
+    },
+    {
+      "clef": "cavalier-thibaut",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-thibaut.webp",
+      "generationId": "exec-cfc66999-b436-4d92-ae0a-eab60b25b168",
+      "essais": 1,
+      "remarque": "Carnet ouvert et règle en main. Le regard est baissé vers le carnet.",
+      "sha256": "d85ebadb990e8c0dfb9b13cacdc4e9331f48f94ca85fab87ca6b01e0c383c5e5"
+    },
+    {
+      "clef": "cavalier-loic",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-loic.webp",
+      "generationId": "exec-e1ea6011-4659-4121-a63b-62ed6442e8ea",
+      "essais": 1,
+      "remarque": "Les sacs de sel et la balance sont attachés à la silhouette.",
+      "sha256": "ab6cedfa6b46f50c292128a99c8cff8475b3e410936b96b0ea7fd75ed0b838fb"
+    },
+    {
+      "clef": "cavalier-matthieu",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-matthieu.webp",
+      "generationId": "exec-a434bc56-6a8d-4d56-92a5-e5d047ef8e1a",
+      "essais": 1,
+      "remarque": "Le grappin est relié à la main par la corde. Échelle fixée à la selle.",
+      "sha256": "fa3f007aeb0d9c3ad6a9c385ed0ae2e0306bd2527e61d8084bd6b7894194d222"
+    },
+    {
+      "clef": "cavalier-clotilde",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-clotilde.webp",
+      "generationId": "exec-02bcafc3-f0c6-4bcd-a1d0-ec041f8b3174",
+      "essais": 1,
+      "remarque": "Fil d’or continu depuis la main et sacoche portée en bandoulière.",
+      "sha256": "7d84fc33168be043833e695dfd03aaa71dc3df94ef289034f85f838382cf53c1"
+    },
+    {
+      "clef": "cavalier-caroline",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-caroline.webp",
+      "generationId": "exec-cf022763-aae5-4f11-b38f-a17140c1a6a7",
+      "essais": 1,
+      "remarque": "Poule posée sur la croupe du palefroi. Équerre et rouleau visibles.",
+      "sha256": "eb8f0117cd0b07f25f67fa951c3cb24ab32c730ffd0f0ee489b8ab65ccbc3743"
+    },
+    {
+      "clef": "cavalier-thomas",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-thomas.webp",
+      "generationId": "exec-e5cbbf02-2256-43de-bbec-908099fdf37e",
+      "essais": 1,
+      "remarque": "Bouquetin orienté vers la droite. Thomas regarde sur le côté, arbalète en main.",
+      "sha256": "bdc019f67c2d3d4a6a11955a3513bd82c03ca407f027a9e433c1d5e2d61b6f55"
+    },
+    {
+      "clef": "cavalier-georges",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-georges.webp",
+      "generationId": "exec-72975009-fdff-4d1e-8e8e-7a70c635981e",
+      "essais": 1,
+      "remarque": "Écu haut, masse courte et cheval bardé de fer.",
+      "sha256": "f19e1b693716ac0ed9bdeff393ab634ddec47aec24b2268d51cf187de381f5ab"
+    },
+    {
+      "clef": "cavalier-auguste",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-auguste.webp",
+      "generationId": "exec-f4751136-5455-4a2e-96da-481971ce7715",
+      "essais": 1,
+      "remarque": "Sceaux reliés au parchemin. Mèche isolée de la crinière éliminée à l’export.",
+      "sha256": "4207bea00a3d4024b326a5585bfea5a323fade812e00633b59320d3224b0199a"
+    },
+    {
+      "clef": "cavalier-anastasia",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-anastasia.webp",
+      "generationId": "exec-6204d5ad-5f01-4f71-b49f-c63e05ea271a",
+      "essais": 1,
+      "remarque": "Registre fermé et lanterne tenue sur une perche. Crinière vérifiée sur le fond de la planche.",
+      "sha256": "a9d6a655e686a724076198d7056e241b50ad3398e1ca05732138d5d3c3e3db66"
     }
   ]
 }
