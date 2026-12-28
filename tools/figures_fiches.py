@@ -9,6 +9,8 @@ voile    (rectangle, force) : un membre peint en transparence redevient plein
 membres  (hanche x, y, pied x, y, demi-largeur, phase en tours) : la marche et l'ombre de contact
 teint    (couleur peinte, polygone ou None) : étoffe à la couleur du clan ; lueur : couleur qui brille d'elle-même
 """
+import os
+
 W = 1024
 FIGURES: dict[str, dict] = {}
 
@@ -181,3 +183,31 @@ f('heros_ermitage', source='granit_t6', monture='ermitage_t5_up',
        [(90, 604), (188, 604), (205, 620), (240, 630), (268, 626), (284, 628), (296, 640), (286, 662), (274, 684), (240, 692), (90, 692)]],
   teint=[('vert', [(0, 0), (560, 0), (560, 480), (470, 500), (440, 560), (0, 560)]), ('tout', [(478, 506), (528, 499), (546, 522), (540, 552), (512, 578), (520, 600), (510, 690), (472, 768), (450, 660), (449, 580), (470, 572), (461, 548)]), ('tout', [(534, 505), (592, 488), (590, 560), (552, 646), (530, 600), (526, 562)])],
   membres=[(310, 660, 165, 955, 50, 0), (430, 680, 530, 935, 50, .5), (680, 680, 805, 965, 55, .85), (870, 680, 815, 870, 50, .35)])
+
+# ── Vague 4 : les attitudes et les cavaliers, sur fond magenta. Une figure n'existe ici que si son dessin est arrivé. ──
+# comme : la figure de repos sur laquelle l'attitude se pose ; echelle, avance : à corriger si le dessin n'a pas gardé la taille
+# taille : une attitude brève se contente d'une toile plus petite ; violet : part de rose permise dans la peinture elle-même
+RETOUCHES: dict[str, dict] = {}
+
+
+def r(nom, **o):
+    RETOUCHES[nom] = o
+
+
+def _vague4():
+    ici = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'reference', 'vague4')
+    for dessin in sorted(d[:-5] for d in (os.listdir(ici) if os.path.isdir(ici) else []) if d.endswith('.webp')):
+        a, _, b = dessin.partition('-')
+        if a == 'cavalier':
+            nom, o = f'heros_{b}', dict(teint=[('violet' if b == 'jules' else 'vert' if b in ERMITAGE else 'rouge', None)], **({'violet': 0.22} if b == 'jules' else {}))
+        elif a in FIGURES and b in ('garde', 'frappe', 'chute'):
+            de = FIGURES[a]
+            o = dict(comme=a, taille=640 if b == 'garde' else 512, **({'lueur': de['lueur']} if 'lueur' in de else {}), **({'teint': [(q, None) for q, _ in de['teint'][:1]]} if 'teint' in de else {}))
+            nom = f'{a}_{b}'
+        else:
+            continue
+        f(nom, dessin=dessin, **{**o, **RETOUCHES.get(nom, {})})
+
+
+ERMITAGE = ('anastasia', 'mathilde', 'agathe', 'roxane', 'jean', 'alice', 'ines', 'gustave', 'come', 'lise')
+_vague4()

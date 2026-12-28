@@ -10,6 +10,7 @@ Repart des tableaux de 1024 points (docs/reference/creatures/renders) et rend, p
                                bleu = étoffe à teindre ou lueur propre, alpha = 1 dans la silhouette puis
                                de moins en moins en s'éloignant d'elle : le trait de contour se lit dedans ;
   src/rendu/anatomie.ts        les pieds, les hanches, l'encombrement : l'ombre, la marche, la visée.
+Les dessins de la vague 4 (docs/reference/vague4, fond magenta) donnent <créature>_garde, _frappe, _chute et heros_<nom>.
 Les contours des membres pris dans la poussière viennent de outils-3d/contours.py (docs/reference/creatures/contours),
 les profondeurs de outils-3d/profondeurs.py (…/profondeurs). Ici, rien que PIL, numpy et scipy : tout se rejoue.
 """
@@ -167,6 +168,16 @@ def cadrer(al):
     return (x0 + x1) / 2 - c / 2, y1 + MARGE * c - c, c
 
 
+def cadrer_pose(al, fiche):
+    """Une attitude se cadre pour elle-même ; `toile` dit de combien l'agrandir et l'avancer pour retrouver la figure de repos."""
+    x0, y0, c = cadrer(al)
+    base = FIGURES[fiche['comme']]
+    X0, _, C = cadrer(tableau(fiche['comme'], base)[1])
+    s = fiche.get('echelle', 1)
+    e, dx = c * s / C, ((x0 + c / 2) - (X0 + C / 2)) * s / C + fiche.get('avance', 0)
+    return (x0, y0, c), [round(float(e), 3), round(float(-dx if base.get('miroir') else dx), 3)]
+
+
 def tailler(x, cadre, t):
     """Coupe et réduit : deux fois la taille voulue, puis la moyenne de quatre points."""
     x0, y0, c = cadre
@@ -189,6 +200,8 @@ def etoffe(rgb, al, fiche):
     for quoi, ou in fiche.get('teint', []):
         if quoi == 'rouge':
             w = lisse(0.5, 0.36, np.maximum(g, b) / (r + 1e-3)) * lisse(0.05, 0.11, r - g)
+        elif quoi == 'violet':
+            w = lisse(0.03, 0.09, b - g) * lisse(0.0, 0.05, r - g) * lisse(1.02, 0.9, r / (b + 1e-3))
         elif quoi == 'vert':
             w = lisse(0.97, 1.08, g / (r + 1e-3)) * lisse(0.9, 1.02, g / (b + 1e-3)) * lisse(0.008, 0.028, g - np.minimum(r, b))
         else:
@@ -261,7 +274,33 @@ def anatomie(rgb, al, plan, cadre, fiche):
     }
 
 
+def detourer(nom, fiche):
+    """Un dessin de la vague 4 : le magenta du fond part, ce qu'il a déteint sur le bord aussi."""
+    a = lire(f"{RACINE}/docs/reference/vague4/{fiche['dessin']}.webp")
+    if (a[..., 3] < 0.03).mean() > 0.05:
+        return a[..., :3], morceaux(a[..., :3], lisse(0.16, 0.86, a[..., 3]), fiche)
+    rgb = a[..., :3]
+    fond = np.median(np.concatenate([rgb[:10].reshape(-1, 3), rgb[-10:].reshape(-1, 3), rgb[:, :10].reshape(-1, 3), rgb[:, -10:].reshape(-1, 3)]), 0)
+    rose = np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1]
+    plein, propre = min(fond[0], fond[2]) - fond[1], fiche.get('violet', 0.08)
+    al = 1 - np.clip((rose - propre) / (0.93 * plein - propre), 0, 1)
+    # au cœur du dessin, une teinte rosée est de la peinture, pas du fond
+    coeur = nd.binary_erosion(nd.binary_opening(al > 0.6, iterations=1), iterations=5)
+    al[coeur & (al > 0.6)] = 1
+    f = (rgb - (1 - al[..., None]) * fond) / np.maximum(al, 0.25)[..., None]
+    trop = np.maximum(np.minimum(f[..., 0], f[..., 2]) - f[..., 1] - propre, 0) * ~coeur
+    f[..., 0] -= trop
+    f[..., 2] -= trop
+    if fiche.get('lueur') == 'bleu':
+        # une flamme bleue à demi transparente a pris le rose du fond : elle n'a pas plus de rouge que de vert
+        flamme = lisse(0.02, 0.12, f[..., 2] - f[..., 1]) * (1 - coeur)
+        f[..., 0] = f[..., 0] * (1 - flamme) + np.minimum(f[..., 0], 0.9 * f[..., 1]) * flamme
+    return np.clip(f, 0, 1), morceaux(f, lisse(0.08, 0.92, al), fiche)
+
+
 def tableau(nom, fiche):
+    if 'dessin' in fiche:
+        return detourer(nom, fiche)
     if 'monture' in fiche:
         return monter(fiche)
     return nettoyer(nom, lire(f'{SOURCES}/renders/{nom}.webp'), fiche)
@@ -336,11 +375,12 @@ def produire(nom):
     rgb, al = tableau(nom, fiche)
     plan = lueur(rgb, al, fiche['lueur']) if 'lueur' in fiche else etoffe(rgb, al, fiche)
     rgb = eclairer(prolonger(rgb, al), al)
-    cadre = cadrer(al)
-    fin = affiner(tailler(al, cadre, TAILLE))
+    cadre, toile = cadrer_pose(al, fiche) if 'comme' in fiche else (cadrer(al), None)
+    t = fiche.get('taille', TAILLE)
+    fin = affiner(tailler(al, cadre, t))
     fin[fin < 0.03] = 0
-    couleur = prolonger(tailler(rgb, cadre, TAILLE), fin, 0.9, 0)
-    p = tailler(plan, cadre, TAILLE)
+    couleur = prolonger(tailler(rgb, cadre, t), fin, 0.9, 0)
+    p = tailler(plan, cadre, t)
     if fiche.get('miroir'):
         couleur, fin, p = couleur[:, ::-1], fin[:, ::-1], p[:, ::-1]
     # loin du dessin, la couleur ne sert plus à rien : une teinte unie ne pèse rien
@@ -349,7 +389,8 @@ def produire(nom):
     poids = ecrire(np.dstack([couleur, fin]), f'{IMAGES}/creatures/{nom}.webp', quality=86, exact=True)
     pr = ecrire(relief(nom, np.ascontiguousarray(fin), np.ascontiguousarray(p)), f'{IMAGES}/creatures/relief/{nom}.webp', quality=86, exact=True)
     print(f'{nom:18s} {poids / 1024:6.1f} Ko  relief {pr / 1024:5.1f} Ko', flush=True)
-    return anatomie(rgb, al, plan, cadre, fiche)
+    mesures = anatomie(rgb, al, plan, cadre, fiche)
+    return {**mesures, 'toile': toile} if toile else mesures
 
 
 def consigner(parts):
@@ -369,7 +410,7 @@ def consigner(parts):
         if fichier not in par:
             par[fichier] = dict(clef=f'creature_{k}', fichier=fichier, categorie='creature')
             man['entrees'].append(par[fichier])
-        par[fichier].update(largeur=TAILLE, hauteur=TAILLE, octets=os.path.getsize(f'{IMAGES}/{fichier}'), sha256=hashlib.sha256(open(f'{IMAGES}/{fichier}', 'rb').read()).hexdigest())
+        par[fichier].update(largeur=FIGURES[k].get('taille', TAILLE), hauteur=FIGURES[k].get('taille', TAILLE), octets=os.path.getsize(f'{IMAGES}/{fichier}'), sha256=hashlib.sha256(open(f'{IMAGES}/{fichier}', 'rb').read()).hexdigest())
     open(m, 'w', encoding='utf-8').write(json.dumps(man, ensure_ascii=False, indent=1) + '\n')
 
 
@@ -386,6 +427,8 @@ export interface Anatomie {
   readonly ton?: number;
   /** des flammes, une sève ou un souffle brillent d'eux-mêmes */
   readonly lueur?: boolean;
+  /** une attitude : de combien agrandir sa toile, et de combien l'avancer, pour la poser sur la figure de repos */
+  readonly toile?: readonly [number, number];
 }
 
 export const ANATOMIES: Readonly<Record<string, Anatomie>> = /* mesures */'''
