@@ -172,8 +172,8 @@
       "fichier": "docs/reference/vague4/cavalier-anastasia.webp",
       "generationId": "exec-6204d5ad-5f01-4f71-b49f-c63e05ea271a",
       "essais": 1,
-      "remarque": "Registre fermé et lanterne tenue sur une perche. Crinière vérifiée sur le fond de la planche.",
-      "sha256": "a9d6a655e686a724076198d7056e241b50ad3398e1ca05732138d5d3c3e3db66"
+      "remarque": "Registre fermé et lanterne tenue sur une perche. Crinière vérifiée sur le fond de la planche. Pixels rosés du contour neutralisés à l’export.",
+      "sha256": "d248bd05acbbb985e8124f2e5c0684167f8fd9aa72cf11f102d90b6b881f38f9"
     },
     {
       "clef": "cavalier-mathilde",
@@ -190,8 +190,8 @@
       "fichier": "docs/reference/vague4/cavalier-roxane.webp",
       "generationId": "exec-42119728-893b-43b9-a259-b7aef3599e10",
       "essais": 1,
-      "remarque": "Les feuilles de lierre restent sur la bride du cheval.",
-      "sha256": "fe4ef2e5243f97b18f67d25280caa10ab90748a3bc1046489228b461acc00fb7"
+      "remarque": "Les feuilles de lierre restent sur la bride du cheval. Pixels rosés du contour neutralisés à l’export.",
+      "sha256": "3fa128d9b6c7510e274920521ef2c40b19ba0841fdedeccedba553ed857ef8ca"
     },
     {
       "clef": "cavalier-jean",
@@ -213,8 +213,8 @@
         "exec-187496eb-9b46-441f-b99e-f40e81a65596",
         "exec-e33bd369-6b0a-4b25-9d93-312a86a3da09"
       ],
-      "remarque": "Premier essai retenu après trois générations pour la lisibilité des quatre pattes. Les deux petites feuilles isolées ont été écartées à l’export.",
-      "sha256": "2e12afa0cda91609a87cc464a4ccfbd277a8c465b7cdf9e9f0252d559ea42b13"
+      "remarque": "Premier essai retenu après trois générations pour la lisibilité des quatre pattes. Les deux petites feuilles isolées ont été écartées à l’export. Pixels rosés du contour neutralisés à l’export.",
+      "sha256": "4e7cd5741b65ab3047281df84414bd8c9657a45659e7ff2e7ec0f3808f662e87"
     },
     {
       "clef": "cavalier-ines",
@@ -427,6 +427,88 @@
       "essais": 1,
       "remarque": "Groin au sol et membres repliés sous l’armure.",
       "sha256": "9b393abd3d91b3745c3e5038764eef481aab35d6a3e75ec7d050874520bee6a7"
+    },
+    {
+      "clef": "granit_t5_up-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t5_up-frappe.webp",
+      "generationId": "exec-b35e6666-9224-4a99-8f7c-3e19f17f91e9",
+      "essais": 1,
+      "remarque": "Défenses relevées, forteresse et sapins sur le dos.",
+      "sha256": "4ea9e968e9db1d61849caf464a3c5ec331e46b2a965e6cb9123ae5861e2f9075"
+    },
+    {
+      "clef": "granit_t5_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t5_up-chute.webp",
+      "generationId": "exec-74d37b85-fd38-43ed-add3-985126863b89",
+      "essais": 1,
+      "remarque": "Le groin touche le sol et la forteresse penche avec le corps.",
+      "sha256": "07707a4578fe95b0a1221661293a8d2ff2b28e4617a879202747d92d1f140e7b"
+    },
+    {
+      "clef": "granit_t6-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t6-frappe.webp",
+      "generationId": "exec-601e5cb5-a32b-46a0-a94e-b805fd5f7154",
+      "essais": 3,
+      "generationIds": [
+        "exec-1259c363-ac3f-495d-9028-ef8a6a5d29ac",
+        "exec-601e5cb5-a32b-46a0-a94e-b805fd5f7154",
+        "exec-f1934776-7dbc-4158-988c-2c2106962ef3"
+      ],
+      "remarque": "Deuxième essai sur trois. Lance horizontale et fanion conservé. En extension, le casque et la tête du cheval restent plus petits que sur le modèle.",
+      "sha256": "9845f1561045eb38ea5500f95353b36f1c3316f7ff1237e121493b3333b4e44c"
+    },
+    {
+      "clef": "granit_t6-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t6-chute.webp",
+      "generationId": "exec-926f34be-de3c-4991-babb-62c2b439f28d",
+      "essais": 1,
+      "remarque": "Cheval couché sur le flanc et gantelet sur la lance.",
+      "sha256": "b4c215c6834d3efdd70affcd735f3f883616bed6410d15fd86b00836e60ba013"
+    },
+    {
+      "clef": "granit_t6_up-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t6_up-frappe.webp",
+      "generationId": "exec-0fd8d2c2-6818-438a-830f-d94f0349febb",
+      "essais": 3,
+      "generationIds": [
+        "exec-391f3b40-1338-40af-ae16-ea58d7e9017c",
+        "exec-0fd8d2c2-6818-438a-830f-d94f0349febb",
+        "exec-36af8d7a-e27c-46b4-a610-d420c95f104e"
+      ],
+      "remarque": "Deuxième essai sur trois. Bannière en arrière, pointe vers la gauche. La tête du cheval reste un peu plus petite au galop.",
+      "sha256": "ddf069ac9a66729f4925fe7221e73b9c32da0b1a2c2f074128a4d295c04b685e"
+    },
+    {
+      "clef": "granit_t6_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t6_up-chute.webp",
+      "generationId": "exec-0ed6dbe0-15c6-4667-9f7a-fe1fa5c15b32",
+      "essais": 1,
+      "remarque": "Le banneret et sa monture sont au sol, la bannière recouvre les épaules.",
+      "sha256": "1ded24a03b1f4e77836cf56fa806b6ae1a19b89466caa8bb00524c9272a804e7"
+    },
+    {
+      "clef": "granit_t7_up-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t7_up-frappe.webp",
+      "generationId": "exec-cc65f998-1157-4a6d-9a6b-d0232954a6c6",
+      "essais": 1,
+      "remarque": "Les deux serres d’or sont tendues vers la gauche, le bec ouvert.",
+      "sha256": "78c88afe1e0e93a2645a18b0ea2409af0c818376ddafb52805ae4568dd219d26"
+    },
+    {
+      "clef": "granit_t7_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t7_up-chute.webp",
+      "generationId": "exec-bca38b1c-f187-4228-b909-743c4acf3d6b",
+      "essais": 1,
+      "remarque": "Une aile déployée au sol, tête et serres au repos.",
+      "sha256": "7cbb50c2df4f3c801358cf51de93ae620cafadaca19a0424f0b3c6518b8add43"
     }
   ]
 }
