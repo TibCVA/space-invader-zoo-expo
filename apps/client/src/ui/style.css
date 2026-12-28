@@ -500,7 +500,7 @@ a{color:#ffd879}
   .lots{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.lot{grid-template-rows:52px auto;padding:3px 2px 6px}.lot img{width:70px;height:70px;margin-top:-14px}.lot b{font-size:.66em;letter-spacing:-.02em;hyphens:auto;overflow-wrap:anywhere}.lot .cout,.lot .refus,.lot>.petit{display:none}.crans{top:3px;right:3px;gap:2px}.crans i{width:5px;height:5px}
   .devis{grid-template-columns:64px 1fr;gap:4px 10px}.devis>img{width:84px;height:84px;margin:-8px -10px}.devis p{font-size:.86em}.fenetre>footer .devis .conte{display:none}.payer{grid-column:1/-1;display:flex;justify-content:space-between;min-width:0}
   .renfort{--t:40px;padding:5px 8px}.renfort .armee{flex:1;gap:3px;min-width:0}.renfort .cout{font-size:.74em}.renfort>.doux{display:none}
-  .fenetre{--l:100%}.fenetre>footer:has(#accepter-bilan,#vraie-partie) .btn{flex:1 1 auto}.fenetre>footer #vraie-partie{flex-basis:100%;order:-1}.cadre{border-width:16px;border-image-width:16px}.cadre>.fond{inset:-13px}
+  .fenetre{--l:100%}.fenetre>footer:has(#accepter-bilan,#vraie-partie) .btn{flex:1 1 auto}.fenetre>footer #vraie-partie{min-width:100%;order:-1}.cadre{border-width:16px;border-image-width:16px}.cadre>.fond{inset:-13px}
 }
 @media (min-width:500px){.troupe{grid-template-columns:repeat(7,minmax(0,96px))}}
 @media (max-width:389px){.actions .tiroir>svg{display:none}.entete{gap:5px}.entete .tiroir{gap:4px}.entete .date{padding:2px 6px}}
