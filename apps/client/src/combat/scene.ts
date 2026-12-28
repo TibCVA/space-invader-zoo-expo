@@ -840,7 +840,7 @@ export class SceneCombat implements Tableau {
     const but = o.en.clone().setY(this.y0 + (rate ? 0.04 : tour ? 0.85 : 0.5));
     but.x -= rate ? 0.95 : tour ? 0.2 : 0.16;
     if (rate) but.z += (this.battement % 3) * 0.3 - 0.3;
-    if (breche) this.approcher('breche', o.en.clone().setY(this.y0), 1.5);
+    if (breche) this.approcher('breche', o.en.clone().setY(this.y0), 1.45);
     if (this.machine) await this.machine.tirer(but);
     else await this.effets.rocher(new THREE.Vector3(CX - PAS * 9, this.y0 + 1, but.z), but, 0.12);
     if (rate) {
@@ -920,7 +920,8 @@ export class SceneCombat implements Tableau {
       /* un mur qui tombe se regarde de plus haut : ses tours le cacheraient */
       const incl = this.portrait ? 0.66 : coup === 'breche' ? 0.64 : 0.36;
       this.foyer = { en: en.clone(), acteurs: new Set(acteurs), incl };
-      this.cam.approcher(en.x, en.z, recul, incl, 0.8);
+      /* une brèche s'ouvre, se défait et fume : on lui laisse le temps */
+      this.cam.approcher(en.x, en.z, recul, incl, coup === 'breche' ? 1.5 : 0.8);
     });
     return true;
   }
