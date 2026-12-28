@@ -194,14 +194,17 @@ export class Regie {
     void this.suivre();
   }
 
+  private sieges = 0;
   /** Le siège d'ouverture : une bataille montée d'avance, sans carte autour. La partie en cours, déjà gardée, attend son tour. */
   async ouvrirLeSiege(): Promise<void> {
-    const voulu = (): boolean => route().name === 'siege';
+    /* sorti, puis revenu avant que le premier soit monté : seul le dernier demandé s'ouvre */
+    const n = ++this.sieges;
+    const voulu = (): boolean => n === this.sieges;
     this.poser({ bilan: null, chargement: { texte: 'On sort les échelles de la grange…', k: 0.2 } });
     void viderSauvegarde();
     try {
       const siege = await (await import('../state/siege.js')).siegeDOuverture();
-      if (!voulu()) return this.patienter(null);
+      if (!voulu()) return;
       this.quitterCombat();
       this.quitterCite();
       this.moteur.reposer();
@@ -213,7 +216,7 @@ export class Regie {
       this.fermerVitrine();
       await this.livrer();
     } catch {
-      this.patienter(null);
+      /* dit ci-dessous */
     }
     if (!voulu() || this.combat) return;
     navigate({ name: 'accueil' }, true);
@@ -221,6 +224,7 @@ export class Regie {
   }
 
   quitterLeSiege(): void {
+    this.sieges++;
     quitterPartie();
     this.quitter();
   }
@@ -1007,10 +1011,12 @@ export class Regie {
     const montee = this.dresserLeChamp(g, world);
     montee.catch(() => undefined);
     await this.moteur.voiler(1, 0.4);
+    /* sorti pendant que le voile tombait : l'accueil est déjà là, on ne le recouvre pas */
+    if (this.etat.lire().lieu === 'menu') return this.moteur.voiler(0, 0.3);
     this.moteur.reposer();
     this.fermerLeChamp();
     /* le champ est d'ordinaire prêt : on n'annonce que ce qui fait vraiment attendre */
-    const patience = setTimeout(() => this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
+    const patience = setTimeout(() => this.champ?.scene === montee && this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
     try {
       const scene = await montee;
       /* partie quittée pendant qu'on dégageait le terrain : la scène est déjà rendue */

@@ -1,7 +1,7 @@
 /** Le codex du Forez : tout ce qu'on peut croiser, recruter, porter ou subir. */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ANECDOTES, ANECDOTE_TREVE, ARTIFACT_LIST, BUILDING_LIST, COUSINS, CREATURE_LIST, DOYENNES, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
-import { REGLES_DU_JOUR, spellDef } from '@auvergne/engine';
+import { REGLES_DU_JOUR, regles as reglesDe, spellDef, type Regles } from '@auvergne/engine';
 import { effetTexte } from '../logique/effets.js';
 import { specialiteDe } from '../logique/specialites.js';
 import { RANGS } from '../screens/format.js';
@@ -56,15 +56,16 @@ function notices(r: Rayon): Notice[] {
   }
 }
 
-const REGLES: readonly [string, string, string][] = [
+/** Celles de la partie ouverte, sinon celles du jour. */
+const pages = (r: Regles): readonly [string, string, string][] => [
   ['banniere', 'Le but', 'Prendre toutes les cités adverses. Une maison sans cité a sept jours pour en reprendre une. Passé ce délai, sa bannière sert de nappe. Dans la partie d’une soirée, on compte plutôt les conquêtes, au bout de cinq semaines.'],
   ['pas', 'Marcher', 'Chaque héros a des points de marche, rendus chaque matin. La route est rapide, la forêt et les pentes sont lentes. Cliquez une fois pour tracer, une deuxième pour partir.'],
   ['mine', 'Amasser', 'Ramassez ce qui traîne, prenez les mines, visitez les moulins. Une mine à vos couleurs rapporte chaque jour.'],
   ['marteau', 'Bâtir', 'Un seul ouvrage par cité et par jour. Les demeures donnent des troupes, l’hôtel de ville donne des écus, les murs donnent du temps.'],
   ['epee', 'Recruter', 'Les volontaires arrivent chaque lundi, le premier jour de la semaine. Un héros en visite les emmène ; sinon, ils gardent les murs.'],
-  ['combat', 'Se battre', 'Les troupes jouent par ordre d’initiative. Frapper de flanc ou de dos fait plus mal. Une troupe riposte une fois par round. Un héros lance un sort par round.'],
+  ['combat', 'Se battre', `${r.colonnesDeDepart ? 'On range d’abord ses troupes, puis elles' : 'Les troupes'} jouent par ordre d’initiative. Frapper de flanc ou de dos fait plus mal. Une troupe riposte une fois par round. Un héros lance un sort par round${r.sortGratuit ? ', sans prendre le tour de personne' : ''}.${r.fuite ? ' Fuir coûte l’armée ; se rendre coûte aussi les trésors.' : ''}`],
   ['etoile', 'Grandir', 'Chaque niveau augmente une caractéristique et laisse choisir une compétence. Les artefacts se portent dans la fiche du héros.'],
-  ['tour', 'Assiéger', 'Les murs arrêtent les marcheurs, pas les créatures qui volent. On abat la porte, on fait une brèche, ou on survole en souriant.'],
+  ['tour', 'Assiéger', `${r.catapulte ? 'Votre catapulte tire une pierre par round. ' : ''}Les murs arrêtent les marcheurs, pas les créatures qui volent. On abat la porte, on fait une brèche, ou on survole en souriant.`],
 ];
 
 export function Codex(): ReactElement {
@@ -78,7 +79,7 @@ export function Codex(): ReactElement {
       <Onglets liste={RAYONS} actif={r} onChange={(x) => { setR(x); setQ(''); }} />
       {r === 'regles' ? (
         <div className="choix" style={{ '--m': '320px' } as never}>
-          {REGLES.map(([ico, t, d]) => (
+          {pages(reglesDe(getState().game ?? { regles: REGLES_DU_JOUR })).map(([ico, t, d]) => (
             <div key={t} className="tuile" style={{ display: 'flex', gap: 14, padding: 16 }}>
               <span style={{ flex: 'none' }}><Icon name={ico} size={48} /></span>
               <div>

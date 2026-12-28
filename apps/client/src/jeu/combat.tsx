@@ -320,7 +320,8 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   const monHeros = g && camp !== null ? heroOfSide(g, c, camp) : null;
   const dejaLance = c.spellCastThisRound[moi] === true;
   const gratuit = regles(c).sortGratuit;
-  const rienALancer = !monHeros || !monHeros.spells.some((x) => spellDef(x, c)?.scope !== 'aventure');
+  /* le livre brille quand un sort ne coûte rien et peut partir : ni vide, ni faute de mana */
+  const pret = gratuit && aMoi && camp !== null && monHeros !== null && monHeros.spells.some((x) => canCastSpell(g!, c, camp, x).ok);
   const cible = visee ? findUnit(c, visee.u) : null;
   const ap = u && cible && visee ? apercu(c, u, cible, visee.approche) : null;
   const vu = fiche ? findUnit(c, fiche) : null;
@@ -361,7 +362,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         </div>
       ) : !fini && camp !== null ? (
         <div className="tuile cmd" role="toolbar" aria-label="Ordres">
-          <span className={`sortilege${aMoi && !rienALancer && !dejaLance ? ' pret' : ''}`}>
+          <span className={`sortilege${pret ? ' pret' : ''}`}>
             <Icone nom="livre" id="sort" titre="Lancer un sort" mot={dejaLance ? 'Lancé' : 'Sort'} touche="G" aide={!monHeros ? 'Pas de héros, pas de magie.' : dejaLance ? 'Un seul sort par round. Le prochain au round suivant.' : `${monHeros.mana} points de mana. ${gratuit ? 'Un sort par round, en plus du tour de la troupe : elle joue ensuite.' : 'Un sort par round, et il prend le tour de la troupe.'}`} inactif={!aMoi || !monHeros || dejaLance} onClick={() => setLivre(true)} />
           </span>
           {cap && u ? (
@@ -727,6 +728,7 @@ export function BilanDeBataille(): ReactElement | null {
             </div>
           ) : <p className="conte" style={{ textAlign: 'center', marginBottom: 14 }}>{(b.gagne ? PHRASES_GAGNE : PHRASES_PERDU)[n % 4]}</p>}
           {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{b.apres.fuite ? 'L’armée est perdue, les trésors sont saufs. ' : ''}{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} rentre à pied : on l’attend à la cité dans {HERO_DOWN_DAYS} jours, ou tout de suite si vous lui payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
+          {b.gagne && b.apres.fuite ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>Le capitaine d’en face a filé, ses trésors sous le bras. L’armée, elle, est restée.</p> : null}
           {b.gagne && (xp > 0 || Object.keys(butin).length || objets.length) ? (
             <div className="tuile gains">
               {xp > 0 && h ? (

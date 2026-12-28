@@ -1355,7 +1355,7 @@ export class SceneCombat implements Tableau {
     const m = this.enMain;
     if (!m) return;
     this.enMain = null;
-    const h = pose && m.h && hexDistance(m.h, m.p.hex) > 0 ? m.h : null;
+    const h = pose && this.rangement && m.h && hexDistance(m.h, m.p.hex) > 0 ? m.h : null;
     const de = m.p.groupe.position.clone();
     const vers = centreHex(h ?? m.p.hex, this.y0);
     void this.tween(0.14, (k) => m.p.groupe.position.lerpVectors(de, vers, k));
