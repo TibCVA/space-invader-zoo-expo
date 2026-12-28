@@ -11,7 +11,10 @@ le dernier debout. La grande guerre garde sa carte et sa règle.
   cité et troupes de départ. `soireeDe(state)` rend `null` pour toute autre partie.
 - **Le compte** : `packages/engine/src/world/conquete.ts`. `conquete(state, clan)` donne le total et son détail ligne par
   ligne, `classementDesConquerants(state)` l'ordre, `joursAvantLaFin(state)` ce qu'il reste.
-- **L'ordinateur** : `packages/bots/src/soiree.ts`. La dernière semaine il dépense tout et attaque.
+- **L'ordinateur** : `packages/bots/src/soiree.ts`. La dernière semaine il dépense tout et attaque. Avant, il se met en
+  route pendant la Trêve pour être devant une capitale le matin où elle tombe (`explore.ts`).
+- **Les écrans** : « Comment gagner » (`apps/client/src/jeu/victoire.tsx`) donne les points de chaque clan et leur détail ;
+  la tuile et le calendrier, les jours qui restent.
 
 Une soirée se crée avec `victory: 'conquerant'` et la carte `CARTE_DE_SOIREE`. Un `conquerant` n'a de sens que là.
 
@@ -32,15 +35,17 @@ npx tsx src/equite.ts 10 --carte 6
 
 Relevé entre ordinateurs de tous niveaux, règles de bataille de la V2 :
 
-| | 60 soirées à trois | 30 à deux |
+| | 120 soirées à trois | 20 à deux |
 |---|---|---|
 | Finies en 35 jours | 100 % | 100 % |
-| Dernier debout, ou au moins 10 points d'avance | 78 % | 83 % |
-| Premier choc entre rivaux, jour médian | 10 | 12 |
-| Victoires Arconsat / Viscomtat / Cervières | 33 / 37 / 30 % | 50 / 50 / 50 % |
-| Victoires par clan engagé, Granit / Ermitage | 34 / 32 % | 47 / 53 % |
+| Dernier debout, ou au moins 10 points d'avance | 88 % | 85 % |
+| Premier choc entre rivaux, jour médian | 8 | 11 |
+| Victoires Arconsat / Viscomtat / Cervières | 29 / 35 / 36 % | 50 / 36 / 67 % |
+| Victoires par clan engagé, Granit / Ermitage | 37 / 29 % | 50 / 50 % |
 
-Une maison qui ne sort jamais de chez elle : aucune victoire sur 24 soirées, 6 points en moyenne contre 63.
+À trois, graines 4242000 et 9191000, soixante chacune. À deux, chaque maison ne joue qu'une douzaine de soirées : ces
+parts-là sont encore grossières. Une maison qui ne sort jamais de chez elle : aucune victoire sur 12 soirées, 5 points
+en moyenne contre 70.
 
 L'équité a été réglée sur d'autres graines que ce relevé, avec trois leviers dans `lieux.ts` : les gardes des bourgs, le
 col d'une case gardé entre Arconsat et Cervières, et un petit renfort à Cervières, prise entre les deux autres. Ce

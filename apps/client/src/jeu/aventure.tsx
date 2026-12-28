@@ -377,7 +377,7 @@ function Calendrier({ g, classe }: { g: GameState; classe: string }): ReactEleme
       <span>
         Sem. {weekOf(g.turn)} · J{dayOf(g.turn)}
       </span>
-      {fin === null ? <span className="petit doux">{weatherName(g.weather.current)}</span> : <span className={`petit ${fin > 7 ? 'doux' : 'ton-or'}`}>{fin > 1 ? `Reste ${fin} j` : 'Dernier jour'}</span>}
+      {fin === null ? <span className="petit doux">{weatherName(g.weather.current)}</span> : <span className={`petit ${fin > 7 ? 'doux' : 'ton-or'}`}>{fin > 1 ? `Reste ${fin} j` : fin ? 'Dernier jour' : 'C’est fini'}</span>}
     </button>
   );
 }
