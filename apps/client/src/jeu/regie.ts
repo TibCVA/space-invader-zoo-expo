@@ -579,10 +579,10 @@ export class Regie {
     retenir(partie, m);
     if (n) void this.crier(annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' }), encore);
   }
-  /** Une nouvelle de loin ne presse pas : elle attend que le temps qu'il fait, ou un butin, ait fini de parler. */
+  /** Une nouvelle de loin laisse d'abord parler le temps qu'il fait, ou un butin. Pas trop : le joueur est déjà en route. */
   private async crier(a: Annonce, encore: () => boolean): Promise<void> {
     await pause(1500 * this.hate);
-    for (let i = 0; i < 20 && encore() && this.etat.lire().annonces.length; i++) await pause(500 * this.hate);
+    for (let i = 0; i < 8 && encore() && this.etat.lire().annonces.length; i++) await pause(500 * this.hate);
     if (encore()) this.annoncer(a);
   }
   /** Les présentations sont faites : on ne les refait pas en rouvrant la partie. */

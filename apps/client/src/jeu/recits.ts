@@ -165,8 +165,12 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       const w = weekEventOf(e.eventKey);
       return w ? poser({ titre: w.name, texte: w.text, image: '/img/carte/quete.webp', longue: true, son: 'page' }) : null;
     }
-    case 'WeatherChanged':
+    case 'WeatherChanged': {
+      /* le même ciel qu'hier ne mérite pas une vignette de plus : il est écrit en haut de l'écran */
+      const suite = evs[i + 1];
+      if (suite?.type === 'Notice' && suite.severity === 'info' && !suite.text.startsWith(weatherStory(e.current))) return null;
       return poser({ titre: weatherName(e.current), texte: weatherStory(e.current), image: null, longue: true });
+    }
     case 'BuildingBuilt': {
       if (g.towns[e.town]?.owner !== moi) return null;
       const b = BUILDINGS[e.building];

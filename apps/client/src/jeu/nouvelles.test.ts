@@ -1,6 +1,6 @@
 /** Les nouvelles des rivaux : rien que du vrai, une par matin, et chacun se tait quand il n'a rien fait. */
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { applyCommand, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type MapObject, type PlayerId, type TownState, type WorldMap } from '@auvergne/engine';
+import { applyCommand, createGame, startCombat, weatherStory, type GameEvent, type GameSetup, type GameState, type MapObject, type PlayerId, type TownState, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { setupDePapier } from '../online/serveur-de-papier.js';
@@ -141,6 +141,11 @@ describe('ce qui n’attend pas le matin', () => {
   it('ce qui n’était pas à vous attendra les nouvelles', () => {
     expect(dire({ type: 'TownCaptured', town: neutres()[0]!.uid, by: elle })).toEqual([null, null]);
     expect(dire({ type: 'SealTaken', seal: 'pamole', by: elle })).toEqual([null, null]);
+  });
+  it('le même temps qu’hier ne prend pas la place d’une nouvelle', () => {
+    const matinee = (text: string) => raconter([{ type: 'WeatherChanged', current: 'givre', forecast: ['givre', 'givre'] }, { ...avis, severity: 'info', text } as GameEvent], 0, g, moi);
+    expect(matinee('Demain, givre. Après-demain, givre.')).toBeNull();
+    expect(matinee(`${weatherStory('givre')} Demain, givre.`)?.titre).toBe('Givre');
   });
   it('une maison qui s’éteint a le dernier mot', () => {
     expect(dire({ type: 'PlayerDefeated', player: elle } as GameEvent)[0]).toMatchObject({ titre: 'La maison d’Agathe s’éteint', image: '/img/portraits/agathe.webp' });
