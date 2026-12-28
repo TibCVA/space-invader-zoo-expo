@@ -66,6 +66,9 @@ export const vue = {
   dresse: 0,
 };
 
+/** Le héros choisi (x, z, 1) : ce qui pousse autour de lui s'efface pour qu'on le voie. */
+export const uPercee = { value: new THREE.Vector4(-99, -99, 0, 0) };
+
 /** Tourne vers le spectateur tous les dessins posés d'une scène, et fait tourner les roues et les ailes. */
 export function faireFace(scene: THREE.Object3D): void {
   scene.traverse((o) => {

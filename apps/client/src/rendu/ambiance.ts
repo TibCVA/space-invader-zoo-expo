@@ -23,6 +23,18 @@ interface Clef {
   sature: number;
 }
 
+/** Ce qu'un pays change à la lumière de l'heure : des facteurs, 1 partout ne change rien. */
+export interface LumierePays {
+  soleil: [number, number, number];
+  ciel: [number, number, number];
+  ambiante: number;
+  expo: number;
+  sature: number;
+  /** teinte des ombres et des lumières à l'étalonnage */
+  ombres: [number, number, number];
+  lumieres: [number, number, number];
+}
+
 const CLEFS: Clef[] = [
   { h: 0, hauteur: 15, azimut: -72, soleil: 0xffb988, force: 4.6, zenith: 0x4a6c9c, horizon: 0xe9c3a4, sol: 0x4a4436, ambiante: 0.62, brume: 0xd6b9a4, expo: 1.3, nuit: 0.3, sature: 0.98 },
   { h: 0.18, hauteur: 33, azimut: -52, soleil: 0xffe0b8, force: 5.8, zenith: 0x3f70b4, horizon: 0xc6d8e8, sol: 0x4c4a32, ambiante: 0.66, brume: 0xb4c8d8, expo: 1.14, nuit: 0, sature: 1.04 },
@@ -60,6 +72,10 @@ export class Ambiance {
   sature = 1;
   /** distance couverte par les ombres */
   portee = 26;
+  /** le pays que l'on regarde ; aucun : la lumière de l'heure, telle quelle */
+  pays: LumierePays | null = null;
+  /** le zénith, l'horizon et le soleil de l'heure, avant qu'un pays n'y touche : le ciel que les matières reflètent partout */
+  private readonly cielNu = [new THREE.Color(), new THREE.Color(), new THREE.Color()] as const;
 
   private readonly pmrem: THREE.PMREMGenerator;
   private env: THREE.WebGLRenderTarget | null = null;
@@ -134,12 +150,21 @@ export class Ambiance {
     const hor = gris(col(a.horizon, b.horizon));
     const sol = col(a.sol, b.sol);
     const amb = m(a.ambiante, b.ambiante);
+    this.cielNu[0].copy(zen);
+    this.cielNu[1].copy(hor);
+    this.cielNu[2].copy(this.soleil.color).multiplyScalar(this.soleil.intensity / 20);
+    const { pays } = this;
+    if (pays) {
+      const [r, v, bl] = pays.soleil;
+      this.soleil.color.setRGB(this.soleil.color.r * r, this.soleil.color.g * v, this.soleil.color.b * bl);
+      for (const c of [zen, hor]) c.setRGB(c.r * pays.ciel[0], c.g * pays.ciel[1], c.b * pays.ciel[2]);
+    }
     this.ciel.color.copy(zen).lerp(hor, 0.45);
     this.ciel.groundColor.copy(sol);
-    this.ciel.intensity = 1.05 * amb;
+    this.ciel.intensity = 1.05 * amb * (pays?.ambiante ?? 1);
     this.nuit = m(a.nuit, b.nuit);
-    this.exposition = m(a.expo, b.expo);
-    this.sature = m(a.sature, b.sature) * (1 - w.gris * 0.12);
+    this.exposition = m(a.expo, b.expo) * (pays?.expo ?? 1);
+    this.sature = m(a.sature, b.sature) * (1 - w.gris * 0.12) * (pays?.sature ?? 1);
     const u = this.dome.material.uniforms;
     u['zen']!.value.copy(zen);
     u['hor']!.value.copy(hor);
@@ -183,9 +208,9 @@ export class Ambiance {
       this.scene.environmentIntensity = 0.8;
       return;
     }
-    const cs = this.dome.material.uniforms['cs']!.value as THREE.Color;
-    const avant = cs.clone();
-    cs.multiplyScalar(0.25);
+    const teintes = (['zen', 'hor', 'cs'] as const).map((k) => this.dome.material.uniforms[k]!);
+    const avant = teintes.map((u) => u.value as THREE.Color);
+    teintes.forEach((u, i) => (u.value = this.cielNu[i]));
     this.sceneCiel.add(this.dome);
     const filtre = this.pmrem as unknown as Filtre;
     const cube = filtre._cubeMapGenerator;
@@ -213,7 +238,7 @@ export class Ambiance {
       this.env = this.pmrem.fromScene(this.sceneCiel, 0.02, 0.1, 200);
       env?.dispose();
     }
-    cs.copy(avant);
+    teintes.forEach((u, i) => (u.value = avant[i]));
     this.scene.add(this.dome);
     this.scene.environment = this.env!.texture;
     this.scene.environmentIntensity = 0.8;
