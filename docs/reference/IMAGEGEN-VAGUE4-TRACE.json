@@ -600,6 +600,93 @@
       "essais": 1,
       "remarque": "Chaînes relâchées en contact avec les deux ailes.",
       "sha256": "ec300f141fbe93bb436eaafb24f5464c5b389c46d46326d5efb6fecfbe3d655a"
+    },
+    {
+      "clef": "ermitage_t3_up-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t3_up-frappe.webp",
+      "generationId": "exec-4e6ae07f-c3ef-4530-9093-fb37973caf96",
+      "essais": 1,
+      "remarque": "Tête comparée au modèle en garde. Les quatre pattes sont en l’air et les flammes bleues restent reliées au loup.",
+      "sha256": "549bde9d7c0a9d571e7eda02460a1098466e472fd490655e865c84eed6fc68b0"
+    },
+    {
+      "clef": "ermitage_t3_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t3_up-chute.webp",
+      "generationId": "exec-730c0e3c-7779-4e23-ac37-3a4d435ffdc6",
+      "essais": 1,
+      "remarque": "Museau au sol, les dernières flammes touchent le pelage.",
+      "sha256": "ca65d0ca38aac35ef79d1d1664209eb6d24ce320b1bd19348ad94ae8881c42c2"
+    },
+    {
+      "clef": "ermitage_t4-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t4-garde.webp",
+      "generationId": "exec-c46e2c0a-f90a-420c-b771-bae76f680ec0",
+      "essais": 3,
+      "generationIds": [
+        "exec-d5f4f196-3262-4076-a752-46a1362ab617",
+        "exec-69c0b207-5808-46f0-a2bb-579eadc071d7",
+        "exec-c46e2c0a-f90a-420c-b771-bae76f680ec0"
+      ],
+      "remarque": "Troisième essai. Arc bas, empennage tenu en main. L’encoche sur la corde reste peu lisible.",
+      "sha256": "6053eb552e17a5aa5f9f208129fba3badb744d8a56503f81fc152d5d941a3557"
+    },
+    {
+      "clef": "ermitage_t4-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t4-chute.webp",
+      "generationId": "exec-f477280f-00a3-4e01-a5e7-f26f6df8481f",
+      "essais": 1,
+      "remarque": "Arc au contact de la cape de feuilles, yeux fermés.",
+      "sha256": "ea05d87bbdd2c661867de2bed744360a78c2dc07d89d863b8a37e17722a260ba"
+    },
+    {
+      "clef": "ermitage_t4_up-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t4_up-garde.webp",
+      "generationId": "exec-cec20f10-c255-4a6f-97ff-5ca8f00ebd71",
+      "essais": 3,
+      "generationIds": [
+        "exec-cec20f10-c255-4a6f-97ff-5ca8f00ebd71",
+        "exec-3622feb9-ba46-456d-8f7c-7e6e53ea791f",
+        "exec-d6da8926-74f6-46c2-a11b-f89cced268a0"
+      ],
+      "remarque": "Premier essai sur trois. Flèche reposant sur l’arc abaissé. La corde passe au niveau de l’empennage.",
+      "sha256": "43b325cfa8484ce043124a155e619f9f6824ae796bba0a4a2d72f8d9462ba334"
+    },
+    {
+      "clef": "ermitage_t4_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t4_up-chute.webp",
+      "generationId": "exec-c9d9e711-957e-4576-84ce-64aeb53ed784",
+      "essais": 3,
+      "generationIds": [
+        "exec-40f82f12-1a92-416a-a4bf-214791374202",
+        "exec-e35040a3-112e-4968-a31b-9e23190ba3ce",
+        "exec-c9d9e711-957e-4576-84ce-64aeb53ed784"
+      ],
+      "remarque": "Troisième essai retenu. Le forestier est tombé sur sa cape et tient toujours son arc levé.",
+      "sha256": "d177ade2f885693f4e13365994c46bbf7808451a93777bb3910822189a8dffae"
+    },
+    {
+      "clef": "ermitage_t5-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t5-frappe.webp",
+      "generationId": "exec-f222890d-0f65-4950-9ddd-d8a958417ce2",
+      "essais": 1,
+      "remarque": "Bois en avant, un antérieur relevé. Les gouttes restent accrochées à la mousse.",
+      "sha256": "fca7b7e0b9354bc796b141337bf2c4e21822596a160fb55646c99fd7dd9521ec"
+    },
+    {
+      "clef": "ermitage_t5-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t5-chute.webp",
+      "generationId": "exec-f577a306-f6bf-4492-8e84-c46eaac0e7d1",
+      "essais": 1,
+      "remarque": "Bois inclinés vers le sol et pattes repliées, yeux clos.",
+      "sha256": "a8dcb28f6e490c7bee3b8c10bfa02110bc302e7904803e267af5e5a5f7f607af"
     }
   ]
 }
