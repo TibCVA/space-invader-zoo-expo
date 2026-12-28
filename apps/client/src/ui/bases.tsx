@@ -140,7 +140,7 @@ export function Bouton(p: {
   );
 }
 
-export function Icone(p: { nom: string; /** peinture à montrer à la place du pictogramme */ image?: string; titre: string; aide?: ReactNode; touche?: string; onClick?: () => void; presse?: boolean; inactif?: boolean; point?: number | string | null; id?: string }): ReactElement {
+export function Icone(p: { nom: string; /** peinture à montrer à la place du pictogramme */ image?: string; titre: string; /** son nom écrit dessous, en un mot */ mot?: string; aide?: ReactNode; touche?: string; onClick?: () => void; presse?: boolean; inactif?: boolean; point?: number | string | null; id?: string }): ReactElement {
   return (
     <button
       type="button"
@@ -165,6 +165,7 @@ export function Icone(p: { nom: string; /** peinture à montrer à la place du p
       )}
     >
       {p.image ? <img src={p.image} alt="" draggable={false} /> : <Icon name={p.nom} size={28} />}
+      {p.mot ? <span className="mot">{p.mot}</span> : null}
       {p.point ? <span className="point">{p.point}</span> : null}
     </button>
   );

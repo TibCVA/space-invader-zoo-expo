@@ -59,6 +59,8 @@ interface Pile {
 /** Vue couchée : assez basse pour que le champ ait de la profondeur, assez haute pour lire les cases. */
 const BLEU_ORAGE = new THREE.Color(0xb8ccff);
 const INCLINAISON = [0.3, 0.74] as const;
+/** Téléphone tenu droit : le champ se lit de bas en haut, vu de plus haut. */
+const DROIT = [0.62, 1.02] as const;
 /** Les deux camps, comme sur leurs effectifs et l'ordre de passage ; puis la troupe en jeu. */
 const [CAMPS, TOUR] = [[new THREE.Color(0xd23a22), new THREE.Color(0x3b8fe0)], new THREE.Color(0xffc23c)] as const;
 /** La toile d'une troupe : les petites se voient bien, les grandes dominent sans cacher leurs voisines. */
@@ -1091,12 +1093,28 @@ export class SceneCombat implements Tableau {
 
   /* ───────────────── Caméra ───────────────── */
 
+  private toile = { l: 1, h: 1 };
   private cadrage(): number {
     const c = this.camera;
     const v = Math.tan((c.fov * Math.PI) / 360);
-    const l = this.portrait ? 12.7 * RANG : 18.6 * PAS;
-    const p = this.portrait ? 16 * PAS : 11.6 * RANG;
-    return THREE.MathUtils.clamp(Math.max(l / 2 / (v * c.aspect), (p * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
+    /* en portrait, c'est la rangée la plus proche qui déborde : ses deux bouts tiennent, ailes et effectifs compris ;
+       sur un écran court, c'est la hauteur, moins les 215 points que prennent les boutons du haut et du bas */
+    if (this.portrait) return Math.max(2.6 / (v * c.aspect) + 7.25 * PAS * Math.cos(DROIT[1]), 3.65 / (v * (1 - 215 / this.toile.h)));
+    return THREE.MathUtils.clamp(Math.max((18.6 * PAS) / 2 / (v * c.aspect), (11.6 * RANG * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
+  }
+
+  private ras = 0;
+  /** De la vue de jeu (0) à celle de l'ouverture (1), au ras du champ, où l'on voit le pays derrière l'ennemi. */
+  private poserVue(k: number): void {
+    const { l, h } = this.toile;
+    this.ras = k;
+    const vers = (jeu: number, ras: number): number => jeu + (ras - jeu) * k;
+    this.cam.incl = this.portrait ? [vers(DROIT[0], 0.12), vers(DROIT[1], 0.12)] : [vers(INCLINAISON[0], 0.2), INCLINAISON[1]];
+    /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
+    if (this.portrait) this.camera.setViewOffset(l, h, 0, h * vers(0.046, -0.15), l, h);
+    /* téléphone couché : l'ordre de passage mange le haut, les ordres sont sur le côté */
+    else if (this.bas) this.camera.setViewOffset(l, h, 0, -h * 0.03, l, h);
+    else this.camera.clearViewOffset();
   }
 
   /** Un bruit vient du côté où l'œil voit le coup. */
@@ -1106,14 +1124,14 @@ export class SceneCombat implements Tableau {
 
   /** Ouverture : on survole les deux armées, qui se défient, puis on prend du champ. */
   async ouverture(): Promise<void> {
-    this.cam.placer(CX - 2.4, CZ + 0.4, 4.6);
-    this.cam.incl[0] = this.portrait ? 0.3 : 0.2;
+    this.poserVue(1);
+    if (this.portrait) this.cam.placer(CX - 1.7, CZ, 7);
+    else this.cam.placer(CX - 2.4, CZ + 0.4, 4.6);
     this.evenements.son?.('clameur', 0.7, -0.6);
     void this.attendre(1.2).then(() => this.evenements.son?.('clameur', 0.7, 0.6));
-    await this.cam.voler(CX + 2.2, CZ + 0.4, 4.8, 1.5);
+    await (this.portrait ? this.cam.voler(CX + 0.8, CZ, 9, 1.5) : this.cam.voler(CX + 2.2, CZ + 0.4, 4.8, 1.5));
     /* le téléphone a pu tourner pendant le survol : on se cadre sur l'écran d'à présent */
-    this.cam.incl[0] = this.portrait ? 0.62 : INCLINAISON[0];
-    await this.cam.voler(CX, CZ + (this.portrait ? 0 : 0.25), this.cadrage(), 1.1);
+    await Promise.all([this.tween(1.1 * this.vitesse, (k) => this.poserVue(1 - k)), this.cam.voler(CX, CZ + (this.portrait ? 0 : 0.25), this.cadrage(), 1.1)]);
   }
 
   recadrer(): void {
@@ -1132,22 +1150,19 @@ export class SceneCombat implements Tableau {
   taille(l: number, h: number): void {
     const portrait = l / h < 0.8;
     this.bas = !portrait && h <= 480;
-    this.camera.fov = portrait ? 38 : 37;
+    /* vu de loin avec un angle serré : les troupes du fond restent presque aussi grandes que les proches */
+    this.camera.fov = portrait ? 32 : 37;
     this.camera.updateProjectionMatrix();
     this.particules.taille(this.moteur.rendu.domElement.height, this.camera.fov);
     if (portrait !== this.portrait) {
       this.portrait = portrait;
       this.cam.interrompre();
       this.cam.azimutBase(portrait ? -Math.PI / 2 : 0);
-      this.cam.incl = portrait ? [0.62, 1.02] : [...INCLINAISON];
       this.cam.dresse = portrait ? 0.3 : 0;
       for (const p of this.piles.values()) p.fig?.regarder(p.camp === 0);
     }
-    /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
-    if (portrait) this.camera.setViewOffset(l, h, 0, h * 0.046, l, h);
-    /* téléphone couché : l'ordre de passage mange le haut, les ordres sont sur le côté */
-    else if (this.bas) this.camera.setViewOffset(l, h, 0, -h * 0.03, l, h);
-    else this.camera.clearViewOffset();
+    this.toile = { l, h };
+    this.poserVue(this.ras);
     this.cam.max = this.cadrage() * 1.15;
     this.recadrer();
   }

@@ -261,23 +261,23 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     <div className="hud combat">
       <Ordre c={c} actif={u?.uid ?? null} survoler={(x) => setVers(x ? (findUnit(c, x)?.at ?? null) : null)} montrer={setFiche} />
       <div className="outils outils-c">
-        <Icone nom="pas" titre={rapide ? 'Allure rapide' : 'Allure posée'} aide="Change la vitesse des animations de combat." presse={rapide} onClick={() => { const v = rapide ? 1 : 2; regie().vitesse = v; choisirAllure(v); if (regie().combat) regie().combat!.vitesse = v; setRapide(!rapide); }} />
-        <Icone nom="oeil" titre="Zone de danger" touche="V" aide="Montre toutes les cases que l’ennemi peut frapper à son prochain tour." presse={danger} onClick={() => setDanger(!danger)} />
-        <Icone nom="banniere" titre="Se rendre" aide="Vous perdez l’armée et les trésors du héros. On vous redemande avant." onClick={() => setRendre(true)} />
+        <Icone nom="pas" titre={rapide ? 'Allure rapide' : 'Allure posée'} mot={rapide ? 'Rapide' : 'Posé'} aide="Change la vitesse des animations de combat." presse={rapide} onClick={() => { const v = rapide ? 1 : 2; regie().vitesse = v; choisirAllure(v); if (regie().combat) regie().combat!.vitesse = v; setRapide(!rapide); }} />
+        <Icone nom="oeil" titre="Zone de danger" mot="Danger" touche="V" aide="Montre toutes les cases que l’ennemi peut frapper à son prochain tour." presse={danger} onClick={() => setDanger(!danger)} />
+        <Icone nom="banniere" titre="Se rendre" mot="Se rendre" aide="Vous perdez l’armée et les trésors du héros. On vous redemande avant." onClick={() => setRendre(true)} />
       </div>
       <Chef g={g} c={c} camp={0} />
       <Chef g={g} c={c} camp={1} />
       {consigne && !(doigt && ap) ? <div className="consigne">{consigne}</div> : null}
       {!fini && camp !== null ? (
         <div className="tuile cmd" role="toolbar" aria-label="Ordres">
-          <Icone nom="livre" titre="Lancer un sort" touche="G" aide={!monHeros ? 'Pas de héros, pas de magie.' : dejaLance ? 'Un seul sort par round.' : `${monHeros.mana} points de mana.`} inactif={!aMoi || !monHeros || dejaLance} onClick={() => setLivre(true)} />
+          <Icone nom="livre" titre="Lancer un sort" mot="Sort" touche="G" aide={!monHeros ? 'Pas de héros, pas de magie.' : dejaLance ? 'Un seul sort par round.' : `${monHeros.mana} points de mana.`} inactif={!aMoi || !monHeros || dejaLance} onClick={() => setLivre(true)} />
           {cap && u ? (
-            <Icone nom={cap.kind === 'boulder' ? 'mine' : cap.kind === 'cleanse' ? 'goutte' : 'etoile'} titre={capacite(cap).nom} aide={capOk?.ok ? capacite(cap).texte : capOk?.reason} inactif={!aMoi || !capOk?.ok} presse={mode.m === 'capacite'} point={cap.kind === 'boulder' ? boulderUses(u) : null} onClick={() => (cap.kind === 'boulder' ? setMode(mode.m === 'capacite' ? { m: 'normal' } : { m: 'capacite' }) : agir({ kind: 'ability', unit: u.uid }))} />
+            <Icone nom={cap.kind === 'boulder' ? 'mine' : cap.kind === 'cleanse' ? 'goutte' : 'etoile'} titre={capacite(cap).nom} mot={cap.kind === 'boulder' ? 'Rocher' : 'Pouvoir'} aide={capOk?.ok ? capacite(cap).texte : capOk?.reason} inactif={!aMoi || !capOk?.ok} presse={mode.m === 'capacite'} point={cap.kind === 'boulder' ? boulderUses(u) : null} onClick={() => (cap.kind === 'boulder' ? setMode(mode.m === 'capacite' ? { m: 'normal' } : { m: 'capacite' }) : agir({ kind: 'ability', unit: u.uid }))} />
           ) : null}
-          <Icone nom="sablier" titre="Attendre" touche="P" aide="La troupe rejouera à la fin du round." inactif={!aMoi || !u || u.hasWaited} onClick={() => u && agir({ kind: 'wait', unit: u.uid })} />
-          <Icone nom="bouclier" titre="Se défendre" touche="D" aide="La troupe tient sa place et encaisse mieux jusqu’à son prochain tour." inactif={!aMoi} onClick={() => u && agir({ kind: 'defend', unit: u.uid })} />
-          <Icone nom="engrenage" titre="Combat automatique" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." presse={auto} onClick={() => setAuto(!auto)} />
-          <Icone nom="vitesse" titre="Finir vite" aide="Règle le reste du combat d’un seul coup." inactif={occupe} onClick={() => regie().deleguer()} />
+          <Icone nom="sablier" titre="Attendre" mot="Attendre" touche="P" aide="La troupe rejouera à la fin du round." inactif={!aMoi || !u || u.hasWaited} onClick={() => u && agir({ kind: 'wait', unit: u.uid })} />
+          <Icone nom="bouclier" titre="Se défendre" mot="Défendre" touche="D" aide="La troupe tient sa place et encaisse mieux jusqu’à son prochain tour." inactif={!aMoi} onClick={() => u && agir({ kind: 'defend', unit: u.uid })} />
+          <Icone nom="engrenage" titre="Combat automatique" mot="Auto" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." presse={auto} onClick={() => setAuto(!auto)} />
+          <Icone nom="vitesse" titre="Finir vite" mot="Finir" aide="Règle le reste du combat d’un seul coup." inactif={occupe} onClick={() => regie().deleguer()} />
         </div>
       ) : null}
       {ap && visee && !occupe ? <Cadran a={ap} x={visee.x} y={visee.y} doigt={doigt} /> : null}
