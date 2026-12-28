@@ -10,6 +10,7 @@
     "journees": "tsx src/journees.ts",
     "equite": "tsx src/equite.ts",
     "capitales": "tsx src/capitales.ts",
+    "rivaux": "tsx src/rivaux.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

@@ -170,6 +170,8 @@ export interface GameOptions {
   maxTurns?: number;
   /** la carte où l'on joue : 4 ou 5 */
   carte: number;
+  /** combinaisons de départs à essayer à la place de celles du jeu */
+  ensembles?: readonly StartKey[][];
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
@@ -204,7 +206,7 @@ export const plafondDeTours = (monde: WorldMap, joueurs: number): number =>
  */
 export function buildSetup(options: GameOptions): GameSetup {
   const count = Math.max(2, Math.min(5, options.players));
-  const sets = START_SETS[count as 2 | 3 | 4 | 5];
+  const sets = options.ensembles ?? START_SETS[count as 2 | 3 | 4 | 5];
   const tour = Math.floor(options.rotation / count);
   const set = sets[tour % sets.length];
   const cycle = Math.floor(tour / sets.length);
