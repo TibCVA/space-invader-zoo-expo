@@ -6,7 +6,7 @@ import { combinaisonsDeDeparts, departsDe, placer, type StartKey } from '@auverg
 import { CARTE_DE_SOIREE } from '@auvergne/map/versions';
 import { PLACES_D_UNE_SOIREE, deserializeState, type SaveSlot } from '@auvergne/protocol';
 import { appliquerVolumes, demarrerTheme } from '../landing/audio-bridge.js';
-import { applySettings, loadSettings, saveSettings, type Finesse, type GameSettings } from '../landing/settings.js';
+import { applySettings, loadSettings, motionDisabled, saveSettings, type Finesse, type GameSettings } from '../landing/settings.js';
 import { ErreurPartie, ErreurReseau, estTemporaire, lireEtat, mesPartiesSilencieuses } from '../online/api.js';
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { choisirQualite } from '../rendu/qualite.js';
@@ -488,6 +488,7 @@ export function Options(): ReactElement {
         </div>
         <Interrupteur oui={r.contrasteRenforce} onChange={(v) => poser({ contrasteRenforce: v })}>Contraste renforcé</Interrupteur>
         <Interrupteur oui={r.animations === 'reduites'} onChange={(v) => poser({ animations: v ? 'reduites' : 'auto' })}>Réduire les animations de l’interface</Interrupteur>
+        <Interrupteur oui={r.grandsPlans && !motionDisabled(r)} onChange={(v) => poser({ grandsPlans: v, ...(v && motionDisabled(r) ? { animations: 'completes' } : {}) })}>En bataille, la caméra s’approche des grands coups</Interrupteur>
         <Interrupteur oui={localStorage.getItem('auvergne.guide.v1') !== 'non'} onChange={(v) => { localStorage.setItem('auvergne.guide.v1', v ? 'oui' : 'non'); setR({ ...r }); }}>Conseils d’Agathe pendant la partie</Interrupteur>
       </div>
       {relancer ? (

@@ -13,10 +13,10 @@ import { chargerSols, Terrain } from '../carte/terrain.js';
 import { SceneAventure } from '../carte/aventure.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { ficheBatie } from '../rendu/batisse.js';
-import { morphologie } from '../rendu/bestiaire.js';
+import { attitudesDe, cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, vue } from '../rendu/communs.js';
-import { Figurine, PIXEL } from '../rendu/figurine.js';
-import { exemplaire } from '../rendu/modeles.js';
+import { Figurine, PIXEL, type Attitude } from '../rendu/figurine.js';
+import { exemplaire, Garderobe } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
@@ -26,7 +26,8 @@ import { Effets, FEU, SPECTRE, VENIN, type SonCombat } from './effets.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
 import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS, siteDe } from './lieu.js';
 import { matierePierre, Place, rangAssiege } from './murs.js';
-
+import { coupDeGrace, Realisateur, type GrandCoup } from './realisateur.js';
+import { loadSettings, motionDisabled } from '../landing/settings.js';
 
 export interface EvenementsCombat {
   clic?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, bouton: number): void;
@@ -106,6 +107,12 @@ export class SceneCombat implements Tableau {
   private readonly murs = new Map<string, { groupe: THREE.Object3D; etat: number; pied?: number }>();
   private readonly effets: Effets;
   private ralenti = 0;
+  private readonly garderobe: Garderobe;
+  private readonly realisateur = new Realisateur();
+  /** où porte le grand coup que la caméra va voir de près */
+  private foyer: { en: THREE.Vector3; acteurs: ReadonlySet<Pile>; incl: number } | null = null;
+  /** ce qui est écrit au-dessus du champ, et le point du champ que cela suit pendant un plan rapproché */
+  private readonly ecrits = new Map<HTMLElement, THREE.Vector3>();
   private activeUid: string | null = null;
   private debranche: () => void;
   private portrait = false;
@@ -142,6 +149,7 @@ export class SceneCombat implements Tableau {
     this.maisons = [combat.attacker.player, combat.defender.player];
     this.tons = this.maisons.map((j) => new THREE.Color(blasonDe(j).champ).offsetHSL(0, 0.2, 0.12));
     this.y0 = relief.hauteur(CX, CZ);
+    this.garderobe = new Garderobe(moteur.rendu);
     const sol = (x: number, z: number): number => relief.hauteur(x, z);
     this.cam = new CameraStrategie(30, { x0: CX - 3, x1: CX + 3, z0: CZ - 1.8, z1: CZ + 1.8 }, sol);
     this.cam.min = 4.2;
@@ -222,8 +230,8 @@ export class SceneCombat implements Tableau {
     const chefs: [typeof hA, number, number][] = [[hA, -1, 0], [hD, 1, 1]];
     for (const [h, cote] of chefs) {
       if (!h || (c.siege && cote === 1)) continue;
-      const granit = (g.players[h.owner]?.faction ?? 'granit') === 'granit';
-      void Figurine.creer(granit ? 'granit_t6_up' : 'heros_ermitage', { allure: 'cavalier', hauteur: 1.36 }, true).then((f) => {
+      const { nom, morpho } = cavalier(h.def, g.players[h.owner]?.faction ?? 'granit', true);
+      void Figurine.creer(nom, morpho, true).then((f) => {
         if (s.libere) return f.liberer();
         const x = CX + cote * PAS * 9.6;
         const z = CZ - RANG * 4.2;
@@ -235,7 +243,26 @@ export class SceneCombat implements Tableau {
       });
     }
     await s.synchroniser(c, true);
+    s.vetir([...s.piles.values()]);
     return s;
+  }
+
+  /** Les autres poses des troupes : elles arrivent une fois le champ dressé, les corps à terre en dernier ; un petit appareil s'en passe. */
+  private vetir(l: readonly Pile[]): void {
+    for (const quoi of ['garde', 'frappe', 'chute'] as const)
+      for (const p of l) {
+        if (!this.poses(p.creature).includes(quoi)) continue;
+        void this.garderobe.prendre(`${p.creature}_${quoi}`).then((m) => {
+          if (!m || !p.fig) return;
+          p.fig.apprendre(quoi, m);
+          if (quoi !== 'chute' || !p.morte || p.groupe.visible) return;
+          p.fig.gesir();
+          p.groupe.visible = true;
+        });
+      }
+  }
+  private poses(creature: string): Attitude[] {
+    return attitudesDe(creature).filter((q) => q !== 'chute' || this.moteur.qualite.nom !== 'eco');
   }
 
   repeter(debut: boolean): THREE.Object3D[] {
@@ -461,6 +488,10 @@ export class SceneCombat implements Tableau {
     this.etiquettes.append(e);
     const cap = u.side === 0 ? Math.PI / 2 : -Math.PI / 2;
     const p: Pile = { uid: u.uid, camp: u.side, creature: u.creature, groupe, fig: null, hex: { ...u.at }, cap, capVoulu: cap, compte: u.count, etiquette: e, h: 0.6, morte: !u.alive };
+    if (p.morte) {
+      e.style.display = 'none';
+      groupe.visible = false;
+    }
     this.piles.set(u.uid, p);
     const m = morphologie(u.creature);
     const f = await Figurine.creer(u.creature, { ...m, hauteur: gabarit(m.hauteur) }, true).catch(() => null);
@@ -483,18 +514,24 @@ export class SceneCombat implements Tableau {
       if (!u.alive) {
         const p = this.piles.get(u.uid);
         if (p && !p.morte) this.enterrer(p);
+        /* bataille reprise en route : qui est déjà tombé gît là où il était */
+        else if (!p && immediat && this.poses(u.creature).includes('chute')) attente.push(this.creerPile(u));
         continue;
       }
       vus.add(u.uid);
       let p = this.piles.get(u.uid);
-      if (p?.morte) {
+      if (p?.morte && p.fig?.gisant) {
+        p.morte = false;
+        p.etiquette.style.display = '';
+        attente.push(p.fig.jouer('releve', undefined, this.vitesse));
+      } else if (p?.morte) {
         this.piles.delete(u.uid);
         p.etiquette.remove();
         p.groupe.removeFromParent();
         p = undefined;
       }
       if (!p) {
-        attente.push(this.creerPile(u));
+        attente.push(this.creerPile(u).then((q) => (immediat ? undefined : this.vetir([q]))));
         continue;
       }
       if (p.hex.col !== u.at.col || p.hex.row !== u.at.row) {
@@ -523,7 +560,8 @@ export class SceneCombat implements Tableau {
   private enterrer(p: Pile): void {
     p.morte = true;
     p.etiquette.style.display = 'none';
-    if (p.fig) void p.fig.jouer('mort', undefined, this.vitesse).then(() => (p.groupe.visible = false));
+    /* peint à terre, il y reste jusqu'à la fin de la bataille */
+    if (p.fig) void p.fig.jouer('mort', undefined, this.vitesse).then(() => (p.groupe.visible = p.fig!.gisant));
     else p.groupe.visible = false;
   }
 
@@ -550,6 +588,8 @@ export class SceneCombat implements Tableau {
   /** Joue le journal d'une action, ligne par ligne, puis cale l'état final. */
   async jouer(lignes: readonly CombatLogEntry[], avant: CombatState, apres: CombatState): Promise<void> {
     this.combat = avant;
+    this.realisateur.tourner();
+    const grace = coupDeGrace(lignes, apres);
     for (let i = 0; i < lignes.length; i++) {
       if (this.libere) return;
       const e = lignes[i]!;
@@ -557,7 +597,7 @@ export class SceneCombat implements Tableau {
       const d = e.detail;
       const uid = texte(d, 'unite');
       const p = uid ? this.piles.get(uid) : undefined;
-      if (e.kind === 'attaque') await this.assaut(e);
+      if (e.kind === 'attaque') await this.assaut(e, e === grace);
       else if (e.kind === 'mort' || e.kind === 'sort') {
         /* un sort et tous ses effets, ou toutes les chutes d'un coup, se jouent ensemble */
         const suite = [e];
@@ -565,7 +605,7 @@ export class SceneCombat implements Tableau {
           suite.push(lignes[++i]!);
           this.evenements.journal?.(lignes[i]!);
         }
-        await (e.kind === 'sort' ? this.sortilege(suite, apres) : this.tomber(suite));
+        await (e.kind === 'sort' ? this.sortilege(suite, apres, grace !== null && suite.includes(grace)) : this.tomber(suite));
       } else if (e.kind === 'capacite') await this.capacite(e, p, apres);
       else if (e.kind === 'moral' || e.kind === 'fortune') {
         if (p) {
@@ -603,8 +643,9 @@ export class SceneCombat implements Tableau {
       this.enterrer(m);
       const p = m.groupe.position.clone().add(new THREE.Vector3(0, 0.15, 0));
       this.effets.onde(p, 0.8, [0, 0x8d7a60, 0], 0.7);
-      this.particules.emettre({ grain: 'fumee', en: p, nombre: 18, couleur: 0x6a6058, rayon: 0.24, vitesse: 0.35, vers: new THREE.Vector3(0, 0.3, 0), duree: 1.9, taille: 0.5 });
-      this.particules.emettre({ grain: 'magie', en: p, nombre: 22, couleur: 0xff9a3c, couleur2: 0xfff0c0, rayon: 0.25, vitesse: 0.15, vers: new THREE.Vector3(0, 0.8, 0), duree: 1.6, taille: 0.055, etale: 0.5 });
+      /* un corps qui reste : un peu de poussière, qu'on le voie tomber ; sinon la fumée couvre sa disparition */
+      this.particules.emettre({ grain: 'fumee', en: p, nombre: m.fig?.tombera ? 5 : 18, couleur: m.fig?.tombera ? 0x8d8068 : 0x6a6058, rayon: 0.24, vitesse: 0.35, vers: new THREE.Vector3(0, 0.3, 0), duree: 1.9, taille: 0.5 });
+      this.particules.emettre({ grain: 'magie', en: p, nombre: m.fig?.tombera ? 10 : 22, couleur: 0xff9a3c, couleur2: 0xfff0c0, rayon: 0.25, vitesse: 0.15, vers: new THREE.Vector3(0, 0.8, 0), duree: 1.6, taille: 0.055, etale: 0.5 });
       await this.attendre(0.14);
     }
     await this.attendre(0.45);
@@ -633,6 +674,9 @@ export class SceneCombat implements Tableau {
       return this.attendre(0.45);
     }
     if (nombre(d, 'structure') !== null) {
+      const breche = apres.obstacles.filter((x) => x.state === 2 && (this.murs.get(`${x.at.col},${x.at.row}`)?.etat ?? 2) !== 2);
+      const en = breche.reduce((v, x) => v.addScaledVector(centreHex(x.at, this.y0), 1 / breche.length), new THREE.Vector3());
+      if (breche.length && this.approcher('breche', en, 0.3)) await this.attendre(0.3);
       this.majMurs(apres);
       return this.attendre(0.35);
     }
@@ -707,7 +751,23 @@ export class SceneCombat implements Tableau {
     await this.attendre(0.12);
   }
 
-  private async assaut(e: CombatLogEntry): Promise<void> {
+  /** La caméra va voir un grand coup de près, si le réalisateur l'accorde : `contact`, dans combien de temps il porte. */
+  private approcher(coup: GrandCoup | null, en: THREE.Vector3, contact: number, acteurs: readonly Pile[] = [], qui?: string): boolean {
+    const r = loadSettings();
+    if (this.vitesse > 1 || !r.grandsPlans || motionDisabled(r) || !this.realisateur.accorder(coup, qui)) return false;
+    const large = coup === 'sort' || coup === 'breche';
+    const recul = (this.portrait ? 7.4 : this.bas ? 3.9 : 4.4) * (large ? 1.25 : 1);
+    void this.attendre(contact - 0.3).then(() => {
+      if (this.libere || this.cam.recul < recul * 1.15) return;
+      /* un mur qui tombe se regarde de plus haut : ses tours le cacheraient */
+      const incl = this.portrait ? 0.66 : coup === 'breche' ? 0.64 : 0.36;
+      this.foyer = { en: en.clone(), acteurs: new Set(acteurs), incl };
+      this.cam.approcher(en.x, en.z, recul, incl, 0.8);
+    });
+    return true;
+  }
+
+  private async assaut(e: CombatLogEntry, fin: boolean): Promise<void> {
     const d = e.detail;
     const c = this.piles.get(texte(d, 'cible') ?? '');
     const a = this.piles.get(texte(d, 'attaquant') ?? texte(d, 'unite') ?? '');
@@ -731,6 +791,11 @@ export class SceneCombat implements Tableau {
     if (!tir) this.regarder(c, a.groupe.position);
     await this.attendre(0.16);
     if (riposte) this.mention(a, 'Riposte', 'rouge');
+    const { coup, qui } = this.realisateur.juger(e, this.combat, fin);
+    const milieu = a.groupe.position.clone().lerp(c.groupe.position, tir ? 0.92 : 0.6);
+    /* le temps que met chaque coup à porter : l'élan, puis ce qui jaillit de lui */
+    const porte = a.creature.startsWith('ermitage_t7') ? 0.87 : a.creature === 'granit_t7_up' ? 0.72 : 0.37;
+    this.approcher(coup, milieu, tir ? 0.8 + a.groupe.position.distanceTo(c.groupe.position) * 0.095 : porte, [a, c], qui);
     if (tir) {
       const geste = a.fig?.jouer('tir', undefined, this.vitesse) ?? Promise.resolve();
       c.fig?.contour(0xff4a24, 3.5, 0.9);
@@ -818,7 +883,7 @@ export class SceneCombat implements Tableau {
     }
     this.effets.eclairer(p, 0xffc070, 1.6 + gros * 2.6);
     this.cam.secouer(0.018 + gros * 0.05);
-    this.ralenti = 0.055 + gros * 0.075;
+    this.ralenti = this.foyer ? 0.16 : 0.055 + gros * 0.075;
     this.compter(c, c.compte - pertes);
     this.flotter(c, `−${degats}`, pertes > 0 ? `${pertes} ${pertes > 1 ? 'tombés' : 'tombé'}` : null, 'rouge');
     const de = c.groupe.position.clone();
@@ -829,7 +894,7 @@ export class SceneCombat implements Tableau {
   /* ───────────────── Sortilèges ───────────────── */
 
   /** Un sort entier : le geste du héros, le trajet, puis chaque cible à son tour, en cascade. */
-  private async sortilege(l: readonly CombatLogEntry[], apres: CombatState): Promise<void> {
+  private async sortilege(l: readonly CombatLogEntry[], apres: CombatState, fin: boolean): Promise<void> {
     const tete = l[0]!;
     const id = texte(tete.detail, 'sort') ?? '';
     const camp = nombre(tete.detail, 'camp') ?? this.piles.get(this.activeUid ?? '')?.camp ?? 0;
@@ -845,6 +910,7 @@ export class SceneCombat implements Tableau {
     f.eclairer(main, c[1], 5);
     this.particules.emettre({ grain: 'magie', en: main, nombre: 26, couleur: c[1], couleur2: c[0], rayon: 0.42, vitesse: 0.1, duree: 0.6, taille: 0.1 });
     son(id.startsWith('sources') ? 'vague' : id.startsWith('racines') ? 'ronces' : id.startsWith('brumes') ? 'spectre' : 'flamme', 0.6);
+    const { coup } = this.realisateur.juger(tete, this.combat, fin);
     await this.attendre(0.4);
 
     const blesses = l.filter((e) => (nombre(e.detail, 'degats') ?? 0) > 0).flatMap((e) => {
@@ -864,6 +930,11 @@ export class SceneCombat implements Tableau {
     };
 
     if (blesses.length) {
+      /* la caméra va droit à la première touchée ; la barre rougie, elle, traverse tout le champ : on la regarde de loin */
+      const { p } = blesses[0]!;
+      const vol = 0.45 + p.groupe.position.distanceTo(main) * 0.105;
+      const porte = id === 'braises_6' ? 0.7 : id === 'braises_8' ? 0.9 : id === 'braises_7' || id === 'racines_2' ? 0.3 : 0.34 + vol;
+      if (id !== 'braises_4' && this.approcher(coup, p.groupe.position, porte, blesses.map((b) => b.p)) && porte === 0.3) await this.attendre(0.3);
       if (id === 'braises_4') {
         /* la barre entre par le bord du champ, sur la rangée visée : la main du héros l'allume là-bas */
         const row = blesses.at(-1)!.p.hex.row;
@@ -931,6 +1002,9 @@ export class SceneCombat implements Tableau {
       const loin = (uid: string): number => this.piles.get(uid)?.groupe.position.distanceToSquared(main) ?? 0;
       touches.sort((a, b) => loin(a) - loin(b));
     }
+    const vues = touches.flatMap((u) => this.piles.get(u) ?? []);
+    const coeur = vues.reduce((v, q) => v.addScaledVector(q.groupe.position, 1 / vues.length), new THREE.Vector3());
+    if (vues.length) this.approcher(coup, coeur, orage ? 0.35 : 0.3 + coeur.distanceTo(main) * 0.07, vues);
     const tous: Promise<void>[] = [];
     let i = 0;
     for (const uid of touches) {
@@ -942,6 +1016,7 @@ export class SceneCombat implements Tableau {
         this.particules.emettre({ grain: 'fumee', en: q.clone().add(new THREE.Vector3(0, 0.25, 0)), nombre: 26, couleur: c[2], couleur2: 0x9aa58c, rayon: 0.3, vitesse: 0.4, vers: new THREE.Vector3(0, 0.3, 0), duree: 1.6, taille: 0.6 });
         f.fracasser(q, 0.35, 'ronces');
         p = await this.creerPile(u);
+        this.vetir([p]);
       }
       if (!p) continue;
       const q = p;
@@ -1022,7 +1097,11 @@ export class SceneCombat implements Tableau {
     e.style.left = `${q.x}px`;
     e.style.top = `${q.y}px`;
     this.etiquettes.append(e);
-    setTimeout(() => e.remove(), 1700);
+    this.ecrits.set(e, p);
+    setTimeout(() => {
+      e.remove();
+      this.ecrits.delete(e);
+    }, 1700);
   }
 
   ecran(p: THREE.Vector3): { x: number; y: number } | null {
@@ -1171,6 +1250,7 @@ export class SceneCombat implements Tableau {
     this.toile = { l, h };
     this.poserVue(this.ras);
     this.cam.max = this.cadrage() * 1.15;
+    this.cam.rendre();
     this.recadrer();
   }
 
@@ -1186,6 +1266,7 @@ export class SceneCombat implements Tableau {
     }
     for (const t of [...this.taches]) if (!t(dt)) this.taches.delete(t);
     this.cam.animer(dt0, temps);
+    if (this.foyer) this.mettreEnScene(this.foyer);
     if (this.cam.azimut !== this.tournee || ++this.battement % 30 === 0) {
       this.tournee = this.cam.azimut;
       faireFace(this.scene);
@@ -1196,7 +1277,7 @@ export class SceneCombat implements Tableau {
     e.exposition = this.ambiance.exposition * 0.9 * (1 - this.ombre) * (1 + this.effets.eblouir);
     e.saturation = this.ambiance.sature * 1.06;
     e.nuit = this.ambiance.nuit;
-    e.foyer = this.cam.recul;
+    e.foyer = this.cam.distance;
     this.eclairerContre();
     this.ambiance.portee = 10;
     this.ambiance.suivre(this.cam.cible);
@@ -1224,11 +1305,11 @@ export class SceneCombat implements Tableau {
         p.fig.orienter(p.cap);
         p.fig.animer(dt * this.vitesse);
       }
+      const k = this.portrait ? loupe(morphologie(p.creature).hauteur) : 1;
+      p.fig?.groupe.scale.setScalar(k);
       if (p.morte) continue;
       const c = p.groupe.position;
       const vol = Math.max(0, c.y - this.y0);
-      const k = this.portrait ? loupe(morphologie(p.creature).hauteur) : 1;
-      p.fig?.groupe.scale.setScalar(k);
       const joue = p.uid === this.activeUid;
       this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : this.tons[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
       if (p.fig) this.asseoir(p.fig, c, k, 1 / (1 + vol * 2.2));
@@ -1240,6 +1321,26 @@ export class SceneCombat implements Tableau {
     this.socles.fin();
     this.contacts.fin();
     this.particules.envoyer();
+  }
+
+  /** Pendant un plan rapproché : qui est assez près et assez grand pour cacher le coup s'efface à demi, et ce qu'on lit suit le champ. */
+  private mettreEnScene({ en, acteurs, incl }: NonNullable<SceneCombat['foyer']>): void {
+    const s = this.cam.approchee;
+    if (this.vitesse > 1) this.cam.rendre();
+    const [si, co] = [Math.sin(vue.azimut), Math.cos(vue.azimut)];
+    for (const p of this.piles.values()) {
+      const { x, z } = REGARD.subVectors(p.groupe.position, en);
+      const pres = x * si + z * co;
+      const cache = (p.h * (p.fig?.groupe.scale.x ?? 1)) / Math.tan(incl);
+      const devant = !p.morte && !acteurs.has(p) && pres > 0.1 && pres < cache && Math.abs(x * co - z * si) < PAS * 2.2;
+      /* sur l'herbe claire, un peu plus de la moitié : en dessous, une figure sombre a l'air de disparaître */
+      p.fig?.paraitre(devant ? 1 - 0.4 * s : 1);
+    }
+    for (const [e, p] of this.ecrits) {
+      const q = this.ecran(p);
+      if (q) Object.assign(e.style, { left: `${q.x}px`, top: `${q.y}px` });
+    }
+    if (!s && !this.cam.enPlan) this.foyer = null;
   }
 
   /**
@@ -1294,7 +1395,7 @@ export class SceneCombat implements Tableau {
   private asseoir(f: Figurine, en: THREE.Vector3, k: number, force: number): void {
     const [co, si] = [Math.cos(vue.azimut), Math.sin(vue.azimut)];
     this.contacts.poser(en.x, en.z, f.hauteur * 0.44 * k, 0.8 * force, vue.azimut);
-    for (const [x, z, r] of f.pieds(this.site)) this.contacts.poser(en.x + (x * co + z * si) * k, en.z + (z * co - x * si) * k, r * k, force, vue.azimut);
+    for (const [x, z, r, appui] of f.pieds(this.site)) this.contacts.poser(en.x + (x * co + z * si) * k, en.z + (z * co - x * si) * k, r * k, force * appui, vue.azimut);
   }
 
   /** La lumière de derrière, opposée au soleil ; l'éclair la rend blanche et violente. */
@@ -1311,6 +1412,7 @@ export class SceneCombat implements Tableau {
     this.debranche();
     for (const p of this.piles.values()) p.fig?.liberer();
     for (const f of this.heros) f?.liberer();
+    this.garderobe.liberer();
     this.etiquettes.remove();
     this.terrain.liberer();
     this.foret.liberer();

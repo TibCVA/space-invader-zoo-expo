@@ -35,6 +35,8 @@ export interface GameSettings {
    * joueur l'emporte, dans les deux sens.
    */
   animations: 'auto' | 'completes' | 'reduites';
+  /** en bataille, la caméra s'approche des grands coups */
+  grandsPlans: boolean;
   /** motifs de bannière en plus de la couleur (accessibilité) */
   motifsAccessibles: boolean;
   /** la seule langue livrée ; le champ existe pour ne pas mentir au joueur */
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   echelleTexte: 100,
   contrasteRenforce: false,
   animations: 'auto',
+  grandsPlans: true,
   motifsAccessibles: true,
   langue: 'fr',
 };
@@ -94,6 +97,7 @@ export function loadSettings(): GameSettings {
           : o.animationsReduites === true
             ? 'reduites'
             : 'auto',
+      grandsPlans: o.grandsPlans !== false,
       motifsAccessibles: o.motifsAccessibles !== false,
       langue: 'fr',
     };

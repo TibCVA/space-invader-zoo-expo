@@ -9,6 +9,9 @@ export interface Bornes {
   z1: number;
 }
 
+/** Ce que prend un plan rapproché pour venir, et pour s'en aller. */
+const [ALLER, RETOUR] = [0.24, 0.26];
+
 export class CameraStrategie {
   readonly camera: THREE.PerspectiveCamera;
   readonly cible = new THREE.Vector3();
@@ -30,6 +33,9 @@ export class CameraStrategie {
   /** approche passagère : part du recul rendue pendant qu'un lieu répond, et temps qu'il lui reste */
   private approche = 0;
   private tenue = 0;
+  /** plan rapproché, posé par-dessus la vue du joueur qui l'attend dessous sans bouger ; `serre` : de 0 à 1 */
+  private plan: { x: number; z: number; recul: number; incl: number; reste: number } | null = null;
+  private serre = 0;
   suivi: (() => THREE.Vector3) | null = null;
   readonly touches = new Set<string>();
 
@@ -53,6 +59,28 @@ export class CameraStrategie {
   /** en plein vol : ce qui défile n'a pas à être prêt d'un coup */
   get enVol(): boolean {
     return this.vol !== null;
+  }
+
+  /** S'approche d'un grand coup, puis rend la main : le tout en `duree` secondes. */
+  approcher(x: number, z: number, recul: number, incl: number, duree: number): void {
+    if (!this.plan) this.plan = { x, z, recul, incl, reste: duree - RETOUR };
+  }
+
+  /** Le joueur touche l'écran, ou l'écran change : on lui rend sa vue. */
+  rendre(): void {
+    if (this.plan) this.plan.reste = 0;
+  }
+
+  get enPlan(): boolean {
+    return this.plan !== null;
+  }
+  /** De combien le plan rapproché a pris le pas sur la vue du joueur. */
+  get approchee(): number {
+    return THREE.MathUtils.smootherstep(this.serre, 0, 1);
+  }
+  /** La vraie distance au sujet. */
+  get distance(): number {
+    return this.plan ? THREE.MathUtils.lerp(this.recul, this.plan.recul, this.approchee) : this.recul;
   }
 
   /** Vol en arc vers un point. */
@@ -99,6 +127,7 @@ export class CameraStrategie {
 
   /** Le doigt se pose : le pays s'arrête sous lui. */
   tenir(): void {
+    this.rendre();
     this.tenu = true;
     this.dernierGeste = performance.now();
     this.inertie.set(0, 0);
@@ -113,6 +142,7 @@ export class CameraStrategie {
 
   /** `net` : sans amortissement, pour que le pays colle aux deux doigts d'un pincement. */
   zoomer(facteur: number, vers?: THREE.Vector3, net = false): void {
+    this.rendre();
     if (this.vol) this.interrompre();
     const avant = this.reculVoulu;
     this.reculVoulu = THREE.MathUtils.clamp(avant * facteur, this.min, this.max);
@@ -155,6 +185,11 @@ export class CameraStrategie {
   }
 
   animer(dt: number, temps: number): void {
+    if (this.plan) {
+      this.serre = THREE.MathUtils.clamp(this.serre + (this.plan.reste > 0 ? dt / ALLER : -dt / RETOUR), 0, 1);
+      this.plan.reste -= dt;
+      if (this.plan.reste <= 0 && !this.serre) this.plan = null;
+    }
     this.tenue -= dt;
     const penche = this.tenue > 0 ? THREE.MathUtils.clamp(1 - 9 / this.recul, 0, 0.3) : 0;
     this.approche += (penche - this.approche) * (1 - Math.exp(-dt * (penche ? 7 : 3.2)));
@@ -216,16 +251,19 @@ export class CameraStrategie {
 
   poser(temps = 0): void {
     const k = THREE.MathUtils.clamp((this.recul - this.min) / (this.max - this.min), 0, 1);
-    const p = this.incl[0] + (this.incl[1] - this.incl[0]) * Math.pow(k, 0.55);
+    const s = this.approchee;
+    const { lerp } = THREE.MathUtils;
+    const p = lerp(this.incl[0] + (this.incl[1] - this.incl[0]) * Math.pow(k, 0.55), this.plan?.incl ?? 0, s);
     vue.azimut = this.azimut;
     vue.dresse = this.dresse;
     const c = this.camera;
-    const r = this.recul * (1 - this.approche);
+    const r = this.distance * (1 - this.approche);
     const h = Math.cos(p) * r;
-    c.position.set(this.cible.x + Math.sin(this.azimut) * h, this.cible.y + Math.sin(p) * r, this.cible.z + Math.cos(this.azimut) * h);
+    const [x, y, z] = [lerp(this.cible.x, this.plan?.x ?? 0, s), this.cible.y, lerp(this.cible.z, this.plan?.z ?? 0, s)];
+    c.position.set(x + Math.sin(this.azimut) * h, y + Math.sin(p) * r, z + Math.cos(this.azimut) * h);
     /* jamais dans la montagne */
-    c.position.y = Math.max(c.position.y, this.sol(c.position.x, c.position.z) + 2);
-    c.lookAt(this.cible.x, this.cible.y + 0.4, this.cible.z);
+    c.position.y = Math.max(c.position.y, this.sol(c.position.x, c.position.z) + 2 - 1.2 * s);
+    c.lookAt(x, y + 0.4, z);
     if (this.secousse > 0.002) {
       c.position.x += Math.sin(temps * 61) * this.secousse;
       c.position.y += Math.sin(temps * 73 + 1) * this.secousse;

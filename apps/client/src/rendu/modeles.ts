@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { batisse, ficheBatie } from './batisse.js';
-import { habiller, retenir, toile, type Habit } from './communs.js';
+import { habiller, lireToile, retenir, toile, type Habit } from './communs.js';
 
 export interface Modele {
   readonly geometrie: THREE.BufferGeometry;
@@ -58,8 +58,8 @@ export const RELIEF = {
     normal=normalize(vAxeX*nt.x+vAxeY*nt.y+vAxeZ*nt.z); }`,
 } as const;
 
-function planche(url: string, habit: Habit): Promise<Modele> {
-  return Promise.all([toile(url), toile(url.replace(/([^/]+)$/, 'relief/$1')).catch(() => null)]).then(([t, r]) => {
+function planche(url: string, habit: Habit, lire = toile): Promise<Modele> {
+  return Promise.all([lire(url), lire(url.replace(/([^/]+)$/, 'relief/$1')).catch(() => null)]).then(([t, r]) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     const img = t.image as HTMLImageElement;
@@ -91,6 +91,44 @@ function planche(url: string, habit: Habit): Promise<Modele> {
 
 export function charger(nom: string, habit: Habit = {}): Promise<Modele> {
   return retenir(cache, `${nom}|${JSON.stringify(habit)}`, () => planche(dessin(nom), habit));
+}
+
+/** Les dessins d'une seule bataille : lus un par un une fois qu'elle est dressée, rendus dès qu'elle est finie. */
+export class Garderobe {
+  private readonly modeles = new Map<string, Promise<Modele>>();
+  private file: Promise<unknown> = Promise.resolve();
+  private fermee = false;
+
+  constructor(private readonly rendu: Pick<THREE.WebGLRenderer, 'initTexture'>) {}
+
+  /** Manqué ou arrivé trop tard : rien, et la troupe garde son dessin. */
+  prendre(nom: string): Promise<Modele | null> {
+    const m = retenir(this.modeles, nom, () => {
+      const p = this.file.then(async () => {
+        if (this.fermee) throw new Error('bataille finie');
+        const q = await planche(dessin(nom), { neige: false, horsCarte: true }, lireToile);
+        /* chaque image monte sur la carte graphique à son tour : aucune ne fait trébucher le jeu */
+        for (const t of [q.matiere.map, q.relief]) if (t && !this.fermee) this.rendu.initTexture(t);
+        if (this.fermee) this.rendre(q);
+        return q;
+      });
+      this.file = p.catch(() => undefined);
+      return p;
+    });
+    return m.then((q) => (this.fermee ? null : q), () => null);
+  }
+
+  private rendre(m: Modele): void {
+    m.matiere.map?.dispose();
+    if (m.relief !== neutre) m.relief?.dispose();
+    m.matiere.dispose();
+    m.geometrie.dispose();
+  }
+
+  liberer(): void {
+    this.fermee = true;
+    for (const p of this.modeles.values()) void p.then((m) => this.rendre(m), () => undefined);
+  }
 }
 
 /** Attend que les dessins demandés soient là, sans jamais retenir le joueur plus longtemps que `ms`. */

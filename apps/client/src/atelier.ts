@@ -1,12 +1,14 @@
 /**
- * Banc photo des lieux en volume (développement seulement, hors du jeu livré) :
- * `tools/lieux3d/voir.mjs` y prend chaque modèle sous la vraie lumière du jeu.
+ * Banc photo (développement seulement, hors du jeu livré) : `tools/lieux3d/voir.mjs` y prend chaque lieu en volume
+ * sous la vraie lumière du jeu, `tools/attitudes.mjs` y fait jouer chaque créature et chaque cavalier.
  */
 import * as THREE from 'three';
 import { Ambiance } from './rendu/ambiance.js';
 import { ficheBatie, reglerMatieres } from './rendu/batisse.js';
+import { attitudesDe, cavalier, morphologie } from './rendu/bestiaire.js';
 import { communs, habiller } from './rendu/communs.js';
-import { dessin, exemplaire } from './rendu/modeles.js';
+import { Figurine, type Geste } from './rendu/figurine.js';
+import { dessin, exemplaire, Garderobe } from './rendu/modeles.js';
 import { Moteur, type Tableau } from './rendu/moteur.js';
 
 const canevas = document.getElementById('vue') as HTMLCanvasElement;
@@ -97,4 +99,54 @@ async function planche(noms: string[], detail = false): Promise<string> {
   }
   return t.toDataURL('image/jpeg', 0.9);
 }
-Object.assign(window, { planche });
+
+/** Une créature : garde, élan, contact, retour, coup reçu, puis la chute jusqu'au corps à terre. Un cavalier : le repos, le galop, le sort. */
+const SCENES: Record<'creature' | 'cavalier', readonly (readonly [nom: string, geste: Geste | 'galop' | null, instant: number])[]> = {
+  creature: [['repos', null, 0.4], ['élan', 'assaut', 0.19], ['contact', 'assaut', 0.3], ['retour', 'assaut', 0.58], ['coup reçu', 'coup', 0.16], ['il cède', 'mort', 0.22], ['il tombe', 'mort', 0.33], ['à terre', 'mort', 2.4]],
+  cavalier: [['repos', null, 0.4], ['galop', 'galop', 0.5], ['galop', 'galop', 0.58], ['galop', 'galop', 0.66], ['galop', 'galop', 0.74], ['sort', 'sort', 0.45], ['coup reçu', 'coup', 0.16], ['repos', null, 0.4]],
+};
+const COTE = 300;
+const garderobe = new Garderobe(moteur.rendu);
+
+/** Une ligne de huit images par figure, à l'échelle du champ de bataille. */
+async function attitudes(noms: string[]): Promise<string> {
+  const t = document.createElement('canvas');
+  [t.width, t.height] = [COTE * 8, COTE * noms.length];
+  const g = t.getContext('2d')!;
+  g.font = '15px sans-serif';
+  g.fillStyle = '#fff';
+  canevas.style.width = canevas.style.height = `${COTE}px`;
+  moteur.redimensionner();
+  ambiance.heure = 0.3;
+  ambiance.appliquer(true);
+  for (const [i, nom] of noms.entries()) {
+    const heros = nom.startsWith('heros_');
+    const { morpho } = heros ? cavalier(nom.slice(6), 'ermitage', true) : { morpho: morphologie(nom) };
+    for (const [j, [titre, geste, instant]] of SCENES[heros ? 'cavalier' : 'creature'].entries()) {
+      const f = await Figurine.creer(nom, morpho, true);
+      for (const q of attitudesDe(nom)) {
+        const m = await garderobe.prendre(`${nom}_${q}`);
+        if (m) f.apprendre(q, m);
+      }
+      f.livree(nom.startsWith('ermitage') ? '#3f7f3a' : '#b03324');
+      groupe.clear();
+      groupe.add(f.groupe);
+      for (let s = 0; s < 0.5; s += 1 / 60) f.animer(1 / 60);
+      f.marche = geste === 'galop';
+      if (geste && geste !== 'galop') void f.jouer(geste);
+      for (let s = 0; s < instant; s += 1 / 60) f.animer(1 / 60);
+      const h = morpho.hauteur;
+      camera.position.set(0, h * 0.5 + Math.sin(0.5) * h * 3.1, Math.cos(0.5) * h * 3.1);
+      camera.lookAt(0, h * 0.4, 0);
+      ambiance.portee = h * 2;
+      ambiance.suivre(groupe.position);
+      camera.updateMatrixWorld();
+      for (let n = 0; n < 2; n++) moteur.image(0.01);
+      g.drawImage(canevas, j * COTE, i * COTE, COTE, COTE);
+      g.fillText(`${j ? '' : `${nom} : `}${titre}`, j * COTE + 8, i * COTE + 20);
+      f.liberer();
+    }
+  }
+  return t.toDataURL('image/jpeg', 0.9);
+}
+Object.assign(window, { planche, attitudes });

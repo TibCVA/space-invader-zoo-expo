@@ -105,6 +105,13 @@ describe('le mouvement', () => {
     }
   });
 
+  it('les grands plans de bataille : d’office, sauf si le joueur les a coupés', () => {
+    stockage(JSON.stringify({ animations: 'auto' }));
+    expect(loadSettings().grandsPlans).toBe(true);
+    stockage(JSON.stringify({ grandsPlans: false }));
+    expect(loadSettings().grandsPlans).toBe(false);
+  });
+
   it('un stockage abîmé ne fige pas le jeu', () => {
     for (const brut of ['{', 'null', '"non"', JSON.stringify({ animations: 'oui' })]) {
       stockage(brut);
