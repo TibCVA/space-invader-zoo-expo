@@ -11,8 +11,9 @@ import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
 import { brancher, CameraDiorama, pixel } from './camera.js';
 import { Diorama, eclairer, type Lumiere } from './diorama.js';
+import { Courtine } from './courtine.js';
 import { DUREE_CHANTIER, Ouvrage } from './ouvrage.js';
-import { carrure, DEFENSES, modeleDe, placeDe, type Place } from './plan.js';
+import { carrure, DEFENSES, modeleDe, panDe, placeDe, type Courtine as Pan, type Place } from './plan.js';
 
 export interface EvenementsCite {
   clic?(id: BuildingId | null): void;
@@ -32,6 +33,15 @@ interface Passant {
   sens: number;
   attente: number;
   allure: number;
+}
+
+/** Ce qui doit se tenir debout à un emplacement : un dessin posé, ou un pan de mur tendu. */
+interface Piece {
+  id: BuildingId;
+  dessin: string;
+  p: Place;
+  rang?: number;
+  pan?: Pan;
 }
 
 const V = THREE.Vector3;
@@ -65,10 +75,12 @@ export class SceneCite implements Tableau {
   private soldats: { f: Figurine; ombre: THREE.Mesh }[] = [];
   private clefSoldats = '';
   private passants: Passant[] = [];
-  private fantome: Ouvrage | null = null;
+  private fantomes: Ouvrage[] = [];
   private enChantier = false;
   private fantomeVoulu: BuildingId | null = null;
   private survole: string | null = null;
+  /** le dessin touché en dernier : l'étiquette se pose sur lui, même quand l'ouvrage fait le tour de la cité */
+  private vise: Ouvrage | null = null;
   private libere = false;
   private ville: TownState;
   private couleur = '#c9a24a';
@@ -152,7 +164,7 @@ export class SceneCite implements Tableau {
   /** Deux pieds à la même hauteur d'image sont à la même distance : on lisse la carte de profondeur dans ce sens. */
   private sonder(): void {
     const d = this.diorama;
-    const l = [...Object.values(d.plan.places), ...d.plan.murs.map((m) => m.p)].map((p) => ({ y: p.y, z: d.point(p.x, p.y - p.w * 0.06).z })).sort((a, b) => a.y - b.y);
+    const l = [...Object.values(d.plan.places), ...d.plan.murs.map((m) => m.p), ...d.plan.courtines.flatMap((c) => c.pts.map(([x, y, w]) => ({ x, y, w })))].map((p) => ({ y: p.y, z: d.point(p.x, p.y - p.w * 0.06).z })).sort((a, b) => a.y - b.y);
     const blocs: { z: number; n: number }[] = [];
     for (const e of l) {
       blocs.push({ z: e.z, n: 1 });
@@ -175,9 +187,15 @@ export class SceneCite implements Tableau {
     return l[i]!.z;
   }
 
+  /** Un mur court sur la crête : là où le terrain avance, il avance avec lui. */
+  private devant(x: number, y: number, h: number, z: number): number {
+    for (const [i, j] of [[0, 0], [-0.3, 0.3], [0.3, 0.3], [0, 0.6]] as const) z = Math.min(z, this.diorama.point(x + i * h, y - j * h).z * 0.97);
+    return z;
+  }
+
   /** Un seul bâtiment par emplacement : le dernier de sa lignée. Les murs suivent leur niveau. */
-  private debout(t: TownState): Map<string, { id: BuildingId; dessin: string; p: Place }> {
-    const out = new Map<string, { id: BuildingId; dessin: string; p: Place }>();
+  private debout(t: TownState): Map<string, Piece> {
+    const out = new Map<string, Piece>();
     const plan = this.diorama.plan;
     const rang = (id: string): number => (/_capitole$/.test(id) ? 9 : /_amelioration_/.test(id) ? 5 : Number(id.match(/^(?:hotel_ville|guilde)_(\d)$/)?.[1] ?? 0));
     for (const id of t.built) {
@@ -188,53 +206,74 @@ export class SceneCite implements Tableau {
       if (!deja || rang(id) >= rang(deja.id)) out.set(clef, { id, dessin: modeleDe(id), p });
     }
     const n = Math.max(-1, ...t.built.map((b) => DEFENSES.indexOf(b)));
+    if (n < 0) return out;
+    const id = DEFENSES[n]!;
     const porte = out.has('granit_porte_farges') || out.has('ermitage_mur_racines');
-    if (n >= 0)
-      plan.murs.forEach((m, i) => {
-        if (n < m.des || n > (m.jusque ?? 9) || (porte && /tours|palissade/.test(m.dessin))) return;
-        out.set(`mur-${i}`, { id: DEFENSES[n]!, dessin: m.dessin, p: m.p });
-      });
+    plan.murs.forEach((m, i) => {
+      if (n < m.des || n > (m.jusque ?? 9) || (porte && /^(tours|palissade)$/.test(m.dessin))) return;
+      out.set(`mur-${i}`, { id, dessin: m.dessin, p: m.p, rang: m.rang });
+    });
+    plan.courtines.forEach((c, i) => {
+      if (n < c.des || n > (c.jusque ?? 9)) return;
+const [a, b] = [c.pts[0]!, c.pts[c.pts.length - 1]!];
+      out.set(`pan-${i}`, { id, dessin: panDe(this.faction, n), p: { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, w: a[2] }, rang: c.pts.reduce((m, q) => m + q[1], 0) / c.pts.length, pan: c });
+    });
     return out;
   }
 
-  private etageDe(p: Place): number {
-    return this.diorama.point(p.x, p.y, this.etage(p.y)).z;
-  }
-
-  private async dresser(id: BuildingId, dessin: string, p: Place, opacite = 1): Promise<Ouvrage> {
+  private async dresser({ id, dessin, p, rang = p.y, pan }: Piece, opacite = 1): Promise<Ouvrage> {
     const { plan } = this.diorama;
-    const { p: pos, z } = this.diorama.point(p.x, p.y, this.etage(p.y));
-    const o = await Ouvrage.dresser(id, dessin, { large: p.w * carrure(id) * pixel(z, plan.h), lumiere: this.lumiere, pied: new THREE.Vector2(p.x / plan.l, 1 - p.y / plan.h), rang: p.y * 0.001 + (opacite < 1 ? 5 : 0), opacite });
+    const commun = { lumiere: this.lumiere, pied: new THREE.Vector2(p.x / plan.l, 1 - p.y / plan.h), rang: rang * 0.001 + (opacite < 1 ? 5 : 0), opacite };
+    if (pan) {
+      const angles = pan.pts.map(([x, y, h]) => {
+        const q = this.diorama.point(x, y, this.devant(x, y, h, this.etage(y)));
+        return { p: q.p, h: h * pixel(q.z, plan.h) };
+      });
+      return Courtine.tendre(id, dessin, angles, { ...commun, eau: pan.eau });
+    }
+    const { p: pos, z } = this.diorama.point(p.x, p.y, DEFENSES.includes(id) ? this.devant(p.x, p.y, p.w, this.etage(rang)) : this.etage(rang));
+    const o = await Ouvrage.dresser(id, dessin, { ...commun, large: p.w * carrure(id) * pixel(z, plan.h), vert: this.faction === 'ermitage' && DEFENSES.includes(id) });
     o.groupe.position.copy(pos);
     return o;
   }
 
-  async synchroniser(t: TownState): Promise<void> {
+  /** Met la cité à l'image de son état ; rend les ouvrages qui viennent d'y paraître. */
+  async synchroniser(t: TownState): Promise<Ouvrage[]> {
     this.ville = t;
-    if (!this.diorama) return;
+    if (!this.diorama) return [];
     const d = this.diorama;
     const voulus = this.debout(t);
-    for (const [clef, o] of this.ouvrages)
-      if (voulus.get(clef)?.id !== o.id) {
-        /* l'ancien reste debout tant que le nouveau n'est pas prêt */
-        if (!voulus.has(clef)) {
-          o.liberer();
-          this.ouvrages.delete(clef);
-        }
-      }
-    await Promise.all(
+    const pareil = (clef: string, v: Piece): boolean => {
+      const o = this.ouvrages.get(clef);
+      /* une tour déjà debout ne se rebâtit pas : elle prend le nom du nouveau niveau */
+      if (o?.dessin === v.dessin && DEFENSES.includes(v.id)) o.id = v.id;
+      return o?.id === v.id;
+    };
+    /* ce qui s'en va reste debout tant que le nouveau n'est pas prêt */
+    const partants = [...this.ouvrages].filter(([clef]) => !voulus.has(clef));
+    const neufs = await Promise.all(
       [...voulus].map(async ([clef, v]) => {
-        if (this.ouvrages.get(clef)?.id === v.id) return;
-        const o = await this.dresser(v.id, v.dessin, v.p).catch(() => null);
-        if (!o) return;
-        if (this.libere || this.diorama !== d || this.ouvrages.get(clef)?.id === v.id) return o.liberer();
+        if (pareil(clef, v)) return [];
+        const o = await this.dresser(v).catch(() => null);
+        if (!o) return [];
+        if (this.libere || this.diorama !== d || pareil(clef, v)) {
+          o.liberer();
+          return [];
+        }
         this.ouvrages.get(clef)?.liberer();
         this.scene.add(o.groupe);
         o.groupe.updateMatrixWorld(true);
         this.ouvrages.set(clef, o);
+        return [o];
       }),
     );
+    for (const [clef, o] of partants)
+      if (this.ouvrages.get(clef) === o) {
+        o.liberer();
+        this.ouvrages.delete(clef);
+      }
     void this.ranger(t);
+    return neufs.flat();
   }
 
   /* ───────────────── Le petit monde ───────────────── */
@@ -340,6 +379,12 @@ export class SceneCite implements Tableau {
 
   /* ───────────────── Chantiers ───────────────── */
 
+  /** Ce qui change dans l'image d'un état de la cité à l'autre. */
+  private nouveautes(avant: TownState, apres: TownState): Map<string, Piece> {
+    const a = this.debout(avant);
+    return new Map([...this.debout(apres)].filter(([clef, v]) => a.get(clef)?.dessin !== v.dessin));
+  }
+
   /** L'ouvrage sort de terre sous les yeux du joueur. */
   async batir(id: BuildingId, g: GameState): Promise<void> {
     const t = g.towns[this.ville.uid];
@@ -348,10 +393,11 @@ export class SceneCite implements Tableau {
     this.previsualiser(null);
     this.enChantier = false;
     await this.synchroniser(t);
-    const neufs = [...this.ouvrages.values()].filter((x) => x.id === id);
+    const pieces = this.nouveautes({ ...t, built: t.built.filter((x) => x !== id) }, t);
+    const neufs = [...pieces.keys()].flatMap((clef) => this.ouvrages.get(clef) ?? []);
     /* parti pendant que l'ouvrage chargeait : plus personne ne dessine ce chantier */
     if (!neufs.length || this.libere) return;
-    this.cadrer(neufs[0]!);
+    this.cadrer([...pieces.values()], 0, 2.2);
     for (const x of neufs) {
       x.naissance = DUREE_CHANTIER;
       x.bati = 0;
@@ -374,22 +420,22 @@ export class SceneCite implements Tableau {
     const c = this.travaux;
     if (!c) return;
     c.t += dt;
-    const l = c.neufs[0]!.large;
     const k = c.t / DUREE_CHANTIER;
     if (k < 1 && k * COUPS > c.coups) {
       this.evenements.bruit?.('masse');
       for (const x of c.neufs) {
-        const cote = c.coups % 2 ? 0.26 : -0.26;
-        const p = x.groupe.position.clone().add(new V(cote * l, 0.05 * l, 0.12 * l));
+        const l = x.large;
+        const p = x.pied(c.coups % 2 ? 0.26 : -0.26).add(new V(0, 0.05 * l, 0.12 * l));
         this.particules.emettre({ grain: 'poussiere', en: p, nombre: 9, couleur: 0x8f8778, rayon: l * 0.22, vitesse: l * 0.24, gravite: 0.1, duree: 0.8, taille: l * 0.2 });
-        this.particules.emettre({ grain: 'etincelle', en: p.setY(p.y + l * 0.62 * k), nombre: 34, couleur: 0xff9030, couleur2: 0xffc470, rayon: l * 0.05, vitesse: l * 0.55, vers: new V(0, l * 0.3, 0), gravite: -l * 1.5, duree: 0.6, taille: l * 0.022 });
+        this.particules.emettre({ grain: 'etincelle', en: p.setY(p.y + l * 0.62 * k), nombre: c.neufs.length > 3 ? 14 : 34, couleur: 0xff9030, couleur2: 0xffc470, rayon: l * 0.05, vitesse: l * 0.55, vers: new V(0, l * 0.3, 0), gravite: -l * 1.5, duree: 0.6, taille: l * 0.022 });
       }
       c.coups++;
     }
     if (k < 1) return;
     this.travaux = null;
     for (const x of c.neufs) {
-      const p = x.groupe.position.clone().add(new V(0, l * 0.4, l * 0.12));
+      const l = x.large;
+      const p = x.pied(0).add(new V(0, l * 0.4, l * 0.12));
       this.particules.emettre({ grain: 'eclat', en: p, nombre: 60, couleur: 0xe89a30, couleur2: 0xffdf9a, rayon: l * 0.3, vitesse: l * 0.6, vers: new V(0, l * 0.2, 0), gravite: -l * 0.7, duree: 1.1, taille: l * 0.06 });
       this.particules.emettre({ grain: 'poussiere', en: p.setY(p.y - l * 0.36), nombre: 22, couleur: 0x9a9080, rayon: l * 0.4, vitesse: l * 0.45, gravite: 0.1, duree: 1, taille: l * 0.2 });
     }
@@ -401,40 +447,46 @@ export class SceneCite implements Tableau {
     if (!this.libere && this.fantomeVoulu === null) this.cam.viser(0.5, 0.5, 1, 1.1);
   }
 
-  /** Amène un ouvrage au centre de l'image s'il en est loin. */
-  private cadrer(o: Ouvrage): void {
-    const e = [...this.debout(this.ville).values()].find((x) => x.id === o.id);
-    if (!e) return;
+  /** Amène un chantier au centre de l'image, d'assez loin pour qu'il y tienne ; `haut` le remonte d'autant d'écrans. */
+  private cadrer(pieces: Piece[], haut: number, pres: number): void {
     const { l, h } = this.diorama.plan;
-    this.cam.viser(e.p.x / l, 1 - (e.p.y - e.p.w * 0.4) / h, Math.max(2.2, this.cam.s), 0.8);
+    const pts = pieces.flatMap(({ p, pan }) => (pan ? pan.pts.flatMap(([x, y, w]) => [[x, y], [x, y - w]]) : [[p.x - p.w * 0.3, p.y], [p.x + p.w * 0.3, p.y - p.w * 0.8]]) as [number, number][]);
+    if (!pts.length) return;
+    const [x0, x1] = [Math.min(...pts.map((q) => q[0])) / l, Math.max(...pts.map((q) => q[0])) / l];
+    const [y0, y1] = [Math.min(...pts.map((q) => q[1])) / h, Math.max(...pts.map((q) => q[1])) / h];
+    const s = Math.max(1, Math.min(Math.max(pres, this.cam.s), 0.86 / (x1 - x0), 0.8 / (y1 - y0)));
+    this.cam.viser((x0 + x1) / 2, 1 - (y0 + y1) / 2 - haut / s, s, 0.85);
   }
 
-  /** Avant d'ouvrir la bourse : l'ouvrage apparaît en transparence à sa place. */
+  /** Avant d'ouvrir la bourse : l'ouvrage apparaît en transparence à sa place, et une enceinte montre tout ce qu'elle change. */
   previsualiser(id: BuildingId | null): void {
     if (this.fantomeVoulu === id) return;
     this.fantomeVoulu = id;
-    this.fantome?.liberer();
-    this.fantome = null;
+    for (const f of this.fantomes.splice(0)) f.liberer();
+    for (const o of this.ouvrages.values()) o.groupe.visible = true;
     if (!id) {
       if (!this.enChantier) this.reculer();
       return;
     }
-    const clef = placeDe(id);
-    const n = DEFENSES.indexOf(id);
-    const mur = this.diorama.plan.murs.find((m) => m.des === n);
-    const p = clef ? this.diorama.plan.places[clef] : mur?.p;
-    if (!p) return;
-    const { l, h } = this.diorama.plan;
+    const apres = { ...this.ville, built: [...this.ville.built, id] };
+    const pieces = this.nouveautes(this.ville, apres);
     /* un peu haut dans l'image : la fiche occupe le bas */
-    const s = Math.max(1.5, this.cam.s);
-    this.cam.viser(p.x / l, 1 - (p.y - p.w * 0.4) / h - 0.2 / s, s, 0.9);
-    void this.dresser(id, clef ? modeleDe(id) : mur!.dessin, p, 0.8)
-      .then((o) => {
-        if (this.fantomeVoulu !== id || this.libere) return o.liberer();
-        this.fantome = o;
+    this.cadrer([...pieces.values()], 0.2, 1.5);
+    void Promise.all([...pieces.values()].map((v) => this.dresser(v, 0.8).catch(() => null))).then((l) => {
+      for (const o of l) {
+        if (!o) continue;
+        if (this.fantomeVoulu !== id || this.libere) {
+          o.liberer();
+          continue;
+        }
+        this.fantomes.push(o);
         this.scene.add(o.groupe);
-      })
-      .catch(() => undefined);
+      }
+      if (this.fantomeVoulu !== id || this.libere || !DEFENSES.includes(id)) return;
+      /* ce que le nouveau mur remplace s'efface derrière lui */
+      const reste = this.debout(apres);
+      for (const [clef, o] of this.ouvrages) o.groupe.visible = !pieces.has(clef) && reste.has(clef);
+    });
   }
 
   /* ───────────────── Visée ───────────────── */
@@ -457,7 +509,8 @@ export class SceneCite implements Tableau {
     /* du plus proche au plus lointain : le premier dessin touché l'emporte */
     const l = [...this.ouvrages.values()].sort((a, b) => a.groupe.position.y - b.groupe.position.y || b.groupe.position.z - a.groupe.position.z);
     l.sort((a, b) => o.distanceTo(a.groupe.position) - o.distanceTo(b.groupe.position));
-    return l.find((q) => q.touche(ray))?.id ?? null;
+    this.vise = l.find((q) => q.touche(ray)) ?? null;
+    return this.vise?.id ?? null;
   }
 
   private viserAu(id: BuildingId | null): void {
@@ -470,7 +523,7 @@ export class SceneCite implements Tableau {
 
   /** Où poser l'étiquette d'un bâtiment, à l'écran. */
   ancre(id: BuildingId): { x: number; y: number } | null {
-    const o = [...this.ouvrages.values()].find((x) => x.id === id);
+    const o = this.vise?.id === id ? this.vise : [...this.ouvrages.values()].find((x) => x.id === id);
     if (!o) return null;
     const p = o.sommet(0.02).project(this.camera);
     return { x: ((p.x + 1) / 2) * this.moteur.canevas.clientWidth, y: Math.max(78, ((1 - p.y) / 2) * this.moteur.canevas.clientHeight) };
@@ -478,9 +531,10 @@ export class SceneCite implements Tableau {
 
   /** Point de l'écran où planter le panneau d'un chantier à venir. */
   chantier(id: BuildingId): { x: number; y: number } | null {
-    const n = DEFENSES.indexOf(id);
     const { plan } = this.diorama;
-    const p = plan.places[placeDe(id) ?? ''] ?? (n >= 0 ? (plan.murs.find((m) => m.des <= n) ?? plan.murs[0])?.p : null);
+    /* une enceinte se bâtit à son angle le plus en vue */
+    const [x, y, w] = plan.courtines[0]!.pts[1]!;
+    const p = plan.places[placeDe(id) ?? ''] ?? (DEFENSES.includes(id) ? { x, y, w } : null);
     if (!p) return null;
     const occupe = this.ouvrages.has(placeDe(id) ?? '');
     const q = this.diorama.point(p.x, p.y - p.w * (occupe ? 0.62 : 0.24), this.etage(p.y)).p.project(this.camera);
@@ -514,8 +568,10 @@ export class SceneCite implements Tableau {
     this.particules.taille(this.moteur.rendu.domElement.height, this.cam.champ);
     this.maconner(dt * this.hate);
     for (const o of this.ouvrages.values()) o.animer(o.naissance > 0 ? dt * this.hate : dt);
-    this.fantome?.animer(dt);
-    if (this.fantome) this.fantome.opacite = 0.72 + Math.sin(temps * 3) * 0.1;
+    for (const f of this.fantomes) {
+      f.animer(dt);
+      f.opacite = 0.72 + Math.sin(temps * 3) * 0.1;
+    }
     for (const p of this.passants) this.promener(p, dt);
     for (const { f } of this.soldats) f.animer(dt);
     this.fumer(dt);
@@ -560,7 +616,7 @@ export class SceneCite implements Tableau {
     this.travaux?.fin();
     this.debranche();
     for (const o of this.ouvrages.values()) o.liberer();
-    this.fantome?.liberer();
+    for (const f of this.fantomes) f.liberer();
     for (const p of [...this.soldats, ...this.passants]) {
       p.ombre.geometry.dispose();
       p.f.liberer();

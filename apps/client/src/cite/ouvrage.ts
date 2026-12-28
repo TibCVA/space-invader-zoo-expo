@@ -77,42 +77,66 @@ function contact(a: Uint8Array): THREE.DataTexture {
 
 const plan = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
 
+/** Toits d'ardoise des ouvrages de défense : pointe, demi-largeur et bas de pente, en parts du dessin, y vers le bas. L'Ermitage les couvre de cuivre verdi. */
+const TOITS: Record<string, [number, number, number, number][]> = {
+  tours: [[0.187, 0.3, 0.15, 0.51], [0.748, 0.38, 0.145, 0.6]],
+  'tour-3': [[0.49, 0.01, 0.42, 0.36], [0.79, 0.15, 0.12, 0.32]],
+  'donjon-citadelle': [[0.52, 0.01, 0.5, 0.37]],
+  'donjon-chateau': [[0.51, 0.14, 0.42, 0.48], [0.11, 0.58, 0.14, 0.76], [0.8, 0.7, 0.24, 1]],
+};
+
+export interface Pose {
+  /** plus grand côté du dessin, dans le monde */
+  large: number;
+  lumiere: Lumiere;
+  pied: THREE.Vector2;
+  rang: number;
+  opacite?: number;
+  /** toits de cuivre verdi */
+  vert?: boolean;
+}
+
 export class Ouvrage {
   readonly groupe = new THREE.Group();
   naissance = 0;
-  private survol = 0;
+  protected survol = 0;
   allume = false;
-  private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly u: Record<string, THREE.IUniform>;
-  private readonly forme: Silhouette;
+  protected readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  protected readonly u: Record<string, THREE.IUniform>;
+  protected readonly forme: Silhouette;
 
-  private constructor(
-    readonly id: BuildingId,
+  /** largeur dans le monde */
+  readonly large: number;
+
+  protected constructor(
+    /** une tour garde sa place quand la défense monte d'un cran : elle change de nom sans être rebâtie */
+    public id: BuildingId,
+    readonly dessin: string,
     geo: THREE.BufferGeometry,
     map: THREE.Texture,
     relief: THREE.Texture | undefined,
-    /** largeur dans le monde */
-    readonly large: number,
-    lumiere: Lumiere,
-    pied: THREE.Vector2,
-    rang: number,
-    opacite: number,
+    { large, lumiere, pied, rang, opacite = 1, vert }: Pose,
   ) {
+    this.large = large;
     this.forme = silhouette(map);
-    this.u = { ...(lumiere as unknown as Record<string, THREE.IUniform>), map: { value: map }, uRelief: { value: relief ?? null }, uBosse: { value: relief ? 0.24 : 0 }, uPied: { value: pied }, uSurvol: { value: 0 }, uBati: { value: 1 }, uOpacite: { value: opacite }, uNuit: communs.uNuit };
+    this.u = { ...(lumiere as unknown as Record<string, THREE.IUniform>), map: { value: map }, uRelief: { value: relief ?? null }, uBosse: { value: relief ? 0.24 : 0 }, uPied: { value: pied }, uSurvol: { value: 0 }, uBati: { value: 1 }, uOpacite: { value: opacite }, uNuit: communs.uNuit, uEau: { value: 0 }, uBande: { value: 0 }, uToits: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector4(...((vert ? TOITS[dessin]?.[i] : undefined) ?? [0, 0, 0, 0]))) } };
     const m = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: opacite >= 1,
       uniforms: this.u,
-      vertexShader: /* glsl */ `varying vec2 vToile; uniform sampler2D uRelief; uniform float uBosse; void main(){ vToile=uv; vec2 r=texture2D(uRelief,uv).rg; vec3 p=position+vec3(0.,${Math.sin(PLONGEE).toFixed(4)},${Math.cos(PLONGEE).toFixed(4)})*(r.r-.5)*uBosse*smoothstep(0.,.5,r.g); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
-      fragmentShader: /* glsl */ `varying vec2 vToile; uniform sampler2D map,uRelief; uniform vec2 uPied; uniform float uSurvol,uBati,uOpacite,uNuit; ${GLSL_CIEL}
+      vertexShader: /* glsl */ `varying vec2 vToile; varying float vFace; uniform sampler2D uRelief; uniform float uBosse; void main(){ vToile=uv; vFace=normal.x; vec2 r=texture2D(uRelief,uv).rg; vec3 p=position+vec3(0.,${Math.sin(PLONGEE).toFixed(4)},${Math.cos(PLONGEE).toFixed(4)})*(r.r-.5)*uBosse*smoothstep(0.,.5,r.g); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+      fragmentShader: /* glsl */ `varying vec2 vToile; varying float vFace; uniform sampler2D map,uRelief; uniform vec2 uPied; uniform float uSurvol,uBati,uOpacite,uNuit,uEau,uBande; uniform vec4 uToits[3]; ${GLSL_CIEL}
         void main(){ vec2 p=vToile; vec4 t=texture2D(map,p);
           /* bannières peintes : le rouge vif flotte */
           float dr=smoothstep(.12,.3,t.r-max(t.g,t.b)*1.7)*smoothstep(.45,.75,p.y); if(dr>.01) t=mix(t,texture2D(map,p+vec2(sin(uT*3.4+p.x*46.)*.0016,sin(uT*4.1+p.x*60.)*.0042)),dr);
           vec2 r=texture2D(uRelief,p).rg; float w=fwidth(t.a)*.7+.02; float a=smoothstep(.5-w,.5+w,t.a);
-          float ras=1.-smoothstep(.03,.24,p.y); a*=mix(1.,smoothstep(.03,.34,r.g+(bruit(p*46.)-.5)*.16),ras);
+          float ras=1.-smoothstep(.03,.24,p.y); a*=mix(1.,smoothstep(.03,.34,r.g+(bruit(p*46.)-.5)*.16),ras*(1.-uBande)); a*=mix(1.,smoothstep(-.02,.03,p.y-bruit(vec2(p.x*31.+uPied.x*90.,p.y*9.))*.1),uBande);
           float front=uBati*1.12-.06; float g=p.y+(bruit(p*24.)-.5)*.09; bool bois=uBati<1.&&g>front;
           vec3 c=t.rgb/max(t.a,.75); a*=1.-smoothstep(.012,.05,c.b-1.25*max(c.r,c.g))*smoothstep(.55,.4,p.y);
+          /* l'ardoise tourne au cuivre verdi */
+          for(int i=0;i<3;i++){ vec4 q=uToits[i]; if(q.z<=0.) break; float v=(1.-p.y-q.y)/(q.w-q.y); float k=smoothstep(-.03,.03,v)*smoothstep(1.,.92,v)*smoothstep(1.,.88,abs(p.x-q.x)/(q.z*(.16+.84*v))); float y=dot(c,vec3(.3,.59,.11)); c=mix(c,vec3(.45,1.2,1.05)*y*1.15,k*smoothstep(-.42,-.1,(c.b-c.r)/max(y,.06))); }
+          /* le mur enjambe la rivière : des arches basses, l'eau sombre dessous */
+          if(uEau>0.){ vec2 q=vec2((fract(p.x*2.)-.5)*1.5,p.y/.46); float d=length(q)-.62; if(d<0.){ gl_FragColor=vec4(vec3(.012,.02,.026),uBati*uOpacite*mix(.35,.86,smoothstep(.1,.42,p.y))); return; } c*=mix(.45,1.,smoothstep(0.,.1,d)); a=max(a,step(p.y,.2)*smoothstep(.3,.02,d)); }
           /* l'échafaudage se dresse d'abord, la pierre le rattrape */
           if(bois){ vec2 e=p*vec2(9.,8.)+.5; vec2 f=abs(fract(e)-.5); float d=min(min(f.x,f.y*.9),mod(floor(e.x)+floor(e.y),2.)<.5?abs(fract(e.x)-fract(e.y))*.75:1.); if(d>.075||a<.5||p.y>uBati*5.) discard;
             gl_FragColor=vec4(mix(vec3(.3,.19,.1),vec3(.62,.44,.25),smoothstep(.07,.0,d))*uTeinte*(1.+smoothstep(.16,0.,g-front)*2.2),uOpacite); return; }
@@ -120,7 +144,7 @@ export class Ouvrage {
           vec2 e=vec2(1./150.,0.); vec2 d=vec2(texture2D(uRelief,p+e.xy).r-texture2D(uRelief,p-e.xy).r,texture2D(uRelief,p+e.yx).r-texture2D(uRelief,p-e.yx).r); vec3 n=normalize(vec3(-clamp(d,-.2,.2)*3.4,1.));
           float jour=dot(n,uJour); float l=dot(c,vec3(.3,.59,.11));
           vec3 o=mix(vec3(l),c,.94)*uTeinte*(.8+.42*jour);
-          o*=ombreNuage(uPied); o*=mix(.66,1.,smoothstep(0.,.2,p.y));
+          o*=1.+.24*vFace*uJour.x; o*=ombreNuage(uPied); o*=mix(.66,1.,smoothstep(0.,.2,p.y));
           float ch=smoothstep(.45,.8,c.r)*smoothstep(.3,.5,c.r-c.b)*smoothstep(.31,.43,1.-c.g/max(c.r,.01)); float ve=smoothstep(.12,.4,min(c.g,c.b)-c.r); float vac=.85+.3*bruit(vec2(uT*4.+p.x*9.,p.y*9.+uPied.x*50.));
           o+=c*vec3(1.,.72,.42)*ch*vac*(.08+uFeux*1.9)+c*ve*(.15+uFeux*1.1)*(.8+.3*sin(uT*1.7+p.y*14.));
           o=mix(o,uAir,.05); o*=mix(vec3(1.),vec3(.62,.7,.92),uNuit*.7);
@@ -133,16 +157,16 @@ export class Ouvrage {
     this.mesh.scale.setScalar(large);
     this.mesh.renderOrder = 10 + rang;
     this.groupe.add(this.mesh);
-    if (opacite >= 1) this.groupe.add(this.ombre(lumiere, rang));
+    if (opacite >= 1) this.groupe.add(this.ombre(lumiere, rang, geo));
   }
 
-  static async dresser(id: BuildingId, dessin: string, o: { large: number; lumiere: Lumiere; pied: THREE.Vector2; rang: number; opacite?: number }): Promise<Ouvrage> {
+  static async dresser(id: BuildingId, dessin: string, o: Pose): Promise<Ouvrage> {
     const m = await charger(dessin, { horsCarte: true });
-    return new Ouvrage(id, m.geometrie, m.matiere.map!, m.relief, o.large, o.lumiere, o.pied, o.rang, o.opacite ?? 1);
+    return new Ouvrage(id, dessin, m.geometrie, m.matiere.map!, m.relief, o);
   }
 
   /** Assise et ombre portée, à l'opposé du soleil. */
-  private ombre(lumiere: Lumiere, rang: number): THREE.Mesh {
+  protected ombre(lumiere: Lumiere, rang: number, _geo: THREE.BufferGeometry): THREE.Mesh {
     const f = this.forme;
     const m = new THREE.Mesh(
       plan,
@@ -168,6 +192,11 @@ export class Ouvrage {
   }
   set opacite(k: number) {
     this.u['uOpacite']!.value = k;
+  }
+
+  /** Un point au pied de l'ouvrage, de -0,5 à 0,5 d'un bout à l'autre. */
+  pied(k: number): THREE.Vector3 {
+    return this.groupe.position.clone().setX(this.groupe.position.x + k * this.large);
   }
 
   /** Sommet du dessin, dans le monde : là se pose l'étiquette. */
