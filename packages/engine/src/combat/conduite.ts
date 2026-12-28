@@ -251,7 +251,7 @@ function valeurDuSort(state: GameState, combat: CombatState, side: 0 | 1, spell:
         total += Math.floor(somme(ennemis, (u) => (hasEffect(u, FX.blind) ? 0 : rendement(combat, u))) / 2);
         break;
       case 'summon':
-        total += Math.floor(selonLArt(hero, 'summonBp', e.base + e.perMystique * power) * creatureDef(e.creature, combat).power * 0.7);
+        total += Math.floor((selonLArt(hero, 'summonBp', e.base + e.perMystique * power) * creatureDef(e.creature, combat).power * 7) / 10);
         break;
       default:
         break;
