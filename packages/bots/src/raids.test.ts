@@ -1,4 +1,4 @@
-/** Les raids : un seul par maison visée, jamais en « Promenade », jamais avant l'heure, et jamais contre plus fort que soi. */
+/** Les raids : un seul par maison visée, jamais en « Promenade », jamais dans les premiers jours, jamais contre plus fort que soi. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createGame, linkEngineModules, type GameSetup, type GameState, type HeroInstance, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { CONTENT_VERSION } from '@auvergne/content';
@@ -42,8 +42,8 @@ function partie(loic: BotProfileId, alice: BotProfileId, jour = 9, regles?: numb
 const proies = (s: GameState): (PlayerId | null)[] => s.turnOrder.map((p) => proieDe(s, p)).filter((p) => p !== null);
 
 describe('les raids', () => {
-  it('commencent au huitième jour, et jamais dans une partie d’avant', () => {
-    expect(proies(partie('agressif', 'equilibre', 7))).toEqual([]);
+  it('se montrent dans la deuxième semaine, les plus lointains partis un peu avant, et jamais dans une partie d’avant', () => {
+    expect(proies(partie('agressif', 'equilibre', 4))).toEqual([]);
     expect(proies(partie('agressif', 'equilibre', 8))).toContain('P2');
     expect(proies(partie('agressif', 'equilibre', 20, 1))).toEqual([]);
   });

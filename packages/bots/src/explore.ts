@@ -241,10 +241,16 @@ export interface RankOptions {
   proie?: PlayerId | null;
 }
 
-/** Note d'une journée de marche vers la proie : un tas de bois au bord du chemin passe avant, pas une promenade. */
-const EN_ROUTE = 600;
-/** En dessous de cette distance de sa capitale, le pillard est arrivé : il cherche les mines au lieu d'avancer. */
-const CHEZ_LA_PROIE = 14;
+/** En route vers sa proie, un pillard ne se baisse que pour ce qui traîne à moins de ces points de marche. */
+const AU_BORD_DU_CHEMIN = 400;
+/** Il descend la route jusqu'à cette distance de la capitale visée… */
+const EN_VUE_DES_MURS = 6;
+/** … furète dans ce rayon-ci… */
+const FAUBOURGS = 12;
+/** … et va chercher jusque-là une mine qu'il connaît. */
+const CHEZ_LA_PROIE = 24;
+/** Jours pendant lesquels il ne revient pas à une mine qui a changé de main. */
+const REPIT = 7;
 
 /** Temps perdu à chaque arrêt, en points de marche : évite de courir après trois sous. */
 const ARRET = 350;
@@ -272,6 +278,9 @@ export function rankTargets(
   const role = options.role ?? 'tete';
   const tete = role === 'tete';
   const pille = role === 'pillard';
+  /* La capitale de la proie est connue de tous : c'est vers elle qu'un pillard marche, sans détour. */
+  const la = pille ? view.enemyTowns.find((t) => t.town.owner === options.proie && t.town.isCapital)?.town.at : undefined;
+  const reste = la ? cells(hero.at, la) : 0;
   const nous = armyPowerOf(hero.army);
   /** Le portrait de notre armée, un par sol : on y revient pour chaque cible. */
   const profils = new Map<Terrain, ArmyProfile>();
@@ -294,6 +303,7 @@ export function rankTargets(
     place: TownState | null = null,
   ): void => {
     if (options.claimed.has(`${t.at.col},${t.at.row}`) || sameCell(t.at, hero.at)) return;
+    if (la && cells(t.at, la) > (t.kind === 'gisement' ? CHEZ_LA_PROIE : FAUBOURGS) && champ[t.at.row * world.cols + t.at.col]! > AU_BORD_DU_CHEMIN) return;
     let cout = champ[t.at.row * world.cols + t.at.col];
     /* Hors de portée du champ connu : une capitale publique au bout du brouillard s'estime. */
     if (cout < 0) {
@@ -329,7 +339,7 @@ export function rankTargets(
   };
 
   for (const { obj } of view.places) {
-    if (pille && obj.kind === 'mine' && obj.owner !== null && obj.owner !== options.proie) continue;
+    if (pille && obj.kind === 'mine' && obj.owner !== null && (obj.owner !== options.proie || state.turn - nombre(obj, 'volee', -REPIT) < REPIT)) continue;
     const v = valeurDuLieu(state, view, hero, obj, joursRestants);
     if (!v) continue;
     if (compte) v.gain = bp(v.gain, compte.butinBp) + (obj.owner === view.player ? 0 : compte.lieu(obj));
@@ -385,6 +395,7 @@ export function rankTargets(
   /* Explorer vaut ce qu'on découvrirait vraiment de là : une crête qui bouche la vue ne vaut rien. */
   const vue = visionOf(state, hero.uid);
   for (const at of view.frontier) {
+    if (la && cells(at, la) > FAUBOURGS) continue;
     const cout = champ[at.row * world.cols + at.col];
     if (cout < 0 || cout > hero.movement + 2 * perDay) continue;
     const cases = aDecouvrir(world, fog, at, vue);
@@ -392,17 +403,16 @@ export function rankTargets(
     noter({ kind: 'lisiere', at, object: null, town: null, enemyHero: null, gain: bp(Math.min(cases, 150) * (4 + Math.trunc(profile.explore.fogBonus / 40)), compte?.butinBp ?? 10000) }, null, 'garde');
   }
 
-  /* Rien à prendre d'ici : il descend la route jusque chez le voisin, dont la capitale est connue de tous. */
-  const la = pille ? view.enemyTowns.find((t) => t.town.owner === options.proie && t.town.isCapital)?.town.at : undefined;
-  if (la && cells(hero.at, la) > CHEZ_LA_PROIE) {
+  /* Rien à prendre ni à fouiller d'ici : il descend la route. */
+  if (la && reste > EN_VUE_DES_MURS) {
     const route = computePath(world, state, hero, la);
     let cout = 0;
     let pas = -1;
-    for (let i = 0; route && i < route.path.length && cout + route.costs[i]! <= hero.movement && cells(route.path[i]!, la) >= CHEZ_LA_PROIE - 2; i++) {
+    for (let i = 0; route && i < route.path.length && cout + route.costs[i]! <= hero.movement && cells(route.path[i]!, la) >= EN_VUE_DES_MURS; i++) {
       cout += route.costs[i]!;
       pas = i;
     }
-    if (route && pas >= 0) out.push({ kind: 'lisiere', at: route.path[pas]!, object: null, town: null, enemyHero: null, gain: EN_ROUTE, guard: 0, cost: cout, days: 0, score: EN_ROUTE });
+    if (route && pas >= 0) out.push({ kind: 'lisiere', at: route.path[pas]!, object: null, town: null, enemyHero: null, gain: 0, guard: 0, cost: cout, days: 0, score: 0 });
   }
 
   out.sort((a, b) => b.score - a.score || a.at.row - b.at.row || a.at.col - b.at.col);

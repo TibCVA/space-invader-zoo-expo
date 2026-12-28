@@ -55,7 +55,7 @@ import { hasTroops, meneLaCampagne, planEquip, planGarrisonTransfers, planHire, 
 import { botProfile, type BotProfile } from './profiles.js';
 import { veutLivrer, type Veille } from './remparts.js';
 import { cEstLaRuee, profilDuJour } from './soiree.js';
-import { objectiveForRole, planStrategy, shouldRetreat, type StrategyPlan } from './strategy.js';
+import { objectiveForRole, planStrategy, shouldRetreat, type HeroRole, type StrategyPlan } from './strategy.js';
 
 /* ── Réexports publics ───────────────────────────────────────────────────── */
 
@@ -403,13 +403,11 @@ function moveOneHero(planner: Planner, hero: HeroInstance, maxWeeks: number): bo
     return home !== null && !sameCell(home, hero.at) && emit(planner, { type: 'MoveHero', hero: hero.uid, to: home });
   }
 
-  const cibles = rankTargets(planner.state, planner.world, view, profile, hero, {
-    objective: objectiveForRole(planner.plan, role),
-    role,
-    maxWeeks,
-    claimed: planner.claimed,
-    proie: planner.plan.proie,
-  });
+  const viser = (r: HeroRole): Target[] =>
+    rankTargets(planner.state, planner.world, view, profile, hero, { objective: objectiveForRole(planner.plan, r), role: r, maxWeeks, claimed: planner.claimed, proie: planner.plan.proie });
+  let cibles = viser(role);
+  /* Un pillard qui a tout pris et tout vu redevient un éclaireur comme un autre. */
+  if (role === 'pillard' && cibles.length === 0) cibles = viser('eclaireur');
   let essais = 0;
   for (const cible of cibles) {
     if (essais++ >= 3) break;

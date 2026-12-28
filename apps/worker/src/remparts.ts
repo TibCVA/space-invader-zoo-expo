@@ -10,7 +10,7 @@
  * une action à la fois. Au milieu de chaque siège, la partie est fermée puis rouverte, tantôt avant le placement, tantôt après.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
-import { applyCommand, chooseCombatAction, createGame, hashState, type Command, type GameEvent, type GameState, type PlayerId } from '@auvergne/engine';
+import { applyCommand, chooseCombatAction, createGame, hashState, type Command, type GameEvent, type GameState, type MapCoord, type PlayerId } from '@auvergne/engine';
 import { BOT_PROFILE_IDS, jouerTour, resetBotMemory, type BotProfileId, type Defense } from '@auvergne/bots';
 import { deserializeState, serializeState } from '@auvergne/protocol';
 
@@ -56,13 +56,16 @@ function jouer(o: { carte: number; graine: number; rotation: number; maisons: nu
   let state: GameState = createGame(setup, world);
   const r: Releve = { graine: o.graine, jours: 0, finie: false, bloquee: false, vainqueur: null, profils: setup.players.map((p) => p.aiProfile!), vu: null, touche: null, appels: 0, pire: 0, appelsParSemaine: [], subies: 0, tenues: 0, rouverts: 0, alteres: 0, reprises: 0, gisementsSemaines: 0 };
 
+  const enVue = (at: MapCoord): boolean => state.players[moi]!.fog[at.row * world.cols + at.col] === 2;
   const suivre = (evs: readonly GameEvent[], avant: GameState): void => {
     const jour = avant.turn;
+    /* enrôlé ce matin, ou perdu ce soir : l'un des deux états le connaît */
+    const maison = (h: string): PlayerId => (avant.heroes[h] ?? state.heroes[h])?.owner ?? moi;
     const proprietaires = new Map(Object.values(avant.objects).filter((x) => x.kind === 'mine').map((x) => [x.uid, x.owner]));
     for (const e of evs) {
-      if (e.type === 'HeroMoved' && avant.heroes[e.hero]?.owner !== moi && e.path.some((p) => state.players[moi]!.fog[p.row * world.cols + p.col] === 2)) r.vu ??= jour;
+      if (e.type === 'HeroMoved' && maison(e.hero) !== moi && e.path.some(enVue)) r.vu ??= jour;
       if (e.type !== 'ObjectVisited' || e.result !== 'mine_prise') continue;
-      const [vole, voleur] = [proprietaires.get(e.object), state.heroes[e.hero]!.owner];
+      const [vole, voleur] = [proprietaires.get(e.object), maison(e.hero)];
       proprietaires.set(e.object, voleur);
       if (!vole || vole === voleur) continue;
       r.reprises++;
@@ -101,6 +104,7 @@ function jouer(o: { carte: number; graine: number; rotation: number; maisons: nu
       const tour = jouerTour(state, world, qui, { reprise, ...(qui === moi ? {} : { veille: { defense: o.defense, appels: { [moi]: appels } } }) });
       state = tour.state;
       suivre(tour.events, avant);
+      if (r.vu === null && Object.values(state.heroes).some((h) => h.owner !== moi && h.downUntilTurn <= turn && !h.inTown && enVue(h.at))) r.vu = turn;
       if (!tour.attend) break;
       r.touche ??= turn;
       r.appels++;

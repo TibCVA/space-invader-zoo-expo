@@ -247,7 +247,7 @@ export function planStrategy(
   const roles = assignRoles(view, profile, objective);
   /* On ne va pas voler le voisin quand la maison brûle. */
   const proie = objective === 'defense' ? null : proieDe(state, view.player);
-  const pillard = proie ? pillardDe(view, roles) : null;
+  const pillard = proie ? pillardDe(state, world, view, roles, proie) : null;
   if (pillard) roles[pillard.uid] = 'pillard';
 
   return {
