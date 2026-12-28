@@ -460,8 +460,6 @@ export function summonStack(
   } catch {
     return null;
   }
-  const spot = freeSpot(combat, side);
-  if (!spot) return null;
   const uid = `S${side}_${combat.units.length}`;
   const unit: CombatUnit = {
     uid,
@@ -472,7 +470,7 @@ export function summonStack(
     count,
     startCount: count,
     topHp: def.hp,
-    at: spot,
+    at: { col: 0, row: 0 },
     facing: side === 0 ? 0 : 3,
     attack: def.attack,
     defense: def.defense,
@@ -489,15 +487,19 @@ export function summonStack(
     alive: true,
     lastMoveDistance: 0,
   };
+  const spot = freeSpot(combat, unit);
+  if (!spot) return null;
+  unit.at = spot;
   unit.retaliationsLeft = baseRetaliations(unit);
   combat.units.push(unit);
   combat.order.push(uid);
   return unit;
 }
 
-/** Première case libre du camp, en partant du centre du dispositif. */
-function freeSpot(combat: CombatState, side: 0 | 1): HexCoord | null {
-  const cols = side === 0 ? [2, 3, 1, 4, 0] : [12, 11, 13, 10, 14];
+/** Première place libre du camp pour cette troupe, en partant du centre du dispositif. */
+function freeSpot(combat: CombatState, unit: CombatUnit): HexCoord | null {
+  const { grandesInvocations } = regles(combat);
+  const cols = unit.side === 0 ? [2, 3, 1, 4, 0] : [12, 11, 13, 10, 14];
   const rows = [5, 4, 6, 3, 7, 2, 8, 1, 9, 0, 10];
   for (const col of cols) {
     for (const row of rows) {
@@ -505,6 +507,7 @@ function freeSpot(combat: CombatState, side: 0 | 1): HexCoord | null {
       if (!inBounds(h)) continue;
       if (hexBlocked(combat, h)) continue;
       if (unitAt(combat, h)) continue;
+      if (grandesInvocations && !canStand(combat, unit, h)) continue;
       return h;
     }
   }

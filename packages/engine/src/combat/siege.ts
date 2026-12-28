@@ -303,7 +303,10 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
   const targets = livingUnits(combat, 0);
   if (targets.length === 0) return;
 
-  const { degatsDesTours } = regles(combat);
+  /* Une part de l'armée qui monte : un trait fixe écrasait les petites armées et chatouillait les grandes. */
+  const { traitDesTours } = regles(combat);
+  const assaut = combat.units.reduce((n, u) => (u.side === 0 && u.slot >= 0 ? n + u.startCount * unitDef(u).hp : n), 0);
+  const trait = traitDesTours.socle + Math.floor((assaut * traitDesTours.partBp) / 10000);
   for (const at of SIEGE_TOWERS) {
     const tower = fortificationAt(combat, at);
     if (!tower || tower.state === 2) continue;
@@ -318,7 +321,7 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
       }
     }
     if (!best) continue;
-    const res = applyDamage(best, degatsDesTours);
+    const res = applyDamage(best, trait);
     pushLog(
       combat,
       events,
@@ -337,7 +340,7 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
        */
       {
         cible: best.uid,
-        degats: degatsDesTours,
+        degats: trait,
         pertes: res.kills,
         tourCol: at.col,
         tourRow: at.row,

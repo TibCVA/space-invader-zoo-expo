@@ -28,6 +28,8 @@ const CONDUITE = {
   presse: 70,
   /** Ce que vaut, pour un capitaine, d'aller déranger un tireur : part de ses tirs à venir. */
   deranger: 50,
+  /** L'assiégé sort quand les tireurs d'en face pèsent plus que tant de fois les siens. */
+  sortie: 2,
   /** Points de mana qu'un capitaine dépenserait pour détruire l'équivalent de son armée. */
   manaPourUneArmee: 600,
   /** Il fuit quand l'ennemi pèse plus que tant de fois ce qui lui reste. */
@@ -93,11 +95,13 @@ function danger(combat: CombatState, unit: CombatUnit, menacesIci: readonly Mena
   return Math.min(total, unitValue(unit));
 }
 
+/** Ce que pèsent les tireurs d'un camp. */
+const tirs = (combat: CombatState, side: 0 | 1): number => livingUnits(combat, side).filter((u) => tireur(combat, u)).reduce((n, u) => n + unitValue(u), 0);
+
 /** Combien pèse le danger ce round-ci, en pour cent. */
 function prudence(combat: CombatState, side: 0 | 1): number {
-  const tirs = (s: 0 | 1): number => livingUnits(combat, s).filter((u) => tireur(combat, u)).reduce((n, u) => n + unitValue(u), 0);
-  const eux = tirs(autre(side));
-  const presse = eux === 0 ? 0 : Math.floor((CONDUITE.presse * eux) / (eux + tirs(side)));
+  const eux = tirs(combat, autre(side));
+  const presse = eux === 0 ? 0 : Math.floor((CONDUITE.presse * eux) / (eux + tirs(combat, side)));
   const p = CONDUITE.prudence[Math.min(combat.round, CONDUITE.prudence.length) - 1] ?? 0;
   return Math.floor((p * (100 - presse)) / 100);
 }
@@ -184,8 +188,8 @@ function marcher(combat: CombatState, unit: CombatUnit, menacesIci: readonly Men
     if (areAdjacent(unit.at, PORTE)) return { kind: 'attack', unit: unit.uid, target: fortificationUid(PORTE) };
     but = { at: PORTE, gain: rendement(combat, unit) };
   }
-  /* L'assiégé ne sort pas de sa cour pour marcher : on l'y attendra, la tour tire. */
-  const dedans = combat.siege && unit.side === 1;
+  /* L'assiégé attend dans sa cour, la tour tire. Mais il ne s'y laisse pas cribler : mieux vaut une sortie qu'une cible. */
+  const dedans = combat.siege && unit.side === 1 && tirs(combat, 0) <= CONDUITE.sortie * tirs(combat, 1);
 
   const pas = champDePas(combat, but.at, vol);
   /* Une cible déjà à portée du prochain bond ne gagne rien à être serrée de plus près. */

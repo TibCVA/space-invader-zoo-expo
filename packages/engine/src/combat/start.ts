@@ -277,19 +277,17 @@ function deploySide(
     const baseCol = largeur > 0 && !(siege && side === 1) ? colonneDeDepart(side, largeur, entry.def) : deployColumn(side, rows, large, siege);
     const row = layout[i] ?? i;
     let at: HexCoord = { col: baseCol, row };
-    // Recherche d'une case libre en cas de collision (grandes créatures).
+    const croupe = (h: HexCoord): HexCoord => ({ col: side === 0 ? h.col - 1 : h.col + 1, row: h.row });
+    const prise = (h: HexCoord): boolean => taken.some((t) => hexEquals(t, h)) || combat.obstacles.some((o) => o.blocksMove && hexEquals(o.at, h));
+    // Recherche d'une case libre en cas de collision (grandes créatures). Les règles 1 ne regardaient pas la croupe.
     for (let attempt = 0; attempt < HEX_ROWS * 3; attempt++) {
-      const conflict =
-        taken.some((t) => hexEquals(t, at)) ||
-        combat.obstacles.some((o) => o.blocksMove && hexEquals(o.at, at)) ||
-        !inBounds(at) ||
-        (large && !inBounds({ col: side === 0 ? at.col - 1 : at.col + 1, row: at.row }));
+      const conflict = prise(at) || !inBounds(at) || (large && (!inBounds(croupe(at)) || (largeur > 0 && prise(croupe(at)))));
       if (!conflict) break;
       const nextRow = (at.row + 1) % HEX_ROWS;
       at = { col: at.col, row: nextRow };
     }
     taken.push(at);
-    if (large) taken.push({ col: side === 0 ? at.col - 1 : at.col + 1, row: at.row });
+    if (large) taken.push(croupe(at));
     combat.units.push(
       makeUnit(side, entry.slot, entry.stack, entry.def, at, bonuses.attack, bonuses.defense, combat.regles),
     );

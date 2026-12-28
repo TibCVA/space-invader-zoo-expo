@@ -15,14 +15,16 @@ export interface Regles {
   readonly numero: number;
   /** Un sort laisse la troupe active jouer son tour. */
   readonly sortGratuit: boolean;
+  /** Une grande bête invoquée cherche ses deux cases, au lieu de poser sa croupe sur le voisin. */
+  readonly grandesInvocations: boolean;
   /** Colonnes où ranger ses troupes avant la bataille, selon le rang en Tactique (aucun, 1, 2, 3). */
   readonly colonnesDeDepart: readonly [number, number, number, number] | null;
   /** L'assaillant d'un siège reçoit une catapulte : chance de toucher, et dégâts à l'ouvrage. */
   readonly catapulte: { readonly precisionBp: number; readonly degats: number } | null;
   /** Solidité des murs, des portes et des tours, 10000 = celle d'avant. */
   readonly ouvragesBp: number;
-  /** Ce que chaque tour inflige à chaque round. */
-  readonly degatsDesTours: number;
+  /** Ce que chaque tour inflige à chaque round : un socle, et une part des points de vie de l'armée qui assiège. */
+  readonly traitDesTours: { readonly socle: number; readonly partBp: number };
   /** Un capitaine peut fuir : il perd son armée, pas ses trésors. */
   readonly fuite: boolean;
   /** L'ordinateur pèse le danger, attend son heure et compte son mana. */
@@ -48,10 +50,11 @@ const REGLES: Readonly<Record<number, Regles>> = {
   1: {
     numero: 1,
     sortGratuit: false,
+    grandesInvocations: false,
     colonnesDeDepart: null,
     catapulte: null,
     ouvragesBp: 10000,
-    degatsDesTours: 42,
+    traitDesTours: { socle: 42, partBp: 0 },
     fuite: false,
     ordinateurAvise: false,
     moralBp: 1500,
@@ -63,14 +66,15 @@ const REGLES: Readonly<Record<number, Regles>> = {
   2: {
     numero: 2,
     sortGratuit: true,
+    grandesInvocations: true,
     colonnesDeDepart: [2, 3, 5, 7],
     catapulte: { precisionBp: 8000, degats: 400 },
     ouvragesBp: 5000,
-    degatsDesTours: 25,
+    traitDesTours: { socle: 0, partBp: 50 },
     fuite: true,
     ordinateurAvise: true,
     moralBp: 600,
-    memoire: { attaque: 0, vitesse: 1, degatsBp: 0, rocher: 1 },
+    memoire: { attaque: 0, vitesse: 0, degatsBp: 0, rocher: 1 },
     chezSoiProtege: true,
     creatures: {
       granit_t5: { abilities: [charge(300)] },

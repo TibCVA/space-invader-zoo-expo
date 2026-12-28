@@ -10,6 +10,7 @@ import {
   CELL_PASSABLE,
   activeUnit,
   applyCommand,
+  casesPermises,
   chooseCombatAction,
   scoreOf,
   type Command,
@@ -106,6 +107,15 @@ describe('la triche au clavier', () => {
     const p = await partieLancee(built);
     const monde = buildWorld(TEST_SEED);
     await bataille(p, monde);
+
+    /* On range ses troupes, jamais celles d'en face. */
+    const debut = (await vuePar(p.thibaut, p.code)).combat!;
+    const ranger = (side: 0 | 1): Promise<{ statusCode: number }> => {
+      const unit = debut.units.find((u) => u.side === side)!;
+      return p.thibaut.jouer({ type: 'CombatAction', action: { kind: 'place', unit: unit.uid, to: casesPermises(debut, unit)[0]! } });
+    };
+    expect((await ranger(1)).statusCode).toBe(422);
+    expect((await ranger(0)).statusCode).toBe(200);
 
     let triches = 0;
     let coups = 0;

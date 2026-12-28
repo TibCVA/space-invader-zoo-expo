@@ -124,7 +124,7 @@ export function duels(a: Armee, b: Armee, n: number, r: Reglage): Bilan {
         attackerArmy: x,
         defenderArmy: y,
         ...(hx && hy ? { attackerHero: { ...hx, owner: 'P1' }, defenderHero: { ...hy, owner: 'P2' } } : {}),
-        ...(r.murs ? { siege: true, place: { walls: r.murs, towers: [0, 0, 2, 4][r.murs - 1]!, faction: 'granit' } } : {}),
+        ...(r.murs ? { siege: true, place: { walls: r.murs, towers: [0, 1, 2, 4][r.murs - 1]!, faction: 'granit' } } : {}),
       });
       state.players.P1.kind = state.players.P2.kind = 'ia';
       autoResolve(state);
@@ -160,20 +160,23 @@ function clans(n: number, regles: number): void {
 }
 
 function sieges(n: number, regles: number): void {
-  console.log('\nLES SIÈGES — part de l’assaillant, armées égales du même clan (visé : 25 % au moins, sans dépasser la plaine de beaucoup, 12 rounds au plus)');
+  console.log('\nLES SIÈGES — part de l’assaillant, armées égales du même clan (visé en moyenne : moins qu’en plaine, 25 % au moins, 12 rounds au plus)');
   console.log(''.padEnd(28) + ['plaine', 'rounds', 'palissade', 'rounds', 'rempart', 'rounds', 'tours', 'rounds', 'château', 'rounds'].map((t) => t.padStart(10)).join(''));
-  const juges: { v: number; r: number }[] = [];
-  for (const [k, e] of ETAPES.entries()) {
-    if (k === 0) continue;
+  const ligne = (nom: string, l: readonly { v: number; r: number }[]): string => nom.padEnd(28) + l.map((c, murs) => pc(c.v, (v) => murs === 0 || v >= 25) + nb(c.r).padStart(10)).join('');
+  const total = [0, 1, 2, 3, 4].map(() => ({ v: 0, r: 0 }));
+  const etapes = ETAPES.slice(1);
+  for (const e of etapes) {
     const cases = [0, 1, 2, 3, 4].map((murs) => {
       const l = (['granit', 'ermitage'] as const).map((c) => duels(armee(c, e), armee(c, e), n, { regles, assaut: true, ...(murs ? { murs } : {}) }));
-      return { v: (l[0]!.victoires + l[1]!.victoires) / 2, r: (l[0]!.rounds + l[1]!.rounds) / 2, juge: murs > 0 && (murs <= 2 || k >= 3) };
+      return { v: (l[0]!.victoires + l[1]!.victoires) / 2, r: (l[0]!.rounds + l[1]!.rounds) / 2 };
     });
-    juges.push(...cases.filter((c) => c.juge));
-    console.log(e.nom.padEnd(28) + cases.map((c) => pc(c.v, (v) => !c.juge || v >= 25) + nb(c.r).padStart(10)).join(''));
+    cases.forEach((c, murs) => {
+      total[murs]!.v += c.v / etapes.length;
+      total[murs]!.r += c.r / etapes.length;
+    });
+    console.log(ligne(e.nom, cases));
   }
-  const m = (f: (c: { v: number; r: number }) => number): number => juges.reduce((s, c) => s + f(c), 0) / juges.length;
-  console.log(`En moyenne, l’assaillant l’emporte ${Math.round(m((c) => c.v))} fois sur cent, en ${m((c) => c.r).toFixed(1)} rounds (sans compter les armées de deux ou trois semaines devant des tours : personne n’y va).`);
+  console.log(ligne('en moyenne', total));
 }
 
 function heros(n: number, regles: number): void {

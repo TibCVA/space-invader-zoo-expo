@@ -56,8 +56,10 @@ describe('le placement', () => {
   });
 
   it('range toute l’armée dans sa zone, sans chevauchement, dès l’ouverture', () => {
-    for (let seed = 1; seed <= 30; seed++) {
-      const { combat } = bataille({ seed, siege: seed % 2 === 0, place, attackerArmy: army(['granit_t1', 9], ['granit_t2', 9], ['granit_t3', 9], ['granit_t4', 9], ['granit_t5', 9], ['granit_t6', 9], ['granit_t7', 2]) });
+    /* des tours dans la cour, des bêtes à deux cases : c'est la croupe qui tombait sur le voisin */
+    const tous = (seed: number): ReturnType<typeof army> => army(...([1, 2, 3, 4, 5, 6, 7].slice(seed % 3).map((r) => [`${(seed * r) % 5 < 2 ? 'granit' : 'ermitage'}_t${1 + ((seed + r * r) % 7)}`, 9]) as [string, number][]));
+    for (let seed = 1; seed <= 200; seed++) {
+      const { combat } = bataille({ seed, siege: seed % 2 === 0, place: { ...place, towers: seed % 5 }, attackerArmy: tous(seed), defenderArmy: tous(seed + 3) });
       const cases = combat.units.flatMap((u) => unitHexes(u)).map((h) => `${h.col},${h.row}`);
       expect(new Set(cases).size).toBe(cases.length);
       const ouvertes = new Set(([0, 1] as const).flatMap((s) => zoneDePlacement(combat, s)).map((h) => `${h.col},${h.row}`));
@@ -116,6 +118,18 @@ describe('le sort gratuit', () => {
     };
     expect(depense(army(['ermitage_t1', 5]))).toBe(0);
     expect(depense(defenderArmy)).toBeGreaterThan(0);
+  });
+});
+
+describe('une grande bête invoquée', () => {
+  it('trouve ses deux cases sans marcher sur personne', () => {
+    const { state, combat } = bataille({ attackerHero: capitaine('H1', 'P1', { spells: ['racines_8'], mana: 200, manaMax: 200, mystique: 9 }), attackerArmy: army(['granit_t1', 40], ['granit_t2', 20], ['granit_t3', 9], ['granit_t4', 9], ['granit_t5', 4]) });
+    faire(state, { kind: 'start' });
+    while (activeUnit(combat)!.side !== 0) faire(state, { kind: 'defend', unit: activeUnit(combat)!.uid });
+    for (const [i, u] of combat.units.filter((x) => x.side === 0).entries()) u.at = { col: 1 + (i % 2), row: 3 + i };
+    expect(faire(state, { kind: 'cast', spell: 'racines_8' }).ok).toBe(true);
+    const cases = combat.units.flatMap((x) => unitHexes(x)).map((h) => `${h.col},${h.row}`);
+    expect(new Set(cases).size).toBe(cases.length);
   });
 });
 
@@ -207,6 +221,17 @@ describe('la copie de l’état', () => {
 });
 
 describe('l’ordinateur des règles 2', () => {
+  it('sort de sa cour plutôt que de s’y laisser cribler sans répondre', () => {
+    const { state, combat } = bataille({ siege: true, place: { ...place, walls: 1, towers: 0 }, attackerArmy: army(['granit_t3', 40], ['granit_t3', 40]), defenderArmy: army(['ermitage_t3', 40], ['ermitage_t5', 12]), attackerHero: undefined, defenderHero: undefined });
+    faire(state, { kind: 'start' });
+    while (combat.round < 9 && !combat.finished) {
+      const u = activeUnit(combat)!;
+      const cible = combat.units.find((x) => x.alive && x.side === 1)!.uid;
+      if (u.side === 1 || !faire(state, { kind: 'shoot', unit: u.uid, target: cible }).ok) faire(state, u.side === 1 ? chooseCombatAction(state, combat) : { kind: 'defend', unit: u.uid });
+    }
+    expect(combat.log.some((l) => l.kind === 'attaque' && combat.units.some((u) => u.side === 1 && u.uid === l.detail?.attaquant))).toBe(true);
+  });
+
   it('ne propose jamais un ordre refusé et finit ses batailles', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { state, combat } = bataille({ seed, ...(seed % 2 ? { siege: true, place } : {}) });

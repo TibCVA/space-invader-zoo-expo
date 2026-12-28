@@ -489,7 +489,7 @@ const ERMITAGE_ROWS: readonly CreatureRow[] = [
     up: {
       name: 'Colosse de Pamole',
       namePlural: 'Colosses de Pamole',
-      lore: "Extrait du flanc même de la Pierre Pamole, à mille cent soixante-cinq mètres, il porte encore la ligne de faille qui l'a détaché. Il ramasse un bloc de la taille d'un veau et l'envoie à cent pas sans avancer d'un pouce. Trois blocs par bataille : au-delà, dit-on, il commencerait à se démonter lui-même.",
+      lore: "Extrait du flanc même de la Pierre Pamole, à mille cent soixante-cinq mètres, il porte encore la ligne de faille qui l'a détaché. Il ramasse un bloc de la taille d'un veau et l'envoie à cent pas sans avancer d'un pouce. Quelques blocs par bataille, pas plus : au-delà, dit-on, il commencerait à se démonter lui-même.",
       abilities: [
         { kind: 'terrain_bonus', terrain: 'rocher', attackBp: 10500, defenseBp: 12500 },
         { kind: 'boulder', uses: 3, damage: 60 },
