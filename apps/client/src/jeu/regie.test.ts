@@ -10,7 +10,7 @@ import { installerTransport } from '../online/api.js';
 import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
-import { adopterEtatDuServeur, chargerPartie, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
+import { adopterEtatDuServeur, chargerPartie, dispatch, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
 import { navigate } from '../router.js';
 import { Regie } from './regie.js';
 
@@ -18,7 +18,7 @@ const scenes = vi.hoisted(() => {
   const rien = (): void => undefined;
   const tard = (): Promise<void> => Promise.resolve();
   const carton = (): object => ({
-    evenements: {}, cam: { placer: rien, voler: tard }, ambiance: { heure: 0.3 }, etiquettes: { remove: rien },
+    evenements: {}, cam: { placer: rien, voler: vi.fn(tard), cible: { x: 0, z: 0 } }, point: rien, ecran: () => null, incanter: rien, ambiance: { heure: 0.3 }, etiquettes: { remove: rien },
     acheverLesMarches: rien, synchroniser: rien, reglerHeure: rien, choisir: rien, montrerChemin: rien, montrerPortee: rien, marcher: tard, nuit: tard, aube: tard, liberer: rien, ouverture: tard, jouer: tard, victoire: tard,
   });
   return { carte: vi.fn(async () => carton()), combat: vi.fn(async () => carton()), cite: vi.fn(async () => carton()) };
@@ -75,6 +75,59 @@ const bataille = (g: GameState, count = 30): void => {
   g.combat = startCombat(g, { attacker: { player: moi, hero: a!.uid, army: a!.army }, defender: { player: autre, hero: d!.uid, town: null, army: d!.army }, terrain: 'plaine', region: 'centre', siege: false } as never);
   g.phase = 'combat';
 };
+
+/** La même partie sur cet appareil, l'autre maison menée par l'ordinateur. */
+const enSolo = async (f: (g: GameState) => void = () => undefined): Promise<void> => {
+  const kind = 'ia' as const;
+  chargerPartie({ state: modifie((g) => { g.players[autre]!.kind = kind; f(g); }), world, setup: { ...setup, players: setup.players.map((p) => (p.id === autre ? { ...p, kind } : p)) }, localPlayer: moi });
+  regie.hate = 0.01;
+  await regie.entrer();
+};
+/** Pose un capitaine rival au pied de la capitale du joueur. */
+const paraitre = (g: GameState): void => {
+  const lui = Object.values(g.heroes).find((h) => h.owner === autre)!;
+  lui.inTown = null;
+  lui.at = { ...g.towns[g.players[moi]!.towns[0]!]!.at };
+};
+
+describe('les rivaux', () => {
+  /* en premier : une régie des essais suivants, restée abonnée au magasin, prendrait les événements */
+  it('un capitaine inconnu paraît : la caméra y va, il se présente, et l’on n’en parle plus', async () => {
+    await enSolo();
+    const g = getState().game!;
+    paraitre(g);
+    dispatch({ type: 'BuildInTown', town: g.players[moi]!.towns[0]!, building: 'palissade' });
+    await vi.waitFor(() => expect(etat().annonces.some((a) => a.titre.endsWith('est en vue !'))).toBe(true), 4000);
+    expect(regie.carte!.cam.voler).toHaveBeenCalled();
+    dispatch({ type: 'EndTurn' });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(etat().annonces.filter((a) => a.titre.includes('en vue'))).toHaveLength(1);
+  });
+
+  it('le premier matin, on se présente, et une seule fois', async () => {
+    await enSolo();
+    await vi.waitFor(() => expect(etat().presentation).toBe(true));
+    regie.seRetirer();
+    await regie.entrer();
+    await new Promise((r) => setTimeout(r, 60));
+    expect(etat().presentation).toBe(false);
+  });
+
+  it('une partie déjà commencée se rouvre sans présentations ni vieilles nouvelles', async () => {
+    await enSolo((g) => {
+      g.turn = 9;
+      Object.values(g.towns).find((t) => !t.owner)!.owner = autre;
+      paraitre(g);
+    });
+    await new Promise((r) => setTimeout(r, 60));
+    expect([etat().presentation, etat().annonces]).toEqual([false, []]);
+  });
+
+  it('pendant son tour, l’attente dit que c’est l’ordinateur', async () => {
+    await enSolo((g) => void (g.activePlayer = autre));
+    expect(etat().attente).toBe(`${depart.players[autre]!.name} (ordinateur)`);
+  });
+});
 
 describe('ce qui arrive du serveur', () => {
   it('la main revient : l’attente se lève et le jour s’annonce, une seule fois', async () => {

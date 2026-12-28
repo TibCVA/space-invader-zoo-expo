@@ -238,10 +238,13 @@ export function quitterPartie(): void {
 
 /* ─────────────────────────────── Sauvegarde ─────────────────────────────── */
 
-/** « Paul contre Alice et Mathieu » : de quoi reconnaître sa partie dans une liste. */
+/** « Paul contre l'ordinateur (Alice et Matthieu) » : de quoi reconnaître sa partie dans une liste. */
 function nomDePartie(setup: GameSetup): string {
   const noms = (kind: 'humain' | 'ia'): string => new Intl.ListFormat('fr').format(setup.players.filter((p) => p.kind === kind).map((p) => p.name));
-  return (noms('ia') ? `${noms('humain')} contre ${noms('ia')}` : noms('humain')).slice(0, 60);
+  if (!noms('ia')) return noms('humain').slice(0, 60);
+  const court = `${noms('humain')} contre l’ordinateur`;
+  const long = `${court} (${noms('ia')})`;
+  return long.length <= 60 ? long : court.slice(0, 60);
 }
 
 function planifierSauvegarde(): void {

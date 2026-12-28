@@ -284,7 +284,8 @@ export function NouvellePartie(): ReactElement {
     }, 40);
   };
   const noms = rivaux.map((r) => HEROES[r.hero]?.name ?? '');
-  const resume = [noms.length ? `Contre ${noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0]}` : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`, estUnEssai(carteNeuve()) ? 'nouvelle carte à l’essai' : null].filter(Boolean).join(' · ');
+  const liste = noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0];
+  const resume = [noms.length ? null : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`, estUnEssai(carteNeuve()) ? 'nouvelle carte à l’essai' : null].filter(Boolean).join(' · ');
   return (
     <Page
       titre={joueurs > 1 ? `Joueur ${elus.length + 1}, qui êtes-vous ?` : 'Qui êtes-vous ?'}
@@ -293,7 +294,7 @@ export function NouvellePartie(): ReactElement {
         <>
           <button type="button" className="btn resume" id="reglages" onClick={() => { sonner('clic'); setReglages(true); }}>
             <Icon name="engrenage" size={22} />
-            <span>{resume}</span>
+            <span>{liste ? <>Contre l’ordinateur<span className="au-large"> : {liste}</span> · </> : null}{resume}</span>
           </button>
           <Bouton id="lancer-partie" genre="or" taille="grand" icone="banniere" inactif={parti} son="clic_lourd" onClick={suivant}>
             {parti ? 'On attelle…' : dernier ? 'En route !' : 'Au suivant'}
@@ -311,6 +312,7 @@ export function NouvellePartie(): ReactElement {
             </div>
             {rivaux.length ? (
               <div className="rivaux">
+                <b>L’ordinateur jouera</b>
                 {rivaux.map((r) => <span key={r.hero}><img src={imgHeros(r.hero)} alt="" />{HEROES[r.hero]?.name}</span>)}
                 <Bouton taille="mini" genre="nu" onClick={() => setDe(graine())}>D’autres rivaux</Bouton>
               </div>

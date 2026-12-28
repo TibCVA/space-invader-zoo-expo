@@ -74,7 +74,7 @@ export function ConseilDeBataille(): ReactElement | null {
 export function Guide(): ReactElement | null {
   const s = useApp((x) => x);
   const lieu = utiliser(regie().etat, (e) => e.lieu);
-  const libre = utiliser(regie().etat, (e) => !e.occupe && !e.chargement && !e.prelude && !e.bilan && !e.passation && !e.fin && e.annonces.length === 0);
+  const libre = utiliser(regie().etat, (e) => !e.occupe && !e.chargement && !e.prelude && !e.bilan && !e.passation && !e.fin && !e.presentation && e.annonces.length === 0);
   const [vus, setVus] = useState<string[]>(lire);
   const affiche = useRef<string | null>(null);
   const muet = !s.game || !libre || lieu === 'combat' || localStorage.getItem('auvergne.guide.v1') === 'non' || s.game.activePlayer !== s.localPlayer;

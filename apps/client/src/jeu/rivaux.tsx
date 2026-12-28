@@ -1,0 +1,67 @@
+/** Le premier matin, les présentations : contre qui l'on joue, où ils habitent, et que c'est l'ordinateur qui les mène. */
+import { useMemo, type ReactElement } from 'react';
+import { BASE_MOVEMENT, champDeMarche, type GameState, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { useApp } from '../state/store.js';
+import { Bouton, couleurDe, imgHeros, style } from '../ui/bases.js';
+import { utiliser } from '../ui/magasin.js';
+import { Medaillon } from './dames.js';
+import { chefDe } from './nouvelles.js';
+import { regie } from './regie.js';
+
+const VENTS = ['à l’est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l’ouest', 'au nord-ouest', 'au nord', 'au nord-est'] as const;
+/** D'un clocher à l'autre, à l'oreille : « au sud-ouest ». */
+export const cap = (de: MapCoord, vers: MapCoord): string => VENTS[(Math.round(Math.atan2(vers.row - de.row, vers.col - de.col) / (Math.PI / 4)) + 8) % 8]!;
+
+const capitale = (g: GameState, p: PlayerId) => Object.values(g.towns).find((t) => t.isCapital && t.owner === p);
+
+/** Combien de jours de marche jusque-là, d'après ce que le joueur sait : une garde qu'il n'a pas vue ne compte pas. */
+function journees(g: GameState, moi: PlayerId, world: WorldMap): (at: MapCoord) => number | null {
+  const h = g.heroes[g.players[moi]!.heroes[0]!];
+  if (!h) return () => null;
+  const cout = champDeMarche(world, g, h, g.players[moi]!.fog);
+  return (at) => {
+    const v = cout[at.row * world.cols + at.col]!;
+    return v < 0 ? null : Math.max(1, Math.round(v / BASE_MOVEMENT));
+  };
+}
+
+export function Presentations(): ReactElement | null {
+  const ouvert = utiliser(regie().etat, (e) => e.presentation && e.lieu === 'carte' && !e.passation && !e.prelude && !e.bilan && !e.fin);
+  const g = useApp((s) => s.game);
+  const setup = useApp((s) => s.setup);
+  const moi = useApp((s) => s.localPlayer);
+  const world = useApp((s) => s.world);
+  const jours = useMemo(() => (ouvert && g && moi && world ? journees(g, moi, world) : null), [ouvert, g, moi, world]);
+  if (!ouvert || !g || !moi) return null;
+  const chez = capitale(g, moi);
+  const rivaux = Object.values(g.players).filter((p) => p.id !== moi && p.alive);
+  const machines = rivaux.filter((p) => chefDe(g, setup, p.id) !== null).length;
+  const un = rivaux.length === 1;
+  return (
+    <aside className="tuile presentations" aria-live="polite">
+      <h4>{un ? 'Votre rival' : 'Vos rivaux'}</h4>
+      <ul>
+        {rivaux.map((p) => {
+          const ville = capitale(g, p.id);
+          const n = ville && jours?.(ville.at);
+          const hero = setup?.players.find((x) => x.id === p.id)?.hero;
+          return (
+            <li key={p.id} style={style({ '--maison': couleurDe(p.id) })}>
+              {hero ? <img src={imgHeros(hero)} alt="" /> : null}
+              <span>
+                <b>{p.name} <em>{chefDe(g, setup, p.id) !== null ? 'ordinateur' : 'en personne'}</em></b>
+                {ville ? <small>{ville.name}{chez ? `, ${cap(chez.at, ville.at)}` : ''}{n ? `, à ${n} jours de marche` : ''}</small> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {machines === rivaux.length ? <p className="petit machine">C’est l’ordinateur qui {un ? 'joue cette maison' : 'les joue'}. Inutile de {un ? 'lui' : 'leur'} téléphoner.</p> : null}
+      <div className="mimi">
+        <Medaillon de="mimi" taille={52} />
+        <p className="conte">«&nbsp;Reste au chaud, et tu ne verras personne avant un mois. Va donc sonner chez eux.&nbsp;»</p>
+      </div>
+      <Bouton id="presentations-vu" taille="mini" genre="or" onClick={() => regie().seRetirer()}>J’irai les voir</Bouton>
+    </aside>
+  );
+}

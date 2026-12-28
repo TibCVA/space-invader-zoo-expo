@@ -1,0 +1,212 @@
+/**
+ * Ce que les maisons de l'ordinateur ont fait depuis hier, et ce qu'on en dit au joueur : une vignette par matin, au
+ * plus, plus souvent les deux premières semaines. Rien n'est inventé. Les faits se lisent en comparant l'état d'hier à
+ * celui de ce matin, ce qui marche aussi en ligne, où il arrive sans événement ; seules les batailles viennent du
+ * récit du moteur. Une bannière sur une cité ou un Sceau se voit de tous ; le reste se dit sans adresse.
+ */
+import { gazette, HEROES, manchette, type Acte } from '@auvergne/content';
+import { fogAt, HERO_DOWN_DAYS, playerName, type GameEvent, type GameSetup, type GameState, type HeroId, type HeroInstance, type HeroUid, type ObjectUid, type PlayerId, type TownUid, type WorldMap } from '@auvergne/engine';
+
+export interface Nouvelle {
+  acte: Acte;
+  maison: PlayerId;
+  jour: number;
+  quoi?: string;
+  chez?: PlayerId;
+}
+
+/** Ce que ce navigateur retient des rivaux, d'un matin à l'autre. */
+export interface Memoire {
+  jour: number;
+  villes: Record<TownUid, PlayerId | null>;
+  faits: string[];
+  /** les gisements du joueur : on lui dira qui les lui prend */
+  mines: ObjectUid[];
+  /** ce qu'on n'a pas encore raconté */
+  attente: Nouvelle[];
+  /** phrases dites, et le jour */
+  dites: Record<string, number>;
+  derniere: { jour: number; maison: PlayerId; acte: Acte } | null;
+  /** capitaines rivaux déjà rencontrés */
+  vus: HeroUid[];
+  presentes: boolean;
+}
+
+/** Le cousin qui parle au nom d'une maison, si c'est l'ordinateur qui la joue. On ne prête rien à une vraie personne. */
+export function chefDe(g: GameState, setup: GameSetup | null, p: PlayerId): HeroId | null {
+  const s = setup?.players.find((x) => x.id === p);
+  return s?.kind === 'ia' && g.players[p]?.kind === 'ia' ? (s.hero ?? null) : null;
+}
+
+/* ── Les faits ───────────────────────────────────────────────────────────── */
+
+const GISEMENTS: Readonly<Record<string, string>> = { granit: 'une carrière', fer: 'une mine de fer' };
+
+/** Tout ce que tiennent les rivaux ce matin, une ligne par fait. En ligne, rien que ce qui est public. */
+function releverLesFaits(g: GameState, setup: GameSetup | null, moi: PlayerId, enLigne: boolean): Map<string, Nouvelle> {
+  const l = new Map<string, Nouvelle>();
+  const noter = (acte: Acte, maison: PlayerId | null | undefined, clef: string, quoi?: string): void => {
+    if (maison && maison !== moi && chefDe(g, setup, maison)) l.set(`${acte}:${maison}:${clef}`, { acte, maison, jour: g.turn, ...(quoi ? { quoi } : {}) });
+  };
+  for (const [s, { owner }] of Object.entries(g.seals)) noter('sceau', owner, s, sceau(g, s));
+  if (enLigne) {
+    for (const p of Object.values(g.players)) if (!p.alive) noter('ruine', p.id, '');
+    return l;
+  }
+  for (const h of Object.values(g.heroes)) if (g.players[h.owner]?.heroes[0] !== h.uid) noter('renfort', h.owner, h.uid, HEROES[h.def]?.name);
+  for (const o of Object.values(g.objects)) {
+    if (o.kind === 'mine') {
+      const quoi = GISEMENTS[String(o.data['resource'])];
+      if (quoi) noter('gisement', o.owner, o.uid, quoi);
+    } else if (o.kind === 'banque' && o.spent) noter('repaire', o.visitedBy?.at(-1), `${o.uid}:${String(o.data['reposeA'] ?? '')}`);
+  }
+  return l;
+}
+function sceau(g: GameState, s: string): string {
+  const o = Object.values(g.objects).find((x) => x.kind === 'sceau' && x.data['seal'] === s);
+  return String(o?.data['name'] ?? 'Sceau des Marches');
+}
+
+const minesDe = (g: GameState, moi: PlayerId): ObjectUid[] => Object.values(g.objects).filter((o) => o.kind === 'mine' && o.owner === moi).map((o) => o.uid);
+const villesDe = (g: GameState): Memoire['villes'] => Object.fromEntries(Object.values(g.towns).map((t) => [t.uid, t.owner]));
+
+export function memoireNeuve(g: GameState, setup: GameSetup | null, moi: PlayerId, world: WorldMap, enLigne: boolean): Memoire {
+  return { jour: g.turn, villes: villesDe(g), faits: [...releverLesFaits(g, setup, moi, enLigne).keys()], mines: minesDe(g, moi), attente: [], dites: {}, derniere: null, vus: enVue(g, moi, world).map((h) => h.uid), presentes: g.turn > 1 };
+}
+
+/** Compare à la dernière fois, et range ce qui a changé dans ce qu'il reste à raconter. */
+export function actualiser(m: Memoire, g: GameState, setup: GameSetup | null, moi: PlayerId, enLigne: boolean): void {
+  const faits = releverLesFaits(g, setup, moi, enLigne);
+  const villes = villesDe(g);
+  /* une sauvegarde plus ancienne a été rouverte : ce qu'on savait n'est pas encore arrivé */
+  if (g.turn < m.jour) Object.assign(m, { attente: [], derniere: null, dites: {} });
+  else {
+    const connus = new Set(m.faits);
+    for (const [k, n] of faits) if (!connus.has(k) && !(n.acte === 'gisement' && m.mines.some((u) => k.endsWith(`:${u}`)))) m.attente.push(n);
+    for (const [t, a] of Object.entries(villes)) {
+      const avant = m.villes[t] ?? null;
+      const cite = g.towns[t]!;
+      /* reprise avant qu'on ait eu le temps de le dire : la nouvelle est morte */
+      if (a !== avant) m.attente = m.attente.filter((n) => n.quoi !== cite.name);
+      if (!a || a === avant || a === moi || !chefDe(g, setup, a) || (avant === moi && !enLigne)) continue;
+      m.attente.push({ acte: cite.isCapital ? 'capitale' : 'bourg', maison: a, jour: g.turn, quoi: cite.name, ...(avant ? { chez: avant } : {}) });
+    }
+    if (!enLigne)
+      for (const uid of m.mines) {
+        const o = g.objects[uid];
+        if (o?.owner && o.owner !== moi && chefDe(g, setup, o.owner)) m.attente.push({ acte: 'rapine', maison: o.owner, jour: g.turn, quoi: String(o.data['name'] ?? 'Filon'), chez: moi });
+      }
+  }
+  Object.assign(m, { jour: g.turn, villes, faits: [...faits.keys()], mines: minesDe(g, moi) });
+}
+
+/** À partir de cette force abattue, une victoire sur des gardiens vaut qu'on en parle. */
+const GROSSE = 4000;
+
+/** Les batailles des rivaux, lues dans le récit du moteur : qui a gagné, contre qui, et de combien. */
+export function batailles(evs: readonly GameEvent[], g: GameState, setup: GameSetup | null, moi: PlayerId): Nouvelle[] {
+  const l: Nouvelle[] = [];
+  let perdant: PlayerId | null = null;
+  let gagnant: PlayerId | null = null;
+  let force = 0;
+  let ouverte = false;
+  const clore = (): void => {
+    if (!ouverte) return;
+    ouverte = false;
+    if (perdant === moi || gagnant === moi) return;
+    if (gagnant && chefDe(g, setup, gagnant)) {
+      if (perdant) l.push({ acte: 'duel', maison: gagnant, chez: perdant, jour: g.turn });
+      else if (force >= GROSSE) l.push({ acte: 'victoire', maison: gagnant, jour: g.turn });
+    } else if (perdant && !gagnant && chefDe(g, setup, perdant)) l.push({ acte: 'defaite', maison: perdant, jour: g.turn });
+  };
+  for (const e of evs) {
+    if (e.type === 'CombatStarted') {
+      clore();
+      [ouverte, perdant, gagnant, force] = [true, null, null, 0];
+    } else if (!ouverte) continue;
+    else if (e.type === 'ResourcesChanged' && e.reason === 'Dépouilles de la bataille') {
+      gagnant = e.player;
+      force = 8 * (e.delta.ecus ?? 0);
+    } else if (e.type === 'Notice' && e.player && e.text.includes(`dans ${HERO_DOWN_DAYS} jours, vexé`)) perdant = e.player;
+    else if (e.type === 'HeroMoved' || e.type === 'TurnEnded') clore();
+  }
+  clore();
+  return l;
+}
+
+/* ── Le choix du matin ───────────────────────────────────────────────────── */
+
+const POIDS: Readonly<Record<Acte, number>> = { ruine: 9, capitale: 8, sceau: 7, duel: 6, rapine: 5, bourg: 5, defaite: 3, repaire: 3, victoire: 2, renfort: 2, gisement: 1 };
+/** jours pendant lesquels un fait reste une nouvelle */
+const fraicheur = (a: Acte): number => (POIDS[a] >= 6 ? 7 : POIDS[a] === 5 ? 3 : 1);
+/** jours de silence avant d'en reparler : on fait connaissance deux semaines, puis on n'entend plus que l'important */
+const silence = (a: Acte, jour: number): number => (POIDS[a] >= 6 ? 1 : jour <= 14 ? (POIDS[a] === 5 ? 1 : 2) : POIDS[a] === 5 ? 3 : 7);
+/** avant qu'un cousin ne répète une phrase */
+const REPETITION = 28;
+
+export interface Gazette {
+  titre: string;
+  texte: string;
+  chef: HeroId;
+  maison: PlayerId;
+  acte: Acte;
+}
+
+/** La nouvelle de ce matin, ou rien. Ce qui est dit, ou trop vieux, sort de la mémoire. */
+export function nouvelleDuMatin(m: Memoire, g: GameState, setup: GameSetup | null, moi: PlayerId): Gazette | null {
+  const jour = g.turn;
+  m.attente = m.attente.filter((n) => jour - n.jour <= fraicheur(n.acte) && (n.acte === 'ruine' || g.players[n.maison]?.alive));
+  const depuis = m.derniere ? jour - m.derniere.jour : 99;
+  const note = (n: Nouvelle): number => POIDS[n.acte] + (n.chez === moi ? 5 : 0) + (n.maison === m.derniere?.maison ? 0 : 0.6) + (n.acte === m.derniere?.acte ? 0 : 0.6);
+  const l = m.attente.filter((n) => depuis >= silence(n.acte, jour)).sort((a, b) => note(b) - note(a));
+  for (const n of l) {
+    const chef = chefDe(g, setup, n.maison)!;
+    const phrases = gazette(chef, n.acte);
+    const neuve = phrases.find((t) => jour - (m.dites[t] ?? -99) >= REPETITION);
+    /* il a déjà tout dit là-dessus : une broutille se tait, une vraie nouvelle répète la plus ancienne */
+    const texte = neuve ?? (POIDS[n.acte] >= 5 ? [...phrases].sort((a, b) => m.dites[a]! - m.dites[b]!)[0]! : null);
+    if (texte === null) continue;
+    m.dites[texte] = jour;
+    m.derniere = { jour, maison: n.maison, acte: n.acte };
+    /* les broutilles de la veille s'en vont avec elle ; l'important attend demain */
+    m.attente = m.attente.filter((x) => x !== n && POIDS[x.acte] >= 5);
+    return { ...n, chef, texte: `« ${texte} »`, titre: manchette({ acte: n.acte, qui: playerName(g, n.maison), quoi: n.quoi, chez: n.chez === moi ? 'vous' : n.chez && playerName(g, n.chez) }) };
+  }
+  return null;
+}
+
+/** Ce que dit un cousin sur le moment, sans passer par le matin : votre cité prise, sa maison qui s'éteint. */
+export function motDuChef(g: GameState, setup: GameSetup | null, p: PlayerId, a: Acte): string | null {
+  const chef = chefDe(g, setup, p);
+  const l = chef ? gazette(chef, a) : [];
+  return l.length ? `« ${l[g.turn % l.length]!} »` : null;
+}
+
+/* ── La première rencontre ───────────────────────────────────────────────── */
+
+/** Les capitaines rivaux que le joueur a sous les yeux. */
+export function enVue(g: GameState, moi: PlayerId, world: WorldMap): HeroInstance[] {
+  return Object.values(g.heroes).filter((h) => h.owner !== moi && h.downUntilTurn <= g.turn && !h.inTown && fogAt(g, moi, world, h.at) === 2);
+}
+
+/* ── Le carnet ───────────────────────────────────────────────────────────── */
+
+const CLEF = 'auvergne.rivaux.v1';
+type Carnet = [string, Memoire][];
+const lire = (): Carnet => {
+  try {
+    const l = JSON.parse(localStorage.getItem(CLEF) ?? '[]') as Carnet;
+    return Array.isArray(l) ? l : [];
+  } catch {
+    return [];
+  }
+};
+export const memoireDe = (partie: string): Memoire | null => lire().find(([k]) => k === partie)?.[1] ?? null;
+/** Six parties au plus : la plus ancienne laisse sa place. */
+export function retenir(partie: string, m: Memoire): void {
+  try {
+    localStorage.setItem(CLEF, JSON.stringify([[partie, m], ...lire().filter(([k]) => k !== partie)].slice(0, 6)));
+  } catch {
+    /* navigation privée : on racontera sans se souvenir */
+  }
+}

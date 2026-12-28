@@ -24,7 +24,7 @@ export function Annonces(): ReactElement {
       <div className="annonces" role="status" aria-live="polite">
         {l.map((a) => (
           <div key={a.clef} className="tuile annonce" style={{ '--reste': `${dureeAnnonce(a) - 400}ms` } as CSSProperties}>
-            {a.image ? <img src={a.image} alt="" /> : a.icone ? <Icon name={a.icone} size={58} /> : null}
+            {a.image ? <img src={a.image} alt="" {...(a.couleur ? { className: 'visage', style: { borderColor: a.couleur } } : {})} /> : a.icone ? <Icon name={a.icone} size={58} /> : null}
             <div style={{ minWidth: 0 }}>
               <h4>{insecable(a.titre)}</h4>
               <p>{insecable(a.texte)}</p>

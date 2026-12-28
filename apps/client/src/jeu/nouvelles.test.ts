@@ -1,0 +1,143 @@
+/** Les nouvelles des rivaux : rien que du vrai, une par matin, et chacun se tait quand il n'a rien fait. */
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { applyCommand, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type MapObject, type PlayerId, type TownState, type WorldMap } from '@auvergne/engine';
+import { bootstrapEngine } from '@auvergne/game';
+import { buildWorld } from '@auvergne/map';
+import { setupDePapier } from '../online/serveur-de-papier.js';
+import { actualiser, batailles, memoireNeuve, nouvelleDuMatin, type Gazette, type Memoire } from './nouvelles.js';
+
+let world: WorldMap;
+let setup: GameSetup;
+let depart: GameState;
+let g: GameState;
+let m: Memoire;
+const moi = 'P1' as PlayerId;
+const elle = 'P2' as PlayerId;
+beforeAll(() => {
+  bootstrapEngine();
+  const s = setupDePapier();
+  setup = { ...s, players: s.players.map((p) => (p.id === elle ? { ...p, kind: 'ia', aiProfile: 'equilibre' } : p)) };
+  world = buildWorld(setup.seed);
+  depart = createGame(setup, world);
+});
+beforeEach(() => {
+  g = structuredClone(depart);
+  m = memoireNeuve(g, setup, moi, world, false);
+});
+
+const matin = (jours = 1, enLigne = false): Gazette | null => {
+  g.turn += jours;
+  actualiser(m, g, setup, moi, enLigne);
+  return nouvelleDuMatin(m, g, setup, moi);
+};
+const neutres = (): TownState[] => Object.values(g.towns).filter((t) => t.owner === null && !t.isCapital);
+const mines = (r: string): MapObject[] => Object.values(g.objects).filter((o) => o.kind === 'mine' && !o.owner && o.data['resource'] === r);
+
+describe('les nouvelles du matin', () => {
+  it('ne disent rien quand rien ne s’est passé', () => {
+    expect([matin(), matin(), matin()]).toEqual([null, null, null]);
+  });
+
+  it('un bourg pris se raconte une fois, au nom de la maison', () => {
+    const t = neutres()[0]!;
+    t.owner = elle;
+    const n = matin()!;
+    expect(n).toMatchObject({ acte: 'bourg', maison: elle, chef: 'agathe' });
+    expect(n.titre).toMatch(/^Agathe s’installe (à|au|aux) /);
+    expect(matin()).toBeNull();
+  });
+
+  it('une par jour au plus, l’important d’abord, et le reste attend son tour', () => {
+    neutres()[0]!.owner = elle;
+    mines('granit')[0]!.owner = elle;
+    g.seals['pamole']!.owner = elle;
+    expect(matin()!.acte).toBe('sceau');
+    expect(matin()!.acte).toBe('bourg');
+    /* la carrière d'avant-hier n'est plus une nouvelle */
+    expect(matin()).toBeNull();
+  });
+
+  it('les broutilles se font rares après deux semaines, et n’ont jamais d’adresse', () => {
+    const l = mines('granit');
+    const dits: number[] = [];
+    for (let j = 0; j < 27; j++) {
+      const o = l[j % l.length]!;
+      o.owner = o.owner ? null : elle;
+      const n = matin();
+      if (!n) continue;
+      dits.push(g.turn);
+      expect(n.titre).toBe('Agathe ouvre une carrière');
+      expect(n.texte).not.toContain(String(o.data['name']));
+    }
+    expect(dits.filter((t) => t <= 14).length).toBeGreaterThan(dits.filter((t) => t > 14).length);
+    expect(dits.filter((t) => t > 14).length).toBeLessThanOrEqual(2);
+  });
+
+  it('une phrase ne revient pas avant quatre semaines', () => {
+    const [a, b] = neutres();
+    const vues = new Map<string, number>();
+    for (let j = 0; j < 40; j++) {
+      const t = j % 2 ? a! : b!;
+      t.owner = t.owner ? null : elle;
+      const n = matin();
+      if (!n) continue;
+      if (vues.size < 6) expect(vues.has(n.texte), n.texte).toBe(false);
+      vues.set(n.texte, g.turn);
+    }
+    expect(vues.size).toBe(6);
+  });
+
+  it('un gisement que l’on vous prend se nomme : c’était le vôtre', () => {
+    const o = mines('ecus')[0]!;
+    o.owner = moi;
+    m = memoireNeuve(g, setup, moi, world, false);
+    o.owner = elle;
+    expect(matin()).toMatchObject({ acte: 'rapine', titre: `Agathe vous prend le ${String(o.data['name'])}` });
+  });
+
+  it('on ne prête rien à une vraie personne', () => {
+    neutres()[0]!.owner = elle;
+    const vrai = { ...setup, players: setup.players.map((p) => ({ ...p, kind: 'humain' as const })) };
+    g.turn++;
+    actualiser(m, g, vrai, moi, false);
+    expect(nouvelleDuMatin(m, g, vrai, moi)).toBeNull();
+  });
+
+  it('en ligne, seul ce qui est public fait une nouvelle', () => {
+    m = memoireNeuve(g, setup, moi, world, true);
+    mines('granit')[0]!.owner = elle;
+    expect(matin(1, true)).toBeNull();
+    neutres()[0]!.owner = elle;
+    expect(matin(1, true)!.acte).toBe('bourg');
+  });
+
+  it('une sauvegarde plus ancienne rouverte ne raconte pas le futur', () => {
+    neutres()[0]!.owner = elle;
+    expect(matin(6)).not.toBeNull();
+    g = structuredClone(depart);
+    g.turn = 3;
+    expect(matin()).toBeNull();
+    neutres()[1]!.owner = elle;
+    expect(matin()!.acte).toBe('bourg');
+  });
+});
+
+describe('les batailles des rivaux', () => {
+  /** la vraie bataille du moteur, réglée d'office */
+  const livrer = (attaquant: PlayerId, count: number, gardes: number): GameEvent[] => {
+    const h = Object.values(g.heroes).find((x) => x.owner === attaquant)!;
+    h.army = [{ creature: 'granit_t5', count }, null, null, null, null, null, null];
+    g.combat = startCombat(g, { attacker: { player: attaquant, hero: h.uid, army: h.army }, defender: { player: null, hero: null, town: null, army: [{ creature: 'granit_t4', count: gardes }] }, terrain: 'plaine', region: 'centre', siege: false } as never);
+    g.phase = 'combat';
+    g.activePlayer = attaquant;
+    const r = applyCommand(g, { type: 'AutoResolveCombat' }, world);
+    expect(r.ok).toBe(true);
+    return [{ type: 'CombatStarted', combat: 'C' }, ...r.events];
+  };
+  it('une grosse victoire et une défaite se savent ; une escarmouche, non ; les vôtres, vous les connaissez', () => {
+    expect(batailles(livrer(elle, 60, 40), g, setup, moi)).toMatchObject([{ acte: 'victoire', maison: elle }]);
+    expect(batailles(livrer(elle, 60, 1), g, setup, moi)).toEqual([]);
+    expect(batailles(livrer(elle, 1, 60), g, setup, moi)).toMatchObject([{ acte: 'defaite', maison: elle }]);
+    expect(batailles(livrer(moi, 60, 40), g, setup, moi)).toEqual([]);
+  });
+});
