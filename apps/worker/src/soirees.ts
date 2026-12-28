@@ -75,11 +75,12 @@ function jouer(o: { graine: number; rotation: number; maisons: number; profils: 
   };
   /* La fin est annoncée : passé ce jour, quelque chose est cassé, et la boucle s'arrête quand même. */
   const terme = soireeDe(state)!.jours + 2;
-  while (state.phase !== 'termine' && state.turn <= terme) {
+  const finie = (): boolean => state.phase === 'termine';
+  while (!finie() && state.turn <= terme) {
     const { turn, activePlayer: qui } = state;
     r.tours++;
     for (const c of runBotTurn(state, world, qui).commands) if (!(qui === fige && c.type === 'MoveHero')) appliquer(c);
-    if (state.phase !== 'termine' && state.turn === turn && state.activePlayer === qui) appliquer({ type: 'EndTurn' });
+    if (!finie() && state.turn === turn && state.activePlayer === qui) appliquer({ type: 'EndTurn' });
   }
   return {
     graine: o.graine,
