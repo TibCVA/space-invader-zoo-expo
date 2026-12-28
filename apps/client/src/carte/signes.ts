@@ -101,7 +101,8 @@ export class Signes {
       this.groupe.add(t.mesh);
       t.etat = 'semee';
     } catch {
-      t.etat = 'friche';
+      /* sans réseau, on retente plus tard, pas à chaque image */
+      setTimeout(() => (t.etat = 'friche'), 5000);
     }
   }
 

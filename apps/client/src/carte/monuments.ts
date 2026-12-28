@@ -128,7 +128,8 @@ export class Monuments {
     d.etat = 'monte';
     const { nom, echelle } = MONUMENTS[d.place.pays];
     const mesh = await batisse(nom).catch(() => null);
-    if (!mesh) return void (d.etat = 'loin');
+    /* sans réseau, on retente plus tard, pas à chaque image */
+    if (!mesh) return void setTimeout(() => (d.etat = 'loin'), 5000);
     const { relief: r } = this;
     /* les pieds au plus bas de leur assise : aucun ne flotte ; dans l'eau, à fleur d'eau */
     const { large: l, profond: p } = d.place;

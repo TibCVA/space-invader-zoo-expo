@@ -310,8 +310,6 @@ export function glisser(l: LumierePays, vers: LumierePays, k: number): number {
 /** La carte des pays : à qui est chaque case, et comment l'on passe doucement de l'un à l'autre. */
 export class Pays {
   readonly sol: THREE.DataArrayTexture;
-  /** ce que chaque pays pèse autour d'une case, une couche par pays présent */
-  private readonly parts: { pays: Identite; part: Float32Array }[] = [];
 
   /** sans carte : le même pays partout */
   constructor(private readonly monde: Pick<WorldMap, 'cols' | 'rows' | 'region'> | null = null) {
@@ -321,23 +319,20 @@ export class Pays {
       return;
     }
     const { cols, rows, region } = monde;
+    /* ce que chaque pays pèse autour d'une case */
+    const parts: { code: number[][]; part: Float32Array }[] = [];
     const total = new Float32Array(cols * rows);
     LISTE.forEach((pays, r) => {
       const chez = Float32Array.from(region, (x) => (x === r ? 1 : 0));
       if (!chez.some(Boolean)) return;
       const part = flou(chez, cols, rows, 1.7, 0);
       for (let i = 0; i < part.length; i++) total[i] = total[i]! + part[i]!;
-      this.parts.push({ pays, part });
+      parts.push({ code: encoder(pays), part });
     });
-    for (const { part } of this.parts) for (let i = 0; i < part.length; i++) part[i] = part[i]! / total[i]!;
-    const codes = this.parts.map(({ pays }) => encoder(pays));
     this.sol = tisser(cols, rows, (i, k, q) => {
       let v = 0;
-      for (let p = 0; p < codes.length; p++) {
-        const w = this.parts[p]!.part[i]!;
-        if (w > 0) v += w * codes[p]![k]![q]!;
-      }
-      return v;
+      for (const { code, part } of parts) if (part[i]! > 0) v += part[i]! * code[k]![q]!;
+      return v / total[i]!;
     });
   }
 
@@ -355,10 +350,13 @@ export class Pays {
     const m = this.monde;
     if (!m) return COMMUN.lumiere;
     const o = eteinte();
-    for (const [a, b] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]] as const) {
-      const i = Math.min(m.rows - 1, Math.max(0, Math.floor(z + b))) * m.cols + Math.min(m.cols - 1, Math.max(0, Math.floor(x + a)));
-      for (const { pays, part } of this.parts) if (part[i]! > 0) mesurer(o, pays.lumiere, (v, w) => v + (w * part[i]!) / 5);
-    }
+    const cases = new Map<number, number>();
+    for (let b = -6; b <= 6; b += 2)
+      for (let a = -6; a <= 6; a += 2) {
+        const r = m.region[Math.min(m.rows - 1, Math.max(0, Math.floor(z + b))) * m.cols + Math.min(m.cols - 1, Math.max(0, Math.floor(x + a)))]!;
+        cases.set(r, (cases.get(r) ?? 0) + 1);
+      }
+    for (const [r, n] of cases) mesurer(o, (LISTE[r] ?? COMMUN).lumiere, (v, w) => v + (w * n) / 49);
     return o;
   }
 
