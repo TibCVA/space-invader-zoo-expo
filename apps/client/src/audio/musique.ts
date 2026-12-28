@@ -56,7 +56,7 @@ const PREFERE: Readonly<Record<RegionId, Morceau>> = {
 };
 
 /** Porte les enregistrements (-18 LUFS) à hauteur des bruits du jeu. */
-const GAIN = 3.4;
+const GAIN = 5;
 /** Au-delà, le compositeur prend la relève en attendant. */
 const PATIENCE_MS = 6000;
 /** L'air du guet ne revient pas plus souvent. */

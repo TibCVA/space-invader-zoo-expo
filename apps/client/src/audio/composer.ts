@@ -58,6 +58,8 @@ import {
 import type { RegionId } from '@auvergne/engine';
 
 const MIN_GAIN = 0.0001;
+/** Ses couches s'additionnent : ramenées au volume perçu des enregistrements qu'il remplace. */
+const NIVEAU = 0.25;
 /** Fenêtre de planification, en secondes. */
 const LOOKAHEAD = 0.4;
 /** Période du minuteur, en millisecondes. */
@@ -166,7 +168,7 @@ class Performance {
     for (const g of [this.dryGain.gain, this.wetGain.gain]) {
       g.cancelScheduledValues(t);
       g.setValueAtTime(Math.max(MIN_GAIN, g.value), t);
-      g.exponentialRampToValueAtTime(1, t + fade);
+      g.exponentialRampToValueAtTime(NIVEAU, t + fade);
     }
   }
 

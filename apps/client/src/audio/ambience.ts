@@ -48,8 +48,8 @@ const TAUX = 24000;
 /** On n'entre pas dans la boucle au ras du fichier : certains décodeurs laissent un silence en tête. */
 const ENTREE = 0.12;
 /** Les nappes sont à -26 LUFS, les passages à -16 : les uns et les autres se tiennent sous la musique. */
-const GAIN_NAPPE = 3;
-const GAIN_PASSAGE = 0.75;
+const GAIN_NAPPE = 5.5;
+const GAIN_PASSAGE = 1.4;
 const ATTENTE: readonly [number, number] = [16, 40];
 const TAMPONS_GARDES = 6;
 
