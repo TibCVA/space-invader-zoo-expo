@@ -125,10 +125,12 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
 .cote-c{display:grid;gap:14px;align-content:start}.dit-c{padding:10px 12px;border-radius:9px;background:#0a0f17b0;border:1px solid #7a5c2b;display:flex;gap:10px;align-items:center;justify-content:space-between}.dit-c strong{font-family:var(--titre);color:#ffe3a0;display:block}
 .legende-c{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.92em}.legende-c li{display:flex;align-items:center;gap:8px}.legende-c svg,.legende-c img{width:28px;height:28px;flex:none}.legende-c img{border-radius:50%;object-fit:cover;object-position:top;border:2px solid #ffd35c;width:26px;height:26px;margin:0 1px}
 @media (max-aspect-ratio:1/1){
-  .grande-c{grid-template-columns:minmax(0,1fr);gap:8px}.grande-c .pays-mini{height:calc(100vh - 238px - var(--ht) - var(--hb));height:calc(100dvh - 238px - var(--ht) - var(--hb))}
-  .cote-c{gap:5px;height:112px;overflow:hidden}.cote-c>p{text-align:center;line-height:1.15}.cote-c:has(.dit-c) .legende-c{display:none}.dit-c{height:100%;padding:6px 10px;line-height:1.2;overflow-y:auto}.dit-c .btn{flex:none}
+  .grande-c{grid-template-columns:minmax(0,1fr);gap:8px}.grande-c .pays-mini{height:calc(100vh - 243px - var(--ht) - var(--hb));height:calc(100dvh - 243px - var(--ht) - var(--hb))}
+  .cote-c{gap:5px;height:117px;overflow:hidden}.cote-c>p{text-align:center;line-height:1.15}.cote-c:has(.dit-c) .legende-c{display:none}.dit-c{height:100%;padding:6px 10px;line-height:1.2;overflow-y:auto}.dit-c .btn{flex:none}
   .legende-c{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 10px;font-size:.84em}.legende-c li{gap:3px}.legende-c svg{width:23px;height:23px}.legende-c img{width:20px;height:20px}
 }
+/* téléphone étroit : la légende prend une ligne de plus, la carte la lui cède */
+@media (max-width:389px){.cote-c{height:141px}.grande-c .pays-mini{height:calc(100vh - 267px - var(--ht) - var(--hb));height:calc(100dvh - 267px - var(--ht) - var(--hb))}}
 @media (max-height:480px) and (min-aspect-ratio:1/1){
   .grande-c{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
   .cadre-c{height:calc(100vh - 104px);height:calc(100dvh - 104px);overflow-y:auto;overscroll-behavior:contain;border-radius:6px;box-shadow:0 0 0 2px #7a5c2b,0 4px 18px #000a}
