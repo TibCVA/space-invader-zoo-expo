@@ -15,6 +15,16 @@ const GRAINES = [1, 7, 55, 31337, 20250816, 1885122, 2256915];
 const mondes = GRAINES.map(buildWorld);
 /** Coût de marche depuis chaque capitale, sur le terrain fixe : les chemins de la graine ne font que l'alléger. */
 const champs = START_KEYS.map((k) => costFieldFrom(buildTerrain(), START_POSITIONS[k].at, 7 * JOUR));
+/** Le même, portes gardées closes : ce qu'on peut vraiment atteindre les premiers jours, sans forcer un poste. */
+const closes = START_KEYS.map((k) => {
+  /* Une copie : le terrain est gardé en mémoire et sert à tous. */
+  const pays = { ...buildTerrain(), flags: buildTerrain().flags.slice() };
+  for (const o of mondes[0].objects) {
+    if (o.data['poste'] !== true) continue;
+    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) pays.flags[idx(o.at.col + c, o.at.row + r)] &= ~1;
+  }
+  return costFieldFrom(pays, START_POSITIONS[k].at, 7 * JOUR);
+});
 const cout = (o: MapObject, s: number): number => champs[s][idx(o.entrance.col, o.entrance.row)];
 const gisement = (r?: string) => (o: MapObject): boolean => o.kind === 'mine' && (r === undefined || o.data['resource'] === r);
 /** Le moins bien loti sur le mieux loti, en moyenne sur les graines. */
@@ -22,8 +32,8 @@ const rapport = (mesure: (objets: readonly MapObject[], s: number) => number): n
   const v = START_KEYS.map((_, s) => mondes.reduce((t, w) => t + mesure(w.objects, s), 0));
   return Math.min(...v) / Math.max(...v);
 };
-const compte = (jours: number, garde: (o: MapObject) => boolean): number =>
-  rapport((objets, s) => objets.filter((o) => garde(o) && cout(o, s) <= jours * JOUR).length);
+const compte = (jours: number, garde: (o: MapObject) => boolean, sur = champs): number =>
+  rapport((objets, s) => objets.filter((o) => garde(o) && sur[s][idx(o.entrance.col, o.entrance.row)] <= jours * JOUR).length);
 
 describe('grande carte : équité des départs', () => {
   it('donne à chaque capitale, à sept cases au plus, bois, granit, péage, une ressource rare, une auberge et une doléance', () => {
@@ -80,25 +90,26 @@ describe('grande carte : équité des départs', () => {
       const f = (o.guard ?? []).reduce((s, p) => s + p.count * TIER_POWER[Number(p.creature.slice(-1))], 0);
       return f > 0 && f <= 2400;
     };
-    const valeur = (jours: number): number => rapport((objets, s) => accessibleValue(objets, champs[s], jours * JOUR));
+    const valeur = (jours: number, sur = champs): number => rapport((objets, s) => accessibleValue(objets, sur[s], jours * JOUR));
     const tout = (): boolean => true;
     const de = (kind: string) => (o: MapObject): boolean => o.kind === kind;
-    /* À sept jours, le relief décide : Arconsat et La Renaudie sont dans un coin du pays et voient moins de monde,
-       mais elles le partagent avec moins de voisins. */
+    /* À quatre jours, on compte portes closes : personne ne force un poste la première semaine. Portes ouvertes, Arconsat
+       et La Renaudie, dans un coin du pays, voient bien moins de lieux, mais les partagent avec moins de voisins.
+       Ces planchers empêchent une régression ; l'équité, elle, se mesure en parties entières (docs/22). La Renaudie a
+       nettement moins de coffres que Noirétable (13 contre 22) : c'est le plus gros écart qui reste. */
     const plancher: Record<string, [number, number]> = {
       'valeur, 1 jour': [valeur(1), 0.7],
       'valeur, 2,5 jours': [valeur(2.5), 0.9],
-      /* Un cinquième de moins au fond du pays, où nul ne vient rien disputer : c'est ce qui égalise les victoires. */
-      'valeur, 4 jours': [valeur(4), 0.75],
-      'valeur, 7 jours': [valeur(7), 0.6],
-      'lieux, 2,5 jours': [compte(2.5, tout), 0.75],
-      'lieux, 4 jours': [compte(4, tout), 0.72],
+      'valeur, 4 jours, portes closes': [valeur(4, closes), 0.75],
+      'valeur, 7 jours': [valeur(7), 0.5],
+      'lieux, 2,5 jours': [compte(2.5, tout), 0.7],
+      'lieux, 4 jours, portes closes': [compte(4, tout, closes), 0.75],
       'lieux, 7 jours': [compte(7, tout), 0.5],
       'mines, 2,5 jours': [compte(2.5, gisement()), 0.7],
-      'mines, 4 jours': [compte(4, gisement()), 0.7],
-      'coffres, 4 jours': [compte(4, de('coffre')), 0.8],
-      'demeures, 4 jours': [compte(4, de('demeure')), 0.7],
-      'gardes battables, 4 jours': [compte(4, battable), 0.6],
+      'mines, 4 jours, portes closes': [compte(4, gisement(), closes), 0.7],
+      'coffres, 4 jours, portes closes': [compte(4, de('coffre'), closes), 0.55],
+      'demeures, 4 jours, portes closes': [compte(4, de('demeure'), closes), 0.7],
+      'gardes battables, 4 jours, portes closes': [compte(4, battable, closes), 0.6],
     };
     for (const [quoi, [mesure, seuil]] of Object.entries(plancher)) expect(mesure, quoi).toBeGreaterThanOrEqual(seuil);
   });

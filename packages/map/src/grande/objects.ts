@@ -472,7 +472,9 @@ interface PorteDef {
  * c'est ce qui recule la première guerre et donne un but aux deux premières semaines.
  */
 export const PORTES: readonly PorteDef[] = [
-  { porte: 'baronnie', at: c(125, 97), name: 'Poste de la Baronnie', force: [7000, 9000] },
+  /* Cervières et Noirétable sont à trois jours l'une de l'autre, deux fois moins que toute autre paire : une porte légère
+     les jetait l'une sur l'autre dès la deuxième semaine, et les trois autres ramassaient. Celle-ci tient un bon mois. */
+  { porte: 'baronnie', at: c(125, 97), name: 'Poste de la Baronnie', force: [20000, 24000] },
   { porte: 'courtade', at: c(48, 93), name: 'Poste de la Courtade', force: [5000, 6500] },
   { porte: 'bazard', at: c(44, 126), name: 'Poste de Bazard', force: [5000, 6500] },
   { porte: 'pic_haut', at: c(76, 66), name: 'Porte du Pic Haut', force: [9000, 11000] },
@@ -1021,6 +1023,12 @@ function nommer(b: Builder, famille: string, at: MapCoord): string {
 /** Un butin bien tenu vaut moins tant qu'on ne peut pas le prendre : l'escompte de risque, en points de base. */
 const risque = (garde: readonly ArmyStack[] | undefined): number => Math.max(2000, 10000 - Math.trunc(guardPower(garde) / 3));
 
+/**
+ * Ce qu'un même bien vaut, en vingtièmes, selon les voisins qu'on a. À partage égal, sur 43 parties entières, Viscomtat,
+ * où tout le monde passe, en gagnait 9 %, Noirétable, coincé entre deux voisins, 12 %, et La Renaudie, seule au sud, 33 %.
+ */
+const VOISINAGE: Readonly<Record<StartKey, number>> = { arconsat: 20, viscomtat: 16, cervieres: 20, noiretable: 16, renaudie: 22 };
+
 /** Crédite TOUS les départs qui peuvent atteindre ce lieu, chacun selon ses chances de le garder : en valeur, et en nombre. */
 function crediter(b: Builder, obj: MapObject): void {
   const { attribue, champs, fermes, familles } = b.repartiteur;
@@ -1034,9 +1042,8 @@ function crediter(b: Builder, obj: MapObject): void {
   const tous = Math.max(1, acces.reduce((t, a) => t + a, 0));
   for (let k = 0; k < START_KEYS.length; k++) {
     /* Ce que d'autres convoitent, on ne le garde pas toujours : les trois quarts du compte vont aux chances de le garder.
-       À moitié, le coin perdu que nul ne dispute gagne trop souvent ; en entier, c'est le carrefour du pays.
-       Viscomtat, où tous les voisins passent, gagnait encore une partie sur vingt : son bien ne lui compte que pour les quatre cinquièmes. */
-    const part = Math.trunc((acces[k] * (tous + 3 * acces[k]) * (START_KEYS[k] === 'viscomtat' ? 4 : 5)) / (20 * tous));
+       À moitié, le coin perdu que nul ne dispute gagne trop souvent ; en entier, c'est le carrefour du pays. */
+    const part = Math.trunc((acces[k] * (tous + 3 * acces[k]) * VOISINAGE[START_KEYS[k]]) / (80 * tous));
     attribue[k] += Math.trunc((net * part) / 10000);
     compte[k] += part;
   }
@@ -1607,7 +1614,8 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
       { townUid: n.townUid, name: n.name, capital: false, region: n.region, vocation: n.vocation },
       {
         footprint: townFootprint(at, ctx),
-        guard: guardFor(rng, 2, 3, poidsDeGarde('village', {}), maisonDe(b, at, {})),
+        /* Le Châtelard est le premier bourg de Noirétable, et le plus loin des cinq premiers bourgs : sa garde est légère. */
+        guard: guardFor(rng, 2, 3, n.anchor === 'chatelard' ? 1000 : poidsDeGarde('village', {}), maisonDe(b, at, {})),
         fixe: true,
       },
     );
