@@ -210,11 +210,11 @@ export function planDamage(
   if (!ranged && !opts.versusWall) {
     if (angle === 'flanc') {
       let bp = COMBAT_TUNING.flankBp;
-      if (hasEffect(attacker, FX.mist)) bp += COMBAT_TUNING.mistFlankBp;
+      if (hasEffect(attacker, FX.rain)) bp += COMBAT_TUNING.rainFlankBp;
       add('Attaque de flanc', bp);
     } else if (angle === 'dos') {
       let bp = COMBAT_TUNING.rearBp;
-      if (hasEffect(attacker, FX.mist)) bp += COMBAT_TUNING.mistFlankBp;
+      if (hasEffect(attacker, FX.rain)) bp += COMBAT_TUNING.rainFlankBp;
       add('Attaque dans le dos', bp);
     }
   }
@@ -249,9 +249,6 @@ export function planDamage(
     switch (combat.weather) {
       case 'pluie':
         add('Pluie : cordes détendues', COMBAT_TUNING.weatherRainRangedBp);
-        break;
-      case 'brume':
-        add('Brume : cible mal distinguée', COMBAT_TUNING.weatherMistRangedBp);
         break;
       case 'vent':
         add('Vent des crêtes : tir dévié', COMBAT_TUNING.weatherWindRangedBp);

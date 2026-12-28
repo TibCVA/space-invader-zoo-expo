@@ -3,13 +3,14 @@
  * gabelle, événements de semaine et conditions de victoire.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CELL_PASSABLE, type GameEvent, type GameState, type MapObject, type WorldMap } from '../types.js';
+import { CELL_PASSABLE, type GameEvent, type GameState, type MapObject, type WeatherKind, type WorldMap } from '../types.js';
 import {
   CLAIM_DURATION_TURNS,
   applyCommand,
   registerWorldModule,
   resetEngineModules,
 } from '../core/index.js';
+import { weatherLabel } from '../combat/start.js';
 import { newGame } from '../core/test-helpers.js';
 import { worldModulePack } from './index.js';
 import {
@@ -20,7 +21,7 @@ import {
   questTermsIfKnown,
   BORNE_TUNING,
 } from './objects.js';
-import { advanceWeather, canDelayFront, weatherModifiers, WEATHER_ORDER } from './weather.js';
+import { advanceWeather, canDelayFront, drawWeather, forecastSentence, weatherModifiers, weatherName, WEATHER_ORDER } from './weather.js';
 import { gabelleIncome, gabelleReport } from './gabelle.js';
 import { checkVictory, claimRemaining, startClaim, scoreOf } from './victory.js';
 import { weeklyEvent, currentWeekEvent } from './week-events.js';
@@ -251,13 +252,13 @@ describe('météo', () => {
   it('annonce deux jours à l’avance et fait glisser la file de prévision', () => {
     const { state } = fixture();
     state.weather.current = 'eclaircie';
-    state.weather.forecast = ['brume', 'vent'];
+    state.weather.forecast = ['givre', 'vent'];
     state.weather.delayedBy = null;
     // Aucun lecteur du ciel : la file glisse sans être retenue.
     for (const uid of Object.keys(state.heroes)) state.heroes[uid].def = 'thibaut';
 
     const events = advanceWeather(state);
-    expect(state.weather.current).toBe('brume');
+    expect(state.weather.current).toBe('givre');
     expect(state.weather.forecast[0]).toBe('vent');
     expect(WEATHER_ORDER).toContain(state.weather.forecast[1]);
 
@@ -311,9 +312,43 @@ describe('météo', () => {
       flyBp: 10000,
       flankBp: 10000,
     });
-    // La brume mange la vue et favorise les flancs (document maître §9).
-    expect(weatherModifiers('brume').visionBp).toBeLessThan(10000);
-    expect(weatherModifiers('brume').flankBp).toBeGreaterThan(10000);
+    expect(weatherModifiers('pluie').rangedBp).toBeLessThan(10000);
+  });
+
+  /* Une partie commencée avant le retrait de la brume : on la rejoue avec le même dé, brume et sans brume. */
+  it('lit la brume d’une vieille partie comme une éclaircie, sans toucher à l’état reçu', () => {
+    const vieille = fixture().state;
+    const temoin = fixture().state;
+    for (const s of [vieille, temoin]) for (const uid of Object.keys(s.heroes)) s.heroes[uid].def = 'thibaut';
+    const brume = 'brume' as WeatherKind;
+    vieille.weather = { current: brume, forecast: [brume, 'vent'], delayedBy: null };
+    temoin.weather = { current: 'eclaircie', forecast: ['eclaircie', 'vent'], delayedBy: null };
+
+    const recu = structuredClone(vieille.weather);
+    expect(weatherName(brume)).toBe(weatherName('eclaircie'));
+    expect(weatherLabel(brume)).toBe(weatherLabel('eclaircie'));
+    expect(weatherModifiers(brume)).toEqual(weatherModifiers('eclaircie'));
+    expect(forecastSentence(vieille)).toBe(forecastSentence(temoin));
+    expect(vieille.weather).toEqual(recu);
+
+    expect(texts(advanceWeather(vieille))).toBe(texts(advanceWeather(temoin)));
+    expect(vieille.weather).toEqual(temoin.weather);
+    expect(vieille.rng).toEqual(temoin.rng);
+  });
+
+  it('ne tire plus jamais la brume, et garde aux autres temps leur place dans le dé', () => {
+    const { state } = fixture();
+    state.turn = 30;
+    const vus = new Map<string, number>();
+    for (let i = 0; i < 4000; i++) {
+      state.weather.forecast = ['eclaircie', 'vent'];
+      const w = drawWeather(state);
+      vus.set(w, (vus.get(w) ?? 0) + 1);
+    }
+    expect([...vus.keys()].sort()).toEqual([...WEATHER_ORDER].sort());
+    /* poids 38 + 16 pour le beau temps, sur 103 + 14 au front qui dure */
+    expect(vus.get('eclaircie')! / 4000).toBeCloseTo(54 / 117, 1);
+    expect(vus.get('pluie')! / 4000).toBeCloseTo(20 / 117, 1);
   });
 });
 

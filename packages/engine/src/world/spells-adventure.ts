@@ -261,7 +261,7 @@ export function castAdventureSpell(
         events.push(
           notice(
             hero.owner,
-            `${def.name} — la brume se retire sur ${numberWord(radius)} cases autour de ` +
+            `${def.name} — la carte se dessine sur ${numberWord(radius)} cases autour de ` +
               `(${at.col}, ${at.row}) : ${numberWord(cells.length)} nouvelles cases entrent au registre.`,
             'info',
           ),

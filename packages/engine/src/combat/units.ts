@@ -69,14 +69,13 @@ export const COMBAT_TUNING = {
   forestAttackBp: 1000,
   forestDefenseBp: 1000,
   heightRangedBp: 800,
-  mistFlankBp: 1000,
-  mistInitiative: 1,
+  rainFlankBp: 1000,
+  rainInitiative: 1,
   springHealBp: 2000,
   rockyColossusDefense: 2,
 
   /** Météo. */
   weatherRainRangedBp: -800,
-  weatherMistRangedBp: -1500,
   weatherWindRangedBp: -1000,
   weatherWindFlySpeed: 1,
   weatherFrostSpeed: -1,
@@ -117,7 +116,7 @@ export const FX = {
   shield: 'sys:protection',
   forest: 'sys:memoire_foret',
   height: 'sys:memoire_hauteur',
-  mist: 'sys:memoire_brume',
+  rain: 'sys:memoire_pluie',
   rocky: 'sys:memoire_rocher',
   spring: 'sys:memoire_source',
 } as const;
@@ -395,7 +394,7 @@ export function effectiveSpeed(combat: CombatState, unit: CombatUnit): number {
 
 export function effectiveInitiative(combat: CombatState, unit: CombatUnit): number {
   let i = unit.initiative + sumStat(unit, 'initiative');
-  if (hasEffect(unit, FX.mist)) i += COMBAT_TUNING.mistInitiative;
+  if (hasEffect(unit, FX.rain)) i += COMBAT_TUNING.rainInitiative;
   if (hasEffect(unit, FX.slow)) i -= 1;
   if (i < 1) i = 1;
   return i;
@@ -522,7 +521,7 @@ export function updateOathFormations(combat: CombatState): void {
 /**
  * « Mémoire de la Forêt » (Ermitage des Bois Noirs).
  * Bonus selon le terrain du champ de bataille et la météo :
- * forêt, source, hauteur, brume, rocher.
+ * forêt, source, hauteur, pluie, rocher.
  */
 export function applyForestMemory(combat: CombatState): void {
   const terrain: Terrain = combat.terrain;
@@ -566,13 +565,13 @@ export function applyForestMemory(combat: CombatState): void {
         source: 'Mémoire de la Forêt : rocher',
       });
     }
-    if (combat.weather === 'brume') {
+    if (combat.weather === 'pluie') {
       addEffect(unit, {
-        id: FX.mist,
+        id: FX.rain,
         kind: 'terrain',
         value: 1,
         turnsLeft: 0,
-        source: 'Mémoire de la Forêt : brume',
+        source: 'Mémoire de la Forêt : pluie',
       });
     }
   }

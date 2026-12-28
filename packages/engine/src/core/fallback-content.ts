@@ -1600,7 +1600,7 @@ const FACTION_ROWS: Record<FactionId, FactionDef> = {
     mechanic: {
       name: 'Mémoire de la Forêt',
       description:
-        'La faction gagne des effets selon le terrain : futaie, source, hauteur, brume et rocher.',
+        'La faction gagne des effets selon le terrain : futaie, source, hauteur, pluie et rocher.',
     },
     startingResources: {
       ecus: 11000,

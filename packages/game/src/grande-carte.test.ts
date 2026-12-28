@@ -1,10 +1,10 @@
 /** Ce qui n'existe que sur la grande carte, joué jusqu'au bout : aventures, dames, Grand Livre, lundis, trêve. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  applyCommand, aventuresEnCours, butsProches, champDeMarche, checkVictory, createGame, dameAttend, grandesQuetes, herosDebout, laissezPasser, ledgerInt, refusRencontre, rencontreDef, tenterRencontre, treveJusquau, visitObject,
+  applyCommand, aventuresEnCours, butsProches, champDeMarche, checkVictory, createGame, dameAttend, forecastSentence, grandesQuetes, herosDebout, laissezPasser, ledgerInt, refusRencontre, rencontreDef, tenterRencontre, treveJusquau, visitObject,
   type AventureDef, type Depart, type GameEvent, type GameState, type HeroInstance, type MapObject, type RencontreDef, type WorldMap,
 } from '@auvergne/engine';
-import { AVENTURES, HEROES, RENCONTRES, RENCONTRES_GRANDE } from '@auvergne/content';
+import { AVENTURES, HEROES, RENCONTRES, RENCONTRES_GRANDE, SCENES_DES_DAMES } from '@auvergne/content';
 import { construireMonde } from '@auvergne/map/versions';
 import { bootstrapEngine } from './index.js';
 
@@ -17,7 +17,7 @@ const partie = (monde: WorldMap, duration: 'eclair' | 'standard' | 'saga' = 'sta
   ] } as never, monde);
 
 /** La vraie sauvegarde du jeu. Ce paquet n'en dépend pas : on la prend au passage, pour l'essai seulement. */
-let garder: { serializeState: (g: GameState) => string; deserializeState: (s: string) => GameState };
+let garder: { serializeState: (g: GameState) => string; deserializeState: (s: string) => GameState; stateHash: (g: GameState) => string };
 const relire = (g: GameState): GameState => garder.deserializeState(garder.serializeState(g));
 
 let monde: WorldMap;
@@ -228,6 +228,26 @@ describe('Mimi et Lilette', () => {
       if (nom.includes('Mimi')) expect(new Set(vues).size).toBe(vues.length);
       expect(texte(visitObject(g, monde, h, o)) + (h.rencontre ?? '')).not.toContain('est close');
     }
+  });
+
+  it('rouvre une partie commencée sous la brume : ciel clair, empreinte intacte, Lilette parle encore', () => {
+    const g = neuve();
+    g.weather = { current: 'brume', forecast: ['brume', 'vent'], delayedBy: null } as never;
+    chef(g).rencontre = 'dame:lilette:brume:brume:0';
+    const relue = relire(g);
+    expect(garder.stateHash(relue)).toBe(garder.stateHash(g));
+    expect(forecastSentence(relue)).toBe('Éclaircie sur le Forez. Prévision : éclaircie demain, puis vent des crêtes.');
+    expect(scene(relue).texte).toContain(SCENES_DES_DAMES.lilette.demain.eclaircie);
+    /* le client et le serveur passent la nuit chacun de leur côté, et trouvent le même matin */
+    const nuit = (e: GameState): GameState => {
+      delete chef(e).rencontre;
+      for (const p of ['P1', 'P2'] as const) e = applyCommand(e, { type: 'EndTurn', player: p } as never, monde).state;
+      return e;
+    };
+    const [ici, ailleurs] = [nuit(g), nuit(relire(relue))];
+    expect(ici.weather.current).toBe('eclaircie');
+    expect(JSON.stringify(ici.weather)).not.toContain('brume');
+    expect(garder.stateHash(ailleurs)).toBe(garder.stateHash(ici));
   });
 
   it('Mimi ne remarque que du vrai', () => {

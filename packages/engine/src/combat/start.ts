@@ -428,17 +428,14 @@ export function terrainLabel(t: Terrain): string {
 
 export function weatherLabel(w: CombatState['weather']): string {
   switch (w) {
-    case 'eclaircie':
-      return 'éclaircie';
     case 'pluie':
       return 'pluie';
-    case 'brume':
-      return 'brume';
     case 'givre':
       return 'givre';
     case 'vent':
       return 'vent des crêtes';
+    /* et la « brume » d'une partie commencée avant son retrait, lue partout comme une éclaircie */
     default:
-      return 'temps incertain';
+      return 'éclaircie';
   }
 }

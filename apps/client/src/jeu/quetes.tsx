@@ -3,9 +3,10 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { ANECDOTE_TREVE } from '@auvergne/content';
 import { aventuresEnCours, butsProches, champDeMarche, dameAttend, grandesQuetes, heroName, herosDebout, laissezPasser, playerName, treveJusquau, type ButProche, type Depart, type GameState, type GrandeQuete, type LaissezPasser, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { Bouton, bulle, couleurDe, Icon, style } from '../ui/bases.js';
+import { clansDe } from './clans.js';
 import { regie } from './regie.js';
 
-const IMAGES: Record<GrandeQuete['id'], string> = { rochers: '/img/decor/rocher-3.webp', tresor: '/img/carte/coffre.webp', sceaux: '/img/carte/sceau.webp' };
+export const IMAGES: Record<GrandeQuete['id'], string> = { rochers: '/img/decor/rocher-3.webp', tresor: '/img/carte/coffre.webp', sceaux: '/img/carte/sceau.webp' };
 const COURTS: Record<GrandeQuete['id'], string> = { rochers: 'Rochers', tresor: 'Trésor', sceaux: 'Sceaux' };
 
 /** Le but le plus proche du premier héros du clan, à vol d'oiseau. */
@@ -29,29 +30,46 @@ function Jalons({ q }: { q: Pick<GrandeQuete, 'fait' | 'total' | 'unite'> }): Re
   );
 }
 
-const joursDeTreve = (g: GameState): number => Math.max(0, treveJusquau(g) - g.turn + 1);
-const jours = (n: number): string => (n > 1 ? `${n} jours` : 'dernier jour');
+export const joursDeTreve = (g: GameState): number => Math.max(0, treveJusquau(g) - g.turn + 1);
+export const jours = (n: number): string => (n > 1 ? `${n} jours` : 'dernier jour');
 
-/** La tuile permanente, sous la mini-carte. */
-export function SuiviQuetes({ g, monde, moi, ouvrir }: { g: GameState; monde: WorldMap; moi: PlayerId; ouvrir: () => void }): ReactElement {
+/** La tuile permanente, sous la mini-carte : la victoire d'abord, les grandes affaires ensuite. */
+export function SuiviQuetes({ g, monde, moi, ouvrir, gagner }: { g: GameState; monde: WorldMap; moi: PlayerId; ouvrir: () => void; gagner: () => void }): ReactElement {
   const treve = joursDeTreve(g);
+  const clans = clansDe(g, monde, moi);
+  const sursis = clans.find((c) => c.mien)?.sursis ?? null;
+  const rivaux = clans.filter((c) => !c.mien);
   return (
-    <button type="button" className="tuile suivi-q" onClick={ouvrir} {...bulle(<><strong>Quêtes (J)</strong>Où en sont les grandes affaires du pays. Cliquez pour le détail.</>)}>
-      {grandesQuetes(g, monde, moi).map((q) => (
-        <span key={q.id} className={q.gagnant ? 'pris' : ''}>
-          <img src={IMAGES[q.id]} alt="" />
-          <b>{COURTS[q.id]}</b>
-          {q.gagnant ? <i className="fanion-q" style={style({ background: couleurDe(q.gagnant) })} /> : <Jalons q={q} />}
-        </span>
-      ))}
-      {treve > 0 ? (
-        <span>
-          <Icon name="cloche" size={22} />
-          <b>Trêve</b>
-          <small>{jours(treve)}</small>
-        </span>
-      ) : null}
-    </button>
+    <div className="tuile suivi-q">
+      <button type="button" id="comment-gagner" className={`but-q${sursis === null ? '' : ' alerte'}`} onClick={gagner} {...bulle(<><strong>Comment gagner (V)</strong>Soyez la dernière bannière debout. Cliquez pour voir où en est chaque clan.</>)}>
+        <Icon name="competence_seigneurie" size={22} />
+        {sursis === null ? (
+          <>
+            <b>Rivaux debout</b>
+            {rivaux.length < 4 ? <span className="fanions-q" aria-hidden="true">{rivaux.map((c) => <i key={c.id} className={`fanion-q${c.debout ? '' : ' tombe'}`} style={style({ background: couleurDe(c.id) })} />)}</span> : null}
+            <small>{rivaux.filter((c) => c.debout).length}</small>
+          </>
+        ) : (
+          <><b>Sans cité</b><small>{jours(sursis)}</small></>
+        )}
+      </button>
+      <button type="button" className="reste-q" onClick={ouvrir} {...bulle(<><strong>Quêtes (J)</strong>Les grandes affaires du pays : elles aident, elles ne font pas gagner. Cliquez pour le détail.</>)}>
+        {grandesQuetes(g, monde, moi).map((q) => (
+          <span key={q.id} className={q.gagnant ? 'pris' : ''}>
+            <img src={IMAGES[q.id]} alt="" />
+            <b>{COURTS[q.id]}</b>
+            {q.gagnant ? <i className="fanion-q" style={style({ background: couleurDe(q.gagnant) })} /> : <Jalons q={q} />}
+          </span>
+        ))}
+        {treve > 0 ? (
+          <span>
+            <Icon name="cloche" size={22} />
+            <b>Trêve</b>
+            <small>{jours(treve)}</small>
+          </span>
+        ) : null}
+      </button>
+    </div>
   );
 }
 

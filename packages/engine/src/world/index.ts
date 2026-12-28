@@ -265,6 +265,7 @@ export {
   WEATHER_SYSTEM_TUNING,
   WEATHER_TUNING,
   canDelayFront,
+  cielLisible,
   delayFront,
   drawWeather,
   forecastSentence,
@@ -300,6 +301,7 @@ export type { GabelleReport } from './gabelle.js';
 /* ── Victoire ───────────────────────────────────────────────────────────── */
 
 export {
+  JOURS_SANS_CITE,
   VICTORY_TUNING,
   breakClaim,
   centersHeld,

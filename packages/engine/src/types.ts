@@ -742,7 +742,8 @@ export interface PlayerState {
 
 /* ─────────────────────────────── Météo ──────────────────────────────────── */
 
-export type WeatherKind = 'eclaircie' | 'pluie' | 'brume' | 'givre' | 'vent';
+/** Une partie commencée avant son retrait porte parfois « brume » : elle se lit partout comme une éclaircie (`cielLisible`). */
+export type WeatherKind = 'eclaircie' | 'pluie' | 'givre' | 'vent';
 
 export interface WeatherState {
   current: WeatherKind;

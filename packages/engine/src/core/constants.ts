@@ -169,27 +169,18 @@ export const GABELLE: Record<
 
 /* ── Météo ──────────────────────────────────────────────────────────────── */
 
-export const WEATHER_KINDS: readonly WeatherKind[] = [
-  'eclaircie',
-  'pluie',
-  'brume',
-  'givre',
-  'vent',
+/** Tirage des fronts. Le second beau temps tient la place de la brume, retirée du jeu : les autres gardent leurs chances. */
+export const WEATHER_DRAW: { item: WeatherKind; weight: number }[] = [
+  { item: 'eclaircie', weight: 40 },
+  { item: 'pluie', weight: 20 },
+  { item: 'eclaircie', weight: 16 },
+  { item: 'givre', weight: 12 },
+  { item: 'vent', weight: 12 },
 ];
-
-/** Poids de tirage des fronts météorologiques. */
-export const WEATHER_WEIGHTS: Record<WeatherKind, number> = {
-  eclaircie: 40,
-  pluie: 20,
-  brume: 16,
-  givre: 12,
-  vent: 12,
-};
 
 export const WEATHER_LABELS: Record<WeatherKind, string> = {
   eclaircie: 'Éclaircie',
   pluie: 'Pluie',
-  brume: 'Brume',
   givre: 'Givre',
   vent: 'Vent des crêtes',
 };
@@ -204,7 +195,6 @@ export const WEATHER_FALLBACK: Record<
 > = {
   eclaircie: { moveBp: 10000, visionBp: 10000, rangedBp: 10000, flyBp: 10000, flankBp: 10000 },
   pluie: { moveBp: 10700, visionBp: 9200, rangedBp: 9400, flyBp: 9600, flankBp: 10000 },
-  brume: { moveBp: 10200, visionBp: 6500, rangedBp: 8000, flyBp: 9800, flankBp: 11500 },
   givre: { moveBp: 10900, visionBp: 9600, rangedBp: 9800, flyBp: 9400, flankBp: 10000 },
   vent: { moveBp: 10100, visionBp: 10400, rangedBp: 8800, flyBp: 11500, flankBp: 10000 },
 };

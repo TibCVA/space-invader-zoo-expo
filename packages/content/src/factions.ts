@@ -58,7 +58,7 @@ export const ERMITAGE: FactionDef = {
   mechanic: {
     name: 'Mémoire de la Forêt',
     description:
-      "La faction lit le terrain : en futaie elle marche vite et se dissimule, près d'une source elle récupère du mana, en hauteur elle voit plus loin, dans la brume elle gagne initiative et attaques de flanc, sur le rocher ses colosses deviennent inébranlables.",
+      "La faction lit le terrain : en futaie elle marche vite et se dissimule, près d'une source elle récupère du mana, en hauteur elle voit plus loin, sous la pluie elle gagne initiative et attaques de flanc, sur le rocher ses colosses deviennent inébranlables.",
   },
   startingResources: {
     ecus: 11000,

@@ -510,7 +510,7 @@ export function etatDemo(): GameState {
     heroes,
     towns,
     objects: {},
-    weather: { current: 'brume', forecast: ['eclaircie', 'pluie'], delayedBy: null },
+    weather: { current: 'vent', forecast: ['eclaircie', 'pluie'], delayedBy: null },
     gabelle: 'mesure',
     seals: {
       hautes_futaies: { owner: null, at: { col: 42, row: 27 } },
@@ -527,7 +527,7 @@ export function etatDemo(): GameState {
     nextUid: 40,
     journal: [
       { turn: 38, player: 'P1', text: 'Le sceau des Farges est tenu depuis quatre jours.', kind: 'sceau' },
-      { turn: 37, player: 'P1', text: 'Clotilde a franchi le col des Sagnes sous la brume.', kind: 'deplacement' },
+      { turn: 37, player: 'P1', text: 'Clotilde a franchi le col des Sagnes en plein vent.', kind: 'deplacement' },
       { turn: 36, player: 'P1', text: "L'atelier de fil d'or de Cervières est achevé.", kind: 'construction' },
       { turn: 35, player: 'P2', text: 'Une caravane de sel a été interceptée près de Vollore.', kind: 'combat' },
       { turn: 34, player: 'P1', text: 'La gabelle est ramenée à la mesure : l’agitation retombe.', kind: 'politique' },

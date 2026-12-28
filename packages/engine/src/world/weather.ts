@@ -48,7 +48,7 @@ import {
  *    fiche du héros (moral affiché, réserve de mana) et ne font double emploi
  *    avec aucun calcul du noyau.
  *  - `schoolBp` renforce ou affaiblit une école de magie, conformément au
- *    document maître (pluie → Sources, givre → Braises, brume → Brumes…).
+ *    document maître (pluie → Sources, givre → Braises…).
  *  - `weight` est le poids de tirage de base ; `persistBp` ajoute un poids
  *    supplémentaire au front déjà annoncé, pour que les temps durent.
  */
@@ -101,21 +101,6 @@ export const WEATHER_TUNING: Readonly<
     schoolBp: { sources: 11500, braises: 9000 },
     weight: 20,
   },
-  brume: {
-    label: 'Brume',
-    short: 'brume',
-    description:
-      'La brume des fonds monte à hauteur d’épaule et avale les repères. On ne voit plus l’ennemi ; l’ennemi ne voit plus son flanc.',
-    moveBp: 10200,
-    visionBp: 6500,
-    rangedBp: 7800,
-    flyBp: 9800,
-    flankBp: 11500,
-    moraleDelta: -1,
-    manaBp: 10500,
-    schoolBp: { brumes: 11500 },
-    weight: 16,
-  },
   givre: {
     label: 'Givre',
     short: 'givre',
@@ -152,6 +137,11 @@ export const WEATHER_TUNING: Readonly<
 export const WEATHER_SYSTEM_TUNING = {
   /** Poids supplémentaire accordé au front déjà annoncé : les temps durent. */
   persistWeight: 14,
+  /**
+   * La part de dé de la brume, retirée du jeu parce qu'elle cachait la carte : elle revient au beau temps.
+   * Elle garde sa place dans le tirage : pluie, givre et vent ont exactement les mêmes chances qu'avant.
+   */
+  beauTempsEnPlus: 16,
   /** Poids supplémentaire du beau temps en début de partie (première ronde). */
   earlyClearWeight: 10,
   /** Nombre de jours de la première ronde bénéficiant de cette clémence. */
@@ -166,16 +156,25 @@ export const WEATHER_SYSTEM_TUNING = {
   adverseVisionBp: 9000,
 } as const;
 
-/** Les cinq temps, dans un ordre stable. */
-export const WEATHER_ORDER: readonly WeatherKind[] = [
-  'eclaircie',
-  'pluie',
-  'brume',
-  'givre',
-  'vent',
-];
+/** Les quatre temps, dans un ordre stable. */
+export const WEATHER_ORDER: readonly WeatherKind[] = ['eclaircie', 'pluie', 'givre', 'vent'];
 
 /* ── Lecture ────────────────────────────────────────────────────────────── */
+
+/**
+ * Un temps que le jeu ne connaît plus — la « brume » d'une partie déjà commencée — vaut une éclaircie.
+ * L'état reçu n'est pas retouché à l'ouverture : son empreinte reste celle de sa sauvegarde ou du serveur,
+ * et chacun, client comme serveur, le lit de la même façon. Le premier matin qui passe le nettoie.
+ */
+export function cielLisible(w: string): WeatherKind {
+  return w in WEATHER_TUNING ? (w as WeatherKind) : 'eclaircie';
+}
+
+function nettoyerLeCiel(state: GameState): void {
+  const { current, forecast } = state.weather;
+  state.weather.current = cielLisible(current);
+  state.weather.forecast = [cielLisible(forecast[0]), cielLisible(forecast[1])];
+}
 
 /**
  * Modificateurs météorologiques, en points de base.
@@ -220,7 +219,7 @@ export function weatherHeroModifiers(w: WeatherKind): { moraleDelta: number; man
   return { moraleDelta: row.moraleDelta, manaBp: row.manaBp };
 }
 
-/** « Brume sur le Forez. Prévision : pluie demain, puis éclaircie. » */
+/** « Vent des crêtes sur le Forez. Prévision : pluie demain, puis éclaircie. » */
 export function forecastSentence(state: GameState): string {
   const [j1, j2] = state.weather.forecast;
   return `${weatherName(state.weather.current)} sur le Forez. Prévision : ${weatherName(
@@ -252,6 +251,7 @@ export function drawWeather(state: GameState): WeatherKind {
     if (early && kind === 'eclaircie') weight += WEATHER_SYSTEM_TUNING.earlyClearWeight;
     return { item: kind, weight: Math.max(1, weight) };
   });
+  entries.splice(2, 0, { item: 'eclaircie', weight: WEATHER_SYSTEM_TUNING.beauTempsEnPlus });
   return pickWeighted(state.rng, entries);
 }
 
@@ -347,6 +347,7 @@ function autoDelay(state: GameState): GameEvent[] {
  */
 export function advanceWeather(state: GameState): GameEvent[] {
   const events: GameEvent[] = [];
+  nettoyerLeCiel(state);
 
   // 1. Un front retenu : le temps du jour se prolonge, la file ne bouge pas.
   if (state.weather.delayedBy) {
@@ -400,6 +401,7 @@ export function advanceWeather(state: GameState): GameEvent[] {
  * Le lendemain arrive aujourd'hui ; une nouvelle prévision est tirée.
  */
 export function shiftWeatherNow(state: GameState): GameEvent[] {
+  nettoyerLeCiel(state);
   const [next, then] = state.weather.forecast;
   state.weather.current = next;
   state.weather.forecast = [then, drawWeather(state)];

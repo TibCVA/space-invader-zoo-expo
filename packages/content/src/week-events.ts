@@ -117,14 +117,12 @@ export const WEEK_EVENTS: readonly WeekEventDef[] = [
     ],
   },
   {
-    key: 'semaine_brumes',
-    name: 'Semaine des brumes hautes',
-    text: "La brume ne se lève pas de la semaine au-dessus des Bois Noirs. On y voit moins loin, et les embuscades y prospèrent.",
+    /* à la place, et au poids, de l'ancienne semaine des brumes : les autres semaines tombent aux mêmes tirages */
+    key: 'semaine_beau_fixe',
+    name: 'Semaine du beau fixe',
+    text: "Pas un nuage de la semaine au-dessus des Bois Noirs, et tout le comté a étendu sa lessive. On y voit un peu plus loin.",
     weight: 9,
-    effects: [
-      { kind: 'vision', value: -2 },
-      { kind: 'flank_bp', bp: 11000 },
-    ],
+    effects: [{ kind: 'vision', value: 1 }],
   },
   {
     key: 'semaine_contrebande',
