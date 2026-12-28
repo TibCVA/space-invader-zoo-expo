@@ -1,7 +1,7 @@
 /** Ce qui flotte au-dessus de tout : vignettes, nouveau jour, passage de l'appareil, attente, fin de partie. */
 import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import { ANECDOTES, HEROES } from '@auvergne/content';
-import { standings, weekOf } from '@auvergne/engine';
+import { soireeDe, standings, weekOf } from '@auvergne/engine';
 import { nombre, pluriel } from '../screens/format.js';
 import { effacerLocal, retenirEnLigne } from '../state/persistence.js';
 import { effacerNotice, getState, quitterPartie, useApp } from '../state/store.js';
@@ -128,6 +128,7 @@ export function FinDePartie(): ReactElement | null {
   const moi = useApp((s) => s.localPlayer);
   if (!f || !g || !moi || !libre) return null;
   const r = standings(g);
+  const soiree = soireeDe(g);
   const finir = (): void => {
     /* la partie solo de l'appareil n'a rien à voir avec une partie en ligne finie */
     if (getState().enLigne) retenirEnLigne(null);
@@ -138,12 +139,12 @@ export function FinDePartie(): ReactElement | null {
   };
   const h = g.players[moi]?.heroes.map((u) => g.heroes[u]).find(Boolean);
   return (
-    <Fenetre titre={f.gagne ? 'Le Forez est à vous' : 'La bannière est tombée'} icone={<Icon name={f.gagne ? 'banniere' : 'croix'} size={40} />} large={640} pied={<Bouton genre="or" onClick={finir}>Retour à l’accueil</Bouton>}>
+    <Fenetre titre={f.gagne ? 'Le Forez est à vous' : soiree && g.players[moi]?.alive ? 'La soirée est finie' : 'La bannière est tombée'} icone={<Icon name={f.gagne ? 'banniere' : 'croix'} size={40} />} large={640} pied={<Bouton genre="or" onClick={finir}>Retour à l’accueil</Bouton>}>
       <div style={{ textAlign: 'center' }}>
         {h ? <img src={imgHeros(h.def)} alt={HEROES[h.def]?.name} style={{ width: 150, height: 186, objectFit: 'cover', objectPosition: '50% 12%', borderRadius: 12, border: `3px solid ${couleurDe(moi)}` }} /> : null}
         {f.gagne ? <p className="r-dit" style={{ justifyContent: 'center' }}><Medaillon de="mimi" taille={64} /><span className="conte">«&nbsp;C’est bien. Maintenant, tu mets la table.&nbsp;»</span></p> : null}
         <p className="conte" style={{ margin: '12px 0' }}>{f.gagne ? 'Les cloches sonnent, le fromage coule, et quelqu’un a déjà commencé une chanson. Elle est mauvaise. Elle est magnifique.' : 'On vous gardera une place à la taverne, près du feu. C’est là qu’on prépare les meilleures revanches.'}</p>
-        <p className="doux">{f.raison}</p>
+        <p className="doux">{f.gagne || !g.winner ? '' : `${nomNu(g, g.winner)} l’emporte. `}{f.raison}</p>
       </div>
       <hr className="filet" />
       {r.map((x) => (
@@ -154,7 +155,7 @@ export function FinDePartie(): ReactElement | null {
           <b className="nb">{nombre(x.total)}</b>
         </div>
       ))}
-      <p className="petit doux" style={{ marginTop: 8 }}>{pluriel(weekOf(g.turn), 'semaine')} de campagne.</p>
+      <p className="petit doux" style={{ marginTop: 8 }}>{pluriel(weekOf(Math.min(g.turn, soiree?.jours ?? g.turn)), 'semaine')} de campagne.</p>
     </Fenetre>
   );
 }

@@ -41,8 +41,9 @@ const PLANCHES: readonly Planche[] = [
     ),
     points: [
       ['banniere', <>Vous menez un clan. Les autres clans sont menés par l’ordinateur, ou par vos cousins.</>],
-      ['sablier', <>Un clan sans cité a <b>sept jours</b> pour en reprendre une. Après, il est éliminé.</>],
-      ['competence_seigneurie', <>Pendant la partie, touchez <b>la couronne</b> : elle rappelle le but et dit qui est encore debout.</>],
+      ['sablier', <>Un clan sans cité a <b>sept jours</b> pour en reprendre une (trois dans une soirée). Après, il est éliminé.</>],
+      ['cloche', <>Dans la partie d’<b>une soirée</b>, on s’arrête au bout de cinq semaines, et le <b>meilleur conquérant</b> l’emporte.</>],
+      ['competence_seigneurie', <>Pendant la partie, touchez <b>la couronne</b> : elle rappelle le but et dit où en est chaque clan.</>],
     ],
     qui: 'mimi',
     mot: 'Le dernier debout hérite du comté. Et de la vaisselle.',

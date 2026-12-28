@@ -1,6 +1,6 @@
 /** « Comment gagner » : le but en une phrase, qui tient encore debout, et ce que tout le reste rapporte. */
 import type { ReactElement } from 'react';
-import { grandesQuetes, playerName, treveJusquau, type GameState, type GrandeQuete, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { classementDesConquerants, grandesQuetes, joursAvantLaFin, joursDeSursis, numberWord, playerName, soireeDe, treveJusquau, type Conquete, type GameState, type GrandeQuete, type NatureDeConquete, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { Bouton, couleurDe, Fanion, Fenetre, Icon, Portrait, style } from '../ui/bases.js';
 import { pluriel } from '../screens/format.js';
 import { clansDe, rivauxDebout, type Clan } from './clans.js';
@@ -28,8 +28,18 @@ function cites(c: Clan): string {
   return c.cites.length ? `${pluriel(c.cites.length, 'cité repérée', 'cités repérées')} : à prendre` : 'Aucune cité repérée : à trouver';
 }
 
-function LigneClan({ c, voir }: { c: Clan; voir: () => void }): ReactElement {
-  const e = etat(c);
+const MOTS: Record<NatureDeConquete, (n: number) => string> = {
+  capitales: (n) => pluriel(n, 'capitale'),
+  bourgs: (n) => pluriel(n, 'bourg'),
+  tresor: () => 'la Maison du Trésor',
+  lieux: (n) => pluriel(n, 'mine ou demeure', 'mines et demeures'),
+  batailles: (n) => pluriel(n, 'bataille gagnée', 'batailles gagnées'),
+};
+const detail = (c: Conquete): string => c.lignes.filter((l) => l.nombre > 0).map((l) => `${MOTS[l.nature](l.nombre)} : ${l.points}`).join(' · ') || 'Rien du tout. Ça se remarque.';
+
+/** `compte` : ses points, dans la partie d'une soirée. */
+function LigneClan({ c, compte, voir }: { c: Clan; compte?: Conquete | undefined; voir: () => void }): ReactElement {
+  const e = compte && c.debout && c.sursis === null ? { ton: 'debout', texte: pluriel(compte.total, 'point') } : etat(c);
   return (
     <li className={`clan-v ${e.ton}`} data-clan={c.id} style={style({ '--c': couleurDe(c.id) })}>
       {c.heros ? <Portrait heros={c.heros} taille={52} couleur={couleurDe(c.id)} /> : <span className="sans-tete"><Fanion de={c.id} /></span>}
@@ -37,7 +47,7 @@ function LigneClan({ c, voir }: { c: Clan; voir: () => void }): ReactElement {
         <span className="nom-v">
           <Fanion de={c.id} /> <b>{c.nom}</b> <span className="petit doux">· {c.mien ? 'vous' : c.ordinateur ? 'ordinateur' : 'un vrai cousin'}</span>
         </span>
-        <span className="petit">{cites(c)}</span>
+        <span className="petit">{compte && c.debout ? `${c.sursis === null ? '' : 'Une cité, ou c’est fini. '}${detail(compte)}` : cites(c)}</span>
       </div>
       <span className="etat-v">{e.texte}</span>
       {!c.mien && c.debout && c.cites.length ? <Bouton taille="mini" icone="oeil" onClick={voir}>Voir</Bouton> : null}
@@ -50,17 +60,33 @@ export function CommentGagner({ g, monde, moi, fermer, quetes }: { g: GameState;
   const clans = clansDe(g, monde, moi, setup);
   const reste = rivauxDebout(g, moi);
   const treve = joursDeTreve(g);
+  const soiree = soireeDe(g);
+  const fin = joursAvantLaFin(g) ?? 0;
+  const sansCite = `Un clan sans cité a ${numberWord(joursDeSursis(g))} jours pour en reprendre une. Après, il est éliminé.`;
+  const comptes = soiree ? classementDesConquerants(g) : [];
+  const rang = (c: Clan): number => (soiree ? comptes.findIndex((x) => x.player === c.id) : 2 * Number(!c.mien) + Number(!c.debout));
   return (
     <Fenetre titre="Comment gagner" onFermer={fermer} large={700} icone={<Icon name="competence_seigneurie" size={36} />}>
       <div className="victoire">
         <p className="but-v">
-          Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres clans.
-          <small>Un clan sans cité a sept jours pour en reprendre une. Après, il est éliminé.</small>
+          {soiree ? (
+            <>
+              Soyez le <b>meilleur conquérant</b> au soir du jour {soiree.jours}, ou le dernier debout avant.
+              <small>
+                Une capitale vaut {soiree.points.capitale} points, un bourg {soiree.points.bourg}, la Maison du Trésor {soiree.points.tresor}, une bataille gagnée contre un rival {soiree.points.bataille}, une mine ou une demeure {soiree.points.lieu}. Les écus, l’armée et les beaux bâtiments : zéro. {sansCite}
+              </small>
+            </>
+          ) : (
+            <>
+              Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres clans.
+              <small>{sansCite}</small>
+            </>
+          )}
         </p>
-        <h3>{reste > 1 ? `Encore ${reste} rivaux à abattre` : 'Plus qu’un rival à abattre'}</h3>
+        <h3>{soiree ? (fin > 1 ? `Encore ${fin} jours à jouer` : 'Dernier jour !') : reste > 1 ? `Encore ${reste} rivaux à abattre` : 'Plus qu’un rival à abattre'}</h3>
         <ul className="clans-v">
-          {[...clans].sort((a, b) => Number(b.mien) - Number(a.mien) || Number(b.debout) - Number(a.debout)).map((c) => (
-            <LigneClan key={c.id} c={c} voir={() => { fermer(); regie().regarder(c.cites[0]!, 16); }} />
+          {[...clans].sort((a, b) => rang(a) - rang(b)).map((c) => (
+            <LigneClan key={c.id} c={c} compte={comptes.find((x) => x.player === c.id)} voir={() => { fermer(); regie().regarder(c.cites[0]!, 16); }} />
           ))}
         </ul>
         {treve > 0 ? (

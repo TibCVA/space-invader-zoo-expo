@@ -55,7 +55,7 @@ function notices(r: Rayon): Notice[] {
 }
 
 const REGLES: readonly [string, string, string][] = [
-  ['banniere', 'Le but', 'Prendre toutes les cités adverses. Une maison sans cité a sept jours pour en reprendre une. Passé ce délai, sa bannière sert de nappe.'],
+  ['banniere', 'Le but', 'Prendre toutes les cités adverses. Une maison sans cité a sept jours pour en reprendre une. Passé ce délai, sa bannière sert de nappe. Dans la partie d’une soirée, on compte plutôt les conquêtes, au bout de cinq semaines.'],
   ['pas', 'Marcher', 'Chaque héros a des points de marche, rendus chaque matin. La route est rapide, la forêt et les pentes sont lentes. Cliquez une fois pour tracer, une deuxième pour partir.'],
   ['mine', 'Amasser', 'Ramassez ce qui traîne, prenez les mines, visitez les moulins. Une mine à vos couleurs rapporte chaque jour.'],
   ['marteau', 'Bâtir', 'Un seul ouvrage par cité et par jour. Les demeures donnent des troupes, l’hôtel de ville donne des écus, les murs donnent du temps.'],

@@ -340,12 +340,8 @@ export function scoreBreakdown(state: GameState, player: PlayerId): ScoreBreakdo
     mines: 0,
   };
   if (!p) return empty;
-  if (soireeDe(state)) {
-    /* Une soirée n'a qu'un compte, celui qui désigne le vainqueur : le détail est dans `conquete`. */
-    const c = conquete(state, player);
-    const de = (nature: string): number => c.lignes.find((l) => l.nature === nature)?.points ?? 0;
-    return { ...empty, total: c.total, towns: de('capitales') + de('bourgs'), mines: de('lieux'), claim: de('tresor'), army: de('batailles') };
-  }
+  /* Une soirée n'a qu'un compte, celui qui désigne le vainqueur : le détail est dans `conquete`. */
+  if (soireeDe(state)) return { ...empty, total: conquete(state, player).total };
 
   const creatures = content().CREATURES;
   const seals = p.seals.length * VICTORY_TUNING.scoreSeal;

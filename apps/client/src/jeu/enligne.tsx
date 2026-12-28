@@ -213,6 +213,8 @@ export function Salon({ code }: { code: string }): ReactElement {
       {e.codeErreur === 'versions_incompatibles' ? <p style={{ marginBottom: 12 }}><Bouton genre="or" onClick={() => location.reload()}>Recharger la page</Bouton></p> : null}
       {e.statut === 'terminee' ? <p className="tuile" style={{ padding: 20 }}>{salon?.gagnant ? `La maison ${salon.joueurs.find((j) => j.slot === salon.gagnant)?.nom ?? salon.gagnant} l’emporte.` : 'La partie est terminée.'}</p> : null}
 
+      {enSalon && salon?.victoire === 'conquerant' ? <p className="tuile conte" style={{ padding: 12, marginBottom: 12 }}>C’est la partie d’une soirée : un petit pays, cinq semaines, et le meilleur conquérant l’emporte.</p> : null}
+
       {salon && enSalon && !moi && place ? (
         <>
           <p className="conte" style={{ marginBottom: 12 }}>{salon.hote ? 'Choisissez votre cousin. Juste après, vous aurez le lien à envoyer.' : 'On vous attend ! Choisissez votre cousin, et vous êtes de la partie.'}</p>

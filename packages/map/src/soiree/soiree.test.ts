@@ -1,6 +1,6 @@
 /** Le pays d'une soirée : fermé, d'un seul tenant, et le même repas servi aux trois maisons. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CELL_PASSABLE, champDeMarche, createGame, linkEngineModules, resetEngineModules, type GameSetup, type PlayerId } from '@auvergne/engine';
+import { CELL_PASSABLE, butsProches, champDeMarche, createGame, linkEngineModules, resetEngineModules, type GameSetup, type PlayerId } from '@auvergne/engine';
 import * as soiree from './index.js';
 import { combinaisonsDeDeparts, departsDe, placer } from '../starts.js';
 
@@ -34,7 +34,7 @@ describe('la carte d’une soirée', () => {
      née : on monte le majeur, et on garde celle-ci dans `versions.ts`. */
   it('garde la même empreinte tant que la version ne change pas', () => {
     expect(soiree.MAP_VERSION).toBe('6.0.0-soiree');
-    expect(GRAINES.map(signature)).toEqual(['75321072', 'bf7ca8d9', 'cf74dad9']);
+    expect(GRAINES.map(signature)).toEqual(['34558d84', 'a4801db0', '2427b404']);
   });
 
   it('se ferme de partout, et tout ce qu’elle promet se rejoint à pied', () => {
@@ -56,6 +56,14 @@ describe('la carte d’une soirée', () => {
     expect(new Set(w.objects.map((o) => o.uid)).size).toBe(w.objects.length);
     const etat = createGame(partie(7), w);
     for (const p of partie(7).players) expect(etat.towns[soiree.START_POSITIONS[p.start].townUid]!.owner).toBe(p.id);
+  });
+
+  it('ne demande jamais un Sceau : aucune doléance n’en veut, et la Maison du Trésor se propose tout de suite', () => {
+    for (const graine of GRAINES) {
+      const w = soiree.buildWorld(graine);
+      for (const o of w.objects.filter((x) => x.kind === 'quete')) expect(o.data.doleance ?? o.data.rocher ?? o.data.tresor, String(o.data.name)).toBeTruthy();
+      expect(butsProches(createGame(partie(graine), w), w, 'P1', []).map((b) => b.genre)).toContain('maison');
+    }
   });
 
   it('met les trois maisons à la même distance, leur richesse à un dixième près, et leur bourg à deux jours au plus', () => {

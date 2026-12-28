@@ -69,7 +69,8 @@ const SEMAINE = 4500;
 const TOLERANCE_BP = 200;
 
 /** Ce que la première carte place ici et qui n'a pas de sens en cinq semaines. */
-const SANS_OBJET = (o: MapObject): boolean => o.kind === 'sceau' || typeof o.data.marche === 'string' || o.data.artifact === 'clef_de_la_maison_du_tresor';
+const SANS_OBJET = (o: MapObject): boolean =>
+  o.kind === 'sceau' || typeof o.data.marche === 'string' || o.data.artifact === 'clef_de_la_maison_du_tresor' || o.data.name === 'Le Grand Livre'; // celui-là demande des Sceaux
 
 /** Une mine se compte par ressource, tout le reste par genre. */
 const nature = (o: MapObject): string => (o.kind === 'mine' ? cleEspacement(o.kind, o.data) : o.kind);

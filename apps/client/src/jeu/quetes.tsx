@@ -1,7 +1,7 @@
 /** Les quêtes du pays : ce qu'on poursuit, où on en est, et le chemin pour y aller. */
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { ANECDOTE_TREVE } from '@auvergne/content';
-import { aventuresEnCours, butsProches, champDeMarche, dameAttend, grandesQuetes, heroName, herosDebout, laissezPasser, playerName, treveJusquau, type ButProche, type Depart, type GameState, type GrandeQuete, type LaissezPasser, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { aventuresEnCours, butsProches, champDeMarche, classementDesConquerants, dameAttend, grandesQuetes, heroName, herosDebout, joursAvantLaFin, laissezPasser, playerName, soireeDe, treveJusquau, type ButProche, type Depart, type GameState, type GrandeQuete, type LaissezPasser, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { Bouton, bulle, couleurDe, Icon, style } from '../ui/bases.js';
 import { clansDe } from './clans.js';
 import { regie } from './regie.js';
@@ -39,18 +39,24 @@ export function SuiviQuetes({ g, monde, moi, ouvrir, gagner }: { g: GameState; m
   const clans = clansDe(g, monde, moi);
   const sursis = clans.find((c) => c.mien)?.sursis ?? null;
   const rivaux = clans.filter((c) => !c.mien);
+  const fin = joursAvantLaFin(g);
+  const comptes = fin === null ? [] : classementDesConquerants(g);
+  const rang = comptes.findIndex((c) => c.player === moi);
+  const but = fin === null ? 'Soyez la dernière bannière debout. Cliquez pour voir où en est chaque clan.' : 'Au dernier soir, le meilleur conquérant l’emporte. Cliquez pour voir le compte de chaque clan.';
   return (
     <div className="tuile suivi-q">
-      <button type="button" id="comment-gagner" className={`but-q${sursis === null ? '' : ' alerte'}`} onClick={gagner} {...bulle(<><strong>Comment gagner (V)</strong>Soyez la dernière bannière debout. Cliquez pour voir où en est chaque clan.</>)}>
+      <button type="button" id="comment-gagner" className={`but-q${sursis === null ? '' : ' alerte'}`} onClick={gagner} {...bulle(<><strong>Comment gagner (V)</strong>{but}</>)}>
         <Icon name="competence_seigneurie" size={22} />
-        {sursis === null ? (
+        {sursis !== null ? (
+          <><b>Sans cité</b><small>{jours(sursis)}</small></>
+        ) : fin !== null ? (
+          <><b>{fin > 1 ? `Encore ${fin} jours` : 'Dernier jour !'}</b><small>{rang ? `${rang + 1}e` : '1er'} · {comptes[rang]?.total} pts</small></>
+        ) : (
           <>
             <b>Rivaux debout</b>
             {rivaux.length < 4 ? <span className="fanions-q" aria-hidden="true">{rivaux.map((c) => <i key={c.id} className={`fanion-q${c.debout ? '' : ' tombe'}`} style={style({ background: couleurDe(c.id) })} />)}</span> : null}
             <small>{rivaux.filter((c) => c.debout).length}</small>
           </>
-        ) : (
-          <><b>Sans cité</b><small>{jours(sursis)}</small></>
         )}
       </button>
       <button type="button" className="reste-q" onClick={ouvrir} {...bulle(<><strong>Quêtes (J)</strong>Les grandes affaires du pays : elles aident, elles ne font pas gagner. Cliquez pour le détail.</>)}>
@@ -100,15 +106,16 @@ function useDeparts(g: GameState, monde: WorldMap, moi: PlayerId): Depart[] | nu
 }
 
 const IMAGES_BUTS: Record<ButProche['genre'], string> = { bourg: '/img/carte/village.webp', sceau: '/img/carte/sceau.webp', maison: '/img/carte/maison-tresor.webp', montjoie: '/img/carte/obelisque.webp', adverse: '/img/carte/ville.webp' };
-const RIEN: Record<'bourg' | 'sceau', { titre: string; texte: string }> = {
+const RIEN: Record<'bourg' | 'sceau' | 'montjoie', { titre: string; texte: string }> = {
   bourg: { titre: 'Un bourg libre', texte: 'Il en reste, mais aucun en vue. Envoyez quelqu’un voir.' },
   sceau: { titre: 'Un Sceau, un montjoie', texte: 'Ni l’un ni l’autre en vue. Du haut d’un belvédère, on y verrait plus clair.' },
+  montjoie: { titre: 'Un montjoie', texte: 'Aucun en vue. Du haut d’un belvédère, on y verrait plus clair.' },
 };
 
 function pourquoi(g: GameState, b: ButProche): string {
   if (b.genre === 'bourg') return 'Un bourg sans maître. Il paie chaque matin qui lui rend visite le premier.';
   if (b.genre === 'sceau') return 'Un Sceau des Marches : trois ouvrent la Maison du Trésor.';
-  if (b.genre === 'maison') return 'Vos trois Sceaux en ouvrent la porte.';
+  if (b.genre === 'maison') return soireeDe(g) ? 'Pas besoin de Sceaux, ce soir : battez la garde, et elle compte pour vous.' : 'Vos trois Sceaux en ouvrent la porte.';
   if (b.genre === 'montjoie') return 'Un morceau de la carte de Guy II dort dessous.';
   return `La cité ennemie la plus proche. Elle est à ${playerName(g, b.owner!)}.`;
 }
@@ -146,8 +153,9 @@ function EtMaintenant({ g, monde, moi, fermer }: { g: GameState; monde: WorldMap
   };
   /* ce qu'on n'a pas encore trouvé se dit aussi : c'est une raison de partir */
   const tresor = grandesQuetes(g, monde, moi).find((q) => q.id === 'tresor');
-  const reste = { bourg: Object.values(g.towns).some((t) => !t.owner), sceau: g.players[moi]!.seals.length < 3 || (tresor !== undefined && !tresor.gagnant) };
-  const manque = (['bourg', 'sceau'] as const).filter((k) => reste[k] && !buts.some((b) => b.genre === k || (k === 'sceau' && /^(maison|montjoie)$/.test(b.genre))));
+  const pierre = soireeDe(g) ? 'montjoie' : 'sceau';
+  const reste = { bourg: Object.values(g.towns).some((t) => !t.owner), [pierre]: (pierre === 'sceau' && g.players[moi]!.seals.length < 3) || (tresor !== undefined && !tresor.gagnant) };
+  const manque = (['bourg', pierre] as const).filter((k) => reste[k] && !buts.some((b) => b.genre === k || (k !== 'bourg' && /^(sceau|maison|montjoie)$/.test(b.genre))));
   const ligne = (b: ButProche): ReactElement => (
     <Ligne key={b.genre} id={b.genre} image={IMAGES_BUTS[b.genre]} titre={b.nom} note={departs?.length ? quand(b) : undefined} at={b.at} fermer={fermer}>
       {pourquoi(g, b)}
