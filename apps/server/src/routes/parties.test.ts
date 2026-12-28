@@ -110,6 +110,16 @@ describe('parties en ligne asynchrones', () => {
     code = cree.code;
   });
 
+  it('ouvre une soirée sur sa petite carte : trois places au plus, et trois départs', async () => {
+    const creer = (bannieres: number) => thibaut.appel({ method: 'POST', url: PARTIES_API.racine, payload: { bannieres, duree: 'eclair', victoire: 'conquerant' } });
+    expect((await creer(4)).statusCode).toBe(400);
+    const cree = corps<PartyCreatedPayload>(await creer(3));
+    expect(cree.salon.versions.carte).toBe('6.0.0-soiree');
+    const prendre = (depart: string) => jean.appel({ method: 'POST', url: PARTIES_API.rejoindre(cree.code), payload: { slot: 'P1', nom: 'Jean', faction: 'granit', heros: 'thibaut', depart } });
+    expect((await prendre('renaudie')).statusCode).toBe(400);
+    expect((await prendre('viscomtat')).statusCode).toBe(201);
+  });
+
   it('laisse deux cousins prendre chacun une bannière', async () => {
     const premier = await thibaut.appel({
       method: 'POST',

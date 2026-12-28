@@ -191,7 +191,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       versions: {
         moteur: ctx.versions.moteur,
         contenu: ctx.versions.contenu,
-        carte: body.value.victoire === 'conquerant' ? CARTE_DE_SOIREE : ctx.versions.carte,
+        carte: carteNeuve(body.value.victoire, ctx.versions.carte),
       },
       joueurs: SEAT_IDS.slice(0, body.value.bannieres).map((slot) => emptySeat(slot)),
       etat: null,
@@ -453,7 +453,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       // Le salon a pu s'ouvrir avant une mise en ligne : la partie, elle, naît
       // avec les règles et la carte d'aujourd'hui.
       const { moteur, contenu, carte } = ctx.versions;
-      p.versions = { moteur, contenu, carte };
+      p.versions = { moteur, contenu, carte: carteNeuve(p.setup.victoire, carte) };
       const setup = setupDe(p);
       const verdict = parseOrMessages(GameSetupSchema, setup);
       if (!verdict.ok) fail('salon_incomplet', verdict.messages[0], { champs: verdict.champs });
@@ -1087,6 +1087,9 @@ function refuserTriche(state: GameState, commande: Command, moi: PlayerId): void
 }
 
 /* ══════════════════════════ Salon : cohérence ═════════════════════════════ */
+
+/** Une soirée se joue sur son petit pays, une grande partie sur la carte du jour. */
+const carteNeuve = (victoire: GameSetup['victory'], duJour: string): string => (victoire === 'conquerant' ? CARTE_DE_SOIREE : duJour);
 
 /** Refuse un héros, une position ou une faction incompatibles avec la bannière. */
 function verifierChoix(

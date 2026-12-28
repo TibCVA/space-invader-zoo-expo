@@ -272,7 +272,7 @@ export async function partieLancee(
     qui.jeton = (JSON.parse(r.body) as PartyJoinedPayload).jeton;
   };
   await prendre(thibaut, { slot: 'P1', nom: 'Thibaut', faction: 'granit', heros: 'thibaut', depart: 'arconsat' });
-  await prendre(agathe, { slot: 'P2', nom: 'Agathe', faction: 'ermitage', heros: 'agathe', depart: 'renaudie' });
+  await prendre(agathe, { slot: 'P2', nom: 'Agathe', faction: 'ermitage', heros: 'agathe', depart: options.victoire === 'conquerant' ? 'cervieres' : 'renaudie' });
   for (let i = 0; i < ia; i++) {
     await thibaut.appel('POST', PARTIES_API.ia(code), { slot: `P${String(3 + i)}`, action: 'confier' });
   }
