@@ -232,6 +232,17 @@ describe('l’ordinateur des règles 2', () => {
     expect(combat.log.some((l) => l.kind === 'attaque' && combat.units.some((u) => u.side === 1 && u.uid === l.detail?.attaquant))).toBe(true);
   });
 
+  it('en « Promenade », le rival charge dans le tas comme avant ; ailleurs, il attend son heure', () => {
+    const charge = (aiProfile: 'prudent' | 'equilibre'): boolean => {
+      const { state, combat } = bataille({ attackerArmy: army(['granit_t1', 60], ['granit_t2', 40], ['granit_t5', 8]), defenderArmy: army(['ermitage_t6', 4]), attackerHero: undefined, defenderHero: undefined });
+      Object.assign(state.players.P2, { kind: 'ia', aiProfile });
+      while (combat.round < 3) faire(state, activeUnit(combat)!.side === 1 ? chooseCombatAction(state, combat) : { kind: 'defend', unit: activeUnit(combat)!.uid });
+      return combat.log.some((l) => l.kind === 'attaque');
+    };
+    expect(charge('prudent')).toBe(true);
+    expect(charge('equilibre')).toBe(false);
+  });
+
   it('ne propose jamais un ordre refusé et finit ses batailles', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { state, combat } = bataille({ seed, ...(seed % 2 ? { siege: true, place } : {}) });

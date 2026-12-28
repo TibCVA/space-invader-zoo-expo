@@ -31,6 +31,7 @@ import {
   hasEffect,
   heroOfSide,
   livingUnits,
+  playerOfSide,
   unitDef,
   unitHexes,
   unitTotalHp,
@@ -345,6 +346,12 @@ function shouldWait(combat: CombatState, unit: CombatUnit): boolean {
 
 /* ──────────────────────────── Choix final ───────────────────────────────── */
 
+/** Les rivaux de « Promenade » se battent comme avant les règles 2 : ils foncent. */
+function fonceur(state: GameState, combat: CombatState, side: 0 | 1): boolean {
+  const p = playerOfSide(combat, side);
+  return p !== null && state.players[p]?.kind === 'ia' && state.players[p]?.aiProfile === 'prudent';
+}
+
 /**
  * Coup suivant recommandé pour la pile active. Déterministe : la même
  * situation produit toujours la même décision.
@@ -354,7 +361,7 @@ export function chooseCombatAction(state: GameState, combat: CombatState): Comba
   if (!unit) return { kind: 'surrender' };
   /* On range d'abord, on tire ensuite : le premier boulet peut abattre ce que l'on s'apprêtait à viser. */
   if (combat.placement) return { kind: 'start' };
-  if (regles(combat).ordinateurAvise) return choisirAvise(state, combat, unit);
+  if (regles(combat).ordinateurAvise && !fonceur(state, combat, unit.side)) return choisirAvise(state, combat, unit);
 
   // Sort du héros : seulement s'il vaut mieux que l'action de la pile.
   const shots = evaluateShots(combat, unit);
