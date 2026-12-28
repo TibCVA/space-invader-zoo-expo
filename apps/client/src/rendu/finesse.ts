@@ -5,6 +5,8 @@
  */
 const PLANCHER = 0.65;
 const PLEINE = 60;
+/** secondes de peine, celles de répit déduites, avant de dire qu'un niveau est trop lourd */
+const HALEINE = 30;
 
 export class Finesse {
   /** part de la résolution voulue, de PLANCHER à 1 */
@@ -16,10 +18,17 @@ export class Finesse {
   /** secondes de calme avant de remonter d'un cran ; double à chaque remontée ratée */
   private patience = 12;
   private montee = false;
+  private las = 0;
+
+  /** Voilà longtemps que l'image est lente, ou qu'on la tient fluide en la dessinant bien moins fin. */
+  get essouffle(): boolean {
+    return this.las > HALEINE;
+  }
 
   /** Une seconde d'images vient de passer : rend vrai si la finesse change. */
   juger(ips: number): boolean {
     const avant = this.echelle;
+    this.las = Math.max(0, this.las + (ips < 45 || avant < 0.8 ? 1 : -1));
     if (ips > this.plafond + 8) this.plafond = PLEINE;
     if (this.essai) {
       const { ips: i, echelle } = this.essai;

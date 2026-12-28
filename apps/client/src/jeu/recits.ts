@@ -1,6 +1,6 @@
 /** Des événements du moteur aux vignettes : une image, un titre, une phrase. */
 import { ARTIFACTS, BUILDINGS, CREATURES, HEROES, manchette as titreDuFait, type Acte } from '@auvergne/content';
-import { OBJECT_KIND_LABELS, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
+import { annonceSansCite, OBJECT_KIND_LABELS, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
 import type { GameEvent, GameSetup, GameState, MapObject, PlayerId, Resources } from '@auvergne/engine';
 import { modeleDe } from '../cite/plan.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
@@ -95,6 +95,13 @@ export interface Contexte {
   biens: ReadonlySet<string>;
 }
 
+/** Une ligne du comté sur une maison éteinte depuis, ou sans toit alors qu'elle en a repris un. */
+const perimee = (texte: string, g: GameState): boolean =>
+  Object.values(g.players).some((p) => {
+    const apres = texte.indexOf(p.name) + p.name.length;
+    return p.alive ? p.towns.length > 0 && texte === annonceSansCite(p.name) : texte.includes(p.name) && !/\p{L}/u.test(texte[apres] ?? '');
+  });
+
 export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi: PlayerId, avant?: Contexte): Annonce | null {
   const e = evs[i]!;
   if (vus.has(e)) return null;
@@ -150,6 +157,8 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       const t = g.towns[e.town];
       const aMoi = e.by === moi;
       taire(i + 1);
+      /* elle a encore changé de mains depuis : on n'annonce que le dernier venu */
+      if (t?.owner && t.owner !== e.by) return null;
       /* une cité d'autrui attendra les nouvelles du matin ; la vôtre, non */
       if (!aMoi && chefDe(g, setup, e.by))
         return avant?.biens.has(e.town) ? perdu(e.by, 'bourg', t?.name) : null;
@@ -160,6 +169,10 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
         longue: true,
         son: aMoi ? 'victoire' : 'alerte',
       });
+    }
+    case 'HeroBlocked': {
+      const h = g.heroes[e.hero];
+      return h?.owner === moi ? poser({ titre: 'On ne passe pas', texte: e.reason, image: imgHeros(h.def), couleur: couleurDe(moi), longue: true, son: 'clic_lourd' }) : null;
     }
     case 'WeekPassed': {
       const w = weekEventOf(e.eventKey);
@@ -185,6 +198,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     case 'SealTaken':
       if (e.by === moi || !chefDe(g, setup, e.by)) return null;
       taire(i + 1);
+      if (g.seals[e.seal]?.owner && g.seals[e.seal]!.owner !== e.by) return null;
       return avant?.biens.has(e.seal) ? perdu(e.by, 'sceau', nomDuSceau(g, e.seal)) : null;
     case 'PlayerDefeated':
       taire(i + 1);
@@ -192,6 +206,7 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
     case 'Notice':
       if (e.player !== moi && e.player !== null) return null;
       if (e.severity === 'info' && e.portee !== 'publique') return null;
+      if (e.player === null && perimee(e.text, g)) return null;
       /* une relique tirée d'un lieu : c'est la vignette du lieu, juste après, qui la montre */
       if (NOMS_D_ARTEFACTS.has(e.text.split(' — ')[0]!) && evs.slice(i + 1, i + 4).some((x) => x.type === 'ObjectVisited')) return null;
       return poser({ titre: e.severity === 'danger' ? 'Alerte !' : 'Nouvelles du comté', texte: e.text, image: null, longue: e.text.length > 70, son: e.severity === 'danger' ? 'alerte' : 'page' });

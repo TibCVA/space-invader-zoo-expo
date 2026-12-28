@@ -21,6 +21,19 @@ describe('les lieux de la carte', () => {
     expect([...perdus]).toEqual([]);
   });
 
+  it('ne se confondent pas : deux genres de lieux n’ont jamais la même allure', () => {
+    const genres = new Map<string, string>();
+    const confondus = new Set<string>();
+    for (const o of buildWorld(7).objects as unknown as MapObject[]) {
+      if (o.kind === 'garde') continue;
+      const allure = lieu(o, 'granit').pieces.map((p) => p.m).sort().join();
+      const autre = genres.get(allure);
+      if (autre && autre !== o.kind) confondus.add(`${autre} = ${o.kind}`);
+      genres.set(allure, o.kind);
+    }
+    expect([...confondus]).toEqual([]);
+  });
+
   it('existent en volume, pièces articulées comprises', () => {
     const fichiers = new Set(Object.keys(import.meta.glob('../../public/modeles/*.bin')).map((c) => c.replace(/^.*\/|\.bin$/g, '')));
     const connus = fiches as unknown as Record<string, { mobiles?: [string, ...unknown[]][] }>;

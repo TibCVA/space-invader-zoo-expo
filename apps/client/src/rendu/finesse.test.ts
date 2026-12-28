@@ -44,4 +44,15 @@ describe('la finesse de l’image', () => {
     jouer(f, 80, () => 60);
     expect(f.echelle).toBe(1);
   });
+
+  it('ne s’avoue essoufflée qu’après une longue peine, pas pour un mauvais moment', () => {
+    const f = new Finesse();
+    jouer(f, 5, () => 25);
+    jouer(f, 200, () => 60);
+    expect(f.essouffle).toBe(false);
+    jouer(f, 25, (e) => 20 / (e * e));
+    expect(f.essouffle).toBe(false);
+    jouer(f, 10, (e) => 20 / (e * e));
+    expect(f.essouffle).toBe(true);
+  });
 });

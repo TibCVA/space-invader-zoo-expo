@@ -24,7 +24,7 @@ import { captureTown, entrerEnCite, moralDeLaPlace, quitterCite, rangerLaGarniso
 import { townFortification } from './economy.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, WEATHER_FALLBACK, WEATHER_TERRAIN_PENALTY } from './constants.js';
 import { treveJusquau } from './config.js';
-import { combatModule, worldModule, type CombatModulePack } from './registry.js';
+import { combatModule, content, worldModule, type CombatModulePack } from './registry.js';
 import { revealFog } from './fog.js';
 import {
   applyBp,
@@ -290,6 +290,8 @@ export function executeMove(
   const steps: MapCoord[] = [];
   let costSpent = 0;
   let stopped: string | null = null;
+  /** arrêté par un obstacle, et non par la fatigue ou une rencontre : le joueur doit le savoir */
+  let barre = false;
   let combatStarted = false;
   let i = 0;
 
@@ -299,6 +301,7 @@ export function executeMove(
 
     if (cost >= Number.MAX_SAFE_INTEGER) {
       stopped = 'Le chemin est coupé : la case suivante est infranchissable.';
+      barre = true;
       break;
     }
     if (hero.movement < cost) {
@@ -308,17 +311,20 @@ export function executeMove(
 
     const blocker = heroAtCell(state, next, hero.uid);
     if (blocker && blocker.owner === hero.owner) {
-      stopped = `Le passage est occupé par un héros allié (${blocker.uid}).`;
+      stopped = `${content().HEROES[blocker.def]?.name ?? 'Un de vos héros'} occupe le passage. Faites-lui faire un pas de côté d’abord.`;
+      barre = true;
       break;
     }
     if (isFootprintBlocked(state, world, next) && !sameCoord(next, path[path.length - 1])) {
       stopped = 'Le chemin traverse une construction : contournez-la.';
+      barre = true;
       break;
     }
 
     const place = townAtCell(state, next);
     if (place?.isCapital && place.owner && place.owner !== hero.owner && state.turn <= treveJusquau(state)) {
       stopped = `La Trêve de Dieu protège ${place.name} jusqu’au soir du jour ${treveJusquau(state)}. Le curé a été très clair.`;
+      barre = true;
       break;
     }
 
@@ -396,7 +402,7 @@ export function executeMove(
   if (steps.length > 0) {
     events.unshift({ type: 'HeroMoved', hero: hero.uid, path: steps, costSpent });
   }
-  if (stopped && steps.length === 0) {
+  if (stopped && (barre || steps.length === 0)) {
     events.push({ type: 'HeroBlocked', hero: hero.uid, reason: stopped });
   }
   return { events, steps, costSpent, stopped, combatStarted };

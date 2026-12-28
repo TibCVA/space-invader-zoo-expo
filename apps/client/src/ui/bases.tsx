@@ -4,9 +4,10 @@ import { createPortal } from 'react-dom';
 import { CREATURES, HEROES } from '@auvergne/content';
 import { RESOURCE_KEYS } from '@auvergne/engine';
 import type { ArmyStack, CreatureId, HeroId, ResourceKey, Resources } from '@auvergne/engine';
-import { Icon, banners } from '@auvergne/ui';
+import { Icon } from '@auvergne/ui';
 import { eveillerAudio, jouerEffet, type CleEffet, type OptionsEffet } from '../landing/audio-bridge.js';
 import { capacite } from '../logique/mots.js';
+import { blasonDe, livreeDe } from './blason.js';
 import { nombre } from '../screens/format.js';
 
 const style = (v: Record<string, string | number>): CSSProperties => v as CSSProperties;
@@ -140,7 +141,7 @@ export function Bouton(p: {
   );
 }
 
-export function Icone(p: { nom: string; /** peinture à montrer à la place du pictogramme */ image?: string; titre: string; aide?: ReactNode; touche?: string; onClick?: () => void; presse?: boolean; inactif?: boolean; point?: number | string | null; id?: string }): ReactElement {
+export function Icone(p: { nom: string; /** peinture à montrer à la place du pictogramme */ image?: string; titre: string; /** son nom écrit dessous, en un mot */ mot?: string; aide?: ReactNode; touche?: string; onClick?: () => void; presse?: boolean; inactif?: boolean; point?: number | string | null; id?: string }): ReactElement {
   return (
     <button
       type="button"
@@ -165,6 +166,7 @@ export function Icone(p: { nom: string; /** peinture à montrer à la place du p
       )}
     >
       {p.image ? <img src={p.image} alt="" draggable={false} /> : <Icon name={p.nom} size={28} />}
+      {p.mot ? <span className="mot">{p.mot}</span> : null}
       {p.point ? <span className="point">{p.point}</span> : null}
     </button>
   );
@@ -411,7 +413,7 @@ export function Armee(p: { piles: readonly (ArmyStack | null)[]; choisi?: number
 
 /* ── Héros et bannières ──────────────────────────────────────────────────── */
 
-export const couleurDe = (id: string | null | undefined): string => banners[Number(String(id ?? '').replace(/\D/g, '')) - 1]?.color ?? '#6b7480';
+export const couleurDe = (id: string | null | undefined): string => blasonDe(id).champ;
 export const imgHeros = (def: HeroId): string => `/img/portraits/${def}.webp`;
 
 export function Portrait(p: { heros: HeroId; niveau?: number; couleur?: string; taille?: number; onClick?: () => void; aide?: ReactNode; onDouble?: () => void }): ReactElement {
@@ -435,8 +437,9 @@ export function Portrait(p: { heros: HeroId; niveau?: number; couleur?: string; 
   );
 }
 
-export function Fanion(p: { de: string | null }): ReactElement {
-  return <i className="fanion" style={style({ '--c': couleurDe(p.de) })} />;
+/** L'écu d'une maison ; pâli quand elle est tombée. */
+export function Fanion(p: { de: string | null; tombe?: boolean }): ReactElement {
+  return <i className={`fanion${p.tombe ? ' tombe' : ''}`} style={style(livreeDe(p.de))} />;
 }
 
 export function Jauge(p: { valeur: number; max: number; couleur?: string }): ReactElement {

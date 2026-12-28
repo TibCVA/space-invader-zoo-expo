@@ -407,8 +407,8 @@ export function PartiesGardees(): ReactElement {
 const FINESSES: readonly { id: Finesse; nom: string; texte: string }[] = [
   { id: 'auto', nom: 'Automatique', texte: 'Le jeu regarde votre machine et choisit.' },
   { id: 'eco', nom: 'Légère', texte: 'Pour les vieux ordinateurs et les petites batteries.' },
-  { id: 'moyen', nom: 'Moyenne', texte: 'Téléphones récents, portables sans carte dédiée.' },
-  { id: 'haut', nom: 'Haute', texte: 'Une carte graphique correcte suffit.' },
+  { id: 'moyen', nom: 'Moyenne', texte: 'La plupart des téléphones, portables sans carte dédiée.' },
+  { id: 'haut', nom: 'Haute', texte: 'Les iPhone récents, ou une carte graphique correcte.' },
   { id: 'ultra', nom: 'Somptueuse', texte: 'Pour faire chauffer la pièce en hiver.' },
 ];
 

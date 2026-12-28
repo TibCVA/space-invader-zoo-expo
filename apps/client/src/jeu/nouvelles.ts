@@ -6,7 +6,7 @@
  * adresse.
  */
 import { gazette, HEROES, manchette, type Acte } from '@auvergne/content';
-import { fogAt, HERO_DOWN_DAYS, playerName, SEALS_REQUIRED, type GameEvent, type GameSetup, type GameState, type HeroId, type HeroInstance, type HeroUid, type ObjectUid, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { fogAt, HERO_DOWN_DAYS, playerName, SEALS_REQUIRED, type GameEvent, type GameSetup, type GameState, type HeroId, type HeroInstance, type HeroUid, type ObjectUid, type PlayerId, type SealId, type WorldMap } from '@auvergne/engine';
 
 export interface Nouvelle {
   acte: Acte;
@@ -14,6 +14,8 @@ export interface Nouvelle {
   jour: number;
   quoi?: string;
   chez?: PlayerId;
+  /** la cité, le Sceau, le gisement ou le capitaine dont on parle */
+  bien?: string;
 }
 
 /** Ce que ce navigateur retient des rivaux, d'un matin à l'autre. */
@@ -50,8 +52,8 @@ const GISEMENTS: Readonly<Record<string, string>> = { granit: 'une carrière', f
 /** Tout ce que tiennent les rivaux ce matin, une ligne par fait. En ligne, rien que ce qui est public. */
 function releverLesFaits(g: GameState, setup: GameSetup | null, moi: PlayerId, enLigne: boolean): Map<string, Nouvelle> {
   const l = new Map<string, Nouvelle>();
-  const noter = (acte: Acte, maison: PlayerId | null | undefined, clef: string, quoi?: string): void => {
-    if (maison && maison !== moi && chefDe(g, setup, maison)) l.set(`${acte}:${maison}:${clef}`, { acte, maison, jour: g.turn, ...(quoi ? { quoi } : {}) });
+  const noter = (acte: Acte, maison: PlayerId | null | undefined, bien: string, quoi?: string): void => {
+    if (maison && maison !== moi && chefDe(g, setup, maison)) l.set(`${acte}:${maison}:${bien}`, { acte, maison, jour: g.turn, bien, ...(quoi ? { quoi } : {}) });
   };
   if (enLigne) {
     for (const p of Object.values(g.players)) if (!p.alive) noter('ruine', p.id, '');
@@ -91,21 +93,51 @@ export function actualiser(m: Memoire, g: GameState, setup: GameSetup | null, mo
       if (a === avant) continue;
       const cite = g.towns[t];
       const quoi = cite?.name ?? nomDuSceau(g, t);
-      /* reprise avant qu'on ait eu le temps de le dire : la nouvelle est morte */
-      m.attente = m.attente.filter((n) => n.quoi !== quoi);
       if (!a || a === moi || !chefDe(g, setup, a)) continue;
-      m.attente.push({ acte: !cite ? 'sceau' : cite.isCapital ? 'capitale' : 'bourg', maison: a, jour: g.turn, quoi, ...(avant ? { chez: avant } : {}) });
+      m.attente.push({ acte: !cite ? 'sceau' : cite.isCapital ? 'capitale' : 'bourg', maison: a, jour: g.turn, quoi, bien: t, ...(avant ? { chez: avant } : {}) });
     }
     if (!enLigne)
       for (const uid of m.mines) {
         const o = g.objects[uid];
-        if (o?.owner && o.owner !== moi && chefDe(g, setup, o.owner)) m.attente.push({ acte: 'rapine', maison: o.owner, jour: g.turn, quoi: String(o.data['name'] ?? 'Filon'), chez: moi });
+        if (o?.owner && o.owner !== moi && chefDe(g, setup, o.owner)) m.attente.push({ acte: 'rapine', maison: o.owner, jour: g.turn, quoi: String(o.data['name'] ?? 'Filon'), chez: moi, bien: uid });
       }
   }
   Object.assign(m, { jour: g.turn, bannieres, faits: [...faits.keys()], mines: minesDe(g, moi) });
 }
-/** Votre cité ou votre Sceau perdus se disent sur le moment : le matin n'y reviendra pas. */
-export const dejaDit = (m: Memoire, bien: string, par: PlayerId): void => void (m.bannieres[bien] = par);
+/** Votre cité ou votre Sceau perdus se disent sur le moment : le matin n'y reviendra pas, pas même pour raconter à qui il les avait pris avant. */
+export function dejaDit(m: Memoire, bien: string, par: PlayerId): void {
+  m.bannieres[bien] = par;
+  m.attente = m.attente.filter((n) => n.bien !== bien);
+}
+
+/**
+ * Ce qui était vrai quand c'est arrivé l'est-il encore ? Entre-temps la place a pu être reprise, le capitaine battu, la
+ * maison perdre son dernier toit : elle ne se vante alors plus de rien, sauf de ce qu'elle vous a pris.
+ */
+export function encoreVraie(n: Nouvelle, g: GameState, moi: PlayerId): boolean {
+  const p = g.players[n.maison];
+  if (!p || g.turn - n.jour > fraicheur(n.acte)) return false;
+  if (n.acte === 'ruine') return !p.alive;
+  if (!p.alive || (!p.towns.length && n.chez !== moi && n.acte !== 'defaite')) return false;
+  const h = g.heroes[n.bien ?? ''];
+  switch (n.acte) {
+    case 'bourg':
+    case 'capitale':
+      return g.towns[n.bien ?? '']?.owner === n.maison;
+    case 'sceau':
+      return g.seals[n.bien as SealId]?.owner === n.maison;
+    case 'gisement':
+    case 'rapine':
+      return g.objects[n.bien ?? '']?.owner === n.maison;
+    case 'renfort':
+      /* en ligne, un capitaine hors de vue est noté absent pour mille jours : on le croit debout */
+      return h?.owner === n.maison && !(h.downUntilTurn > g.turn && h.downUntilTurn <= g.turn + HERO_DOWN_DAYS);
+    case 'duel':
+      return Boolean(n.chez && g.players[n.chez]?.alive);
+    default:
+      return true;
+  }
+}
 
 /** À partir de cette force abattue, une victoire sur des gardiens vaut qu'on en parle. */
 const GROSSE = 4000;
@@ -126,12 +158,12 @@ export function duRecit(evs: readonly GameEvent[], g: GameState, setup: GameSetu
       else if (force >= GROSSE) l.push({ acte: 'victoire', maison: gagnant, jour: g.turn });
     } else if (perdant && !gagnant && chefDe(g, setup, perdant)) l.push({ acte: 'defaite', maison: perdant, jour: g.turn });
   };
-  const noter = (acte: Acte, maison: PlayerId | undefined, quoi?: string): void => {
-    if (maison && maison !== moi && chefDe(g, setup, maison)) l.push({ acte, maison, jour: g.turn, ...(quoi ? { quoi } : {}) });
+  const noter = (acte: Acte, maison: PlayerId | undefined, bien: string, quoi?: string): void => {
+    if (maison && maison !== moi && chefDe(g, setup, maison)) l.push({ acte, maison, jour: g.turn, bien, ...(quoi ? { quoi } : {}) });
   };
   for (const e of evs) {
-    if (e.type === 'HeroHired') noter('renfort', e.player, HEROES[g.heroes[e.hero]?.def ?? '']?.name);
-    else if (e.type === 'ObjectVisited' && e.result === 'banque_videe') noter('repaire', g.heroes[e.hero]?.owner);
+    if (e.type === 'HeroHired') noter('renfort', e.player, e.hero, HEROES[g.heroes[e.hero]?.def ?? '']?.name);
+    else if (e.type === 'ObjectVisited' && e.result === 'banque_videe') noter('repaire', g.heroes[e.hero]?.owner, e.object);
     if (e.type === 'CombatStarted') {
       clore();
       [ouverte, perdant, gagnant, force] = [true, null, null, 0];
@@ -159,18 +191,16 @@ const silence = (a: Acte, jour: number): number => (a === 'ruine' ? 1 : jour <= 
 /** avant qu'un cousin ne répète une phrase */
 const REPETITION = 28;
 
-export interface Gazette {
+export interface Gazette extends Nouvelle {
   titre: string;
   texte: string;
   chef: HeroId;
-  maison: PlayerId;
-  acte: Acte;
 }
 
 /** La nouvelle de ce matin, ou rien. Ce qui est dit, ou trop vieux, sort de la mémoire. */
 export function nouvelleDuMatin(m: Memoire, g: GameState, setup: GameSetup | null, moi: PlayerId): Gazette | null {
   const jour = g.turn;
-  m.attente = m.attente.filter((n) => jour - n.jour <= fraicheur(n.acte) && (n.acte === 'ruine' || g.players[n.maison]?.alive));
+  m.attente = m.attente.filter((n) => encoreVraie(n, g, moi));
   const depuis = m.derniere ? jour - m.derniere.jour : 99;
   const note = (n: Nouvelle): number => POIDS[n.acte] + (n.chez === moi ? 5 : 0) + (n.maison === m.derniere?.maison ? 0 : 0.6) + (n.acte === m.derniere?.acte ? 0 : 0.6);
   const l = m.attente.filter((n) => depuis >= silence(n.acte, jour)).sort((a, b) => note(b) - note(a));

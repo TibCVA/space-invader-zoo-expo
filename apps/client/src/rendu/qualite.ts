@@ -27,6 +27,7 @@ export const QUALITES: Record<NomQualite, Qualite> = {
 };
 
 const CLEF = 'auvergne.qualite';
+const TROP_LOURD = 'auvergne.qualite.trop-lourd';
 
 export function estTactile(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -38,10 +39,35 @@ export function nomCarteGraphique(gl: WebGL2RenderingContext): string {
   return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
 }
 
+/** Écrans, en points, des iPhone à puce A16 et suivantes (14 Pro, 15, 16, 17). Safari tait le modèle ; sa taille le dit. */
+const IPHONE_RECENTS = ['393x852', '402x874', '420x912', '430x932', '440x956'];
+
+function iphoneRecent(): boolean {
+  const [a, b] = [screen.width, screen.height];
+  return /iPhone/.test(navigator.userAgent) && IPHONE_RECENTS.includes(`${Math.min(a, b)}x${Math.max(a, b)}`);
+}
+
+/** Le niveau haut a fini par ralentir ce téléphone : on ne le lui propose plus de lui-même. */
+export function retenirTropLourd(): void {
+  try {
+    localStorage.setItem(TROP_LOURD, '1');
+  } catch {
+    /* stockage refusé : on le redécouvrira à la prochaine partie */
+  }
+}
+
+function tropLourd(): boolean {
+  try {
+    return localStorage.getItem(TROP_LOURD) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function qualiteAutomatique(gl: WebGL2RenderingContext): NomQualite {
   const nom = nomCarteGraphique(gl).toLowerCase();
   if (/swiftshader|llvmpipe|software|basic render/.test(nom)) return 'eco';
-  if (estTactile()) return 'moyen';
+  if (estTactile()) return iphoneRecent() && !tropLourd() ? 'haut' : 'moyen';
   if (/rtx|radeon rx [6-9]|apple m[2-9] (pro|max|ultra)|arc a7/.test(nom)) return 'ultra';
   if (/intel|uhd|iris|mali|adreno/.test(nom)) return 'moyen';
   return 'haut';
@@ -60,6 +86,7 @@ export function qualiteChoisie(): NomQualite | null {
 
 export function choisirQualite(nom: NomQualite | null): void {
   try {
+    localStorage.removeItem(TROP_LOURD);
     if (nom) localStorage.setItem(CLEF, nom);
     else localStorage.removeItem(CLEF);
   } catch {

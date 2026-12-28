@@ -21,12 +21,14 @@ import type { FicheBatie } from '../rendu/batisse.js';
 import { cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
 import { Assise } from '../rendu/assise.js';
+import { enEtoffe, geoGonfanon, teindre } from '../rendu/etoffes.js';
 import { Figurine, PIXEL } from '../rendu/figurine.js';
 import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules, type Emission } from '../rendu/particules.js';
 import { Lueurs, type Promis } from './lueurs.js';
 import type { PostTraitement } from '../rendu/post.js';
+import { blasonDe, rangDuBlason } from '../ui/blason.js';
 
 export interface Cible {
   case: MapCoord;
@@ -91,7 +93,8 @@ interface Jeton {
 }
 
 const HAUT = new THREE.Vector3(0, 1, 0);
-const [MAT, PT, ECH, TON] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Color()];
+const [MAT, PT, ECH, ORI, TON] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Color()];
+const HEROS_MAX = 64;
 const BIAIS = new THREE.Quaternion().setFromAxisAngle(HAUT, 0.35);
 /** Ce qu'on ramasse en passant : une case libre suffit. */
 const MENUS: ReadonlySet<MapObject['kind']> = new Set(['ressource', 'garde', 'coffre', 'artefact', 'caravane']);
@@ -121,10 +124,9 @@ const SOLS: Readonly<Record<number, readonly Foulee[]>> = {
 };
 const NEIGE: readonly Foulee[] = [terre(0xeef4fa, 9), { grain: 'etincelle', nombre: 8, couleur: 0x8fa4b8, vitesse: 0.9, gravite: -4, duree: 0.5, taille: 0.05 }];
 
-/** Drap d'étendard : ondule sous le vent, teinté à la couleur de la maison. */
+/** Drap d'étendard, brodé aux armes de la maison : il ondule sous le vent. */
 function matiereDrap(): THREE.MeshStandardMaterial {
-  return habiller(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.75 }), {
-    neige: false,
+  return enEtoffe(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.75 }), {
     sommet: 'transformed.z+=sin(uT*5.*uVent+position.x*9.+float(gl_InstanceID)*1.7)*.09*position.x*2.2; transformed.y+=sin(uT*3.+position.x*5.)*.03*position.x*2.;',
     fragNormale: 'normal*=faceDirection;',
   });
@@ -167,12 +169,14 @@ export class SceneAventure implements Tableau {
   private readonly poses = new Map<ObjectUid, Pose>();
   private readonly jetons = new Map<HeroUid, Jeton>();
   private readonly parCase = new Map<number, ObjectUid>();
-  private drapeaux!: { mats: THREE.InstancedMesh; draps: THREE.InstancedMesh };
+  private drapeaux!: { mats: THREE.InstancedMesh; draps: THREE.InstancedMesh; etoffes: THREE.InstancedBufferAttribute };
   private readonly brumeCible: Uint8Array;
   private readonly brumeVal: Float32Array;
   private readonly brumeTex: THREE.DataTexture;
   private brumeReste = 0;
-  private readonly fleche: THREE.Mesh;
+  /** le gonfanon de chaque maison au-dessus de ses héros ; celui qu'on mène en a un plus grand, qui danse */
+  private readonly gonfanons = new THREE.InstancedMesh(geoGonfanon(), enEtoffe(new THREE.MeshBasicMaterial({ toneMapped: false })), HEROS_MAX);
+  private readonly armes = teindre(this.gonfanons, HEROS_MAX);
   private readonly marques: THREE.InstancedMesh;
   private readonly destination: THREE.Group;
   private selection: HeroUid | null = null;
@@ -229,11 +233,9 @@ export class SceneAventure implements Tableau {
 
     /* repères de sélection */
     const lum = (c: number, k: number): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, depthWrite: false, toneMapped: false });
-    const gf = new THREE.ConeGeometry(0.13, 0.24, 4);
-    gf.rotateX(Math.PI);
-    this.fleche = new THREE.Mesh(gf, lum(0xffc862, 1.05));
-    this.fleche.visible = false;
-    this.scene.add(this.fleche);
+    this.gonfanons.count = 0;
+    this.gonfanons.frustumCulled = false;
+    this.scene.add(this.gonfanons);
 
     /* chevrons du chemin */
     const s = new THREE.Shape();
@@ -841,12 +843,11 @@ export class SceneAventure implements Tableau {
       m.count = 0;
       this.scene.add(m);
     }
-    draps.setColorAt(0, new THREE.Color(1, 1, 1));
-    this.drapeaux = { mats, draps };
+    this.drapeaux = { mats, draps, etoffes: teindre(draps, place) };
   }
 
   private majDrapeaux(g: GameState, immediat: boolean): void {
-    const { mats, draps } = this.drapeaux;
+    const { mats, draps, etoffes } = this.drapeaux;
     let i = 0;
     for (const p of this.poses.values()) {
       p.rang = -1;
@@ -862,13 +863,13 @@ export class SceneAventure implements Tableau {
       }
       p.maitre = maitre;
       if ((!maitre && !ville) || !connu) continue;
-      draps.setColorAt(i, new THREE.Color(maitre ? (g.players[maitre]?.color ?? '#888') : '#8c8a82'));
+      etoffes.setX(i, rangDuBlason(maitre));
       p.rang = i++;
       this.hisser(p);
     }
     mats.count = draps.count = i;
     mats.instanceMatrix.needsUpdate = draps.instanceMatrix.needsUpdate = true;
-    if (draps.instanceColor) draps.instanceColor.needsUpdate = true;
+    etoffes.needsUpdate = true;
   }
 
   /** La hampe se plante, puis le drap monte et se déploie. */
@@ -899,7 +900,7 @@ export class SceneAventure implements Tableau {
       if (p.leve < 1) continue;
       this.hissages.delete(p);
       if (p.rang < 0) continue;
-      this.drapeaux.draps.getColorAt(p.rang, TON);
+      TON.set(blasonDe(p.maitre).champ);
       const f = p.lieu.drapeau!;
       const en = p.groupe.position.clone().add(new THREE.Vector3(f[0] + 0.2, f[1] ? f[1] + 0.7 : 1, f[2]));
       this.particules.emettre({ grain: 'eclat', en, nombre: 26, couleur: TON, couleur2: 0xfff2c8, rayon: 0.2, vitesse: 1.4, gravite: -1.2, duree: 0.9, taille: 0.24 });
@@ -960,7 +961,6 @@ export class SceneAventure implements Tableau {
   choisir(uid: HeroUid | null, centrer = false): void {
     this.selection = uid;
     const j = uid ? this.jetons.get(uid) : null;
-    this.fleche.visible = Boolean(j?.groupe.visible);
     if (j && centrer) void this.cam.voler(j.groupe.position.x, j.groupe.position.z);
   }
 
@@ -1334,6 +1334,7 @@ export class SceneAventure implements Tableau {
       }
       if (communs.uVent.value > 1.5 && this.brumeCible[(Math.floor(cible.z) * this.monde.cols + Math.floor(cible.x)) * 2]) this.particules.emettre({ grain: 'feuille', en: cible.clone().add(new THREE.Vector3((Math.random() - 0.7) * 14, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 12)), nombre: 1, couleur: 0xc9822e, couleur2: 0x8a9a3c, vers: new THREE.Vector3(2.4, -0.2, 0.5), duree: 4, taille: 0.1 });
     }
+    let n = 0;
     for (const [uid, j] of this.jetons) {
       if (!j.groupe.visible) continue;
       if (!j.enMarche && j.groupe.position.distanceToSquared(j.pos) > 1e-5) j.groupe.position.lerp(j.pos, Math.min(1, dt * 5));
@@ -1350,12 +1351,18 @@ export class SceneAventure implements Tableau {
         const p = j.groupe.position;
         this.terrain.uAnneau.value.set(p.x, p.z, 0.62, 1);
         communs.uTorche.value.set(p.x + 0.35, p.y + 0.95, p.z + 0.55, a.nuit * 0.85);
-        this.fleche.position.set(p.x, p.y + 2.05 + Math.sin(temps * 4) * 0.08, p.z);
-        this.fleche.rotation.y = temps * 2;
+      }
+      if (n < HEROS_MAX) {
+        const [p, t] = [j.groupe.position, choisi ? 0.42 : 0.28];
+        ORI.setFromAxisAngle(HAUT, vue.azimut + (choisi ? Math.sin(temps * 1.7) * 0.22 : 0));
+        MAT.compose(PT.set(p.x, p.y + 1.86 + t * 1.42 + (choisi ? Math.sin(temps * 3) * 0.06 : 0), p.z), ORI, ECH.set(t, t, t));
+        this.gonfanons.setMatrixAt(n, MAT);
+        this.armes.setX(n++, rangDuBlason(this.etat?.heroes[uid]?.owner));
       }
     }
+    this.gonfanons.count = n;
+    this.gonfanons.instanceMatrix.needsUpdate = this.armes.needsUpdate = true;
     const sel = this.selection ? this.jetons.get(this.selection) : null;
-    this.fleche.visible = Boolean(sel?.groupe.visible);
     if (sel) uPercee.value.set(sel.groupe.position.x, sel.groupe.position.z, 1, 0);
     else {
       uPercee.value.z = communs.uTorche.value.w = 0;

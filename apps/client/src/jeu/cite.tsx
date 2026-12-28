@@ -290,7 +290,24 @@ function Ouvrage({ g, t, id, main, fermer }: { g: GameState; t: TownState; id: B
   );
 }
 
-/** Les panneaux de chantier plantés dans la cité, là où l'on peut bâtir aujourd'hui. */
+/** Trois planches, une échelle, un palan : le terrain attend ses maçons. */
+const ECHAFAUDAGE = (
+  <svg viewBox="0 0 44 42" aria-hidden="true">
+    <ellipse cx="22" cy="38.5" rx="20" ry="3" fill="#0008" />
+    <g stroke="#26160a" strokeWidth="1.1" strokeLinejoin="round">
+      <path d="M10 37L35 26.5v-3L10 34z M35 24.5L10 13v3l25 11z" fill="#9a6c38" />
+      <path d="M8 5h3.4v33H8z M33 1h3.4v37H33z" fill="#c08d50" />
+      <path d="M4 12.5h36V16H4z M4 24h36v3.5H4z" fill="#dfb272" />
+      <path d="M14 3.2h26v3H14z" fill="#c08d50" />
+      <path d="M16.6 6.2V9M13.4 9h6.4v3.5h-6.4z" fill="#b9b1a0" />
+      <path d="M24.6 38l1.7-22M31 38l-1.4-22M25.3 32.5h5.2M25.6 28.9h4.7M25.9 21h4M26.2 18.5h3.5" fill="none" stroke="#26160a" strokeWidth="2.6" />
+      <path d="M24.6 38l1.7-22M31 38l-1.4-22M25.3 32.5h5.2M25.6 28.9h4.7M25.9 21h4M26.2 18.5h3.5" fill="none" stroke="#f0cd90" strokeWidth="1.2" />
+      <path d="M3 33.4h7.4v4.8H3z M10.8 33.4H18v4.8h-7.2z M6.6 28.8H14v4.6H6.6z" fill="#b9b1a0" />
+    </g>
+  </svg>
+);
+
+/** Les échafaudages dressés dans la cité, là où l'on peut bâtir aujourd'hui. */
 function Reperes({ g, t, ouvrir }: { g: GameState; t: TownState; ouvrir: (id: BuildingId) => void }): ReactElement {
   const l = useMemo(() => lignees(g, t).flatMap((x) => (x.suite?.possible ? [x.suite] : [])), [g, t]);
   const conseil = useMemo(() => conseilDeChantier(lignees(g, t))?.id, [g, t]);
@@ -304,7 +321,7 @@ function Reperes({ g, t, ouvrir }: { g: GameState; t: TownState; ouvrir: (id: Bu
       for (const b of boite.current?.children ?? []) {
         const e = b as HTMLElement;
         const a = c.chantier(e.dataset.chantier!);
-        /* une épingle ne se cache pas sous la barre du haut ni ne masque le revenu : elle se plante juste dessous */
+        /* un échafaudage ne se cache pas sous la barre du haut ni ne masque le revenu : il se dresse juste dessous */
         if (a) for (const r of pris) if (a.x > r.left - 12 && a.x < r.right + 12 && a.y > r.top && a.y < r.bottom + 38) a.y = r.bottom + 38;
         e.style.transform = a ? `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)` : 'scale(0)';
       }
@@ -317,7 +334,7 @@ function Reperes({ g, t, ouvrir }: { g: GameState; t: TownState; ouvrir: (id: Bu
     <div className="reperes" ref={boite}>
       {l.map((o) => (
         <button key={o.id} type="button" className={`repere${o.id === conseil ? ' conseil' : ''}`} data-chantier={o.id} aria-label={`Bâtir ${o.nom}`} onClick={() => { cacherBulle(); sonner('clic'); ouvrir(o.id); }} {...bulle(<><strong>{o.nom}</strong><div className="petit ton-vert">{apport(o.id, t)}</div><Cout cout={o.cout} /></>)}>
-          <Icon name="marteau" size={20} />
+          {ECHAFAUDAGE}
         </button>
       ))}
     </div>
