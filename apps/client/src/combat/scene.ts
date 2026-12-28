@@ -1245,7 +1245,7 @@ export class SceneCombat implements Tableau {
   /**
    * L'effectif se pose au sol sans cacher ni jambes ni armes : devant les pieds, côté ennemi, ou derrière ; aux pieds
    * quand on regarde le champ en long. Jamais sur le dessin d'une autre troupe, qui passerait pour la sienne : si tout
-   * est pris, il monte au-dessus de la tête.
+   * est pris, il monte au-dessus de la tête ; au pire il mord sur un voisin, plutôt que sur un autre nombre.
    */
   private ou(p: Pile): Ecart {
     const c = p.groupe.position;
@@ -1257,7 +1257,8 @@ export class SceneCombat implements Tableau {
     const pieds = [0, 0.55, -0.55].map((a) => sol(a * PAS, PAS * 0.56));
     const l: Ecart[] = this.portrait ? pieds : [sol(sens * pres, PAS * 0.12), sol(-sens * pres, PAS * 0.12), ...pieds];
     l.push([0, p.h * (p.fig?.groupe.scale.x ?? 1) + PAS * 0.1, 0]);
-    return l.find((q) => this.degage(p, REGARD.set(c.x + q[0], c.y + q[1], c.z + q[2]))) ?? l[0]!;
+    const libres = l.filter((q) => this.sansPastille(p, REGARD.set(...q).add(c)));
+    return libres.find((q) => this.degage(p, REGARD.set(...q).add(c))) ?? libres[0] ?? l[0]!;
   }
 
   /** Une troupe plus proche passe-t-elle devant le milieu de son corps ? */
@@ -1268,23 +1269,25 @@ export class SceneCombat implements Tableau {
     return [...this.piles.values()].some((q) => q !== p && !q.morte && (q.fig?.touche(rayon) ?? Infinity) < loin);
   }
 
-  /** La pastille posée là ne couvre-t-elle personne d'autre, ni la pastille d'un voisin ? */
-  private degage(p: Pile, en: THREE.Vector3): boolean {
-    const [o, e] = [this.camera.position, this.ecran(en)];
+  /** Posée là, la pastille laisse-t-elle lire celles des voisins ? */
+  private sansPastille(p: Pile, en: THREE.Vector3): boolean {
+    const e = this.ecran(en);
     if (!e) return false;
+    return [...this.piles.values()].every((q) => {
+      if (q === p || q.morte || !q.place) return true;
+      const v = this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position));
+      return !v || Math.abs(v.x - e.x) >= 38 || Math.abs(v.y - e.y) >= 17;
+    });
+  }
+
+  /** Et ne couvre-t-elle le dessin de personne d'autre ? */
+  private degage(p: Pile, en: THREE.Vector3): boolean {
+    const o = this.camera.position;
     /* trois points de sa largeur : le milieu et les deux bords */
     const large = PAS * 0.22;
     const [dx, dz] = [Math.cos(vue.azimut) * large, -Math.sin(vue.azimut) * large];
     const rayons = [-1, 0, 1].map((k) => new THREE.Ray(o, new THREE.Vector3(en.x + dx * k, en.y, en.z + dz * k).sub(o).normalize()));
-    for (const q of this.piles.values()) {
-      if (q === p || q.morte) continue;
-      if (q.place) {
-        const v = this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position));
-        if (v && Math.abs(v.x - e.x) < 38 && Math.abs(v.y - e.y) < 17) return false;
-      }
-      if (rayons.some((r) => (q.fig?.touche(r) ?? null) !== null)) return false;
-    }
-    return true;
+    return [...this.piles.values()].every((q) => q === p || q.morte || rayons.every((r) => (q.fig?.touche(r) ?? null) === null));
   }
 
   /** L'ombre de contact : une nappe sous le corps, un noir plus serré sous chaque pied. */
