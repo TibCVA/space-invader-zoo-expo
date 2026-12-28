@@ -133,12 +133,13 @@ export const NOMS_GABELLE: Readonly<Record<GabellePolicy, string>> = {
   forte: 'Forte',
 };
 
-/** Libellé des quatre conditions de victoire. */
+/** Libellé des conditions de victoire. */
 export const NOMS_VICTOIRE: Readonly<Record<string, string>> = {
   couronne: 'La Couronne du Forez',
   derniere_banniere: 'La dernière bannière',
   maitre_marches: 'Maître des Marches',
   chronique: 'Chronique du Forez',
+  conquerant: 'Le meilleur conquérant',
 };
 
 /** Accord de « jour » et autres pluriels simples. */

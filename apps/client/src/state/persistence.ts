@@ -16,7 +16,7 @@
 
 import type { Command, GameSetup, GameState, WorldMap } from '@auvergne/engine';
 import { dayOf, weekOf } from '@auvergne/engine';
-import { CARTES, CARTE_DU_JOUR, carteConnue, construireMonde } from '@auvergne/map/versions';
+import { CARTES, CARTE_DE_SOIREE, CARTE_DU_JOUR, carteConnue, construireMonde } from '@auvergne/map/versions';
 import { API, deserializeWorld, majorOf, serializeState, serializeWorld, deserializeState } from '@auvergne/protocol';
 import type { SaveSlot } from '@auvergne/protocol';
 
@@ -124,14 +124,14 @@ export function effacerLocal(): void {
   }
 }
 
-/** La carte d'une partie neuve : celle du jour, ou celle qu'on veut essayer avant les autres (`?carte=5`). */
+/** La carte d'une grande partie neuve : celle du jour, ou celle qu'on veut essayer avant les autres (`?carte=5`). */
 export function carteNeuve(): string {
   const voulue = new URLSearchParams(location.search).get('carte');
-  return CARTES.find((c) => String(majorOf(c.version)) === voulue)?.version ?? CARTE_DU_JOUR;
+  return CARTES.find((c) => c.version !== CARTE_DE_SOIREE && String(majorOf(c.version)) === voulue)?.version ?? CARTE_DU_JOUR;
 }
 
 /** Vrai pour une partie sur une carte pas encore ouverte à tous. */
-export const estUnEssai = (carte: string): boolean => majorOf(carte) > majorOf(CARTE_DU_JOUR);
+export const estUnEssai = (carte: string): boolean => carte !== CARTE_DE_SOIREE && majorOf(carte) > majorOf(CARTE_DU_JOUR);
 
 /** La carte de la partie de cet appareil, figée au premier jour : `graine|version|carte`. */
 const CLEF_MONDE = 'auvergne.monde.v1';

@@ -99,8 +99,8 @@ import {
   type WorldMap,
 } from '@auvergne/engine';
 import { HEROES, heroesOf } from '@auvergne/content';
-import { START_KEYS } from '@auvergne/map';
-import { carteConnue } from '@auvergne/map/versions';
+import { departsDe } from '@auvergne/map';
+import { CARTE_DE_SOIREE, carteConnue } from '@auvergne/map/versions';
 import { finirLeTour, jouerTour } from '@auvergne/bots';
 import type { ServerContext } from '../context.js';
 import { journalServi } from '../chronique.js';
@@ -191,7 +191,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       versions: {
         moteur: ctx.versions.moteur,
         contenu: ctx.versions.contenu,
-        carte: ctx.versions.carte,
+        carte: body.value.victoire === 'conquerant' ? CARTE_DE_SOIREE : ctx.versions.carte,
       },
       joueurs: SEAT_IDS.slice(0, body.value.bannieres).map((slot) => emptySeat(slot)),
       etat: null,
@@ -1096,6 +1096,9 @@ function verifierChoix(
   depart: StartKey,
   faction: FactionId,
 ): void {
+  if (!departsDe(party.versions.carte).includes(depart)) {
+    fail('requete_invalide', 'Cette position de départ n’est pas sur la carte de cette partie.');
+  }
   const def = HEROES[heros];
   if (def === undefined) {
     fail('requete_invalide', `Le héros « ${heros} » n'existe pas dans ce jeu.`);
@@ -1131,7 +1134,8 @@ function remplirIa(party: StoredParty, seat: StoredSeat, profil: AiProfile): voi
     party.joueurs.filter((s) => s.slot !== seat.slot).map((s) => s.depart ?? ''),
   );
   const heros = heroesOf(faction).find((h) => !prisHeros.has(h.id))?.id ?? heroesOf(faction)[0].id;
-  const depart = START_KEYS.find((k) => !prisDepart.has(k)) ?? START_KEYS[index];
+  const departs = departsDe(party.versions.carte);
+  const depart = departs.find((k) => !prisDepart.has(k)) ?? departs[index];
 
   seat.jeton = null;
   seat.identite = null;

@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { CONTENT_VERSION, HEROES } from '@auvergne/content';
 import type { FactionId, GameSetup, HeroId, PlayerId } from '@auvergne/engine';
-import { combinaisonsDeDeparts, placer, type StartKey } from '@auvergne/map';
-import { deserializeState, type SaveSlot } from '@auvergne/protocol';
+import { combinaisonsDeDeparts, departsDe, placer, type StartKey } from '@auvergne/map';
+import { CARTE_DE_SOIREE } from '@auvergne/map/versions';
+import { PLACES_D_UNE_SOIREE, deserializeState, type SaveSlot } from '@auvergne/protocol';
 import { appliquerVolumes, demarrerTheme } from '../landing/audio-bridge.js';
 import { applySettings, loadSettings, saveSettings, type Finesse, type GameSettings } from '../landing/settings.js';
 import { ErreurPartie, ErreurReseau, estTemporaire, lireEtat, mesPartiesSilencieuses } from '../online/api.js';
@@ -199,10 +200,11 @@ interface Gouts {
   maisons: number;
   force: Force;
   duree: GameSetup['duration'];
+  soiree: boolean;
 }
 const CLEF_GOUTS = 'forez.gouts.v1';
 function gouts(): Gouts {
-  const base: Gouts = { hero: 'thibaut', faction: 'granit', maisons: 3, force: 'equilibre', duree: 'standard' };
+  const base: Gouts = { hero: 'thibaut', faction: 'granit', maisons: 3, force: 'equilibre', duree: 'standard', soiree: false };
   try {
     const g = { ...base, ...(JSON.parse(localStorage.getItem(CLEF_GOUTS) ?? '{}') as Partial<Gouts>) };
     return HEROES[g.hero] && g.maisons >= 2 && g.maisons <= 5 && FORCES.some((f) => f.id === g.force) && DUREES.some((d) => d.id === g.duree) ? g : base;
@@ -224,12 +226,33 @@ function tirerRivaux(n: number, amis: readonly Capitaine[], de: number): Capitai
   return out;
 }
 
+/** Une soirée ou la grande guerre : la carte, la fin et le nombre de maisons en découlent. */
+const FORMATS: readonly { soiree: boolean; nom: string; texte: string }[] = [
+  { soiree: true, nom: 'Une soirée', texte: 'Un petit pays, deux ou trois maisons, cinq semaines de jeu. Le meilleur conquérant l’emporte, et tout le monde se couche avant minuit. En principe.' },
+  { soiree: false, nom: 'La grande guerre', texte: 'Tout le Forez, jusqu’à cinq maisons. On s’arrête quand il ne reste qu’une bannière debout. Prévoyez des sandwichs.' },
+];
+export function ChoixFormat({ soiree, choisir, bloque }: { soiree: boolean; choisir: (soiree: boolean) => void; bloque?: boolean }): ReactElement {
+  return (
+    <div className="choix" role="radiogroup" aria-label="Quelle partie" style={{ '--m': '230px' } as never}>
+      {FORMATS.map((f) => (
+        <button key={f.nom} type="button" role="radio" aria-checked={soiree === f.soiree} disabled={bloque && f.soiree} className="tuile carton" data-format={f.soiree ? 'soiree' : 'guerre'} onClick={() => { sonner('clic'); choisir(f.soiree); }}>
+          <h3>{f.nom}</h3>
+          <div className="petit doux">{f.texte}</div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function NouvellePartie(): ReactElement {
   const [g] = useState(gouts);
   const [joueurs, setJoueurs] = useState(autourDeLEcran);
   const [elus, setElus] = useState<Capitaine[]>([]);
   const [choix, setChoix] = useState<Capitaine>({ hero: g.hero, faction: g.faction });
-  const [maisons, setMaisons] = useState(Math.max(g.maisons, autourDeLEcran));
+  const [soiree, setSoiree] = useState(g.soiree && autourDeLEcran <= PLACES_D_UNE_SOIREE);
+  const carte = soiree ? CARTE_DE_SOIREE : carteNeuve();
+  const [voulues, setMaisons] = useState(Math.max(g.maisons, autourDeLEcran));
+  const maisons = soiree ? Math.min(voulues, PLACES_D_UNE_SOIREE) : voulues;
   const [force, setForce] = useState<Force>(g.force);
   const [duree, setDuree] = useState(g.duree);
   const [depart, setDepart] = useState<StartKey | null>(null);
@@ -253,19 +276,19 @@ export function NouvellePartie(): ReactElement {
     setParti(true);
     try {
       const premier = elus[0] ?? choix;
-      localStorage.setItem(CLEF_GOUTS, JSON.stringify({ ...premier, maisons, force, duree } satisfies Gouts));
+      localStorage.setItem(CLEF_GOUTS, JSON.stringify({ ...premier, maisons, force, duree, soiree } satisfies Gouts));
     } catch {
       /* navigation privée : tant pis pour la mémoire */
     }
     effacerLocal();
-    const places = placer(combinaisonsDeDeparts(carteNeuve())[maisons as 2 | 3 | 4 | 5], de, depart);
+    const places = placer(combinaisonsDeDeparts(carte)[maisons as 2 | 3 | 4 | 5], de, depart);
     const tous = [...elus, choix, ...rivaux];
     const setup: GameSetup = {
       seed: graine(),
-      mapVersion: carteNeuve(),
+      mapVersion: carte,
       contentVersion: CONTENT_VERSION,
-      duration: duree,
-      victory: 'derniere_banniere',
+      duration: soiree ? 'eclair' : duree,
+      victory: soiree ? 'conquerant' : 'derniere_banniere',
       players: tous.map((c, i) => ({ id: IDS[i]!, name: HEROES[c.hero]?.name ?? `Maison ${i + 1}`, faction: c.faction, kind: i < joueurs ? 'humain' : 'ia', ...(i < joueurs ? {} : { aiProfile: force }), start: places[i]!, hero: c.hero })),
     };
     regie().patienter('On déplie la carte du Forez…');
@@ -281,7 +304,7 @@ export function NouvellePartie(): ReactElement {
   };
   const noms = rivaux.map((r) => HEROES[r.hero]?.name ?? '');
   const liste = noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0];
-  const resume = [noms.length ? null : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`, estUnEssai(carteNeuve()) ? 'nouvelle carte à l’essai' : null].filter(Boolean).join(' · ');
+  const resume = [noms.length ? null : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, soiree ? 'une soirée' : `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`, estUnEssai(carte) ? 'nouvelle carte à l’essai' : null].filter(Boolean).join(' · ');
   return (
     <Page
       titre={joueurs > 1 ? `Joueur ${elus.length + 1}, qui êtes-vous ?` : 'Qui êtes-vous ?'}
@@ -302,9 +325,13 @@ export function NouvellePartie(): ReactElement {
       {reglages ? (
         <Fenetre titre="Réglages de la partie" onFermer={() => setReglages(false)} large={880} pied={<Bouton genre="or" onClick={() => setReglages(false)}>C’est bon</Bouton>}>
           <div className="section">
+            <h3>Quelle partie</h3>
+            <ChoixFormat soiree={soiree} bloque={joueurs > PLACES_D_UNE_SOIREE} choisir={(s) => { setSoiree(s); if (s && depart && !departsDe(CARTE_DE_SOIREE).includes(depart)) setDepart(null); }} />
+          </div>
+          <div className="section">
             <h3>Combien de maisons</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {[2, 3, 4, 5].filter((n) => n >= joueurs).map((n) => <Bouton key={n} taille="mini" genre={maisons === n ? 'or' : ''} onClick={() => setMaisons(n)}>{n} maisons</Bouton>)}
+              {[2, 3, 4, 5].filter((n) => n >= joueurs && (!soiree || n <= PLACES_D_UNE_SOIREE)).map((n) => <Bouton key={n} taille="mini" genre={maisons === n ? 'or' : ''} onClick={() => setMaisons(n)}>{n} maisons</Bouton>)}
             </div>
             {rivaux.length ? (
               <div className="rivaux">
@@ -327,7 +354,7 @@ export function NouvellePartie(): ReactElement {
               </div>
             </div>
           ) : null}
-          <div className="section">
+          {soiree ? null : <div className="section">
             <h3>La durée</h3>
             <div className="choix" role="radiogroup" style={{ '--m': '160px' } as never}>
               {DUREES.map((d) => (
@@ -337,15 +364,15 @@ export function NouvellePartie(): ReactElement {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           <div className="section">
             <h3>{joueurs > 1 ? 'Le départ du premier joueur' : 'Votre départ'}</h3>
-            <ChoixDepart start={depart} choisir={setDepart} hasard />
+            <ChoixDepart carte={carte} start={depart} choisir={setDepart} hasard />
           </div>
           <div className="section" style={{ marginBottom: 0 }}>
             <h3>Autour de cet écran</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {[1, 2, 3, 4, 5].map((n) => <Bouton key={n} taille="mini" genre={joueurs === n ? 'or' : ''} onClick={() => { setJoueurs(n); setElus([]); if (maisons < n) setMaisons(Math.max(2, n)); }}>{n === 1 ? 'Moi seul' : `${n} joueurs`}</Bouton>)}
+              {[1, 2, 3, 4, 5].map((n) => <Bouton key={n} taille="mini" genre={joueurs === n ? 'or' : ''} onClick={() => { setJoueurs(n); setElus([]); if (n > PLACES_D_UNE_SOIREE) setSoiree(false); if (maisons < n) setMaisons(Math.max(2, n)); }}>{n === 1 ? 'Moi seul' : `${n} joueurs`}</Bouton>)}
             </div>
           </div>
         </Fenetre>

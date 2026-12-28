@@ -59,6 +59,9 @@ export const PARTY_CODE_PREFIXES: readonly string[] = [
 export const MIN_PARTY_SEATS = 2;
 export const MAX_PARTY_SEATS = 5;
 
+/** La carte d'une soirée n'a que trois capitales. */
+export const PLACES_D_UNE_SOIREE = 3;
+
 /** Longueur exacte d'un jeton de joueur (hexadécimal). */
 export const PARTY_TOKEN_CHARS = 32;
 
@@ -177,7 +180,11 @@ export const CreatePartySchema = z
       .max(1_000_000_000, 'Graine trop grande.')
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine((p) => p.victoire !== 'conquerant' || p.bannieres <= PLACES_D_UNE_SOIREE, {
+    message: 'Une soirée se joue à deux ou trois : la carte n’a que trois capitales.',
+    path: ['bannieres'],
+  });
 
 export type CreatePartyRequest = z.infer<typeof CreatePartySchema>;
 
@@ -302,7 +309,7 @@ export interface PartySalonPayload {
   activePlayer: string | null;
   bannieres: number;
   duree: 'eclair' | 'standard' | 'saga';
-  victoire: 'couronne' | 'derniere_banniere' | 'maitre_marches' | 'chronique';
+  victoire: z.infer<typeof VictorySchema>;
   graine: number;
   joueurs: PartySeatPublic[];
   /** Vrai si le navigateur qui interroge est l'hôte. */
