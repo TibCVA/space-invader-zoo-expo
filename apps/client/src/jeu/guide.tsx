@@ -1,4 +1,4 @@
-/** Le conseil d'Agathe : une chose à la fois, au moment où elle sert. */
+/** Le conseil d'Agathe, ou de Mimi si Agathe est de la partie : une chose à la fois, au moment où elle sert. */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { proprietaireLieu } from '../carte/pavois.js';
 import { offresRecrues } from '../screens/cite-offres.js';
@@ -55,15 +55,20 @@ const retenir = (l: string[]): void => {
   }
 };
 
+/** On n'est pas à la fois l'adversaire et la conseillère : quand Agathe mène une maison, c'est Mimi qui conseille. */
+const VOIX = { agathe: 'Agathe', mimi: 'Mimi' } as const;
+const conseillere = (s: AppState): keyof typeof VOIX => (s.setup?.players.some((p) => p.hero === 'agathe') ? 'mimi' : 'agathe');
+
 /** Les conseils de bataille se donnent avant la bataille : pendant, ils cacheraient les troupes. Un par combat. */
 export function ConseilDeBataille(): ReactElement | null {
+  const qui = useApp(conseillere);
   const [c] = useState(() => (localStorage.getItem('auvergne.guide.v1') === 'non' ? undefined : CONSEILS.find((x) => x.lieu === 'combat' && !lire().includes(x.id))));
   useEffect(() => {
     if (c) retenir([...new Set([...lire(), c.id])]);
   }, [c]);
   return c ? (
     <p className="petit conseil-bataille">
-      <img src="/img/portraits/agathe.webp" alt="Agathe" />
+      <img src={`/img/portraits/${qui}.webp`} alt={VOIX[qui]} />
       <span>
         <b className="ton-or">{c.titre}.</b> {c.texte}
       </span>
@@ -92,7 +97,7 @@ export function Guide(): ReactElement | null {
   if (!c) return null;
   return (
     <aside className="tuile guide" aria-live="polite">
-      <img className="tete-g" src="/img/portraits/agathe.webp" alt="Agathe" />
+      <img className="tete-g" src={`/img/portraits/${conseillere(s)}.webp`} alt={VOIX[conseillere(s)]} />
       <h4>{c.titre}</h4>
       <p className="petit">{c.texte}</p>
       <div className="barre">

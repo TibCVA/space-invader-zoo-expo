@@ -25,7 +25,7 @@ import { magasin } from '../ui/magasin.js';
 import { enRechargement, sansRecharger } from '../rechargement.js';
 import { envoler } from './envol.js';
 import { relever } from './exploits.js';
-import { actualiser, batailles, chefDe, enVue, memoireDe, memoireNeuve, nouvelleDuMatin, retenir, type Memoire } from './nouvelles.js';
+import { actualiser, chefDe, dejaDit, duRecit, enVue, memoireDe, memoireNeuve, nouvelleDuMatin, retenir, type Memoire } from './nouvelles.js';
 import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
@@ -396,10 +396,11 @@ export class Regie {
     const c = this.carte;
     if (!g || !moi || !c || !world) return;
     this.lot++;
-    const avant = { setup: getState().setup, biens: this.biens };
+    const { setup } = getState();
+    const biens = new Set(this.biens);
     const m = this.memoire(g, moi, world);
     if (evs.some((e) => e.type === 'HeroMoved' || e.type === 'TurnEnded')) this.seRetirer();
-    m.attente.push(...batailles(evs, g, avant.setup, moi));
+    m.attente.push(...duRecit(evs, g, setup, moi));
     if (this.etat.lire().lieu === 'carte') this.poser({ caisse: this.avantGains(g.players[moi]!.resources, evs, moi) });
     this.touches.clear();
     const dernierPas = evs.reduce((k, e, i) => (e.type === 'HeroMoved' ? i : k), -1);
@@ -419,9 +420,8 @@ export class Regie {
             this.portee = null;
             if (mien && e.path.length > 5) this.parler(e.hero, 'marche');
             const visites = this.releverRecettes(evs, i);
-            const inconnu = !mien && h !== undefined && !m.vus.includes(h.uid);
-            await c.marcher(e.hero, e.path, { suivre: true, rapide: mien || inconnu ? this.hate : this.hate * 0.6, apres: g, visites });
-            if (inconnu) await this.rencontrer(h, m);
+            if (mien || !h) await c.marcher(e.hero, e.path, { suivre: true, rapide: this.hate, apres: g, visites });
+            else await this.regarderPasser(h, e.path, m, { apres: g, visites });
             /* tant qu'une marche reste à montrer, les autres pions ne sautent pas à leur arrivée */
             if (i >= dernierPas) c.synchroniser(g, moi);
             if (mien && h && h.movement < 100 && !g.combat) this.parler(e.hero, 'fatigue');
@@ -453,7 +453,10 @@ export class Regie {
             this.releve(g, moi);
             const s = getState().selection;
             /* le voilà de retour à la cité, ou un autre prend le relais : on le regarde, où qu'il soit */
-            if (s?.kind === 'heros' && this.debout(g, s.uid, moi) && (s !== avant || this.absent === s.uid)) c.choisir(s.uid, true);
+            if (s?.kind === 'heros' && this.debout(g, s.uid, moi) && (s !== avant || this.absent === s.uid)) {
+              this.quittee = null;
+              c.choisir(s.uid, true);
+            }
             this.absent = s?.kind === 'heros' && !this.debout(g, s.uid, moi) ? s.uid : null;
           } else {
             this.poser({ attente: this.nomEnAttente(g, e.player) });
@@ -482,14 +485,21 @@ export class Regie {
         default:
           break;
       }
-      const a = raconter(evs, i, g, moi, avant);
+      const a = raconter(evs, i, g, moi, { setup, biens });
       if (a) {
+        /* une perte ne s'annonce qu'une fois, et ce qui change encore de mains n'est déjà plus à nous */
+        const bien = e.type === 'TownCaptured' ? e.town : e.type === 'SealTaken' ? e.seal : null;
+        if (bien && biens.delete(bien) && 'by' in e) dejaDit(m, bien, e.by);
         if (a.son) jouerEffet(a.son);
         this.annoncer(a);
         if (surCarte) await this.souffler(a.longue ? 900 : 420);
       }
     }
-    if (g.combat) return pause(250);
+    if (g.combat) {
+      this.quittee = null;
+      return pause(250);
+    }
+    if (g.activePlayer === moi) await this.revenir();
     await this.guetter();
   }
 
@@ -512,6 +522,50 @@ export class Regie {
       retenir(partie, m);
     }
     return this.souvenir!.m;
+  }
+
+  /** Hors de l'écran, ou caché sous ce qui le borde. */
+  private loin(at: MapCoord): boolean {
+    const p = this.carte!.ecran(this.carte!.point(at));
+    return !p || p.x < innerWidth * 0.15 || p.x > innerWidth * 0.85 || p.y < innerHeight * 0.2 || p.y > innerHeight * 0.7;
+  }
+  /** ce que l'on regardait avant qu'un rival n'attire l'œil, et l'endroit où il l'a mené */
+  private quittee: { x: number; z: number; la: MapCoord } | null = null;
+  /** La main revient au joueur : la vue aussi, sauf s'il l'a déjà emmenée ailleurs. */
+  private async revenir(): Promise<void> {
+    const q = this.quittee;
+    const c = this.carte;
+    this.quittee = null;
+    if (!q || !c || this.etat.lire().lieu !== 'carte') return;
+    if (Math.hypot(c.cam.cible.x - q.la.col, c.cam.cible.z - q.la.row) < 5) await c.cam.voler(q.x, q.z, undefined, 0.8);
+  }
+
+  /**
+   * Un rival marche en partie sous nos yeux : on ne montre que cela. La caméra le prend où il sort de l'ombre et le
+   * laisse où il y rentre ; un inconnu s'arrête le temps de se présenter, tant qu'on le voit.
+   */
+  private async regarderPasser(h: HeroInstance, chemin: readonly MapCoord[], m: Memoire, marche: { apres: GameState; visites: ReadonlySet<ObjectUid> }): Promise<void> {
+    const { localPlayer: moi, world } = getState();
+    const c = this.carte;
+    if (!moi || !world || !c) return;
+    /* l'état raconté, pas celui du magasin : la suite s'y joue déjà, et notre vue y a pu changer */
+    const yeux = chemin.map((p) => fogAt(marche.apres, moi, world, p) === 2);
+    const [de, a] = [yeux.indexOf(true), yeux.lastIndexOf(true)];
+    if (de < 0) return c.deplacer(h.uid, chemin.at(-1)!);
+    const inconnu = !m.vus.includes(h.uid);
+    const pas = { suivre: true, rapide: inconnu ? this.hate : this.hate * 0.6, ...marche };
+    this.quittee = { x: this.quittee?.x ?? c.cam.cible.x, z: this.quittee?.z ?? c.cam.cible.z, la: chemin[a]! };
+    if (de > 0) c.deplacer(h.uid, chemin[de - 1]!);
+    /* d'abord l'endroit, puis le passant : une caméra qui court après lui arrive quand il est parti */
+    if (this.loin(chemin[de]!)) await c.cam.voler(chemin[de]!.col + 0.5, chemin[de]!.row + 0.5, undefined, 0.7 * this.hate);
+    const halte = inconnu ? Math.min(a, de + 2) : a;
+    await c.marcher(h.uid, chemin.slice(de, halte + 1), pas);
+    if (inconnu) await this.rencontrer(h, m);
+    if (halte < a) await c.marcher(h.uid, chemin.slice(halte + 1, a + 1), pas);
+    if (a === chemin.length - 1) return;
+    /* deux pas encore, et l'ombre l'avale : la caméra n'y va pas */
+    await c.marcher(h.uid, chemin.slice(a + 1, a + 3), { ...pas, suivre: false });
+    c.deplacer(h.uid, chemin.at(-1)!);
   }
 
   private guet = false;
@@ -538,8 +592,7 @@ export class Regie {
     if (!g || !moi || !c) return;
     m.vus.push(h.uid);
     retenir(this.souvenir!.partie, m);
-    const p = c.ecran(c.point(h.at));
-    const loin = revenir && (!p || p.x < innerWidth * 0.15 || p.x > innerWidth * 0.85 || p.y < innerHeight * 0.2 || p.y > innerHeight * 0.7);
+    const loin = revenir && this.loin(h.at);
     const { x, z } = c.cam.cible;
     /* un peu plus bas que le milieu de l'écran : la vignette occupe le haut */
     if (loin) await c.cam.voler(h.at.col + 0.5, h.at.row - 0.2, undefined, 0.8);
@@ -550,7 +603,7 @@ export class Regie {
     const machine = chefDe(g, getState().setup, h.owner) !== null;
     jouerEffet('alerte');
     c.incanter(h.uid, parseInt(couleurDe(h.owner).slice(1), 16));
-    this.annoncer(annonce({ titre: nom === maison ? `${nom} est en vue !` : `${nom} est en vue, pour ${maison}`, texte: machine ? `« ${provocation(h.def, face)} »` : 'En personne, avec son armée. Un signe de la main ne coûte rien.', image: imgHeros(h.def), couleur: couleurDe(h.owner), longue: true }));
+    this.annoncer(annonce({ titre: nom === maison ? `${nom} est en vue !` : `${nom} est en vue, pour ${maison}`, texte: machine ? `« ${provocation(h.def, face, m.vus.length - 1)} »` : 'En personne, avec son armée. Un signe de la main ne coûte rien.', image: imgHeros(h.def), couleur: couleurDe(h.owner), longue: true }));
     await this.souffler(2000);
     if (loin && !g.combat) await c.cam.voler(x, z, undefined, 0.8);
   }
@@ -571,20 +624,26 @@ export class Regie {
     const encore = (): boolean => this.souvenir?.partie === partie && getState().game?.turn === g.turn && this.etat.lire().lieu === 'carte';
     if (!m.presentes) {
       m.presentes = true;
-      /* le jour s'annonce d'abord */
-      void pause(2300 * this.hate).then(() => encore() && this.poser({ presentation: true }));
+      /* le jour s'annonce d'abord ; qui l'a déjà fini, ou visite sa cité, sera présenté à son retour */
+      void pause(2300 * this.hate).then(() => (encore() ? this.poser({ presentation: true }) : (m.presentes = false)));
     }
     if (m.jour === g.turn) return;
     actualiser(m, g, setup, moi, this.enLigne);
     const n = nouvelleDuMatin(m, g, setup, moi);
     retenir(partie, m);
-    if (n) void this.crier(annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' }), encore);
+    const tue = this.tue?.partie === partie ? this.tue.a : null;
+    this.tue = null;
+    const a = n ? annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' }) : tue;
+    if (a) void this.crier(a, partie, encore);
   }
+  /** la nouvelle qu'un joueur pressé n'a pas laissé dire : elle attend un matin sans nouvelle */
+  private tue: { partie: string; a: Annonce } | null = null;
   /** Une nouvelle de loin laisse d'abord parler le temps qu'il fait, ou un butin. Pas trop : le joueur est déjà en route. */
-  private async crier(a: Annonce, encore: () => boolean): Promise<void> {
+  private async crier(a: Annonce, partie: string, encore: () => boolean): Promise<void> {
     await pause(1500 * this.hate);
     for (let i = 0; i < 8 && encore() && this.etat.lire().annonces.length; i++) await pause(500 * this.hate);
     if (encore()) this.annoncer(a);
+    else this.tue = { partie, a };
   }
   /** Les présentations sont faites : on ne les refait pas en rouvrant la partie. */
   seRetirer(): void {
@@ -770,6 +829,7 @@ export class Regie {
     this.carte?.synchroniser(g, j, true);
     this.demarrerJour(g, j);
     void this.carte?.aube();
+    this.matin();
   }
 
   /* ───────────────── Combat ───────────────── */

@@ -3,7 +3,7 @@
  * magasin et le moteur de règles sont les vrais.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chooseCombatAction, createGame, startCombat, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { chooseCombatAction, createGame, startCombat, type GameEvent, type GameSetup, type GameState, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { installerTransport } from '../online/api.js';
@@ -104,6 +104,30 @@ describe('les rivaux', () => {
     expect(etat().annonces.filter((a) => a.titre.includes('en vue'))).toHaveLength(1);
   });
 
+  it('un rival qui passe ne se montre que tant qu’on le voit, et la vue revient', async () => {
+    await enSolo();
+    const g = structuredClone(getState().game!);
+    const lui = Object.values(g.heroes).find((h) => h.owner === autre)!;
+    const { row } = g.towns[g.players[moi]!.towns[0]!]!.at;
+    const chemin = Array.from({ length: 12 }, (_, i) => ({ col: 20 + i, row }));
+    const { fog } = g.players[moi]!;
+    fog.fill(1);
+    for (const i of [3, 4, 5, 6, 7]) fog[row * world.cols + 20 + i] = 2;
+    const carte = regie.carte!;
+    const { cible } = carte.cam;
+    const marches = vi.spyOn(carte, 'marcher').mockImplementation(async (_, p, o) => void (o!.suivre && Object.assign(cible, { x: p.at(-1)!.col, z: p.at(-1)!.row })));
+    const sauts = vi.spyOn(carte, 'deplacer');
+    chargerPartie({ state: g, world, setup: getState().setup!, localPlayer: moi });
+    regie['souffler'] = async () => undefined;
+    await regie['derouler']([{ type: 'HeroMoved', hero: lui.uid, path: chemin, cost: 0 } as unknown as GameEvent]);
+    const vues = marches.mock.calls.map(([, p, o]) => [p[0]!.col - 20, p.at(-1)!.col - 20, o!.suivre]);
+    /* il paraît, s'arrête pour se présenter, repart, et s'enfonce sans la caméra */
+    expect(vues).toEqual([[3, 5, true], [6, 7, true], [8, 9, false]]);
+    expect(sauts.mock.calls.map(([, p]) => p.col - 20)).toEqual([2, 11]);
+    expect(vi.mocked(carte.cam.voler).mock.lastCall!.slice(0, 2)).toEqual([0, 0]);
+    expect(etat().annonces.filter((a) => a.titre.endsWith('est en vue !'))).toHaveLength(1);
+  });
+
   it('le premier matin, on se présente, et une seule fois', async () => {
     await enSolo();
     await vi.waitFor(() => expect(etat().presentation).toBe(true));
@@ -111,6 +135,18 @@ describe('les rivaux', () => {
     await regie.entrer();
     await new Promise((r) => setTimeout(r, 60));
     expect(etat().presentation).toBe(false);
+  });
+
+  it('qui finit son tour sans attendre retrouve la nouvelle un matin plus calme', async () => {
+    await enSolo((g) => { g.turn = 2; });
+    const prendre = (f: (g: GameState) => void): void => { const g = structuredClone(getState().game!); f(g); chargerPartie({ state: g, world, setup: getState().setup!, localPlayer: moi }); };
+    const dites = (): number => etat().annonces.filter((a) => a.titre.includes('s’installe')).length;
+    prendre((g) => { g.turn = 3; Object.values(g.towns).find((t) => !t.owner && !t.isCapital)!.owner = autre; });
+    prendre((g) => { g.turn = 4; });
+    await vi.waitFor(() => expect(regie['tue']).not.toBeNull());
+    expect(dites()).toBe(0);
+    prendre((g) => { g.turn = 5; });
+    await vi.waitFor(() => expect(dites()).toBe(1));
   });
 
   it('une partie déjà commencée se rouvre sans présentations ni vieilles nouvelles', async () => {

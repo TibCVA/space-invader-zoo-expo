@@ -5,7 +5,7 @@ import { bootstrapEngine } from '@auvergne/game';
 import { buildWorld } from '@auvergne/map';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import { raconter } from './recits.js';
-import { actualiser, batailles, memoireNeuve, nouvelleDuMatin, type Gazette, type Memoire } from './nouvelles.js';
+import { actualiser, dejaDit, duRecit, memoireNeuve, nouvelleDuMatin, type Gazette, type Memoire } from './nouvelles.js';
 
 let world: WorldMap;
 let setup: GameSetup;
@@ -111,6 +111,16 @@ describe('les nouvelles du matin', () => {
     expect(matin()).toMatchObject({ acte: 'rapine', titre: `Agathe vous prend le ${String(o.data['name'])}` });
   });
 
+  it('une cité perdue pendant que l’appareil était chez un autre se dit au matin ; déjà dite, non', () => {
+    const [a, b] = neutres();
+    a!.owner = b!.owner = moi;
+    m = memoireNeuve(g, setup, moi, world, false);
+    a!.owner = b!.owner = elle;
+    dejaDit(m, b!.uid, elle);
+    expect(matin()!.titre).toBe(`Agathe vous prend ${a!.name}`);
+    expect(m.attente).toEqual([]);
+  });
+
   it('on ne prête rien à une vraie personne', () => {
     neutres()[0]!.owner = elle;
     const vrai = { ...setup, players: setup.players.map((p) => ({ ...p, kind: 'humain' as const })) };
@@ -179,10 +189,25 @@ describe('les batailles des rivaux', () => {
     expect(r.ok).toBe(true);
     return [{ type: 'CombatStarted', combat: 'C' }, ...r.events];
   };
+  it('les recrues et les repaires vidés vont à la bonne maison, quel que soit l’ordre des registres', () => {
+    const [h, le_mien] = [elle, moi].map((p) => Object.values(g.heroes).find((x) => x.owner === p)!);
+    const antre = Object.values(g.objects).find((o) => o.kind === 'banque')!;
+    antre.spent = true;
+    antre.visitedBy = [moi, elle];
+    /* H10 se range avant H2 : la première de la liste n'est plus celle du premier jour */
+    g.heroes['H10'] = { ...h!, uid: 'H10', def: 'jean' };
+    g.players[elle]!.heroes = ['H10', h!.uid];
+    expect(matin()).toBeNull();
+    const visite = (hero: string): GameEvent => ({ type: 'ObjectVisited', hero, object: antre.uid, result: 'banque_videe' });
+    expect(duRecit([visite(le_mien!.uid), visite(h!.uid), { type: 'HeroHired', player: elle, hero: 'H10' }], g, setup, moi)).toMatchObject([
+      { acte: 'repaire', maison: elle },
+      { acte: 'renfort', maison: elle, quoi: 'Jean' },
+    ]);
+  });
   it('une grosse victoire et une défaite se savent ; une escarmouche, non ; les vôtres, vous les connaissez', () => {
-    expect(batailles(livrer(elle, 60, 40), g, setup, moi)).toMatchObject([{ acte: 'victoire', maison: elle }]);
-    expect(batailles(livrer(elle, 60, 1), g, setup, moi)).toEqual([]);
-    expect(batailles(livrer(elle, 1, 60), g, setup, moi)).toMatchObject([{ acte: 'defaite', maison: elle }]);
-    expect(batailles(livrer(moi, 60, 40), g, setup, moi)).toEqual([]);
+    expect(duRecit(livrer(elle, 60, 40), g, setup, moi)).toMatchObject([{ acte: 'victoire', maison: elle }]);
+    expect(duRecit(livrer(elle, 60, 1), g, setup, moi)).toEqual([]);
+    expect(duRecit(livrer(elle, 1, 60), g, setup, moi)).toMatchObject([{ acte: 'defaite', maison: elle }]);
+    expect(duRecit(livrer(moi, 60, 40), g, setup, moi)).toEqual([]);
   });
 });

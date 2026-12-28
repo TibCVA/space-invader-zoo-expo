@@ -1,8 +1,9 @@
 /**
  * Ce que les maisons de l'ordinateur ont fait depuis hier, et ce qu'on en dit au joueur : une vignette par matin, au
- * plus, plus souvent les deux premières semaines. Rien n'est inventé. Les faits se lisent en comparant l'état d'hier à
- * celui de ce matin, ce qui marche aussi en ligne, où il arrive sans événement ; seules les batailles viennent du
- * récit du moteur. Une bannière sur une cité ou un Sceau se voit de tous ; le reste se dit sans adresse.
+ * plus, plus souvent les deux premières semaines. Rien n'est inventé. Les bannières se lisent en comparant l'état d'hier
+ * à celui de ce matin, ce qui marche aussi en ligne, où il arrive sans événement ; les batailles, les recrues et les
+ * repaires viennent du récit du moteur. Une bannière sur une cité ou un Sceau se voit de tous ; le reste se dit sans
+ * adresse.
  */
 import { gazette, HEROES, manchette, type Acte } from '@auvergne/content';
 import { fogAt, HERO_DOWN_DAYS, playerName, SEALS_REQUIRED, type GameEvent, type GameSetup, type GameState, type HeroId, type HeroInstance, type HeroUid, type ObjectUid, type PlayerId, type WorldMap } from '@auvergne/engine';
@@ -53,12 +54,9 @@ function releverLesFaits(g: GameState, setup: GameSetup | null, moi: PlayerId, e
     for (const p of Object.values(g.players)) if (!p.alive) noter('ruine', p.id, '');
     return l;
   }
-  for (const h of Object.values(g.heroes)) if (g.players[h.owner]?.heroes[0] !== h.uid) noter('renfort', h.owner, h.uid, HEROES[h.def]?.name);
   for (const o of Object.values(g.objects)) {
-    if (o.kind === 'mine') {
-      const quoi = GISEMENTS[String(o.data['resource'])];
-      if (quoi) noter('gisement', o.owner, o.uid, quoi);
-    } else if (o.kind === 'banque' && o.spent) noter('repaire', o.visitedBy?.at(-1), `${o.uid}:${String(o.data['reposeA'] ?? '')}`);
+    const quoi = o.kind === 'mine' ? GISEMENTS[String(o.data['resource'])] : undefined;
+    if (quoi) noter('gisement', o.owner, o.uid, quoi);
   }
   return l;
 }
@@ -90,8 +88,7 @@ export function actualiser(m: Memoire, g: GameState, setup: GameSetup | null, mo
       const quoi = cite?.name ?? nomDuSceau(g, t);
       /* reprise avant qu'on ait eu le temps de le dire : la nouvelle est morte */
       m.attente = m.attente.filter((n) => n.quoi !== quoi);
-      /* la vôtre, on vous l'a dit sur le moment ; en ligne, c'est ici qu'on l'apprend */
-      if (!a || a === moi || !chefDe(g, setup, a) || (avant === moi && !enLigne)) continue;
+      if (!a || a === moi || !chefDe(g, setup, a)) continue;
       m.attente.push({ acte: !cite ? 'sceau' : cite.isCapital ? 'capitale' : 'bourg', maison: a, jour: g.turn, quoi, ...(avant ? { chez: avant } : {}) });
     }
     if (!enLigne)
@@ -102,12 +99,14 @@ export function actualiser(m: Memoire, g: GameState, setup: GameSetup | null, mo
   }
   Object.assign(m, { jour: g.turn, bannieres, faits: [...faits.keys()], mines: minesDe(g, moi) });
 }
+/** Votre cité ou votre Sceau perdus se disent sur le moment : le matin n'y reviendra pas. */
+export const dejaDit = (m: Memoire, bien: string, par: PlayerId): void => void (m.bannieres[bien] = par);
 
 /** À partir de cette force abattue, une victoire sur des gardiens vaut qu'on en parle. */
 const GROSSE = 4000;
 
-/** Les batailles des rivaux, lues dans le récit du moteur : qui a gagné, contre qui, et de combien. */
-export function batailles(evs: readonly GameEvent[], g: GameState, setup: GameSetup | null, moi: PlayerId): Nouvelle[] {
+/** Ce que seul le récit du moteur sait dire : qui a gagné, contre qui et de combien, qui s'engage, qui vide un repaire. */
+export function duRecit(evs: readonly GameEvent[], g: GameState, setup: GameSetup | null, moi: PlayerId): Nouvelle[] {
   const l: Nouvelle[] = [];
   let perdant: PlayerId | null = null;
   let gagnant: PlayerId | null = null;
@@ -122,7 +121,12 @@ export function batailles(evs: readonly GameEvent[], g: GameState, setup: GameSe
       else if (force >= GROSSE) l.push({ acte: 'victoire', maison: gagnant, jour: g.turn });
     } else if (perdant && !gagnant && chefDe(g, setup, perdant)) l.push({ acte: 'defaite', maison: perdant, jour: g.turn });
   };
+  const noter = (acte: Acte, maison: PlayerId | undefined, quoi?: string): void => {
+    if (maison && maison !== moi && chefDe(g, setup, maison)) l.push({ acte, maison, jour: g.turn, ...(quoi ? { quoi } : {}) });
+  };
   for (const e of evs) {
+    if (e.type === 'HeroHired') noter('renfort', e.player, HEROES[g.heroes[e.hero]?.def ?? '']?.name);
+    else if (e.type === 'ObjectVisited' && e.result === 'banque_videe') noter('repaire', g.heroes[e.hero]?.owner);
     if (e.type === 'CombatStarted') {
       clore();
       [ouverte, perdant, gagnant, force] = [true, null, null, 0];

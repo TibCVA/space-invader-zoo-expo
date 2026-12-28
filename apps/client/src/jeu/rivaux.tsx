@@ -34,16 +34,21 @@ export function Presentations(): ReactElement | null {
   const jours = useMemo(() => (ouvert && g && moi && world ? journees(g, moi, world) : null), [ouvert, g, moi, world]);
   if (!ouvert || !g || !moi) return null;
   const chez = capitale(g, moi);
-  const rivaux = Object.values(g.players).filter((p) => p.id !== moi && p.alive);
-  const machines = rivaux.filter((p) => chefDe(g, setup, p.id) !== null).length;
+  /* la plus proche d'abord : c'est chez elle qu'on ira sonner */
+  const rivaux = Object.values(g.players)
+    .filter((p) => p.id !== moi && p.alive)
+    .map((p) => {
+      const ville = capitale(g, p.id);
+      return { p, ville, n: ville ? (jours?.(ville.at) ?? null) : null };
+    })
+    .sort((a, b) => (a.n ?? 99) - (b.n ?? 99));
+  const machines = rivaux.filter(({ p }) => chefDe(g, setup, p.id) !== null).length;
   const un = rivaux.length === 1;
   return (
     <aside className="tuile presentations" aria-live="polite">
       <h4>{un ? 'Votre rival' : 'Vos rivaux'}</h4>
       <ul>
-        {rivaux.map((p) => {
-          const ville = capitale(g, p.id);
-          const n = ville && jours?.(ville.at);
+        {rivaux.map(({ p, ville, n }) => {
           const hero = setup?.players.find((x) => x.id === p.id)?.hero;
           return (
             <li key={p.id} style={style({ '--maison': couleurDe(p.id) })}>
@@ -59,9 +64,9 @@ export function Presentations(): ReactElement | null {
       {machines === rivaux.length ? <p className="petit machine">C’est l’ordinateur qui {un ? 'joue cette maison' : 'les joue'}. Inutile de {un ? 'lui' : 'leur'} téléphoner.</p> : null}
       <div className="mimi">
         <Medaillon de="mimi" taille={52} />
-        <p className="conte">«&nbsp;Reste au chaud, et tu risques un mois sans visite. Va donc sonner chez eux.&nbsp;»</p>
+        <p className="conte">«&nbsp;Reste au chaud, et tu risques un mois sans visite. Va donc frapper à {un ? 'sa' : 'leur'} porte.&nbsp;»</p>
       </div>
-      <Bouton id="presentations-vu" taille="mini" genre="or" onClick={() => regie().seRetirer()}>J’irai les voir</Bouton>
+      <Bouton id="presentations-vu" taille="mini" genre="or" onClick={() => regie().seRetirer()}>J’irai frapper</Bouton>
     </aside>
   );
 }

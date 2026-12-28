@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MAP_ROWS, REGIONS, type StartKey } from '@auvergne/engine';
 import { anchorCell } from './anchors.js';
 import { START_POSITIONS as GRANDE } from './grande/starts.js';
-import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS, START_SETS, combinaisonsDeDeparts } from './starts.js';
+import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS, START_SETS, combinaisonsDeDeparts, placer } from './starts.js';
 
 const ALL: StartKey[] = ['arconsat', 'viscomtat', 'cervieres', 'noiretable', 'renaudie'];
 
@@ -152,6 +152,22 @@ describe('combinaisons de la carte 5', () => {
     };
     for (const n of [2, 3, 4] as const) expect(ecarts(sets[n]), `${n} joueurs`).toBeLessThan(ecarts(START_SETS[n]));
     expect(sets[2].some((s) => s.includes('cervieres') && s.includes('noiretable'))).toBe(false);
+  });
+});
+
+describe('la place du premier joueur', () => {
+  it('n’importe quel village lui échoit, sur les deux cartes, et le reste de l’ensemble suit', () => {
+    for (const carte of ['4', '5']) {
+      for (const n of [2, 3, 4, 5] as const) {
+        const sets = combinaisonsDeDeparts(carte)[n];
+        const tires = Array.from({ length: n * sets.length }, (_, de) => placer(sets, de));
+        expect(new Set(tires.map((l) => l[0])).size, `carte ${carte}, ${n} joueurs`).toBe(new Set(sets.flat()).size);
+        for (const l of tires) expect(sets.map((s) => [...s].sort().join())).toContain([...l].sort().join());
+      }
+    }
+  });
+  it('celui qu’il a choisi lui revient toujours', () => {
+    for (const depart of ALL) for (let de = 0; de < 12; de++) expect(placer(combinaisonsDeDeparts('5')[3], de, depart)[0]).toBe(depart);
   });
 });
 

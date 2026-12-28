@@ -199,6 +199,17 @@ const SETS_GRANDE_CARTE: typeof START_SETS = {
 /** Les combinaisons de départs d'une partie neuve, selon la version de sa carte. */
 export const combinaisonsDeDeparts = (carte: string): typeof START_SETS => (Number.parseInt(carte, 10) >= 5 ? SETS_GRANDE_CARTE : START_SETS);
 
+/**
+ * Les places d'une partie neuve, celle du premier joueur en tête. Le hasard choisit l'ensemble, puis la place qu'il y
+ * occupe, sans que l'un décide de l'autre : chaque village de chaque ensemble peut lui échoir.
+ */
+export function placer(ensembles: readonly StartKey[][], hasard: number, depart: StartKey | null = null): StartKey[] {
+  const possibles = depart ? ensembles.filter((l) => l.includes(depart)) : ensembles;
+  const l = possibles[hasard % possibles.length] ?? ensembles[0]!;
+  const rang = depart && l.includes(depart) ? l.indexOf(depart) : Math.floor(hasard / possibles.length) % l.length;
+  return [...l.slice(rang), ...l.slice(0, rang)];
+}
+
 /** Centres neutres capturables (document maître §3.6). */
 export interface NeutralCenter {
   anchor: AnchorKey;
