@@ -913,7 +913,8 @@ export interface GameSetup {
   /** numéro de règles demandé ; absent, la partie prend `REGLES_DU_JOUR` */
   regles?: number;
   duration: 'eclair' | 'standard' | 'saga';
-  victory: 'couronne' | 'derniere_banniere' | 'maitre_marches' | 'chronique';
+  /** `conquerant` : la partie d'une soirée, cinq semaines et le meilleur conquérant ; toute autre valeur : prendre toutes les cités */
+  victory: 'couronne' | 'derniere_banniere' | 'maitre_marches' | 'chronique' | 'conquerant';
   players: {
     id: PlayerId;
     name: string;
@@ -983,7 +984,7 @@ export interface ClaimState {
 
 export interface GameConfig {
   duration: 'eclair' | 'standard' | 'saga';
-  victory: 'couronne' | 'derniere_banniere' | 'maitre_marches' | 'chronique';
+  victory: 'couronne' | 'derniere_banniere' | 'maitre_marches' | 'chronique' | 'conquerant';
   maxWeeks: number;
   heroLimit: number;
   turnTimerSeconds: number | null;

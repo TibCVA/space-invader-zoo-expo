@@ -11,6 +11,8 @@ import {
   activeUnit,
   applyCommand,
   chooseCombatAction,
+  clefLieuxTenus,
+  conquete,
   scoreOf,
   type Command,
   type GameState,
@@ -247,6 +249,21 @@ describe('ce que chacun sait des autres', () => {
     expect(scoreOf(apres, 'P1')).toBe(scoreOf(vrai, 'P1'));
     // À Thibaut, tout est dit.
     expect(lieux(await vuePar(thibaut, code))).toEqual(lieux(vrai));
+  });
+
+  it('laisse à une soirée son compte exact, sans dire quels lieux tient un rival', async () => {
+    const { agathe, code } = await partieLancee(built, { victoire: 'conquerant', ia: 1 });
+    await truquer(code, (s) => {
+      const mines = Object.values(s.objects).filter((o) => o.kind === 'mine').slice(0, 5);
+      for (const o of mines) o.owner = 'P1';
+    });
+    const [vrai, vue] = [await vraie(code), await vuePar(agathe, code)];
+    expect(vrai.mapVersion).toBe('6.0.0-soiree');
+    expect(conquete(vrai, 'P1').lignes.find((l) => l.nature === 'lieux')!.nombre).toBe(5);
+    expect(conquete(vue, 'P1')).toEqual(conquete(vrai, 'P1'));
+    expect(vue.objects.O_chronique!.data[clefLieuxTenus('P1')]).toBe(5);
+    expect(Object.values(vue.objects).filter((o) => o.kind === 'mine' && o.owner === 'P1').length).toBeLessThan(5);
+    expect(vue.players.P1.resources.ecus).toBe(0);
   });
 
   it('dit à qui est un lieu déjà vu, sans la liste de ses visiteurs', async () => {

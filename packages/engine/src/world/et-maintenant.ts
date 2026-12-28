@@ -4,7 +4,7 @@
  * place des cités prises, qui se crie de toute façon aux quatre portes. Jamais leur garnison.
  */
 import type { GameState, HeroInstance, HeroUid, MapCoord, MapObject, PlayerId, TownState, WorldMap } from '../types.js';
-import { SEALS_REQUIRED } from '../core/index.js';
+import { SEALS_REQUIRED, soireeDe } from '../core/index.js';
 import { LEDGER_UID, allObjects, dataString, objectName } from './common.js';
 import { grandesQuetes } from './grandes-quetes.js';
 
@@ -55,7 +55,8 @@ export function butsProches(state: GameState, world: WorldMap, p: PlayerId, depa
   const lieux = (genre: ButProche['genre'], l: MapObject[]): Lieu[] => l.map((o) => ({ genre, nom: objectName(o), at: o.entrance }));
   const objets = allObjects(state);
   const tresor = grandesQuetes(state, world, p).find((q) => q.id === 'tresor' && !q.gagnant);
-  const sceaux = joueur.seals.length < SEALS_REQUIRED;
+  /* une soirée n'a pas de Sceaux : la porte s'ouvre à qui a battu la garde */
+  const sceaux = !soireeDe(state) && joueur.seals.length < SEALS_REQUIRED;
   return [
     ...premier(cites.filter((t) => !t.owner && connu(t.at)).map((t) => ({ genre: 'bourg' as const, nom: t.name, at: t.at }))),
     ...premier([

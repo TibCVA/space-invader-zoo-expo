@@ -2,7 +2,7 @@
 import { useState, type ReactElement } from 'react';
 import { CREATURES, estCousin, FACTIONS, HEROES, heroesOf, COUSINS } from '@auvergne/content';
 import type { FactionId, HeroId } from '@auvergne/engine';
-import { START_KEYS, START_POSITIONS, type StartKey } from '@auvergne/map';
+import { START_POSITIONS, departsDe, type StartKey } from '@auvergne/map';
 import { specialiteDe } from '../logique/specialites.js';
 import { MimiPreside } from './dames.js';
 import { bulle, Creature, Icon, imgHeros, sonner } from '../ui/bases.js';
@@ -28,7 +28,7 @@ export function heroDuPrenom(prenom: string, pris: readonly string[], clan: Fact
   const h = Object.values(HEROES).find((x) => cle(x.name) === cle(prenom) && !pris.includes(x.id));
   return h ? { hero: h.id, faction: h.faction === 'neutre' ? clan : h.faction } : null;
 }
-export const departLibre = (pris: readonly string[]): StartKey => START_KEYS.find((k) => !pris.includes(k)) ?? START_KEYS[0]!;
+export const departLibre = (carte: string, pris: readonly string[]): StartKey => departsDe(carte).find((k) => !pris.includes(k)) ?? departsDe(carte)[0]!;
 export const nomDepart = (k: string | null): string => (k && k in START_POSITIONS ? START_POSITIONS[k as StartKey].label : 'à choisir');
 
 const CLANS: Record<FactionId, { devise: string; texte: string }> = {
@@ -89,11 +89,11 @@ export function ChoixCousin({ hero, faction, pris, choisir, valider, verrou }: {
   );
 }
 
-export function ChoixDepart({ start, pris = [], choisir, hasard }: { start: StartKey | null; pris?: readonly string[]; choisir: (k: StartKey | null) => void; hasard?: boolean }): ReactElement {
+export function ChoixDepart({ carte, start, pris = [], choisir, hasard }: { carte: string; start: StartKey | null; pris?: readonly string[]; choisir: (k: StartKey | null) => void; hasard?: boolean }): ReactElement {
   return (
     <div className="choix" role="radiogroup" aria-label="Votre départ" style={{ '--m': '120px' } as never}>
       {hasard ? <button type="button" role="radio" aria-checked={start === null} className="tuile carton court" onClick={() => { sonner('clic'); choisir(null); }}>Au hasard</button> : null}
-      {START_KEYS.map((k) => (
+      {departsDe(carte).map((k) => (
         <button key={k} type="button" role="radio" aria-checked={start === k} disabled={pris.includes(k)} className="tuile carton court" onClick={() => { sonner('clic'); choisir(k); }}>
           {START_POSITIONS[k].label}
         </button>

@@ -115,6 +115,7 @@ export {
   JoinPartySchema,
   MAX_PARTY_COMMANDS,
   MAX_PARTY_SEATS,
+  PLACES_D_UNE_SOIREE,
   MIN_PARTY_SEATS,
   ModifyPartySchema,
   PARTIES_API,

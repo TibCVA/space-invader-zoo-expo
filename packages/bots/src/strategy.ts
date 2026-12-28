@@ -20,6 +20,7 @@
 import {
   SEALS_REQUIRED,
   gameConfig,
+  joursAvantLaFin,
   weekOf,
   type GameState,
   type HeroInstance,
@@ -154,12 +155,12 @@ export function planStrategy(
      Le mode Couronne a disparu — la partie ne se gagne qu'en prenant tous les
      châteaux adverses — donc la Maison vaut son butin et sa réputation, pas
      une course à la proclamation. */
-  if (seals >= SEALS_REQUIRED && treasuryKnown) {
+  const reste = joursAvantLaFin(state);
+  if ((reste === null ? seals >= SEALS_REQUIRED : !treasuryOurs) && treasuryKnown) {
     scores.tresor = bp(9000, bias.tresor);
   }
   void ourClaim;
   void enemyClaim;
-  void treasuryOurs;
   void config;
 
   /* — Harcèlement : seulement si l'on voit une proie plus faible que nous — */
@@ -205,10 +206,11 @@ export function planStrategy(
       if (g > garnisonMax) garnisonMax = g;
     }
     const superiorite = ourBest > garnisonMax ? Math.min(14000, (ourBest - garnisonMax) / 40) : 0;
-    /* L'âge : après deux mois, un développement de plus ne gagne rien. */
-    const age = Math.min(12000, Math.max(0, week - 4) * 1400);
-    /* La curée : moins il reste de cités adverses connues, plus elles valent. */
-    const curee = view.enemyTowns.length <= 2 ? 20000 - view.enemyTowns.length * 4000 : 0;
+    /* L'âge : après deux mois, un développement de plus ne gagne rien ; dans une soirée, la dernière semaine, plus rien du tout. */
+    const age = reste === null ? Math.min(12000, Math.max(0, week - 4) * 1400) : reste <= 7 ? 24000 : Math.max(0, 28 - reste) * 1000;
+    /* La curée : moins il reste de cités adverses connues, plus elles valent. À deux ou trois maisons, elles ne sont
+       jamais que deux : une soirée commencerait par traverser le pays, et finirait sans armée. */
+    const curee = reste === null && view.enemyTowns.length <= 2 ? 20000 - view.enemyTowns.length * 4000 : 0;
     scores.conquete = bp(3000 + Math.trunc(superiorite) + age + curee, bias.conquete);
   }
 

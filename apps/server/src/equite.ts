@@ -23,8 +23,12 @@ import { CREATURES } from '@auvergne/content';
 import {
   LEDGER_UID,
   VICTORY_TUNING,
+  clefLieuxTenus,
   emptyResources,
+  lieuxTenus,
   scoreOf,
+  setLedgerInt,
+  soireeDe,
   weekOf,
   type ArmyStack,
   type GameState,
@@ -71,6 +75,8 @@ export function masquerPour(state: GameState, moi: PlayerId, world: WorldMap): v
   const cache = (x: HeroInstance | TownState): boolean =>
     x.owner !== null && x.owner !== moi && vu(x.at) !== SOUS_LES_YEUX && !enBataille.includes(x.uid);
   const renoms = rivaux.map((p) => scoreOf(state, p.id));
+  // Le compte d'une soirée est public : combien de lieux tient un rival, sans dire lesquels.
+  if (soireeDe(state)) for (const p of rivaux) setLedgerInt(state, clefLieuxTenus(p.id), lieuxTenus(state, p.id));
 
   // Les cités d'abord : leur garnison compte les héros qu'on efface ensuite.
   for (const t of Object.values(state.towns)) if (cache(t)) masquerCite(state, t, vu(t.at) > 0);

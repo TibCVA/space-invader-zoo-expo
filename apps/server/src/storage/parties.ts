@@ -26,7 +26,7 @@
  * **Le jeton d'un joueur ne sort jamais d'ici** autrement que dans la réponse
  * qui le crée. Les projections publiques (`salonPublic`) l'omettent.
  */
-import type { Command, FactionId, PlayerId, StartKey } from '@auvergne/engine';
+import type { Command, FactionId, GameSetup, PlayerId, StartKey } from '@auvergne/engine';
 import type { PartySeatNotice } from '@auvergne/protocol';
 import type { SaveVersions } from './index.js';
 
@@ -42,7 +42,7 @@ export type AiProfile = 'prudent' | 'equilibre' | 'agressif' | 'expert';
 export interface PartySetup {
   bannieres: number;
   duree: 'eclair' | 'standard' | 'saga';
-  victoire: 'couronne' | 'derniere_banniere' | 'maitre_marches' | 'chronique';
+  victoire: GameSetup['victory'];
   graine: number;
 }
 

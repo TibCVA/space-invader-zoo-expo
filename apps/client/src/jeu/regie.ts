@@ -5,7 +5,7 @@
  */
 import { allureChoisie } from '../logique/rythme.js';
 import { HEROES, provocation, replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
-import { applyCombatAction, applyCommand, dayOf, fogAt, playerName, previewAutoResolve, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
+import { applyCombatAction, applyCommand, dayOf, fogAt, playerName, previewAutoResolve, resolveCombatOutcome, sameCoord, soireeDe, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroInstance, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
 import type { Vector3 } from 'three';
 import type { SceneAventure } from '../carte/aventure.js';
@@ -246,7 +246,8 @@ export class Regie {
       return;
     }
     this.jourVu = `${moi}:${g.turn}`;
-    this.poser({ attente: null, jour: { titre: titreDuJour(g.turn), sous: g.turn === 1 ? '« Le comté ira au dernier debout. La vaisselle aussi. »' : '', ...(g.turn === 1 ? { dame: 'mimi' as const } : {}), clef: clefs++ } });
+    const mot = soireeDe(g) ? '« Dans cinq semaines, je compte vos conquêtes. Pas vos économies. »' : '« Le comté ira au dernier debout. La vaisselle aussi. »';
+    this.poser({ attente: null, jour: { titre: titreDuJour(g.turn), sous: g.turn === 1 ? mot : '', ...(g.turn === 1 ? { dame: 'mimi' as const } : {}), clef: clefs++ } });
   }
 
   quitter(): void {

@@ -218,7 +218,7 @@ describe('ce qui n’attend pas le matin', () => {
   it('la maison qu’on dit sans toit en a repris un, ou n’est plus : la ligne se tait', () => {
     const p = g.players[elle]!;
     const ligne = (text: string) => raconter([{ ...avis, severity: 'warn', text } as GameEvent], 0, g, moi);
-    const chute = annonceSansCite(p.name);
+    const chute = annonceSansCite(g, p.name);
     expect(ligne(chute)).toBeNull();
     p.towns = [];
     expect(ligne(chute)?.texte).toBe(chute);

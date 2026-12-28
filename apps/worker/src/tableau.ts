@@ -9,9 +9,9 @@ export function ecart(parDepart: readonly number[]): number {
 }
 
 /**
- * L'écart que le tirage des graines donnerait à cinq départs égaux, en %. Un écart qui ne le dépasse pas
+ * L'écart que le tirage des graines donnerait à des départs égaux, en %. Un écart qui ne le dépasse pas
  * franchement ne prouve rien. (Bruit de `releves[départ][graine]` une fois ôté ce que la graine fait à tous ;
- * 2,326 est l'étendue moyenne de cinq tirages d'une loi normale.)
+ * 2,326 est l'étendue moyenne de cinq tirages d'une loi normale, 1,693 celle de trois.)
  */
 export function hasard(releves: readonly (readonly number[])[]): number {
   const n = releves[0]!.length;
@@ -21,7 +21,7 @@ export function hasard(releves: readonly (readonly number[])[]): number {
   if (m === 0) return 0;
   const carres = releves.flatMap((xs, d) => xs.map((x, g) => (x - departs[d]! - graines[g]! + m) ** 2));
   const variance = carres.reduce((a, b) => a + b, 0) / ((releves.length - 1) * (n - 1));
-  return (100 * 2.326 * Math.sqrt(variance / n)) / m;
+  return (100 * (releves.length === 3 ? 1.693 : 2.326) * Math.sqrt(variance / n)) / m;
 }
 
 /** Une seule graine ne dit rien du hasard : un tiret plutôt qu'un NaN. */

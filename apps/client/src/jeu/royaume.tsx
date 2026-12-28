@@ -1,7 +1,7 @@
 /** Le royaume en un coup d'œil, le journal, et le menu de partie. */
 import { useMemo, useState, type ReactElement } from 'react';
 import { HEROES } from '@auvergne/content';
-import { objectiveSentence, playerIncomeOf, standings, upkeepOf, victoryProgress, weekSummary } from '@auvergne/engine';
+import { conquete, objectiveSentence, playerIncomeOf, soireeDe, standings, upkeepOf, victoryProgress, weekSummary } from '@auvergne/engine';
 import { proprietaireLieu } from '../carte/pavois.js';
 import { commandeDeGabelle, gabelleDe } from '../screens/politiques.js';
 import { calendrier, NOMS_VICTOIRE, nombre } from '../screens/format.js';
@@ -25,6 +25,7 @@ export function Royaume({ fermer }: { fermer: () => void }): ReactElement | null
   const p = g.players[moi]!;
   const rang = standings(g);
   const v = victoryProgress(g);
+  const soiree = soireeDe(g) !== null;
   const gab = gabelleDe(g, moi);
   return (
     <Fenetre titre={`Royaume de ${p.name}`} onFermer={fermer} large={900} icone={<Icon name="banniere" size={34} />}>
@@ -96,8 +97,8 @@ export function Royaume({ fermer }: { fermer: () => void }): ReactElement | null
               <tr className="petit doux" style={{ textAlign: 'right' }}>
                 <th style={{ textAlign: 'left' }}>Maison</th>
                 <th>Cités</th>
-                <th>Sceaux</th>
-                <th>Renom</th>
+                <th>{soiree ? 'Batailles' : 'Sceaux'}</th>
+                <th>{soiree ? 'Points' : 'Renom'}</th>
               </tr>
             </thead>
             <tbody>
@@ -110,7 +111,7 @@ export function Royaume({ fermer }: { fermer: () => void }): ReactElement | null
                       <Fanion de={r.player} /> <b className={r.player === moi ? 'ton-or' : ''}>{q.name}</b> <span className="petit doux">{q.kind === 'ia' ? 'ordinateur' : ''}{q.alive ? '' : ' éteinte'}</span>
                     </td>
                     <td>{q.towns.length}</td>
-                    <td>{x?.seals ?? 0}</td>
+                    <td>{soiree ? conquete(g, r.player).lignes.find((l) => l.nature === 'batailles')!.nombre : (x?.seals ?? 0)}</td>
                     <td>{nombre(r.total)}</td>
                   </tr>
                 );

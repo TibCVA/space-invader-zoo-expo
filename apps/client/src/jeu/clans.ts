@@ -1,5 +1,5 @@
 /** Qui est encore debout ? L'état de chaque clan, d'après ce que le joueur a le droit d'en savoir. */
-import { JOURS_SANS_CITE, type GameSetup, type GameState, type HeroId, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { joursDeSursis, type GameSetup, type GameState, type HeroId, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
 
 export interface Clan {
   id: PlayerId;
@@ -38,7 +38,7 @@ export function clansDe(g: GameState, monde: WorldMap, moi: PlayerId, setup: Gam
           .flatMap((u) => g.towns[u]?.at ?? [])
           .filter((at) => mien || (fog?.[at.row * monde.cols + at.col] ?? 0) > 0)
           .sort((a, b) => loin(a) - loin(b)),
-        sursis: p.alive && p.sansCiteDepuis !== undefined && p.towns.length === 0 ? Math.max(1, JOURS_SANS_CITE - (g.turn - p.sansCiteDepuis)) : null,
+        sursis: p.alive && p.sansCiteDepuis !== undefined && p.towns.length === 0 ? Math.max(1, joursDeSursis(g) - (g.turn - p.sansCiteDepuis)) : null,
       },
     ];
   });

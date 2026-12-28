@@ -32,7 +32,8 @@ import {
   GARRISON_SLOTS,
   TURN_ORDER_COMPENSATION_ECUS,
 } from './constants.js';
-import { encodeGameId } from './config.js';
+import { encodeGameId, soireeDe } from './config.js';
+import type { Soiree } from './regles.js';
 import { content, mapPack, worldModule, type StartPosition } from './registry.js';
 import { addToArmy, applyBuildingGrants } from './economy.js';
 import { initialReveal, journal } from './turn.js';
@@ -51,18 +52,25 @@ const BANNERS: { color: string; pattern: number }[] = [
 ];
 
 /** Bâtiments présents dès le premier jour dans une capitale. */
-function startingBuildings(faction: FactionId): string[] {
-  return [`${faction}_demeure_1`, `${faction}_demeure_2`, 'taverne'];
+function startingBuildings(faction: FactionId, soiree: Soiree | null = null): string[] {
+  if (!soiree) return [`${faction}_demeure_1`, `${faction}_demeure_2`, 'taverne'];
+  return [...Array.from({ length: soiree.demeures }, (_, i) => `${faction}_demeure_${i + 1}`), ...soiree.ouvrages];
 }
 
-type Capitale = Pick<StartPosition, 'at' | 'label' | 'townUid'>;
+/** Des troupes de cette maison, rang par rang. */
+function lever(armee: (ArmyStack | null)[], faction: FactionId, troupes: Soiree['armee']): void {
+  for (const [rang, nombre] of troupes) addToArmy(armee, `${faction}_t${rang}`, nombre);
+}
+
+/** `renfort` : les hommes de plus que la carte donne à une capitale mal placée, par rang. */
+type Capitale = Pick<StartPosition, 'at' | 'label' | 'townUid'> & { renfort?: Soiree['garnison'] | undefined };
 
 /** Les capitales de CE monde : d'une carte à l'autre, une même cité n'est pas sur la même case. */
 function capitalesDe(world: WorldMap): Readonly<Record<string, Capitale>> {
   const lues: Record<string, Capitale> = {};
   for (const { kind, at, data } of world.objects) {
     if (kind !== 'ville' || typeof data.start !== 'string') continue;
-    lues[data.start] = { at, label: data.name as string, townUid: data.townUid as TownUid };
+    lues[data.start] = { at, label: data.name as string, townUid: data.townUid as TownUid, renfort: data.renfort as Capitale['renfort'] };
   }
   return Object.keys(lues).length > 0 ? lues : mapPack().START_POSITIONS;
 }
@@ -278,6 +286,8 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
     hash: '',
   };
 
+  const soiree = soireeDe(state);
+
   // 1. Ordre des joueurs, tiré au sort (doc §14.4).
   const order = setup.players.map((p) => p.id);
   shuffle(state.rng, order);
@@ -362,13 +372,15 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
       town.faction = conf.faction;
       town.built = [];
       town.available = {};
-      for (const id of startingBuildings(conf.faction)) {
+      for (const id of startingBuildings(conf.faction, soiree)) {
         if (!content().BUILDINGS[id]) continue;
         town.built.push(id);
         applyBuildingGrants(town, id);
       }
       town.built.sort();
       town.garrison = emptyArmy(GARRISON_SLOTS);
+      if (soiree) lever(town.garrison, conf.faction, soiree.garnison);
+      lever(town.garrison, conf.faction, sp.renfort ?? []);
       player.towns.push(town.uid);
     }
 
@@ -377,6 +389,7 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
     const uid = `H${state.nextUid++}`;
     const hero = makeHero(state, uid, conf.hero, conf.id, spawn);
     hero.inTown = null;
+    if (soiree) lever(hero.army, conf.faction, soiree.armee);
     heroes[uid] = hero;
     player.heroes.push(uid);
   }
@@ -393,7 +406,14 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
   state.phase = 'aventure';
   initialReveal(state, world);
 
-  journal(state, null, 'Le dernier comte est mort. Cinq bannières se lèvent sur le Forez.', 'info');
+  journal(
+    state,
+    null,
+    soiree
+      ? `Le dernier comte est mort, et le notaire est pressé : au soir du jour ${soiree.jours}, le Forez ira au Meilleur Conquérant.`
+      : 'Le dernier comte est mort. Cinq bannières se lèvent sur le Forez.',
+    'info',
+  );
   for (const id of order) {
     const p = players[id];
     if (!p) continue;

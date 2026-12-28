@@ -11,6 +11,9 @@
  *                          deux rondes (56 jours).
  *  - `chronique`         : au terme des semaines prévues, victoire au score —
  *                          sceaux, cités, armée, réputation, trésor.
+ *  - `conquerant`        : la partie d'une soirée. Dernier debout, sinon le
+ *                          meilleur conquérant au soir du dernier jour
+ *                          (`conquete.ts`).
  *
  * `checkVictory` est appelée par le noyau après chaque combat, chaque
  * reddition et chaque passage de jour. Elle doit donc être idempotente : deux
@@ -34,6 +37,7 @@ import {
   content,
   estGrandeCarte,
   gameConfig,
+  soireeDe,
 } from '../core/index.js';
 /* Import direct plutôt que par le baril `core/index.js` : `abaisserPavois` est
    partagée entre la reddition et l'extinction, elle n'appartient pas au
@@ -41,6 +45,7 @@ import {
    interdit et passe toujours par le registre. */
 import { abaisserPavois } from '../core/apply.js';
 import { acquireArtifact } from './artifacts.js';
+import { classementDesConquerants, conquete, joursAvantLaFin } from './conquete.js';
 import { CLEF_DU_GRAND_LIVRE } from './grandes-quetes.js';
 import {
   alivePlayers,
@@ -101,6 +106,9 @@ export const VICTORY_TUNING = {
 /** Jours de grâce d'une bannière sans cité avant que sa maison s'éteigne. */
 export const JOURS_SANS_CITE = 7;
 
+/** Le même délai dans cette partie-ci : une soirée n'a pas une semaine à donner. */
+export const joursDeSursis = (state: GameState): number => soireeDe(state)?.sursis ?? JOURS_SANS_CITE;
+
 /**
  * Vrai si la bannière est hors de la partie.
  *
@@ -114,7 +122,7 @@ export function isEliminated(state: GameState, player: PlayerId): boolean {
   const p = state.players[player];
   if (!p) return true;
   if (p.towns.length > 0) return false;
-  if (p.sansCiteDepuis !== undefined && state.turn - p.sansCiteDepuis >= JOURS_SANS_CITE) {
+  if (p.sansCiteDepuis !== undefined && state.turn - p.sansCiteDepuis >= joursDeSursis(state)) {
     return true;
   }
   for (const uid of p.heroes) {
@@ -332,6 +340,8 @@ export function scoreBreakdown(state: GameState, player: PlayerId): ScoreBreakdo
     mines: 0,
   };
   if (!p) return empty;
+  /* Une soirée n'a qu'un compte, celui qui désigne le vainqueur : le détail est dans `conquete`. */
+  if (soireeDe(state)) return { ...empty, total: conquete(state, player).total };
 
   const creatures = content().CREATURES;
   const seals = p.seals.length * VICTORY_TUNING.scoreSeal;
@@ -399,6 +409,7 @@ export function scoreOf(state: GameState, player: PlayerId): number {
 
 /** Classement complet, du meilleur au moins bon ; à égalité, ordre du tour. */
 export function standings(state: GameState): ScoreBreakdown[] {
+  if (soireeDe(state)) return classementDesConquerants(state).map((c) => scoreBreakdown(state, c.player));
   const rows = state.turnOrder.map((id) => scoreBreakdown(state, id));
   return rows.sort((a, b) => {
     if (b.total !== a.total) return b.total - a.total;
@@ -409,7 +420,7 @@ export function standings(state: GameState): ScoreBreakdown[] {
 /* ── Contrôle général ───────────────────────────────────────────────────── */
 
 /** Le comté apprend qu'une maison n'a plus de toit. L'écran la reconnaît pour la taire si elle en a repris un depuis. */
-export const annonceSansCite = (nom: string): string => `${nom} n’a plus une seule cité. Sa maison a ${numberWord(JOURS_SANS_CITE)} jours pour en reprendre une, ou s’éteindre.`;
+export const annonceSansCite = (state: GameState, nom: string): string => `${nom} n’a plus une seule cité. Sa maison a ${numberWord(joursDeSursis(state))} jours pour en reprendre une, ou s’éteindre.`;
 
 function endGame(state: GameState, winner: PlayerId | null, reason: string): GameEvent[] {
   state.phase = 'termine';
@@ -455,7 +466,6 @@ function signerLeGrandLivre(state: GameState, p: PlayerState): GameEvent[] {
 export function checkVictory(state: GameState): GameEvent[] {
   const events: GameEvent[] = [];
   if (state.phase === 'termine') return events;
-  const config = gameConfig(state);
 
   // 1. Le compte des sept jours : perdre sa dernière cité ouvre un sursis.
   for (const id of state.turnOrder) {
@@ -463,7 +473,7 @@ export function checkVictory(state: GameState): GameEvent[] {
     if (!p || !p.alive) continue;
     if (p.towns.length === 0 && p.sansCiteDepuis === undefined) {
       p.sansCiteDepuis = state.turn;
-      events.push(notice(null, annonceSansCite(p.name), 'warn'));
+      events.push(notice(null, annonceSansCite(state, p.name), 'warn'));
     } else if (p.towns.length > 0 && p.sansCiteDepuis !== undefined) {
       delete p.sansCiteDepuis;
       events.push(notice(null, `${p.name} relève une cité : sa maison respire.`, 'info'));
@@ -508,6 +518,9 @@ export function checkVictory(state: GameState): GameEvent[] {
     ];
   }
 
+  const soiree = soireeDe(state);
+  if (soiree) return state.turn > soiree.jours ? [...events, ...leMeilleurConquerant(state)] : events;
+
   // 2. Proclamation de la Maison du Trésor (annoncée dans tous les modes).
   const claimed = tickClaim(state, events);
   if (claimed && state.claim) {
@@ -541,10 +554,23 @@ export function checkVictory(state: GameState): GameEvent[] {
      toutes au score des semaines écoulées, et le profil le plus immobile en
      gagnait quinze — un monde où l'on gagnait sans conquérir. `maxWeeks`
      subsiste dans la configuration comme information de rythme, plus comme
-     couperet. */
-  void config;
-
+     couperet. Seule la partie d'une soirée a un dernier jour, et elle ne paie
+     que la conquête. */
   return events;
+}
+
+/** Le dernier soir : on compte, et le premier du classement l'emporte. */
+function leMeilleurConquerant(state: GameState): GameEvent[] {
+  const [premier, second] = classementDesConquerants(state);
+  if (!premier || !second) return [];
+  const points = pluralize(premier.total, 'point', 'points');
+  return endGame(
+    state,
+    premier.player,
+    premier.total > second.total
+      ? `Meilleur Conquérant du Forez : ${points}, contre ${second.total} pour ${playerName(state, second.player)}.`
+      : `À égalité avec ${playerName(state, second.player)} (${points}), et Meilleur Conquérant d’un cheveu. On en reparlera à Noël.`,
+  );
 }
 
 /* ── Lecture ────────────────────────────────────────────────────────────── */
@@ -552,6 +578,8 @@ export function checkVictory(state: GameState): GameEvent[] {
 export interface VictoryProgress {
   mode: ReturnType<typeof gameConfig>['victory'];
   weeksLeft: number;
+  /** jours à jouer avant la fin annoncée, aujourd'hui compris ; `null` si la partie n'en a pas */
+  joursAvantLaFin: number | null;
   claim: { by: PlayerId; remaining: number } | null;
   sealsRequired: number;
   perPlayer: {
@@ -570,6 +598,7 @@ export function victoryProgress(state: GameState): VictoryProgress {
   return {
     mode: config.victory,
     weeksLeft: Math.max(0, config.maxWeeks - weekOf(state.turn) + 1),
+    joursAvantLaFin: joursAvantLaFin(state),
     claim: state.claim ? { by: state.claim.by, remaining: claimRemaining(state) } : null,
     sealsRequired: VICTORY_TUNING.sealsRequired,
     perPlayer: state.turnOrder.map((player) => {
@@ -591,6 +620,11 @@ export function victoryProgress(state: GameState): VictoryProgress {
 export function objectiveSentence(state: GameState): string {
   const config = gameConfig(state);
   switch (config.victory) {
+    case 'conquerant': {
+      const reste = joursAvantLaFin(state) ?? 0;
+      const quand = reste > 1 ? `Encore ${pluralize(reste, 'jour', 'jours')}.` : reste === 1 ? 'Dernier jour !' : 'C’est fini.';
+      return `${quand} Le meilleur conquérant l’emporte\u00a0: les cités, les mines et les demeures qu’on tient, et les rivaux qu’on a battus. Les écus au coffre ne comptent pas.`;
+    }
     case 'couronne':
       return state.claim
         ? `Proclamation en cours : ${pluralize(claimRemaining(state), 'jour restant', 'jours restants')}.`

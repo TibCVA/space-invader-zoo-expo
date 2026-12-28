@@ -154,6 +154,9 @@ function conclure(state: GameState): GameEvent[] {
     const vainqueur = c.attacker.hero ? state.heroes[c.attacker.hero] : undefined;
     if (vainqueur) events.push(...entrerEnCite(state, vainqueur, cite));
   }
+  const gagnant = c?.winner === 0 ? c.attacker.player : c?.defender.player;
+  const perdant = c?.winner === 0 ? c.defender.player : c?.attacker.player;
+  if (c && c.winner !== null && gagnant && perdant) worldModule().compterLaBataille?.(state, gagnant);
   const hero = uid ? state.heroes[uid] : undefined;
   if (hero && hero.xp > avant) {
     const gain = hero.xp - avant;

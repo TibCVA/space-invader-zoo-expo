@@ -211,6 +211,8 @@ export interface WorldModulePack {
   refusRencontre?(state: GameState, hero: HeroInstance, choix: number): string | null;
   repondreRencontre?(state: GameState, world: WorldMap, hero: HeroInstance, choix: number): GameEvent[];
   oublierRencontres?(state: GameState): void;
+  /** un clan vient d'en battre un autre ; ne compte que dans la partie d'une soirée */
+  compterLaBataille?(state: GameState, gagnant: PlayerId): void;
 }
 
 /** Ce que le combat doit savoir d'une cité : le palier de ses murs, ses tours, son habillage. */

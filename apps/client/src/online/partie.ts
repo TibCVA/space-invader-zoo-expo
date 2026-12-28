@@ -13,7 +13,7 @@
  */
 
 import type { GameSetup, GameState, PlayerId, WorldMap } from '@auvergne/engine';
-import { CARTE_DU_JOUR, carteConnue, construireMonde } from '@auvergne/map/versions';
+import { CARTE_DE_SOIREE, CARTE_DU_JOUR, carteConnue, construireMonde } from '@auvergne/map/versions';
 import { GameSetupSchema, deserializeState, memeCarte } from '@auvergne/protocol';
 import type { PartyStatePayload } from '@auvergne/protocol';
 import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, dispatch, getState, poserNotice } from '../state/store.js';
@@ -128,7 +128,7 @@ export function signalerRupture(cause: unknown): boolean {
  * qu'il a gardée.
  */
 async function mondeDe(code: string, setup: GameSetup): Promise<WorldMap> {
-  if (setup.mapVersion === CARTE_DU_JOUR) return construireMonde(setup.mapVersion, setup.seed);
+  if (setup.mapVersion === CARTE_DU_JOUR || setup.mapVersion === CARTE_DE_SOIREE) return construireMonde(setup.mapVersion, setup.seed);
   try {
     return await lireMonde(code);
   } catch (cause) {

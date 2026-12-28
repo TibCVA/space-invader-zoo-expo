@@ -99,7 +99,7 @@ export interface Contexte {
 const perimee = (texte: string, g: GameState): boolean =>
   Object.values(g.players).some((p) => {
     const apres = texte.indexOf(p.name) + p.name.length;
-    return p.alive ? p.towns.length > 0 && texte === annonceSansCite(p.name) : texte.includes(p.name) && !/\p{L}/u.test(texte[apres] ?? '');
+    return p.alive ? p.towns.length > 0 && texte === annonceSansCite(g, p.name) : texte.includes(p.name) && !/\p{L}/u.test(texte[apres] ?? '');
   });
 
 export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi: PlayerId, avant?: Contexte): Annonce | null {

@@ -1,6 +1,6 @@
-/** L'outil d'équité se lit sur les deux cartes, et ses comptes se tiennent. */
+/** L'outil d'équité se lit sur les trois cartes, et ses comptes se tiennent. */
 import { describe, expect, it } from 'vitest';
-import { START_KEYS, objectValue } from '@auvergne/map';
+import { objectValue } from '@auvergne/map';
 import { RESOURCE_KEYS } from '@auvergne/engine';
 import { carteNumero } from './cartes.js';
 import { relever } from './equite.js';
@@ -8,12 +8,12 @@ import { ecart, hasard } from './tableau.js';
 
 const GRAINE = 20250816;
 
-describe.each([4, 5])('l’équité des départs, carte %i', (numero) => {
+describe.each([4, 5, 6])('l’équité des départs, carte %i', (numero) => {
   const carte = carteNumero(numero);
   const releves = relever(carte, GRAINE);
 
-  it('relève les cinq départs, et plus on marche plus on trouve', () => {
-    expect(Object.keys(releves)).toEqual([...START_KEYS]);
+  it('relève chaque départ, et plus on marche plus on trouve', () => {
+    expect(Object.keys(releves)).toEqual([...carte.START_KEYS]);
     for (const r of Object.values(releves)) {
       for (const m of ['mines', 'coffres', 'lieux à visiter', 'gardes battables, semaine 2']) {
         const [un, deux, quatre, sept] = [1, 2.5, 4, 7].map((h) => r[`${String(h)}|${m}`]!);

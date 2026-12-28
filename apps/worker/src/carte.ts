@@ -631,7 +631,7 @@ export function mesurer(graine: number, carte: Carte = carteNumero(DU_JOUR)): Ra
 
   /* L'équité économique des cinq départs, telle que la passe la laisse. */
   const eco = carte.startEconomy?.(graine);
-  const economie = eco ? departs.map((s) => ({ depart: s.label, valeur: eco[s.key] })) : [];
+  const economie = eco ? departs.map((s) => ({ depart: s.label, valeur: eco[s.key] ?? 0 })) : [];
   economie.sort((a, b) => b.valeur - a.valeur);
   const hautEco = economie.length ? economie[0].valeur : 0;
   const basEco = economie.length ? economie[economie.length - 1].valeur : 0;

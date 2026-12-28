@@ -74,7 +74,7 @@ export const DurationSchema = z.enum(['eclair', 'standard', 'saga'], {
 });
 
 export const VictorySchema = z.enum(
-  ['couronne', 'derniere_banniere', 'maitre_marches', 'chronique'],
+  ['couronne', 'derniere_banniere', 'maitre_marches', 'chronique', 'conquerant'],
   { errorMap: () => ({ message: 'Condition de victoire inconnue.' }) },
 );
 

@@ -18,10 +18,14 @@ interface Carte {
 export const CARTES: readonly Carte[] = [
   { version: '4.0.0-forez', bati: () => import('./index.js') },
   { version: '5.0.0-forez', bati: () => import('./grande/index.js') },
+  { version: '6.0.0-soiree', bati: () => import('./soiree/index.js') },
 ];
 
 /** La carte des parties neuves. */
 export const CARTE_DU_JOUR = '5.0.0-forez';
+
+/** Le petit pays des parties d'une soirée : deux ou trois maisons, cinq semaines. */
+export const CARTE_DE_SOIREE = '6.0.0-soiree';
 
 const majeur = (version: string): string => version.split('.')[0] ?? '';
 const carte = (version: string): Carte | undefined => CARTES.find((c) => majeur(c.version) === majeur(version));

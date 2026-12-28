@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { HEROES } from '@auvergne/content';
 import type { FactionId, HeroId } from '@auvergne/engine';
 import type { StartKey } from '@auvergne/map';
-import { libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
+import { PLACES_D_UNE_SOIREE, libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
 import { abandonner, codeValide, creerPartie, lancer, lienDePartage, mesPartiesSilencieuses, modifier, normaliserCode, reglerIa, rejoindre } from '../online/api.js';
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { autorisationNotifications, demanderNotifications, verifierNotifications } from '../online/rappels.js';
@@ -12,7 +12,7 @@ import { navigate } from '../router.js';
 import { tempsEcoule } from '../screens/format.js';
 import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { ChoixCousin, ChoixDepart, departLibre, heroDuPrenom, herosLibre, nomDepart } from './maison.js';
-import { DUREES, graine, jouer, Page } from './menus.js';
+import { ChoixFormat, DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
 import { Arrivee, AutreAppareil, garderPrenom, Inviter, MotDuRetour, nomLibre, Prenom, prenomGarde, Tablee, useGeste } from './tablee.js';
 
@@ -30,7 +30,9 @@ export function Prevenir(): ReactElement {
 }
 
 export function EnLigne(): ReactElement {
-  const [n, setN] = useState(3);
+  const [soiree, setSoiree] = useState(false);
+  const [voulues, setN] = useState(3);
+  const n = soiree ? Math.min(voulues, PLACES_D_UNE_SOIREE) : voulues;
   const [duree, setDuree] = useState<'eclair' | 'standard' | 'saga'>('standard');
   const [code, setCode] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function EnLigne(): ReactElement {
   const creer = (): void => {
     setTravail(true);
     setErreur(null);
-    void creerPartie({ bannieres: n, duree, victoire: 'derniere_banniere', graine: graine() })
+    void creerPartie({ bannieres: n, duree: soiree ? 'eclair' : duree, victoire: soiree ? 'conquerant' : 'derniere_banniere', graine: graine() })
       .then((c) => navigate({ name: 'en-ligne-partie', code: c.code }))
       .catch((e: unknown) => setErreur(dire(e)))
       .finally(() => setTravail(false));
@@ -82,12 +84,13 @@ export function EnLigne(): ReactElement {
           <Icon name="cloche" size={58} />
           <h3>Chacun chez soi</h3>
           <p className="conte">Chacun joue quand il peut, sur son téléphone ou son ordinateur. Trois jours de réflexion, c’est permis. Ricaner aussi.</p>
+          <ChoixFormat soiree={soiree} choisir={setSoiree} />
           <div className="rang-boutons" role="radiogroup" aria-label="Nombre de maisons">
-            {[2, 3, 4, 5].map((k) => <Bouton key={k} taille="mini" genre={n === k ? 'or' : ''} onClick={() => setN(k)}>{k} maisons</Bouton>)}
+            {[2, 3, 4, 5].filter((k) => !soiree || k <= PLACES_D_UNE_SOIREE).map((k) => <Bouton key={k} taille="mini" genre={n === k ? 'or' : ''} onClick={() => setN(k)}>{k} maisons</Bouton>)}
           </div>
-          <select className="champ" aria-label="Durée de la partie" value={duree} onChange={(e) => setDuree(e.target.value as 'standard')}>
+          {soiree ? null : <select className="champ" aria-label="Durée de la partie" value={duree} onChange={(e) => setDuree(e.target.value as 'standard')}>
             {DUREES.map((d) => <option key={d.id} value={d.id}>{d.nom} : {d.texte}</option>)}
-          </select>
+          </select>}
           <Bouton id="ouvrir-salon" genre="or" taille="grand" classe="large" icone="banniere" inactif={travail} onClick={creer}>{travail ? 'On ouvre le salon…' : 'Créer la partie'}</Bouton>
           <p className="petit doux">Vous aurez un lien à envoyer aux cousins. Les places vides peuvent être jouées par l’ordinateur.</p>
         </section>
@@ -163,7 +166,7 @@ export function Salon({ code }: { code: string }): ReactElement {
     if (!salon || !place || travail) return;
     void faire(async () => {
       garderPrenom(prenom);
-      const r = await rejoindre(code, { slot: place.slot as Slot, nom: nomLibre(prenom || nomHeros, salon.joueurs), faction: mien.faction, heros: mien.hero, depart: mien.start ?? departLibre(pris(salon, place.slot, 'depart')) });
+      const r = await rejoindre(code, { slot: place.slot as Slot, nom: nomLibre(prenom || nomHeros, salon.joueurs), faction: mien.faction, heros: mien.hero, depart: mien.start ?? departLibre(salon.versions.carte, pris(salon, place.slot, 'depart')) });
       session.adopterSalon(r.salon);
       /* prendre une place, c'est être prêt : un clic de moins, et rien à oublier */
       const pret = await modifier(code, { pret: true }).catch(() => r.salon);
@@ -210,6 +213,8 @@ export function Salon({ code }: { code: string }): ReactElement {
       {e.codeErreur === 'versions_incompatibles' ? <p style={{ marginBottom: 12 }}><Bouton genre="or" onClick={() => location.reload()}>Recharger la page</Bouton></p> : null}
       {e.statut === 'terminee' ? <p className="tuile" style={{ padding: 20 }}>{salon?.gagnant ? `La maison ${salon.joueurs.find((j) => j.slot === salon.gagnant)?.nom ?? salon.gagnant} l’emporte.` : 'La partie est terminée.'}</p> : null}
 
+      {enSalon && salon?.victoire === 'conquerant' ? <p className="tuile conte" style={{ padding: 12, marginBottom: 12 }}>C’est la partie d’une soirée : un petit pays, cinq semaines, et le meilleur conquérant l’emporte.</p> : null}
+
       {salon && enSalon && !moi && place ? (
         <>
           <p className="conte" style={{ marginBottom: 12 }}>{salon.hote ? 'Choisissez votre cousin. Juste après, vous aurez le lien à envoyer.' : 'On vous attend ! Choisissez votre cousin, et vous êtes de la partie.'}</p>
@@ -250,7 +255,7 @@ export function Salon({ code }: { code: string }): ReactElement {
         <Fenetre titre="Votre cousin, votre départ" large={1160} onFermer={() => setRegle(false)} pied={<Bouton genre="or" onClick={() => { setRegle(false); if (!moi.pret) void faire(() => modifier(code, { pret: true })); }}>C’est bon</Bouton>}>
           <ChoixCousin hero={moi.heros ?? mien.hero} faction={moi.faction ?? 'granit'} pris={pris(salon, moi.slot, 'heros')} verrou={travail} choisir={(hero, faction) => void faire(async () => modifier(code, { ...(faction !== moi.faction ? { faction } : {}), heros: hero, ...(moi.nom === HEROES[moi.heros ?? '']?.name ? { nom: nomLibre(HEROES[hero]?.name ?? 'Un cousin', salon.joueurs, moi.slot) } : {}) }))} />
           <h3 style={{ color: '#f4d391', margin: '16px 0 8px' }}>Votre départ</h3>
-          <ChoixDepart start={(moi.depart as StartKey | null) ?? null} pris={pris(salon, moi.slot, 'depart')} choisir={(k) => { if (k) void faire(() => modifier(code, { depart: k })); }} />
+          <ChoixDepart carte={salon.versions.carte} start={(moi.depart as StartKey | null) ?? null} pris={pris(salon, moi.slot, 'depart')} choisir={(k) => { if (k) void faire(() => modifier(code, { depart: k })); }} />
         </Fenetre>
       ) : null}
     </Page>

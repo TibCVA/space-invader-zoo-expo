@@ -47,7 +47,7 @@ import { renderSeries, renderGame } from './report.js';
 /* ── Types du rapport ────────────────────────────────────────────────────── */
 
 export type Duration = 'eclair' | 'standard' | 'saga';
-export type VictoryKind = 'couronne' | 'derniere_banniere' | 'maitre_marches' | 'chronique';
+export type VictoryKind = GameSetup['victory'];
 
 /** Ce qu'une bannière laisse derrière elle à la fin de la partie. */
 export interface BannerOutcome {
@@ -168,7 +168,7 @@ export interface GameOptions {
   fast: boolean;
   /** garde-fou : nombre maximal de tours joués, toutes bannières confondues ; absent, `plafondDeTours` */
   maxTurns?: number;
-  /** la carte où l'on joue : 4 ou 5 */
+  /** la carte où l'on joue : 4, 5 ou 6 */
   carte: number;
   /** combinaisons de départs à essayer à la place de celles du jeu */
   ensembles?: readonly StartKey[][];
