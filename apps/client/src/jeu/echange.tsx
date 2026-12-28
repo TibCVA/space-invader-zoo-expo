@@ -78,7 +78,7 @@ function Rencontre({ g, a, b }: { g: GameState; a: HeroInstance; b: HeroInstance
           })}
         </div>
         {pris && def ? (
-          <div className="tuile don">
+          <div className="tuile don" key={pris.id} ref={(n) => n?.scrollIntoView({ block: 'nearest' })}>
             <div>
               <b className="ton-or">{def.name}</b>
               <div className="petit doux">{describeEffectList(def.effects).join(' · ')}</div>
