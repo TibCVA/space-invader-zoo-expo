@@ -39,6 +39,7 @@ import {
   type PartyCreatedPayload,
   type PartyJoinedPayload,
   type PartyPulsePayload,
+  type PartyRematchPayload,
   type PartySalonPayload,
   type PartySeatAiRequest,
   type TakeSeatRequest,
@@ -326,6 +327,14 @@ export async function creerPartie(
   });
   retenirJeton(cree.code, cree.jeton);
   return cree;
+}
+
+/** Partie finie : la même table, remise à neuf. Ma place m'y attend. */
+export async function demanderRevanche(code: string): Promise<PartyRematchPayload> {
+  const clef = normaliserCode(code);
+  const r = await appel<PartyRematchPayload>(PARTIES_API.revanche(clef), { methode: 'POST', corps: {}, code: clef });
+  if (r.jeton) retenirJeton(r.code, r.jeton);
+  return r;
 }
 
 /** Salon, ou en-tête d'une partie déjà lancée. */

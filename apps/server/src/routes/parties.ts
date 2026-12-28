@@ -78,6 +78,7 @@ import {
   type PartyCreatedPayload,
   type PartyJoinedPayload,
   type PartyPulsePayload,
+  type PartyRematchPayload,
   type PartySalonPayload,
   type PartySeatNotice,
   type PartySeatPublic,
@@ -167,6 +168,24 @@ type Sortie =
 export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): void {
   const mondes = mondesDe(ctx);
 
+  /** Un code lisible au téléphone, tiré jusqu'à en trouver un libre, et la partie est au monde. */
+  const ouvrirLaTable = async (party: StoredParty, request: FastifyRequest): Promise<void> => {
+    for (let essai = 0; essai < ESSAIS_CODE; essai++) {
+      party.code = tirerCode();
+      try {
+        await ctx.storage.createParty(party);
+        return;
+      } catch (err) {
+        const existe = await ctx.storage.getParty(party.code).catch(() => null);
+        if (existe === null) {
+          request.log.error({ raison: describe(err) }, 'création de partie impossible');
+          throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
+        }
+      }
+    }
+    throw new HttpError('erreur_interne', MESSAGES_PARTIE.codeIntrouvable);
+  };
+
   /* ── Création ─────────────────────────────────────────────────────────── */
 
   app.post(PARTIES_API.racine, async (request, reply) => {
@@ -204,24 +223,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       gagnant: null,
     };
 
-    // Un code lisible au téléphone, tiré jusqu'à en trouver un libre.
-    let cree = false;
-    for (let essai = 0; essai < ESSAIS_CODE && !cree; essai++) {
-      party.code = tirerCode();
-      try {
-        await ctx.storage.createParty(party);
-        cree = true;
-      } catch (err) {
-        const existe = await ctx.storage.getParty(party.code).catch(() => null);
-        if (existe === null) {
-          request.log.error({ raison: describe(err) }, 'création de partie impossible');
-          throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
-        }
-      }
-    }
-    if (!cree) {
-      throw new HttpError('erreur_interne', MESSAGES_PARTIE.codeIntrouvable);
-    }
+    await ouvrirLaTable(party, request);
 
     const payload: PartyCreatedPayload = {
       code: party.code,
@@ -786,6 +788,29 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
     return reply.header('cache-control', 'no-store').send(payload);
   });
 
+  /* ── Revanche : les mêmes autour d'une table neuve ────────────────────── */
+
+  app.post(`${PARTIES_API.racine}/:code/revanche`, async (request, reply) => {
+    const { party, secret } = await verrou(codeDe(request), async () => {
+      const p = await charger(ctx, request);
+      const seat = maBanniere(p, request);
+      if (p.statut !== 'terminee') fail('commande_refusee', MESSAGES_PARTIE.pasFinie);
+      // Le deuxième à la demander rejoint la table du premier.
+      const deja = p.revanche === undefined ? null : await ctx.storage.getParty(p.revanche).catch(() => null);
+      const neuve = deja ?? revancheDe(p, request, carteNeuve(p.setup.victoire, ctx.versions.carte), ctx.versions);
+      if (deja === null) {
+        await ouvrirLaTable(neuve, request);
+        p.revanche = neuve.code;
+        await ecrire(ctx, p, request);
+      }
+      // Il a pu quitter la table neuve : il y revient par la porte, comme les autres.
+      return { party: neuve, secret: neuve.joueurs.find((s) => s.slot === seat.slot && s.kind === 'humain' && s.identite === seat.identite)?.jeton ?? null };
+    });
+
+    const payload: PartyRematchPayload = { code: party.code, lien: lienDe(request, party.code), jeton: secret, salon: salonPublic(party, request, secret) };
+    return reply.code(201).header('cache-control', 'no-store').send(payload);
+  });
+
   /* ── « J'ai vu » : la fenêtre du retour est fermée ────────────────────── */
 
   app.post(`${PARTIES_API.racine}/:code/vu`, async (request, reply) => {
@@ -835,6 +860,7 @@ const MESSAGES_PARTIE = {
   dejaLancee: 'Les bannières sont déjà levées : le salon est clos.',
   nonLancee: "La partie n'a pas encore commencé : l'hôte n'a pas levé les bannières.",
   terminee: 'Cette partie est terminée.',
+  pasFinie: 'On ne demande pas sa revanche avant d’avoir fini de perdre.',
   banniereInconnue: "Cette bannière n'existe pas dans cette partie.",
   banniereOccupee: 'Cette bannière vient d’être prise par un autre cousin. Choisissez-en une autre.',
   banniereHumaine: "Cette bannière est tenue par un joueur : on ne la confie pas à l'IA.",
@@ -1090,6 +1116,44 @@ function refuserTriche(state: GameState, commande: Command, moi: PlayerId): void
 
 /** Une soirée se joue sur son petit pays, une grande partie sur la carte du jour. */
 const carteNeuve = (victoire: GameSetup['victory'], duJour: string): string => (victoire === 'conquerant' ? CARTE_DE_SOIREE : duJour);
+
+/** La même table, remise à neuf : mêmes cousins, mêmes clans, mêmes réglages, et une graine que personne n'a vue. */
+function revancheDe(p: StoredParty, request: FastifyRequest, carte: string, versions: StoredParty['versions']): StoredParty {
+  const now = new Date().toISOString();
+  const departs = departsDe(carte);
+  const pris = new Set<string | null>();
+  const depart = (s: StoredSeat): StartKey | null => {
+    // La carte a pu changer depuis : qui partait d'ailleurs reçoit un départ libre.
+    const d = s.depart !== null && departs.includes(s.depart) && !pris.has(s.depart) ? s.depart : (departs.find((k) => !pris.has(k) && !p.joueurs.some((x) => x.depart === k)) ?? departs.find((k) => !pris.has(k)) ?? null);
+    pris.add(d);
+    return d;
+  };
+  return {
+    code: '',
+    hote: request.identity,
+    jetonHote: jeton(),
+    setup: { ...p.setup, graine: randomInt(0, 1_000_000_000) },
+    statut: 'salon',
+    seq: 0,
+    activePlayer: null,
+    versions: { ...versions, carte },
+    joueurs: p.joueurs.map((s) => {
+      const place = { ...emptySeat(s.slot), faction: s.faction, heros: s.heros, avatar: s.avatar, depart: depart(s), pret: true };
+      // Un absent confié à l'ordinateur a toujours sa clef : la revanche est aussi pour lui.
+      if (s.jeton !== null) return { ...place, kind: 'humain', nom: s.nom, identite: s.identite, jeton: jeton() };
+      return { ...place, kind: 'ia', nom: `${HEROES[s.heros ?? '']?.name ?? s.slot} (ordinateur)`, profilIa: s.profilIa ?? 'equilibre' };
+    }),
+    ...(p.appareils ? { appareils: { ...p.appareils } } : {}),
+    etat: null,
+    hash: null,
+    instantanes: [],
+    commandes: [],
+    creeLe: now,
+    majLe: now,
+    termineeLe: null,
+    gagnant: null,
+  };
+}
 
 /** Refuse un héros, une position ou une faction incompatibles avec la bannière. */
 function verifierChoix(

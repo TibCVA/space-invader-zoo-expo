@@ -153,6 +153,7 @@ export type {
   PartyCreatedPayload,
   PartyJoinedPayload,
   PartyPulsePayload,
+  PartyRematchPayload,
   PartySalonPayload,
   PartySeatAiRequest,
   PartySeatNotice,
