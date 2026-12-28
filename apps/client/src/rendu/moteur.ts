@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { communs } from './communs.js';
 import { Finesse } from './finesse.js';
 import { lisserOmbres } from './ombres.js';
-import { PostTraitement } from './post.js';
+import { PostTraitement, type Etalonnage } from './post.js';
 import { QUALITES, qualiteAutomatique, qualiteChoisie, nomCarteGraphique, type Qualite } from './qualite.js';
 
 export interface Tableau {
@@ -26,6 +26,8 @@ export class Moteur {
   readonly rendu: THREE.WebGLRenderer;
   readonly qualite: Qualite;
   readonly post: PostTraitement;
+  /** les teintes de l'image avant que la carte n'y mette celles d'un pays */
+  private readonly teintes: Pick<Etalonnage, 'ombres' | 'lumieres'>;
   readonly carteGraphique: string;
   tableau: Tableau | null = null;
   ips = 60;
@@ -51,6 +53,8 @@ export class Moteur {
     this.rendu.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.rendu.info.autoReset = false;
     this.post = new PostTraitement(this.rendu, this.qualite);
+    const { ombres, lumieres } = this.post.etalonnage;
+    this.teintes = { ombres, lumieres };
     this.redimensionner();
     addEventListener('resize', this.redimensionner);
     canevas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -82,6 +86,7 @@ export class Moteur {
   montrer(t: Tableau): void {
     this.tableau = t;
     this.treve = 1;
+    Object.assign(this.post.etalonnage, this.teintes);
     t.activer?.(this.post);
     const l = this.canevas.clientWidth || innerWidth;
     const h = this.canevas.clientHeight || innerHeight;

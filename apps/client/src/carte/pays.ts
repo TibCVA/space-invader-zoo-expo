@@ -48,6 +48,8 @@ interface Flore {
   readonly haut: number;
   /** arbres semés dans les prés */
   readonly bosquets: number;
+  /** ce qui s'aligne le long des routes pavées */
+  readonly allee?: Semence<Espece>;
   readonly foret: readonly Semence<Espece>[];
   readonly pres: readonly Semence<Espece>[];
   /** les buissons : combien, et lesquels */
@@ -96,7 +98,7 @@ const COMMUN: Identite = {
   lumiere: { soleil: [1, 1, 1], ciel: [1, 1, 1], ambiante: 1, expo: 1, sature: 1, ombres: [0.97, 0.99, 1.05], lumieres: [1.04, 1.01, 0.95] },
 };
 
-const PAYS: Readonly<Record<RegionId, Identite>> = {
+export const PAYS: Readonly<Record<RegionId, Identite>> = {
   /* les estives : herbe blonde et rase, pierre claire, ciel vif, presque pas un arbre */
   hauts_arconsat: {
     sol: { gras: 0xa3a468, regain: 0xc6ba7c, sec: 0xe2d29a, lande: 0x9c9462, fleur: 0xc7b67a, tapis: 0.1, champs: 0, mares: 0, pierraille: 0.55, roche: [1.34, 1.27, 1.14], humus: [1.5, 1.45, 1.1], couvert: 0.35 },
@@ -197,7 +199,7 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
   },
   /* le plat pays : seigle, trèfle et labours cousus ensemble, coquelicots dans les coutures */
   pays_noiretable: {
-    sol: { gras: 0x82a044, regain: 0x9fae52, sec: 0xd8b058, lande: 0x9a8a48, fleur: 0xc4a254, tapis: 0, champs: 0.96, mares: 0, pierraille: 0, roche: [1.18, 1.08, 0.88], humus: [1.3, 1.25, 0.8], couvert: 0.6 },
+    sol: { gras: 0x84984a, regain: 0xa2a858, sec: 0xdab458, lande: 0x9a8a48, fleur: 0xc4a254, tapis: 0, champs: 0.96, mares: 0, pierraille: 0, roche: [1.18, 1.08, 0.88], humus: [1.3, 1.25, 0.8], couvert: 0.6 },
     flore: {
       bois: 0.72, haut: 0.85, bosquets: 0.4, fourres: 0.9, bois_mort: 0.2, fleurettes: 1.2,
       foret: [['chene', 3, ton(1.15, 1.12, 0.7)], ['hetre', 1, VERT]],
@@ -255,7 +257,7 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
   grande_chaussee: {
     sol: { gras: 0x929350, regain: 0xb3a45c, sec: 0xcda968, lande: 0xb98a58, fleur: 0xd0a670, tapis: 0.72, champs: 0, mares: 0, pierraille: 0.2, roche: [1.36, 1.12, 0.84], humus: [2.2, 1.55, 1], couvert: 0.75 },
     flore: {
-      bois: 0.8, haut: 1.15, bosquets: 2.6, fourres: 0.35, bois_mort: 0.1, fleurettes: 0.5,
+      bois: 0.8, haut: 1.15, bosquets: 1.2, allee: ['peuplier', 1, ton(1, 1.08, 0.8)], fourres: 0.35, bois_mort: 0.1, fleurettes: 0.5,
       foret: [['peuplier', 1, ton(1, 1.08, 0.8)]],
       pres: [['peuplier', 1, ton(1, 1.08, 0.8)]],
       buissons: [['buisson', 1, ton(1, 1, 0.7)]],

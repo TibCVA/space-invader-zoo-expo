@@ -265,9 +265,10 @@ export class Terrain {
         vec3 tein=mix(gras,regain,smoothstep(.3,.7,vaste)); tein=mix(tein,blond,smoothstep(.42,.86,grand*.7+moyen*.3+(vMonde.y*uEchelle-6.)*.02)*.85); tein=mix(tein,gras*vec3(.74,.89,1.21),smoothstep(1.5,.75,dEau)*.7);
         /* là où le pays peut s'étaler : ni voie, ni roche, ni rive */
         float libre=(1.-smoothstep(.1,.4,max(ma.g,ma.b)))*smoothstep(.45,.2,voie)*smoothstep(1.,1.35,dEau)*smoothstep(.2,.1,pente);
-        float pre=(1.-smoothstep(.06,.3,max(max(ma.r,ma.g),max(ma.b,pe.a))))*smoothstep(.13,.05,pente)*smoothstep(.45,.2,voie)*smoothstep(1.,1.35,dEau);
-        if(pre>.01){ vec2 q=mat2(.86,-.5,.5,.86)*xz/vec2(5.6,3.7)+(vec2(bruit(xz*.19),bruit(xz*.19+31.))-.5)*1.1; vec2 id=floor(q),f=abs(fract(q)-.5); float ti=hachage(id*.37+.71); float be=smoothstep(.495,.43,max(f.x,f.y)+(menu-.5)*.05); float cu=vPays[0].a; float foin=be*pre*step(1.-cu,ti)*step(.01,cu);
-          float an=q.y*8.5+(menu-.5)*.25; float andain=mix(.5,.5+.5*sin(an*6.283),smoothstep(.75,.25,fwidth(an))); vec3 tf=ti>1.-cu*.45?blond*mix(vec3(.89,.85,.74),vec3(1.33,1.2,1.22),andain):ti<1.16-cu&&cu>.6?mix(vec3(.13,.075,.04),vec3(.27,.165,.09),andain):regain*mix(vec3(.74,.77,.71),vec3(1.33,1.07,1.24),andain); tein=mix(tein,tf,foin*.8); }
+        float cu=vPays[0].a, coteau=smoothstep(.5,.9,cu); /* un pays de labours cultive aussi ses coteaux */
+        float pre=(1.-smoothstep(.06,.3,max(max(ma.r,ma.g),max(ma.b,pe.a))))*smoothstep(.13+.2*coteau,.05+.17*coteau,pente)*smoothstep(.45,.2,voie)*smoothstep(1.,1.35,dEau);
+        if(pre>.01){ vec2 q=mat2(.86,-.5,.5,.86)*xz/vec2(5.6,3.7)+(vec2(bruit(xz*.19),bruit(xz*.19+31.))-.5)*1.1; vec2 id=floor(q),f=abs(fract(q)-.5); float ti=hachage(id*.37+.71); float be=smoothstep(.495,.43,max(f.x,f.y)+(menu-.5)*.05); float foin=be*pre*step(1.-cu,ti)*step(.01,cu);
+          float an=q.y*8.5+(menu-.5)*.25; float andain=mix(.5,.5+.5*sin(an*6.283),smoothstep(.75,.25,fwidth(an))); vec3 tf=ti>1.-cu*mix(.45,.58,coteau)?blond*mix(vec3(.89,.85,.74),vec3(1.33,1.2,1.22),andain):ti<1.2-cu&&coteau>0.?mix(vec3(.13,.075,.04),vec3(.27,.165,.09),andain):regain*mix(vec3(.74,.77,.71),vec3(1.33,1.07,1.24),andain); tein=mix(tein,tf,foin*mix(.8,1.,coteau)); }
         sol.c=mix(sol.c,tein*lh,.72); sol.c*=.8+.4*moyen;
         /* la lande, et ce qu'elle gagne sur les prés de son pays */
         float ta=vPays[1].a; float lande=max(ma.r,ta>.01?libre*smoothstep(.09,-.05,bruits(xz*.21+70.)+(moyen-.5)*.2+(menu-.5)*.1-mix(.2,.8,ta)):0.);

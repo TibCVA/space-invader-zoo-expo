@@ -279,6 +279,13 @@ export class Vegetation {
           const col = teindre(tons, alea(c, r, 100 + k), 0.86 + alea(c, r, 110 + k) * 0.3);
           semer(esp, silhouette(esp, alea(s, 12)), { m: poser(x, z, alt - 0.02, larg, taille, s, 0.1), c: col });
         }
+        /* les arbres d'alignement, au nord et sur les côtés de la route : jamais entre elle et nous */
+        if (flore.allee && n !== 'route' && n !== 'chemin' && this.nature(c, r - 1) !== 'route' && this.nature(c, r - 2) !== 'route' && (this.nature(c, r + 1) === 'route' || this.nature(c - 1, r) === 'route' || this.nature(c + 1, r) === 'route') && alea(c, r, 25) < 0.72) {
+          const [esp, , tons] = flore.allee;
+          const [x, z] = [c + 0.4 + alea(c, r, 26) * 0.2, r + 0.35 + alea(c, r, 27) * 0.2];
+          const taille = ESSENCES[esp].taille * (0.95 + alea(c, r, 28) * 0.25) * devant;
+          if (this.relief.peint(x, z, 0) < 0.1 && !this.occupe(x, z)) semer(esp, silhouette(esp, alea(c, r, 29)), { m: poser(x, z, this.relief.hauteur(x, z) - 0.02, taille, taille, i, 0.05), c: teindre(tons, alea(c, r, 29)) });
+        }
         /* l'ourlet : buissons des deux côtés de l'orée, et le bois tombé qu'on ne ramasse pas */
         const nBuissons = n === 'chemin' || n === 'route' || n === 'falaise' ? 0 : Math.floor((oree ? (n === 'foret' ? 1.3 : 1.1) : n === 'foret' ? 0.35 : n === 'prairie' && dense > 0.62 ? 0.3 : 0.07) * (this.fin ? 1 : 0.6) * flore.fourres + alea(c, r, 21));
         for (let k = 0; k < nBuissons; k++) {
