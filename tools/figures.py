@@ -133,7 +133,7 @@ def morceaux(rgb, al, fiche):
     trous, n = nd.label(~(al > 0.5))
     if n > 1:
         t = nd.sum_labels(np.ones_like(al), trous, range(1, n + 1))
-        petits = np.isin(trous, [k for k in range(1, n + 1) if t[k - 1] < 70])
+        petits = np.isin(trous, [k for k in range(1, n + 1) if t[k - 1] < (12 if 'dessin' in fiche else 70)])
         al = np.maximum(al, flou(petits.astype(np.float32), 0.6))
         al[petits] = 1
     return al
@@ -286,6 +286,40 @@ def anatomie(rgb, al, plan, cadre, fiche):
     }
 
 
+def deteindre(f, al, sur, brut, violet=False):
+    """Un poil, une plume, une mèche : leur teinte vient de la touffe dont ils sortent, jamais du fond ; leur clarté reste la leur."""
+    fine = (al > 0.25) & ~sur
+    c = np.dstack([f * sur[..., None], sur]).astype(np.float32)
+    reste = fine.copy()
+    for _ in range(60):
+        # de proche en proche le long du poil, sans sauter par-dessus le vide
+        m = nd.uniform_filter(c, (3, 3, 1))
+        neuf = reste & (m[..., 3] > 1e-4)
+        if not neuf.any():
+            break
+        c[neuf] = m[neuf] / m[neuf][:, 3:]
+        reste &= ~neuf
+    fine &= ~reste
+    c = c[..., :3]
+    # le fond n'apporte jamais de vert : il suffit de rendre le rouge et le bleu qu'il a mis en trop
+    v, cv = np.maximum(f[..., 1], 0.01), np.maximum(c[..., 1], 0.01)
+    trop = lisse(0.0, 0.05, np.minimum(f[..., 0], f[..., 2]) - f[..., 1] - np.maximum(np.minimum(c[..., 0], c[..., 2]) - c[..., 1], 0)) * fine
+    for i, jeu in ((0, 1.35), (2, 0.8)):
+        juste = np.minimum(f[..., i], v * np.maximum(1.08 * c[..., i] / cv, jeu))
+        f[..., i] += (juste - f[..., i]) * trop
+    if not violet:
+        # crin, fourrure, cheveux et cuir : sur une touffe chaude, le bleu ne dépasse pas le vert
+        chaud = lisse(1.0, 1.06, c[..., 0] / cv) * fine
+        juste = np.minimum(f[..., 2], v * np.clip(1.05 * c[..., 2] / cv, 0.55, 0.88))
+        f[..., 2] += (juste - f[..., 2]) * chaud
+    # à demi transparent ou presque fond, on ne sait plus ce qu'on voit : la couleur de la touffe
+    w = np.maximum(lisse(0.95, 0.6, al), brut) * fine
+    f = f + (c - f) * w[..., None]
+    vu = (al > 0.25) & ~reste
+    i = nd.distance_transform_edt(~vu, return_distances=False, return_indices=True)
+    return f[i[0], i[1]]
+
+
 def detourer(nom, fiche):
     """Un dessin de la vague 4 : le magenta du fond part, ce qu'il a déteint sur le bord aussi."""
     a = lire(f"{RACINE}/docs/reference/vague4/{fiche['dessin']}.webp")
@@ -299,12 +333,16 @@ def detourer(nom, fiche):
     # au cœur du dessin, une teinte rosée est de la peinture, pas du fond
     coeur = nd.binary_erosion(nd.binary_opening(al > 0.6, iterations=1), iterations=5)
     al[coeur & (al > 0.6)] = 1
+    # le fond vu à l'ombre, entre deux mèches, est encore du fond
+    brut = rose / np.maximum(np.maximum(rgb[..., 0], rgb[..., 2]), 0.1)
+    brut = (lisse(0.7, 0.92, brut) if 'violet' in fiche else lisse(0.45, 0.8, brut)) * ~coeur
+    al = np.minimum(al, 1 - brut)
     f = (rgb - (1 - al[..., None]) * fond) / np.maximum(al, 0.25)[..., None]
-    # un poil, une plume, une mèche : plus on est près du bord, moins on y tolère de rose
-    pres = lisse(9, 3, nd.distance_transform_edt(al > 0.5))
-    trop = np.maximum(np.minimum(f[..., 0], f[..., 2]) - f[..., 1] - propre * (1 - pres), 0) * np.maximum(~coeur, pres)
+    trop = np.maximum(np.minimum(f[..., 0], f[..., 2]) - f[..., 1] - propre, 0) * ~coeur
     f[..., 0] -= trop
     f[..., 2] -= trop
+    dedans = nd.distance_transform_edt(al > 0.5) > 16
+    f = deteindre(np.clip(f, 0, 1), al, coeur & (dedans | (rose < (propre - 0.045 if 'violet' in fiche else 0))), brut, 'violet' in fiche)
     if fiche.get('lueur') == 'bleu':
         # une flamme bleue à demi transparente a pris le rose du fond : elle n'a pas plus de rouge que de vert
         flamme = lisse(0.02, 0.12, f[..., 2] - f[..., 1]) * (1 - coeur)
