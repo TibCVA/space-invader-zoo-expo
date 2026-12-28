@@ -2647,225 +2647,262 @@
    "clef": "creature_ermitage_t1",
    "fichier": "creatures/ermitage_t1.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 93140
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 85974,
+   "sha256": "238224541427b420e683c7b50bb88dc43a9a4665fc31b1c5918706b80e261fdf"
   },
   {
    "clef": "creature_ermitage_t1_up",
    "fichier": "creatures/ermitage_t1_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 89418
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 87406,
+   "sha256": "628174d073382bff9f760d5b0366ab90b1e8b0b8d9c5dc64a703f272d411f510"
   },
   {
    "clef": "creature_ermitage_t2",
    "fichier": "creatures/ermitage_t2.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 91622
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 81142,
+   "sha256": "912c39e4461645fe8601410c0e098f605aa641adcd801653c340bc9bce11ae4e"
   },
   {
    "clef": "creature_ermitage_t2_up",
    "fichier": "creatures/ermitage_t2_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 140680
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 137112,
+   "sha256": "d84213b6a919e21d720bffd37812349dfa3696246fe3a6a397e604cd5539fda9"
   },
   {
    "clef": "creature_ermitage_t3",
    "fichier": "creatures/ermitage_t3.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 100022
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 80224,
+   "sha256": "33bb8d69eabfc9c4a89f560cce50606a459ad1fb1715823d9cc17964fb32c629"
   },
   {
    "clef": "creature_ermitage_t3_up",
    "fichier": "creatures/ermitage_t3_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 111364
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 89888,
+   "sha256": "966f8afad02a99a4be49769851b18ce2d3894e4b1d75bc7376d3aeb28bb06b7a"
   },
   {
    "clef": "creature_ermitage_t4",
    "fichier": "creatures/ermitage_t4.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 109206
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 88678,
+   "sha256": "8ffe7ff3a6c6a11aa933028c3169be3d99c7b09ed92088635038a1143ce64a16"
   },
   {
    "clef": "creature_ermitage_t4_up",
    "fichier": "creatures/ermitage_t4_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 91318
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 75522,
+   "sha256": "81a44108c3147966b94c4d48a1d3db98189a1849a0f6ef24cd348e75937591f8"
   },
   {
    "clef": "creature_ermitage_t5",
    "fichier": "creatures/ermitage_t5.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 110786
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 87618,
+   "sha256": "2186b6e3906b6aa060fa56d7a69c7e5e40cdfcadd092ae3a4c922588e1ebdd38"
   },
   {
    "clef": "creature_ermitage_t5_up",
    "fichier": "creatures/ermitage_t5_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 131276
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 98404,
+   "sha256": "46be5561486f97711ecdcff0887ffff5ee5678ab28b751d002b2b2e4dd63145a"
   },
   {
    "clef": "creature_ermitage_t6",
    "fichier": "creatures/ermitage_t6.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 122796
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 109498,
+   "sha256": "5084ed240f296ad63015c80f3a5fe3ec99b6f0e51a3b7ff642d42356752774cf"
   },
   {
    "clef": "creature_ermitage_t6_up",
    "fichier": "creatures/ermitage_t6_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 139854
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 114750,
+   "sha256": "581db6a5cbb59e513518e7d9220e20d7d369b8aa1ddb2166b98d32a499a51ba2"
   },
   {
    "clef": "creature_ermitage_t7",
    "fichier": "creatures/ermitage_t7.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 129548
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 117486,
+   "sha256": "3185ae9d37cecbebcc79373e5dfa68aadb6e0a255e25d1dfa036dfa7813efc28"
   },
   {
    "clef": "creature_ermitage_t7_up",
    "fichier": "creatures/ermitage_t7_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 101340
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 113606,
+   "sha256": "fe360351ecf97f57659eb9ba53e31c1b053910af7bcb4b2c2a9e001f24912ab5"
   },
   {
    "clef": "creature_granit_t1",
    "fichier": "creatures/granit_t1.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 82716
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 71660,
+   "sha256": "028da4f6d504114e6af3d8e5f605b62215a87890b7aa73680fac3ba0961fe773"
   },
   {
    "clef": "creature_granit_t1_up",
    "fichier": "creatures/granit_t1_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 86162
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 71890,
+   "sha256": "5c24fd702fa4641337d2b874caab17fca90dec4a296afd60128dbf0caa2c6040"
   },
   {
    "clef": "creature_granit_t2",
    "fichier": "creatures/granit_t2.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 74022
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 65036,
+   "sha256": "640ae235bf292b7ef9e801ec287ff81f664241267925e6326278a865fe051cb9"
   },
   {
    "clef": "creature_granit_t2_up",
    "fichier": "creatures/granit_t2_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 91150
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 94418,
+   "sha256": "db0d6dffe5e03832da4720aecd0570bd3e3e6ee64ce6ec4d1ce6c0e2e226ad70"
   },
   {
    "clef": "creature_granit_t3",
    "fichier": "creatures/granit_t3.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 88048
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 83390,
+   "sha256": "79ccd03620565fd70c6fc99e8533e8dcfec8775637c1135122ef8ceec7f377ee"
   },
   {
    "clef": "creature_granit_t3_up",
    "fichier": "creatures/granit_t3_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 78942
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 71280,
+   "sha256": "504adcda235e5800aea5d3035816a063a1e7dbf9bf8e92b247441b21145f3413"
   },
   {
    "clef": "creature_granit_t4",
    "fichier": "creatures/granit_t4.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 83710
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 77240,
+   "sha256": "c4a42897a9e41d5e707ddc29b6892235cef5ecd9e14ea7fbef31dcf3afcaa589"
   },
   {
    "clef": "creature_granit_t4_up",
    "fichier": "creatures/granit_t4_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 85190
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 106728,
+   "sha256": "1489dd564f6da5ff210a6f0084a5ec17bcc0e7a4622dbdb601912d7355bc8fc1"
   },
   {
    "clef": "creature_granit_t5",
    "fichier": "creatures/granit_t5.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 107484
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 105246,
+   "sha256": "0745a96bbf02d25140379803e80a2b2c051135d7e2bcdff055931bcadc5da45e"
   },
   {
    "clef": "creature_granit_t5_up",
    "fichier": "creatures/granit_t5_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 92752
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 101952,
+   "sha256": "55a4fc0944d7c5177c2e6a6a6a6e49d062a925a54acdfbebb958854d6f35c45c"
   },
   {
    "clef": "creature_granit_t6",
    "fichier": "creatures/granit_t6.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 113004
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 106954,
+   "sha256": "e16fb51fb2398bd8ebe82ca9c0797ed4823748069302d1433b08df24160b7cd6"
   },
   {
    "clef": "creature_granit_t6_up",
    "fichier": "creatures/granit_t6_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 114818
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 101508,
+   "sha256": "c624448be5fd41f4e56fd497c09eb2a7a4d4a3dd48964d7aafdc4eefd5d5e322"
   },
   {
    "clef": "creature_granit_t7",
    "fichier": "creatures/granit_t7.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 127108
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 115034,
+   "sha256": "5203e390283264e980ea5681dfefc252aa2d3a3a4dd7fab3b5ce1dbc18325e6e"
   },
   {
    "clef": "creature_granit_t7_up",
    "fichier": "creatures/granit_t7_up.webp",
    "categorie": "creature",
-   "largeur": 512,
-   "hauteur": 512,
-   "octets": 136830
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 113720,
+   "sha256": "6c44032c26576724eb91d8fcfd5227a34da00c4a762913e77e2c58afc2d0935d"
+  },
+  {
+   "clef": "creature_heros_ermitage",
+   "fichier": "creatures/heros_ermitage.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 94460,
+   "sha256": "b503b3f1be090d8f3858d74d5c64376ea674e9cbc40d2e036efa2cc27a589e44"
   }
  ]
 }

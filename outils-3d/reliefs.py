@@ -1,10 +1,11 @@
 """Relief des peintures : profondeur estimée localement (Depth Anything V2 Small, Apache-2.0).
 
-    python reliefs.py apps/client/public/img creatures decor carte batiments
+    python reliefs.py apps/client/public/img decor carte batiments
 
 Pour chaque dessin détouré, écrit `relief/<nom>.webp` à côté : rouge = profondeur
 normalisée dans la silhouette (1 = vers le spectateur), vert = épaisseur (distance
 adoucie au contour). Les reliefs déjà là sont gardés, sauf avec `--tout`. Aucune image ne quitte la machine.
+Les créatures ont leur propre chaîne, à quatre canaux : tools/figures.py.
 """
 import sys, os, glob, time
 import numpy as np, torch
