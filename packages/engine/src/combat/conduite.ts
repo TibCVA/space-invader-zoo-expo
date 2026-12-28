@@ -18,7 +18,7 @@ import { reachMap } from './move.js';
 import { refusDeFuir } from './placement.js';
 import { SIEGE_GATE_ROW, SIEGE_WALL_COL, fortificationAt, fortificationUid, isFortification } from './siege.js';
 import { canCastSpell, degatsDuSort, selonLArt, spellPowerOf, spellTargets, type SpellSuggestion, type SpellTarget } from './spells.js';
-import { FX, effectiveInitiative, effectiveSpeed, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
+import { FX, effectiveInitiative, effectiveSpeed, findEffect, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
 
 /** Réglages de la conduite, en pour cent sauf mention contraire. */
 export const CONDUITE = {
@@ -213,8 +213,8 @@ function valeurDuSort(state: GameState, combat: CombatState, side: 0 | 1, spell:
   const touchees = spellTargets(combat, spell, side, target);
   const amis = touchees.filter((u) => u.side === side);
   const ennemis = touchees.filter((u) => u.side !== side);
-  /* Un point d'attaque ou de défense déplace les coups de 4,5 %, et une bataille se joue surtout sur les trois rounds à venir. */
-  const duree = (turns: number): number => Math.min(3, turns);
+  /* Une bataille se joue surtout sur les trois rounds à venir, et un charme encore actif ne se cumule pas : seuls comptent les rounds gagnés. */
+  const rounds = (u: CombatUnit, effet: string, turns: number): number => Math.max(0, Math.min(3, turns) - (findEffect(u, effet)?.turnsLeft ?? 0));
   const pris = (u: CombatUnit): number => Math.max(...livingUnits(combat, autre(u.side)).map((e) => coup(combat, e, u)), 0);
   const somme = (l: readonly CombatUnit[], f: (u: CombatUnit) => number): number => l.reduce((n, u) => n + f(u), 0);
   let total = 0;
@@ -234,22 +234,21 @@ function valeurDuSort(state: GameState, combat: CombatState, side: 0 | 1, spell:
       }
       case 'buff':
       case 'debuff': {
-        const l = e.kind === 'buff' ? amis : ennemis;
-        const n = Math.abs(e.value) * duree(e.turns);
-        if (e.stat === 'attack') total += Math.floor(somme(l, (u) => rendement(combat, u) * 45 * n) / 1000);
-        else if (e.stat === 'defense') total += Math.floor(somme(l, (u) => pris(u) * 45 * n) / 1000);
-        /* Vitesse et initiative : une demi-part d'attaque, elles n'aident qu'à arriver. */
-        else total += Math.floor(somme(l, (u) => rendement(combat, u) * 20 * n) / 1000);
+        /* Un point d'attaque ou de défense déplace les coups de 4,5 % ; vitesse et initiative n'aident qu'à arriver. */
+        const poids = e.stat === 'attack' || e.stat === 'defense' ? 45 : 20;
+        const enJeu = e.stat === 'defense' ? pris : (u: CombatUnit): number => rendement(combat, u);
+        total += Math.floor((somme(e.kind === 'buff' ? amis : ennemis, (u) => enJeu(u) * rounds(u, `sort:${spell.id}:${e.stat}`, e.turns)) * Math.abs(e.value) * poids) / 1000);
         break;
       }
       case 'shield':
-        total += Math.floor((somme(amis, pris) * e.bp * duree(e.turns)) / 20000);
+        total += Math.floor((somme(amis, (u) => pris(u) * rounds(u, FX.shield, e.turns)) * e.bp) / 20000);
         break;
       case 'root':
-        total += Math.floor(somme(ennemis, (u) => (tireur(combat, u) || isEngaged(combat, u) ? 0 : rendement(combat, u) * e.turns)) / 2);
+        total += Math.floor(somme(ennemis, (u) => (tireur(combat, u) || isEngaged(combat, u) ? 0 : rendement(combat, u) * rounds(u, FX.root, e.turns))) / 2);
         break;
       case 'blind':
-        total += Math.floor(somme(ennemis, (u) => rendement(combat, u) * e.turns) * 0.7);
+        /* Le premier coup reçu rend la vue : on n'y gagne guère qu'un passage. */
+        total += Math.floor(somme(ennemis, (u) => (hasEffect(u, FX.blind) ? 0 : rendement(combat, u))) / 2);
         break;
       case 'summon':
         total += Math.floor(selonLArt(hero, 'summonBp', e.base + e.perMystique * power) * creatureDef(e.creature, combat).power * 0.7);

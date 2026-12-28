@@ -9,7 +9,7 @@
  */
 import { pathToFileURL } from 'node:url';
 import { CREATURES, HEROES } from '@auvergne/content';
-import { REGLES_DU_JOUR, autoResolve, heroCombatBonuses, primaryWeights, skillEffects, sortsDeLaGuilde, type ArmyStack, type FactionId, type HeroInstance, type HeroId, type SkillRank, type Terrain } from '@auvergne/engine';
+import { REGLES_DU_JOUR, autoResolve, createRng, heroCombatBonuses, nextInt, primaryWeights, skillEffects, sortsDeLaGuilde, type ArmyStack, type FactionId, type HeroInstance, type HeroId, type SkillRank, type Terrain } from '@auvergne/engine';
 import { makeBattle, makeHero } from '@auvergne/engine/combat/testkit';
 import { bootstrapEngine } from '@auvergne/game';
 
@@ -38,6 +38,15 @@ export function armee(clan: FactionId, e: Etape): Armee {
     const creature = `${clan}_t${String(i + 1)}${e.ameliores ? '_up' : ''}`;
     return i < e.rangs ? { creature, count: CREATURES[creature]!.growth * e.semaines } : null;
   });
+}
+
+/**
+ * Deux armées ne sont jamais jumelles : chaque troupe varie de 15 % en plus ou en moins. Sans cela, une dizaine de
+ * batailles presque identiques décident d'un pourcentage entier, et le moindre réglage le fait sauter de 0 à 100.
+ */
+function varier(a: Armee, graine: number): Armee {
+  const des = createRng(graine);
+  return a.map((s) => s && { ...s, count: Math.max(1, Math.round((s.count * nextInt(des, 85, 115)) / 100)) });
 }
 
 const GUERRIERS: readonly HeroId[] = ['paul', 'jean', 'matthieu', 'roxane', 'georges', 'gustave'];
@@ -77,6 +86,8 @@ export interface Reglage {
   terrain?: Terrain;
   /** palier de muraille d'un siège, 1 à 4 */
   murs?: number;
+  /** la première armée attaque toujours ; sinon, une fois sur deux */
+  assaut?: boolean;
   capitaines?: (graine: number) => [HeroInstance, HeroInstance];
 }
 export interface Bilan {
@@ -89,15 +100,15 @@ export interface Bilan {
   mana: number;
 }
 
-/** Fait battre deux armées `n` fois ; hors siège, chacune attaque une fois sur deux. */
+/** Fait battre deux armées `n` fois, chacune à son tour à l'attaque ; dans un siège ou un `assaut`, toujours la première. */
 export function duels(a: Armee, b: Armee, n: number, r: Reglage): Bilan {
   const total = { victoires: 0, rounds: 0, enlisees: 0, fuites: 0, mana: 0 };
   let joues = 0;
   for (let i = 0; i < n; i++) {
-    for (const inverse of r.murs ? [false] : [false, true]) {
+    for (const inverse of r.assaut ? [false] : [false, true]) {
       const seed = 1000 + i * 17 + (inverse ? 7 : 0);
       const chefs = r.capitaines?.(seed);
-      const [x, y] = inverse ? [b, a] : [a, b];
+      const [x, y] = inverse ? [varier(b, seed), varier(a, seed + 1)] : [varier(a, seed), varier(b, seed + 1)];
       const [hx, hy] = chefs ? (inverse ? [chefs[1], chefs[0]] : chefs) : [undefined, undefined];
       const avant = chefs ? chefs[0].mana : 0;
       const { state, combat } = makeBattle({
@@ -105,8 +116,8 @@ export function duels(a: Armee, b: Armee, n: number, r: Reglage): Bilan {
         regles: r.regles,
         terrain: r.terrain ?? 'prairie',
         region: 'pays_noiretable',
-        attackerArmy: structuredClone(x),
-        defenderArmy: structuredClone(y),
+        attackerArmy: x,
+        defenderArmy: y,
         ...(hx && hy ? { attackerHero: { ...hx, owner: 'P1' }, defenderHero: { ...hy, owner: 'P2' } } : {}),
         ...(r.murs ? { siege: true, place: { walls: r.murs, towers: [0, 0, 2, 4][r.murs - 1]!, faction: 'granit' } } : {}),
       });
@@ -132,7 +143,7 @@ const tourner = <T>(l: readonly T[], i: number): T => l[i % l.length]!;
 
 function clans(n: number, regles: number): void {
   const terrains: Terrain[] = ['prairie', 'foret', 'rocher', 'pente', 'humide', 'lande'];
-  console.log('\nLES DEUX CLANS — batailles gagnées par l’Ermitage, armées de même croissance (visé : 40 à 60 % en prairie)');
+  console.log('\nLES DEUX CLANS — batailles gagnées par l’Ermitage, armées de même croissance (visé : 40 à 60 % en prairie, 25 à 75 % ailleurs)');
   console.log(''.padEnd(28) + [...terrains, 'capitaines', 'rounds', 'enlisées'].map((t) => t.padStart(10)).join(''));
   for (const [k, e] of ETAPES.entries()) {
     const [er, gr] = [armee('ermitage', e), armee('granit', e)];
@@ -144,31 +155,32 @@ function clans(n: number, regles: number): void {
 }
 
 function sieges(n: number, regles: number): void {
-  console.log('\nLES SIÈGES — armées égales du même clan (visé : 12 rounds au plus, assaillant de 25 % à moins qu’en plaine)');
+  console.log('\nLES SIÈGES — part de l’assaillant, armées égales du même clan (visé : 25 % au moins, sans dépasser la plaine de beaucoup, 12 rounds au plus)');
   console.log(''.padEnd(28) + ['plaine', 'rounds', 'palissade', 'rounds', 'rempart', 'rounds', 'tours', 'rounds', 'château', 'rounds'].map((t) => t.padStart(10)).join(''));
-  for (const e of ETAPES.filter((_, i) => i > 0)) {
+  const juges: { v: number; r: number }[] = [];
+  for (const [k, e] of ETAPES.entries()) {
+    if (k === 0) continue;
     const cases = [0, 1, 2, 3, 4].map((murs) => {
-      const l = (['granit', 'ermitage'] as const).map((c) => {
-        const troupe = armee(c, e);
-        /* En plaine, l'assaillant est la première armée : on ne retourne pas, on compare ce qui est comparable. */
-        return duels(troupe, troupe, Math.ceil(n / 2), { regles, ...(murs ? { murs } : {}) });
-      });
-      return { v: (l[0]!.victoires + l[1]!.victoires) / 2, r: (l[0]!.rounds + l[1]!.rounds) / 2 };
+      const l = (['granit', 'ermitage'] as const).map((c) => duels(armee(c, e), armee(c, e), n, { regles, assaut: true, ...(murs ? { murs } : {}) }));
+      return { v: (l[0]!.victoires + l[1]!.victoires) / 2, r: (l[0]!.rounds + l[1]!.rounds) / 2, juge: murs > 0 && (murs <= 2 || k >= 3) };
     });
-    console.log(e.nom.padEnd(28) + cases.map((c, i) => pc(c.v, i ? entre(25, 50) : () => true) + nb(c.r).padStart(10)).join(''));
+    juges.push(...cases.filter((c) => c.juge));
+    console.log(e.nom.padEnd(28) + cases.map((c) => pc(c.v, (v) => !c.juge || v >= 25) + nb(c.r).padStart(10)).join(''));
   }
+  const m = (f: (c: { v: number; r: number }) => number): number => juges.reduce((s, c) => s + f(c), 0) / juges.length;
+  console.log(`En moyenne, l’assaillant l’emporte ${Math.round(m((c) => c.v))} fois sur cent, en ${m((c) => c.r).toFixed(1)} rounds (sans compter les armées de deux ou trois semaines devant des tours : personne n’y va).`);
 }
 
 function heros(n: number, regles: number): void {
   console.log('\nMAGE CONTRE GUERRIER — armées égales du même clan, même niveau (visé : le mage gagne 45 à 55 %)');
-  console.log(''.padEnd(28) + ['granit', 'ermitage', 'moyenne', 'rounds', 'mana usé'].map((t) => t.padStart(10)).join(''));
+  console.log(''.padEnd(30) + ['granit', 'ermitage', 'moyenne', 'rounds', 'mana usé'].map((t) => t.padStart(10)).join(''));
   for (const [niveau, k] of [[5, 1], [9, 3], [13, 4], [17, 5]] as const) {
     const l = (['granit', 'ermitage'] as const).map((c) => {
       const troupe = armee(c, ETAPES[k]!);
       return duels(troupe, troupe, n, { regles, capitaines: (g) => [capitaine('H1', 'P1', tourner(MAGES, g), niveau, g), capitaine('H2', 'P2', tourner(GUERRIERS, g * 5), niveau, g)] });
     });
     const m = (f: (b: Bilan) => number): number => (f(l[0]!) + f(l[1]!)) / 2;
-    console.log(`niveau ${niveau}, ${ETAPES[k]!.nom}`.padEnd(38).slice(0, 38) + '\n' + ''.padEnd(28) + l.map((b) => pc(b.victoires, entre(35, 65))).join('') + pc(m((b) => b.victoires), entre(45, 55)) + nb(m((b) => b.rounds)).padStart(10) + pc(m((b) => b.mana), () => true));
+    console.log(`niv. ${niveau}, ${ETAPES[k]!.nom.replace('semaines', 'sem.')}`.padEnd(30) + l.map((b) => pc(b.victoires, entre(35, 65))).join('') + pc(m((b) => b.victoires), entre(45, 55)) + nb(m((b) => b.rounds)).padStart(10) + pc(m((b) => b.mana), () => true));
   }
 }
 

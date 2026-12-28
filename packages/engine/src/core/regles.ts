@@ -6,7 +6,7 @@
  * à `Regles`, lui donner sa valeur d'avant dans `REGLES[1]` et la nouvelle dans la dernière ; ne jamais modifier une
  * colonne déjà jouée en ligne, ne jamais comparer un numéro ailleurs qu'ici.
  */
-import type { CombatState, CreatureAbility, CreatureDef, CreatureId, GameState, SpellEffect, SpellId } from '../types.js';
+import type { CombatState, CreatureAbility, CreatureDef, CreatureId, GameState, SpellId } from '../types.js';
 
 /** Ce qu'une créature a de changé ; une capacité citée remplace celle du même genre, les autres restent. */
 export type RetoucheDeCreature = Partial<Pick<CreatureDef, 'hp' | 'attack' | 'defense' | 'dmgMin' | 'dmgMax' | 'speed' | 'initiative' | 'shots' | 'abilities'>>;
@@ -29,14 +29,20 @@ export interface Regles {
   readonly ordinateurAvise: boolean;
   /** Chance d'élan ou de flottement par point de moral. */
   readonly moralBp: number;
+  /** Mémoire de la Forêt : attaque, vitesse et dégâts en plus sous la futaie, défense des plus gros dans les rochers. */
+  readonly memoire: { readonly attaque: number; readonly vitesse: number; readonly degatsBp: number; readonly rocher: number };
   /** « Chez soi » protège aussi, au lieu de n'aider qu'à frapper. */
   readonly chezSoiProtege: boolean;
   /** Lus par `creatureDef` et `spellDef` : moteur, ordinateur et fiches de l'écran voient les mêmes chiffres. */
   readonly creatures: Readonly<Record<CreatureId, RetoucheDeCreature>>;
-  readonly sorts: Readonly<Record<SpellId, readonly SpellEffect[]>>;
+  /** Dégâts ou soins d'un sort : le socle, et ce qu'y ajoute chaque point de Mystique. */
+  readonly sorts: Readonly<Record<SpellId, readonly [number, number]>>;
 }
 
 const chezSoi = (terrain: 'foret' | 'rocher', attackBp: number, defenseBp: number): CreatureAbility => ({ kind: 'terrain_bonus', terrain, attackBp, defenseBp });
+
+/** Un élan de huit cases donne tout ce qu'une charge peut donner. */
+const charge = (perHex: number): CreatureAbility => ({ kind: 'charge_bonus', perHex, max: 8 * perHex });
 
 const REGLES: Readonly<Record<number, Regles>> = {
   1: {
@@ -49,6 +55,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     fuite: false,
     ordinateurAvise: false,
     moralBp: 1500,
+    memoire: { attaque: 1, vitesse: 1, degatsBp: 1000, rocher: 2 },
     chezSoiProtege: false,
     creatures: {},
     sorts: {},
@@ -63,14 +70,33 @@ const REGLES: Readonly<Record<number, Regles>> = {
     fuite: true,
     ordinateurAvise: true,
     moralBp: 600,
+    memoire: { attaque: 0, vitesse: 1, degatsBp: 0, rocher: 1 },
     chezSoiProtege: true,
     creatures: {
+      granit_t5: { abilities: [charge(300)] },
+      granit_t5_up: { abilities: [charge(400)] },
+      granit_t6: { abilities: [charge(300)] },
+      granit_t6_up: { abilities: [charge(300)] },
       ermitage_t3: { abilities: [chezSoi('foret', 1500, 500)] },
       ermitage_t3_up: { abilities: [chezSoi('foret', 2000, 1000)] },
-      ermitage_t6: { abilities: [chezSoi('rocher', 500, 2000)] },
-      ermitage_t6_up: { abilities: [chezSoi('rocher', 500, 2500), { kind: 'siege_bonus', bp: 2500 }] },
+      ermitage_t4: { hp: 32, dmgMin: 5, dmgMax: 8 },
+      ermitage_t4_up: { hp: 38, dmgMin: 7, dmgMax: 10 },
+      ermitage_t5: { dmgMin: 12, dmgMax: 19 },
+      ermitage_t6: { hp: 135, abilities: [chezSoi('rocher', 0, 1000)] },
+      ermitage_t6_up: { abilities: [chezSoi('rocher', 500, 1000), { kind: 'boulder', uses: 2, damage: 18 }, { kind: 'siege_bonus', bp: 2500 }] },
     },
-    sorts: {},
+    sorts: {
+      braises_1: [10, 5],
+      braises_4: [35, 40],
+      braises_6: [60, 55],
+      braises_7: [40, 30],
+      braises_8: [60, 40],
+      sources_3: [30, 30],
+      sources_5: [50, 50],
+      sources_7: [40, 25],
+      sources_8: [60, 30],
+      racines_2: [8, 5],
+    },
   },
 };
 

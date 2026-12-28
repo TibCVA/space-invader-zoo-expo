@@ -19,6 +19,7 @@ import type {
   PlayerId,
   Terrain,
 } from '../types.js';
+import { regles } from '../core/regles.js';
 import { areAdjacent, hexDistance, hexEquals, inBounds, neighbors } from './hex.js';
 import { creatureDef } from './content.js';
 
@@ -64,13 +65,11 @@ export const COMBAT_TUNING = {
   oathSpeedMalus: 1,
 
   /** Mémoire de la Forêt (Ermitage). */
-  forestAttackBp: 1000,
   forestDefenseBp: 1000,
   heightRangedBp: 800,
   rainFlankBp: 1000,
   rainInitiative: 1,
   springHealBp: 2000,
-  rockyColossusDefense: 2,
 
   /** Météo. */
   weatherRainRangedBp: -800,
@@ -361,7 +360,7 @@ function sumStat(unit: CombatUnit, stat: string): number {
 
 export function effectiveAttack(combat: CombatState, unit: CombatUnit): number {
   let a = unit.attack + sumStat(unit, 'attack');
-  if (hasEffect(unit, FX.forest)) a += 1;
+  if (hasEffect(unit, FX.forest)) a += regles(combat).memoire.attaque;
   if (a < 0) a = 0;
   return a;
 }
@@ -370,7 +369,7 @@ export function effectiveAttack(combat: CombatState, unit: CombatUnit): number {
 export function baseDefense(combat: CombatState, unit: CombatUnit): number {
   let d = unit.defense + sumStat(unit, 'defense');
   if (hasEffect(unit, FX.oath)) d += COMBAT_TUNING.oathDefenseBonus;
-  if (hasEffect(unit, FX.rocky)) d += COMBAT_TUNING.rockyColossusDefense;
+  if (hasEffect(unit, FX.rocky)) d += regles(combat).memoire.rocher;
   if (d < 0) d = 0;
   return d;
 }
@@ -386,7 +385,7 @@ export function effectiveSpeed(combat: CombatState, unit: CombatUnit): number {
   const def = unitDef(unit);
   let s = unit.speed + sumStat(unit, 'speed');
   if (hasEffect(unit, FX.oath)) s -= COMBAT_TUNING.oathSpeedMalus;
-  if (hasEffect(unit, FX.forest)) s += 1;
+  if (hasEffect(unit, FX.forest)) s += regles(combat).memoire.vitesse;
   if (hasEffect(unit, FX.slow)) s -= COMBAT_TUNING.slowSpeedMalus;
   if (combat.weather === 'vent' && def.flying) s += COMBAT_TUNING.weatherWindFlySpeed;
   if (combat.weather === 'givre' && combat.terrain === 'foret') s += COMBAT_TUNING.weatherFrostSpeed;

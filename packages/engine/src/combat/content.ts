@@ -101,8 +101,10 @@ export function spellDef(id: SpellId, de: SelonRegles = {}): SpellDef | null {
   const def = provider?.spell?.(id);
   if (!def) return null;
   const r = regles(de);
-  const effects = r.sorts[id];
-  return effects ? retouche(def, r.numero, () => ({ ...def, effects: effects.slice() })) : def;
+  const force = r.sorts[id];
+  if (!force) return def;
+  const [base, perMystique] = force;
+  return retouche(def, r.numero, () => ({ ...def, effects: def.effects.map((e) => (e.kind === 'damage' || e.kind === 'heal' ? { ...e, base, perMystique } : e)) }));
 }
 
 /** Définition d'un artefact, ou `null`. */

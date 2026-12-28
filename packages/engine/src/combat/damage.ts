@@ -277,7 +277,7 @@ export function planDamage(
     add(`Cible chez elle (${combat.terrain})`, -abri.defenseBp);
   }
   if (hasEffect(attacker, FX.forest)) {
-    add('Mémoire de la Forêt : futaie', COMBAT_TUNING.forestAttackBp);
+    add('Mémoire de la Forêt : futaie', regles(combat).memoire.degatsBp);
   }
   if (hasEffect(target, FX.forest) && ranged) {
     add('Cible camouflée sous la futaie', -COMBAT_TUNING.forestDefenseBp);
