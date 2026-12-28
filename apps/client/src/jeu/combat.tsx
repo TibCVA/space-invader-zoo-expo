@@ -2,8 +2,8 @@
 import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
-import { ARTIFACTS, HEROES, provocation, replique, SPELLS } from '@auvergne/content';
-import { HERO_DOWN_DAYS, HERO_RECALL_COST, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel } from '@auvergne/engine';
+import { ARTIFACTS, HEROES, provocation, replique } from '@auvergne/content';
+import { HERO_DOWN_DAYS, HERO_RECALL_COST, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, reachableHexes, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, ResourceKey, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
@@ -484,7 +484,7 @@ function FichePile({ u, fermer }: { u: CombatUnit; fermer: () => void }): ReactE
 
 function Sorts({ g, c, camp, fermer, prendre }: { g: GameState; c: CombatState; camp: Camp; fermer: () => void; prendre: (s: SpellDef) => void }): ReactElement {
   const h = heroOfSide(g, c, camp)!;
-  const l = h.spells.map((x) => SPELLS[x]).filter((s): s is SpellDef => s !== undefined && s.scope !== 'aventure').sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  const l = h.spells.map((x) => spellDef(x, c)).filter((s): s is SpellDef => s !== null && s.scope !== 'aventure').sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
   return (
     <Fenetre titre="Grimoire" icone={<Icon name="livre" size={34} />} onFermer={fermer} large={760} pied={<span className="res ton-bleu" style={{ marginRight: 'auto' }}><Icon name="goutte" size={20} /> {h.mana} points de mana</span>}>
       {l.length ? (

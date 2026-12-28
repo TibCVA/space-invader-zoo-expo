@@ -180,6 +180,10 @@ describe('CommandSchema', () => {
     },
     { type: 'CombatAction', action: { kind: 'cast', spell: 'braises_2', target: 'B2' } },
     { type: 'CombatAction', action: { kind: 'surrender' } },
+    { type: 'CombatAction', action: { kind: 'flee' } },
+    { type: 'CombatAction', action: { kind: 'place', unit: 'A1', to: { col: 1, row: 4 } } },
+    { type: 'CombatAction', action: { kind: 'start' } },
+    { type: 'CombatAction', action: { kind: 'aim', target: 'F11_5' } },
     { type: 'StartGame', setup: validSetup() },
   ];
 

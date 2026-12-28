@@ -1,9 +1,11 @@
 /** Le codex du Forez : tout ce qu'on peut croiser, recruter, porter ou subir. */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ANECDOTES, ANECDOTE_TREVE, ARTIFACT_LIST, BUILDING_LIST, COUSINS, CREATURE_LIST, DOYENNES, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
+import { REGLES_DU_JOUR, spellDef } from '@auvergne/engine';
 import { effetTexte } from '../logique/effets.js';
 import { specialiteDe } from '../logique/specialites.js';
 import { RANGS } from '../screens/format.js';
+import { getState } from '../state/store.js';
 import { Cout, Fenetre, FicheCreature, Icon, Onglets, sonner } from '../ui/bases.js';
 import { apport, imgBatiment } from './cite.js';
 import { imgDame } from './dames.js';
@@ -44,7 +46,7 @@ function notices(r: Rayon): Notice[] {
     case 'batiments':
       return BUILDING_LIST.map((b) => ({ clef: `${b.faction}:${b.id}`, nom: b.name, sous: b.faction === 'commun' ? 'Toutes les cités' : maison(b.faction), image: <Peint src={imgBatiment(b.id)} />, corps: () => <><Peint src={imgBatiment(b.id)} h={210} /><p className="conte">{b.description}</p><p className="ton-vert">{apport(b.id)}</p><Cout cout={b.cost} />{b.requires.length ? <p className="petit doux">Demande d’abord : {b.requires.map((x) => BUILDING_LIST.find((y) => y.id === x)?.name ?? x).join(', ')}</p> : null}</> }));
     case 'sorts':
-      return [...SPELL_LIST].sort((a, b) => a.level - b.level).map((s) => ({ clef: s.id, nom: s.name, sous: `Cercle ${s.level} · ${SPELL_SCHOOL_LABELS[s.school]}`, image: <Icon name={s.icon} size={72} />, corps: () => <div style={{ textAlign: 'center' }}><Icon name={s.icon} size={120} /><p className="ton-bleu">{s.cost} points de mana, {s.scope === 'aventure' ? 'sur la carte' : s.scope === 'combat' ? 'en combat' : 'partout'}</p><p>{s.description}</p>{s.effects.map((e, i) => <p key={i} className="petit doux">{effetTexte(e as never)}</p>)}</div> }));
+      return [...SPELL_LIST].sort((a, b) => a.level - b.level).map((s) => ({ clef: s.id, nom: s.name, sous: `Cercle ${s.level} · ${SPELL_SCHOOL_LABELS[s.school]}`, image: <Icon name={s.icon} size={72} />, corps: () => <div style={{ textAlign: 'center' }}><Icon name={s.icon} size={120} /><p className="ton-bleu">{s.cost} points de mana, {s.scope === 'aventure' ? 'sur la carte' : s.scope === 'combat' ? 'en combat' : 'partout'}</p><p>{s.description}</p>{(spellDef(s.id, getState().game ?? { regles: REGLES_DU_JOUR }) ?? s).effects.map((e, i) => <p key={i} className="petit doux">{effetTexte(e as never)}</p>)}</div> }));
     case 'artefacts':
       return ARTIFACT_LIST.map((a) => ({ clef: a.id, nom: a.name, sous: NOMS_RARETE[a.rarity] ?? a.rarity, image: <Icon name={a.icon} size={72} />, corps: () => <div style={{ textAlign: 'center' }}><Icon name={a.icon} size={120} /><p className="conte">{a.lore}</p>{a.effects.map((e, i) => <p key={i} className="ton-vert petit">{effetTexte(e as never)}</p>)}</div> }));
     case 'talents':

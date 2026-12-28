@@ -25,6 +25,7 @@ import {
   soireeDe,
   weekOf,
   weeklyUsesLeft,
+  terrainAt,
   treveJusquau,
   visionOf,
   type ArmyStack,
@@ -33,12 +34,13 @@ import {
   type MapCoord,
   type MapObject,
   type ResourceKey,
+  type Terrain,
   type WorldMap,
   townFortification,
   type TownState,
 } from '@auvergne/engine';
 
-import { armyPowerOf, considerEngagement, profileArmy, type EngagementKind } from './army.js';
+import { armyPowerOf, considerEngagement, profileArmy, type ArmyProfile, type EngagementKind } from './army.js';
 import { CARTE_DE_REGLAGE, bp, cells, grandPays, sameCell, travelEstimate, type Perception } from './common.js';
 import { plancherDeGarnison } from './evaluate.js';
 import { meneLaCampagne } from './hero.js';
@@ -259,7 +261,8 @@ export function rankTargets(
   const role = options.role ?? 'tete';
   const tete = role === 'tete';
   const nous = armyPowerOf(hero.army);
-  const profil = profileArmy(hero.army, hero);
+  /** Le portrait de notre armée, un par sol : on y revient pour chaque cible. */
+  const profils = new Map<Terrain, ArmyProfile>();
   const perDay = Math.max(1, hero.movementMax);
   const compte = compteDuSoir(state);
   /* La grande carte se joue souvent au-delà du terme prévu : une mine y vaut toujours deux semaines de rente. */
@@ -292,8 +295,12 @@ export function rankTargets(
     let guard = gardeSupposee;
     if (garde) guard = armyPowerOf(garde);
     if (guard > 0) {
+      const terrain = terrainAt(world, t.at.col, t.at.row);
+      const lieu = { regles: state.regles, terrain };
+      const profil = profils.get(terrain) ?? profileArmy(hero.army, hero, lieu);
+      profils.set(terrain, profil);
       const defenseur = garde
-        ? profileArmy(garde, t.enemyHero ? state.heroes[t.enemyHero] : place ? capitaineDe(state, place) : null)
+        ? profileArmy(garde, t.enemyHero ? state.heroes[t.enemyHero] : place ? capitaineDe(state, place) : null, lieu)
         : { hp: Math.trunc(guard / 18), rawDamage: Math.trunc(guard / 26), attack: 10, defense: 10, initiative: 10, shooterBp: 0, power: guard, stacks: 1 };
       const walls = place ? townFortification(place).walls : 0;
       const verdict = considerEngagement(profil, defenseur, engagement, profile, { siege: walls > 0, walls });

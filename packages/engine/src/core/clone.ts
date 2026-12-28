@@ -214,6 +214,7 @@ export function cloneObject(o: MapObject): MapObject {
 export function cloneCombatUnit(u: CombatUnit): CombatUnit {
   return {
     uid: u.uid,
+    ...(u.regles !== undefined ? { regles: u.regles } : {}),
     side: u.side,
     slot: u.slot,
     creature: u.creature,
@@ -258,6 +259,9 @@ export function cloneCombat(c: CombatState): CombatState {
     log: c.log.map((l) => (l.detail ? { ...l, detail: { ...l.detail } } : { ...l })),
     finished: c.finished,
     winner: c.winner,
+    ...(c.placement ? { placement: [c.placement[0], c.placement[1]] as [number, number] } : {}),
+    ...(c.catapulte ? { catapulte: { ...c.catapulte } } : {}),
+    ...(c.fuite !== undefined ? { fuite: c.fuite } : {}),
   };
   if (c.camps) {
     const copie = (k: CampDeCombat): CampDeCombat => ({ ...k, favori: k.favori ? { ...k.favori } : null });

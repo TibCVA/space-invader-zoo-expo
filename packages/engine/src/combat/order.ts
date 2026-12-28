@@ -39,7 +39,7 @@ import {
 } from './units.js';
 import { campDeCombat } from './hero.js';
 import { pushLog } from './log.js';
-import { siegeTowerVolley } from './siege.js';
+import { siegeTowerVolley, tirDeCatapulte } from './siege.js';
 import { tickMagicWalls } from './spells.js';
 
 export { baseRetaliations } from './units.js';
@@ -189,7 +189,10 @@ export function beginRound(state: GameState, combat: CombatState, events: GameEv
     combat.spellCastThisRound[key as keyof typeof combat.spellCastThisRound] = false;
   }
 
-  if (combat.siege) siegeTowerVolley(state, combat, events);
+  if (combat.siege) {
+    siegeTowerVolley(state, combat, events);
+    tirDeCatapulte(state, combat, events);
+  }
   if (checkCombatEnd(state, combat, events)) return;
 
   buildInitiativeOrder(combat);

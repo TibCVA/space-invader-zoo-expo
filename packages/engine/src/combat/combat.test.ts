@@ -19,6 +19,7 @@ import {
   unitDef,
   updateOathFormations,
 } from './units.js';
+import { regles } from '../core/regles.js';
 import { hexPath, reachableHexes } from './move.js';
 import { damageRange } from './damage.js';
 import { directionTo, hexDistance } from './hex.js';
@@ -244,7 +245,7 @@ describe('mécaniques de faction', () => {
     const colosse = rocky.combat.units[0];
     expect(hasEffect(colosse, FX.rocky)).toBe(true);
     expect(effectiveDefense(rocky.combat, colosse)).toBe(
-      unitDef(colosse).defense + COMBAT_TUNING.rockyColossusDefense,
+      unitDef(colosse).defense + regles({}).memoire.rocher,
     );
   });
 });

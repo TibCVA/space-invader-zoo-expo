@@ -20,6 +20,8 @@ import type {
   GameState,
   HexCoord,
 } from '../types.js';
+import { regles } from '../core/regles.js';
+import { choisirAvise } from './conduite.js';
 import { hexDistance, hexKey, keyToHex, neighbors } from './hex.js';
 import {
   FX,
@@ -62,7 +64,7 @@ export function unitPriority(combat: CombatState, unit: CombatUnit): number {
 }
 
 /** Dégâts moyens qu'une pile peut infliger à une autre, convertis en valeur. */
-function damageValue(combat: CombatState, victim: CombatUnit, damage: number): number {
+export function damageValue(combat: CombatState, victim: CombatUnit, damage: number): number {
   const def = unitDef(victim);
   const total = unitTotalHp(victim);
   if (total <= 0) return 0;
@@ -73,7 +75,7 @@ function damageValue(combat: CombatState, victim: CombatUnit, damage: number): n
   return value + bonus;
 }
 
-function averageDamage(
+export function averageDamage(
   combat: CombatState,
   attacker: CombatUnit,
   target: CombatUnit,
@@ -126,12 +128,12 @@ function fragility(combat: CombatState, unit: CombatUnit): number {
 
 /* ─────────────────────────── Évaluation d'attaque ───────────────────────── */
 
-interface AttackPlan {
+export interface AttackPlan {
   score: number;
   action: CombatAction;
 }
 
-function evaluateShots(
+export function evaluateShots(
   combat: CombatState,
   unit: CombatUnit,
 ): AttackPlan | null {
@@ -216,7 +218,7 @@ function evaluateMelee(combat: CombatState, unit: CombatUnit): AttackPlan | null
   return best;
 }
 
-function evaluateAbility(combat: CombatState, unit: CombatUnit): AttackPlan | null {
+export function evaluateAbility(combat: CombatState, unit: CombatUnit): AttackPlan | null {
   const ability = activeAbilityOf(unit);
   if (!ability) return null;
   if (!canUseAbility(combat, unit).ok) return null;
@@ -350,6 +352,9 @@ function shouldWait(combat: CombatState, unit: CombatUnit): boolean {
 export function chooseCombatAction(state: GameState, combat: CombatState): CombatAction {
   const unit = activeUnit(combat);
   if (!unit) return { kind: 'surrender' };
+  /* On range d'abord, on tire ensuite : le premier boulet peut abattre ce que l'on s'apprêtait à viser. */
+  if (combat.placement) return { kind: 'start' };
+  if (regles(combat).ordinateurAvise) return choisirAvise(state, combat, unit);
 
   // Sort du héros : seulement s'il vaut mieux que l'action de la pile.
   const shots = evaluateShots(combat, unit);

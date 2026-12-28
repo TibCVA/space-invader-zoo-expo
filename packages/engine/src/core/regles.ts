@@ -6,7 +6,10 @@
  * à `Regles`, lui donner sa valeur d'avant dans `REGLES[1]` et la nouvelle dans la dernière ; ne jamais modifier une
  * colonne déjà jouée en ligne, ne jamais comparer un numéro ailleurs qu'ici.
  */
-import type { CombatState, GameState } from '../types.js';
+import type { CombatState, CreatureAbility, CreatureDef, CreatureId, GameState, SpellId } from '../types.js';
+
+/** Ce qu'une créature a de changé ; une capacité citée remplace celle du même genre, les autres restent. */
+export type RetoucheDeCreature = Partial<Pick<CreatureDef, 'hp' | 'attack' | 'defense' | 'dmgMin' | 'dmgMax' | 'speed' | 'initiative' | 'shots' | 'abilities'>>;
 
 /** La partie d'une soirée : quand elle s'arrête, comment on compte, et ce que chacun trouve en arrivant. */
 export interface Soiree {
@@ -28,7 +31,38 @@ export interface Soiree {
 export interface Regles {
   readonly numero: number;
   readonly soiree: Soiree | null;
+  /** Un sort laisse la troupe active jouer son tour. */
+  readonly sortGratuit: boolean;
+  /** Une grande bête invoquée cherche ses deux cases, au lieu de poser sa croupe sur le voisin. */
+  readonly grandesInvocations: boolean;
+  /** Colonnes où ranger ses troupes avant la bataille, selon le rang en Tactique (aucun, 1, 2, 3). */
+  readonly colonnesDeDepart: readonly [number, number, number, number] | null;
+  /** L'assaillant d'un siège reçoit une catapulte : chance de toucher, et dégâts à l'ouvrage. */
+  readonly catapulte: { readonly precisionBp: number; readonly degats: number } | null;
+  /** Solidité des murs, des portes et des tours, 10000 = celle d'avant. */
+  readonly ouvragesBp: number;
+  /** Ce que chaque tour inflige à chaque round : un socle, et une part des points de vie de l'armée qui assiège. */
+  readonly traitDesTours: { readonly socle: number; readonly partBp: number };
+  /** Un capitaine peut fuir : il perd son armée, pas ses trésors. */
+  readonly fuite: boolean;
+  /** L'ordinateur pèse le danger, attend son heure et compte son mana. */
+  readonly ordinateurAvise: boolean;
+  /** Chance d'élan ou de flottement par point de moral. */
+  readonly moralBp: number;
+  /** Mémoire de la Forêt : attaque, vitesse et dégâts en plus sous la futaie, défense des plus gros dans les rochers. */
+  readonly memoire: { readonly attaque: number; readonly vitesse: number; readonly degatsBp: number; readonly rocher: number };
+  /** « Chez soi » protège aussi, au lieu de n'aider qu'à frapper. */
+  readonly chezSoiProtege: boolean;
+  /** Lus par `creatureDef` et `spellDef` : moteur, ordinateur et fiches de l'écran voient les mêmes chiffres. */
+  readonly creatures: Readonly<Record<CreatureId, RetoucheDeCreature>>;
+  /** Dégâts ou soins d'un sort : le socle, et ce qu'y ajoute chaque point de Mystique. */
+  readonly sorts: Readonly<Record<SpellId, readonly [number, number]>>;
 }
+
+const chezSoi = (terrain: 'foret' | 'rocher', attackBp: number, defenseBp: number): CreatureAbility => ({ kind: 'terrain_bonus', terrain, attackBp, defenseBp });
+
+/** Un élan de huit cases donne tout ce qu'une charge peut donner. */
+const charge = (perHex: number): CreatureAbility => ({ kind: 'charge_bonus', perHex, max: 8 * perHex });
 
 const SOIREE: Soiree = {
   jours: 35,
@@ -42,8 +76,63 @@ const SOIREE: Soiree = {
 };
 
 const REGLES: Readonly<Record<number, Regles>> = {
-  1: { numero: 1, soiree: null },
-  2: { numero: 2, soiree: SOIREE },
+  1: {
+    numero: 1,
+    soiree: null,
+    sortGratuit: false,
+    grandesInvocations: false,
+    colonnesDeDepart: null,
+    catapulte: null,
+    ouvragesBp: 10000,
+    traitDesTours: { socle: 42, partBp: 0 },
+    fuite: false,
+    ordinateurAvise: false,
+    moralBp: 1500,
+    memoire: { attaque: 1, vitesse: 1, degatsBp: 1000, rocher: 2 },
+    chezSoiProtege: false,
+    creatures: {},
+    sorts: {},
+  },
+  2: {
+    numero: 2,
+    soiree: SOIREE,
+    sortGratuit: true,
+    grandesInvocations: true,
+    colonnesDeDepart: [2, 3, 5, 7],
+    catapulte: { precisionBp: 8000, degats: 400 },
+    ouvragesBp: 5000,
+    traitDesTours: { socle: 0, partBp: 50 },
+    fuite: true,
+    ordinateurAvise: true,
+    moralBp: 600,
+    memoire: { attaque: 0, vitesse: 0, degatsBp: 0, rocher: 1 },
+    chezSoiProtege: true,
+    creatures: {
+      granit_t5: { abilities: [charge(300)] },
+      granit_t5_up: { abilities: [charge(400)] },
+      granit_t6: { abilities: [charge(300)] },
+      granit_t6_up: { abilities: [charge(300)] },
+      ermitage_t3: { abilities: [chezSoi('foret', 1500, 500)] },
+      ermitage_t3_up: { abilities: [chezSoi('foret', 2000, 1000)] },
+      ermitage_t4: { hp: 32, dmgMin: 5, dmgMax: 8 },
+      ermitage_t4_up: { hp: 38, dmgMin: 7, dmgMax: 10 },
+      ermitage_t5: { dmgMin: 12, dmgMax: 19 },
+      ermitage_t6: { hp: 135, abilities: [chezSoi('rocher', 0, 1000)] },
+      ermitage_t6_up: { abilities: [chezSoi('rocher', 500, 1000), { kind: 'boulder', uses: 2, damage: 18 }, { kind: 'siege_bonus', bp: 2500 }] },
+    },
+    sorts: {
+      braises_1: [12, 6],
+      braises_4: [35, 38],
+      braises_6: [60, 55],
+      braises_7: [45, 36],
+      braises_8: [60, 48],
+      sources_3: [30, 30],
+      sources_5: [50, 50],
+      sources_7: [45, 30],
+      sources_8: [60, 38],
+      racines_2: [10, 6],
+    },
+  },
 };
 
 /** Les règles des parties neuves. */
@@ -52,7 +141,7 @@ export const REGLES_DU_JOUR = 2;
 /** Vrai si ce jeu sait encore jouer ces règles-là. */
 export const reglesConnues = (numero: number): boolean => REGLES[numero] !== undefined;
 
-/** Les règles d'une partie ou d'une bataille en cours. */
+/** Les règles d'une partie, d'une bataille ou d'une troupe au combat. */
 export function regles(de: Pick<GameState | CombatState, 'regles'>): Regles {
   const n = de.regles ?? 1;
   const r = REGLES[n];

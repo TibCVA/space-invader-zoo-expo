@@ -569,7 +569,7 @@ export function describeEffect(e: SkillEffect): string {
     case 'build_cost_bp':
       return `coût des constructions ${pct(e.bp)}`;
     case 'tactics_rows':
-      return `${e.value} rangée(s) de déploiement`;
+      return 'plus de terrain pour déployer vos troupes';
     case 'first_strike_bp':
       return `dégâts de vos assauts ${pct(e.bp)}`;
     case 'defense_bp':

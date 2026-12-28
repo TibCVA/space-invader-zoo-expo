@@ -19,6 +19,7 @@ import type {
   SpellId,
 } from '../types.js';
 import { HEX_COLS } from '../types.js';
+import { regles } from '../core/regles.js';
 import { hexDistance, hexLine, inBounds } from './hex.js';
 import {
   FX,
@@ -69,10 +70,12 @@ export function canCastSpell(
   const hero = heroOfSide(state, combat, side);
   if (!hero) return { ok: false, error: "Ce camp n'a pas de héros pour lancer un sort." };
   const player = playerOfSide(combat, side);
+  /* Un sort gratuit sans bannière pour le compter se lancerait sans fin. */
+  if (!player && regles(combat).sortGratuit) return { ok: false, error: "Ce camp n'a pas de bannière pour lancer un sort." };
   if (player && combat.spellCastThisRound[player]) {
     return { ok: false, error: 'Le héros a déjà lancé un sort ce round.' };
   }
-  const spell = spellDef(spellId);
+  const spell = spellDef(spellId, combat);
   if (!spell) return { ok: false, error: `Sort inconnu : « ${spellId} ».` };
   if (spell.scope !== 'combat' && spell.scope !== 'les_deux') {
     return { ok: false, error: "Ce sort ne s'emploie pas au combat." };
@@ -98,7 +101,7 @@ export function spellPowerOf(hero: HeroInstance | null): number {
 }
 
 /** Soins et invocations, selon l'art du héros. */
-function selonLArt(hero: HeroInstance | null, quoi: 'healBp' | 'summonBp', n: number): number {
+export function selonLArt(hero: HeroInstance | null, quoi: 'healBp' | 'summonBp', n: number): number {
   return Math.floor((n * (10000 + heroCombatBonuses(hero)[quoi])) / 10000);
 }
 
@@ -108,6 +111,11 @@ function resistBpOf(state: GameState, combat: CombatState, side: 0 | 1): number 
   if (!hero) return 0;
   const bp = heroCombatBonuses(hero).resistBp;
   return bp < 0 ? 0 : bp > 7500 ? 7500 : bp;
+}
+
+/** Ce qu'une cible encaisse vraiment, résistance de son capitaine déduite. */
+export function degatsDuSort(state: GameState, combat: CombatState, cible: CombatUnit, bruts: number): number {
+  return Math.max(0, Math.floor((bruts * (10000 - resistBpOf(state, combat, cible.side))) / 10000));
 }
 
 /* ─────────────────────────────── Ciblage ────────────────────────────────── */
@@ -225,8 +233,7 @@ export function castCombatSpell(
         const raw = effect.base + effect.perMystique * power;
         for (const u of units) {
           if (u.side === side && spell.target !== 'battlefield') continue;
-          const resist = resistBpOf(state, combat, u.side);
-          const dmg = Math.max(0, Math.floor((raw * (10000 - resist)) / 10000));
+          const dmg = degatsDuSort(state, combat, u, raw);
           if (dmg <= 0) continue;
           const res = applyDamage(u, dmg);
           totalDamage += dmg;
@@ -449,22 +456,21 @@ export function summonStack(
   if (count <= 0) return null;
   let def: CreatureDef;
   try {
-    def = creatureDef(creature);
+    def = creatureDef(creature, combat);
   } catch {
     return null;
   }
-  const spot = freeSpot(combat, side);
-  if (!spot) return null;
   const uid = `S${side}_${combat.units.length}`;
   const unit: CombatUnit = {
     uid,
+    ...(combat.regles !== undefined ? { regles: combat.regles } : {}),
     side,
     slot: -1,
     creature,
     count,
     startCount: count,
     topHp: def.hp,
-    at: spot,
+    at: { col: 0, row: 0 },
     facing: side === 0 ? 0 : 3,
     attack: def.attack,
     defense: def.defense,
@@ -481,15 +487,19 @@ export function summonStack(
     alive: true,
     lastMoveDistance: 0,
   };
+  const spot = freeSpot(combat, unit);
+  if (!spot) return null;
+  unit.at = spot;
   unit.retaliationsLeft = baseRetaliations(unit);
   combat.units.push(unit);
   combat.order.push(uid);
   return unit;
 }
 
-/** Première case libre du camp, en partant du centre du dispositif. */
-function freeSpot(combat: CombatState, side: 0 | 1): HexCoord | null {
-  const cols = side === 0 ? [2, 3, 1, 4, 0] : [12, 11, 13, 10, 14];
+/** Première place libre du camp pour cette troupe, en partant du centre du dispositif. */
+function freeSpot(combat: CombatState, unit: CombatUnit): HexCoord | null {
+  const { grandesInvocations } = regles(combat);
+  const cols = unit.side === 0 ? [2, 3, 1, 4, 0] : [12, 11, 13, 10, 14];
   const rows = [5, 4, 6, 3, 7, 2, 8, 1, 9, 0, 10];
   for (const col of cols) {
     for (const row of rows) {
@@ -497,6 +507,7 @@ function freeSpot(combat: CombatState, side: 0 | 1): HexCoord | null {
       if (!inBounds(h)) continue;
       if (hexBlocked(combat, h)) continue;
       if (unitAt(combat, h)) continue;
+      if (grandesInvocations && !canStand(combat, unit, h)) continue;
       return h;
     }
   }
@@ -574,7 +585,7 @@ export function suggestSpell(
   let best: SpellSuggestion | null = null;
 
   for (const id of hero.spells) {
-    const spell = spellDef(id);
+    const spell = spellDef(id, combat);
     if (!spell) continue;
     if (spell.scope !== 'combat' && spell.scope !== 'les_deux') continue;
     if (hero.mana < coutDuSort(heroDef(hero.def)?.specialty, spell)) continue;
@@ -670,7 +681,7 @@ function scoreEffect(
       const count = effect.base + effect.perMystique * power;
       let def: CreatureDef | null = null;
       try {
-        def = creatureDef(effect.creature);
+        def = creatureDef(effect.creature, combat);
       } catch {
         return null;
       }

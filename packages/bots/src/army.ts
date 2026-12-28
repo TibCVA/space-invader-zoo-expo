@@ -15,14 +15,17 @@
  * Les profils y ajoutent leur propre marge (`engageRatioBp`, `duelRatioBp`,
  * `siegeRatioBp`, `sealRatioBp`).
  */
-import { creature } from '@auvergne/content';
 import {
   ARMY_SLOTS,
+  creatureDef,
   heroCombatBonuses,
+  regles,
   stackPower,
   type ArmyStack,
   type CreatureDef,
   type HeroInstance,
+  type SelonRegles,
+  type Terrain,
   type TownState,
 } from '@auvergne/engine';
 
@@ -31,9 +34,9 @@ import type { BotProfile } from './profiles.js';
 
 /* ── Accès tolérant au contenu ───────────────────────────────────────────── */
 
-function defOf(id: string): CreatureDef | null {
+function defOf(id: string, lieu: Lieu = {}): CreatureDef | null {
   try {
-    return creature(id);
+    return creatureDef(id, lieu);
   } catch {
     return null;
   }
@@ -99,10 +102,35 @@ const EMPTY_PROFILE: ArmyProfile = {
   stacks: 0,
 };
 
+/** Les règles de la partie, et le sol où l'on se battrait. */
+export type Lieu = SelonRegles & { terrain?: Terrain };
+
+/** Ce que moral, charge et terrain changent aux coups donnés et aux coups reçus, en BP. */
+function humeurDe(army: readonly (ArmyStack | null)[], hero: HeroInstance | null, lieu: Lieu): (def: CreatureDef) => { coups: number; tenue: number } {
+  if (!regles(lieu).ordinateurAvise) return () => ({ coups: 0, tenue: 0 });
+  let moral = heroCombatBonuses(hero).morale;
+  for (const s of army) for (const a of (s && s.count > 0 && defOf(s.creature, lieu)?.abilities) || []) if (a.kind === 'morale_aura') moral += a.value;
+  const elan = clamp(moral, -3, 3) * regles(lieu).moralBp;
+  return (def) => {
+    let coups = elan;
+    let tenue = 0;
+    for (const a of def.abilities) {
+      /* Un seul bon élan par bataille, sur quatre ou cinq coups donnés. */
+      if (a.kind === 'charge_bonus') coups += Math.trunc(a.max / 5);
+      if (a.kind === 'terrain_bonus' && a.terrain === lieu.terrain) {
+        coups += a.attackBp;
+        tenue += a.defenseBp;
+      }
+    }
+    return { coups, tenue };
+  };
+}
+
 /** Portrait chiffré d'une armée, héros compris. */
 export function profileArmy(
   army: readonly (ArmyStack | null)[] | undefined,
   hero: HeroInstance | null,
+  lieu: Lieu = {},
 ): ArmyProfile {
   if (!army) return { ...EMPTY_PROFILE };
   let hp = 0;
@@ -113,17 +141,19 @@ export function profileArmy(
   let shooterDamage = 0;
   let power = 0;
   const bonuses = heroCombatBonuses(hero);
+  const humeur = humeurDe(army, hero, lieu);
   let stacks = 0;
 
   for (const s of army) {
     if (!s || s.count <= 0) continue;
-    const def = defOf(s.creature);
+    const def = defOf(s.creature, lieu);
     if (!def) continue;
-    const stackHp = def.hp * s.count;
+    const { coups, tenue } = humeur(def);
+    const stackHp = bp(def.hp * s.count, 10000 + tenue);
     // Dégâts moyens : (min + max) / 2, gardé entier par ×2 puis ÷2.
     const perCreature2 = def.dmgMin + def.dmgMax;
     const favori = bonuses.favori && s.creature.startsWith(bonuses.favori.creature) ? bonuses.favori.bp : 0;
-    const damage = bp(Math.trunc((perCreature2 * s.count) / 2), 10000 + bonuses.firstStrikeBp + favori);
+    const damage = bp(Math.trunc((perCreature2 * s.count) / 2), 10000 + bonuses.firstStrikeBp + favori + coups);
     const stackPowerValue = def.power * s.count;
 
     hp += stackHp;

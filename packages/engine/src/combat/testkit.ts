@@ -16,6 +16,7 @@ import type {
   Terrain,
   WeatherKind,
 } from '../types.js';
+import type { PlaceForte } from '../core/registry.js';
 import { emptyResources } from '../types.js';
 import { createRng } from '../rng.js';
 import { startCombat } from './start.js';
@@ -130,10 +131,14 @@ export interface BattleOptions {
   siege?: boolean;
   seed?: number;
   weather?: WeatherKind;
+  /** absent : règles 1 */
+  regles?: number;
+  place?: PlaceForte;
 }
 
 export function makeBattle(opts: BattleOptions): { state: GameState; combat: CombatState } {
   const state = makeState(opts.seed ?? 1234, opts.weather ?? 'eclaircie');
+  if (opts.regles !== undefined) state.regles = opts.regles;
   if (opts.attackerHero) state.heroes[opts.attackerHero.uid] = opts.attackerHero;
   if (opts.defenderHero) state.heroes[opts.defenderHero.uid] = opts.defenderHero;
   const combat = startCombat(state, {
@@ -147,6 +152,7 @@ export function makeBattle(opts: BattleOptions): { state: GameState; combat: Com
       hero: opts.defenderHero ? opts.defenderHero.uid : null,
       town: null,
       army: opts.defenderArmy,
+      ...(opts.place ? { place: opts.place } : {}),
     },
     terrain: opts.terrain ?? 'prairie',
     region: opts.region ?? 'vallee_durolle',

@@ -45,7 +45,7 @@ export function capacite(a: CreatureAbility): { nom: string; texte: string } {
     case 'siege_bonus':
       return { nom: 'Casse-muraille', texte: `+${pc(a.bp)} de dégâts contre les remparts.` };
     case 'terrain_bonus':
-      return { nom: 'Chez soi', texte: `sur ${TERRAIN[a.terrain] ?? a.terrain}, +${pc(a.attackBp)} d’attaque et +${pc(a.defenseBp)} de défense.` };
+      return { nom: 'Chez soi', texte: `sur ${TERRAIN[a.terrain] ?? a.terrain}, ${[a.attackBp && `+${pc(a.attackBp)} d’attaque`, a.defenseBp && `+${pc(a.defenseBp)} de défense`].filter(Boolean).join(' et ')}.` };
     default:
       return { nom: 'Mystère', texte: 'personne n’a su l’expliquer.' };
   }

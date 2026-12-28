@@ -400,6 +400,14 @@ export class SceneCombat implements Tableau {
       if ((o.kind === 'mur' || o.kind === 'porte') && m.etat !== (o.state ?? 0)) {
         this.effets.fracasser(m.groupe.position.clone().add(new THREE.Vector3(0, 0.35, 0)), (o.state ?? 0) === 2 ? 1 : 0.55);
         this.dresserMur(o);
+      } else if (o.kind === 'tour' && o.state === 2 && m.etat !== 2) {
+        /* abattue par la catapulte : elle ne tire plus, il faut que cela se voie */
+        this.effets.fracasser(m.groupe.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 1);
+        m.groupe.removeFromParent();
+        const ruine = this.place.mur(RANG, 2, o.at.row);
+        ruine.position.copy(centreHex(o.at, this.y0));
+        this.scene.add(ruine);
+        this.murs.set(clef, { groupe: ruine, etat: 2 });
       }
     }
     const la = new Set(c.obstacles.map((o) => `${o.at.col},${o.at.row}`));

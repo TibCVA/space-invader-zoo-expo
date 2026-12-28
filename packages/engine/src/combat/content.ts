@@ -34,6 +34,7 @@ import type {
   SpellDef,
   SpellId,
 } from '../types.js';
+import { regles } from '../core/regles.js';
 import { FALLBACK_CREATURES } from './creatures.js';
 
 export interface CombatContentProvider {
@@ -56,29 +57,54 @@ export function hasCombatContent(): boolean {
   return provider !== null;
 }
 
+/** À qui l'on demande ses règles : une partie, une bataille, une troupe ; rien, et ce sont les règles 1. */
+export interface SelonRegles {
+  regles?: number;
+}
+
+/** Fiches retouchées, gardées par fiche d'origine : `creatureDef` est appelée des milliers de fois par bataille. */
+const retouchees = new WeakMap<object, Map<number, unknown>>();
+function retouche<T extends object>(fiche: T, numero: number, faire: () => T): T {
+  let l = retouchees.get(fiche);
+  if (!l) retouchees.set(fiche, (l = new Map()));
+  let r = l.get(numero) as T | undefined;
+  if (!r) l.set(numero, (r = faire()));
+  return r;
+}
+
 /**
  * Définition d'une créature. Lève une erreur en français si l'identifiant est
  * inconnu du contenu **et** de la table de repli : un combat ne doit jamais
  * démarrer sur une pile fantôme.
  */
-export function creatureDef(id: CreatureId): CreatureDef {
-  const fromContent = provider?.creature(id);
-  if (fromContent) return fromContent;
-  const fallback = FALLBACK_CREATURES[id];
-  if (fallback) return fallback;
+export function creatureDef(id: CreatureId, de: SelonRegles = {}): CreatureDef {
+  const def = tryCreatureDef(id, de);
+  if (def) return def;
   throw new Error(`Créature inconnue dans le combat : « ${id} ».`);
 }
 
-/** Définition d'une créature, ou `null` si elle est inconnue. */
-export function tryCreatureDef(id: CreatureId): CreatureDef | null {
-  const fromContent = provider?.creature(id);
-  if (fromContent) return fromContent;
-  return FALLBACK_CREATURES[id] ?? null;
+/** Définition d'une créature selon les règles de la partie, ou `null` si elle est inconnue. */
+export function tryCreatureDef(id: CreatureId, de: SelonRegles = {}): CreatureDef | null {
+  const def = provider?.creature(id) ?? FALLBACK_CREATURES[id];
+  if (!def) return null;
+  const r = regles(de);
+  const change = r.creatures[id];
+  if (!change) return def;
+  return retouche(def, r.numero, () => {
+    const neuves = change.abilities ?? [];
+    return { ...def, ...change, abilities: [...def.abilities.map((a) => neuves.find((n) => n.kind === a.kind) ?? a), ...neuves.filter((n) => !def.abilities.some((a) => a.kind === n.kind))] };
+  });
 }
 
-/** Définition d'un sort, ou `null` si le contenu n'est pas branché. */
-export function spellDef(id: SpellId): SpellDef | null {
-  return provider?.spell?.(id) ?? null;
+/** Définition d'un sort selon les règles de la partie, ou `null` si le contenu n'est pas branché. */
+export function spellDef(id: SpellId, de: SelonRegles = {}): SpellDef | null {
+  const def = provider?.spell?.(id);
+  if (!def) return null;
+  const r = regles(de);
+  const force = r.sorts[id];
+  if (!force) return def;
+  const [base, perMystique] = force;
+  return retouche(def, r.numero, () => ({ ...def, effects: def.effects.map((e) => (e.kind === 'damage' || e.kind === 'heal' ? { ...e, base, perMystique } : e)) }));
 }
 
 /** Définition d'un artefact, ou `null`. */

@@ -270,6 +270,10 @@ export const CombatActionSchema = z.discriminatedUnion('kind', [
     })
     .strict(),
   z.object({ kind: z.literal('surrender') }).strict(),
+  z.object({ kind: z.literal('flee') }).strict(),
+  z.object({ kind: z.literal('place'), unit: UidSchema, to: HexCoordSchema }).strict(),
+  z.object({ kind: z.literal('start') }).strict(),
+  z.object({ kind: z.literal('aim'), target: UidSchema }).strict(),
 ]);
 
 export const CommandSchema = z.discriminatedUnion('type', [
