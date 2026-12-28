@@ -281,7 +281,7 @@ export class Terrain {
         couche(sol,1.,xz,.45,pe.a*.96,.95,.7); sol.c*=mix(vec3(1.),vPays[6].rgb*4.,pe.a);
         couche(sol,6.,xz,.4,smoothstep(.2,.8,ma.b)*.9,.6,.6);
         /* un marais : de la mousse, et des flaques qui prennent le ciel */
-        float marais=smoothstep(.25,.75,ma.b)*(1.-smoothstep(.1,.5,max(pe.r,pe.g))); float flaque=smoothstep(.54,.6,bruits(xz*.95+7.))*marais*step(pente,.12);
+        float marais=smoothstep(.25,.75,ma.b)*(1.-smoothstep(.1,.5,max(pe.r,pe.g))); float flaque=marais>0.?smoothstep(.54,.6,bruits(xz*.95+7.))*marais*step(pente,.12):0.;
         /* les mares : de vraies nappes dans les creux d'un pays de tourbe, cernées de vase */
         float tourbe=vPays[2].a; if(tourbe>.01){ float m=bruits(xz*.3+7.)+tourbe*.27+(menu-.5)*.04, l=libre*smoothstep(.05,.02,pente); sol.c*=1.-.55*l*smoothstep(.75,.8,m); flaque=max(flaque,l*smoothstep(.795,.81,m)); }
         sol.c=mix(sol.c,mix(vec3(.10,.15,.045),vec3(.23,.25,.08),moyen)*(.6+1.3*dot(sol.c,vec3(.3,.6,.1))/.12*.5),marais*.72);
