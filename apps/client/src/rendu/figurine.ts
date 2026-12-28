@@ -122,6 +122,8 @@ interface Uniformes {
   uFondu: THREE.IUniform<number>;
   /** 0 : la toile ne bouge plus du tout */
   uSouple: THREE.IUniform<number>;
+  /** de combien le haut du corps se penche, le temps de passer d'une pose à l'autre */
+  uPenche: THREE.IUniform<number>;
 }
 
 /** Les poses qui s'ajoutent au dessin d'une créature. S'il frappe déjà, on lui donne une garde ; sinon, une frappe. */
@@ -135,6 +137,8 @@ interface Toile {
   /** son agrandissement, et le sommet de son dessin */
   readonly e: number;
   readonly haut: number;
+  /** le haut du corps : où il est, et à quelle hauteur sur sa toile */
+  readonly tete: readonly [number, number];
   /** [x, y, demi-largeur] */
   readonly pieds: readonly (readonly [number, number, number])[];
 }
@@ -208,6 +212,16 @@ export function pleins(p: Uint8Array, cote: number): Uint8Array {
   for (let x = Math.floor(cote * 0.33); x < cote * 0.67; x++)
     for (let y = 1; y < cote * 0.94; y++) if (p[(y - 1) * cote + x]) p[y * cote + x] = 1;
   return p;
+}
+
+/** Où est le haut du corps sur sa toile, et à combien au-dessus des pieds. */
+function teteDe(p: Uint8Array | null): readonly [number, number] {
+  const haut = p ? Math.floor(p.indexOf(1) / POCHOIR) : -1;
+  if (haut < 0) return [0, 0.8];
+  const bas = haut + Math.ceil((POCHOIR * (1 - MARGE) - haut) * 0.16);
+  let [n, x] = [0, 0];
+  for (let i = haut * POCHOIR; i < bas * POCHOIR; i++) if (p![i]) [n, x] = [n + 1, x + (i % POCHOIR) + 0.5];
+  return [x / n / POCHOIR - 0.5, 1 - (haut + bas) / 2 / POCHOIR - MARGE];
 }
 
 /** Hausse ou tasse une toile, les pieds en place. */
@@ -288,6 +302,7 @@ export class Figurine {
       uPixel: PIXEL,
       uFondu: { value: 1 },
       uSouple: { value: 1 },
+      uPenche: { value: 0 },
     };
     this.dessin = this.vue = this.tendre(nom, m, this.u, this.anatomie);
     this.corps.scale.setScalar(k);
@@ -299,13 +314,13 @@ export class Figurine {
     const { morpho, horsCarte } = this;
     const mat = m.matiere.clone();
     const sommet = m.peint
-      ? /* glsl */ `{ float vie=sin(uT*1.9+uGraine); vec2 o=vec2(uv.x-.5,uv.y); vec2 r=o; ${PANTIN_COMMUN} ${PANTINS[morpho.allure]} { vec2 c=vec2(0.,.12); float a=pivoter; r=mat2(cos(a),sin(a),-sin(a),cos(a))*(r-c)+c; } vec2 dl=(r-o)*uSouple; transformed+=vec3(dl.x,0.,0.)+HAUT_T*dl.y; vHaut=uv.y; } ${RELIEF.sommet}`
+      ? /* glsl */ `{ float vie=sin(uT*1.9+uGraine); vec2 o=vec2(uv.x-.5,uv.y); vec2 r=o; ${PANTIN_COMMUN} ${PANTINS[morpho.allure]} { vec2 c=vec2(0.,.12); float a=pivoter; r=mat2(cos(a),sin(a),-sin(a),cos(a))*(r-c)+c; } vec2 dl=(r-o)*uSouple; transformed+=vec3(dl.x+uPenche*(uv.y-${MARGE}),0.,0.)+HAUT_T*dl.y; vHaut=uv.y; } ${RELIEF.sommet}`
       : /* glsl */ `{ float H=uH; vec3 p=position/H; vec3 n=objectNormal; vHaut=p.y; float vie=sin(uT*1.9+uGraine)*uVivant; ${CORPS[morpho.allure]} transformed=p*H; }`;
     const habit = {
       horsCarte,
       neige: false as const,
       uniforms: u as unknown as Record<string, THREE.IUniform>,
-      sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}\n#define FOULEE ${FOULEE.toFixed(2)}\nuniform float uLeger,uSouple; ${PAS}` : DECL,
+      sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}\n#define FOULEE ${FOULEE.toFixed(2)}\nuniform float uLeger,uSouple,uPenche; ${PAS}` : DECL,
       sommet,
       ...(m.peint ? { fragNormale: RELIEF.fragNormale } : {}),
       fragDecl: `${m.peint ? RELIEF.fragDecl : ''}uniform float uMort,uTon,uPropre,uPixel,uFondu; uniform vec4 uEclat,uContour,uLivree,uPeint; varying float vHaut; float bordMort; vec3 part=vec3(1.,0.,0.);`,
@@ -343,7 +358,9 @@ export class Figurine {
     const y = (v: number): number => MARGE + (v - MARGE) * e;
     /* le relevé d'un membre est pris à la cheville : la semelle est un peu plus bas */
     const pieds = a.appuis ?? a.membres.map(([, , x, cheville, l]) => [x, cheville - 0.022, l] as const);
-    return { mesh, u, pochoir: m.peint && m.matiere.map ? pochoirDe(nom, m.matiere.map.image) : null, e, haut: y(a.haut), pieds: pieds.map(([x, v, l]) => [avance + x * e, y(v), l * e] as const) };
+    const pochoir = m.peint && m.matiere.map ? pochoirDe(nom, m.matiere.map.image) : null;
+    const [x, v] = teteDe(pochoir);
+    return { mesh, u, pochoir, e, haut: y(a.haut), tete: [avance + x * e, v], pieds: pieds.map(([x, v, l]) => [avance + x * e, y(v), l * e] as const) };
   }
 
   /** Une attitude est arrivée : elle se pose sur la figure de repos, les pieds au même endroit. */
@@ -359,6 +376,7 @@ export class Figurine {
       uTon: { value: a.ton ?? this.u.uTon.value },
       uAssaut: { value: 0 },
       uFondu: { value: 0 },
+      uPenche: { value: 0 },
       ...(couche ? { uSouple: { value: 0 }, uContour: { value: new THREE.Vector4() }, uEclat: { value: new THREE.Vector4() } } : {}),
     };
     const tendue = this.tendre(nom, m, u, a);
@@ -403,12 +421,18 @@ export class Figurine {
     const k = (this.fondu.k = Math.min(1, this.fondu.k + dt / this.fondu.duree));
     if (quitte) {
       quitte.u.uFondu.value = (1 - smoothstep(k, 0.45, 1)) * this.presence;
-      /* les deux dessins se haussent ou se tassent ensemble : l'œil suit une seule tête, qui bouge */
-      const haut = THREE.MathUtils.lerp(quitte.haut, v.haut, smoothstep(k, 0, 1)) - MARGE;
-      for (const t of [quitte, v]) if (t !== this.toiles.chute) etirer(t, haut / (t.haut - MARGE));
+      /* les deux dessins se haussent, se tassent et se penchent ensemble : l'œil suit une seule tête, qui bouge */
+      const s = smoothstep(k, 0, 1);
+      const [haut, x] = [THREE.MathUtils.lerp(quitte.haut, v.haut, s), THREE.MathUtils.lerp(quitte.tete[0], v.tete[0], s)];
+      for (const t of [quitte, v]) {
+        if (t === this.toiles.chute) continue;
+        etirer(t, (haut - MARGE) / (t.haut - MARGE));
+        t.u.uPenche.value = THREE.MathUtils.clamp((x - t.tete[0]) / (t.e * t.tete[1]), -0.4, 0.4);
+      }
       if (k >= 1) {
         quitte.mesh.visible = false;
         etirer(quitte, 1);
+        quitte.u.uPenche.value = 0;
         this.quitte = null;
       }
     }
