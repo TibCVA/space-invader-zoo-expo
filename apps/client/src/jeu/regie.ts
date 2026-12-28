@@ -882,7 +882,7 @@ export class Regie {
     });
   }
 
-  private champ: { clef: string; scene: Promise<SceneCombat> } | null = null;
+  private champ: { clef: string; scene: Promise<SceneCombat>; pret?: boolean } | null = null;
   /** Monte la bataille et la répète hors de vue ; la même n'est montée qu'une fois. */
   private dresserLeChamp(g: GameState, world: WorldMap): Promise<SceneCombat> {
     const clef = empreinte(g.combat);
@@ -895,10 +895,10 @@ export class Regie {
       await this.moteur.appreter(s, () => this.champ === champ);
       return s;
     };
-    const champ: { clef: string; scene: Promise<SceneCombat> } = { clef, scene: monter() };
+    const champ: { clef: string; scene: Promise<SceneCombat>; pret?: boolean } = { clef, scene: monter() };
     this.champ = champ;
     /* manqué : la prochaine demande recommence */
-    champ.scene.catch(() => this.champ === champ && (this.champ = null));
+    champ.scene.then(() => (champ.pret = true), () => this.champ === champ && (this.champ = null));
     return champ.scene;
   }
   /** L'affrontement s'est réglé autrement : ce qu'on avait préparé s'en va. */
@@ -973,7 +973,8 @@ export class Regie {
     this.airDeBataille();
     const montee = this.dresserLeChamp(g, world);
     montee.catch(() => undefined);
-    const lever = await plonger(this.moteur, this.etat.lire().lieu === 'carte' ? this.carte : null, lieuDuCombat(g, world));
+    /* champ encore en chantier : le vol saccaderait, le voile le cache mieux */
+    const lever = await plonger(this.moteur, this.champ?.pret && this.etat.lire().lieu === 'carte' ? this.carte : null, lieuDuCombat(g, world));
     this.fermerLeChamp();
     /* le champ est d'ordinaire prêt : on n'annonce que ce qui fait vraiment attendre */
     const patience = setTimeout(() => this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
