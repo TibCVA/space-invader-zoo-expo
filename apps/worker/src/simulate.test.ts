@@ -1,12 +1,12 @@
 /** Le harnais ne doit rien mesurer d'autre que ce qu'il annonce : départ, siège, clan et profil se croisent. */
 import { describe, expect, it } from 'vitest';
-import { START_SETS } from '@auvergne/map';
+import { START_SETS, combinaisonsDeDeparts } from '@auvergne/map';
 import type { BotProfileId } from '@auvergne/bots';
 import { DEFAULT_OPTIONS, buildSetup } from './simulate.js';
 
 /** Combien de fois chaque paire (départ, autre chose) revient, rapporté aux parties où ce départ joue. */
 function croiser(players: 2 | 3 | 4 | 5, profiles: BotProfileId[]): Map<string, Set<number>> {
-  const parties = players * START_SETS[players].length * 2 * profiles.length;
+  const parties = players * combinaisonsDeDeparts(String(DEFAULT_OPTIONS.carte))[players].length * 2 * profiles.length;
   const comptes = new Map<string, number>();
   const joue = new Map<string, number>();
   for (let rotation = 0; rotation < parties; rotation++) {

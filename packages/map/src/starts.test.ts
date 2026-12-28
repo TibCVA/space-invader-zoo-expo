@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAP_ROWS, REGIONS, type StartKey } from '@auvergne/engine';
 import { anchorCell } from './anchors.js';
-import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS, START_SETS } from './starts.js';
+import { START_POSITIONS as GRANDE } from './grande/starts.js';
+import { NEUTRAL_CENTERS, START_KEYS, START_POSITIONS, START_SETS, combinaisonsDeDeparts } from './starts.js';
 
 const ALL: StartKey[] = ['arconsat', 'viscomtat', 'cervieres', 'noiretable', 'renaudie'];
 
@@ -126,6 +127,31 @@ describe('combinaisons équilibrées', () => {
       const d = Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row));
       expect(d, set.join(' / ')).toBeGreaterThan(ECART_OPPOSE);
     }
+  });
+});
+
+describe('combinaisons de la carte 5', () => {
+  const sets = combinaisonsDeDeparts('5.0.0-forez');
+  it('la carte 4 garde les siennes', () => {
+    expect(combinaisonsDeDeparts('4.2.1')).toBe(START_SETS);
+    expect(combinaisonsDeDeparts('')).toBe(START_SETS);
+  });
+
+  it('chaque village se joue encore à deux, trois, quatre et cinq, sans ensemble en double', () => {
+    for (const n of [2, 3, 4, 5] as const) {
+      expect(new Set(sets[n].flat()).size, `${n} joueurs`).toBe(5);
+      for (const set of sets[n]) expect(new Set(set).size).toBe(n);
+      expect(new Set(sets[n].map((l) => [...l].sort().join('|'))).size).toBe(sets[n].length);
+    }
+  });
+
+  it('les maisons y sont plus voisines, sans duel de palier entre Cervières et Noirétable', () => {
+    const ecarts = (l: StartKey[][]): number => {
+      const d = l.flatMap((s) => s.flatMap((a, i) => s.slice(i + 1).map((b) => Math.hypot(GRANDE[a].at.col - GRANDE[b].at.col, GRANDE[a].at.row - GRANDE[b].at.row))));
+      return d.reduce((x, y) => x + y, 0) / d.length;
+    };
+    for (const n of [2, 3, 4] as const) expect(ecarts(sets[n]), `${n} joueurs`).toBeLessThan(ecarts(START_SETS[n]));
+    expect(sets[2].some((s) => s.includes('cervieres') && s.includes('noiretable'))).toBe(false);
   });
 });
 

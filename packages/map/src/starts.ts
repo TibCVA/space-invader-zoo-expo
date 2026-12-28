@@ -162,6 +162,40 @@ export const START_SETS: Readonly<Record<2 | 3 | 4 | 5, StartKey[][]>> = {
   5: [['arconsat', 'viscomtat', 'cervieres', 'noiretable', 'renaudie']],
 };
 
+/**
+ * Les mêmes combinaisons pour la carte 5, resserrées.
+ *
+ * Elle couvre le même pays au double de surface : les maisons s'y trouvaient à neuf, treize, quatorze jours de
+ * marche, contre quatre ou cinq sur la carte 4, et l'on y jouait un mois sans croiser personne (mesuré par
+ * `apps/worker/src/rivaux.ts`). On y assemble donc des voisines, sans aller jusqu'au tête-à-tête de Cervières et
+ * Noirétable, plus court que tout ce que proposait la carte 4. Chaque village garde au moins une combinaison ; La
+ * Renaudie reste loin de tout, elle a la moins lointaine de ses rivales.
+ */
+const SETS_GRANDE_CARTE: typeof START_SETS = {
+  2: [
+    ['arconsat', 'viscomtat'],
+    ['viscomtat', 'cervieres'],
+    ['arconsat', 'cervieres'],
+    ['viscomtat', 'noiretable'],
+    ['viscomtat', 'renaudie'],
+  ],
+  3: [
+    ['arconsat', 'viscomtat', 'cervieres'],
+    ['viscomtat', 'cervieres', 'noiretable'],
+    ['arconsat', 'cervieres', 'noiretable'],
+    ['viscomtat', 'noiretable', 'renaudie'],
+  ],
+  4: [
+    ['arconsat', 'viscomtat', 'cervieres', 'noiretable'],
+    ['viscomtat', 'cervieres', 'noiretable', 'renaudie'],
+    ['arconsat', 'viscomtat', 'cervieres', 'renaudie'],
+  ],
+  5: START_SETS[5],
+};
+
+/** Les combinaisons de départs d'une partie neuve, selon la version de sa carte. */
+export const combinaisonsDeDeparts = (carte: string): typeof START_SETS => (Number.parseInt(carte, 10) >= 5 ? SETS_GRANDE_CARTE : START_SETS);
+
 /** Centres neutres capturables (document maître §3.6). */
 export interface NeutralCenter {
   anchor: AnchorKey;

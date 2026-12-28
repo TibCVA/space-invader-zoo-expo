@@ -21,7 +21,7 @@
  *     Les durées mesurées sont rapportées mais n'influencent rien : deux
  *     exécutions de la même graine produisent le même `hash` final.
  */
-import { START_SETS, type StartKey } from '@auvergne/map';
+import { combinaisonsDeDeparts, type StartKey } from '@auvergne/map';
 import { FACTIONS, HEROES } from '@auvergne/content';
 import {
   applyCommand,
@@ -206,7 +206,7 @@ export const plafondDeTours = (monde: WorldMap, joueurs: number): number =>
  */
 export function buildSetup(options: GameOptions): GameSetup {
   const count = Math.max(2, Math.min(5, options.players));
-  const sets = options.ensembles ?? START_SETS[count as 2 | 3 | 4 | 5];
+  const sets = options.ensembles ?? combinaisonsDeDeparts(String(options.carte))[count as 2 | 3 | 4 | 5];
   const tour = Math.floor(options.rotation / count);
   const set = sets[tour % sets.length];
   const cycle = Math.floor(tour / sets.length);

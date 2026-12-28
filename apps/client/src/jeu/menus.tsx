@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { CONTENT_VERSION, HEROES } from '@auvergne/content';
 import type { FactionId, GameSetup, HeroId, PlayerId } from '@auvergne/engine';
-import { START_SETS, type StartKey } from '@auvergne/map';
+import { combinaisonsDeDeparts, type StartKey } from '@auvergne/map';
 import { deserializeState, type SaveSlot } from '@auvergne/protocol';
 import { appliquerVolumes, demarrerTheme } from '../landing/audio-bridge.js';
 import { applySettings, loadSettings, saveSettings, type Finesse, type GameSettings } from '../landing/settings.js';
@@ -258,7 +258,7 @@ export function NouvellePartie(): ReactElement {
       /* navigation privée : tant pis pour la mémoire */
     }
     effacerLocal();
-    const jeux = START_SETS[maisons as 2 | 3 | 4 | 5];
+    const jeux = combinaisonsDeDeparts(carteNeuve())[maisons as 2 | 3 | 4 | 5];
     const possibles = depart ? jeux.filter((l) => l.includes(depart)) : jeux;
     const places = [...(possibles[de % possibles.length] ?? jeux[0]!)];
     if (depart) places.sort((a, b) => Number(b === depart) - Number(a === depart));
