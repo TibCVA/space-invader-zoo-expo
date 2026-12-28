@@ -45,6 +45,7 @@ import { advanceWeather, weatherModifiers } from './weather.js';
 import { gabelleIncome } from './gabelle.js';
 import { checkVictory } from './victory.js';
 import { compterLaBataille } from './conquete.js';
+import { noterLaBataille, noterLaMarche } from './hauts-faits.js';
 import { weeklyEvent } from './week-events.js';
 import { oublierRencontres, refusRencontre, repondreRencontre, tenterRencontre } from './rencontres.js';
 
@@ -89,6 +90,8 @@ export function worldModulePack(): WorldModulePack {
     repondreRencontre,
     oublierRencontres,
     compterLaBataille,
+    noterLaBataille,
+    noterLaMarche,
   };
 }
 
@@ -321,6 +324,8 @@ export {
 export type { ScoreBreakdown, VictoryProgress } from './victory.js';
 export { classementDesConquerants, clefLieuxTenus, compterLaBataille, conquete, joursAvantLaFin, lieuxTenus } from './conquete.js';
 export type { Conquete, LigneDeConquete, NatureDeConquete } from './conquete.js';
+export { hautsFaits, noterLaBataille, noterLaMarche } from './hauts-faits.js';
+export type { BatailleFolle, HautsFaits } from './hauts-faits.js';
 
 /* ── Événements de semaine ──────────────────────────────────────────────── */
 

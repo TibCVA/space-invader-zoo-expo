@@ -28,6 +28,10 @@ export interface Soiree {
 export interface Regles {
   readonly numero: number;
   readonly soiree: Soiree | null;
+  /** Un héros qui en rejoint un autre de sa maison lui passe troupes et trésors, d'une case à l'autre. */
+  readonly echange: boolean;
+  /** Les grandes scènes, l’affiche et les hauts faits qu’elle raconte ; une partie d’avant finit comme elle a commencé. */
+  readonly grandeFin: boolean;
 }
 
 const SOIREE: Soiree = {
@@ -42,8 +46,8 @@ const SOIREE: Soiree = {
 };
 
 const REGLES: Readonly<Record<number, Regles>> = {
-  1: { numero: 1, soiree: null },
-  2: { numero: 2, soiree: SOIREE },
+  1: { numero: 1, soiree: null, echange: false, grandeFin: false },
+  2: { numero: 2, soiree: SOIREE, echange: true, grandeFin: true },
 };
 
 /** Les règles des parties neuves. */

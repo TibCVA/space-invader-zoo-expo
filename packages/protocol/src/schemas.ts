@@ -323,6 +323,15 @@ export const CommandSchema = z.discriminatedUnion('type', [
     .strict(),
   z
     .object({
+      type: z.literal('GiveArtifact'),
+      from: UidSchema,
+      to: UidSchema,
+      artifact: ContentIdSchema,
+      slot: ArtifactSlotSchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal('CastAdventureSpell'),
       hero: UidSchema,
       spell: ContentIdSchema,
