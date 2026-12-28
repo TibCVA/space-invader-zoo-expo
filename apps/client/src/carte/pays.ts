@@ -76,9 +76,7 @@ export interface Identite {
 const ton = (r: number, g: number, b: number, ampleur = 0.3): Ton => [[r, g, b], [r * (1 + ampleur), g * (1 + ampleur * 0.2), b * (1 + ampleur * 0.2)]];
 const VERT = ton(0.98, 1.08, 0.88);
 const SAPIN = ton(0.86, 1.02, 0.9);
-const PIN = ton(0.95, 0.95, 0.85, 0.2);
 const SEC = ton(1, 1, 1, 0);
-const DORE: Ton = [[1.95, 0.88, 0.4], [2.15, 1.4, 0.43]];
 
 export const PAYS: Readonly<Record<RegionId, Identite>> = {
   /* les estives : herbe blonde et rase, pierre claire, ciel vif, presque pas un arbre */

@@ -219,7 +219,8 @@ export class SceneCombat implements Tableau {
     const hA = c.attacker.hero ? g.heroes[c.attacker.hero] : null;
     const hD = c.defender.hero ? g.heroes[c.defender.hero] : null;
     const ici = lieuDuCombat(g, monde);
-    const site = siteDe(monde, ici, c.terrain, c.region);
+    /* une cité a déjà ses abords : le pays n'y ajoute ni lac, ni carrière, ni sapinière */
+    const site = siteDe(monde, ici, c.terrain, c.siege ? undefined : c.region);
     const petit = decouper(monde, ici, c.terrain, c.region, site);
     const relief = construireRelief(petit, [{ col: CX, row: CZ, r: RAYON_ARENE }]);
     const [sols, feuilles] = await Promise.all([chargerSols(moteur.qualite), chargerFeuillage(moteur.qualite)]);

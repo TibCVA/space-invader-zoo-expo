@@ -10,6 +10,7 @@ Chaque lieu de la carte est un petit programme Python qui assemble des pièces (
 | `lieux_cites.py` | les cités, pièce par pièce : la cour, les maisons, les hôtels de ville, les cinq couches de l'enceinte et le donjon de chaque camp |
 | `monuments.py` | les douze monuments des pays, un par région : `carte/monuments.ts` leur trouve une place où personne ne marche |
 | `signes.py` | les petits riens semés au bord des chemins (moutons, gerbes, ruches), 500 triangles au plus : `carte/signes.ts` les sème, `carte/pays.ts` dit où |
+| `obstacles.py` | ce qui barre une case en bataille (muret, ruches, tonneaux, barque…), trente-six modèles : une case fait 2,40 m, l'obstacle la remplit sans en sortir ; `combat/champs.ts` dit quel pays prend quoi |
 | `voir.mjs` | photographie des modèles sous la vraie lumière du jeu, à côté de la peinture d'origine |
 
 ```bash
