@@ -352,6 +352,8 @@ function shouldWait(combat: CombatState, unit: CombatUnit): boolean {
 export function chooseCombatAction(state: GameState, combat: CombatState): CombatAction {
   const unit = activeUnit(combat);
   if (!unit) return { kind: 'surrender' };
+  /* On range d'abord, on tire ensuite : le premier boulet peut abattre ce que l'on s'apprêtait à viser. */
+  if (combat.placement) return { kind: 'start' };
   if (regles(combat).ordinateurAvise) return choisirAvise(state, combat, unit);
 
   // Sort du héros : seulement s'il vaut mieux que l'action de la pile.

@@ -88,6 +88,7 @@ import {
   applyCommand,
   chooseCombatAction,
   createGame,
+  findUnit,
   invalidateWorldCache,
   standings,
   type Command,
@@ -1076,12 +1077,19 @@ function refuserTriche(state: GameState, commande: Command, moi: PlayerId): void
   const { combat } = state;
   if (commande.type !== 'CombatAction' || combat === null) return;
   const mien = combat.attacker.player === moi ? 0 : 1;
+  const { action } = commande;
+  /* Ranger, donner le signal et viser à la catapulte n'attendent le tour de personne, mais on ne touche qu'aux siens. */
+  if (action.kind === 'start') return;
+  if (action.kind === 'place' || action.kind === 'aim') {
+    if (action.kind === 'aim' ? mien !== 0 : findUnit(combat, action.unit)?.side !== mien) fail('commande_refusee', MESSAGES_PARTIE.troupesDenFace);
+    return;
+  }
   const pile = activeUnit(combat);
   if (pile === null || pile.side === mien) return;
   /* Le choix passe par le même JSON que l'ordre reçu : une invocation porte « target: undefined »,
      clef qui ne survit pas au voyage, et l'on refuserait à jamais le seul coup permis. */
   const attendu: unknown = JSON.parse(JSON.stringify(chooseCombatAction(state, combat)));
-  if (!isDeepStrictEqual(commande.action, attendu)) {
+  if (!isDeepStrictEqual(action, attendu)) {
     fail('commande_refusee', MESSAGES_PARTIE.troupesDenFace);
   }
 }
