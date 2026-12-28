@@ -836,9 +836,12 @@ describe('musique', () => {
     const { m } = await musique();
     m.geste();
     m.jouer('siege');
-    await courir(5);
-    FakeAudio.tous.find((a) => !a.paused)!.emettre('error');
+    await courir(30);
+    const [perdue] = FakeAudio.tous.filter((a) => !a.paused);
+    perdue!.pause();
+    perdue!.emettre('error');
     await courir(1);
+    expect(FakeAudio.tous.find((a) => !a.paused && a.currentTime > 25)).toBeDefined();
     expect(demandes).toEqual(['/son/musique/siege.mp3', '/son/musique/siege.mp3']);
     expect(entendus()).toContain('siege');
     FakeAudio.abimes = /festin/;

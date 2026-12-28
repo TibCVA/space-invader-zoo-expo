@@ -70,6 +70,8 @@ interface Platine {
   readonly el: HTMLAudioElement;
   readonly gain: GainNode;
   morceau: Morceau | null;
+  /** Où ce morceau commence, en secondes. */
+  depart: number;
   /** Vrai dès qu'elle a joué : elle n'a plus besoin d'un geste. */
   ouverte: boolean;
   /** Fin prévue du fondu de sortie, à l'horloge du contexte. */
@@ -135,7 +137,7 @@ export class Musique {
         gain.gain.value = 0;
         this.graph.ctx.createMediaElementSource(el).connect(gain);
         gain.connect(this.sortie);
-        const p: Platine = { el, gain, morceau: null, ouverte: false, libre: 0 };
+        const p: Platine = { el, gain, morceau: null, depart: 0, ouverte: false, libre: 0 };
         el.addEventListener('ended', () => this.fini(p));
         el.addEventListener('timeupdate', () => this.surveiller(p));
         el.addEventListener('error', () => this.illisible(p));
@@ -318,6 +320,7 @@ export class Musique {
     }
     p.el.src = url;
     p.morceau = morceau;
+    p.depart = a;
     p.el.onloadedmetadata = a > 0 ? () => void (p.el.currentTime = a) : null;
     this.actuelle = p;
     this.vise = null;
@@ -347,7 +350,7 @@ export class Musique {
   private illisible(p: Platine): void {
     const { morceau } = p;
     if (p !== this.actuelle || !morceau) return;
-    const a = p.el.currentTime;
+    const a = p.el.currentTime || p.depart;
     this.actuelle = null;
     this.fichiers.delete(morceau);
     if (this.redemandes.has(morceau)) return this.secourir();
