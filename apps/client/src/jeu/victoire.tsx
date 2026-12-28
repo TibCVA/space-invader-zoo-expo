@@ -71,9 +71,9 @@ export function CommentGagner({ g, monde, moi, fermer, quetes }: { g: GameState;
         <p className="but-v">
           {soiree ? (
             <>
-              Soyez le <b>meilleur conquérant</b> au soir du jour {soiree.jours}, ou le dernier debout avant.
+              Soyez le <b>meilleur conquérant</b> au soir du jour&nbsp;{soiree.jours}, ou le dernier debout avant.
               <small>
-                Une capitale vaut {soiree.points.capitale} points, un bourg {soiree.points.bourg}, la Maison du Trésor {soiree.points.tresor}, une bataille gagnée contre un rival {soiree.points.bataille}, une mine ou une demeure {soiree.points.lieu}. Les écus, l’armée et les beaux bâtiments : zéro. {sansCite}
+                Une capitale vaut {soiree.points.capitale} points, un bourg {soiree.points.bourg}, la Maison du Trésor&nbsp;{soiree.points.tresor}, une bataille gagnée contre un rival {soiree.points.bataille}, une mine ou une demeure {soiree.points.lieu}. Les écus, l’armée et les beaux bâtiments : zéro. {sansCite}
               </small>
             </>
           ) : (

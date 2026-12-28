@@ -626,7 +626,7 @@ export function objectiveSentence(state: GameState): string {
     case 'conquerant': {
       const reste = joursAvantLaFin(state) ?? 0;
       const quand = reste > 1 ? `Encore ${pluralize(reste, 'jour', 'jours')}.` : reste === 1 ? 'Dernier jour !' : 'C’est fini.';
-      return `${quand} Le meilleur conquérant l’emporte : les cités, les mines et les demeures qu’on tient, et les rivaux qu’on a battus. Les écus au coffre ne comptent pas.`;
+      return `${quand} Le meilleur conquérant l’emporte : les cités, les mines et les demeures qu’on tient, et les rivaux qu’on a battus. Les écus au coffre ne comptent pas.`;
     }
     case 'couronne':
       return state.claim

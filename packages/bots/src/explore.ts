@@ -266,6 +266,8 @@ export function rankTargets(
   const joursRestants = compte ? compte.delai : Math.max(grandPays(world) ? 14 : 7, options.maxWeeks * 7 - state.turn);
   const foyer = view.capital ? view.capital.at : hero.at;
   const laisse = tete ? laisseSur(world, profile) : 0;
+  /* La Trêve tient les capitales fermées ; dans une soirée, on se met en route pour le matin où elle tombe. */
+  const fermees = treveJusquau(state);
   const out: Target[] = [];
 
   /** Journées de marche en millièmes : la journée en cours est déjà payée, les suivantes non. */
@@ -301,6 +303,7 @@ export function rankTargets(
     if (gain <= 0) return;
     const jours = cout <= hero.movement ? 0 : 1 + Math.trunc((cout - hero.movement) / perDay);
     if (compte && jours > compte.delai) return;
+    if (place?.isCapital && place.owner && state.turn + jours <= fermees) return;
     const net = bp(gain, primeBp(t.kind, options.objective, role));
     out.push({ ...t, gain, guard, cost: cout, days: jours, score: Math.trunc((net * perDay) / (cout + ARRET)) });
   };
@@ -327,9 +330,8 @@ export function rankTargets(
   }
 
   const humain = (p: TownState['owner']): boolean => p !== null && state.players[p]?.kind === 'humain';
-  const treve = state.turn <= treveJusquau(state);
   for (const { town, fresh } of view.enemyTowns) {
-    if (town.isCapital && (treve || (humain(town.owner) && semaine < profile.strategy.clemence.capitale))) continue;
+    if (town.isCapital && ((!compte && state.turn <= fermees) || (humain(town.owner) && semaine < profile.strategy.clemence.capitale))) continue;
     const capitaine = capitaineDe(state, town);
     const garde = fresh ? [...town.garrison, ...(capitaine ? capitaine.army : [])] : null;
     /* La dernière cité adverse vaut la partie : la curée grossit à mesure qu'elles tombent. */

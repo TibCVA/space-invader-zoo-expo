@@ -1,6 +1,6 @@
 /** L'ordinateur sait qu'une soirée a un dernier jour ; dans une grande partie, il n'en sait rien et ne change rien. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createGame, joursAvantLaFin, linkEngineModules, soireeDe, type GameSetup, type GameState, type MapObject, type WorldMap } from '@auvergne/engine';
+import { createGame, joursAvantLaFin, linkEngineModules, soireeDe, treveJusquau, type GameSetup, type GameState, type MapObject, type WorldMap } from '@auvergne/engine';
 import * as content from '@auvergne/content';
 import * as soiree from '@auvergne/map/soiree/index';
 
@@ -75,5 +75,21 @@ describe('la dernière semaine d’une soirée', () => {
     const cibles = rankTargets(s, monde, vue, profilDuJour(s, BOT_PROFILES.expert), vue.heroes[0]!, { objective: 'conquete', maxWeeks: 5, claimed: new Set() });
     expect(cibles.length).toBeGreaterThan(0);
     expect(Math.max(...cibles.map((c) => c.days))).toBe(0);
+  });
+});
+
+describe('la première semaine d’une soirée', () => {
+  it('se met en route avant la fin de la Trêve, pour n’arriver qu’après', () => {
+    const cites = (jour: number): number[] => {
+      const s = partie('conquerant', jour);
+      const vue = perceive(s, monde, 'P1');
+      const tete = vue.heroes[0]!;
+      tete.army[0]!.count = 900;
+      const cibles = rankTargets(s, monde, vue, profilDuJour(s, BOT_PROFILES.expert), tete, { objective: 'conquete', maxWeeks: 5, claimed: new Set() });
+      return cibles.filter((c) => c.kind === 'cite').map((c) => jour + c.days);
+    };
+    const fin = treveJusquau(partie('conquerant', 1));
+    expect(cites(fin).length).toBeGreaterThan(0);
+    for (let jour = 1; jour <= fin; jour++) for (const arrivee of cites(jour)) expect(arrivee).toBeGreaterThan(fin);
   });
 });

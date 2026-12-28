@@ -1,7 +1,7 @@
 /** L'écran de campagne : ressources, héros, mini-carte, fiches, fin de tour. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { anecdoteDe, BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
-import { HERO_RECALL_COST, computePath, canBuild, dayOf, heroStats, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
+import { HERO_RECALL_COST, computePath, canBuild, dayOf, heroStats, joursAvantLaFin, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
 import type { ArmyStack, GameState, HeroInstance, HeroUid, MapObject, PlayerId, ResourceKey, Resources, TownState, TownUid, WorldMap } from '@auvergne/engine';
 import type { Cible } from '../carte/aventure.js';
 import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, imgCreature, imgHeros, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
@@ -350,6 +350,8 @@ export function Tete({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement 
 
 function Calendrier({ g, classe }: { g: GameState; classe: string }): ReactElement {
   const semaine = weekSummary(g);
+  /* au téléphone, c'est la seule place où une soirée dit sans qu'on demande combien il en reste */
+  const fin = joursAvantLaFin(g);
   return (
     <button
       type="button"
@@ -375,7 +377,7 @@ function Calendrier({ g, classe }: { g: GameState; classe: string }): ReactEleme
       <span>
         Sem. {weekOf(g.turn)} · J{dayOf(g.turn)}
       </span>
-      <span className="petit doux">{weatherName(g.weather.current)}</span>
+      {fin === null ? <span className="petit doux">{weatherName(g.weather.current)}</span> : <span className={`petit ${fin > 7 ? 'doux' : 'ton-or'}`}>{fin > 1 ? `Reste ${fin} j` : 'Dernier jour'}</span>}
     </button>
   );
 }
