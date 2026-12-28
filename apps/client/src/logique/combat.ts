@@ -1,6 +1,6 @@
 /** Lecture du combat pour l'écran : rien n'est recalculé, tout vient du moteur. */
 import { FX, activeUnit, attackAngle, canBeShotAt, chooseCombatAction, damageRange, hasEffect, hexDistance, hexKey, livingUnits, neighbors, reachableAttackHexes, reachableHexes, unitDef, unitLabel } from '@auvergne/engine';
-import type { AttackAngle, CombatAction, CombatState, CombatUnit, GameState, HexCoord, PlayerId } from '@auvergne/engine';
+import type { AttackAngle, CombatAction, CombatState, CombatUnit, GameState, HexCoord, MapCoord, PlayerId, WorldMap } from '@auvergne/engine';
 
 export type Camp = 0 | 1;
 
@@ -111,4 +111,10 @@ const NOMS: Record<string, string> = {
 };
 export function effetsVisibles(u: CombatUnit): { nom: string; tours: number }[] {
   return u.effects.filter((e) => NOMS[e.id] ?? !e.id.startsWith('sys:')).map((e) => ({ nom: NOMS[e.id] ?? e.stat ?? e.kind, tours: e.turnsLeft < 90 ? e.turnsLeft : 0 }));
+}
+
+/** Où l'on se bat : là où se tient l'assaillant, sinon le défenseur ou la place qu'il garde. */
+export function lieuDuCombat(g: GameState, m: WorldMap): MapCoord {
+  const { attacker: a, defender: d } = g.combat!;
+  return (a.hero && g.heroes[a.hero]?.at) || (d.hero && g.heroes[d.hero]?.at) || (d.town && g.towns[d.town]?.at) || { col: m.cols >> 1, row: m.rows >> 1 };
 }

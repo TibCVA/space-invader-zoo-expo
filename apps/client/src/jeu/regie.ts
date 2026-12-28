@@ -12,7 +12,7 @@ import type { SceneAventure } from '../carte/aventure.js';
 import type { SceneCite } from '../cite/scene.js';
 import type { SceneCombat } from '../combat/scene.js';
 import { demarrerTheme, jouerEffet, taireTheme } from '../landing/audio-bridge.js';
-import { campDuJoueur, type Camp } from '../logique/combat.js';
+import { campDuJoueur, lieuDuCombat, type Camp } from '../logique/combat.js';
 import { casesAtteignables } from '../logique/portee.js';
 import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
@@ -27,6 +27,7 @@ import { envoler } from './envol.js';
 import { relever } from './exploits.js';
 import { actualiser, chefDe, dejaDit, duRecit, encoreVraie, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Gazette, type Memoire } from './nouvelles.js';
 import { ouvrirLOreille } from './oreille.js';
+import { plonger } from './plongee.js';
 import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
@@ -972,22 +973,21 @@ export class Regie {
     this.airDeBataille();
     const montee = this.dresserLeChamp(g, world);
     montee.catch(() => undefined);
-    await this.moteur.voiler(1, 0.4);
-    this.moteur.reposer();
+    const lever = await plonger(this.moteur, this.etat.lire().lieu === 'carte' ? this.carte : null, lieuDuCombat(g, world));
     this.fermerLeChamp();
     /* le champ est d'ordinaire prêt : on n'annonce que ce qui fait vraiment attendre */
     const patience = setTimeout(() => this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
     try {
       const scene = await montee;
       /* partie quittée pendant qu'on dégageait le terrain : la scène est déjà rendue */
-      if (this.champ?.scene !== montee) return this.moteur.voiler(0, 0.3);
+      if (this.champ?.scene !== montee) return lever(0.3);
       this.combat = scene;
       this.champ = null;
     } catch {
       if (this.etat.lire().lieu === 'menu' || (await enRechargement())) return;
       if (this.carte) this.moteur.montrer(this.carte);
       this.poser({ lieu: 'carte', combat: null, prelude: getState().game?.combat ?? null, occupe: false, chargement: null });
-      await this.moteur.voiler(0, 0.4);
+      await lever(0.4);
       return poserNotice('Le champ de bataille n’a pas pu se charger. Réessayez, ou laissez faire vos capitaines.');
     } finally {
       clearTimeout(patience);
@@ -1000,7 +1000,7 @@ export class Regie {
     this.poser({ lieu: 'combat', cite: null, combat: g.combat, arene: this.etat.lire().arene + 1, chargement: null });
     if (route().name === 'partie-cite') navigate({ name: 'partie' }, true);
     this.moteur.montrer(this.combat);
-    await Promise.all([this.moteur.voiler(0, 0.6), this.combat.ouverture()]);
+    await Promise.all([lever(0.6), this.combat.ouverture()]);
     this.poser({ occupe: false });
   }
 

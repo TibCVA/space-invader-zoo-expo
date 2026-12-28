@@ -81,7 +81,7 @@ export class Horizon {
       const la = lisse(arc + 0.34, arc + 0.12, Math.abs(Math.atan2(z - CZ, x - CX) - cap)) * lisse(9, 4, Math.abs(r - REPERE - 1));
       h += (this.replat[vue]! - h) * la;
       /* un rideau de bois devant : la cité dépasse de ses arbres au lieu d'être posée comme un jouet */
-      b = b * (1 - la) + la * 0.8 * lisse(1.6, 1, Math.abs(r - REPERE + 3)) * lisse(0.25, 0.45, bruit2(x * 0.5 + g, z * 0.5));
+      b = b * (1 - la) + la * 0.8 * lisse(1.6, 1, Math.abs(r - REPERE + 3)) * lisse(0.15, 0.4, bruit2(x * 0.5 + g, z * 0.5));
     }
     return [h, b];
   }
@@ -98,7 +98,7 @@ export class Horizon {
         const [x, z] = [CX + Math.cos(a) * r, CZ + Math.sin(a) * r];
         const [h, b] = this.lire(x, z);
         /* les cimes : un bois fait bosse, et sa lisière se découpe sur le ciel */
-        pos.set([x, h + b * (0.55 + alea(q, k, 13) * 1.05), z], i * 3);
+        pos.set([x, h + b * (0.5 + alea(q, k, 13) * 0.6), z], i * 3);
         bois[i] = b;
         if (k < rangs && q < n) idx.push(i, i + 1, i + n + 1, i + 1, i + n + 2, i + n + 1);
       }

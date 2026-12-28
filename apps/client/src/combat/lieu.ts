@@ -93,8 +93,8 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, region: Re
         }
       }
       if (h > centre) h = centre + (h - centre) * (0.12 + 0.88 * trouee);
-      /* les arbres qu'aucune vue ne montre ne coûtent rien */
-      if (t === T('foret') && (dx > 15 || dx < -9 - Math.max(0, -dz) * 0.7 || dz < -15 || dz > 5)) t = T('prairie');
+      /* pas d'arbre dans la trouée ; et ceux qu'aucune vue ne montre ne coûtent rien */
+      if (t === T('foret') && (trouee < 0.5 || dx > 15 || dx < -9 - Math.max(0, -dz) * 0.7 || dz < -15 || dz > 5)) t = T('prairie');
       terrain[i] = t;
       elevation[i] = Math.round(h);
       flags[i] = d < RAYON_ARENE + 2.5 || t !== m.terrain[j] ? 0 : m.flags[j]!;

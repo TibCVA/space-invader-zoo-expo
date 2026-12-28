@@ -1,4 +1,5 @@
 /** Le champ de bataille en volume : arène découpée dans le pays, figurines, coups, sorts, sièges. */
+import { lieuDuCombat } from '../logique/combat.js';
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
 import { SIEGE_WALL_COL, creatureDef, hexKey, hexLine, hexPath, livingUnits, unitDef } from '@auvergne/engine';
@@ -217,7 +218,7 @@ export class SceneCombat implements Tableau {
     const ville = c.defender.town ? g.towns[c.defender.town] : null;
     const hA = c.attacker.hero ? g.heroes[c.attacker.hero] : null;
     const hD = c.defender.hero ? g.heroes[c.defender.hero] : null;
-    const ici = hA?.at ?? hD?.at ?? { col: monde.cols >> 1, row: monde.rows >> 1 };
+    const ici = lieuDuCombat(g, monde);
     const site = siteDe(monde, ici, c.terrain, c.region);
     const petit = decouper(monde, ici, c.terrain, c.region, site);
     const relief = construireRelief(petit, [{ col: CX, row: CZ, r: RAYON_ARENE }]);

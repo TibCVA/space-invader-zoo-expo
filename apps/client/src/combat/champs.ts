@@ -36,13 +36,13 @@ interface Champ {
 
 export const CHAMPS: Readonly<Record<RegionId, Champ>> = {
   hauts_arconsat: {
-    flanc: 1.15, fond: 1.25, bois: 0.3, tapis: 0.6, clair: 1, amas: 1.1, muret: true,
+    flanc: 1.15, fond: 1.25, bois: 0.3, tapis: 0.6, clair: 0.86, amas: 1.1, muret: true,
     bords: [['signe-muret', 1.5], ['signe-moutons', 0.8], ['signe-moutons', 0.7], ['signe-muret', 1.3]],
     lointain: { haut: 9, aigu: 0.7, bois: 0.12, champs: 0 },
     obstacles: { rocher: ['rocher-clair', 'abreuvoir'], souche: ['souche', 'tronc'], ronce: ['genevrier'], mur: ['muret'] },
   },
   vallee_durolle: {
-    flanc: 1.7, fond: -0.55, bois: 1.5, tapis: 0.7, clair: 1.12, amas: 1, muret: true,
+    flanc: 1.7, fond: -0.55, bois: 1.5, tapis: 1, clair: 1, amas: 1, muret: true,
     bords: [['signe-meule', 1], ['signe-meule', 0.8], ['rocher-3', 1.1]],
     lointain: { haut: 11, aigu: 0.9, bois: 0.8, champs: 0 },
     obstacles: { rocher: ['rocher-moussu'], souche: ['souche', 'tronc'], ronce: ['fougeres'], mur: ['meule', 'muret-moussu'] },
