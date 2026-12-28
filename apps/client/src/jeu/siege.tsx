@@ -6,6 +6,7 @@ import { Bouton, Fenetre, Icon, sonner } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { BilanDeBataille, Pertes } from './combat.js';
 import { Medaillon } from './dames.js';
+import { insecable } from './ecrans.js';
 import { jouer } from './menus.js';
 import { regie } from './regie.js';
 
@@ -23,7 +24,7 @@ export function LeconDeMimi(): ReactElement | null {
   return (
     <button type="button" className="tuile lecon" aria-live="polite" key={quoi} onClick={() => { sonner('page'); dire({ ...dit, ferme: true }); }}>
       <Medaillon de="mimi" taille={58} />
-      <span className="conte">«&nbsp;{MOTS[quoi]}&nbsp;»</span>
+      <span className="conte">«&nbsp;{insecable(MOTS[quoi])}&nbsp;»</span>
       <Icon name="fermer" size={16} />
     </button>
   );

@@ -14,7 +14,7 @@ import { dureeAnnonce } from './recits.js';
 import { regie } from './regie.js';
 
 /** Un guillemet ou un point d'exclamation ne passe pas seul à la ligne. */
-const insecable = (t: string): string => t.replace(/« /g, '«\u00a0').replace(/ ([»:;!?])/g, '\u00a0$1');
+export const insecable = (t: string): string => t.replace(/« /g, '«\u00a0').replace(/ ([»:;!?])/g, '\u00a0$1');
 
 export function Annonces(): ReactElement {
   const l = utiliser(regie().etat, (e) => e.annonces);

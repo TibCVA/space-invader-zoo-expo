@@ -355,7 +355,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         <div className="tuile cmd rangement" role="toolbar" aria-label="Avant la bataille">
           <Icone nom="engrenage" titre="Combat automatique" mot="Auto" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." onClick={() => setAuto(true)} />
           <Bouton id="au-combat" genre="or" taille="grand" icone="epee" onClick={() => agir({ kind: 'start' })}>
-            Au combat !
+            Au combat&nbsp;!
           </Bouton>
           <Icone nom="vitesse" titre="Finir vite" mot="Finir" aide="Règle tout le combat d’un seul coup." inactif={occupe} onClick={() => regie().deleguer()} />
         </div>
