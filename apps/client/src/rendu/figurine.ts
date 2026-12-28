@@ -141,9 +141,10 @@ const CONTOUR = /* glsl */ `{ float loin=.044/max(length(dFdx(vMapUv)),length(dF
 /**
  * La peinture relue un cran plus fine que ne le voudrait sa taille à l'écran, puis un rien de contraste : elle reste nette et franche de loin.
  * Le liseré d'or des tableaux, fait pour un fond noir, s'éteint au bord : au grand jour il cernait d'orange les deux camps. Les rouges restent.
+ * Les flammes et les souffles bleus, eux, y blanchiraient : on leur rend leur bleu.
  */
 const NETTETE = /* glsl */ `{ vec4 net=texture2D(map,vMapUv,-.25); vec3 q=diffuse*net.rgb; float l=lumT(q);
-  float dore=smoothstep(.34,.12,texture2D(uRelief,vMapUv).g)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,q.g/(q.r+.002)); q=mix(q,l*vec3(.62,.55,.46),dore*.72); l=lumT(q);
+  float dore=smoothstep(.34,.12,texture2D(uRelief,vMapUv).g)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,q.g/(q.r+.002)); q=mix(q,l*vec3(.62,.55,.46),dore*.72); q*=mix(vec3(1.),vec3(.34,.74,1.05),smoothstep(.1,.35,q.b-q.r)); l=lumT(q);
   q=mix(vec3(l),q,.94)*(.88+.2*smoothstep(0.,.3,l)); diffuseColor=vec4(max(q,0.),opacity*net.a); }`;
 
 /** Étoffes aux couleurs du clan : le masque dit où, la peinture garde ses plis ; les ors restent d'or. */
@@ -194,6 +195,8 @@ export class Figurine {
   readonly hauteur: number;
   readonly rayon: number;
   marche = false;
+  /** la pente du terrain sous ses pattes, en radians : une bête et sa monture s'y couchent */
+  pente = 0;
   private geste: { g: Geste; t: number; duree: number; impact: number; surImpact: (() => void) | null; fin: () => void } | null = null;
   private readonly graine: number;
   private vitesse = 9;
@@ -229,7 +232,8 @@ export class Figurine {
       uLivree: { value: new THREE.Vector4(1, 1, 1, 0) },
       uPeint: { value: new THREE.Vector4(1, 1, 1, 0) },
       uRelief: { value: m.relief ?? null },
-      uBosse: { value: 0.2 },
+      /* à peine bombée : vue de haut, une bosse franche ferait onduler les membres fins ; le modelé vient de la lumière */
+      uBosse: { value: 0.05 },
       uMembre: { value: Array.from({ length: 4 }, (_, i) => new THREE.Vector4(...(this.anatomie.membres[i]?.slice(0, 4) ?? [0, 0, 0, 0]))) },
       uPied: { value: Array.from({ length: 4 }, (_, i) => new THREE.Vector2(this.anatomie.membres[i]?.[4] ?? 0, (this.anatomie.membres[i]?.[5] ?? 0) * Math.PI * 2)) },
       uLeger: { value: (morpho.allure === 'aile' || morpho.allure === 'rapace' || morpho.allure === 'serpent') ? (morpho.vol ?? 1) : 0 },
@@ -390,7 +394,7 @@ export class Figurine {
   }
 
   animer(dt: number): void {
-    if (this.peint) this.groupe.rotation.set(-vue.dresse, vue.azimut, 0, 'YXZ');
+    if (this.peint) this.groupe.rotation.set(-vue.dresse, vue.azimut, this.groupe.rotation.z + (this.pente - this.groupe.rotation.z) * Math.min(1, dt * 8), 'YXZ');
     const u = this.u;
     const amortir = (x: THREE.IUniform<number>, cible: number, v: number): void => {
       x.value += (cible - x.value) * Math.min(1, dt * v);

@@ -4,18 +4,19 @@
  * Sans elle, un dessin flotte ; avec elle, il pèse.
  */
 import * as THREE from 'three';
+import { communs } from './communs.js';
 import type { Figurine } from './figurine.js';
 
 const [NX, NZ, LX, LZ] = [10, 8, 1.35, 1.05];
 const SOMMETS = (NX + 1) * (NZ + 1);
 
 const SOMMET = 'varying vec2 v; attribute vec2 plan; void main(){ v=plan; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
-const FRAGMENT = /* glsl */ `varying vec2 v; uniform vec3 uPieds[4]; uniform vec4 uCercle; uniform vec3 uCorps; uniform float uForce;
+const FRAGMENT = /* glsl */ `varying vec2 v; uniform vec3 uPieds[4]; uniform vec4 uCercle; uniform vec3 uCorps; uniform float uForce,uNuit;
 void main(){
   float libre=1.; for(int i=0;i<4;i++){ if(uPieds[i].z<=0.) break; vec2 q=(v-uPieds[i].xy)/vec2(uPieds[i].z,uPieds[i].z*.6); libre*=1.-.88*exp(-dot(q,q)*1.4); }
   vec2 c=(v-uCorps.xy)/vec2(uCorps.z,uCorps.z*.5); libre*=1.-.62*exp(-dot(c,c)*1.3); float noir=(1.-libre)*uForce;
-  vec2 a=(v-uCorps.xy)/vec2(uCercle.a+.0001,uCercle.a*.58+.0001); float r=length(a); float l=fwidth(r); float an=uCercle.a>0.?smoothstep(1.+l,1.,r)*(smoothstep(.86-l,.86,r)*.85+smoothstep(.2,.95,r)*.28):0.;
-  float al=an+noir*(1.-an); gl_FragColor=vec4(mix(vec3(.02,.018,.03),uCercle.rgb,an/max(al,1e-3)),al);
+  vec2 a=(v-uCorps.xy)/vec2(uCercle.a+.0001,uCercle.a*.58+.0001); float r=length(a); float l=fwidth(r); float an=uCercle.a>0.?smoothstep(1.+l,1.,r)*(smoothstep(.89-l,.89,r)*.62+smoothstep(.2,.95,r)*.24):0.;
+  float al=an+noir*(1.-an); gl_FragColor=vec4(mix(vec3(.02,.018,.03),uCercle.rgb*mix(1.,.55,uNuit),an/max(al,1e-3)),al);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -54,6 +55,7 @@ export class Assise {
           uCorps: { value: new THREE.Vector3(0, 0, 0.5) },
           uCercle: { value: new THREE.Vector4(maison?.r ?? 0, maison?.g ?? 0, maison?.b ?? 0, 0) },
           uForce: { value: 1 },
+          uNuit: communs.uNuit,
         },
         vertexShader: SOMMET,
         fragmentShader: FRAGMENT,
@@ -89,6 +91,9 @@ export class Assise {
       if (q) [x1, x2, z1, z2] = [Math.min(x1, q[0]), Math.max(x2, q[0]), Math.min(z1, q[1]), Math.max(z2, q[1])];
     });
     if (pieds.length) (u['uCorps']!.value as THREE.Vector3).set((x1 + x2) / 2, (z1 + z2) / 2, f.hauteur * 0.36);
+    /* quatre pattes suivent la pente ; deux pieds, eux, restent d'aplomb */
+    const haut = (x: number): number => this.sol(x0 + x * c, z0 - x * s);
+    f.pente = pieds.length > 2 ? THREE.MathUtils.clamp(Math.atan2(haut(x2) - haut(x1), x2 - x1), -0.22, 0.22) : 0;
     /* le cercle passe sous tous les pieds, sans jamais déborder sur le voisin */
     (u['uCercle']!.value as THREE.Vector4).w = this.cercle && pieds.length ? Math.min(0.74, (x2 - x1) / 2 + 0.15) : 0;
   }
