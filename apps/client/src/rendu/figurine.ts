@@ -350,7 +350,7 @@ export class Figurine {
     this.u.uEclat.value.set(c.r, c.g, c.b, force);
   }
 
-  /** Un filet de couleur autour de la figure, hors de son trait d'encre ; `epais` en points d'écran, 0 pour l'ôter. */
+  /** Un halo de couleur autour de la figure, hors de son trait d'encre ; `epais` en points d'écran, 0 pour l'ôter. */
   contour(couleur: THREE.ColorRepresentation, epais: number, force = 1): void {
     const c = TEINTE.set(couleur).multiplyScalar(force);
     this.u.uContour.value.set(c.r, c.g, c.b, epais);

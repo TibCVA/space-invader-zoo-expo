@@ -1280,7 +1280,7 @@ export class SceneAventure implements Tableau {
       if (Math.abs(s - k) > 0.002) p.groupe.scale.setScalar(s + (k - s) * Math.min(1, dt * 8));
       p.figurine?.animer(dt);
       if (!p.figurine) continue;
-      p.figurine.contour(0xffd27a, p === this.survole ? 2 : 0);
+      p.figurine.contour(0xffd27a, p === this.survole ? 3.5 : 0, 0.7);
       p.assise?.poser(p.figurine, p.groupe, vue.azimut, site);
     }
     for (const f of this.mourants) f.animer(vif);
@@ -1299,9 +1299,9 @@ export class SceneAventure implements Tableau {
       j.fig?.animer(dt);
       j.fig?.orienter(j.cap);
       const choisi = uid === this.selection;
-      /* un filet clair détache le héros du décor ; aux couleurs de sa maison quand ce n'est pas lui qu'on mène */
-      if (choisi) j.fig?.contour(0xffdc96, 1.6, 0.7 - a.nuit * 0.35);
-      else j.fig?.contour(j.couleur, 1.4, 0.8 - a.nuit * 0.35);
+      /* un halo doux détache le héros du décor ; aux couleurs de sa maison quand ce n'est pas lui qu'on mène */
+      if (choisi) j.fig?.contour(0xffdc96, 2.4, 0.45 - a.nuit * 0.1);
+      else j.fig?.contour(j.couleur, 2.4, 0.5 - a.nuit * 0.1);
       /* celui qu'on mène a déjà l'anneau d'or du terrain */
       j.assise.cercler(!choisi);
       if (j.fig) j.assise.poser(j.fig, j.groupe, vue.azimut, site);

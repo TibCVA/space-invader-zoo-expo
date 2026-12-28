@@ -727,7 +727,7 @@ export class SceneCombat implements Tableau {
     const tc = nombre(d, 'tourCol');
     const tr = nombre(d, 'tourRow');
     if (!a && tc !== null && tr !== null && c) {
-      c.fig?.contour(0xff4a24, 2.2);
+      c.fig?.contour(0xff4a24, 3.5, 0.9);
       await this.effets.volee(centreHex({ col: tc, row: tr }, this.y0 + 1.15), c.groupe.position, c.h, 5, { carreau: true, couleur: 0xffb060 });
       this.encaisser(c, null, degats, pertes);
       await this.attendre(0.45);
@@ -744,7 +744,7 @@ export class SceneCombat implements Tableau {
     if (riposte) this.mention(a, 'Riposte', 'rouge');
     if (tir) {
       const geste = a.fig?.jouer('tir', undefined, this.vitesse) ?? Promise.resolve();
-      c.fig?.contour(0xff4a24, 2.2);
+      c.fig?.contour(0xff4a24, 3.5, 0.9);
       await this.attendre(0.12);
       const carreau = a.creature.startsWith('granit');
       /* une grosse troupe tire dru : dix traits au plus, l'œil doit pouvoir les suivre */
