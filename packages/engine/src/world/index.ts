@@ -304,6 +304,7 @@ export type { GabelleReport } from './gabelle.js';
 
 export {
   JOURS_SANS_CITE,
+  joursDeSursis,
   VICTORY_TUNING,
   breakClaim,
   centersHeld,

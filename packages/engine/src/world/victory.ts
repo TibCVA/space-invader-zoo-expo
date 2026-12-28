@@ -106,6 +106,9 @@ export const VICTORY_TUNING = {
 /** Jours de grâce d'une bannière sans cité avant que sa maison s'éteigne. */
 export const JOURS_SANS_CITE = 7;
 
+/** Le même délai dans cette partie-ci : une soirée n'a pas une semaine à donner. */
+export const joursDeSursis = (state: GameState): number => soireeDe(state)?.sursis ?? JOURS_SANS_CITE;
+
 /**
  * Vrai si la bannière est hors de la partie.
  *
@@ -119,7 +122,7 @@ export function isEliminated(state: GameState, player: PlayerId): boolean {
   const p = state.players[player];
   if (!p) return true;
   if (p.towns.length > 0) return false;
-  if (p.sansCiteDepuis !== undefined && state.turn - p.sansCiteDepuis >= JOURS_SANS_CITE) {
+  if (p.sansCiteDepuis !== undefined && state.turn - p.sansCiteDepuis >= joursDeSursis(state)) {
     return true;
   }
   for (const uid of p.heroes) {
@@ -474,7 +477,7 @@ export function checkVictory(state: GameState): GameEvent[] {
       events.push(
         notice(
           null,
-          `${p.name} n’a plus une seule cité. Sa maison a ${numberWord(JOURS_SANS_CITE)} jours pour en reprendre une, ou s’éteindre.`,
+          `${p.name} n’a plus une seule cité. Sa maison a ${numberWord(joursDeSursis(state))} jours pour en reprendre une, ou s’éteindre.`,
           'warn',
         ),
       );

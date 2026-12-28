@@ -722,6 +722,7 @@ describe('intégration au noyau', () => {
       'refusRencontre',
       'repondreRencontre',
       'oublierRencontres',
+      'compterLaBataille',
       'worldModulePack',
     ];
     for (const name of contract) {

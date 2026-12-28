@@ -14,6 +14,8 @@ export interface Soiree {
   readonly jours: number;
   /** dernier jour où les capitales des joueurs sont intouchables */
   readonly treve: number;
+  /** jours laissés à un clan sans cité pour en reprendre une */
+  readonly sursis: number;
   readonly points: { readonly capitale: number; readonly bourg: number; readonly tresor: number; readonly lieu: number; readonly bataille: number };
   /** la capitale est déjà en partie bâtie : demeures jusqu'à ce rang, et ces ouvrages-là */
   readonly demeures: number;
@@ -31,6 +33,7 @@ export interface Regles {
 const SOIREE: Soiree = {
   jours: 35,
   treve: 4,
+  sursis: 3,
   points: { capitale: 10, bourg: 5, tresor: 5, lieu: 1, bataille: 3 },
   demeures: 3,
   ouvrages: ['taverne', 'hotel_ville_1', 'marche', 'palissade'],
