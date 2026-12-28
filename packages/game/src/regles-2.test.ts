@@ -12,6 +12,8 @@ import {
   cibleDeCatapulte,
   cloneState,
   creatureDef,
+  phraseDeParole,
+  parleyChance,
   fortificationAt,
   resolveCombatOutcome,
   spellDef,
@@ -253,5 +255,28 @@ describe('l’ordinateur des règles 2', () => {
       }
       expect(combat.finished).toBe(true);
     }
+  });
+});
+
+describe('la parole des règles 2', () => {
+  const garde = [{ creature: 'granit_t1', count: 10 }];
+  const chance = (numero: number, skill: string): number => {
+    const { state } = bataille({ regles: numero });
+    return parleyChance(state, capitaine('H1', 'P1', { army: army(['granit_t1', 200]), skills: [{ skill, rank: 1 }] }), garde).totalBp;
+  };
+
+  it('s’ouvre aux veneurs et aux pèlerins, à l’égal des diplomates', () => {
+    expect(chance(2, 'sylviculture')).toBe(chance(2, 'diplomatie'));
+    expect(chance(2, 'pelerinage')).toBe(chance(2, 'diplomatie'));
+    expect(chance(2, 'diplomatie')).toBeGreaterThan(0);
+    expect(chance(2, 'forges')).toBe(0);
+  });
+
+  it('reste aux seuls diplomates dans les parties d’avant', () => {
+    expect(chance(1, 'sylviculture')).toBe(0);
+    expect(chance(1, 'diplomatie')).toBe(chance(2, 'diplomatie'));
+    const { state } = bataille({ regles: 1 });
+    expect(phraseDeParole(state, 'sylviculture', 1)).toBeNull();
+    expect(phraseDeParole(state, 'diplomatie', 1)).not.toBeNull();
   });
 });
