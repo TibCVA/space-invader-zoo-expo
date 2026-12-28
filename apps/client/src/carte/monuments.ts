@@ -16,6 +16,8 @@ interface Modele {
   readonly echelle: number;
   /** hauteur en cases sur la plus ample assise : ce qu'il masque derrière lui */
   readonly haut: number;
+  /** jusqu'où il veut bien rétrécir quand la place manque : une ramure déborde sans gêner personne */
+  readonly plancher?: number;
   /** les pieds dans l'eau, sur la rive, ou au sec */
   readonly eau?: 'dedans' | 'rive';
 }
@@ -25,7 +27,7 @@ export const MONUMENTS: Readonly<Record<RegionId, Modele>> = {
   hauts_arconsat: { nom: 'monument-cairn', assises: CARRE, echelle: 0.36, haut: 3.4 },
   vallee_durolle: { nom: 'monument-moulin', assises: CARRE, echelle: 0.34, haut: 3.2, eau: 'rive' },
   lac_sagnes: { nom: 'monument-clocher', assises: CARRE, echelle: 0.34, haut: 3.4, eau: 'dedans' },
-  maison_tresor: { nom: 'monument-chene', assises: CARRE, echelle: 0.36, haut: 3.8 },
+  maison_tresor: { nom: 'monument-chene', assises: CARRE, echelle: 0.36, haut: 3.8, plancher: 0.9 },
   chatellenie_cervieres: { nom: 'monument-tour', assises: CARRE, echelle: 0.33, haut: 4 },
   futaies_viscomtat: { nom: 'monument-cascade', assises: CARRE, echelle: 0.35, haut: 3 },
   coeur_bois_noirs: { nom: 'monument-croix', assises: CARRE, echelle: 0.36, haut: 3.8 },
@@ -61,10 +63,10 @@ export function placer(m: Pick<WorldMap, 'cols' | 'rows' | 'terrain' | 'region' 
   };
   const places: Place[] = [];
   for (const [r, pays] of REGIONS.entries()) {
-    const { assises, haut, eau } = MONUMENTS[pays];
+    const { assises, haut, eau, plancher = 0.5 } = MONUMENTS[pays];
     const [large0] = assises[0]!;
     for (const [l, p] of assises) {
-      const reduit = Math.max(0.5, Math.min(1, l / large0, (p + 1) / (assises[0]![1] + 0.5)));
+      const reduit = Math.max(plancher, Math.min(1, l / large0, (p + 1) / (assises[0]![1] + 0.5)));
       const ombre = Math.ceil(haut * reduit * 0.8);
       let mieux: Place | null = null;
       let note = -Infinity;

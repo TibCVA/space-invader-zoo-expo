@@ -5,7 +5,7 @@ import * as essences from './arbres.js';
 import type { Detail } from './arbres.js';
 import { HERBE, Pays, teindre, tirer, type Semence } from './pays.js';
 import { alea, bruit2, TUILE, type Relief } from './relief.js';
-import { habiller, retenir } from '../rendu/communs.js';
+import { habiller, retenir, uPercee } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
 
 interface Plan {
@@ -87,7 +87,7 @@ export function chargerFeuillage(q: Qualite): Promise<THREE.Texture> {
 }
 
 /** Emplacement du héros suivi : les arbres s'écartent pour ne jamais le cacher. */
-export const uPercee = { value: new THREE.Vector4(-99, -99, 0, 0) };
+export { uPercee };
 
 /** Toutes les plantes d'une tuile en un seul appel : la case de l'atlas voyage dans le rouge de la teinte, par paliers de huit. */
 const SOMMET_NAPPE = /* glsl */ `{ float k=floor(instanceColor.r/8.+.001); vColor.rgb=mix(color.rgb,vec3(1.),.3)*vec3(instanceColor.r-k*8.,instanceColor.gb); vMapUv+=vec2(mod(k,4.),-floor(k/4.))/4.; }`;

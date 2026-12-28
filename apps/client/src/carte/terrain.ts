@@ -253,7 +253,7 @@ export class Terrain {
       fragCouleur: /* glsl */ `
         vec2 xz=vMonde.xz; gdx=dFdx(xz); gdy=dFdy(xz); mdx=dFdx(vMonde); mdy=dFdy(vMonde);
         vec4 mo=texture2D(uForme,(xz*${FIN.toFixed(1)}+.5)/uFormeTaille); vec2 mn=mo.rg*2.-1.; nMonde=vec3(mn.x,sqrt(max(.04,1.-dot(mn,mn))),mn.y);
-        vec4 pe=texture2D(uPeinture,(xz+.0625)/uCarteTaille); vec2 tors=(vec2(bruit(xz*1.3),bruit(xz*1.3+19.))-.5)*.9; vec4 ma=texture2D(uMatieres,(xz+tors)/uCarteTaille);
+        vec4 pe=texture2D(uPeinture,(xz+.0625)/uCarteTaille); pe.a*=vPays[6].a; vec2 tors=(vec2(bruit(xz*1.3),bruit(xz*1.3+19.))-.5)*.9; vec4 ma=texture2D(uMatieres,(xz+tors)/uCarteTaille);
         float vaste=bruits(xz*.045+3.), grand=bruits(xz*.13), moyen=bruits(xz*.52+40.), menu=bruit(xz*2.7), grain=bruit(xz*7.9); float pente=1.-nMonde.y;
         /* un à-pic plus raide que la pente moyenne se lit sur la facette elle-même : sa pierre se projette de face */
         vec3 ng=abs(normalize(cross(mdx,mdy))); float apic=smoothstep(.62,.4,ng.y); vec3 np=normalize(mix(abs(nMonde),ng,apic)); pente=max(pente,apic*.6); float dEau=(pe.b*255.-128.)/110.+.5; float voie=mo.a;

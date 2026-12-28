@@ -14,6 +14,7 @@ import { PASSAGE, RAMASSES, Seuils } from './seuils.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 import { allure, dureeMarche } from '../logique/rythme.js';
 import { Parchemin } from './feuilles.js';
+import { Signes } from './signes.js';
 import { Monuments, placer } from './monuments.js';
 import { eteinte, glisser, Pays } from './pays.js';
 import { peindreMini } from './parchemin.js';
@@ -203,6 +204,7 @@ export class SceneAventure implements Tableau {
     private readonly foret: Vegetation,
     private readonly pays: Pays,
     private readonly monuments: Monuments,
+    private readonly signes: Signes,
   ) {
     const sol = (x: number, z: number): number => relief.hauteur(x, z);
     this.cam = new CameraStrategie(32, { x0: 1, x1: monde.cols - 1, z0: 1, z1: monde.rows - 1 }, sol);
@@ -210,7 +212,7 @@ export class SceneAventure implements Tableau {
     this.ambiance = new Ambiance(moteur.rendu, this.scene, moteur.qualite.ombres);
     this.parchemin = new Parchemin(monde, relief, moteur.rendu, moteur.qualite.texturesFines ? 20 : 15, moteur.qualite.anisotropie);
     this.ouvertes = new Uint8Array(Math.ceil(monde.cols / TUILE) * Math.ceil(monde.rows / TUILE));
-    this.scene.add(terrain.groupe, foret.groupe, monuments.groupe, this.parchemin.groupe);
+    this.scene.add(terrain.groupe, foret.groupe, monuments.groupe, signes.groupe, this.parchemin.groupe);
     this.particules = new Particules(2600, moteur.qualite.particules);
     this.lueurs = new Lueurs(monde.objects.length + 40);
     this.scene.add(this.particules.points, this.lueurs.points);
@@ -353,7 +355,7 @@ export class SceneAventure implements Tableau {
     const pays = new Pays(monde);
     const foret = new Vegetation(monde, relief, moteur.qualite, feuilles, libres, undefined, pays);
     avance(0.75);
-    const s = new SceneAventure(moteur, monde, relief, new Terrain(relief, sols, pays), foret, pays, new Monuments(places, relief));
+    const s = new SceneAventure(moteur, monde, relief, new Terrain(relief, sols, pays), foret, pays, new Monuments(places, relief), new Signes(monde, relief, pays, libres));
     await s.poserDrapeaux();
     avance(0.8);
     return s;
@@ -1338,6 +1340,7 @@ export class SceneAventure implements Tableau {
     const cible = this.cam.cible;
     const site = Math.asin(-this.camera.getWorldDirection(PT).y);
     this.monuments.ajuster(cible, portee, (x, z) => this.brumeVal[(Math.floor(z) * this.monde.cols + Math.floor(x)) * 2]! > 90);
+    this.signes.ajuster(cible, portee);
     for (const p of this.poses.values()) {
       const c = p.groupe.position;
       const pres = Math.abs(c.x - cible.x) < portee && Math.abs(c.z - cible.z) < portee;
@@ -1421,6 +1424,7 @@ export class SceneAventure implements Tableau {
     this.ambiance.liberer();
     this.parchemin.liberer();
     this.pays.liberer();
+    this.signes.liberer();
     for (const t of [this.foyers, this.brumeTex, this.porteeTex]) t.dispose();
   }
 }

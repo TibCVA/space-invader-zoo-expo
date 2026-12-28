@@ -30,8 +30,9 @@ interface Sol {
   readonly pierraille: number;
   /** la teinte de la roche (1 : le granit gris de la planche) */
   readonly roche: V3;
-  /** le sol des bois, qui multiplie l'humus */
+  /** le sol des bois, qui multiplie l'humus ; un bois clair laisse passer le pré */
   readonly humus: V3;
+  readonly couvert?: number;
 }
 
 /** `[ce qui pousse, sa part, sa teinte]` */
@@ -62,9 +63,13 @@ interface Flore {
   readonly fleurettes: number;
 }
 
+/** Un petit rien (`signe-…`), où il se pose, et combien par case. */
+export type Signe = readonly [nom: string, ou: 'pre' | 'bois' | 'voie', part: number];
+
 export interface Identite {
   readonly sol: Sol;
   readonly flore: Flore;
+  readonly signes: readonly Signe[];
   readonly lumiere: LumierePays;
 }
 
@@ -87,13 +92,14 @@ const COMMUN: Identite = {
     landes: [['bruyere', 0.6, ton(0.8, 0.8, 0.82)], ['epis', 0.2, ton(1.5, 1.45, 1.06)], ['genet', 0.03, ton(0.82, 0.8, 0.7)]],
     fleurettes: 1,
   },
+  signes: [],
   lumiere: { soleil: [1, 1, 1], ciel: [1, 1, 1], ambiante: 1, expo: 1, sature: 1, ombres: [0.97, 0.99, 1.05], lumieres: [1.04, 1.01, 0.95] },
 };
 
 const PAYS: Readonly<Record<RegionId, Identite>> = {
   /* les estives : herbe blonde et rase, pierre claire, ciel vif, presque pas un arbre */
   hauts_arconsat: {
-    sol: { gras: 0xa3a468, regain: 0xc6ba7c, sec: 0xe2d29a, lande: 0x9c9462, fleur: 0xc7b67a, tapis: 0.1, champs: 0, mares: 0, pierraille: 0.55, roche: [1.34, 1.27, 1.14], humus: [1.5, 1.45, 1.1] },
+    sol: { gras: 0xa3a468, regain: 0xc6ba7c, sec: 0xe2d29a, lande: 0x9c9462, fleur: 0xc7b67a, tapis: 0.1, champs: 0, mares: 0, pierraille: 0.55, roche: [1.34, 1.27, 1.14], humus: [1.5, 1.45, 1.1], couvert: 0.35 },
     flore: {
       bois: 0.55, haut: 0.72, bosquets: 0.12, fourres: 0.25, bois_mort: 0.3, fleurettes: 0.5,
       foret: [['pin', 6, ton(1.05, 1.05, 0.95, 0.2)], ['bouleau', 2, ton(1.5, 1.3, 0.9)], ['sapin', 1, SAPIN]],
@@ -102,6 +108,7 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
       sousBois: [['epis', 0.4, ton(2.1, 1.9, 1.5)], ['bruyere', 0.1, SEC]],
       herbes: [['epis', 0.6, ton(2.3, 2, 1.55)], ['arnica', 0.05, SEC], ['marguerite', 0.06, SEC]],
     },
+    signes: [['moutons', 'pre', 0.045], ['muret', 'pre', 0.03]],
     lumiere: { soleil: [1.06, 1.04, 1], ciel: [0.82, 0.98, 1.2], ambiante: 0.96, expo: 1.06, sature: 0.98, ombres: [0.95, 0.99, 1.09], lumieres: [1.04, 1.02, 0.97] },
   },
   /* la gorge verte : mousse sur tout, fougères jusqu'aux genoux, l'eau n'est jamais loin */
@@ -115,11 +122,12 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
       sousBois: [['fougere', 0.95, ton(0.9, 1.35, 0.8, 0.4)], ['digitale', 0.05, SEC]],
       herbes: [['fougere', 0.6, ton(0.9, 1.4, 0.8, 0.4)], ['drue', 0.35, ton(1.1, 2.1, 0.9)]],
     },
+    signes: [['meule', 'bois', 0.03], ['meule', 'pre', 0.035]],
     lumiere: { soleil: [0.95, 1.03, 0.88], ciel: [0.85, 1.06, 0.95], ambiante: 1.05, expo: 0.98, sature: 1, ombres: [0.92, 1.05, 0.99], lumieres: [1, 1.04, 0.93] },
   },
   /* les sagnes : tourbe rousse, mares noires, linaigrettes blanches et bouleaux sous un ciel d'argent */
   lac_sagnes: {
-    sol: { gras: 0x7c6d3e, regain: 0x966f3f, sec: 0xa87647, lande: 0x6b452b, fleur: 0x945a30, tapis: 0.62, champs: 0, mares: 0.95, pierraille: 0, roche: [1.02, 0.9, 0.76], humus: [1.35, 1.05, 0.85] },
+    sol: { gras: 0x7a6238, regain: 0x92653a, sec: 0xa56e42, lande: 0x6b452b, fleur: 0x945a30, tapis: 0.62, champs: 0, mares: 0.95, pierraille: 0, roche: [0.92, 0.78, 0.64], humus: [1.35, 1.05, 0.85], couvert: 0.5 },
     flore: {
       bois: 0.62, haut: 0.9, bosquets: 0.75, fourres: 0.6, bois_mort: 2, fleurettes: 0.4,
       foret: [['bouleau', 5, ton(1.3, 1.15, 0.95, 0.5)], ['chandelle', 1.2, ton(1.5, 1.5, 1.5, 0.2)]],
@@ -128,6 +136,7 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
       sousBois: [['jonc', 0.4, ton(1.5, 1.2, 0.8)], ['linaigrette', 0.35, ton(2.2, 2.1, 2.1, 0)]],
       herbes: [['jonc', 0.5, ton(1.6, 1.25, 0.8)], ['linaigrette', 0.5, ton(2.4, 2.3, 2.3, 0)], ['epis', 0.15, ton(1.9, 1.35, 0.9)]],
     },
+    signes: [['tourbe', 'pre', 0.025], ['barque', 'pre', 0.025]],
     lumiere: { soleil: [0.94, 0.98, 1.04], ciel: [1.02, 1.04, 1.02], ambiante: 1.18, expo: 1.03, sature: 0.84, ombres: [0.96, 1, 1.05], lumieres: [1, 1.01, 1.01] },
   },
   /* le val d'or : c'est toujours l'automne autour du trésor */
@@ -141,32 +150,35 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
       sousBois: [['fougere', 0.45, ton(2.5, 1.25, 0.6, 0.3)]],
       herbes: [['epis', 0.35, ton(2.5, 1.75, 0.9)], ['fougere', 0.2, ton(2.5, 1.3, 0.6, 0.3)], ['arnica', 0.08, SEC]],
     },
+    signes: [['lanterne', 'voie', 0.08], ['cepes', 'pre', 0.04], ['cepes', 'bois', 0.04]],
     lumiere: { soleil: [1.1, 0.98, 0.78], ciel: [1.06, 1, 0.9], ambiante: 1, expo: 1.03, sature: 1.04, ombres: [1.03, 0.98, 0.98], lumieres: [1.08, 1.01, 0.88] },
   },
   /* la campagne du château : terre rose, chênes ronds, haies de roses, tout est tenu */
   chatellenie_cervieres: {
-    sol: { gras: 0x71964e, regain: 0x9bb062, sec: 0xcbab8e, lande: 0xa88270, fleur: 0xc4a08e, tapis: 0.5, champs: 0.3, mares: 0, pierraille: 0.1, roche: [1.62, 1.08, 0.98], humus: [2, 1.3, 1.25] },
+    sol: { gras: 0x71964e, regain: 0x9bb062, sec: 0xcfae98, lande: 0xb08678, fleur: 0xd0a898, tapis: 0.5, champs: 0.3, mares: 0, pierraille: 0.1, roche: [1.62, 1.08, 0.98], humus: [2, 1.3, 1.25], couvert: 0.45 },
     flore: {
-      bois: 0.8, haut: 0.95, bosquets: 0.8, fourres: 2.6, bois_mort: 0.2, fleurettes: 1,
-      foret: [['chene', 1, ton(1, 1.02, 0.8)]],
-      pres: [['chene', 1, ton(1.05, 1.08, 0.8)]],
+      bois: 0.62, haut: 0.95, bosquets: 0.8, fourres: 3.4, bois_mort: 0.2, fleurettes: 1,
+      foret: [['chene', 1, ton(1.12, 1.2, 0.85)]],
+      pres: [['chene', 1, ton(1.15, 1.25, 0.85)]],
       buissons: [['rosier', 4, ton(1, 1, 1, 0.2)], ['buisson', 2, VERT]],
       sousBois: [['drue', 0.3, ton(1.5, 1.7, 1.1)], ['digitale', 0.18, SEC]],
       herbes: [['drue', 0.25, ton(1.7, 1.85, 1.15)], ['marguerite', 0.2, SEC], ['digitale', 0.1, SEC]],
     },
-    lumiere: { soleil: [1.05, 0.97, 0.94], ciel: [1.05, 0.98, 1.05], ambiante: 1.04, expo: 1.02, sature: 0.98, ombres: [1.01, 0.97, 1.04], lumieres: [1.06, 1, 0.96] },
+    signes: [['cloture', 'pre', 0.06], ['cloture', 'bois', 0.03], ['cloture', 'voie', 0.035]],
+    lumiere: { soleil: [1.05, 0.97, 0.94], ciel: [1.05, 0.98, 1.05], ambiante: 1.04, expo: 1.07, sature: 0.98, ombres: [1.01, 0.97, 1.04], lumieres: [1.06, 1, 0.96] },
   },
   /* la futaie : des hêtres hauts comme des piliers, vert tendre sur un lit de feuilles cuivrées */
   futaies_viscomtat: {
-    sol: { gras: 0x7f9c4c, regain: 0x9fb35a, sec: 0xb9bc68, lande: 0x84552f, fleur: 0xa87040, tapis: 0.62, champs: 0, mares: 0, pierraille: 0, roche: [1.05, 1.1, 0.88], humus: [2.5, 1.35, 0.8] },
+    sol: { gras: 0x7f9c4c, regain: 0x9fb35a, sec: 0xb9bc68, lande: 0x84552f, fleur: 0xa87040, tapis: 0.52, champs: 0, mares: 0, pierraille: 0, roche: [1.05, 1.1, 0.88], humus: [2.5, 1.35, 0.8] },
     flore: {
       bois: 1.15, haut: 1.42, bosquets: 3.2, fourres: 0.3, bois_mort: 1.4, fleurettes: 0.5,
       foret: [['hetre', 1, ton(1.12, 1.24, 0.78, 0.3)]],
       pres: [['hetre', 1, ton(1.16, 1.28, 0.78, 0.3)]],
       buissons: [['buisson', 1, ton(1.1, 1.2, 0.75)]],
       sousBois: [['fougere', 0.2, ton(1.6, 1.8, 0.8)]],
-      herbes: [['drue', 0.3, ton(1.9, 2.3, 1)], ['bleuet', 0.1, SEC]],
+      herbes: [['drue', 0.35, ton(1.9, 2.3, 1)], ['fougere', 0.3, [[1.2, 1.5, 0.8], [2.6, 1.3, 0.6]]], ['bleuet', 0.1, SEC]],
     },
+    signes: [['souche', 'pre', 0.03], ['souche', 'bois', 0.04]],
     lumiere: { soleil: [1.03, 1.04, 0.86], ciel: [0.98, 1.04, 0.92], ambiante: 1.04, expo: 1.03, sature: 0.98, ombres: [0.98, 1.02, 0.99], lumieres: [1.04, 1.04, 0.91] },
   },
   /* la sapinière noire : on n'y voit pas au travers, et la terre est noire */
@@ -180,11 +192,12 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
       sousBois: [['fougere', 0.2, ton(0.7, 0.85, 0.8)], ['myrtille', 0.4, ton(0.85, 0.95, 1.1)]],
       herbes: [['myrtille', 0.45, ton(0.85, 0.95, 1.1)], ['drue', 0.25, ton(0.95, 1.05, 0.9)], ['fougere', 0.1, ton(0.75, 0.9, 0.85)]],
     },
-    lumiere: { soleil: [0.84, 0.95, 1.06], ciel: [0.82, 0.96, 1.1], ambiante: 1.08, expo: 0.95, sature: 0.86, ombres: [0.93, 0.99, 1.08], lumieres: [0.97, 1.01, 1.03] },
+    signes: [['lueurs', 'bois', 0.05], ['lueurs', 'pre', 0.035], ['corbeau', 'voie', 0.03]],
+    lumiere: { soleil: [0.84, 0.95, 1.06], ciel: [0.82, 0.96, 1.1], ambiante: 1.08, expo: 1, sature: 0.86, ombres: [0.93, 0.99, 1.08], lumieres: [0.97, 1.01, 1.03] },
   },
   /* le plat pays : seigle, trèfle et labours cousus ensemble, coquelicots dans les coutures */
   pays_noiretable: {
-    sol: { gras: 0x82a044, regain: 0x9fae52, sec: 0xd8b058, lande: 0x9a8a48, fleur: 0xc4a254, tapis: 0, champs: 0.96, mares: 0, pierraille: 0, roche: [1.18, 1.08, 0.88], humus: [1.3, 1.25, 0.8] },
+    sol: { gras: 0x82a044, regain: 0x9fae52, sec: 0xd8b058, lande: 0x9a8a48, fleur: 0xc4a254, tapis: 0, champs: 0.96, mares: 0, pierraille: 0, roche: [1.18, 1.08, 0.88], humus: [1.3, 1.25, 0.8], couvert: 0.6 },
     flore: {
       bois: 0.72, haut: 0.85, bosquets: 0.4, fourres: 0.9, bois_mort: 0.2, fleurettes: 1.2,
       foret: [['chene', 3, ton(1.15, 1.12, 0.7)], ['hetre', 1, VERT]],
@@ -193,37 +206,40 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
       sousBois: [['epis', 0.2, ton(2.1, 1.75, 1)], ['fougere', 0.15, VERT]],
       herbes: [['epis', 0.5, ton(1.95, 1.55, 0.95)], ['coquelicot', 0.4, ton(1.2, 1, 1, 0)], ['bleuet', 0.12, SEC]],
     },
+    signes: [['gerbes', 'pre', 0.045], ['meulon', 'pre', 0.025], ['epouvantail', 'pre', 0.012]],
     lumiere: { soleil: [1.06, 1, 0.86], ciel: [0.94, 1.01, 1.06], ambiante: 1, expo: 1.05, sature: 1.05, ombres: [0.99, 0.99, 1.02], lumieres: [1.06, 1.02, 0.91] },
   },
   /* la montagne mauve : bruyère à perte de vue, pins tordus, silence */
   hermitage_peyrotine: {
-    sol: { gras: 0x7a7550, regain: 0x95805f, sec: 0xa98c6c, lande: 0x64505f, fleur: 0x966390, tapis: 0.98, champs: 0, mares: 0.1, pierraille: 0.15, roche: [1.02, 0.98, 1.08], humus: [1.35, 1, 1.35] },
+    sol: { gras: 0x7a7550, regain: 0x95805f, sec: 0xa98c6c, lande: 0x66525a, fleur: 0x9a6c8c, tapis: 0.98, champs: 0, mares: 0.1, pierraille: 0.15, roche: [1.02, 0.98, 1.08], humus: [1.35, 1, 1.35] },
     flore: {
       bois: 0.85, haut: 1.05, bosquets: 0.6, fourres: 0.2, bois_mort: 0.6, fleurettes: 0,
       foret: [['pin', 1, ton(0.85, 0.98, 0.95)]],
       pres: [['pin', 1, ton(0.9, 1, 0.95)]],
       buissons: [['genevrier', 1, ton(0.7, 0.9, 0.95)]],
-      sousBois: [['bruyere', 0.95, ton(1, 0.86, 1.12, 0.4)]],
-      herbes: [['bruyere', 1.2, ton(1.05, 0.86, 1.18, 0.4)], ['epis', 0.08, ton(1.8, 1.5, 1.2)]],
+      sousBois: [['bruyere', 0.95, [[0.52, 0.8, 1.15], [0.95, 0.9, 1.1]]]],
+      herbes: [['bruyere', 1.2, [[0.55, 0.82, 1.2], [1, 0.95, 1.15]]], ['epis', 0.08, ton(1.8, 1.5, 1.2)]],
     },
-    lumiere: { soleil: [1.02, 0.96, 1.02], ciel: [1.02, 0.96, 1.12], ambiante: 1.04, expo: 1, sature: 1, ombres: [0.99, 0.96, 1.09], lumieres: [1.04, 0.99, 1] },
+    signes: [['ruches', 'pre', 0.03], ['calvaire', 'voie', 0.05]],
+    lumiere: { soleil: [1.02, 0.96, 1.02], ciel: [1.01, 0.97, 1.05], ambiante: 1.04, expo: 1, sature: 0.92, ombres: [1.01, 0.98, 1.03], lumieres: [1.04, 0.99, 1] },
   },
   /* le pays des carriers : pierre bleue à fleur d'herbe, genévriers, lumière blanche */
   vollore_pamole: {
-    sol: { gras: 0x74827a, regain: 0x8c9a92, sec: 0xacb3ac, lande: 0x7a8690, fleur: 0x9aa7ae, tapis: 0.3, champs: 0, mares: 0, pierraille: 1, roche: [0.95, 1.1, 1.36], humus: [1.6, 1.7, 1.75] },
+    sol: { gras: 0x64735f, regain: 0x77856f, sec: 0x8d9684, lande: 0x5c6c7e, fleur: 0x8095a8, tapis: 0.42, champs: 0, mares: 0, pierraille: 1, roche: [0.95, 1.1, 1.36], humus: [1.6, 1.7, 1.75], couvert: 0.35 },
     flore: {
       bois: 0.55, haut: 0.8, bosquets: 0.25, fourres: 1.6, bois_mort: 0.15, fleurettes: 0.3,
       foret: [['pin', 2, ton(0.8, 0.95, 1.05)], ['chene', 1, ton(0.85, 0.98, 1.05)]],
       pres: [['pin', 1, ton(0.8, 0.95, 1.05)]],
       buissons: [['genevrier', 1, ton(0.72, 0.95, 1.1)]],
       sousBois: [['drue', 0.25, ton(1.4, 1.45, 1.7)]],
-      herbes: [['drue', 0.25, ton(1.55, 1.55, 1.9)], ['bleuet', 0.18, SEC]],
+      herbes: [['drue', 0.25, ton(1.35, 1.4, 1.5)], ['bleuet', 0.18, SEC]],
     },
-    lumiere: { soleil: [0.98, 1.01, 1.08], ciel: [0.94, 1.02, 1.12], ambiante: 1.05, expo: 1.06, sature: 0.86, ombres: [0.94, 0.99, 1.1], lumieres: [1.01, 1.02, 1.02] },
+    signes: [['gravats', 'pre', 0.07], ['dalles', 'pre', 0.035]],
+    lumiere: { soleil: [0.98, 1.01, 1.08], ciel: [0.94, 1.02, 1.12], ambiante: 1.05, expo: 1.02, sature: 0.88, ombres: [0.94, 0.99, 1.1], lumieres: [1.01, 1.02, 1.02] },
   },
   /* la marche : prés d'un vert profond, bouleaux blancs, genêts en or, et du vent */
   marche_renaudie: {
-    sol: { gras: 0x427352, regain: 0x5a8b62, sec: 0x80a36c, lande: 0x4c7f4e, fleur: 0x9a9c3c, tapis: 0.2, champs: 0, mares: 0, pierraille: 0, roche: [1.06, 1.1, 1.08], humus: [0.95, 1.4, 1.05] },
+    sol: { gras: 0x46734a, regain: 0x5f8b59, sec: 0x80a36c, lande: 0x4c7f4e, fleur: 0x9a9c3c, tapis: 0.2, champs: 0, mares: 0, pierraille: 0, roche: [1.06, 1.1, 1.08], humus: [0.95, 1.4, 1.05], couvert: 0.6 },
     flore: {
       bois: 0.7, haut: 0.95, bosquets: 0.7, fourres: 3, bois_mort: 0.2, fleurettes: 0.8,
       foret: [['bouleau', 1, ton(1.15, 1.25, 0.85, 0.4)]],
@@ -232,11 +248,12 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
       sousBois: [['genet', 0.3, ton(1.3, 1.25, 0.8, 0.2)], ['drue', 0.3, ton(0.95, 1.8, 1.2)]],
       herbes: [['genet', 0.32, ton(1.3, 1.25, 0.8, 0.2)], ['drue', 0.3, ton(0.95, 1.85, 1.2)], ['arnica', 0.12, SEC]],
     },
+    signes: [['vache', 'pre', 0.04], ['pierre-levee', 'pre', 0.025]],
     lumiere: { soleil: [1.02, 1.02, 0.96], ciel: [0.86, 1, 1.12], ambiante: 1, expo: 1.02, sature: 1.05, ombres: [0.93, 1.01, 1.06], lumieres: [1.03, 1.03, 0.93] },
   },
   /* la grande route : terre battue ocre, peupliers au garde-à-vous, poussière */
   grande_chaussee: {
-    sol: { gras: 0x929350, regain: 0xb3a45c, sec: 0xcda968, lande: 0xb98a58, fleur: 0xd0a670, tapis: 0.72, champs: 0, mares: 0, pierraille: 0.2, roche: [1.36, 1.12, 0.84], humus: [2.2, 1.55, 1] },
+    sol: { gras: 0x929350, regain: 0xb3a45c, sec: 0xcda968, lande: 0xb98a58, fleur: 0xd0a670, tapis: 0.72, champs: 0, mares: 0, pierraille: 0.2, roche: [1.36, 1.12, 0.84], humus: [2.2, 1.55, 1], couvert: 0.75 },
     flore: {
       bois: 0.8, haut: 1.15, bosquets: 2.6, fourres: 0.35, bois_mort: 0.1, fleurettes: 0.5,
       foret: [['peuplier', 1, ton(1, 1.08, 0.8)]],
@@ -245,6 +262,7 @@ const PAYS: Readonly<Record<RegionId, Identite>> = {
       sousBois: [['epis', 0.25, ton(2.1, 1.65, 1.05)]],
       herbes: [['epis', 0.3, ton(2.2, 1.7, 1.05)], ['coquelicot', 0.06, SEC]],
     },
+    signes: [['lieue', 'voie', 0.05], ['charrette', 'voie', 0.025]],
     lumiere: { soleil: [1.06, 1, 0.9], ciel: [1, 1, 0.98], ambiante: 1.04, expo: 1.04, sature: 0.95, ombres: [1, 0.99, 1], lumieres: [1.05, 1.01, 0.92] },
   },
 };
@@ -258,8 +276,8 @@ const encoder = ({ sol: s }: Identite): number[][] => {
     encre.setHex(hex);
     return [Math.sqrt(encre.r), Math.sqrt(encre.g), Math.sqrt(encre.b), a];
   };
-  const t = (v: V3): number[] => [...v.map((x) => Math.sqrt(x / 4)), 0];
-  return [c(s.gras, s.champs), c(s.regain, s.tapis), c(s.sec, s.mares), c(s.lande, s.pierraille), c(s.fleur, 0), t(s.roche), t(s.humus)];
+  const t = (v: V3, a = 0): number[] => [...v.map((x) => Math.sqrt(x / 4)), a];
+  return [c(s.gras, s.champs), c(s.regain, s.tapis), c(s.sec, s.mares), c(s.lande, s.pierraille), c(s.fleur, 0), t(s.roche), t(s.humus, s.couvert ?? 1)];
 };
 
 function tisser(cols: number, rows: number, valeur: (i: number, couche: number, canal: number) => number): THREE.DataArrayTexture {

@@ -119,7 +119,7 @@ def clocher():
     o = Bati('monument-clocher', 304)
     o.bassin(4.6, (0, 0.06, 0.2), 0x4A6460, 4.1, 28, 0.02)
     # l'eau noire des sagnes : un miroir, pas un torrent
-    o.lots[-1]['c'][:], o.lots[-1]['m'][:], o.lots[-1]['t'][:] = 12, 1, hexa(0x3C5456)
+    o.lots[-1]['c'][:], o.lots[-1]['m'][:], o.lots[-1]['t'][:] = 12, 0.7, hexa(0x5E8286)
     gris, verdi = (0.92, 0.95, 0.96), (0.52, 0.66, 0.62)
     with o.repere((-0.6, -0.9, -0.7), (4, 14, -7)):
         corps(o, 3.4, 6.2, 3.4, teinte=gris, chaine=0xC6CCC8, nc=8, evase=0.95)

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import fiches from './batis.json';
-import { habiller, retenir } from './communs.js';
+import { habiller, retenir, uPercee } from './communs.js';
 
 /** Une porte du modèle, en mètres de l'atelier : milieu du seuil, largeur, hauteur, cap. */
 export type PorteBatie = readonly [number, number, number, number, number, number];
@@ -64,7 +64,8 @@ async function couches(url: string, srgb: boolean): Promise<THREE.DataArrayTextu
 }
 
 const SOMMET_DECL = /* glsl */ `attribute vec4 aSorte,aTeinte; attribute vec2 aToile; varying vec2 vToile; varying vec3 vTeinte; flat out vec4 vSorte;`;
-const SOMMET = /* glsl */ `vToile=aToile/2048.; vTeinte=aTeinte.rgb*aTeinte.rgb*4.; vSorte=vec4(floor(aSorte.x+.5),aSorte.yzw/255.);
+const SOMMET = /* glsl */ `if(aTeinte.a>0.) transformed.y-=1.4*uPercee.z*smoothstep(1.25,.6,distance(position.xz,uPercee.xy));
+  vToile=aToile/2048.; vTeinte=aTeinte.rgb*aTeinte.rgb*4.; vSorte=vec4(floor(aSorte.x+.5),aSorte.yzw/255.);
   if(aSorte.w>0.){ vec3 wo=(modelMatrix*vec4(position,1.)).xyz; float ph=wo.x*2.1+wo.z*1.7+wo.y*1.3; float raf=.4+bruit(wo.xz*.3-vec2(uT*.6*uVent,uT*.2)); transformed+=vec3(sin(uT*2.3+ph)*.6+sin(uT*4.9+ph*1.7)*.25,0.,.5+sin(uT*3.1+ph)*.6)*aSorte.w/255.*uVent*raf*uSouplesse; }`;
 /* relief posé sans tangentes : la dérivée de la toile à l'écran donne le sens du grain */
 const FRAG_DECL = /* glsl */ `precision highp sampler2DArray; uniform sampler2DArray uMatC,uMatR; varying vec2 vToile; varying vec3 vTeinte; flat in vec4 vSorte; vec4 gRel;`;
@@ -84,12 +85,12 @@ export function matiereBatie(horsCarte = false): Promise<Matieres> {
   return retenir(matieres, horsCarte, async () => {
     const s = fines ? 'fine' : 'simple';
     const [c, r] = await retenir(toiles, s, () => Promise.all([couches(`/modeles/matieres-${s}.webp`, true), couches(`/modeles/reliefs-${s}.webp`, false)]));
-    const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse };
+    const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse, uPercee };
     const m = habiller(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }), {
       neige: false,
       horsCarte,
       uniforms,
-      sommetDecl: `${SOMMET_DECL} uniform float uSouplesse;`,
+      sommetDecl: `${SOMMET_DECL} uniform float uSouplesse; uniform vec4 uPercee;`,
       sommet: SOMMET,
       fragDecl: FRAG_DECL,
       fragCouleur: FRAG_COULEUR,
