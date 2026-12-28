@@ -47,6 +47,8 @@ export interface Regles {
   readonly defenseJouee: boolean;
   /** Un capitaine peut fuir : il perd son armée, pas ses trésors. */
   readonly fuite: boolean;
+  /** À partir de ce jour, les maisons de l'ordinateur envoient un capitaine léger prendre les mines du voisin ; zéro, jamais. */
+  readonly raidsDes: number;
   /** L'ordinateur pèse le danger, attend son heure et compte son mana. */
   readonly ordinateurAvise: boolean;
   /** Chance d'élan ou de flottement par point de moral. */
@@ -89,6 +91,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     traitDesTours: { socle: 42, partBp: 0 },
     defenseJouee: false,
     fuite: false,
+    raidsDes: 0,
     ordinateurAvise: false,
     moralBp: 1500,
     memoire: { attaque: 1, vitesse: 1, degatsBp: 1000, rocher: 2 },
@@ -107,6 +110,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     traitDesTours: { socle: 0, partBp: 40 },
     defenseJouee: true,
     fuite: true,
+    raidsDes: 8,
     ordinateurAvise: true,
     moralBp: 600,
     memoire: { attaque: 0, vitesse: 0, degatsBp: 0, rocher: 1 },

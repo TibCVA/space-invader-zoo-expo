@@ -17,6 +17,7 @@ import {
   aDecouvrir,
   armySlotsFree,
   champDeMarche,
+  computePath,
   questSatisfied,
   MORCEAUX_REQUIS,
   estGrandeQuete,
@@ -33,6 +34,7 @@ import {
   type HeroInstance,
   type MapCoord,
   type MapObject,
+  type PlayerId,
   type ResourceKey,
   type Terrain,
   type WorldMap,
@@ -204,6 +206,8 @@ const prixDeVictoire = (garde: number, tete: boolean): number => Math.trunc((gar
 
 function primeBp(kind: TargetKind, objective: ObjectiveKind, role: HeroRole): number {
   if (role === 'eclaireur') return kind === 'lisiere' ? 22000 : kind === 'butin' || kind === 'savoir' ? 12000 : 7000;
+  /* Le pillard ne vient que pour les gisements ; ce qu'il ne cite pas ne l'intéresse pas. */
+  if (role === 'pillard') return kind === 'gisement' ? 20000 : kind === 'butin' ? 8000 : kind === 'lisiere' ? 10000 : kind === 'heros' ? 6000 : 0;
   if (role === 'ramasseur') return kind === 'butin' || kind === 'gisement' ? 13000 : 9000;
   switch (objective) {
     case 'sceaux':
@@ -233,7 +237,14 @@ export interface RankOptions {
   maxWeeks: number;
   /** cases déjà réservées par un autre héros ce tour-ci, ou refusées par le moteur */
   claimed: ReadonlySet<string>;
+  /** le voisin que ce capitaine va piller */
+  proie?: PlayerId | null;
 }
+
+/** Note d'une journée de marche vers la proie : un tas de bois au bord du chemin passe avant, pas une promenade. */
+const EN_ROUTE = 600;
+/** En dessous de cette distance de sa capitale, le pillard est arrivé : il cherche les mines au lieu d'avancer. */
+const CHEZ_LA_PROIE = 14;
 
 /** Temps perdu à chaque arrêt, en points de marche : évite de courir après trois sous. */
 const ARRET = 350;
@@ -260,6 +271,7 @@ export function rankTargets(
   const champ = champDeMarche(world, state, hero, fog);
   const role = options.role ?? 'tete';
   const tete = role === 'tete';
+  const pille = role === 'pillard';
   const nous = armyPowerOf(hero.army);
   /** Le portrait de notre armée, un par sol : on y revient pour chaque cible. */
   const profils = new Map<Terrain, ArmyProfile>();
@@ -312,10 +324,12 @@ export function rankTargets(
     if (compte && jours > compte.delai) return;
     if (place?.isCapital && place.owner && state.turn + jours <= fermees) return;
     const net = bp(gain, primeBp(t.kind, options.objective, role));
+    if (pille && net <= 0) return;
     out.push({ ...t, gain, guard, cost: cout, days: jours, score: Math.trunc((net * perDay) / (cout + ARRET)) });
   };
 
   for (const { obj } of view.places) {
+    if (pille && obj.kind === 'mine' && obj.owner !== null && obj.owner !== options.proie) continue;
     const v = valeurDuLieu(state, view, hero, obj, joursRestants);
     if (!v) continue;
     if (compte) v.gain = bp(v.gain, compte.butinBp) + (obj.owner === view.player ? 0 : compte.lieu(obj));
@@ -376,6 +390,19 @@ export function rankTargets(
     const cases = aDecouvrir(world, fog, at, vue);
     if (cases < 5) continue;
     noter({ kind: 'lisiere', at, object: null, town: null, enemyHero: null, gain: bp(Math.min(cases, 150) * (4 + Math.trunc(profile.explore.fogBonus / 40)), compte?.butinBp ?? 10000) }, null, 'garde');
+  }
+
+  /* Rien à prendre d'ici : il descend la route jusque chez le voisin, dont la capitale est connue de tous. */
+  const la = pille ? view.enemyTowns.find((t) => t.town.owner === options.proie && t.town.isCapital)?.town.at : undefined;
+  if (la && cells(hero.at, la) > CHEZ_LA_PROIE) {
+    const route = computePath(world, state, hero, la);
+    let cout = 0;
+    let pas = -1;
+    for (let i = 0; route && i < route.path.length && cout + route.costs[i]! <= hero.movement && cells(route.path[i]!, la) >= CHEZ_LA_PROIE - 2; i++) {
+      cout += route.costs[i]!;
+      pas = i;
+    }
+    if (route && pas >= 0) out.push({ kind: 'lisiere', at: route.path[pas]!, object: null, town: null, enemyHero: null, gain: EN_ROUTE, guard: 0, cost: cout, days: 0, score: EN_ROUTE });
   }
 
   out.sort((a, b) => b.score - a.score || a.at.row - b.at.row || a.at.col - b.at.col);

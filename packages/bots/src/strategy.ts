@@ -24,6 +24,7 @@ import {
   weekOf,
   type GameState,
   type HeroInstance,
+  type PlayerId,
   type WorldMap,
 } from '@auvergne/engine';
 
@@ -31,10 +32,11 @@ import { armyPowerOf, strongestHero } from './army.js';
 import { bp, cells, type Perception } from './common.js';
 import { perceivedLead } from './evaluate.js';
 import type { BotProfile, ObjectiveKind } from './profiles.js';
+import { pillardDe, proieDe } from './raids.js';
 
 /* ── Plan du tour ────────────────────────────────────────────────────────── */
 
-export type HeroRole = 'tete' | 'eclaireur' | 'ramasseur' | 'garde';
+export type HeroRole = 'tete' | 'eclaireur' | 'ramasseur' | 'garde' | 'pillard';
 
 export interface StrategyPlan {
   objective: ObjectiveKind;
@@ -46,6 +48,8 @@ export interface StrategyPlan {
   reason: string;
   /** avance perçue sur le meilleur rival */
   lead: number;
+  /** le voisin chez qui un capitaine léger est en maraude, s'il y en a un */
+  proie: PlayerId | null;
 }
 
 const OBJECTIVES: readonly ObjectiveKind[] = [
@@ -240,12 +244,19 @@ export function planStrategy(
     }
   }
 
+  const roles = assignRoles(view, profile, objective);
+  /* On ne va pas voler le voisin quand la maison brûle. */
+  const proie = objective === 'defense' ? null : proieDe(state, view.player);
+  const pillard = proie ? pillardDe(view, roles) : null;
+  if (pillard) roles[pillard.uid] = 'pillard';
+
   return {
     objective,
     scores: OBJECTIVES.map((kind) => ({ objective: kind, score: scores[kind] })),
-    roles: assignRoles(view, profile, objective),
+    roles,
     reason: REASONS[objective],
     lead,
+    proie: pillard ? proie : null,
   };
 }
 
@@ -299,6 +310,8 @@ export function objectiveForRole(plan: StrategyPlan, role: HeroRole): ObjectiveK
       return plan.objective === 'defense' ? 'defense' : 'expansion';
     case 'ramasseur':
       return plan.objective === 'defense' ? 'defense' : 'developpement';
+    case 'pillard':
+      return 'harcelement';
     case 'garde':
     default:
       return 'defense';
@@ -310,12 +323,14 @@ export function shouldRetreat(
   view: Perception,
   profile: BotProfile,
   hero: HeroInstance,
+  /** un pillard ne discute pas : plus fort que lui, il s'en va */
+  prudent = false,
 ): boolean {
   const ours = armyPowerOf(hero.army);
   if (ours <= 0) return true;
   for (const enemy of view.enemyHeroes) {
     if (cells(enemy.at, hero.at) > 12) continue;
-    if (armyPowerOf(enemy.army) > bp(ours, profile.military.duelRatioBp)) return true;
+    if (armyPowerOf(enemy.army) > (prudent ? ours : bp(ours, profile.military.duelRatioBp))) return true;
   }
   return false;
 }

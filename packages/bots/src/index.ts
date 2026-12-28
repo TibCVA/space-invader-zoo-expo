@@ -397,7 +397,7 @@ function moveOneHero(planner: Planner, hero: HeroInstance, maxWeeks: number): bo
   planner.paths++;
 
   /* Un héros sans troupe, ou qu'une force supérieure serre de près, rentre se refaire. */
-  if (!hasTroops(hero) || role === 'garde' || shouldRetreat(view, profile, hero)) {
+  if (!hasTroops(hero) || role === 'garde' || shouldRetreat(view, profile, hero, role === 'pillard')) {
     if (hero.inTown) return false;
     const home = fallbackHome(planner.state, planner.world, view, hero);
     return home !== null && !sameCell(home, hero.at) && emit(planner, { type: 'MoveHero', hero: hero.uid, to: home });
@@ -408,6 +408,7 @@ function moveOneHero(planner: Planner, hero: HeroInstance, maxWeeks: number): bo
     role,
     maxWeeks,
     claimed: planner.claimed,
+    proie: planner.plan.proie,
   });
   let essais = 0;
   for (const cible of cibles) {
