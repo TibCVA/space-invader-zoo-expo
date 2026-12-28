@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { ANECDOTE_TREVE } from '@auvergne/content';
 import { aventuresEnCours, butsProches, champDeMarche, dameAttend, grandesQuetes, heroName, herosDebout, laissezPasser, playerName, treveJusquau, type ButProche, type Depart, type GameState, type GrandeQuete, type LaissezPasser, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
-import { Bouton, bulle, couleurDe, Icon, style } from '../ui/bases.js';
+import { Bouton, bulle, Fanion, Icon } from '../ui/bases.js';
 import { clansDe } from './clans.js';
 import { regie } from './regie.js';
 
@@ -46,7 +46,7 @@ export function SuiviQuetes({ g, monde, moi, ouvrir, gagner }: { g: GameState; m
         {sursis === null ? (
           <>
             <b>Rivaux debout</b>
-            {rivaux.length < 4 ? <span className="fanions-q" aria-hidden="true">{rivaux.map((c) => <i key={c.id} className={`fanion-q${c.debout ? '' : ' tombe'}`} style={style({ background: couleurDe(c.id) })} />)}</span> : null}
+            {rivaux.length < 4 ? <span className="fanions-q" aria-hidden="true">{rivaux.map((c) => <Fanion key={c.id} de={c.id} tombe={!c.debout} />)}</span> : null}
             <small>{rivaux.filter((c) => c.debout).length}</small>
           </>
         ) : (
@@ -58,7 +58,7 @@ export function SuiviQuetes({ g, monde, moi, ouvrir, gagner }: { g: GameState; m
           <span key={q.id} className={q.gagnant ? 'pris' : ''}>
             <img src={IMAGES[q.id]} alt="" />
             <b>{COURTS[q.id]}</b>
-            {q.gagnant ? <i className="fanion-q" style={style({ background: couleurDe(q.gagnant) })} /> : <Jalons q={q} />}
+            {q.gagnant ? <Fanion de={q.gagnant} /> : <Jalons q={q} />}
           </span>
         ))}
         {treve > 0 ? (

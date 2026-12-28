@@ -190,4 +190,16 @@ describe('previewAutoResolve', () => {
     expect(JSON.stringify(state.combat)).toBe(before);
     expect(combat.finished).toBe(false);
   });
+
+  it('annonce la fin même que donnera l’ordre, homme pour homme', () => {
+    const { state } = makeBattle({
+      attackerArmy: army(['granit_t2', 30], ['granit_t2', 9], ['granit_t5', 6]),
+      defenderArmy: army(['ermitage_t3', 20], ['ermitage_t5', 5]),
+      seed: 21,
+    });
+    const { fin } = previewAutoResolve(state);
+    expect(previewAutoResolve(state).fin).toEqual(fin);
+    autoResolve(state);
+    expect(state.combat).toEqual(fin);
+  });
 });

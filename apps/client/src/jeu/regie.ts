@@ -5,7 +5,7 @@
  */
 import { allureChoisie } from '../logique/rythme.js';
 import { HEROES, provocation, replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
-import { applyCombatAction, dayOf, fogAt, playerName, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
+import { applyCombatAction, applyCommand, dayOf, fogAt, playerName, previewAutoResolve, resolveCombatOutcome, sameCoord, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroInstance, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
 import type { Vector3 } from 'three';
 import type { SceneAventure } from '../carte/aventure.js';
@@ -25,7 +25,7 @@ import { magasin } from '../ui/magasin.js';
 import { enRechargement, sansRecharger } from '../rechargement.js';
 import { envoler } from './envol.js';
 import { relever } from './exploits.js';
-import { actualiser, chefDe, dejaDit, duRecit, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Memoire } from './nouvelles.js';
+import { actualiser, chefDe, dejaDit, duRecit, encoreVraie, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Gazette, type Memoire } from './nouvelles.js';
 import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
@@ -36,6 +36,8 @@ export interface Bilan {
   avant: CombatState;
   apres: CombatState;
   evenements: GameEvent[];
+  /** réglé d'un coup, mais pas encore accepté : la partie n'a pas bougé */
+  propose: boolean;
 }
 
 export interface EtatRegie {
@@ -112,6 +114,12 @@ export class Regie {
     if (this.etat.lire().lieu !== 'menu' || this.vitrineEnCours) return;
     if (this.vitrine) {
       this.moteur.montrer(this.vitrine);
+      return;
+    }
+    /* un téléphone tenu droit a sa peinture : la carte graphique se repose, et la carte se prépare plus tôt */
+    if (matchMedia('(orientation:portrait) and (max-width:900px)').matches) {
+      this.moteur.reposer();
+      this.devancer();
       return;
     }
     this.vitrineEnCours = true;
@@ -196,6 +204,8 @@ export class Regie {
     this.carte?.liberer();
     this.carte = null;
     this.portee = null;
+    /* ce qui se racontait sur l'autre carte s'est arrêté avec elle */
+    this.deroule = false;
     const { SceneAventure } = await import('../carte/aventure.js');
     const etapes = ['On plante les sapins, un par un…', 'On remplit les ruisseaux…', 'On réveille les gardes…', 'On chauffe la soupe…'];
     const carte = await SceneAventure.creer(this.moteur, world, (k) => this.poser({ chargement: { texte: etapes[Math.min(3, Math.floor(k * 4))]!, k } }));
@@ -243,6 +253,8 @@ export class Regie {
     /* une marche en cours attend d'être dessinée : la carte s'en va, on la conclut */
     this.carte?.acheverLesMarches();
     this.quitterCombat();
+    /* une bataille rendue ne finit pas ses gestes : la partie rouverte attendrait toujours leur fin */
+    this.ouvre = this.referme = false;
     if (this.cite && this.carte) this.moteur.montrer(this.carte);
     this.quitterCite();
     this.poser({ lieu: 'menu', occupe: false, bilan: null, prelude: null, combat: null, presentation: false, annonces: [], cite: null, jour: null, passation: null, fin: null, chargement: null });
@@ -343,6 +355,11 @@ export class Regie {
     const { lieu, occupe, bilan, combat, prelude } = this.etat.lire();
     const vrai = getState().game?.combat ?? null;
     if (prelude && empreinte(prelude) !== empreinte(vrai)) this.poser({ prelude: vrai });
+    /* le résultat proposé était celui d'une autre bataille */
+    if (!this.enOrdre && bilan?.propose && empreinte(bilan.avant) !== empreinte(vrai)) {
+      this.poser({ bilan: null });
+      return void this.suivre();
+    }
     if (this.enOrdre || lieu !== 'combat' || occupe || bilan || empreinte(combat) === empreinte(vrai)) return;
     if (vrai) await this.livrer();
     else await this.fermerBilan();
@@ -634,19 +651,18 @@ export class Regie {
     actualiser(m, g, setup, moi, this.enLigne);
     const n = nouvelleDuMatin(m, g, setup, moi);
     retenir(partie, m);
-    const tue = this.tue?.partie === partie ? this.tue.a : null;
+    const tue = this.tue?.partie === partie && encoreVraie(this.tue.n, g, moi) ? this.tue.n : null;
     this.tue = null;
-    const a = n ? annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' }) : tue;
-    if (a) void this.crier(a, partie, encore);
+    if (n ?? tue) void this.crier((n ?? tue)!, partie, encore);
   }
-  /** la nouvelle qu'un joueur pressé n'a pas laissé dire : elle attend un matin sans nouvelle */
-  private tue: { partie: string; a: Annonce } | null = null;
+  /** la nouvelle qu'un joueur pressé n'a pas laissé dire : elle attend un matin sans nouvelle, si elle tient toujours */
+  private tue: { partie: string; n: Gazette } | null = null;
   /** Une nouvelle de loin laisse d'abord parler le temps qu'il fait, ou un butin. Pas trop : le joueur est déjà en route. */
-  private async crier(a: Annonce, partie: string, encore: () => boolean): Promise<void> {
+  private async crier(n: Gazette, partie: string, encore: () => boolean): Promise<void> {
     await pause(1500 * this.hate);
     for (let i = 0; i < 8 && encore() && this.etat.lire().annonces.length; i++) await pause(500 * this.hate);
-    if (encore()) this.annoncer(a);
-    else this.tue = { partie, a };
+    if (encore()) this.annoncer(annonce({ titre: n.titre, texte: n.texte, image: imgHeros(n.chef), couleur: couleurDe(n.maison), longue: true, son: 'page' }));
+    else this.tue = { partie, n };
   }
   /** Les présentations sont faites : on ne les refait pas en rouvrant la partie. */
   seRetirer(): void {
@@ -895,37 +911,33 @@ export class Regie {
     }
   }
 
-  /** Règle l'affrontement sans le mener : même moteur, sans la mise en scène. */
+  /**
+   * Montre ce que donne l'affrontement réglé d'un coup, avant de l'engager ou en pleine mêlée. Rien n'est joué ni
+   * envoyé tant qu'on n'a pas accepté ; et comme le hasard est celui de la partie, recharger n'y change rien.
+   */
   deleguer(): void {
-    const { game: g, localPlayer: moi } = getState();
-    const avant = g?.combat;
-    if (!g || !avant || !moi) return;
-    const camp = campDuJoueur(avant, moi) ?? 0;
-    const r = this.ordonner({ type: 'AutoResolveCombat' });
-    if (!r.ok) return;
+    const { game: g, localPlayer: moi, world } = getState();
+    if (!g?.combat || !moi || !world || this.etat.lire().bilan) return;
+    const { fin } = previewAutoResolve(g);
+    const r = applyCommand(g, { type: 'AutoResolveCombat' }, world);
+    if (!fin || !r.ok) return;
+    this.conclure(g, g.combat, fin, campDuJoueur(g.combat, moi) ?? 0, r.events, true);
     this.poser({ prelude: null });
-    this.conclure(g, avant, this.issue(r, avant), camp, r.events);
-    this.quitterCombat();
   }
 
-  /** L'état final du combat, reconstitué depuis les survivants annoncés. */
-  private issue(r: DispatchResult, avant: CombatState): CombatState {
-    const fin = r.events.find((e) => e.type === 'CombatEnded');
-    if (fin?.type !== 'CombatEnded') return avant;
-    const reste = [new Map<string, number>(), new Map<string, number>()] as const;
-    fin.survivorsA.forEach((s) => reste[0].set(s.creature, (reste[0].get(s.creature) ?? 0) + s.count));
-    fin.survivorsB.forEach((s) => reste[1].set(s.creature, (reste[1].get(s.creature) ?? 0) + s.count));
-    return {
-      ...avant,
-      finished: true,
-      winner: fin.winner,
-      units: avant.units.map((u) => {
-        const m = reste[u.side];
-        const n = Math.min(u.startCount, m.get(u.creature) ?? 0);
-        m.set(u.creature, (m.get(u.creature) ?? 0) - n);
-        return { ...u, count: n, alive: n > 0 };
-      }),
-    };
+  /** Le résultat proposé convient : cette fois, l'ordre part. */
+  accepter(): void {
+    if (!this.etat.lire().bilan?.propose) return;
+    if (this.ordonner({ type: 'AutoResolveCombat' }).ok) void this.fermerBilan();
+    else this.refuser();
+  }
+
+  /** Il ne convient pas : la même bataille, mêmes troupes, est à mener soi-même. */
+  refuser(): void {
+    if (!this.etat.lire().bilan?.propose) return;
+    this.poser({ bilan: null });
+    if (this.etat.lire().lieu === 'combat') demarrerTheme('combat');
+    else void this.livrer();
   }
 
   /** Une bataille s'ouvre : d'ici à ce que la main soit rendue, rien ne doit la reproposer ni l'ouvrir une seconde fois. */
@@ -1010,16 +1022,7 @@ export class Regie {
     return true;
   }
 
-  /** En plein combat : le moteur termine tout seul. */
-  finirVite(): void {
-    const { game: g, localPlayer: moi } = getState();
-    if (!g?.combat || !moi) return;
-    const avant = g.combat;
-    const r = this.ordonner({ type: 'AutoResolveCombat' });
-    if (r.ok) this.conclure(g, avant, this.issue(r, avant), campDuJoueur(avant, moi) ?? 0, r.events);
-  }
-
-  private conclure(monde: GameState, avant: CombatState, fin: CombatState, camp: Camp, evenements: readonly GameEvent[]): void {
+  private conclure(monde: GameState, avant: CombatState, fin: CombatState, camp: Camp, evenements: readonly GameEvent[], propose = false): void {
     /* l'état public referme le combat aussitôt : on rejoue la résolution pour connaître le butin */
     const copie = structuredClone({ ...monde, combat: fin });
     const apres = copie.combat;
@@ -1027,7 +1030,7 @@ export class Regie {
     const gagne = apres.winner === camp;
     demarrerTheme(gagne ? 'victoire' : 'defaite');
     jouerEffet(gagne ? 'victoire' : 'defaite');
-    this.poser({ bilan: { gagne, camp, avant, apres, evenements: [...evenements] } });
+    this.poser({ bilan: { gagne, camp, avant, apres, evenements: [...evenements], propose } });
   }
 
   /** on range la bataille : la suite des nouvelles attend que le gardien soit tombé */
@@ -1053,7 +1056,10 @@ export class Regie {
       await pause(280);
       this.caler();
       await lever;
-    } else this.caler();
+    } else {
+      this.oublierLeChamp();
+      this.caler();
+    }
     if (this.carte?.enChute) await this.souffler(900);
     this.referme = false;
     this.poser({ occupe: false });

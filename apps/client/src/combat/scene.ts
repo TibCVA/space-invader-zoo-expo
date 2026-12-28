@@ -2,7 +2,7 @@
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
 import { SIEGE_WALL_COL, creatureDef, hexKey, hexLine, hexPath, livingUnits, unitDef } from '@auvergne/engine';
-import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, WorldMap } from '@auvergne/engine';
+import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, PlayerId, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
 import { chargerFeuillage, coussin, matiereFeuillage, uPercee, Vegetation } from '../carte/foret.js';
 import { fondre, oublier } from '../carte/chantier.js';
@@ -20,6 +20,7 @@ import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
+import { blasonDe, livreeDe } from '../ui/blason.js';
 import { Contacts, Decor, rocherDeCase, Socles } from './decor.js';
 import { Effets, FEU, SPECTRE, VENIN, type SonCombat } from './effets.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
@@ -59,8 +60,10 @@ interface Pile {
 /** Vue couchée : assez basse pour que le champ ait de la profondeur, assez haute pour lire les cases. */
 const BLEU_ORAGE = new THREE.Color(0xb8ccff);
 const INCLINAISON = [0.3, 0.74] as const;
-/** Les deux camps, comme sur leurs effectifs et l'ordre de passage ; puis la troupe en jeu. */
-const [CAMPS, TOUR] = [[new THREE.Color(0xd23a22), new THREE.Color(0x3b8fe0)], new THREE.Color(0xffc23c)] as const;
+/** Téléphone tenu droit : le champ se lit de bas en haut, vu de plus haut. */
+const DROIT = [0.62, 1.02] as const;
+/** la troupe en jeu ; les autres sont cerclées aux couleurs de leur maison */
+const TOUR = new THREE.Color(0xffc23c);
 /** La toile d'une troupe : les petites se voient bien, les grandes dominent sans cacher leurs voisines. */
 const gabarit = (hauteur: number): number => PAS * (1 + 0.55 * hauteur);
 /** Le téléphone tenu droit montre le champ en long : les cases y sont petites, tout y grandit d'un cran. */
@@ -124,6 +127,9 @@ export class SceneCombat implements Tableau {
   /** le contre-jour : il ourle troupes et rochers, et s'embrase quand la foudre tombe */
   private readonly contre = new THREE.DirectionalLight(0xffffff, 0);
   private decor: Decor | null = null;
+  /** l'assaillant, le défenseur ; personne derrière les bêtes et les brigands */
+  private readonly maisons: readonly [PlayerId | null, PlayerId | null];
+  private readonly tons: readonly THREE.Color[];
 
   private constructor(
     readonly moteur: Moteur,
@@ -133,6 +139,8 @@ export class SceneCombat implements Tableau {
     private readonly feuilles: THREE.Texture,
     private combat: CombatState,
   ) {
+    this.maisons = [combat.attacker.player, combat.defender.player];
+    this.tons = this.maisons.map((j) => new THREE.Color(blasonDe(j).champ).offsetHSL(0, 0.2, 0.12));
     this.y0 = relief.hauteur(CX, CZ);
     const sol = (x: number, z: number): number => relief.hauteur(x, z);
     this.cam = new CameraStrategie(30, { x0: CX - 3, x1: CX + 3, z0: CZ - 1.8, z1: CZ + 1.8 }, sol);
@@ -206,7 +214,7 @@ export class SceneCombat implements Tableau {
     const s = new SceneCombat(moteur, relief, new Terrain(relief, sols), foret, feuilles, c);
     s.ambiance.heure = heure;
     s.ambiance.meteo = c.weather;
-    s.decor = new Decor((x, z) => relief.hauteur(x, z), s.y0, site, moteur.qualite, (ici.col * 7 + ici.row * 13) % 97, Boolean(c.siege));
+    s.decor = new Decor((x, z) => relief.hauteur(x, z), s.y0, site, moteur.qualite, (ici.col * 7 + ici.row * 13) % 97, Boolean(c.siege), s.maisons);
     s.scene.add(s.decor.groupe);
     /* sans ce décor on se bat quand même : un fichier absent ne bloque rien */
     await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.decor.planter().catch(() => undefined)]);
@@ -447,7 +455,8 @@ export class SceneCombat implements Tableau {
     groupe.position.copy(centreHex(u.at, this.y0));
     this.scene.add(groupe);
     const e = document.createElement('div');
-    e.className = `pile camp${u.side}`;
+    e.className = 'pile';
+    for (const [k, v] of Object.entries(livreeDe(this.maisons[u.side]))) e.style.setProperty(k, v);
     e.textContent = String(u.count);
     this.etiquettes.append(e);
     const cap = u.side === 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -1091,12 +1100,28 @@ export class SceneCombat implements Tableau {
 
   /* ───────────────── Caméra ───────────────── */
 
+  private toile = { l: 1, h: 1 };
   private cadrage(): number {
     const c = this.camera;
     const v = Math.tan((c.fov * Math.PI) / 360);
-    const l = this.portrait ? 12.7 * RANG : 18.6 * PAS;
-    const p = this.portrait ? 16 * PAS : 11.6 * RANG;
-    return THREE.MathUtils.clamp(Math.max(l / 2 / (v * c.aspect), (p * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
+    /* en portrait, c'est la rangée la plus proche qui déborde : ses deux bouts tiennent, ailes et effectifs compris ;
+       sur un écran court, c'est la hauteur, moins les 215 points que prennent les boutons du haut et du bas */
+    if (this.portrait) return Math.max(2.6 / (v * c.aspect) + 7.25 * PAS * Math.cos(DROIT[1]), 3.65 / (v * (1 - 215 / this.toile.h)));
+    return THREE.MathUtils.clamp(Math.max((18.6 * PAS) / 2 / (v * c.aspect), (11.6 * RANG * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
+  }
+
+  private ras = 0;
+  /** De la vue de jeu (0) à celle de l'ouverture (1), au ras du champ, où l'on voit le pays derrière l'ennemi. */
+  private poserVue(k: number): void {
+    const { l, h } = this.toile;
+    this.ras = k;
+    const vers = (jeu: number, ras: number): number => jeu + (ras - jeu) * k;
+    this.cam.incl = this.portrait ? [vers(DROIT[0], 0.12), vers(DROIT[1], 0.12)] : [vers(INCLINAISON[0], 0.2), INCLINAISON[1]];
+    /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
+    if (this.portrait) this.camera.setViewOffset(l, h, 0, h * vers(0.046, -0.15), l, h);
+    /* téléphone couché : l'ordre de passage mange le haut, les ordres sont sur le côté */
+    else if (this.bas) this.camera.setViewOffset(l, h, 0, -h * 0.03, l, h);
+    else this.camera.clearViewOffset();
   }
 
   /** Un bruit vient du côté où l'œil voit le coup. */
@@ -1106,14 +1131,14 @@ export class SceneCombat implements Tableau {
 
   /** Ouverture : on survole les deux armées, qui se défient, puis on prend du champ. */
   async ouverture(): Promise<void> {
-    this.cam.placer(CX - 2.4, CZ + 0.4, 4.6);
-    this.cam.incl[0] = this.portrait ? 0.3 : 0.2;
+    this.poserVue(1);
+    if (this.portrait) this.cam.placer(CX - 0.6, CZ, 7.6);
+    else this.cam.placer(CX - 2.4, CZ + 0.4, 4.6);
     this.evenements.son?.('clameur', 0.7, -0.6);
     void this.attendre(1.2).then(() => this.evenements.son?.('clameur', 0.7, 0.6));
-    await this.cam.voler(CX + 2.2, CZ + 0.4, 4.8, 1.5);
+    await (this.portrait ? this.cam.voler(CX + 0.8, CZ, 9, 1.5) : this.cam.voler(CX + 2.2, CZ + 0.4, 4.8, 1.5));
     /* le téléphone a pu tourner pendant le survol : on se cadre sur l'écran d'à présent */
-    this.cam.incl[0] = this.portrait ? 0.62 : INCLINAISON[0];
-    await this.cam.voler(CX, CZ + (this.portrait ? 0 : 0.25), this.cadrage(), 1.1);
+    await Promise.all([this.tween(1.1 * this.vitesse, (k) => this.poserVue(1 - k)), this.cam.voler(CX, CZ + (this.portrait ? 0 : 0.25), this.cadrage(), 1.1)]);
   }
 
   recadrer(): void {
@@ -1132,22 +1157,19 @@ export class SceneCombat implements Tableau {
   taille(l: number, h: number): void {
     const portrait = l / h < 0.8;
     this.bas = !portrait && h <= 480;
-    this.camera.fov = portrait ? 38 : 37;
+    /* vu de loin avec un angle serré : les troupes du fond restent presque aussi grandes que les proches */
+    this.camera.fov = portrait ? 32 : 37;
     this.camera.updateProjectionMatrix();
     this.particules.taille(this.moteur.rendu.domElement.height, this.camera.fov);
     if (portrait !== this.portrait) {
       this.portrait = portrait;
       this.cam.interrompre();
       this.cam.azimutBase(portrait ? -Math.PI / 2 : 0);
-      this.cam.incl = portrait ? [0.62, 1.02] : [...INCLINAISON];
       this.cam.dresse = portrait ? 0.3 : 0;
       for (const p of this.piles.values()) p.fig?.regarder(p.camp === 0);
     }
-    /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
-    if (portrait) this.camera.setViewOffset(l, h, 0, h * 0.046, l, h);
-    /* téléphone couché : l'ordre de passage mange le haut, les ordres sont sur le côté */
-    else if (this.bas) this.camera.setViewOffset(l, h, 0, -h * 0.03, l, h);
-    else this.camera.clearViewOffset();
+    this.toile = { l, h };
+    this.poserVue(this.ras);
     this.cam.max = this.cadrage() * 1.15;
     this.recadrer();
   }
@@ -1208,7 +1230,7 @@ export class SceneCombat implements Tableau {
       const k = this.portrait ? loupe(morphologie(p.creature).hauteur) : 1;
       p.fig?.groupe.scale.setScalar(k);
       const joue = p.uid === this.activeUid;
-      this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : CAMPS[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
+      this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : this.tons[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
       if (p.fig) this.asseoir(p.fig, c, k, 1 / (1 + vol * 2.2));
       /* une troupe par image cherche sa place : l'œil n'y voit rien, le téléphone non plus */
       if (!p.place || n++ === tour) [p.place, p.masquee] = [this.ou(p), this.couverte(p)];
@@ -1223,7 +1245,7 @@ export class SceneCombat implements Tableau {
   /**
    * L'effectif se pose au sol sans cacher ni jambes ni armes : devant les pieds, côté ennemi, ou derrière ; aux pieds
    * quand on regarde le champ en long. Jamais sur le dessin d'une autre troupe, qui passerait pour la sienne : si tout
-   * est pris, il monte au-dessus de la tête.
+   * est pris, il monte au-dessus de la tête ; au pire il mord sur un voisin, plutôt que sur un autre nombre.
    */
   private ou(p: Pile): Ecart {
     const c = p.groupe.position;
@@ -1235,7 +1257,8 @@ export class SceneCombat implements Tableau {
     const pieds = [0, 0.55, -0.55].map((a) => sol(a * PAS, PAS * 0.56));
     const l: Ecart[] = this.portrait ? pieds : [sol(sens * pres, PAS * 0.12), sol(-sens * pres, PAS * 0.12), ...pieds];
     l.push([0, p.h * (p.fig?.groupe.scale.x ?? 1) + PAS * 0.1, 0]);
-    return l.find((q) => this.degage(p, REGARD.set(c.x + q[0], c.y + q[1], c.z + q[2]))) ?? l[0]!;
+    const libres = l.filter((q) => this.sansPastille(p, REGARD.set(...q).add(c)));
+    return libres.find((q) => this.degage(p, REGARD.set(...q).add(c))) ?? libres[0] ?? l[0]!;
   }
 
   /** Une troupe plus proche passe-t-elle devant le milieu de son corps ? */
@@ -1246,23 +1269,25 @@ export class SceneCombat implements Tableau {
     return [...this.piles.values()].some((q) => q !== p && !q.morte && (q.fig?.touche(rayon) ?? Infinity) < loin);
   }
 
-  /** La pastille posée là ne couvre-t-elle personne d'autre, ni la pastille d'un voisin ? */
-  private degage(p: Pile, en: THREE.Vector3): boolean {
-    const [o, e] = [this.camera.position, this.ecran(en)];
+  /** Posée là, la pastille laisse-t-elle lire celles des voisins ? */
+  private sansPastille(p: Pile, en: THREE.Vector3): boolean {
+    const e = this.ecran(en);
     if (!e) return false;
+    return [...this.piles.values()].every((q) => {
+      if (q === p || q.morte || !q.place) return true;
+      const v = this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position));
+      return !v || Math.abs(v.x - e.x) >= 38 || Math.abs(v.y - e.y) >= 17;
+    });
+  }
+
+  /** Et ne couvre-t-elle le dessin de personne d'autre ? */
+  private degage(p: Pile, en: THREE.Vector3): boolean {
+    const o = this.camera.position;
     /* trois points de sa largeur : le milieu et les deux bords */
     const large = PAS * 0.22;
     const [dx, dz] = [Math.cos(vue.azimut) * large, -Math.sin(vue.azimut) * large];
     const rayons = [-1, 0, 1].map((k) => new THREE.Ray(o, new THREE.Vector3(en.x + dx * k, en.y, en.z + dz * k).sub(o).normalize()));
-    for (const q of this.piles.values()) {
-      if (q === p || q.morte) continue;
-      if (q.place) {
-        const v = this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position));
-        if (v && Math.abs(v.x - e.x) < 26 && Math.abs(v.y - e.y) < 17) return false;
-      }
-      if (rayons.some((r) => (q.fig?.touche(r) ?? null) !== null)) return false;
-    }
-    return true;
+    return [...this.piles.values()].every((q) => q === p || q.morte || rayons.every((r) => (q.fig?.touche(r) ?? null) === null));
   }
 
   /** L'ombre de contact : une nappe sous le corps, un noir plus serré sous chaque pied. */

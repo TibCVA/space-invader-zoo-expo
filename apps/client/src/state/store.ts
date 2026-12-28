@@ -38,8 +38,10 @@ import type {
   PlayerId,
   WorldMap,
 } from '@auvergne/engine';
+import { HEROES } from '@auvergne/content';
 import { construireMonde } from '@auvergne/map/versions';
 import { memeCarte, type SaveSlot } from '@auvergne/protocol';
+import { quiBarre } from '../logique/passage.js';
 import { jouerTourIa } from './ia.js';
 import { Autosave, SLOT_AUTO, decrireEmplacement, garderLeMonde, retenirEnLigne, serialiser } from './persistence.js';
 import type { AppState, DispatchResult, PanelKind, PathPreview, Selection } from './types.js';
@@ -478,7 +480,9 @@ export function previsualiserChemin(hero: HeroUid, to: MapCoord): boolean {
 
   const trouve = computePath(world, game, instance, to);
   if (!trouve || trouve.path.length === 0) {
-    poser({ pathPreview: null, notice: 'Aucun chemin ne mène jusque-là.' });
+    const gene = quiBarre(game, world, instance, to);
+    const nom = gene ? (HEROES[gene.def]?.name ?? 'Un héros') : null;
+    poser({ pathPreview: null, notice: !gene ? 'Aucun chemin ne mène jusque-là.' : gene.owner === instance.owner ? `${nom} occupe le passage. Faites-lui faire un pas de côté d’abord.` : `${nom} barre le passage : il faut l’affronter, ou attendre son départ.` });
     return false;
   }
 

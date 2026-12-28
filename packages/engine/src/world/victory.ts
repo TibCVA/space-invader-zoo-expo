@@ -408,6 +408,9 @@ export function standings(state: GameState): ScoreBreakdown[] {
 
 /* ── Contrôle général ───────────────────────────────────────────────────── */
 
+/** Le comté apprend qu'une maison n'a plus de toit. L'écran la reconnaît pour la taire si elle en a repris un depuis. */
+export const annonceSansCite = (nom: string): string => `${nom} n’a plus une seule cité. Sa maison a ${numberWord(JOURS_SANS_CITE)} jours pour en reprendre une, ou s’éteindre.`;
+
 function endGame(state: GameState, winner: PlayerId | null, reason: string): GameEvent[] {
   state.phase = 'termine';
   state.winner = winner;
@@ -460,13 +463,7 @@ export function checkVictory(state: GameState): GameEvent[] {
     if (!p || !p.alive) continue;
     if (p.towns.length === 0 && p.sansCiteDepuis === undefined) {
       p.sansCiteDepuis = state.turn;
-      events.push(
-        notice(
-          null,
-          `${p.name} n’a plus une seule cité. Sa maison a ${numberWord(JOURS_SANS_CITE)} jours pour en reprendre une, ou s’éteindre.`,
-          'warn',
-        ),
-      );
+      events.push(notice(null, annonceSansCite(p.name), 'warn'));
     } else if (p.towns.length > 0 && p.sansCiteDepuis !== undefined) {
       delete p.sansCiteDepuis;
       events.push(notice(null, `${p.name} relève une cité : sa maison respire.`, 'info'));
