@@ -15,7 +15,7 @@ import { chargerFeuillage } from './foret.js';
 import { chargerSols } from './terrain.js';
 
 /** Les modèles qu'on ne croise pas en début de partie : ils viendront à leur heure. */
-const RARES = /^(demeure|ressource|tente-clef|garde-frontiere|coffre-couvercle|moulin-0-roue|.*-demeure-[67])$/;
+const RARES = /^(demeure|ressource|tente-clef|garde-frontiere|coffre-couvercle|moulin-0-roue|taverne|cite-(guilde|marche)|hotel-ville-\d|granit-porte-farges|ermitage-scriptorium|.*-(demeure-[67]|capitole|enceinte-\d|donjon|repaire))$/;
 const BETES = ['granit', 'ermitage'].flatMap((clan) => [1, 2, 3, 4, 5, 6, 7].map((n) => `${clan}_t${n}`));
 
 export async function devancerLaCarte(q: Qualite): Promise<void> {
