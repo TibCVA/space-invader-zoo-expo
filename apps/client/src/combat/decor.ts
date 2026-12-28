@@ -7,7 +7,9 @@
 import * as THREE from 'three';
 import { alea } from '../carte/relief.js';
 import { communs, GLSL_BRUIT, habiller } from '../rendu/communs.js';
+import { enEtoffe, teindre } from '../rendu/etoffes.js';
 import type { Qualite } from '../rendu/qualite.js';
+import { rangDuBlason } from '../ui/blason.js';
 import { CX, CZ, type Site } from './lieu.js';
 
 type NomNature = 'roc-1' | 'roc-2' | 'roc-3' | 'roc-4' | 'roc-5' | 'pin-1' | 'pin-2' | 'pin-3' | 'mort-1';
@@ -183,6 +185,8 @@ export class Decor {
     private readonly q: Qualite,
     private readonly graine: number,
     private readonly siege: boolean,
+    /** l'assaillant, le défenseur ; personne pour les bêtes et les brigands */
+    private readonly maisons: readonly (string | null)[],
   ) {
     this.groupe.add(this.battue(), this.cretes(), this.brumes());
   }
@@ -382,26 +386,24 @@ export class Decor {
     }
   }
 
-  /** Les étendards des deux camps, plantés au bord du champ : rouge à l'assaillant, bleu au défenseur, comme leurs compteurs. */
+  /** Les étendards des deux camps, plantés au bord du champ : chacun aux armes de sa maison, en gris pour les bêtes et les brigands. */
   private etendards(): void {
     const lieux: [number, number, number][] = [[-4.5, -2.55, 0], [-5.4, -3.2, 0], [-4.3, 0.35, 0], [4.5, -2.55, 1], [5.4, -3.2, 1], [4.3, 0.35, 1]];
     const l = this.siege ? lieux.filter((x) => !x[2]) : lieux;
     const mats = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.02, 1.35, 5).translate(0, 0.675, 0), habiller(new THREE.MeshStandardMaterial({ color: 0x5a4028, roughness: 0.9 }), { horsCarte: true, neige: false }), l.length);
-    const etoffe = habiller(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85 }), {
+    const etoffe = enEtoffe(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85 }), {
       horsCarte: true,
-      neige: false,
-      sommetDecl: 'varying vec2 vEt;',
-      sommet: '{ vEt=uv; float l=uv.x; float ph=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).x*3.+(instanceMatrix*vec4(0.,0.,0.,1.)).z; transformed.z+=(sin(l*7.-uT*5.2*uVent+ph)*.05+sin(l*12.-uT*7.+ph)*.018)*l; transformed.y-=l*l*.07; }',
-      fragDecl: 'varying vec2 vEt;',
-      fragCouleur: '{ if(vEt.x>1.-.24*(1.-abs(vEt.y*2.-1.))) discard; vec2 q=vEt*vec2(1.5,1.)-vec2(.55,.5); float or=smoothstep(.035,.02,abs(length(q)-.24))+smoothstep(.05,.03,max(abs(q.x)+abs(q.y)-.13,0.))+step(.9,abs(vEt.y*2.-1.)); diffuseColor.rgb=mix(diffuseColor.rgb*(.75+.4*bruits(vEt*9.)),vec3(.62,.42,.12),min(1.,or)); }',
+      sommet: '{ float l=uv.x; float ph=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).x*3.+(instanceMatrix*vec4(0.,0.,0.,1.)).z; transformed.z+=(sin(l*7.-uT*5.2*uVent+ph)*.05+sin(l*12.-uT*7.+ph)*.018)*l; transformed.y-=l*l*.07; }',
+      fragCouleur: 'if(vDrap.x>1.-.24*(1.-abs(vDrap.y*2.-1.))) discard; diffuseColor.rgb*=.75+.4*bruits(vDrap*9.);',
     });
     const toiles = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.38, 12, 3).translate(0.32, 1.13, 0), etoffe, l.length);
+    const armes = teindre(toiles, l.length);
     const m = new THREE.Matrix4();
     l.forEach(([dx, dz, camp], i) => {
       m.makeRotationY((camp ? Math.PI + 0.6 : -0.6) + (alea(i, 5, 71) - 0.5) * 0.4).setPosition(CX + dx, this.sol(CX + dx, CZ + dz) - 0.03, CZ + dz);
       mats.setMatrixAt(i, m);
       toiles.setMatrixAt(i, m);
-      toiles.setColorAt(i, new THREE.Color(camp ? 0x1f4f9a : 0x9a1f22));
+      armes.setX(i, rangDuBlason(this.maisons[camp]));
     });
     /* la toile ne porte pas d'ombre : sur les cases, elle passerait pour un trou */
     mats.castShadow = true;

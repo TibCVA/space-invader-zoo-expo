@@ -13,7 +13,8 @@ import { effetsSort } from '../logique/effets.js';
 import { difficulteDe, LIBELLES_DIFFICULTE, TONS_DIFFICULTE } from '../screens/estimation.js';
 import { nombre, pluriel } from '../screens/format.js';
 import { getState, poserNotice, useApp } from '../state/store.js';
-import { Bouton, bulle, couleurDe, Cout, Creature, Fanion, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, Portrait, sonner } from '../ui/bases.js';
+import { Bouton, bulle, couleurDe, Cout, Creature, Fanion, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, Portrait, sonner, style } from '../ui/bases.js';
+import { livreeDe } from '../ui/blason.js';
 import { utiliser } from '../ui/magasin.js';
 import { ConseilDeBataille } from './guide.js';
 import { nomNu } from './nouvelles.js';
@@ -322,6 +323,7 @@ function Reddition({ g, c, camp, fermer, ceder }: { g: GameState; c: CombatState
 function Ordre({ c, actif, survoler, montrer }: { c: CombatState; actif: string | null; survoler: (u: string | null) => void; montrer: (u: string) => void }): ReactElement {
   const suite = c.order.slice(c.activeIndex).map((x) => findUnit(c, x)).filter((x): x is CombatUnit => Boolean(x?.alive));
   const apres = [...c.units].filter((x) => x.alive).sort((a, b) => b.initiative - a.initiative);
+  const maison = (x: CombatUnit): string | null => (x.side === 0 ? c.attacker : c.defender).player;
   return (
     <div className="tuile ordre" aria-label="Ordre de passage">
       <div className="round">
@@ -330,7 +332,7 @@ function Ordre({ c, actif, survoler, montrer }: { c: CombatState; actif: string 
         {Math.max(1, c.round)}
       </div>
       {suite.slice(0, 9).map((x) => (
-        <Tete key={x.uid} u={x} tete={x.uid === actif} survoler={survoler} montrer={montrer} />
+        <Tete key={x.uid} u={x} maison={maison(x)} tete={x.uid === actif} survoler={survoler} montrer={montrer} />
       ))}
       {suite.length < 9 ? (
         <>
@@ -340,17 +342,17 @@ function Ordre({ c, actif, survoler, montrer }: { c: CombatState; actif: string 
             {c.round + 1}
           </div>
           {apres.slice(0, 9 - suite.length).map((x) => (
-            <Tete key={`s${x.uid}`} u={x} tete={false} survoler={survoler} montrer={montrer} />
+            <Tete key={`s${x.uid}`} u={x} maison={maison(x)} tete={false} survoler={survoler} montrer={montrer} />
           ))}
         </>
       ) : null}
     </div>
   );
 }
-function Tete({ u, tete, survoler, montrer }: { u: CombatUnit; tete: boolean; survoler: (u: string | null) => void; montrer: (u: string) => void }): ReactElement {
+function Tete({ u, maison, tete, survoler, montrer }: { u: CombatUnit; maison: string | null; tete: boolean; survoler: (u: string | null) => void; montrer: (u: string) => void }): ReactElement {
   return (
-    <span onPointerEnter={() => survoler(u.uid)} onPointerLeave={() => survoler(null)}>
-      <Creature pile={{ creature: u.creature, count: u.count }} classe={`c${u.side}${tete ? ' tete1' : ''}`} onClick={() => montrer(u.uid)} aide={<FicheVive u={u} />} />
+    <span style={style(livreeDe(maison))} onPointerEnter={() => survoler(u.uid)} onPointerLeave={() => survoler(null)}>
+      <Creature pile={{ creature: u.creature, count: u.count }} classe={tete ? 'tete1' : ''} onClick={() => montrer(u.uid)} aide={<FicheVive u={u} />} />
     </span>
   );
 }

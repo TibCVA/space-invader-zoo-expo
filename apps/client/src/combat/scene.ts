@@ -2,7 +2,7 @@
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
 import { SIEGE_WALL_COL, creatureDef, hexKey, hexLine, hexPath, livingUnits, unitDef } from '@auvergne/engine';
-import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, WorldMap } from '@auvergne/engine';
+import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, PlayerId, WorldMap } from '@auvergne/engine';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
 import { chargerFeuillage, coussin, matiereFeuillage, uPercee, Vegetation } from '../carte/foret.js';
 import { fondre, oublier } from '../carte/chantier.js';
@@ -20,6 +20,7 @@ import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
+import { blasonDe, livreeDe } from '../ui/blason.js';
 import { Contacts, Decor, rocherDeCase, Socles } from './decor.js';
 import { Effets, FEU, SPECTRE, VENIN, type SonCombat } from './effets.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
@@ -61,8 +62,8 @@ const BLEU_ORAGE = new THREE.Color(0xb8ccff);
 const INCLINAISON = [0.3, 0.74] as const;
 /** Téléphone tenu droit : le champ se lit de bas en haut, vu de plus haut. */
 const DROIT = [0.62, 1.02] as const;
-/** Les deux camps, comme sur leurs effectifs et l'ordre de passage ; puis la troupe en jeu. */
-const [CAMPS, TOUR] = [[new THREE.Color(0xd23a22), new THREE.Color(0x3b8fe0)], new THREE.Color(0xffc23c)] as const;
+/** la troupe en jeu ; les autres sont cerclées aux couleurs de leur maison */
+const TOUR = new THREE.Color(0xffc23c);
 /** La toile d'une troupe : les petites se voient bien, les grandes dominent sans cacher leurs voisines. */
 const gabarit = (hauteur: number): number => PAS * (1 + 0.55 * hauteur);
 /** Le téléphone tenu droit montre le champ en long : les cases y sont petites, tout y grandit d'un cran. */
@@ -126,6 +127,9 @@ export class SceneCombat implements Tableau {
   /** le contre-jour : il ourle troupes et rochers, et s'embrase quand la foudre tombe */
   private readonly contre = new THREE.DirectionalLight(0xffffff, 0);
   private decor: Decor | null = null;
+  /** l'assaillant, le défenseur ; personne derrière les bêtes et les brigands */
+  private readonly maisons: readonly [PlayerId | null, PlayerId | null];
+  private readonly tons: readonly THREE.Color[];
 
   private constructor(
     readonly moteur: Moteur,
@@ -135,6 +139,8 @@ export class SceneCombat implements Tableau {
     private readonly feuilles: THREE.Texture,
     private combat: CombatState,
   ) {
+    this.maisons = [combat.attacker.player, combat.defender.player];
+    this.tons = this.maisons.map((j) => new THREE.Color(blasonDe(j).champ).offsetHSL(0, 0.2, 0.12));
     this.y0 = relief.hauteur(CX, CZ);
     const sol = (x: number, z: number): number => relief.hauteur(x, z);
     this.cam = new CameraStrategie(30, { x0: CX - 3, x1: CX + 3, z0: CZ - 1.8, z1: CZ + 1.8 }, sol);
@@ -208,7 +214,7 @@ export class SceneCombat implements Tableau {
     const s = new SceneCombat(moteur, relief, new Terrain(relief, sols), foret, feuilles, c);
     s.ambiance.heure = heure;
     s.ambiance.meteo = c.weather;
-    s.decor = new Decor((x, z) => relief.hauteur(x, z), s.y0, site, moteur.qualite, (ici.col * 7 + ici.row * 13) % 97, Boolean(c.siege));
+    s.decor = new Decor((x, z) => relief.hauteur(x, z), s.y0, site, moteur.qualite, (ici.col * 7 + ici.row * 13) % 97, Boolean(c.siege), s.maisons);
     s.scene.add(s.decor.groupe);
     /* sans ce décor on se bat quand même : un fichier absent ne bloque rien */
     await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.decor.planter().catch(() => undefined)]);
@@ -449,7 +455,8 @@ export class SceneCombat implements Tableau {
     groupe.position.copy(centreHex(u.at, this.y0));
     this.scene.add(groupe);
     const e = document.createElement('div');
-    e.className = `pile camp${u.side}`;
+    e.className = 'pile';
+    for (const [k, v] of Object.entries(livreeDe(this.maisons[u.side]))) e.style.setProperty(k, v);
     e.textContent = String(u.count);
     this.etiquettes.append(e);
     const cap = u.side === 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -1099,7 +1106,7 @@ export class SceneCombat implements Tableau {
     const v = Math.tan((c.fov * Math.PI) / 360);
     /* en portrait, c'est la rangée la plus proche qui déborde : ses deux bouts tiennent, ailes et effectifs compris ;
        sur un écran court, c'est la hauteur, moins les 215 points que prennent les boutons du haut et du bas */
-    if (this.portrait) return Math.max(2.6 / (v * c.aspect) + 7.25 * PAS * Math.cos(DROIT[1]), 3.65 / (v * (1 - 215 / this.toile.h)));
+    if (this.portrait) return Math.max(2.52 / (v * c.aspect) + 7.25 * PAS * Math.cos(DROIT[1]), 3.65 / (v * (1 - 215 / this.toile.h)));
     return THREE.MathUtils.clamp(Math.max((18.6 * PAS) / 2 / (v * c.aspect), (11.6 * RANG * 0.8) / 2 / (v * (this.bas ? 0.72 : 0.8))) + 0.6, 6, 15);
   }
 
@@ -1125,7 +1132,7 @@ export class SceneCombat implements Tableau {
   /** Ouverture : on survole les deux armées, qui se défient, puis on prend du champ. */
   async ouverture(): Promise<void> {
     this.poserVue(1);
-    if (this.portrait) this.cam.placer(CX - 1.7, CZ, 7);
+    if (this.portrait) this.cam.placer(CX - 0.6, CZ, 7.6);
     else this.cam.placer(CX - 2.4, CZ + 0.4, 4.6);
     this.evenements.son?.('clameur', 0.7, -0.6);
     void this.attendre(1.2).then(() => this.evenements.son?.('clameur', 0.7, 0.6));
@@ -1223,7 +1230,7 @@ export class SceneCombat implements Tableau {
       const k = this.portrait ? loupe(morphologie(p.creature).hauteur) : 1;
       p.fig?.groupe.scale.setScalar(k);
       const joue = p.uid === this.activeUid;
-      this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : CAMPS[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
+      this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : this.tons[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
       if (p.fig) this.asseoir(p.fig, c, k, 1 / (1 + vol * 2.2));
       /* une troupe par image cherche sa place : l'œil n'y voit rien, le téléphone non plus */
       if (!p.place || n++ === tour) [p.place, p.masquee] = [this.ou(p), this.couverte(p)];

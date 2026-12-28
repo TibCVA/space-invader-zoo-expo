@@ -116,6 +116,11 @@ export class Regie {
       this.moteur.montrer(this.vitrine);
       return;
     }
+    /* un téléphone tenu droit a sa peinture : la carte graphique se repose, et la carte se prépare plus tôt */
+    if (matchMedia('(orientation:portrait) and (max-width:900px)').matches) {
+      this.devancer();
+      return;
+    }
     this.vitrineEnCours = true;
     /* une partie attend : c'est elle qu'on vient rouvrir */
     if (derniereEnLigne() !== null || partieReprenable()) this.devancer();
