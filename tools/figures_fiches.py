@@ -194,12 +194,24 @@ def r(nom, **o):
     RETOUCHES[nom] = o
 
 
+r('granit_t2_frappe', echelle=1.1)
+r('granit_t2_chute', echelle=1.12)
+r('ermitage_t3_frappe', echelle=1.25)
+r('ermitage_t3_chute', echelle=1.15)
+r('granit_t7_frappe', echelle=1.16)
+r('granit_t7_chute', echelle=1.08)
+# cavaliers : jambe arrière proche, arrière lointaine, puis les deux de devant
+r('heros_agathe', membres=[(270, 680, 95, 875, 38, 0), (330, 715, 160, 905, 38, .5), (660, 680, 900, 915, 42, .85), (750, 640, 745, 810, 40, .35)])
+r('heros_josephine', membres=[(200, 690, 150, 885, 50, 0), (330, 700, 385, 880, 48, .5), (680, 690, 765, 905, 55, .85), (590, 740, 500, 870, 45, .35)])
+r('heros_paul', membres=[(260, 700, 185, 895, 48, 0), (390, 700, 480, 880, 48, .5), (605, 660, 600, 905, 50, .85), (800, 600, 770, 770, 48, .35)])
+
+
 def _vague4():
     ici = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'reference', 'vague4')
     for dessin in sorted(d[:-5] for d in (os.listdir(ici) if os.path.isdir(ici) else []) if d.endswith('.webp')):
         a, _, b = dessin.partition('-')
         if a == 'cavalier':
-            nom, o = f'heros_{b}', dict(teint=[('violet' if b == 'jules' else 'vert' if b in ERMITAGE else 'rouge', None)], **({'violet': 0.22} if b == 'jules' else {}))
+            nom, o = f'heros_{b}', dict(teint=[('violet' if b == 'jules' else 'vert' if b in ERMITAGE else 'cramoisi', None)], **({'violet': 0.22} if b == 'jules' else {}))
         elif a in FIGURES and b in ('garde', 'frappe', 'chute'):
             de = FIGURES[a]
             o = dict(comme=a, taille=640 if b == 'garde' else 512, **({'lueur': de['lueur']} if 'lueur' in de else {}), **({'teint': [(q, None) for q, _ in de['teint'][:1]]} if 'teint' in de else {}))

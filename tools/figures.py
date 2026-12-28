@@ -139,11 +139,14 @@ def morceaux(rgb, al, fiche):
     return al
 
 
-def eclairer(rgb, al, cible=0.37):
+def jour(rgb, al, cible=0.37):
+    """De combien relever les ombres d'un tableau."""
+    return np.clip(np.log(cible) / np.log(np.median(lum(rgb)[al > 0.9])), 0.66, 1)
+
+
+def eclairer(rgb, al, g):
     """Les tableaux sont peints pour un fond noir : on rend du jour aux ombres sans toucher aux noirs ni aux ors."""
     L = lum(rgb)
-    med = np.median(L[al > 0.9])
-    g = np.clip(np.log(cible) / np.log(med), 0.66, 1)
     M = np.power(np.clip(L, 1e-4, 1), g)
     M = M * lisse(-0.02, 0.10, L) * 0.55 + M * 0.45
     # un peu de modelé en plus : ce que la réduction efface
@@ -168,14 +171,17 @@ def cadrer(al):
     return (x0 + x1) / 2 - c / 2, y1 + MARGE * c - c, c
 
 
-def cadrer_pose(al, fiche):
-    """Une attitude se cadre pour elle-même ; `toile` dit de combien l'agrandir et l'avancer pour retrouver la figure de repos."""
+def accorder(rgb, al, fiche):
+    """Une attitude se cadre pour elle-même ; `toile` dit de combien l'agrandir et l'avancer pour retrouver la figure de repos, dont elle prend le jour."""
     x0, y0, c = cadrer(al)
     base = FIGURES[fiche['comme']]
-    X0, _, C = cadrer(tableau(fiche['comme'], base)[1])
+    Rgb, Al = tableau(fiche['comme'], base)
+    X0, _, C = cadrer(Al)
+    # même clarté moyenne qu'au repos une fois relevée, sinon la troupe clignoterait en frappant
+    but = np.median(lum(Rgb)[Al > 0.9]) ** jour(Rgb, Al)
     s = fiche.get('echelle', 1)
     e, dx = c * s / C, ((x0 + c / 2) - (X0 + C / 2)) * s / C + fiche.get('avance', 0)
-    return (x0, y0, c), [round(float(e), 3), round(float(-dx if base.get('miroir') else dx), 3)]
+    return (x0, y0, c), [round(float(e), 3), round(float(-dx if base.get('miroir') else dx), 3)], np.log(but) / np.log(np.median(lum(rgb)[al > 0.9]))
 
 
 def tailler(x, cadre, t):
@@ -200,6 +206,9 @@ def etoffe(rgb, al, fiche):
     for quoi, ou in fiche.get('teint', []):
         if quoi == 'rouge':
             w = lisse(0.5, 0.36, np.maximum(g, b) / (r + 1e-3)) * lisse(0.05, 0.11, r - g)
+        elif quoi == 'cramoisi':
+            # le rouge froid d'une cape, jamais le roux chaud d'une robe de bœuf ou d'un cuir
+            w = lisse(0.55, 0.4, np.maximum(g, b) / (r + 1e-3)) * lisse(-0.03, 0.05, (b - g) / (r + 1e-3)) * lisse(0.05, 0.11, r - g)
         elif quoi == 'violet':
             w = lisse(0.03, 0.09, b - g) * lisse(0.0, 0.05, r - g) * lisse(1.02, 0.9, r / (b + 1e-3))
         elif quoi == 'vert':
@@ -288,7 +297,9 @@ def detourer(nom, fiche):
     coeur = nd.binary_erosion(nd.binary_opening(al > 0.6, iterations=1), iterations=5)
     al[coeur & (al > 0.6)] = 1
     f = (rgb - (1 - al[..., None]) * fond) / np.maximum(al, 0.25)[..., None]
-    trop = np.maximum(np.minimum(f[..., 0], f[..., 2]) - f[..., 1] - propre, 0) * ~coeur
+    # un poil, une plume, une mèche : plus on est près du bord, moins on y tolère de rose
+    pres = lisse(9, 3, nd.distance_transform_edt(al > 0.5))
+    trop = np.maximum(np.minimum(f[..., 0], f[..., 2]) - f[..., 1] - propre * (1 - pres), 0) * np.maximum(~coeur, pres)
     f[..., 0] -= trop
     f[..., 2] -= trop
     if fiche.get('lueur') == 'bleu':
@@ -374,8 +385,8 @@ def produire(nom):
     fiche = FIGURES[nom]
     rgb, al = tableau(nom, fiche)
     plan = lueur(rgb, al, fiche['lueur']) if 'lueur' in fiche else etoffe(rgb, al, fiche)
-    rgb = eclairer(prolonger(rgb, al), al)
-    cadre, toile = cadrer_pose(al, fiche) if 'comme' in fiche else (cadrer(al), None)
+    cadre, toile, g = accorder(rgb, al, fiche) if 'comme' in fiche else (cadrer(al), None, jour(rgb, al))
+    rgb = eclairer(prolonger(rgb, al), al, g)
     t = fiche.get('taille', TAILLE)
     fin = affiner(tailler(al, cadre, t))
     fin[fin < 0.03] = 0

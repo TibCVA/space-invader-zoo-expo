@@ -2903,6 +2903,87 @@
    "hauteur": 640,
    "octets": 94460,
    "sha256": "b503b3f1be090d8f3858d74d5c64376ea674e9cbc40d2e036efa2cc27a589e44"
+  },
+  {
+   "clef": "creature_granit_t2_frappe",
+   "fichier": "creatures/granit_t2_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 46226,
+   "sha256": "358ded912157e643ed50c97f5abfccf6f85ec72ba6845391fdb4b4c4bc261f17"
+  },
+  {
+   "clef": "creature_granit_t2_chute",
+   "fichier": "creatures/granit_t2_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 28432,
+   "sha256": "7f0f058f062c823f4209659133a7cd49fc30c4673ff42b07bc25b61e5446301e"
+  },
+  {
+   "clef": "creature_ermitage_t3_frappe",
+   "fichier": "creatures/ermitage_t3_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 33056,
+   "sha256": "b738d1ece79e18f10ae80b36dae6e92e520ca435b96823098196f99fa1615b0a"
+  },
+  {
+   "clef": "creature_ermitage_t3_chute",
+   "fichier": "creatures/ermitage_t3_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 34186,
+   "sha256": "f22436a5c454a36595d718e7dde11cedc597673a7dc989a5023c7f9e5b33f7d0"
+  },
+  {
+   "clef": "creature_granit_t7_frappe",
+   "fichier": "creatures/granit_t7_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 54276,
+   "sha256": "8ce6fe6553ae798175cc5891c6bc0ea7a6cdef1c2fa3f4bee7164f8f13cc2f91"
+  },
+  {
+   "clef": "creature_granit_t7_chute",
+   "fichier": "creatures/granit_t7_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 43026,
+   "sha256": "81611c3606c3dbac4662707fd84a97c973370d47ea23edde4c6cd6a902ae6a47"
+  },
+  {
+   "clef": "creature_heros_agathe",
+   "fichier": "creatures/heros_agathe.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 94122,
+   "sha256": "22706f05d0fd7ab5026d0d95d01ad47bf3040dc6df5d7f74fea95b7bb6274ffe"
+  },
+  {
+   "clef": "creature_heros_josephine",
+   "fichier": "creatures/heros_josephine.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 77170,
+   "sha256": "f4cfccf6db8f79c7bf1581072c93461140f3e08ae1f9a0ad3171573079d6e46a"
+  },
+  {
+   "clef": "creature_heros_paul",
+   "fichier": "creatures/heros_paul.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 79792,
+   "sha256": "d63fd8a1cb244ea7cc2bd8b8206602b2d23e4cec6597774b179398e93cf1ac4d"
   }
  ]
 }
