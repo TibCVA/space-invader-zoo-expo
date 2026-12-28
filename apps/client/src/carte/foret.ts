@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TERRAINS, type Terrain as Nature, type WorldMap } from '@auvergne/engine';
 import * as essences from './arbres.js';
 import type { Detail } from './arbres.js';
-import { HERBE, Pays, teindre, tirer, type Semence } from './pays.js';
+import { HERBE, teindre, tirer, type Pays, type Semence } from './pays.js';
 import { alea, bruit2, TUILE, type Relief } from './relief.js';
 import { habiller, retenir, uPercee } from '../rendu/communs.js';
 import type { Qualite } from '../rendu/qualite.js';
@@ -189,8 +189,8 @@ export class Vegetation {
     /** cases à laisser dégagées (lieux, entrées) */
     private readonly libres: Set<number>,
     /** terrain qui doit rester lisible : ni buisson, ni genêt, ni callune */
-    private readonly rase: (x: number, z: number) => boolean = () => false,
-    private readonly pays = new Pays(),
+    private readonly rase: ((x: number, z: number) => boolean) | undefined,
+    private readonly pays: Pays,
   ) {
     this.mArbre = matiereFeuillage(ramures ?? tex, 0.03, q, false, 'arbre');
     this.mHerbe = matiereFeuillage(tex, 0.16, q, false, 'nappe');
@@ -291,7 +291,7 @@ export class Vegetation {
         for (let k = 0; k < nBuissons; k++) {
           const x = c + alea(c, r, 130 + k);
           const z = r + alea(c, r, 140 + k);
-          if (this.occupe(x, z) || this.rase(x, z)) continue;
+          if (this.occupe(x, z) || this.rase?.(x, z)) continue;
           const s = i * 9 + k + 5;
           const [esp, , tons] = tirer(flore.buissons, alea(s, 17))!;
           const taille = ESSENCES[esp].taille * (0.55 + alea(s, 13) * 0.75) * Math.max(0.7, devant);
@@ -300,7 +300,7 @@ export class Vegetation {
         if (alea(c, r, 22) < flore.bois_mort * (n === 'foret' ? (oree ? 0.22 : 0.1) : oree ? 0.08 : n === 'pente' || n === 'rocher' ? 0.05 : 0.012)) {
           const x = c + 0.2 + alea(c, r, 150) * 0.6;
           const z = r + 0.2 + alea(c, r, 160) * 0.6;
-          if (!this.occupe(x, z) && !this.rase(x, z)) {
+          if (!this.occupe(x, z) && !this.rase?.(x, z)) {
             const taille = ESSENCES.mort.taille * (0.75 + alea(c, r, 23) * 0.5) * Math.max(0.7, devant);
             semer('mort', silhouette('mort', alea(c, r, 24)), { m: poser(x, z, this.relief.hauteur(x, z) - 0.01, taille, taille, i * 9 + 8, 0.12), c: new THREE.Color(1, 1, 1) });
           }
@@ -376,13 +376,13 @@ export class Vegetation {
             ajout(g, x, z, s, a, g === 3 ? new THREE.Color(0.95, 0.95, 0.95) : brinDe(sol.regain, sol.sec, bruit2(x * 0.11, z * 0.11)));
             continue;
           }
-          if (this.rase(x, z)) continue;
+          if (this.rase?.(x, z)) continue;
           if (n === 'humide' && h < 0.55) {
             ajout(3, x, z, s * 1.2, a, new THREE.Color(1, 1, 1));
             continue;
           }
           /* les nappes : chaque plante a ses taches, qui s'éclaircissent sur leurs bords */
-          const plantes = n === 'foret' || oree ? flore.sousBois : n === 'lande' ? (flore.landes ?? flore.herbes) : flore.herbes;
+          const plantes = n === 'foret' || oree ? flore.sousBois : flore.herbes;
           const grain = bruit2(x * 1.1 + 3, z * 1.1) * 0.3;
           let v = n === 'chemin' || n === 'route' ? h * 3 : h;
           for (const [i, [nom, part, tons]] of plantes.entries()) {

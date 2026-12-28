@@ -3,6 +3,7 @@ import { CELL_PASSABLE, CELL_ROAD, REGIONS } from '@auvergne/engine';
 import { CARTES, construireMonde } from '@auvergne/map/versions';
 import fiches from '../rendu/batis.json';
 import { MONUMENTS, placer } from './monuments.js';
+import { CHAMPS } from '../combat/champs.js';
 import { PAYS, Pays } from './pays.js';
 
 const connus = new Set(Object.keys(fiches));
@@ -27,15 +28,16 @@ describe('les douze pays', () => {
     });
 
   it('ne nomment que des volumes qui existent', () => {
-    const noms = [...Object.values(MONUMENTS).map((m) => m.nom), ...Object.values(PAYS).flatMap((p) => p.signes.map(([n]) => `signe-${n}`))];
+    const noms = [...Object.values(MONUMENTS).map((m) => m.nom), ...Object.values(PAYS).flatMap((p) => p.signes.map(([n]) => `signe-${n}`)), ...Object.values(CHAMPS).flatMap((c) => [...c.bords.map(([n]) => n), ...Object.values(c.obstacles).flat().map((n) => `obstacle-${n}`)])];
     expect(noms.filter((n) => !connus.has(n))).toEqual([]);
   });
 
-  it('s’effacent quand il n’y a pas de carte : un champ de bataille garde sa terre', () => {
-    const p = new Pays();
-    expect(p.en(3, 4)).toBe(p.en(200, 90));
-    expect(p.en(3, 4).signes).toEqual([]);
-    expect(p.lumiere(3, 4)).toMatchObject({ soleil: [1, 1, 1], expo: 1, sature: 1 });
-    p.liberer();
+  it('se font discrets là où l’on se bat, sans changer de terre', () => {
+    const region = new Uint8Array(64).fill(REGIONS.indexOf('lac_sagnes'));
+    const [partout, calme] = [new Pays({ cols: 8, rows: 8, region }), new Pays({ cols: 8, rows: 8, region }, (i, mesure) => (i < 32 && mesure === 2 ? 0 : 1))];
+    const lire = (p: Pays, i: number, mesure: number): number[] => [...p.sol.image.data!.slice((mesure * 64 + i) * 4, (mesure * 64 + i) * 4 + 4)];
+    expect(lire(partout, 3, 2)[3]).toBeGreaterThan(200);
+    expect(lire(calme, 3, 2)).toEqual([...lire(partout, 3, 2).slice(0, 3), 0]);
+    expect(lire(calme, 40, 2)).toEqual(lire(partout, 40, 2));
   });
 });

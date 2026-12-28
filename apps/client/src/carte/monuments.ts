@@ -98,6 +98,14 @@ export function placer(m: Pick<WorldMap, 'cols' | 'rows' | 'terrain' | 'region' 
   return places;
 }
 
+const dresses = new WeakMap<object, Place[]>();
+/** Les places d'un monde, cherchées une fois : la carte et les champs de bataille montrent les mêmes. */
+export function placesDe(m: Parameters<typeof placer>[0]): Place[] {
+  let l = dresses.get(m);
+  if (!l) dresses.set(m, (l = placer(m)));
+  return l;
+}
+
 /** Les monuments d'une carte : chacun monte quand on approche, et ne paraît qu'en terre connue. */
 export class Monuments {
   readonly groupe = new THREE.Group();

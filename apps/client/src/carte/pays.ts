@@ -59,8 +59,6 @@ interface Flore {
   readonly bois_mort: number;
   readonly sousBois: readonly Semence<Herbe>[];
   readonly herbes: readonly Semence<Herbe>[];
-  /** ce qui pousse dans la lande, si ce n'est pas ce qui pousse au pré */
-  readonly landes?: readonly Semence<Herbe>[];
   /** les petites fleurs du gazon */
   readonly fleurettes: number;
 }
@@ -78,26 +76,7 @@ export interface Identite {
 const ton = (r: number, g: number, b: number, ampleur = 0.3): Ton => [[r, g, b], [r * (1 + ampleur), g * (1 + ampleur * 0.2), b * (1 + ampleur * 0.2)]];
 const VERT = ton(0.98, 1.08, 0.88);
 const SAPIN = ton(0.86, 1.02, 0.9);
-const PIN = ton(0.95, 0.95, 0.85, 0.2);
 const SEC = ton(1, 1, 1, 0);
-const DORE: Ton = [[1.95, 0.88, 0.4], [2.15, 1.4, 0.43]];
-
-/** Le pays de partout et de nulle part : le champ de bataille s'en sert. */
-const COMMUN: Identite = {
-  sol: { gras: 0x678d4b, regain: 0x8eaa5b, sec: 0xb3aa6e, lande: 0x7c7e55, fleur: 0x8e657c, tapis: 0, champs: 0.4, mares: 0, pierraille: 0, roche: [1.16, 1.06, 0.9], humus: [1, 1, 1] },
-  flore: {
-    bois: 1, haut: 1, bosquets: 1, fourres: 1, bois_mort: 1,
-    foret: [['sapin', 5, SAPIN], ['hetre', 2.5, VERT], ['hetre', 0.5, DORE], ['bouleau', 0.8, VERT], ['chene', 0.5, VERT], ['pin', 0.7, PIN]],
-    pres: [['chene', 4, VERT], ['hetre', 3, VERT], ['bouleau', 2, VERT], ['sapin', 1, SAPIN]],
-    buissons: [['buisson', 1, VERT]],
-    sousBois: [['fougere', 0.45, ton(1.1, 1.2, 0.85, 0.4)], ['bruyere', 0.12, ton(1.25, 1.35, 0.95)], ['digitale', 0.05, SEC]],
-    herbes: [['epis', 0.2, ton(1.75, 1.7, 1.25)], ['drue', 0.3, ton(1.75, 1.85, 1.15, 0.5)], ['marguerite', 0.08, SEC], ['coquelicot', 0.05, SEC]],
-    landes: [['bruyere', 0.6, ton(0.8, 0.8, 0.82)], ['epis', 0.2, ton(1.5, 1.45, 1.06)], ['genet', 0.03, ton(0.82, 0.8, 0.7)]],
-    fleurettes: 1,
-  },
-  signes: [],
-  lumiere: { soleil: [1, 1, 1], ciel: [1, 1, 1], ambiante: 1, expo: 1, sature: 1, ombres: [0.97, 0.99, 1.05], lumieres: [1.04, 1.01, 0.95] },
-};
 
 export const PAYS: Readonly<Record<RegionId, Identite>> = {
   /* les estives : herbe blonde et rase, pierre claire, ciel vif, presque pas un arbre */
@@ -312,44 +291,40 @@ export function glisser(l: LumierePays, vers: LumierePays, k: number): number {
 export class Pays {
   readonly sol: THREE.DataArrayTexture;
 
-  /** sans carte : le même pays partout */
-  constructor(private readonly monde: Pick<WorldMap, 'cols' | 'rows' | 'region'> | null = null) {
-    if (!monde) {
-      const e = encoder(COMMUN);
-      this.sol = tisser(1, 1, (_, k, q) => e[k]![q]!);
-      return;
-    }
+  /** `part` : ce qu'une case garde des mesures de son pays (cultures, tapis, mares, pierraille) */
+  constructor(
+    private readonly monde: Pick<WorldMap, 'cols' | 'rows' | 'region'>,
+    part: (i: number, mesure: number) => number = () => 1,
+  ) {
     const { cols, rows, region } = monde;
     /* ce que chaque pays pèse autour d'une case */
-    const parts: { code: number[][]; part: Float32Array }[] = [];
+    const parts: { code: number[][]; poids: Float32Array }[] = [];
     const total = new Float32Array(cols * rows);
     LISTE.forEach((pays, r) => {
       const chez = Float32Array.from(region, (x) => (x === r ? 1 : 0));
       if (!chez.some(Boolean)) return;
-      const part = flou(chez, cols, rows, 1.7, 0);
-      for (let i = 0; i < part.length; i++) total[i] = total[i]! + part[i]!;
-      parts.push({ code: encoder(pays), part });
+      const poids = flou(chez, cols, rows, 1.7, 0);
+      for (let i = 0; i < poids.length; i++) total[i] = total[i]! + poids[i]!;
+      parts.push({ code: encoder(pays), poids });
     });
     this.sol = tisser(cols, rows, (i, k, q) => {
       let v = 0;
-      for (const { code, part } of parts) if (part[i]! > 0) v += part[i]! * code[k]![q]!;
-      return v / total[i]!;
+      for (const { code, poids } of parts) if (poids[i]! > 0) v += poids[i]! * code[k]![q]!;
+      return (v / total[i]!) * (q === 3 && k < 4 ? part(i, k) : 1);
     });
   }
 
   /** Le pays d'une plante : aux confins, les essences se mêlent au lieu de s'arrêter net. */
   en(x: number, z: number): Identite {
     const m = this.monde;
-    if (!m) return COMMUN;
     const c = Math.floor(x + (bruit2(x * 0.23, z * 0.23) - 0.5) * 5 + (alea(x * 97, z * 89, 7) - 0.5) * 4.5);
     const r = Math.floor(z + (bruit2(x * 0.23 + 40, z * 0.23) - 0.5) * 5 + (alea(x * 83, z * 101, 9) - 0.5) * 4.5);
-    return LISTE[m.region[Math.min(m.rows - 1, Math.max(0, r)) * m.cols + Math.min(m.cols - 1, Math.max(0, c))]!] ?? COMMUN;
+    return LISTE[m.region[Math.min(m.rows - 1, Math.max(0, r)) * m.cols + Math.min(m.cols - 1, Math.max(0, c))]!]!;
   }
 
   /** La lumière qu'il fait là où l'on regarde : celle des pays alentour, chacun pour sa part. */
   lumiere(x: number, z: number): LumierePays {
     const m = this.monde;
-    if (!m) return COMMUN.lumiere;
     const o = eteinte();
     const cases = new Map<number, number>();
     for (let b = -6; b <= 6; b += 2)
@@ -357,7 +332,7 @@ export class Pays {
         const r = m.region[Math.min(m.rows - 1, Math.max(0, Math.floor(z + b))) * m.cols + Math.min(m.cols - 1, Math.max(0, Math.floor(x + a)))]!;
         cases.set(r, (cases.get(r) ?? 0) + 1);
       }
-    for (const [r, n] of cases) mesurer(o, (LISTE[r] ?? COMMUN).lumiere, (v, w) => v + (w * n) / 49);
+    for (const [r, n] of cases) mesurer(o, LISTE[r]!.lumiere, (v, w) => v + (w * n) / 49);
     return o;
   }
 

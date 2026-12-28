@@ -12,7 +12,7 @@ import type { SceneAventure } from '../carte/aventure.js';
 import type { SceneCite } from '../cite/scene.js';
 import type { SceneCombat } from '../combat/scene.js';
 import { demarrerTheme, jouerEffet, taireTheme } from '../landing/audio-bridge.js';
-import { campDuJoueur, type Camp } from '../logique/combat.js';
+import { campDuJoueur, lieuDuCombat, type Camp } from '../logique/combat.js';
 import { casesAtteignables } from '../logique/portee.js';
 import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
@@ -27,6 +27,7 @@ import { envoler } from './envol.js';
 import { relever } from './exploits.js';
 import { actualiser, chefDe, dejaDit, duRecit, encoreVraie, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Gazette, type Memoire } from './nouvelles.js';
 import { ouvrirLOreille } from './oreille.js';
+import { plonger } from './plongee.js';
 import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
 import { apporter, dejaVu, MISES, sceneDeFin, visageDe, type Scene } from './tableaux.js';
 
@@ -1035,7 +1036,7 @@ export class Regie {
     });
   }
 
-  private champ: { clef: string; scene: Promise<SceneCombat> } | null = null;
+  private champ: { clef: string; scene: Promise<SceneCombat>; pret?: boolean } | null = null;
   /** Monte la bataille et la répète hors de vue ; la même n'est montée qu'une fois. */
   private dresserLeChamp(g: GameState, world: WorldMap): Promise<SceneCombat> {
     const clef = empreinte(g.combat);
@@ -1044,14 +1045,14 @@ export class Regie {
     const heure = this.carte?.heureVoulue ?? 0.3;
     const monter = async (): Promise<SceneCombat> => {
       const { SceneCombat } = await import('../combat/scene.js');
-      const s = await SceneCombat.creer(this.moteur, world, g, heure);
+      const s = await SceneCombat.creer(this.moteur, world, g, heure, getState().localPlayer);
       await this.moteur.appreter(s, () => this.champ === champ);
       return s;
     };
-    const champ: { clef: string; scene: Promise<SceneCombat> } = { clef, scene: monter() };
+    const champ: { clef: string; scene: Promise<SceneCombat>; pret?: boolean } = { clef, scene: monter() };
     this.champ = champ;
     /* manqué : la prochaine demande recommence */
-    champ.scene.catch(() => this.champ === champ && (this.champ = null));
+    champ.scene.then(() => (champ.pret = true), () => this.champ === champ && (this.champ = null));
     return champ.scene;
   }
   /** L'affrontement s'est réglé autrement : ce qu'on avait préparé s'en va. */
@@ -1129,24 +1130,24 @@ export class Regie {
     this.airDeBataille();
     const montee = this.dresserLeChamp(g, world);
     montee.catch(() => undefined);
-    await this.moteur.voiler(1, 0.4);
+    /* champ encore en chantier : le vol saccaderait, le voile le cache mieux */
+    const lever = await plonger(this.moteur, this.champ?.pret && this.etat.lire().lieu === 'carte' ? this.carte : null, lieuDuCombat(g, world));
     /* sorti pendant que le voile tombait : l'accueil est déjà là, on ne le recouvre pas */
-    if (this.etat.lire().lieu === 'menu') return this.moteur.voiler(0, 0.3);
-    this.moteur.reposer();
+    if (this.etat.lire().lieu === 'menu') return lever(0.3);
     this.fermerLeChamp();
     /* le champ est d'ordinaire prêt : on n'annonce que ce qui fait vraiment attendre */
     const patience = setTimeout(() => this.champ?.scene === montee && this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
     try {
       const scene = await montee;
       /* partie quittée pendant qu'on dégageait le terrain : la scène est déjà rendue */
-      if (this.champ?.scene !== montee) return this.moteur.voiler(0, 0.3);
+      if (this.champ?.scene !== montee) return lever(0.3);
       this.combat = scene;
       this.champ = null;
     } catch {
       if (this.etat.lire().lieu === 'menu' || (await enRechargement())) return;
       if (this.carte) this.moteur.montrer(this.carte);
       this.poser({ lieu: 'carte', combat: null, prelude: getState().game?.combat ?? null, occupe: false, chargement: null });
-      await this.moteur.voiler(0, 0.4);
+      await lever(0.4);
       return poserNotice('Le champ de bataille n’a pas pu se charger. Réessayez, ou laissez faire vos capitaines.');
     } finally {
       clearTimeout(patience);
@@ -1159,7 +1160,7 @@ export class Regie {
     this.poser({ lieu: 'combat', cite: null, combat: g.combat, arene: this.etat.lire().arene + 1, chargement: null });
     if (route().name === 'partie-cite') navigate({ name: 'partie' }, true);
     this.moteur.montrer(this.combat);
-    await Promise.all([this.moteur.voiler(0, 0.6), this.combat.ouverture()]);
+    await Promise.all([lever(0.6), this.combat.ouverture()]);
     this.poser({ occupe: false });
   }
 

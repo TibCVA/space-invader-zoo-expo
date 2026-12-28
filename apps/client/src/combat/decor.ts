@@ -1,15 +1,19 @@
 /**
- * Le décor des batailles : rochers, pins, murets de pierre sèche, crêtes du
- * lointain, nappes de brume, terre battue et ombres de contact. Une poignée
- * d'appels de dessin, tout est instancié. Modèles : kit nature de Quaternius
- * (CC0), rangés par `tools/decor-bataille.py`.
+ * Le décor des batailles, aux couleurs de chaque pays : rochers, pins, murets de
+ * pierre sèche, petits riens au bord du champ, terre battue et ombres de contact.
+ * Une poignée d'appels de dessin, tout est instancié. Rochers et pins : kit nature
+ * de Quaternius (CC0), rangés par `tools/decor-bataille.py`.
  */
 import * as THREE from 'three';
+import type { RegionId } from '@auvergne/engine';
+import { fondre } from '../carte/chantier.js';
+import { PAYS } from '../carte/pays.js';
 import { alea } from '../carte/relief.js';
 import { communs, GLSL_BRUIT, habiller } from '../rendu/communs.js';
 import { enEtoffe, teindre } from '../rendu/etoffes.js';
 import type { Qualite } from '../rendu/qualite.js';
 import { rangDuBlason } from '../ui/blason.js';
+import { CHAMPS } from './champs.js';
 import { CX, CZ, type Site } from './lieu.js';
 
 type NomNature = 'roc-1' | 'roc-2' | 'roc-3' | 'roc-4' | 'roc-5' | 'pin-1' | 'pin-2' | 'pin-3' | 'mort-1';
@@ -174,21 +178,28 @@ export class Socles {
   }
 }
 
+/** la teinte de roche pour laquelle la planche est peinte */
+const GRANIT = [1.16, 1.06, 0.9] as const;
+/** où se posent les petits riens : hors des cases, des étendards et des chefs, les premiers sont ceux qu'un téléphone voit */
+const PLACES = [[6.3, 1.3], [-2.4, -4], [2.7, -4.2], [-5.9, 1.9], [6.4, -2.9], [-6.2, -2.6], [7.6, 0.2], [0.3, -4.8]] as const;
+
 export class Decor {
   readonly groupe = new THREE.Group();
   private readonly aLiberer: { dispose(): void }[] = [];
+  private fini = false;
 
   constructor(
     private readonly sol: (x: number, z: number) => number,
     private readonly y0: number,
     private readonly site: Site,
+    private readonly region: RegionId,
     private readonly q: Qualite,
     private readonly graine: number,
     private readonly siege: boolean,
     /** l'assaillant, le défenseur ; personne pour les bêtes et les brigands */
     private readonly maisons: readonly (string | null)[],
   ) {
-    this.groupe.add(this.battue(), this.cretes(), this.brumes());
+    this.groupe.add(this.battue());
   }
 
   private ajouter<T extends THREE.Mesh>(m: T): T {
@@ -204,10 +215,10 @@ export class Decor {
         new THREE.PlaneGeometry(13, 9.4, 1, 1).rotateX(-Math.PI / 2),
         multiplier(
           'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-          /* glsl */ `varying vec2 v; uniform float uT,uGivre,uNuit; ${GLSL_BRUIT} void main(){ vec2 e=v/vec2(4.5,2.95); float d=pow(pow(abs(e.x),3.)+pow(abs(e.y),3.),1./3.); float n=bruits(v*.9+3.),g=bruits(v*3.7);
-            float use=smoothstep(1.08,.55,d+(n-.5)*.55)*(1.-uGivre*.75); float taches=smoothstep(.5,.72,n*.7+g*.35)*use; vec3 terre=mix(vec3(1.),mix(vec3(1.06,.93,.76),vec3(.84,.95,1.12),uNuit)*(.66+.5*g),min(1.,use*mix(.5,.9,uNuit)+taches*.5));
+          /* glsl */ `varying vec2 v; uniform float uT,uGivre,uNuit,clair; ${GLSL_BRUIT} void main(){ vec2 e=v/vec2(4.5,2.95); float d=pow(pow(abs(e.x),3.)+pow(abs(e.y),3.),1./3.); float n=bruits(v*.9+3.),g=bruits(v*3.7);
+            float use=smoothstep(1.08,.55,d+(n-.5)*.55)*(1.-uGivre*.75); float taches=smoothstep(.5,.72,n*.7+g*.35)*use; vec3 terre=mix(vec3(1.),mix(vec3(1.06,.93,.76),vec3(.84,.95,1.12),uNuit)*(.66+.5*g),min(1.,use*mix(.5,.9,uNuit)+taches*.5))*mix(1.,clair,smoothstep(1.15,.7,d));
             float bord=smoothstep(.95,1.22,d)*smoothstep(1.5,1.25,d); float bout=smoothstep(6.4,5.2,abs(v.x))*smoothstep(4.65,3.7,abs(v.y)); gl_FragColor=vec4(mix(vec3(1.),terre*(1.-bord*.22),bout),1.); }`,
-          { uT: communs.uT, uGivre: communs.uGivre, uNuit: communs.uNuit, uBruit: communs.uBruit },
+          { uT: communs.uT, uGivre: communs.uGivre, uNuit: communs.uNuit, uBruit: communs.uBruit, clair: { value: CHAMPS[this.region].clair } },
         ),
       ),
     );
@@ -216,80 +227,11 @@ export class Decor {
     return m;
   }
 
-  /** Quatre rangs de crêtes au loin, de plus en plus noyés d'air. */
-  private cretes(): THREE.Mesh {
-    const pos: number[] = [];
-    const rang: number[] = [];
-    const idx: number[] = [];
-    const N = this.q.nom === 'eco' ? 48 : 96;
-    const R = [27, 34, 43, 56];
-    const H = this.site === 'roc' ? [1.2, 3.6, 5.6, 7] : [-0.6, 1.4, 3, 4.6];
-    R.forEach((r, k) => {
-      const b = pos.length / 3;
-      for (let i = 0; i <= N; i++) {
-        const a = -Math.PI * 1.02 + (i / N) * Math.PI * 1.04;
-        const x = i * (96 / N);
-        const s = this.graine * 0.37 + k * 11;
-        const bosse = Math.sin(x * 0.17 + s) * 0.9 + Math.sin(x * 0.41 + s * 2) * 0.45 + Math.sin(x * 1.13 + s * 3) * 0.18 + (alea(i, k, 9) - 0.5) * 0.22;
-        /* un puy, arrondi, dépasse parfois des autres */
-        const puy = Math.max(0, 1 - Math.abs(((x + s * 7) % 41) - 20) / 7) ** 1.4 * (k > 1 ? 2.6 : 0.8);
-        const h = this.y0 + H[k]! + bosse * (0.8 + k * 0.5) + puy;
-        pos.push(CX + Math.cos(a) * r, h, CZ + 4 + Math.sin(a) * r, CX + Math.cos(a) * r, this.y0 - 16, CZ + 4 + Math.sin(a) * r);
-        rang.push(k, a * r, k, a * r);
-        if (i < N) idx.push(b + i * 2, b + i * 2 + 1, b + i * 2 + 2, b + i * 2 + 1, b + i * 2 + 3, b + i * 2 + 2);
-      }
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('rang', new THREE.Float32BufferAttribute(rang, 2));
-    g.setIndex(idx);
-    const m = this.ajouter(
-      new THREE.Mesh(
-        g,
-        new THREE.ShaderMaterial({
-          side: THREE.DoubleSide,
-          uniforms: { uBrumeAir: communs.uBrumeAir, uSoleilCol: communs.uSoleilCol, uSoleilDir: communs.uSoleilDir, uNuit: communs.uNuit, uGivre: communs.uGivre, uBruit: communs.uBruit, y0: { value: this.y0 } },
-          vertexShader: 'attribute vec2 rang; varying float r; varying vec3 w; void main(){ r=rang.x; w=vec3(rang.y,position.y,0.); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-          fragmentShader: /* glsl */ `varying float r; varying vec3 w; uniform vec3 uBrumeAir,uSoleilCol,uSoleilDir; uniform float y0,uNuit,uGivre; ${GLSL_BRUIT}
-            void main(){ float n=bruits(vec2(w.x,w.y*1.4)*.8),f=bruits(vec2(w.x,w.y*1.5)*.22); vec3 c=mix(vec3(.028,.055,.034),vec3(.09,.12,.05),smoothstep(.4,.7,f))*(.6+n); c=mix(c,vec3(.62,.7,.8),uGivre*.7); c*=.35+uSoleilCol*.16;
-              float air=clamp(.34+r*.17+smoothstep(2.,-7.,w.y-y0)*.5,0.,.97); gl_FragColor=vec4(mix(c,uBrumeAir*.82,air),1.); }`,
-        }),
-      ),
-    );
-    m.renderOrder = -5;
-    return m;
-  }
-
-  /** Des nappes de brume entre l'arène et le lointain : chaque plan se détache du suivant. */
-  private brumes(): THREE.Mesh {
-    const n = this.q.nom === 'eco' ? 3 : 5;
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: { uT: communs.uT, uBrumeAir: communs.uBrumeAir, uAirDensite: communs.uAirDensite, uNuit: communs.uNuit, uBruit: communs.uBruit },
-      vertexShader: 'varying vec2 v; varying float g; void main(){ v=uv; vec4 p=instanceMatrix*vec4(position,1.); g=instanceMatrix[3].z*3.1; gl_Position=projectionMatrix*modelViewMatrix*p; }',
-      fragmentShader: /* glsl */ `varying vec2 v; varying float g; uniform float uT,uAirDensite,uNuit; uniform vec3 uBrumeAir; ${GLSL_BRUIT}
-        void main(){ float n=bruits(vec2(v.x*4.5+uT*.04+g,v.y*1.3-uT*.012)); float a=smoothstep(0.,.35,v.y)*smoothstep(1.,.35,v.y+(n-.5)*.7)*smoothstep(0.,.18,v.x)*smoothstep(1.,.82,v.x)*smoothstep(.25,.75,n)*.62*min(1.5,.7+uAirDensite*.3); gl_FragColor=vec4(uBrumeAir*mix(1.02,.8,uNuit),clamp(a,0.,.8)); }`,
-    });
-    const m = this.ajouter(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, n));
-    const haut = this.site === 'roc' || this.site === 'foret' ? 1.6 : 0;
-    const o = new THREE.Object3D();
-    for (let i = 0; i < n; i++) {
-      const z = 8.6 + i * 4.4;
-      o.position.set(CX + (alea(i, 3, 5) - 0.5) * 8, this.y0 + haut - 1.7 + i * 0.12, CZ - z);
-      o.scale.set(26 + i * 7, 3.6 + i * 0.7, 1);
-      o.rotation.x = -0.35;
-      o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
-    }
-    m.renderOrder = 4;
-    return m;
-  }
-
   /** Rochers, pins, murets : ce qui a du volume et porte une ombre. */
   async planter(): Promise<void> {
-    const nat = await chargerNature(this.q);
+    const [nat] = await Promise.all([chargerNature(this.q), this.border().catch(() => undefined)]);
+    const { amas: rocaille, muret } = CHAMPS[this.region];
+    const { sol: terres, flore } = PAYS[this.region];
     const listes = new Map<NomNature, { m: THREE.Matrix4; c: THREE.Color }[]>();
     const o = new THREE.Object3D();
     const g = this.graine;
@@ -306,12 +248,14 @@ export class Decor {
       const l = listes.get(nom) ?? [];
       listes.set(nom, l);
       const v = teinte * (0.86 + alea(k, g, 24) * 0.28);
-      l.push({ m: o.matrix.clone(), c: new THREE.Color(v, v * (0.97 + alea(k, g, 25) * 0.05), v * (0.94 + alea(k, g, 26) * 0.08)) });
+      /* la pierre est celle du pays ; un pin garde son vert */
+      const [r, ve, b] = nom.startsWith('roc') ? terres.roche : GRANIT;
+      l.push({ m: o.matrix.clone(), c: new THREE.Color((v * r) / GRANIT[0], (v * (0.97 + alea(k, g, 25) * 0.05) * ve) / GRANIT[1], (v * (0.94 + alea(k, g, 26) * 0.08) * b) / GRANIT[2]) });
     };
     const ROCS: NomNature[] = ['roc-1', 'roc-2', 'roc-5', 'roc-3'];
     let k = 1;
     /* autour de l'arène, des amas : un gros bloc, ses éclats à son pied */
-    const amas = Math.round((this.site === 'roc' ? 17 : this.site === 'lande' ? 12 : this.site === 'lac' ? 11 : 9) * (0.5 + riche * 0.5));
+    const amas = Math.round((this.site === 'roc' ? 17 : 12) * rocaille * (0.5 + riche * 0.5));
     for (let i = 0; i < amas; i++) {
       const a = Math.PI * (0.02 - ((i + 0.3 + alea(i, g, 1) * 0.5) / amas) * 1.04);
       const loin = 1.03 + alea(i, g, 2) * 0.42;
@@ -333,7 +277,7 @@ export class Decor {
         poser(i % 2 ? 'roc-4' : 'roc-3', dx, -5.6 - alea(i, g, 32) * 2.4, 1.5 + alea(i, g, 33) * 1.4, k++, [1.1, 1], 0.92, 0.14);
       }
     /* muret de pierre sèche, en arc derrière l'arène, éboulé par endroits */
-    if ((this.site === 'pre' || this.site === 'lande') && riche > 0.5) {
+    if (muret && (this.site === 'pre' || this.site === 'lande') && riche > 0.5) {
       const pierres = Math.round(58 * riche);
       for (let i = 0; i < pierres; i++) {
         const t = (i + alea(i, g, 41) * 0.4) / pierres;
@@ -349,7 +293,7 @@ export class Decor {
       }
     }
     /* des cailloux et de petits blocs jusque sur les côtés et au premier plan : jamais sur une case */
-    const semis = Math.round(46 * riche);
+    const semis = Math.round(46 * riche * Math.min(1, rocaille * 1.4));
     for (let i = 0; i < semis; i++) {
       const a = alea(i, g, 61) * 6.283;
       const f = 1.05 + alea(i, g, 62) * 0.6;
@@ -358,18 +302,16 @@ export class Decor {
       if ((Math.abs(dx) < 3.95 && Math.abs(dz) < 2.6) || Math.hypot(Math.abs(dx) - 4.1, dz + 1.35) < 0.5 || (this.siege && dx > 1.2 && dx < 4)) continue;
       poser(ROCS[i % 3]!, dx, dz, 0.07 + alea(i, g, 63) ** 3 * 0.3, k++, [1.5, 0.85], 1.05, 0.2);
     }
-    /* pins sylvestres : sur les côtés et dans la pente, jamais devant les troupes */
-    const PINS: [number, number, number][] =
-      this.site === 'foret' ? [[-5.9, -2.9, 2.2], [5.9, -3.1, 2.1], [-7.2, 0.6, 2.2], [7, 0.4, 2.3], [-3, -6, 2.4], [2.4, -6.2, 2.3], [6.6, 2.2, 1.9]]
-      : this.site === 'roc' ? [[-6, -3, 1.8], [5.8, -1.2, 1.9], [-6.6, 0.6, 1.6], [7, 1.2, 1.8], [2.2, -6.4, 2]]
-      : this.site === 'lac' ? [[-6, -3.2, 2.1], [-6.9, -1.6, 2.2], [6, -3, 2.1], [6.9, -1.2, 2.2], [-7.3, 0.9, 2], [7.4, 1, 2]]
-      : [[-6, -3.6, 2], [-7.1, -0.2, 2.1], [5.9, -2.9, 2], [6.9, -0.6, 2.1], [-3.4, -7.4, 2.6], [2.8, -7.8, 2.7], [6.6, 1.9, 1.8], [0.6, -9, 2.8], [-6.4, 2, 1.7]];
-    PINS.slice(0, Math.max(3, Math.round(PINS.length * riche))).forEach(([dx, dz, h], i) => {
-      if (this.siege && dx > 2) return;
-      const v = this.site === 'lande' || this.site === 'roc';
-      if (v && i % 3 === 2) return poser('mort-1', dx, dz, h * 0.8, k++, [1, 1], 1.5, 0.02);
-      return poser((['pin-3', 'pin-2', 'pin-1'] as const)[i % 3]!, dx, dz, h * (i % 3 ? 1.2 : 0.85), k++, [1.1, 1], 1.15, 0.02);
-    });
+    /* là où poussent les pins et les arbres morts : sur les côtés et dans la pente, jamais devant les troupes ni dans la trouée de l'ouest, d'où regarde le téléphone */
+    const pins = flore.foret.some(([e]) => e === 'pin');
+    if (pins || flore.bois_mort > 1.8) {
+      const PINS: [number, number, number][] = [[-6, -3.4, 2], [6, -3, 1.9], [-3.4, -7.2, 2.4], [6.9, 2.4, 1.9], [2.6, -7.6, 2.5], [-6.6, 3, 1.8], [0.4, -9, 2.6]];
+      PINS.slice(0, Math.max(3, Math.round(PINS.length * riche))).forEach(([dx, dz, h], i) => {
+        if (this.siege && dx > 2) return;
+        if (!pins || i % 3 === 2) return poser('mort-1', dx, dz, h * 0.8, k++, [1, 1], 1.5, 0.02);
+        return poser(i % 3 ? 'pin-2' : 'pin-3', dx, dz, h * (i % 3 ? 1.2 : 0.85), k++, [1.1, 1], 1.15, 0.02);
+      });
+    }
     if (this.siege) for (let i = 0; i < 9; i++) poser(ROCS[i % 3]!, 1.5 + alea(i, g, 51) * 1.4, (i - 4) * 0.62, 0.12 + alea(i, g, 52) * 0.1, k++, [1.5, 0.8], 1.05);
     this.etendards();
     for (const [nom, l] of listes) {
@@ -386,6 +328,20 @@ export class Decor {
     }
   }
 
+  /** Ce qui borde le champ et dit chez qui l'on est, fondu en un seul maillage : moutons, barque, gerbes, ruches… */
+  private async border(): Promise<void> {
+    const g = this.graine;
+    const { bords } = CHAMPS[this.region];
+    const pieces = PLACES.filter(([dx]) => !this.siege || dx < 1.6).flatMap(([dx, dz], i) => {
+      const [m, t] = bords[(i + (g % 3)) % bords.length]!;
+      return { m, t: t * (0.9 + alea(i, g, 81) * 0.25), x: CX + dx + (alea(i, g, 82) - 0.5) * 0.7, z: CZ + dz + (alea(i, g, 83) - 0.5) * 0.4, r: (alea(i, g, 84) - 0.5) * 1.1 };
+    });
+    const m = await fondre(pieces, this.sol);
+    if (this.fini) return m.geometry.dispose();
+    this.aLiberer.push(m.geometry);
+    this.groupe.add(m);
+  }
+
   /** Les étendards des deux camps, plantés au bord du champ : chacun aux armes de sa maison, en gris pour les bêtes et les brigands. */
   private etendards(): void {
     const lieux: [number, number, number][] = [[-4.5, -2.55, 0], [-5.4, -3.2, 0], [-4.3, 0.35, 0], [4.5, -2.55, 1], [5.4, -3.2, 1], [4.3, 0.35, 1]];
@@ -395,6 +351,8 @@ export class Decor {
       horsCarte: true,
       sommet: '{ float l=uv.x; float ph=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).x*3.+(instanceMatrix*vec4(0.,0.,0.,1.)).z; transformed.z+=(sin(l*7.-uT*5.2*uVent+ph)*.05+sin(l*12.-uT*7.+ph)*.018)*l; transformed.y-=l*l*.07; }',
       fragCouleur: 'if(vDrap.x>1.-.24*(1.-abs(vDrap.y*2.-1.))) discard; diffuseColor.rgb*=.75+.4*bruits(vDrap*9.);',
+      /* sous la lune bleue, un drap rouge deviendrait noir : on ne saurait plus à qui est le camp */
+      fragEmission: 'totalEmissiveRadiance+=diffuseColor.rgb*.3*uNuit;',
     });
     const toiles = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.38, 12, 3).translate(0.32, 1.13, 0), etoffe, l.length);
     const armes = teindre(toiles, l.length);
@@ -411,6 +369,7 @@ export class Decor {
   }
 
   liberer(): void {
+    this.fini = true;
     this.groupe.removeFromParent();
     for (const x of this.aLiberer) x.dispose();
   }
