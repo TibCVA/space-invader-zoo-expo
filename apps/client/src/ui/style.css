@@ -620,7 +620,7 @@ body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.treso
 .scene .effigie::after{content:'';position:absolute;left:50%;bottom:-20px;width:44px;height:50px;margin-left:-22px;background:var(--ecu) center/contain no-repeat;filter:drop-shadow(0 2px 4px #000)}
 .scene small{display:block;font:600 clamp(13px,1.5vw,18px)/1.2 var(--titre);letter-spacing:.22em;text-transform:uppercase;color:#e9c778}
 .scene h1{margin:6px 0 8px;font-size:clamp(30px,5vw,66px);line-height:1.06;color:#ffeebf;text-shadow:0 3px 22px #000,0 0 50px #ffb84a66;text-wrap:balance}
-.scene p{font:italic 500 clamp(18px,1.9vw,25px)/1.35 var(--conte);color:#f5e6c4;text-shadow:0 2px 8px #000;max-width:46ch;margin:0}
+.scene p{font:italic 500 clamp(18px,1.9vw,25px)/1.35 var(--conte);color:#f5e6c4;text-shadow:0 2px 8px #000;max-width:46ch;margin:0;text-wrap:balance}
 .scene .passer{position:absolute;left:0;right:0;bottom:calc(16px + var(--hb));text-align:center;font-size:14px;color:#d8c59acc;animation:parait .6s 1.8s both}
 .eclats i{position:absolute;bottom:-3%;width:var(--s);height:var(--s);border-radius:50%;background:#ffd98a;box-shadow:0 0 8px 2px #ffb03c88;opacity:0;animation:eclat 8s linear infinite}
 .scene.cite .eclats i{background:#ff9a4a;box-shadow:0 0 8px 2px #ff6a1a88}

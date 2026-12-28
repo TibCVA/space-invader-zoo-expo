@@ -49,7 +49,7 @@ export function GrandeFin({ g, moi, raison }: { g: GameState; moi: PlayerId; rai
   return (
     <Fenetre
       titre={titre}
-      icone={<Icon name={fete ? 'banniere' : 'croix'} size={40} />}
+      icone={<Icon name={fete ? 'banniere' : 'parchemin'} size={40} />}
       large={finie && !ratee ? 940 : 640}
       pied={
         <div className="suites">

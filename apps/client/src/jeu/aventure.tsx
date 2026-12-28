@@ -829,9 +829,9 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
         {cousin && h ? (
           <>
             <Bouton id="rejoindre" taille="mini" genre="or" onClick={() => { fermer(); if (voisins) regie().reunir(h.uid, cousin.uid); else if (previsualiserChemin(h.uid, cousin.at)) partir(); }}>
-              {voisins ? 'Échanger' : 'Le rejoindre'}
+              {voisins ? 'Échanger' : 'Rejoindre'}
             </Bouton>
-            <Bouton id="le-choisir" taille="mini" onClick={() => { fermer(); choisirHeros(cousin.uid); }}>Le choisir</Bouton>
+            <Bouton id="le-choisir" taille="mini" onClick={() => { fermer(); choisirHeros(cousin.uid); }}>Choisir</Bouton>
           </>
         ) : null}
         {cite?.owner === moi ? (
