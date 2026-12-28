@@ -260,6 +260,97 @@
       "essais": 1,
       "remarque": "Borne retenue par la corde sur le cheval. Manteau violet.",
       "sha256": "b25735463d1153ea75a959ccd7560f38d96c535554e78a496be00781be0b19d1"
+    },
+    {
+      "clef": "granit_t1-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t1-frappe.webp",
+      "generationId": "exec-e9cef61a-e110-4f93-b566-21b8451e250a",
+      "essais": 3,
+      "generationIds": [
+        "exec-adae740c-423f-465f-ad4a-84a6fd002551",
+        "exec-b8918b58-2ea2-4647-83b6-dc73acfa55f1",
+        "exec-e9cef61a-e110-4f93-b566-21b8451e250a"
+      ],
+      "remarque": "Troisième essai retenu pour la taille du visage. La tête reste légèrement plus petite que sur le modèle en garde.",
+      "sha256": "6f5da2e0ecedd20298a723ba1d09764e933406012c8edbba7c1fd6eb208934c1"
+    },
+    {
+      "clef": "granit_t1-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t1-chute.webp",
+      "generationId": "exec-9a293892-4bf7-4172-a33e-d9ed716d0e11",
+      "essais": 2,
+      "generationIds": [
+        "exec-24ca2d53-c87d-40ea-ad5d-04bc75340c52",
+        "exec-9a293892-4bf7-4172-a33e-d9ed716d0e11"
+      ],
+      "remarque": "Deuxième essai retenu. Les doigts reposent sur la fourche.",
+      "sha256": "ed2694830dbf7c8887ceaf26defd0cc9d736dbb716e19d344be3115f931b7ac9"
+    },
+    {
+      "clef": "granit_t1_up-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t1_up-frappe.webp",
+      "generationId": "exec-1d97bf8a-290f-4acb-9448-f3dddf4e8822",
+      "essais": 3,
+      "generationIds": [
+        "exec-688e59b4-24bb-41c1-ae4c-df02ea9ed4ae",
+        "exec-81b8db06-4118-4835-b21c-44dfe81999e5",
+        "exec-1d97bf8a-290f-4acb-9448-f3dddf4e8822"
+      ],
+      "remarque": "Troisième essai retenu pour la taille du casque. Légère réduction résiduelle en extension.",
+      "sha256": "b78251ffbcc5aeeaa22d58ff57fd85fd5be5921a56032fd49a2c1911e23167a1"
+    },
+    {
+      "clef": "granit_t1_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t1_up-chute.webp",
+      "generationId": "exec-8bf54a70-e51e-4745-ba4d-4211efe4cf9b",
+      "essais": 3,
+      "generationIds": [
+        "exec-e40f309e-f163-4de5-bccd-218e78c8f320",
+        "exec-8bf54a70-e51e-4745-ba4d-4211efe4cf9b",
+        "exec-d2637a87-2072-4f0d-8a77-4ccdbb5db5c2"
+      ],
+      "remarque": "Deuxième essai retenu sur trois. Espacement vertical réduit de trois pixels à l’export pour mettre les doigts au contact de la lance.",
+      "sha256": "0fefb56a136a7cca3ce67d65c03f6ee9c78fff4797eb86870ab23f87aae17e1f"
+    },
+    {
+      "clef": "granit_t2_up-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t2_up-garde.webp",
+      "generationId": "exec-e313313e-fd2f-410f-bc51-7319e149e299",
+      "essais": 1,
+      "remarque": "Bâton à la verticale et trousseau à la ceinture.",
+      "sha256": "48fef14d4c4b326cfa13df0800c7085dac6e0b68532b11272028edd5305f8808"
+    },
+    {
+      "clef": "granit_t2_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t2_up-chute.webp",
+      "generationId": "exec-cb055f80-5c7d-424b-8b3d-8d44acf764ca",
+      "essais": 1,
+      "remarque": "Personnage assis, bâton en travers des jambes.",
+      "sha256": "e2c666e5a70e2812715481eedf09397a700d3120ca8e5e7c051dcd631783106c"
+    },
+    {
+      "clef": "granit_t3-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t3-garde.webp",
+      "generationId": "exec-c58d6527-6154-4f29-956a-4db5d2282318",
+      "essais": 1,
+      "remarque": "Arbalète tenue basse et orientée à droite.",
+      "sha256": "945f64fc4125a1d1b8e6c5e9391a4b672a7b9f1e28511bd1353fa48fb8e13d5f"
+    },
+    {
+      "clef": "granit_t3-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t3-chute.webp",
+      "generationId": "exec-d589fae8-b0f7-4018-9ca6-5c5b0c3f14ff",
+      "essais": 1,
+      "remarque": "L’arbalète au sol touche la main du tireur.",
+      "sha256": "00ee65bfbe1245925a86d135ae0d723d10e7d80a3f80f23e24d3ab59d8dd8b55"
     }
   ]
 }
