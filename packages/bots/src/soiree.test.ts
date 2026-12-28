@@ -49,7 +49,7 @@ describe('la dernière semaine d’une soirée', () => {
       expect(avant.military).toBe(p.military);
       expect([pendant.economy.reserveEcus, pendant.explore.leash]).toEqual([0, 0]);
       expect(pendant.military.siegeRatioBp).toBeLessThan(11000);
-      expect(pendant.strategy.clemence.capitale).toBeLessThan(5);
+      expect(avant.strategy.clemence.capitale).toBeLessThanOrEqual(3);
     }
   });
 

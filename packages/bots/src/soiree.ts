@@ -17,9 +17,9 @@ export const cEstLaRuee = (state: GameState): boolean => (joursAvantLaFin(state)
 /** Le profil tel qu'il joue aujourd'hui ; le même objet, intact, hors d'une soirée. */
 export function profilDuJour(state: GameState, profile: BotProfile): BotProfile {
   if (!soireeDe(state)) return profile;
-  /* Cinq semaines en tout : épargner la capitale d'un joueur jusqu'à la sixième, ce serait ne jamais jouer contre lui. */
+  /* Cinq semaines en tout : on laisse un joueur respirer la première, et sa capitale les deux premières, pas plus. */
   const { clemence } = profile.strategy;
-  const court: BotProfile = { ...profile, strategy: { ...profile.strategy, clemence: { capitale: Math.min(4, clemence.capitale), heros: Math.min(3, clemence.heros) } } };
+  const court: BotProfile = { ...profile, strategy: { ...profile.strategy, clemence: { capitale: Math.min(3, clemence.capitale), heros: Math.min(2, clemence.heros) } } };
   if (!cEstLaRuee(state)) return court;
   const m = profile.military;
   return {
@@ -46,7 +46,7 @@ export function compteDuSoir(state: GameState): Compte | null {
   const points = soireeDe(state)?.points;
   const reste = joursAvantLaFin(state);
   if (!points || reste === null) return null;
-  const prix = reste > 21 ? 150 : reste > 14 ? 400 : reste > RUEE ? 900 : 2200;
+  const prix = reste > 14 ? 400 : reste > RUEE ? 900 : 2200;
   /* Prendre à un rival compte deux fois : on gagne le point, et il le perd. */
   const de = (valeur: number, rival: boolean): number => valeur * prix * (rival ? 2 : 1);
   return {
