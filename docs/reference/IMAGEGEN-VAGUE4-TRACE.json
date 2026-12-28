@@ -174,6 +174,92 @@
       "essais": 1,
       "remarque": "Registre fermé et lanterne tenue sur une perche. Crinière vérifiée sur le fond de la planche.",
       "sha256": "a9d6a655e686a724076198d7056e241b50ad3398e1ca05732138d5d3c3e3db66"
+    },
+    {
+      "clef": "cavalier-mathilde",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-mathilde.webp",
+      "generationId": "exec-9cf7d875-d98e-4f93-8018-610ba1ebd719",
+      "essais": 1,
+      "remarque": "Deux paniers et le chaudron sont fixés à la selle. Les truites se chevauchent.",
+      "sha256": "d63471f6e79fd143d584370216cad385b9dd5e64309469df871103c6834f3e70"
+    },
+    {
+      "clef": "cavalier-roxane",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-roxane.webp",
+      "generationId": "exec-42119728-893b-43b9-a259-b7aef3599e10",
+      "essais": 1,
+      "remarque": "Les feuilles de lierre restent sur la bride du cheval.",
+      "sha256": "fe4ef2e5243f97b18f67d25280caa10ab90748a3bc1046489228b461acc00fb7"
+    },
+    {
+      "clef": "cavalier-jean",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-jean.webp",
+      "generationId": "exec-0df10a85-d9fb-49f5-bc9b-69206a52bdac",
+      "essais": 1,
+      "remarque": "La main repose sur le cou du loup. Cor et laisse à la ceinture.",
+      "sha256": "19a882a58ce0d38cf22c5283f8068caae0816b30dcc7caf90f76265e343210e7"
+    },
+    {
+      "clef": "cavalier-alice",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-alice.webp",
+      "generationId": "exec-0901872e-4954-4d82-872c-dc76bb21b2c8",
+      "essais": 3,
+      "generationIds": [
+        "exec-0901872e-4954-4d82-872c-dc76bb21b2c8",
+        "exec-187496eb-9b46-441f-b99e-f40e81a65596",
+        "exec-e33bd369-6b0a-4b25-9d93-312a86a3da09"
+      ],
+      "remarque": "Premier essai retenu après trois générations pour la lisibilité des quatre pattes. Les deux petites feuilles isolées ont été écartées à l’export.",
+      "sha256": "2e12afa0cda91609a87cc464a4ccfbd277a8c465b7cdf9e9f0252d559ea42b13"
+    },
+    {
+      "clef": "cavalier-ines",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-ines.webp",
+      "generationId": "exec-60da68ae-09bb-49f1-815c-35647e583a17",
+      "essais": 1,
+      "remarque": "Croix et clochettes au bout du bâton. Deux tresses visibles.",
+      "sha256": "407c75ce86c445f8075be2a55ba9bb37c2e93e9511f7c01106337dff5d8f166b"
+    },
+    {
+      "clef": "cavalier-gustave",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-gustave.webp",
+      "generationId": "exec-86e9afbf-95f4-4779-a1ae-29a19c7a870d",
+      "essais": 1,
+      "remarque": "Marteau sur l’épaule et taureau de granit en mouvement.",
+      "sha256": "58e211e22838ac3b0b9ccb4a1ecfca36feec079807e62a3fb6a05dccaf300f1e"
+    },
+    {
+      "clef": "cavalier-come",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-come.webp",
+      "generationId": "exec-0173477c-e225-40ef-8cdd-3d40e816ab55",
+      "essais": 1,
+      "remarque": "Girouette reliée à la hampe, livre fixé à la selle.",
+      "sha256": "7396227eaaa6d0e3396967a08c3b9b8082bf39d089e943c67deedda23bc21cdc"
+    },
+    {
+      "clef": "cavalier-lise",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-lise.webp",
+      "generationId": "exec-db2a5809-7f52-4107-b8d9-e83428fa6f14",
+      "essais": 1,
+      "remarque": "Crinière et queue d’eau continues, sans gouttes isolées.",
+      "sha256": "0cce67542f6ae7606a7ecd940065ef3880cdf41a4d73d1c1fbb72407d3b8c887"
+    },
+    {
+      "clef": "cavalier-jules",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-jules.webp",
+      "generationId": "exec-9244433b-fc94-4d17-93df-07b2fb5ed2cf",
+      "essais": 1,
+      "remarque": "Borne retenue par la corde sur le cheval. Manteau violet.",
+      "sha256": "b25735463d1153ea75a959ccd7560f38d96c535554e78a496be00781be0b19d1"
     }
   ]
 }
