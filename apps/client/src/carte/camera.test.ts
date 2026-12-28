@@ -171,3 +171,29 @@ it('un doigt qui se lève ne quitte pas l’écran : la visée d’un combat att
   envoyer('pointerleave', { pointerType: 'mouse' });
   expect(quitter).toHaveBeenCalledOnce();
 });
+
+describe('un grand coup vu de près', () => {
+  const pose = (cam: CameraStrategie): number[] => [...cam.camera.position.toArray(), ...cam.camera.quaternion.toArray(), cam.recul];
+  for (const [ecran, l, h] of [['ordinateur', 1280, 720], ['téléphone', 390, 700]] as const)
+    it(`${ecran} : en moins de 0,8 s la caméra s’approche, puis rend exactement la vue d’avant`, () => {
+      const { cam, images } = banc(l, h);
+      images(5);
+      const avant = pose(cam);
+      cam.approcher(58, 78, 4.4, 0.4, 0.8);
+      images(24);
+      expect(cam.approchee).toBe(1);
+      expect(cam.camera.position.distanceTo(new THREE.Vector3(58, 0, 78))).toBeLessThan(5);
+      images(25);
+      expect(cam.enPlan).toBe(false);
+      expect(pose(cam)).toEqual(avant);
+    });
+
+  it('le doigt posé la congédie aussitôt', () => {
+    const { cam, images, envoyer } = banc();
+    cam.approcher(58, 78, 4.4, 0.4, 5);
+    images(20);
+    envoyer('pointerdown', { clientX: 300, clientY: 360 });
+    images(18);
+    expect(cam.enPlan).toBe(false);
+  });
+});
