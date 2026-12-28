@@ -14,7 +14,7 @@ import { Diorama, eclairer, type Lumiere } from './diorama.js';
 import { Courtine } from './courtine.js';
 import { Ombres } from './ombres.js';
 import { DUREE_CHANTIER, Ouvrage } from './ouvrage.js';
-import { carrure, DEFENSES, modeleDe, panDe, placeDe, type Courtine as Pan, type Place } from './plan.js';
+import { carrure, DEFENSES, devantLeMur, modeleDe, panDe, placeDe, type Courtine as Pan, type Place } from './plan.js';
 
 export interface EvenementsCite {
   clic?(id: BuildingId | null): void;
@@ -193,10 +193,10 @@ export class SceneCite implements Tableau {
     return l[i]!.z;
   }
 
-  /** Un mur court sur la crête : là où le terrain avance, il avance avec lui. */
-  private devant(x: number, y: number, h: number, z: number): number {
+  /** Un mur court sur la crête : là où le terrain avance, il avance avec lui, mais jamais au point de passer devant un ouvrage qui le précède entre `x0` et `x1`. */
+  private devant(x: number, y: number, h: number, z: number, rang: number, x0: number, x1: number): number {
     for (const [i, j] of [[0, 0], [-0.3, 0.3], [0.3, 0.3], [0, 0.6]] as const) z = Math.min(z, this.diorama.point(x + i * h, y - j * h).z * 0.97);
-    return z;
+    return Math.max(z, ...devantLeMur(this.diorama.plan, rang, x0, x1).map((p) => this.etage(p.y) * 1.004));
   }
 
   /** Un seul bâtiment par emplacement : le dernier de sa lignée. Les murs suivent leur niveau. */
@@ -232,13 +232,14 @@ export class SceneCite implements Tableau {
     const { plan } = this.diorama;
     const commun = { lumiere: this.lumiere, pied: new THREE.Vector2(p.x / plan.l, 1 - p.y / plan.h), rang: rang * 0.001 + (opacite < 1 ? 5 : 0), opacite };
     if (pan) {
-      const angles = pan.pts.map(([x, y, h]) => {
-        const q = this.diorama.point(x, y, this.devant(x, y, h, this.etage(y)));
+      const angles = pan.pts.map(([x, y, h], i) => {
+        const [a, b] = [pan.pts[i - 1]?.[0] ?? x, pan.pts[i + 1]?.[0] ?? x];
+        const q = this.diorama.point(x, y, this.devant(x, y, h, this.etage(y), rang, Math.min(a, x, b), Math.max(a, x, b)));
         return { p: q.p, h: h * pixel(q.z, plan.h) };
       });
       return Courtine.tendre(id, dessin, angles, { ...commun, eau: pan.eau });
     }
-    const { p: pos, z } = this.diorama.point(p.x, p.y, DEFENSES.includes(id) ? this.devant(p.x, p.y, p.w, this.etage(rang)) : this.etage(rang));
+    const { p: pos, z } = this.diorama.point(p.x, p.y, DEFENSES.includes(id) ? this.devant(p.x, p.y, p.w, this.etage(rang), rang, p.x - p.w * 0.3, p.x + p.w * 0.3) : this.etage(rang));
     const o = await Ouvrage.dresser(id, dessin, { ...commun, large: p.w * carrure(id) * pixel(z, plan.h), vert: this.faction === 'ermitage' && DEFENSES.includes(id) });
     o.groupe.position.copy(pos);
     return o;

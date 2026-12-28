@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILDINGS } from '@auvergne/content';
 import type { FactionId } from '@auvergne/engine';
 import emprises from './emprises.json';
-import { carrure, DEFENSES, modeleDe, panDe, placeDe, planDe, type Place } from './plan.js';
+import { carrure, DEFENSES, devantLeMur, modeleDe, panDe, placeDe, planDe, type Place } from './plan.js';
 
 const EMPRISES = emprises as unknown as Record<string, [number, number][]>;
 
@@ -30,6 +30,12 @@ it('donne à chaque ouvrage son propre dessin : une amélioration se voit', () =
     expect(vus.get(m), `${b.id} a le dessin d'un autre`).toBeUndefined();
     vus.set(m, b.id);
   }
+});
+
+it('garde le mur du fond derrière la guilde, et rien devant le mur de devant', () => {
+  const plan = planDe('ermitage', true);
+  expect(devantLeMur(plan, 710, 222, 400)).toContain(plan.places['guilde']);
+  expect(devantLeMur(plan, 1440, 0, plan.l)).toEqual([]);
 });
 
 describe.each([

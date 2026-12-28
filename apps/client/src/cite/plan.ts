@@ -41,6 +41,10 @@ export interface Plan {
   vols: { x: number; y: number; z: number; r: number }[];
 }
 
+/** Les ouvrages qui passent devant un mur rangé à la hauteur `rang` et tendu de `x0` à `x1` : lui, reste derrière eux. */
+export const devantLeMur = (plan: Plan, rang: number, x0: number, x1: number): Place[] =>
+  Object.values(plan.places).filter((p) => p.y > rang && p.y - p.w < rang && p.x + p.w * 0.45 > x0 && p.x - p.w * 0.45 < x1);
+
 const feu = (x: number, y: number, w: number): Place => ({ x, y, w, fumee: true });
 const ici = (x: number, y: number, w: number): Place => ({ x, y, w });
 
