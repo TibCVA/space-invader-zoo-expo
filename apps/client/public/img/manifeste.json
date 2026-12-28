@@ -2912,8 +2912,8 @@
    "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
-   "octets": 46226,
-   "sha256": "358ded912157e643ed50c97f5abfccf6f85ec72ba6845391fdb4b4c4bc261f17"
+   "octets": 45428,
+   "sha256": "09f21d920937985a57d6c04583cf9138df07b11b2ff9d1f228d00ebfbc7f2dc0"
   },
   {
    "clef": "creature_granit_t2_chute",
@@ -2921,8 +2921,8 @@
    "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
-   "octets": 28432,
-   "sha256": "7f0f058f062c823f4209659133a7cd49fc30c4673ff42b07bc25b61e5446301e"
+   "octets": 27582,
+   "sha256": "4a09f8bd95a4fd2448e62ffa21317fc2b546dfaa90c9385bbfcab5461f55b932"
   },
   {
    "clef": "creature_ermitage_t3_frappe",
@@ -2930,8 +2930,8 @@
    "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
-   "octets": 33056,
-   "sha256": "b738d1ece79e18f10ae80b36dae6e92e520ca435b96823098196f99fa1615b0a"
+   "octets": 32308,
+   "sha256": "610308afc6f809de8acb2827f5775ad1216c52d3249c12ab017c7484d9db98ee"
   },
   {
    "clef": "creature_ermitage_t3_chute",
@@ -2939,8 +2939,8 @@
    "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
-   "octets": 34186,
-   "sha256": "f22436a5c454a36595d718e7dde11cedc597673a7dc989a5023c7f9e5b33f7d0"
+   "octets": 33910,
+   "sha256": "a228dd05f3e46e2fae67e7098be4971254615494e5eacd560dd06e00b1ca68aa"
   },
   {
    "clef": "creature_granit_t7_frappe",
@@ -2948,8 +2948,8 @@
    "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
-   "octets": 54276,
-   "sha256": "8ce6fe6553ae798175cc5891c6bc0ea7a6cdef1c2fa3f4bee7164f8f13cc2f91"
+   "octets": 53630,
+   "sha256": "3aa28ccdcad91ead3ee7a9d0293882bf596119e85552dda67ceb8783669992b7"
   },
   {
    "clef": "creature_granit_t7_chute",
@@ -2957,8 +2957,8 @@
    "categorie": "attitude",
    "largeur": 512,
    "hauteur": 512,
-   "octets": 43026,
-   "sha256": "81611c3606c3dbac4662707fd84a97c973370d47ea23edde4c6cd6a902ae6a47"
+   "octets": 42642,
+   "sha256": "ef0226c746abe7dbb91c2c415c022fba5e0670125119d943dc45a59f32df48e2"
   },
   {
    "clef": "creature_heros_agathe",
@@ -2966,8 +2966,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 94122,
-   "sha256": "22706f05d0fd7ab5026d0d95d01ad47bf3040dc6df5d7f74fea95b7bb6274ffe"
+   "octets": 90878,
+   "sha256": "c794bf02e68d24e7913a2ad9a2c93ef82a2f5b31da2d617e1ab5cb7f3c601c9e"
   },
   {
    "clef": "creature_heros_josephine",
@@ -2975,8 +2975,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 77170,
-   "sha256": "f4cfccf6db8f79c7bf1581072c93461140f3e08ae1f9a0ad3171573079d6e46a"
+   "octets": 75886,
+   "sha256": "a998a59f44ff5397a923ec3af574c3b5a15a1c5d0deb6003a82490e0295b10b0"
   },
   {
    "clef": "creature_heros_paul",
@@ -2984,8 +2984,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 79792,
-   "sha256": "d63fd8a1cb244ea7cc2bd8b8206602b2d23e4cec6597774b179398e93cf1ac4d"
+   "octets": 76054,
+   "sha256": "51ee9b42af191c6ba86d8d47db903e27050289106e7789bfc00bda168e828f3a"
   },
   {
    "clef": "creature_heros_anastasia",
@@ -2993,8 +2993,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 78216,
-   "sha256": "cc1425db3a3da55a0380b6a604d6d1e29f28fb1f396f81cdf1312289e6637713"
+   "octets": 78094,
+   "sha256": "65feb0c9c742bc3e78c2cdbd927fd877ca4a0adae5abfdae2d8faf582f8e3d88"
   },
   {
    "clef": "creature_heros_auguste",
@@ -3002,8 +3002,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 73512,
-   "sha256": "ac3db586c871526357aba4d4f3c941d71bebb6682aca6a89c4570313521d3392"
+   "octets": 73290,
+   "sha256": "090756400d874984abf733a91f0f685a964e4f8cb0c54eed139a8049d44768fd"
   },
   {
    "clef": "creature_heros_caroline",
@@ -3011,8 +3011,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 58998,
-   "sha256": "8d92669019591b2377ad85f2d953f65168bd479417df4a3f3b102ea94ce1c538"
+   "octets": 58324,
+   "sha256": "b2d16980413ffa0c0b7738494712b7f2f616f4038346e2ace760c3b14cd9a15e"
   },
   {
    "clef": "creature_heros_clotilde",
@@ -3020,8 +3020,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 78604,
-   "sha256": "982d725ada7f0b754074e3abf1aa91c6f87b4adc805d5b8906b26b69ee2aa1c5"
+   "octets": 77754,
+   "sha256": "6b5b99c777c514714650a3346969b83ee391e5e9ead4f32108308ce72903e12c"
   },
   {
    "clef": "creature_heros_georges",
@@ -3029,8 +3029,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 83628,
-   "sha256": "6eca3496a4c47ed9f2828fc0c8d9c1d3ea87040e5dd07d0916288b69d2819c7e"
+   "octets": 83372,
+   "sha256": "97d6bc64b59408ce94531941fbf88a6c400c75b2b753938f4f98535f745b3434"
   },
   {
    "clef": "creature_heros_loic",
@@ -3038,8 +3038,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 73526,
-   "sha256": "ea8bde15991b3bab013b1ef5ece50beb1991766951d100f24ebb3e3c1c9724d8"
+   "octets": 73530,
+   "sha256": "0e9ee045d25525c18c27c05d06110d4e09e816ecf3df5a877bed309e2689b2b6"
   },
   {
    "clef": "creature_heros_matthieu",
@@ -3047,8 +3047,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 86966,
-   "sha256": "79cd3ac0801cef7af078a36c62242869e9e23580e65a1c0a12b59b960a9bd721"
+   "octets": 86762,
+   "sha256": "2806c83d1e8cd36a52552df6b043babe86a371c4fb2090a87173ce8020ddbafe"
   },
   {
    "clef": "creature_heros_thibaut",
@@ -3056,8 +3056,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 70180,
-   "sha256": "a1b6d8505626ddcb255de25966d19916dce5f4d2fb6044f158c6f0e684c3bdc2"
+   "octets": 70214,
+   "sha256": "641c0c065b9b7a8be2cf16806267f2414882817bd942d5190b1b18ad18dcc7a1"
   },
   {
    "clef": "creature_heros_thomas",
@@ -3065,8 +3065,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 76928,
-   "sha256": "07c4d57f6469d3d10946fd9ebd5a5819d50c09b9bd1f183fa6e565c7af571843"
+   "octets": 76982,
+   "sha256": "598f5b37f7d8ff80dcdd165efa506456e56463947f92a53321d4ef306e97c394"
   },
   {
    "clef": "creature_heros_alice",
@@ -3074,8 +3074,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 87926,
-   "sha256": "ed8b223eeb7a973090917459ef1860e00341b1608d69fb329d5e7ae76f0cadab"
+   "octets": 87722,
+   "sha256": "b553d884999e880ab36dfd37c90b9090e8631b977314709ebab0a8a6b2172bb1"
   },
   {
    "clef": "creature_heros_come",
@@ -3083,8 +3083,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 68406,
-   "sha256": "c835324c25af9ee2403c1a3fda9795addbba11d16ed55f8e103b765d42f93b29"
+   "octets": 68172,
+   "sha256": "79e3cbb4e5ff9575ed4f2d37ab0a589d170342a828d02bcd987065ace6c434a8"
   },
   {
    "clef": "creature_heros_gustave",
@@ -3092,8 +3092,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 92358,
-   "sha256": "87dd307e6a7bd1a662ae828df21ef8ce8ab58a8e50e45367599ab534181b1872"
+   "octets": 92596,
+   "sha256": "4cf1c5da44e2e952fab4b2d24c617a3a773c60b008fb63d05d8c895fa1a9cb44"
   },
   {
    "clef": "creature_heros_ines",
@@ -3101,8 +3101,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 75512,
-   "sha256": "f27260734ea911e6942b8e28126418f4082428ba5b0ecaacac03c258776b4803"
+   "octets": 75432,
+   "sha256": "4596d8884d353afc16f485485cd10a94e68b7fea68156fc05c277235321daf34"
   },
   {
    "clef": "creature_heros_jean",
@@ -3110,8 +3110,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 84872,
-   "sha256": "0cb91fad3a541358fa3c3b294c3e7dcf948df436ad4c32cc94af4930a3687bc0"
+   "octets": 84600,
+   "sha256": "211e07056aa0850105b50bc9fc877e0b7efc54fca278cbf85c44a5c234035b50"
   },
   {
    "clef": "creature_heros_jules",
@@ -3119,8 +3119,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 82456,
-   "sha256": "d6fb6dfe4999d210d4e13704de19fd05b2fed0d4bde2ceb66eae24537a33a5c2"
+   "octets": 82546,
+   "sha256": "54c9a0144cf258c267ce45d14e8b94c4dec9942d67b40545fefbad5ec794cd65"
   },
   {
    "clef": "creature_heros_lise",
@@ -3128,8 +3128,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 82614,
-   "sha256": "dcb8c11bd2d86375c415378c71d8a3bc4d23a705adda4c361dc7f55f6851f8da"
+   "octets": 82692,
+   "sha256": "c9249b3e928a8d8f69963435554fcadee447546a181c68cac4a0de884baf0e72"
   },
   {
    "clef": "creature_heros_mathilde",
@@ -3137,8 +3137,8 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 85884,
-   "sha256": "f634b3eee37f8cd600a8ea30f5eb09dda85287072e2f97fb95472cd7383b5ca4"
+   "octets": 84716,
+   "sha256": "03b8532d7b0727f08d34856fc73ab220083aaf5c7606bb8f713117e6fb1effa5"
   },
   {
    "clef": "creature_heros_roxane",
@@ -3146,8 +3146,80 @@
    "categorie": "cavalier",
    "largeur": 640,
    "hauteur": 640,
-   "octets": 67262,
-   "sha256": "3f8379820baea6f310d7f3bc96b1335160fc3884d0530c87cf14df4fcdb85811"
+   "octets": 67170,
+   "sha256": "e74db2413681655db23a2dc8ba03e4b0a6dde5774de4f0e63a903ac5baee75ab"
+  },
+  {
+   "clef": "creature_granit_t1_frappe",
+   "fichier": "creatures/granit_t1_frappe.webp",
+   "categorie": "attitude",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 31458,
+   "sha256": "f55c07ca3b618de9a4bd9a3d8048760fe3e90a4ca9148b25c6a9c781147b249c"
+  },
+  {
+   "clef": "creature_granit_t1_chute",
+   "fichier": "creatures/granit_t1_chute.webp",
+   "categorie": "attitude",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 39652,
+   "sha256": "77302632894f7ec4be23a89cba43ed8cfc7e9e750b6fe5165b7d669f3e709d1a"
+  },
+  {
+   "clef": "creature_granit_t1_up_frappe",
+   "fichier": "creatures/granit_t1_up_frappe.webp",
+   "categorie": "attitude",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 34220,
+   "sha256": "4d9d84d0f915900162776e7d3b027966572de940d6b659306ac576649f50e689"
+  },
+  {
+   "clef": "creature_granit_t1_up_chute",
+   "fichier": "creatures/granit_t1_up_chute.webp",
+   "categorie": "attitude",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 47696,
+   "sha256": "2392940175d0471c7205372e023bb1a6eecbfc4bfda39fb6dd10172cf4eced44"
+  },
+  {
+   "clef": "creature_granit_t2_up_garde",
+   "fichier": "creatures/granit_t2_up_garde.webp",
+   "categorie": "attitude",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 78926,
+   "sha256": "5c3c52bfb50b6e9147d7697ae83ad8e79179b754e6fdfcd5b540e327912efe5f"
+  },
+  {
+   "clef": "creature_granit_t2_up_chute",
+   "fichier": "creatures/granit_t2_up_chute.webp",
+   "categorie": "attitude",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 50176,
+   "sha256": "9346050dd128f816900e8ac566aa3387948eb2a6312093b23f544b296e08947f"
+  },
+  {
+   "clef": "creature_granit_t3_garde",
+   "fichier": "creatures/granit_t3_garde.webp",
+   "categorie": "attitude",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 66946,
+   "sha256": "609b976414f23704fe13d61bfee850867ee86f8836d8e6e67d0b8e36e199aed8"
+  },
+  {
+   "clef": "creature_granit_t3_chute",
+   "fichier": "creatures/granit_t3_chute.webp",
+   "categorie": "attitude",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 37626,
+   "sha256": "d2c02a40bd69fc94ad730467a663147ec9dd47e9e4c5b0762d79edccb04c8643"
   }
  ]
 }

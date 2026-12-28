@@ -172,8 +172,8 @@
       "fichier": "docs/reference/vague4/cavalier-anastasia.webp",
       "generationId": "exec-6204d5ad-5f01-4f71-b49f-c63e05ea271a",
       "essais": 1,
-      "remarque": "Registre fermé et lanterne tenue sur une perche. Crinière vérifiée sur le fond de la planche.",
-      "sha256": "a9d6a655e686a724076198d7056e241b50ad3398e1ca05732138d5d3c3e3db66"
+      "remarque": "Registre fermé et lanterne tenue sur une perche. Crinière vérifiée sur le fond de la planche. Pixels rosés du contour neutralisés à l’export.",
+      "sha256": "d248bd05acbbb985e8124f2e5c0684167f8fd9aa72cf11f102d90b6b881f38f9"
     },
     {
       "clef": "cavalier-mathilde",
@@ -190,8 +190,8 @@
       "fichier": "docs/reference/vague4/cavalier-roxane.webp",
       "generationId": "exec-42119728-893b-43b9-a259-b7aef3599e10",
       "essais": 1,
-      "remarque": "Les feuilles de lierre restent sur la bride du cheval.",
-      "sha256": "fe4ef2e5243f97b18f67d25280caa10ab90748a3bc1046489228b461acc00fb7"
+      "remarque": "Les feuilles de lierre restent sur la bride du cheval. Pixels rosés du contour neutralisés à l’export.",
+      "sha256": "3fa128d9b6c7510e274920521ef2c40b19ba0841fdedeccedba553ed857ef8ca"
     },
     {
       "clef": "cavalier-jean",
@@ -213,8 +213,8 @@
         "exec-187496eb-9b46-441f-b99e-f40e81a65596",
         "exec-e33bd369-6b0a-4b25-9d93-312a86a3da09"
       ],
-      "remarque": "Premier essai retenu après trois générations pour la lisibilité des quatre pattes. Les deux petites feuilles isolées ont été écartées à l’export.",
-      "sha256": "2e12afa0cda91609a87cc464a4ccfbd277a8c465b7cdf9e9f0252d559ea42b13"
+      "remarque": "Premier essai retenu après trois générations pour la lisibilité des quatre pattes. Les deux petites feuilles isolées ont été écartées à l’export. Pixels rosés du contour neutralisés à l’export.",
+      "sha256": "4e7cd5741b65ab3047281df84414bd8c9657a45659e7ff2e7ec0f3808f662e87"
     },
     {
       "clef": "cavalier-ines",
@@ -427,6 +427,415 @@
       "essais": 1,
       "remarque": "Groin au sol et membres repliés sous l’armure.",
       "sha256": "9b393abd3d91b3745c3e5038764eef481aab35d6a3e75ec7d050874520bee6a7"
+    },
+    {
+      "clef": "granit_t5_up-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t5_up-frappe.webp",
+      "generationId": "exec-b35e6666-9224-4a99-8f7c-3e19f17f91e9",
+      "essais": 1,
+      "remarque": "Défenses relevées, forteresse et sapins sur le dos.",
+      "sha256": "4ea9e968e9db1d61849caf464a3c5ec331e46b2a965e6cb9123ae5861e2f9075"
+    },
+    {
+      "clef": "granit_t5_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t5_up-chute.webp",
+      "generationId": "exec-74d37b85-fd38-43ed-add3-985126863b89",
+      "essais": 1,
+      "remarque": "Le groin touche le sol et la forteresse penche avec le corps.",
+      "sha256": "07707a4578fe95b0a1221661293a8d2ff2b28e4617a879202747d92d1f140e7b"
+    },
+    {
+      "clef": "granit_t6-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t6-frappe.webp",
+      "generationId": "exec-601e5cb5-a32b-46a0-a94e-b805fd5f7154",
+      "essais": 3,
+      "generationIds": [
+        "exec-1259c363-ac3f-495d-9028-ef8a6a5d29ac",
+        "exec-601e5cb5-a32b-46a0-a94e-b805fd5f7154",
+        "exec-f1934776-7dbc-4158-988c-2c2106962ef3"
+      ],
+      "remarque": "Deuxième essai sur trois. Lance horizontale et fanion conservé. En extension, le casque et la tête du cheval restent plus petits que sur le modèle.",
+      "sha256": "9845f1561045eb38ea5500f95353b36f1c3316f7ff1237e121493b3333b4e44c"
+    },
+    {
+      "clef": "granit_t6-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t6-chute.webp",
+      "generationId": "exec-926f34be-de3c-4991-babb-62c2b439f28d",
+      "essais": 1,
+      "remarque": "Cheval couché sur le flanc et gantelet sur la lance.",
+      "sha256": "b4c215c6834d3efdd70affcd735f3f883616bed6410d15fd86b00836e60ba013"
+    },
+    {
+      "clef": "granit_t6_up-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t6_up-frappe.webp",
+      "generationId": "exec-0fd8d2c2-6818-438a-830f-d94f0349febb",
+      "essais": 3,
+      "generationIds": [
+        "exec-391f3b40-1338-40af-ae16-ea58d7e9017c",
+        "exec-0fd8d2c2-6818-438a-830f-d94f0349febb",
+        "exec-36af8d7a-e27c-46b4-a610-d420c95f104e"
+      ],
+      "remarque": "Deuxième essai sur trois. Bannière en arrière, pointe vers la gauche. La tête du cheval reste un peu plus petite au galop.",
+      "sha256": "ddf069ac9a66729f4925fe7221e73b9c32da0b1a2c2f074128a4d295c04b685e"
+    },
+    {
+      "clef": "granit_t6_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t6_up-chute.webp",
+      "generationId": "exec-0ed6dbe0-15c6-4667-9f7a-fe1fa5c15b32",
+      "essais": 1,
+      "remarque": "Le banneret et sa monture sont au sol, la bannière recouvre les épaules.",
+      "sha256": "1ded24a03b1f4e77836cf56fa806b6ae1a19b89466caa8bb00524c9272a804e7"
+    },
+    {
+      "clef": "granit_t7_up-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t7_up-frappe.webp",
+      "generationId": "exec-cc65f998-1157-4a6d-9a6b-d0232954a6c6",
+      "essais": 1,
+      "remarque": "Les deux serres d’or sont tendues vers la gauche, le bec ouvert.",
+      "sha256": "78c88afe1e0e93a2645a18b0ea2409af0c818376ddafb52805ae4568dd219d26"
+    },
+    {
+      "clef": "granit_t7_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t7_up-chute.webp",
+      "generationId": "exec-bca38b1c-f187-4228-b909-743c4acf3d6b",
+      "essais": 1,
+      "remarque": "Une aile déployée au sol, tête et serres au repos.",
+      "sha256": "7cbb50c2df4f3c801358cf51de93ae620cafadaca19a0424f0b3c6518b8add43"
+    },
+    {
+      "clef": "ermitage_t1-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t1-frappe.webp",
+      "generationId": "exec-df8782eb-ce12-49dd-8e88-64644821bfdc",
+      "essais": 3,
+      "generationIds": [
+        "exec-331057a4-36c8-4351-b68b-f605ef5bb5af",
+        "exec-26986aea-176a-4409-8751-1d47ba8836ac",
+        "exec-df8782eb-ce12-49dd-8e88-64644821bfdc"
+      ],
+      "remarque": "Troisième essai retenu pour la taille du visage et le bâton entier. Le chapeau paraît un peu plus petit en extension.",
+      "sha256": "b3ae914358df3333564d66760f4bf16a0776435567cf5c2e88acfdfdd326d234"
+    },
+    {
+      "clef": "ermitage_t1-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t1-chute.webp",
+      "generationId": "exec-0efed2cb-a3b9-4024-851c-014b628a34a3",
+      "essais": 2,
+      "generationIds": [
+        "exec-e8e48d0d-bc11-4b5e-ae82-b38b8e669f41",
+        "exec-0efed2cb-a3b9-4024-851c-014b628a34a3"
+      ],
+      "remarque": "Deuxième essai. Sur le flanc, la tête appuyée sur la main, le chapeau au contact du manteau.",
+      "sha256": "ac63ace1cfa14d906cfd0a3cbd7bd324ee68b3f02284ca12ab9bdceef0d14310"
+    },
+    {
+      "clef": "ermitage_t1_up-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t1_up-frappe.webp",
+      "generationId": "exec-61078b71-a5e1-4afe-b229-85e9702d1ff7",
+      "essais": 1,
+      "remarque": "Pointe et pendentifs vers le bas, robe blanche en mouvement.",
+      "sha256": "ba3337c0f50388627ce912ae5722a6135e6df0f6bf8b5658758338c4e0b27d9c"
+    },
+    {
+      "clef": "ermitage_t1_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t1_up-chute.webp",
+      "generationId": "exec-7a9e6a20-7f4d-4781-a916-cbe6f84d6162",
+      "essais": 3,
+      "generationIds": [
+        "exec-7a9e6a20-7f4d-4781-a916-cbe6f84d6162",
+        "exec-b6f77faa-ddda-4521-9dd2-3b03341051dd",
+        "exec-98ed4623-c237-4ca5-adf4-ef1899df187f"
+      ],
+      "remarque": "Premier essai sur trois. Mains réunies sur le bâton, couché sur le dos en diagonale.",
+      "sha256": "0daf3d4e55f3a7dcbbc94c9626b8719a5a99f862b901cddcd8c0f3b511817daa"
+    },
+    {
+      "clef": "ermitage_t2-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t2-garde.webp",
+      "generationId": "exec-21d656b9-3c1c-491b-8172-190daabdab45",
+      "essais": 3,
+      "generationIds": [
+        "exec-8f0b899a-6afd-4fb0-9e55-36203b00c679",
+        "exec-ffd17dd2-04fe-47d7-9a6e-cbef85270282",
+        "exec-21d656b9-3c1c-491b-8172-190daabdab45"
+      ],
+      "remarque": "Troisième essai. Les trois vues sont frontales, regard vers l’avant et serres rentrées. Échelle ajustée à l’export.",
+      "sha256": "96a4e073988f5bf0c94b271689935ab32a806bc8d17021149ca0a9aef8c6b296"
+    },
+    {
+      "clef": "ermitage_t2-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t2-chute.webp",
+      "generationId": "exec-f9cb5e78-5cbc-4092-aca5-442ad33a903a",
+      "essais": 1,
+      "remarque": "Ailes au sol et yeux fermés, serres repliées.",
+      "sha256": "91d985cf22fa1d6ff21f70cbfe33bed07f02e7e5334d6706f2ae117e103a4e50"
+    },
+    {
+      "clef": "ermitage_t2_up-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t2_up-garde.webp",
+      "generationId": "exec-2b9b1356-e62e-4b54-a8c2-dbb85c1c7ef7",
+      "essais": 1,
+      "remarque": "Regard tourné vers la gauche, chaînes dorées verticales et continues.",
+      "sha256": "320cedcf2875ea663858985cbe2ee90a5c75d04ae0bd7fcf44f4b19d4f7607a4"
+    },
+    {
+      "clef": "ermitage_t2_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t2_up-chute.webp",
+      "generationId": "exec-fa05570f-6b5d-4f69-9502-1d83fb78908d",
+      "essais": 1,
+      "remarque": "Chaînes relâchées en contact avec les deux ailes.",
+      "sha256": "ec300f141fbe93bb436eaafb24f5464c5b389c46d46326d5efb6fecfbe3d655a"
+    },
+    {
+      "clef": "ermitage_t3_up-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t3_up-frappe.webp",
+      "generationId": "exec-4e6ae07f-c3ef-4530-9093-fb37973caf96",
+      "essais": 1,
+      "remarque": "Tête comparée au modèle en garde. Les quatre pattes sont en l’air et les flammes bleues restent reliées au loup.",
+      "sha256": "549bde9d7c0a9d571e7eda02460a1098466e472fd490655e865c84eed6fc68b0"
+    },
+    {
+      "clef": "ermitage_t3_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t3_up-chute.webp",
+      "generationId": "exec-730c0e3c-7779-4e23-ac37-3a4d435ffdc6",
+      "essais": 1,
+      "remarque": "Museau au sol, les dernières flammes touchent le pelage.",
+      "sha256": "ca65d0ca38aac35ef79d1d1664209eb6d24ce320b1bd19348ad94ae8881c42c2"
+    },
+    {
+      "clef": "ermitage_t4-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t4-garde.webp",
+      "generationId": "exec-c46e2c0a-f90a-420c-b771-bae76f680ec0",
+      "essais": 3,
+      "generationIds": [
+        "exec-d5f4f196-3262-4076-a752-46a1362ab617",
+        "exec-69c0b207-5808-46f0-a2bb-579eadc071d7",
+        "exec-c46e2c0a-f90a-420c-b771-bae76f680ec0"
+      ],
+      "remarque": "Troisième essai. Arc bas, empennage tenu en main. L’encoche sur la corde reste peu lisible.",
+      "sha256": "6053eb552e17a5aa5f9f208129fba3badb744d8a56503f81fc152d5d941a3557"
+    },
+    {
+      "clef": "ermitage_t4-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t4-chute.webp",
+      "generationId": "exec-f477280f-00a3-4e01-a5e7-f26f6df8481f",
+      "essais": 1,
+      "remarque": "Arc au contact de la cape de feuilles, yeux fermés.",
+      "sha256": "ea05d87bbdd2c661867de2bed744360a78c2dc07d89d863b8a37e17722a260ba"
+    },
+    {
+      "clef": "ermitage_t4_up-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t4_up-garde.webp",
+      "generationId": "exec-cec20f10-c255-4a6f-97ff-5ca8f00ebd71",
+      "essais": 3,
+      "generationIds": [
+        "exec-cec20f10-c255-4a6f-97ff-5ca8f00ebd71",
+        "exec-3622feb9-ba46-456d-8f7c-7e6e53ea791f",
+        "exec-d6da8926-74f6-46c2-a11b-f89cced268a0"
+      ],
+      "remarque": "Premier essai sur trois. Flèche reposant sur l’arc abaissé. La corde passe au niveau de l’empennage.",
+      "sha256": "43b325cfa8484ce043124a155e619f9f6824ae796bba0a4a2d72f8d9462ba334"
+    },
+    {
+      "clef": "ermitage_t4_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t4_up-chute.webp",
+      "generationId": "exec-c9d9e711-957e-4576-84ce-64aeb53ed784",
+      "essais": 3,
+      "generationIds": [
+        "exec-40f82f12-1a92-416a-a4bf-214791374202",
+        "exec-e35040a3-112e-4968-a31b-9e23190ba3ce",
+        "exec-c9d9e711-957e-4576-84ce-64aeb53ed784"
+      ],
+      "remarque": "Troisième essai retenu. Le forestier est tombé sur sa cape et tient toujours son arc levé.",
+      "sha256": "d177ade2f885693f4e13365994c46bbf7808451a93777bb3910822189a8dffae"
+    },
+    {
+      "clef": "ermitage_t5-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t5-frappe.webp",
+      "generationId": "exec-f222890d-0f65-4950-9ddd-d8a958417ce2",
+      "essais": 1,
+      "remarque": "Bois en avant, un antérieur relevé. Les gouttes restent accrochées à la mousse.",
+      "sha256": "fca7b7e0b9354bc796b141337bf2c4e21822596a160fb55646c99fd7dd9521ec"
+    },
+    {
+      "clef": "ermitage_t5-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t5-chute.webp",
+      "generationId": "exec-f577a306-f6bf-4492-8e84-c46eaac0e7d1",
+      "essais": 1,
+      "remarque": "Bois inclinés vers le sol et pattes repliées, yeux clos.",
+      "sha256": "a8dcb28f6e490c7bee3b8c10bfa02110bc302e7904803e267af5e5a5f7f607af"
+    },
+    {
+      "clef": "ermitage_t5_up-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t5_up-frappe.webp",
+      "generationId": "exec-b7ad20e0-1800-48f7-89c4-4c1b4ce4b8fb",
+      "essais": 1,
+      "remarque": "Les flammes claires sont reliées aux bois et au pelage, l’antérieur est replié.",
+      "sha256": "1908858c7a48647f9a5f72c2cc431f2d584773c8eb67a0b2c16f32977225ad91"
+    },
+    {
+      "clef": "ermitage_t5_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t5_up-chute.webp",
+      "generationId": "exec-12bba253-524e-4296-a9a1-27a7ade54a31",
+      "essais": 3,
+      "generationIds": [
+        "exec-f1e138dc-f62f-408e-acc2-b0da7276fe22",
+        "exec-97dcdf07-1ba3-47dd-be18-1c5903719381",
+        "exec-12bba253-524e-4296-a9a1-27a7ade54a31"
+      ],
+      "remarque": "Troisième essai sur trois. Cerf couché, yeux clos, bois basculés vers le dos. Les trois essais gardent le cou relevé et les bois au-dessus du sol.",
+      "sha256": "57a13362beaec97305922095b2c3205d1e426d3bed1fa4b643abebba51b065ab"
+    },
+    {
+      "clef": "ermitage_t6-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t6-garde.webp",
+      "generationId": "exec-16b82ea5-3330-4c22-94ff-03b784c0bbe9",
+      "essais": 3,
+      "generationIds": [
+        "exec-309afc0c-4c26-4b94-a025-f6eaad9c64d0",
+        "exec-d1144512-5bbf-4de5-8596-34418a7c8824",
+        "exec-16b82ea5-3330-4c22-94ff-03b784c0bbe9"
+      ],
+      "remarque": "Troisième essai. Colosse de face, poings aux genoux. La tête en pierre reste peu distincte des fougères.",
+      "sha256": "564f2d8bfce8521891e5b4813fad10d2ea2ba9ccabd5a3a797ba39f417f0f86a"
+    },
+    {
+      "clef": "ermitage_t6-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t6-chute.webp",
+      "generationId": "exec-9c0f153e-7dcc-4458-9b3b-2d89f313f82e",
+      "essais": 1,
+      "remarque": "Dos au sol, tête et main ouverte visibles au milieu des blocs de pierre.",
+      "sha256": "25c3105539b5eec4808e1a22d18414aba0f6da8b67e04994e3de2e88451220b9"
+    },
+    {
+      "clef": "ermitage_t6_up-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t6_up-frappe.webp",
+      "generationId": "exec-b4d93779-f00a-4d32-a05d-c5bf1bdfe47c",
+      "essais": 1,
+      "remarque": "Main ouverte vers la droite, paume vide. Aucun rocher en vol.",
+      "sha256": "c6075c69fac67544690f946f43e5b34fb6662201f70eba76c276b51ce3175234"
+    },
+    {
+      "clef": "ermitage_t6_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t6_up-chute.webp",
+      "generationId": "exec-9ecc6fd5-2737-4cf3-8236-bb5878ef968f",
+      "essais": 2,
+      "generationIds": [
+        "exec-1b4ad0a1-7fe5-418a-9681-4d71aa7b88dd",
+        "exec-9ecc6fd5-2737-4cf3-8236-bb5878ef968f"
+      ],
+      "remarque": "Deuxième essai. Main ouverte au premier plan, le colosse repose contre le rocher et les sapins restent sur son dos.",
+      "sha256": "f7161e3c88f1dce91c2b1cd1235209739462652714ec6e987228014132bd340a"
+    },
+    {
+      "clef": "ermitage_t7-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t7-frappe.webp",
+      "generationId": "exec-0bc32293-3c40-40c5-a55f-c688e4544a68",
+      "essais": 1,
+      "remarque": "Cou déployé, crocs et langue visibles, gouttes reliées aux écailles.",
+      "sha256": "a738271615d7608cbdbbeebe31245f9ad8a9c4bbfd56da4e94ddfc3f71de27b6"
+    },
+    {
+      "clef": "ermitage_t7-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t7-chute.webp",
+      "generationId": "exec-d0009da9-e0b5-4881-9cf3-62df7f2bfdfc",
+      "essais": 1,
+      "remarque": "Une aile recouvre les anneaux aplatis, le museau touche le sol.",
+      "sha256": "6480b9970c2248677ad5a9ace12517548b7e2db4a45bd133fc58dedfe686ffe9"
+    },
+    {
+      "clef": "ermitage_t7_up-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t7_up-garde.webp",
+      "generationId": "exec-51dcc5ea-8996-4fcb-863b-7b1655371332",
+      "essais": 1,
+      "remarque": "Dragon sur ses anneaux, ailes à demi repliées et gueule fermée, sans souffle.",
+      "sha256": "a10f30edfe393edcf4bfa835852443c7af21e64fcf7b23b97d5e58013e5b6754"
+    },
+    {
+      "clef": "ermitage_t7_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t7_up-chute.webp",
+      "generationId": "exec-f1001a1d-db12-4fbd-be76-bb19bbc2e356",
+      "essais": 1,
+      "remarque": "Tête au sol, une aile étendue et l’autre pliée sur le dos.",
+      "sha256": "6d239b5db96deccf53ab554a83c433c07bf38a22eada60ce66c992b8fd088e25"
+    },
+    {
+      "clef": "tableau-attaque",
+      "lot": 5,
+      "fichier": "docs/reference/vague4/tableau-attaque.webp",
+      "generationId": "exec-6c757739-d1fe-4718-b617-3e74aadc4b09",
+      "essais": 1,
+      "remarque": "La cloche, le guetteur, le bourg et la colonne de torches restent visibles dans le carré central.",
+      "sha256": "69f48c05e85404cf29a47ceb9cf9bca0b0f8d17a45b84ff69710b4a59bf135e6"
+    },
+    {
+      "clef": "tableau-cite_prise",
+      "lot": 5,
+      "fichier": "docs/reference/vague4/tableau-cite_prise.webp",
+      "generationId": "exec-d10eacd3-ef0b-41f8-85e1-5ffa146a9f64",
+      "essais": 2,
+      "generationIds": [
+        "exec-4c230f22-82ef-4b8c-93f2-fb6bd13345fe",
+        "exec-d10eacd3-ef0b-41f8-85e1-5ffa146a9f64"
+      ],
+      "remarque": "Deuxième essai. La porte brisée et la bannière unie sont visibles dans le carré central, le garde est au premier plan.",
+      "sha256": "68e87004ab52624bfe13dd2ce7580827c72103a88f243f2213121b83881a4e5a"
+    },
+    {
+      "clef": "tableau-victoire",
+      "lot": 5,
+      "fichier": "docs/reference/vague4/tableau-victoire.webp",
+      "generationId": "exec-35874a47-cf89-4543-88e8-d3ec30bf3d08",
+      "essais": 1,
+      "remarque": "La couronne et le siège vide sont au centre, la poule brune est sur la table de droite.",
+      "sha256": "9608402667a969b5176cea5f4bf4431b4d751ebd7a00b118577ed884d803f230"
+    },
+    {
+      "clef": "tableau-defaite",
+      "lot": 5,
+      "fichier": "docs/reference/vague4/tableau-defaite.webp",
+      "generationId": "exec-0ebe6212-0609-4b7d-a1cb-ad4c4af0e947",
+      "essais": 3,
+      "generationIds": [
+        "exec-e5665a8b-1040-4dc5-888e-1cc8bcf6259c",
+        "exec-8e022250-2689-4df3-b6f9-2948b8a59ec0",
+        "exec-0ebe6212-0609-4b7d-a1cb-ad4c4af0e947"
+      ],
+      "remarque": "Troisième essai. Le personnage de dos, son coffre, l’oie et le soleil restent lisibles dans le carré. Le château à droite apparaît surtout en plein cadre.",
+      "sha256": "1501a4c497b947bafe3d8079f27af181e33cd2364789917ae58bafb8ce010b98"
     }
   ]
 }
