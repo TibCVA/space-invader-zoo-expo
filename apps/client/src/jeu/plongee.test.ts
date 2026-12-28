@@ -58,4 +58,11 @@ describe('la plongée vers le champ de bataille', () => {
       expect(moteur.voiler.mock.calls).toEqual([[1, 0.4], [0, 0.6]]);
     }
   });
+
+  it('parti pendant que le voile tombait : le décor de l’accueil reste allumé', async () => {
+    const { moteur } = monter('completes');
+    moteur.voiler.mockImplementationOnce(async () => void Object.assign(moteur, { tableau: {} }));
+    await plonger(moteur as unknown as Moteur, null, ICI);
+    expect(moteur.reposer).not.toHaveBeenCalled();
+  });
 });

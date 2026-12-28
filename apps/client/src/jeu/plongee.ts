@@ -14,9 +14,11 @@ const LOIN = 14;
 
 /** Rend de quoi lever le rideau, une fois la bataille en place dessous ; `duree` : celle du voile, s'il a servi. */
 export async function plonger(moteur: Moteur, carte: SceneAventure | null, ici: MapCoord): Promise<(duree: number) => Promise<void>> {
-  if (!carte || moteur.tableau !== carte || document.documentElement.dataset['animations'] === 'reduites') {
+  const depart = moteur.tableau;
+  if (!carte || depart !== carte || document.documentElement.dataset['animations'] === 'reduites') {
     await moteur.voiler(1, 0.4);
-    moteur.reposer();
+    /* parti entre-temps : c'est l'accueil qui est à l'écran */
+    if (moteur.tableau === depart) moteur.reposer();
     return (duree) => moteur.voiler(0, duree);
   }
   const { cam } = carte;

@@ -975,9 +975,11 @@ export class Regie {
     montee.catch(() => undefined);
     /* champ encore en chantier : le vol saccaderait, le voile le cache mieux */
     const lever = await plonger(this.moteur, this.champ?.pret && this.etat.lire().lieu === 'carte' ? this.carte : null, lieuDuCombat(g, world));
+    /* sorti pendant que le voile tombait : l'accueil est déjà là, on ne le recouvre pas */
+    if (this.etat.lire().lieu === 'menu') return lever(0.3);
     this.fermerLeChamp();
     /* le champ est d'ordinaire prêt : on n'annonce que ce qui fait vraiment attendre */
-    const patience = setTimeout(() => this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
+    const patience = setTimeout(() => this.champ?.scene === montee && this.poser({ chargement: { texte: 'On dégage le champ de bataille…', k: 0.4 } }), 180);
     try {
       const scene = await montee;
       /* partie quittée pendant qu'on dégageait le terrain : la scène est déjà rendue */
