@@ -1,0 +1,995 @@
+[
+ {
+  "clef": "granit_t2-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t2-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t2.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the salt guard with his polearm. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: bringing the polearm down in a great overhead chop, both hands high on the shaft, blade far forward and low, whole body folding over the front leg.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t2-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t2-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t2.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the salt guard with his polearm. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying face down, one arm stretched forward, the polearm under his hand, his salt pouch spilled open. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t3-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t3-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t3.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the black wolf. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: leaping to bite, all four paws off the ground, body fully stretched, jaws wide open and far forward, tail straight behind.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t3-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t3-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t3.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the black wolf. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on its flank, legs stretched, head on the ground, tongue out a little, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t7-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t7-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t7.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the dark griffin. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: pouncing, both front talons stretched far forward and open, wings swept back and high, beak wide open, back legs pushing off.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t7-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t7-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t7.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the dark griffin. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: collapsed on its belly, one great wing spread flat on the ground, the other folded, head resting on the ground, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "cavalier-agathe",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-agathe.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/agathe.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a young woman with a long auburn braid and a pointed green felt hat. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a slender red deer stag at full run; a tawny owl with open wings stands on her leather glove, she looks far ahead. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-josephine",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-josephine.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/josephine.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a warm smiling woman with a cream headscarf, gold clasp of two joined hands. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a big mahogany-red Salers ox with long lyre-shaped horns and a bell; she sits comfortably, one hand open in greeting, a round loaf under the other arm. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-paul",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-paul.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/paul.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a man in his thirties, short brown hair and short beard, chain mail, gold horse-head clasp. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a heavy black warhorse, one front leg raised; he raises a plain sword straight ahead as if everyone were already following him. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "granit_t1-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t1-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t1.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the peasant with his pitchfork. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lunging hard, front knee deeply bent, both arms fully extended, the pitchfork thrust straight forward at chest height, back leg stretched, mouth open in a shout.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t1-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t1-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t1.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the peasant with his pitchfork. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on his side, one arm folded under his head, the pitchfork dropped in front of him, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t1_up-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t1_up-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t1_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the free serf in kettle hat with his spear. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lunging hard, front knee deeply bent, the spear thrust straight forward at full reach, shoulders turned into the blow.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t1_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t1_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t1_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the free serf in kettle hat with his spear. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on his back, knees slightly bent, the kettle hat tipped over his eyes, the spear flat beside him. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t2_up-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t2_up-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t2_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the robed salt provost with his wheel-headed staff. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: standing upright and stern, the staff planted vertically beside him, the other hand resting on his ring of keys, the long cloak hanging still.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t2_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t2_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t2_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the robed salt provost with his wheel-headed staff. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: sitting collapsed on the ground, back rounded, chin on his chest, the staff lying across his legs, the cloak spread around him. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t3-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t3-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t3.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the hooded crossbowman with his round shield on the back. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: standing guard, crossbow held low across the belly with both hands, weight on the back leg, eyes looking ahead.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t3-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t3-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t3.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the hooded crossbowman with his round shield on the back. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on his side, hood fallen forward, the crossbow lying flat in front of him. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t3_up-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t3_up-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t3_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the master crossbowman in helmet and green cloak. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: standing guard, crossbow resting on the shoulder in one hand, the other hand on the quiver, cloak hanging, eyes looking ahead.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t3_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t3_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t3_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the master crossbowman in helmet and green cloak. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on his back on the spread green cloak, helmet still on, the crossbow lying on his chest. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t4-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t4-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t4.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the embroideress-fighter in crimson and black with her golden needle and thread. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: standing upright and proud, the golden thread wound between both hands at waist height, the needle ready, the skirts falling still.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t4-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t4-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t4.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the embroideress-fighter in crimson and black with her golden needle and thread. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying gracefully on her side, the skirts spread like a fan, one hand still holding the golden thread, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t4_up-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t4_up-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t4_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the great embroideress with her embroidered crimson banner on the back. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: standing upright and proud, both hands holding the golden thread taut at waist height, the crimson banner hanging still behind her.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t4_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t4_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t4_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the great embroideress with her embroidered crimson banner on the back. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: kneeling and fallen forward on one arm, head bowed, the crimson banner collapsed over her shoulders. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t5-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t5-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t5.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the armoured boar. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: mid-charge, both front hooves off the ground, head thrown up and forward in a violent upward tusk blow, back legs pushing.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t5-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t5-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t5.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the armoured boar. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying heavily on its flank, legs folded, plates slack, snout on the ground, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t5_up-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t5_up-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t5_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the giant granite boar carrying a small fortress and fir trees on its back. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: mid-charge, both front hooves off the ground, head thrown up and forward in a violent upward tusk blow, jaws open, the little fortress leaning with the movement.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t5_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t5_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t5_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the giant granite boar carrying a small fortress and fir trees on its back. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: collapsed on its flank like a fallen hill, legs folded, the little fortress tilted, snout on the ground, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t6-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t6-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t6.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the armoured knight on his warhorse. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: full gallop charge, lance couched under the arm and perfectly horizontal pointing forward, horse stretched out, front legs reaching.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t6-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t6-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t6.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the armoured knight on his warhorse. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: the warhorse lying on its flank, the knight fallen beside it on one elbow, helmet down, the lance on the ground. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t6_up-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t6_up-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the crimson banneret on his caparisoned horse. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: full gallop charge, the banner pole lowered like a lance and pointing forward, the crimson banner streaming back, horse stretched out.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t6_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t6_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the crimson banneret on his caparisoned horse. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: the horse lying on its flank, the banneret fallen beside it on one elbow, the crimson banner spread on the ground over them. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t7_up-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t7_up-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t7_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the crowned griffin with golden talons. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: pouncing, both golden front talons stretched far forward and open, wings swept back and high, beak wide open, back legs pushing off.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "granit_t7_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/granit_t7_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t7_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the crowned griffin with golden talons. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: collapsed on its flank, one great wing spread flat on the ground, golden talons slack, head resting on the ground, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t1-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t1-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t1.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the pilgrim with his walking staff and shell. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: striking with the staff swung horizontally with both hands, far forward at shoulder height, cloak whirling behind, front knee bent.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t1-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t1-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t1.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the pilgrim with his walking staff and shell. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on his side, the hat rolled off beside his head, the staff under his arm, the backpack behind him. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t1_up-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t1_up-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t1_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the barefoot white penitent with his staff. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: striking downwards with the staff held in both hands, far forward, the white robe whirling, front knee bent.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t1_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t1_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t1_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the barefoot white penitent with his staff. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on his back, hands joined on the staff laid along his body, peaceful, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t2-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t2-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t2.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the great tawny owl. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: hovering upright, both wings half raised, talons tucked under the belly, head turned forward, calm and watchful.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t2-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t2-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t2.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the great tawny owl. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: fallen on the ground on its side, both wings limp and half spread, talons curled, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t2_up-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t2_up-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t2_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the blue and gold oracle owl with chains and pendants. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: hovering upright, both wings half raised, talons tucked under the belly, chains hanging straight, golden eyes calm and watchful.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t2_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t2_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t2_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the blue and gold oracle owl with chains and pendants. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: fallen on the ground on its side, both blue wings limp and half spread, chains slack, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t3_up-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t3_up-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t3_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the grey wolf with blue flames along its mane and tail and a jewelled collar. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: leaping to bite, all four paws off the ground, body fully stretched, jaws wide open and far forward, blue flames streaming back attached to the mane.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t3_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t3_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t3_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the grey wolf with blue flames along its mane and tail and a jewelled collar. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on its flank, legs stretched, head on the ground, the blue flames nearly out, only small ones attached to the mane, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t4-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t4-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t4.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the forest hunter in leaf cloak with his longbow. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: standing guard, the bow held low in one hand, an arrow nocked but not drawn, the leaf cloak hanging, eyes looking ahead.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t4-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t4-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t4.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the forest hunter in leaf cloak with his longbow. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on his side on the leaf cloak, the bow flat in front of him, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t4_up-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t4_up-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t4_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the forest warden in green cloak and leather armour with his longbow. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: standing guard, one foot slightly forward, the bow held low, an arrow nocked but not drawn, the green cloak hanging, eyes looking ahead.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t4_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t4_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t4_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the forest warden in green cloak and leather armour with his longbow. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: fallen on his back over the spread green cloak, one hand still on the bow, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t5-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t5-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t5.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the moss-covered stag with dripping antlers. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: charging, head lowered, antlers thrust far forward, hind legs pushing, one front leg lifted.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t5-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t5-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t5.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the moss-covered stag with dripping antlers. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on its flank, legs folded, neck stretched, antlers resting on the ground, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t5_up-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t5_up-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t5_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the white miraculous stag with a pale blue flame between its antlers. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: charging, head lowered, antlers thrust far forward, hind legs pushing, one front leg lifted, the pale blue flame flattened back between the antlers.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t5_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t5_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t5_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the white miraculous stag with a pale blue flame between its antlers. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: lying on its flank, legs folded, neck stretched, antlers resting on the ground, the flame between them nearly out, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t6-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t6-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t6.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the mossy granite colossus. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: standing upright, huge and still, both arms hanging with the fists near the knees, shoulders square, head turned forward.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t6-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t6-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t6.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the mossy granite colossus. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: collapsed on its back into a low heap of mossy boulders, still readable as a body: head, shoulders, one open hand. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t6_up-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t6_up-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the colossus with fir trees on its shoulders and glowing amber cracks. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: just after the throw: the right arm stretched far forward, hand open and empty, torso twisted into the movement, front leg planted. Do not draw the boulder.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t6_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t6_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the colossus with fir trees on its shoulders and glowing amber cracks. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: collapsed on its flank into a low heap of mossy boulders with its little fir trees, still readable as a body: head, shoulders, one open hand, the amber cracks almost dark. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t7-frappe",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t7-frappe.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t7.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the green serpent wyvern without front legs. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: striking like a snake, the neck stretched out long and low far forward, jaws wide open, wings thrown back, coils uncoiling behind.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t7-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t7-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t7.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the green serpent wyvern without front legs. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: coils slack and flat on the ground, neck laid down, head flat, one wing draped over the body, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t7_up-garde",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t7_up-garde.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t7_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the black and gold crowned wyvern. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: sitting tall on its coils, mouth closed, no breath, wings half folded, looking ahead with majesty.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it. Feet or lowest contact point on the same horizontal line as in Image 1.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "ermitage_t7_up-chute",
+  "lot": "troupes",
+  "fichier": "docs/reference/vague4/ermitage_t7_up-chute.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/ermitage_t7_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the authoritative character: the black and gold crowned wyvern. Draw the very same individual again: same face, same species, same proportions, same clothes, same weapon, same colours, facing the same side as in Image 1.\nNew attitude, the only thing that changes: collapsed on its flank, neck laid down, one great wing spread flat on the ground, the other folded, eyes closed. The body rests on an invisible flat ground, lowest point near 91% of the height, seen from the same slightly raised three-quarter camera.\nSame body scale as Image 1: the head must have the same size on the canvas; if the pose is too wide, reduce the whole figure, never crop it.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon, no second character."
+ },
+ {
+  "clef": "cavalier-thibaut",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-thibaut.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/thibaut.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a man with a big moustache and a brown leather cap with ear flaps. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a stocky chestnut draught horse at a walk; he holds an open leather notebook in one hand and a long wooden measuring staff in the other, frowning at the road. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-loic",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-loic.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/loic.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a round-faced cheerful man, dark curls under a cream and grey hood, gold scales clasp. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a sturdy dapple-grey mule loaded with two big salt sacks; he lifts a small pair of brass scales and looks at them with love. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-matthieu",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-matthieu.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/matthieu.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a lean man with shaved temples, a top knot and a short beard, grey quilted jacket. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a nervous bay horse at a trot, a coil of rope and a short siege ladder strapped to the saddle; a broad leather belt of many knives across his chest, he swings a grappling hook. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-clotilde",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-clotilde.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/clotilde.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a woman with red hair in two braided buns and a cream headband, grey dress with red sleeves. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a light chestnut mare at full gallop; she leans forward like a runner, a healer satchel flying behind her, a golden thread streaming from her hand. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-caroline",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-caroline.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/caroline.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a thin calm woman with a pointed gable hood. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a white palfrey at a quiet amble, ridden side-saddle; she holds a builder square and a rolled plan; one brown hen sits perfectly at ease on the horse croup behind her. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-thomas",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-thomas.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/thomas.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a man with very short dark hair and a grey hood on the shoulders. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a huge mountain ibex with great ridged horns, front hooves on the move as if climbing; a crossbow in one hand, perfectly relaxed. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-georges",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-georges.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/georges.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: an old broad man with a full white beard, dark coif, chain mail and fur-lined coat. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a massive grey draught horse with riveted iron barding; he carries a tall plain tower shield and a short mace, solid as a wall. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-auguste",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-auguste.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/auguste.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a dignified man with a long grey goatee and a tall dark blue hat. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a tall black horse stepping ceremonially, neck arched; he holds up an unrolled blank parchment with hanging wax seals, mouth open as if proclaiming. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep crimson #8E1B2A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-anastasia",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-anastasia.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/anastasia.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: an elegant severe woman with silver-streaked hair under a tall pointed hood. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a pale silver-grey horse with a very long mane like combed mist; she holds a closed ledger against her and a lit lantern on a short pole. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-mathilde",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-mathilde.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/mathilde.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a sturdy kind woman in a white wimple. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a big shaggy brown donkey carrying two wicker baskets full of mushrooms and three trout; a small cauldron hangs from the saddle, she holds a wooden ladle like a sceptre. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-roxane",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-roxane.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/roxane.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a dark-haired woman half hidden in a deep hood, cloak sewn with leaves. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a slender dark brown horse with a bridle of woven ivy, moving silently, head low; a short bow across her lap, one hand on an arrow. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-jean",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-jean.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/jean.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a man with short curly hair, a trimmed beard and a thick fur collar. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a gigantic black wolf walking, head low; no reins, one hand resting on the wolf neck, a coiled leash and a horn at his belt. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-alice",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-alice.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/alice.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a young woman with wild brown hair and a crown of brambles. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a large wild boar with ivy and brambles growing on its back; she waves with an open smile, living brambles curling around her arm. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-ines",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-ines.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/ines.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a woman with two long braids under a light green hood, a leather map tube. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a small sturdy cream mountain pony with a thick mane; she holds a tall pilgrim staff topped with a small wayside cross and two bells. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-gustave",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-gustave.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/gustave.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a huge bald man with a short grizzled beard, sleeveless leather jerkin, one hand white with stone dust. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a massive bull made of mossy granite boulders; he rests a long quarry hammer on his shoulder. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-come",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-come.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/come.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a very thin old man with wild white hair and a long dark blue pointed cap. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a tall bony old white horse, one ear forward; he holds up a pole with an iron weathercock and looks at the sky, a thick book tied to the saddle. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-lise",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-lise.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/lise.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a pale young woman with a very long black braid and a moonstone pendant. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a dark teal water-horse, its mane and tail made of flowing river water attached to the body; she sits very straight, one hand trailing in the mane, a slender fishing spear in the other. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain emerald green #1F7A4A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "cavalier-jules",
+  "lot": "cavaliers",
+  "fichier": "docs/reference/vague4/cavalier-jules.webp",
+  "modeles": [
+   "apps/client/public/img/portraits/jules.webp",
+   "docs/reference/creatures/renders/granit_t6_up.webp"
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "fond": "magenta",
+  "invite": "Image 1 is the face and clothing of the hero: a man with shoulder-length brown hair and a short beard, one bronze clasp and one verdigris clasp. Keep this invented face recognisable. Image 2 only gives the painting style, the light and the scale of a mounted figure: do not copy its rider or its horse.\nDraw this hero riding a solid dun horse with a carved granite boundary stone roped behind the saddle; he holds a stonemason mallet and looks from one side to the other. Full mounted figure in three-quarter view, FACING RIGHT, moving, with a silhouette recognisable at 90 px high.\nThe cloak and the saddle cloth are plain deep violet #5A2F7A, without pattern, and nothing else in the image has that colour. All other metals, leathers and coats keep natural muted colours.\nThe lowest hoof or paw touches near 91% of the height; the figure fills 84 to 90% of the height.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657 on the subject itself, very thin old-gold rim on the opposite edge.\nSquare canvas 1024x1024. The whole subject, weapon, wings, tail and cloth included, stays inside with at least 45 px of empty margin on every side.\nBackground: one single flat uniform magenta #FF00FF filling the whole canvas edge to edge, nothing else. No cast shadow, no ground, no dust, no splashes, no smoke, no sparks, no flying debris, no leaves in the air. No magenta light or reflection on the subject. Never a checkerboard, never a gradient.\nNo text, letter, number, logo, signature, watermark, frame. No blood, no wound, no gore. No extra limb, no duplicate weapon."
+ },
+ {
+  "clef": "tableau-attaque",
+  "lot": "tableaux",
+  "fichier": "docs/reference/vague4/tableau-attaque.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t2.webp"
+  ],
+  "largeur": 1536,
+  "hauteur": 1024,
+  "fond": "plein",
+  "invite": "Image 1 only gives the painting style.\nNight alarm: a small walled hill town of grey granite seen from its rampart, a bell being rung in the foreground by a sentry, dozens of torches of an army climbing the road below, fir forest, dramatic but not horrific.\nWide painted scene 1536x1024. The meaning must stay readable when only the central square is visible: main subject in the centre, quiet edges. Real depth in three planes: foreground, subject, far hills of the Forez.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nNo text, letter, number, logo, signature, watermark, frame. No blood. No recognisable real person."
+ },
+ {
+  "clef": "tableau-cite_prise",
+  "lot": "tableaux",
+  "fichier": "docs/reference/vague4/tableau-cite_prise.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t2.webp"
+  ],
+  "largeur": 1536,
+  "hauteur": 1024,
+  "fond": "plein",
+  "invite": "Image 1 only gives the painting style.\nDawn after a siege: the broken wooden gate of a granite hill town, a large plain banner without any emblem being raised on the keep, villagers watching from doorways, half worried, half curious, warm light through smoke.\nWide painted scene 1536x1024. The meaning must stay readable when only the central square is visible: main subject in the centre, quiet edges. Real depth in three planes: foreground, subject, far hills of the Forez.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nNo text, letter, number, logo, signature, watermark, frame. No blood. No recognisable real person."
+ },
+ {
+  "clef": "tableau-victoire",
+  "lot": "tableaux",
+  "fichier": "docs/reference/vague4/tableau-victoire.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t2.webp"
+  ],
+  "largeur": 1536,
+  "hauteur": 1024,
+  "fond": "plein",
+  "invite": "Image 1 only gives the painting style.\nCoronation feast in a great granite hall: an empty carved seat of the count in the centre lit by a ray of sun, a plain gold crown resting on it, long tables of joyful relatives raising cups on both sides, hanging plain cloths, a brown hen on a table.\nWide painted scene 1536x1024. The meaning must stay readable when only the central square is visible: main subject in the centre, quiet edges. Real depth in three planes: foreground, subject, far hills of the Forez.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nNo text, letter, number, logo, signature, watermark, frame. No blood. No recognisable real person."
+ },
+ {
+  "clef": "tableau-defaite",
+  "lot": "tableaux",
+  "fichier": "docs/reference/vague4/tableau-defaite.webp",
+  "modeles": [
+   "docs/reference/creatures/renders/granit_t2.webp"
+  ],
+  "largeur": 1536,
+  "hauteur": 1024,
+  "fond": "plein",
+  "invite": "Image 1 only gives the painting style.\nA dignified and funny departure: seen from behind, a defeated lord walks away on a hill road at sunset with one suitcase-like wooden chest on the shoulder and a goose following, the lost castle small in the distance, tender mood.\nWide painted scene 1536x1024. The meaning must stay readable when only the central square is visible: main subject in the centre, quiet edges. Real depth in three planes: foreground, subject, far hills of the Forez.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. Exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nNo text, letter, number, logo, signature, watermark, frame. No blood. No recognisable real person."
+ }
+]
