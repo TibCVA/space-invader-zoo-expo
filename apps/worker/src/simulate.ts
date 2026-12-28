@@ -563,6 +563,10 @@ function parseArgs(argv: readonly string[]): CliOptions {
         cli.seed = Number(value) | 0;
         i++;
         break;
+      case '--premiere':
+        cli.rotation = Math.max(0, Number(value) | 0);
+        i++;
+        break;
       case '--joueurs':
       case '--players':
         cli.players = Math.max(2, Math.min(5, Number(value) | 0));
@@ -639,6 +643,7 @@ function printUsage(): void {
       '',
       '  --parties N       nombre de parties à jouer (défaut 4)',
       '  --graine N        graine de la première partie (défaut 1)',
+      '  --premiere N      numéro de la première partie dans la série (défaut 0), pour partager une série entre plusieurs lancements',
       '  --joueurs N       nombre de bannières, 2 à 5 (défaut 2)',
       '  --profils a,b     profils affectés aux sièges (défaut les quatre)',
       '  --duree D         eclair | standard | saga',
@@ -677,10 +682,13 @@ async function main(): Promise<void> {
 
   const started = now();
   for (let i = 0; i < cli.games; i++) {
-    const seed = cli.seed + i * 7919;
+    const rotation = cli.rotation + i;
+    const seed = cli.seed + rotation * 7919;
     series.seeds.push(seed);
-    const outcome = simulateGame({ ...cli, seed, rotation: i });
+    const outcome = simulateGame({ ...cli, seed, rotation });
     series.games.push(outcome);
+    /* une longue série se lit en route */
+    if (cli.out) writeFileSync(cli.out, JSON.stringify(series, null, 2));
     if (!cli.quiet && !cli.json) process.stdout.write(renderGame(outcome, i + 1));
   }
   series.elapsedMs = now() - started;
