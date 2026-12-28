@@ -5,8 +5,9 @@
  * d'une partie, un siège à forces égales finit-il à une heure raisonnable, un mage vaut-il un guerrier ? À relancer
  * dès qu'on touche à une créature, à un sort, aux murs ou à la conduite de l'ordinateur.
  *
- *   pnpm batailles [--n 40] [--regles 2] [--seulement clans|sieges|heros]
+ *   pnpm batailles [--n 24] [--regles 2] [--seulement clans|sieges|heros]
  */
+import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { CREATURES, HEROES } from '@auvergne/content';
 import { REGLES_DU_JOUR, autoResolve, createRng, heroCombatBonuses, nextInt, primaryWeights, skillEffects, sortsDeLaGuilde, type ArmyStack, type FactionId, type HeroInstance, type HeroId, type SkillRank, type Terrain } from '@auvergne/engine';
@@ -147,7 +148,7 @@ function clans(n: number, regles: number): void {
   console.log(''.padEnd(28) + [...terrains, 'capitaines', 'rounds', 'enlisées'].map((t) => t.padStart(10)).join(''));
   for (const [k, e] of ETAPES.entries()) {
     const [er, gr] = [armee('ermitage', e), armee('granit', e)];
-    const parTerrain = terrains.map((terrain) => duels(er, gr, terrain === 'prairie' ? n * 2 : Math.ceil(n / 2), { regles, terrain }));
+    const parTerrain = terrains.map((terrain) => duels(er, gr, terrain === 'prairie' ? n * 3 : Math.ceil(n / 2), { regles, terrain }));
     const niveau = 4 + 2 * k;
     const menes = duels(er, gr, n, { regles, capitaines: (g) => [capitaine('H1', 'P1', tourner(['jean', 'lise', 'gustave', 'ines'], g), niveau, g), capitaine('H2', 'P2', tourner(['paul', 'loic', 'georges', 'clotilde'], g), niveau, g)] });
     console.log(e.nom.padEnd(28) + parTerrain.map((b, i) => pc(b.victoires, i === 0 ? entre(40, 60) : entre(25, 75))).join('') + pc(menes.victoires, entre(35, 65)) + nb(parTerrain[0]!.rounds).padStart(10) + pc(parTerrain[0]!.enlisees, entre(0, 5)));
@@ -184,18 +185,35 @@ function heros(n: number, regles: number): void {
   }
 }
 
+const PARTIES = { clans, sieges, heros } as const;
+
+/** Deux processus, le tableau le plus long d'un côté et les deux autres à la suite : le tout tient sous les deux minutes. */
+function enParallele(args: readonly string[]): Promise<string[]> {
+  return Promise.all(
+    ['clans', 'sieges,heros'].map(
+      (p) =>
+        new Promise<string>((ok, non) => {
+          const fils = spawn(process.execPath, [...process.execArgv, process.argv[1]!, ...args, '--seulement', p], { stdio: ['ignore', 'pipe', 'inherit'] });
+          let texte = '';
+          fils.stdout.on('data', (d: Buffer) => (texte += d.toString()));
+          fils.on('close', (code) => (code === 0 ? ok(texte) : non(new Error(`Le banc « ${p} » s'est arrêté (${String(code)}).`))));
+        }),
+    ),
+  );
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const option = (nom: string, defaut: string): string => {
-    const i = process.argv.indexOf(`--${nom}`);
-    return i > 0 ? (process.argv[i + 1] ?? defaut) : defaut;
-  };
-  const n = Number(option('n', '40'));
+  const args = process.argv.slice(2);
+  const option = (nom: string, defaut: string): string => args[args.indexOf(`--${nom}`) + 1 || args.length] ?? defaut;
+  const n = Number(option('n', '24'));
   const regles = Number(option('regles', String(REGLES_DU_JOUR)));
-  const quoi = option('seulement', 'tout');
-  const depart = Date.now();
-  console.log(`Le banc des batailles, règles ${regles}. « ! » : hors de la fourchette visée.`);
-  if (quoi === 'tout' || quoi === 'clans') clans(n, regles);
-  if (quoi === 'tout' || quoi === 'sieges') sieges(n, regles);
-  if (quoi === 'tout' || quoi === 'heros') heros(n, regles);
-  console.log(`\n${((Date.now() - depart) / 1000).toFixed(0)} s`);
+  const quoi = option('seulement', '');
+  if (quoi === '') {
+    const depart = Date.now();
+    console.log(`Le banc des batailles, règles ${regles}. « ! » : hors de la fourchette visée. Effectifs variés de 15 % en plus ou en moins.`);
+    for (const texte of await enParallele(args)) process.stdout.write(texte);
+    console.log(`\n${((Date.now() - depart) / 1000).toFixed(0)} s`);
+  } else {
+    for (const p of quoi.split(',')) PARTIES[p as keyof typeof PARTIES](n, regles);
+  }
 }

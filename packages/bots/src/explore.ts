@@ -24,6 +24,7 @@ import {
   questTermsIfKnown,
   weekOf,
   weeklyUsesLeft,
+  terrainAt,
   treveJusquau,
   visionOf,
   type ArmyStack,
@@ -257,7 +258,6 @@ export function rankTargets(
   const role = options.role ?? 'tete';
   const tete = role === 'tete';
   const nous = armyPowerOf(hero.army);
-  const profil = profileArmy(hero.army, hero);
   const perDay = Math.max(1, hero.movementMax);
   /* La grande carte se joue souvent au-delà du terme prévu : une mine y vaut toujours deux semaines de rente. */
   const joursRestants = Math.max(grandPays(world) ? 14 : 7, options.maxWeeks * 7 - state.turn);
@@ -287,8 +287,10 @@ export function rankTargets(
     let guard = gardeSupposee;
     if (garde) guard = armyPowerOf(garde);
     if (guard > 0) {
+      const lieu = { regles: state.regles, terrain: terrainAt(world, t.at.col, t.at.row) };
+      const profil = profileArmy(hero.army, hero, lieu);
       const defenseur = garde
-        ? profileArmy(garde, t.enemyHero ? state.heroes[t.enemyHero] : place ? capitaineDe(state, place) : null)
+        ? profileArmy(garde, t.enemyHero ? state.heroes[t.enemyHero] : place ? capitaineDe(state, place) : null, lieu)
         : { hp: Math.trunc(guard / 18), rawDamage: Math.trunc(guard / 26), attack: 10, defense: 10, initiative: 10, shooterBp: 0, power: guard, stacks: 1 };
       const walls = place ? townFortification(place).walls : 0;
       const verdict = considerEngagement(profil, defenseur, engagement, profile, { siege: walls > 0, walls });
