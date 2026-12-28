@@ -287,8 +287,8 @@ a{color:#ffd879}
 .cmd .icone{width:62px;height:64px;grid-template-rows:1fr auto;padding:4px 1px 5px}.cmd .icone svg{width:32px;height:32px}
 .rangement .btn{white-space:nowrap;padding:0 34px;min-height:64px;animation:appel 1.8s ease-in-out infinite}
 @keyframes appel{50%{box-shadow:0 0 0 3px #ffd77a66,0 0 26px #ffb02e}}
-/* Mimi, pendant le siège d'ouverture : elle parle à la place de la consigne, là où il n'y a personne à cacher */
-.combat:has(+.lecon)>.consigne{display:none}
+/* Mimi, pendant le siège d'ouverture : elle parle à la place de la consigne, et se tait quand il y a une cible à choisir */
+.combat:has(+.lecon)>.consigne:not(.geste){display:none}.combat:has(>.consigne.geste)+.lecon{display:none}
 .lecon{position:absolute;left:0;right:0;margin:0 auto;bottom:calc(98px + var(--hb));width:min(640px,calc(100vw - 20px));display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 12px 9px 9px;text-align:left;font-size:1em;color:inherit;cursor:pointer;animation:parait .3s;pointer-events:auto}.lecon>svg{align-self:start;opacity:.7}.lecon .conte{line-height:1.3}
 .suite-siege{text-align:center;margin-top:6px}.suite-siege h3{color:#ffe3a0;margin-bottom:4px}
 /* le sort du round attend : il ne coûte rien, autant le voir */

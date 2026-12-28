@@ -350,7 +350,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       </div>
       <Chef g={g} c={c} camp={0} />
       <Chef g={g} c={c} camp={1} />
-      {consigne && !(doigt && ap) ? <div className="consigne">{consigne}</div> : null}
+      {consigne && !(doigt && ap) ? <div className={mode.m === 'normal' && !tenue ? 'consigne' : 'consigne geste'}>{consigne}</div> : null}
       {range ? (
         <div className="tuile cmd rangement" role="toolbar" aria-label="Avant la bataille">
           <Icone nom="engrenage" titre="Combat automatique" mot="Auto" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." onClick={() => setAuto(true)} />
@@ -420,7 +420,7 @@ function Retraite({ g, c, camp, fermer, attente, partir }: { g: GameState; c: Co
           {tresors.map((a, i) => <span key={i} {...bulle(<><strong>{ARTIFACTS[a]?.name}</strong><div className="conte petit">{ARTIFACTS[a]?.lore}</div></>)}><Icon name={ARTIFACTS[a]?.icon ?? 'etoile'} size={30} /> {ARTIFACTS[a]?.name}</span>)}
         </div>
       ) : null}
-      {h ? <p className="petit doux">Ensuite, {nom} rentre à pied : absent {HERO_DOWN_DAYS} jours, ou de retour tout de suite si vous payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
+      {h ? <p className="petit doux">Ensuite, {nom} rentre à pied : {HERO_DOWN_DAYS} jours de marche, ou tout de suite si vous payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
     </Fenetre>
   );
 }
