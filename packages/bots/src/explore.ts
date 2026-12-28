@@ -22,6 +22,7 @@ import {
   estGrandeQuete,
   morceauxLus,
   questTermsIfKnown,
+  soireeDe,
   weekOf,
   weeklyUsesLeft,
   treveJusquau,
@@ -42,6 +43,7 @@ import { CARTE_DE_REGLAGE, bp, cells, grandPays, sameCell, travelEstimate, type 
 import { plancherDeGarnison } from './evaluate.js';
 import { meneLaCampagne } from './hero.js';
 import type { BotProfile, ObjectiveKind } from './profiles.js';
+import { compteDuSoir } from './soiree.js';
 import type { HeroRole } from './strategy.js';
 
 /* ── Cibles ──────────────────────────────────────────────────────────────── */
@@ -259,8 +261,9 @@ export function rankTargets(
   const nous = armyPowerOf(hero.army);
   const profil = profileArmy(hero.army, hero);
   const perDay = Math.max(1, hero.movementMax);
+  const compte = compteDuSoir(state);
   /* La grande carte se joue souvent au-delà du terme prévu : une mine y vaut toujours deux semaines de rente. */
-  const joursRestants = Math.max(grandPays(world) ? 14 : 7, options.maxWeeks * 7 - state.turn);
+  const joursRestants = compte ? compte.delai : Math.max(grandPays(world) ? 14 : 7, options.maxWeeks * 7 - state.turn);
   const foyer = view.capital ? view.capital.at : hero.at;
   const laisse = tete ? laisseSur(world, profile) : 0;
   const out: Target[] = [];
@@ -297,6 +300,7 @@ export function rankTargets(
     }
     if (gain <= 0) return;
     const jours = cout <= hero.movement ? 0 : 1 + Math.trunc((cout - hero.movement) / perDay);
+    if (compte && jours > compte.delai) return;
     const net = bp(gain, primeBp(t.kind, options.objective, role));
     out.push({ ...t, gain, guard, cost: cout, days: jours, score: Math.trunc((net * perDay) / (cout + ARRET)) });
   };
@@ -304,6 +308,7 @@ export function rankTargets(
   for (const { obj } of view.places) {
     const v = valeurDuLieu(state, view, hero, obj, joursRestants);
     if (!v) continue;
+    if (compte) v.gain = bp(v.gain, compte.butinBp) + (obj.owner === view.player ? 0 : compte.lieu(obj));
     const garde = obj.guard && obj.guard.length > 0 ? obj.guard : null;
     /* Une compagnie sans bagage paie encore en expérience : zéro écu n'est pas zéro raison. */
     noter({ kind: v.kind, at: obj.entrance, object: obj.uid, town: null, enemyHero: null, gain: v.gain }, garde, v.kind === 'sceau' || v.kind === 'tresor' ? 'sceau' : 'garde');
@@ -313,7 +318,7 @@ export function rankTargets(
   for (const { town, fresh } of view.neutralTowns) {
     const garde = fresh ? town.garrison : null;
     noter(
-      { kind: 'bourg', at: town.at, object: null, town: town.uid, enemyHero: null, gain: (town.isCapital ? 14000 : 6000) + town.built.length * 300 },
+      { kind: 'bourg', at: town.at, object: null, town: town.uid, enemyHero: null, gain: (town.isCapital ? 14000 : 6000) + town.built.length * 300 + (compte?.cite(town) ?? 0) },
       garde,
       'siege',
       garde ? 0 : town.isCapital ? 7800 : 5700,
@@ -330,7 +335,7 @@ export function rankTargets(
     /* La dernière cité adverse vaut la partie : la curée grossit à mesure qu'elles tombent. */
     const curee = Math.max(0, 4 - view.enemyTowns.length) * 8000;
     noter(
-      { kind: 'cite', at: town.at, object: null, town: town.uid, enemyHero: null, gain: (town.isCapital ? 18000 : 9000) + curee },
+      { kind: 'cite', at: town.at, object: null, town: town.uid, enemyHero: null, gain: (town.isCapital ? 18000 : 9000) + curee + (compte?.cite(town) ?? 0) },
       garde,
       'siege',
       garde ? 0 : estimateGarrison(state, town.isCapital, semaine),
@@ -343,7 +348,7 @@ export function rankTargets(
     if (ennemi.inTown) continue;
     /* On laisse un débutant apprendre à marcher, sauf s'il vient rôder sous nos murs. */
     if (humain(ennemi.owner) && semaine < profile.strategy.clemence.heros && !view.towns.some((t) => cells(t.at, ennemi.at) <= 12)) continue;
-    noter({ kind: 'heros', at: ennemi.at, object: null, town: null, enemyHero: ennemi.uid, gain: (armyPowerOf(ennemi.army) > 400 ? 2500 : 500) + ennemi.level * 200 + Math.trunc(armyPowerOf(ennemi.army) / 3) }, ennemi.army, 'duel');
+    noter({ kind: 'heros', at: ennemi.at, object: null, town: null, enemyHero: ennemi.uid, gain: (armyPowerOf(ennemi.army) > 400 ? 2500 : 500) + ennemi.level * 200 + Math.trunc(armyPowerOf(ennemi.army) / 3) + (compte?.duel ?? 0) }, ennemi.army, 'duel');
   }
 
   /* Rentrer chercher les renforts est une cible comme une autre : elle vaut ce qui attend. */
@@ -361,7 +366,7 @@ export function rankTargets(
     if (cout < 0 || cout > hero.movement + 2 * perDay) continue;
     const cases = aDecouvrir(world, fog, at, vue);
     if (cases < 5) continue;
-    noter({ kind: 'lisiere', at, object: null, town: null, enemyHero: null, gain: Math.min(cases, 150) * (4 + Math.trunc(profile.explore.fogBonus / 40)) }, null, 'garde');
+    noter({ kind: 'lisiere', at, object: null, town: null, enemyHero: null, gain: bp(Math.min(cases, 150) * (4 + Math.trunc(profile.explore.fogBonus / 40)), compte?.butinBp ?? 10000) }, null, 'garde');
   }
 
   out.sort((a, b) => b.score - a.score || a.at.row - b.at.row || a.at.col - b.at.col);
@@ -370,6 +375,8 @@ export function rankTargets(
 
 /** Garnison supposée d'une cité hors de vue : on ne triche pas, on compte les semaines. */
 function estimateGarrison(state: GameState, capital: boolean, semaine = weekOf(state.turn)): number {
+  /* Une soirée commence avec des murs garnis : les croire vides, c'est traverser le pays la première semaine pour rien. */
+  if (capital && soireeDe(state)) return 5800 + 500 * state.turn;
   return (capital ? 3800 : 1500) * semaine;
 }
 

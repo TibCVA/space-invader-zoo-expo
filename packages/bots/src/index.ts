@@ -53,6 +53,7 @@ import { evaluatePosition } from './evaluate.js';
 import { fallbackHome, rankTargets, type Target } from './explore.js';
 import { hasTroops, meneLaCampagne, planEquip, planGarrisonTransfers, planHire, planLevelUp, planRegroup } from './hero.js';
 import { botProfile, type BotProfile } from './profiles.js';
+import { cEstLaRuee, profilDuJour } from './soiree.js';
 import { objectiveForRole, planStrategy, shouldRetreat, type StrategyPlan } from './strategy.js';
 
 /* ── Réexports publics ───────────────────────────────────────────────────── */
@@ -249,7 +250,7 @@ function phaseTowns(planner: Planner): void {
   const towns = planner.view.towns.slice();
   /* Les premiers jours de la semaine, les casernes sont pleines : on lève d'abord, on bâtit avec le reste. */
   const jour = dayOf(planner.state.turn);
-  if (planner.state.turn > 7 && jour <= 3) for (const town of towns) escale(planner, town.uid, true);
+  if (planner.state.turn > 7 && (jour <= 3 || cEstLaRuee(planner.state))) for (const town of towns) escale(planner, town.uid, true);
   for (const town of towns) {
     const current = planner.state.towns[town.uid];
     if (!current || current.owner !== planner.player) continue;
@@ -456,7 +457,7 @@ export interface BotTurn {
  * `applyCommand`.
  */
 export function runBotTurn(state: GameState, world: WorldMap, player: PlayerId): BotTurn {
-  const profile = botProfile(state.players[player]?.aiProfile);
+  const profile = profilDuJour(state, botProfile(state.players[player]?.aiProfile));
   const sim = cloneState(state);
   const view = perceive(sim, world, player);
 
@@ -602,7 +603,7 @@ export function explainTurn(
   evaluation: ReturnType<typeof evaluatePosition>;
   targets: Target[];
 } {
-  const profile = botProfile(state.players[player]?.aiProfile);
+  const profile = profilDuJour(state, botProfile(state.players[player]?.aiProfile));
   const view = perceive(state, world, player);
   const plan = planStrategy(state, world, view, profile);
   const evaluation = evaluatePosition(state, world, player, profile, view);
