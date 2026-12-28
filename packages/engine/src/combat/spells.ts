@@ -19,6 +19,7 @@ import type {
   SpellId,
 } from '../types.js';
 import { HEX_COLS } from '../types.js';
+import { regles } from '../core/regles.js';
 import { hexDistance, hexLine, inBounds } from './hex.js';
 import {
   FX,
@@ -69,6 +70,8 @@ export function canCastSpell(
   const hero = heroOfSide(state, combat, side);
   if (!hero) return { ok: false, error: "Ce camp n'a pas de héros pour lancer un sort." };
   const player = playerOfSide(combat, side);
+  /* Un sort gratuit sans bannière pour le compter se lancerait sans fin. */
+  if (!player && regles(combat).sortGratuit) return { ok: false, error: "Ce camp n'a pas de bannière pour lancer un sort." };
   if (player && combat.spellCastThisRound[player]) {
     return { ok: false, error: 'Le héros a déjà lancé un sort ce round.' };
   }
@@ -98,7 +101,7 @@ export function spellPowerOf(hero: HeroInstance | null): number {
 }
 
 /** Soins et invocations, selon l'art du héros. */
-function selonLArt(hero: HeroInstance | null, quoi: 'healBp' | 'summonBp', n: number): number {
+export function selonLArt(hero: HeroInstance | null, quoi: 'healBp' | 'summonBp', n: number): number {
   return Math.floor((n * (10000 + heroCombatBonuses(hero)[quoi])) / 10000);
 }
 
@@ -108,6 +111,11 @@ function resistBpOf(state: GameState, combat: CombatState, side: 0 | 1): number 
   if (!hero) return 0;
   const bp = heroCombatBonuses(hero).resistBp;
   return bp < 0 ? 0 : bp > 7500 ? 7500 : bp;
+}
+
+/** Ce qu'une cible encaisse vraiment, résistance de son capitaine déduite. */
+export function degatsDuSort(state: GameState, combat: CombatState, cible: CombatUnit, bruts: number): number {
+  return Math.max(0, Math.floor((bruts * (10000 - resistBpOf(state, combat, cible.side))) / 10000));
 }
 
 /* ─────────────────────────────── Ciblage ────────────────────────────────── */
@@ -225,8 +233,7 @@ export function castCombatSpell(
         const raw = effect.base + effect.perMystique * power;
         for (const u of units) {
           if (u.side === side && spell.target !== 'battlefield') continue;
-          const resist = resistBpOf(state, combat, u.side);
-          const dmg = Math.max(0, Math.floor((raw * (10000 - resist)) / 10000));
+          const dmg = degatsDuSort(state, combat, u, raw);
           if (dmg <= 0) continue;
           const res = applyDamage(u, dmg);
           totalDamage += dmg;

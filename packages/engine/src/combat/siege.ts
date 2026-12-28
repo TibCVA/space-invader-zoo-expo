@@ -129,6 +129,7 @@ export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_P
   const solide = (hp: number): number => Math.floor((hp * palier) / 10000);
   const wallHp = solide(faction === 'granit' ? COMBAT_TUNING.wallSegmentHp : Math.floor((COMBAT_TUNING.wallSegmentHp * 8500) / 10000));
   const gateHp = solide(COMBAT_TUNING.gateHp);
+  const tourHp = Math.floor((COMBAT_TUNING.towerHp * regles(combat).ouvragesBp) / 10000);
 
   for (let s = 0; s < SIEGE_SEGMENT_ROWS.length; s++) {
     for (const at of segmentHexes(s)) {
@@ -160,8 +161,8 @@ export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_P
       at: { col: at.col, row: at.row },
       kind: 'tour',
       state: 0,
-      hp: COMBAT_TUNING.towerHp,
-      hpMax: COMBAT_TUNING.towerHp,
+      hp: tourHp,
+      hpMax: tourHp,
       blocksMove: true,
       blocksSight: false,
     });
@@ -302,6 +303,7 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
   const targets = livingUnits(combat, 0);
   if (targets.length === 0) return;
 
+  const { degatsDesTours } = regles(combat);
   for (const at of SIEGE_TOWERS) {
     const tower = fortificationAt(combat, at);
     if (!tower || tower.state === 2) continue;
@@ -316,7 +318,7 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
       }
     }
     if (!best) continue;
-    const res = applyDamage(best, COMBAT_TUNING.towerDamage);
+    const res = applyDamage(best, degatsDesTours);
     pushLog(
       combat,
       events,
@@ -335,7 +337,7 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
        */
       {
         cible: best.uid,
-        degats: COMBAT_TUNING.towerDamage,
+        degats: degatsDesTours,
         pertes: res.kills,
         tourCol: at.col,
         tourRow: at.row,
@@ -346,10 +348,11 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
 
 /* ────────────────────────────── La catapulte ────────────────────────────── */
 
-/** Sans consigne : la porte, puis ce qui la borde, puis les pans du nord et du sud. */
+/** Sans consigne : la porte et ce qui la borde, puis les tours qui tirent, puis les pans du nord et du sud. */
 const ORDRE_DE_TIR: readonly HexCoord[] = [
   { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW },
   { col: SIEGE_WALL_COL, row: 4 },
+  ...SIEGE_TOWERS,
   { col: SIEGE_WALL_COL, row: 2 },
   { col: SIEGE_WALL_COL, row: 8 },
 ];

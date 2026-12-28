@@ -19,8 +19,10 @@ export interface Regles {
   readonly colonnesDeDepart: readonly [number, number, number, number] | null;
   /** L'assaillant d'un siège reçoit une catapulte : chance de toucher, et dégâts à l'ouvrage. */
   readonly catapulte: { readonly precisionBp: number; readonly degats: number } | null;
-  /** Solidité des murs et des portes, 10000 = celle d'avant. */
+  /** Solidité des murs, des portes et des tours, 10000 = celle d'avant. */
   readonly ouvragesBp: number;
+  /** Ce que chaque tour inflige à chaque round. */
+  readonly degatsDesTours: number;
   /** Un capitaine peut fuir : il perd son armée, pas ses trésors. */
   readonly fuite: boolean;
   /** L'ordinateur pèse le danger, attend son heure et compte son mana. */
@@ -43,6 +45,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     colonnesDeDepart: null,
     catapulte: null,
     ouvragesBp: 10000,
+    degatsDesTours: 42,
     fuite: false,
     ordinateurAvise: false,
     moralBp: 1500,
@@ -54,8 +57,9 @@ const REGLES: Readonly<Record<number, Regles>> = {
     numero: 2,
     sortGratuit: true,
     colonnesDeDepart: [2, 3, 5, 7],
-    catapulte: { precisionBp: 7000, degats: 320 },
-    ouvragesBp: 6000,
+    catapulte: { precisionBp: 8000, degats: 400 },
+    ouvragesBp: 5000,
+    degatsDesTours: 25,
     fuite: true,
     ordinateurAvise: true,
     moralBp: 600,

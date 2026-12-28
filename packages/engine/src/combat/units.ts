@@ -84,7 +84,6 @@ export const COMBAT_TUNING = {
   /** Solidité des murs et de la porte : palissade, rempart, tours de guet, château. */
   wallTierBp: [4500, 7500, 10000, 13000],
   towerHp: 600,
-  towerDamage: 42,
   siegeRangedPenaltyBp: -2500,
 
   /** Poison, ralentissement. */
@@ -201,6 +200,11 @@ export function hexBlocksSight(combat: CombatState, at: HexCoord): boolean {
   if (!o) return false;
   if (o.state === 2) return false;
   return o.blocksSight;
+}
+
+/** La porte ou un pan de mur est à terre. */
+export function muraillePercee(combat: CombatState): boolean {
+  return combat.obstacles.some((o) => (o.kind === 'porte' || o.kind === 'mur') && o.state === 2);
 }
 
 /** Une pile peut-elle stationner avec sa tête en `head` ? */

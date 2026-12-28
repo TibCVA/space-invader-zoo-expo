@@ -34,6 +34,7 @@ import {
   hasAbility,
   hasEffect,
   hexBlocksSight,
+  muraillePercee,
   unitDef,
   unitHexes,
   unitMaxHp,
@@ -260,7 +261,8 @@ export function planDamage(
     if (hasEffect(attacker, FX.height)) {
       add('Mémoire de la Forêt : tir en surplomb', COMBAT_TUNING.heightRangedBp);
     }
-    if (combat.siege && attacker.side === 0 && !opts.versusWall) {
+    /* Par la brèche qu'ouvre la catapulte, les tireurs voient dans la cour. */
+    if (combat.siege && attacker.side === 0 && !opts.versusWall && !(combat.catapulte && muraillePercee(combat))) {
       add('Siège : tir par-dessus le rempart', COMBAT_TUNING.siegeRangedPenaltyBp);
     }
   }
