@@ -298,10 +298,14 @@ function Reperes({ g, t, ouvrir }: { g: GameState; t: TownState; ouvrir: (id: Bu
   useEffect(() => {
     const c = regie().cite;
     if (!c) return;
+    let [pris, ecran]: [DOMRect[], string] = [[], ''];
     c.evenements.image = () => {
+      if (ecran !== (ecran = `${innerWidth} ${innerHeight}`)) pris = ['.tete', '.cite-nom'].flatMap((s) => document.querySelector(s)?.getBoundingClientRect() ?? []);
       for (const b of boite.current?.children ?? []) {
         const e = b as HTMLElement;
         const a = c.chantier(e.dataset.chantier!);
+        /* une épingle ne se cache pas sous la barre du haut ni ne masque le revenu : elle se plante juste dessous */
+        if (a) for (const r of pris) if (a.x > r.left - 12 && a.x < r.right + 12 && a.y > r.top && a.y < r.bottom + 38) a.y = r.bottom + 38;
         e.style.transform = a ? `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)` : 'scale(0)';
       }
     };

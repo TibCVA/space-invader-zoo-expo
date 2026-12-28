@@ -201,9 +201,14 @@ export class Ouvrage {
     return this.groupe.position.clone().setX(this.groupe.position.x + k * this.large);
   }
 
+  /** Un point du dessin, dans le monde : `u, v` en parts de l'image, y vers le bas. */
+  point(u: number, v: number): THREE.Vector3 {
+    return this.mesh.localToWorld(new THREE.Vector3((u - 0.5) * this.forme.l, 0, 0)).addScaledVector(HAUT, (1 - PIED - v) * this.forme.h * this.large);
+  }
+
   /** Sommet du dessin, dans le monde : là se pose l'étiquette. */
   sommet(marge = 0): THREE.Vector3 {
-    return this.mesh.localToWorld(new THREE.Vector3(((this.forme.gauche + this.forme.droite) / 2 - 0.5) * this.forme.l, 0, 0)).add(new THREE.Vector3(0, Math.cos(PLONGEE), -Math.sin(PLONGEE)).multiplyScalar((1 - PIED - this.forme.haut + marge) * this.forme.h * this.large));
+    return this.point((this.forme.gauche + this.forme.droite) / 2, this.forme.haut - marge);
   }
 
   /** Le rayon touche-t-il le dessin, et non le vide autour ? */

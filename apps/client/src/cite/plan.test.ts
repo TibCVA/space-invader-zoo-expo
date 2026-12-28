@@ -88,6 +88,11 @@ describe.each([
     }
   });
 
+  it('couronne le château d’un donjon bien plus grand que celui de la citadelle', () => {
+    const large = (d: string): number => plan.murs.find((m) => m.dessin === d)!.p.w;
+    expect(large('donjon-chateau')).toBeGreaterThan(large('donjon-citadelle') * 1.4);
+  });
+
   it('referme la ligne avant : chaque bout de mur rejoint une tour, la porte, un autre mur ou le bord', () => {
     const { murs, courtines } = enceinte(2);
     const bouts = courtines.filter((c) => !c.des || c.jusque || c.des === 2).flatMap((c) => [c.pts[0]!, c.pts[c.pts.length - 1]!]);

@@ -478,14 +478,14 @@ def granit_enceinte_5():
             pans(o, l, 1.15, 0.72, (dx, 2.42, 0.12), nu=2, nv=2, debord=0.16, rive=0.02, fait=0.15, creux=0)
             if 0 < i < 6 and i != 3:
                 o.banniere(0.66, 1.35, (0, 1.62, 0.52))
-    # la barbacane
+    # la barbacane, serrée contre la porte : devant elle passent les héros (une case vaut 4,3 m, leur dessin se dresse à 6,5 m)
     for s in (-1, 1):
-        tour_ronde(o, 0.72, 2.0, (s * 1.45, 0, 6.35), n=9, toit=1.7, dents=6)
-        o.pave(0.42, 1.55, 0.9, 'moellon', GRANIT, (s * 1.35, -0.2, 5.8), biseau=0.03)
-    o.prisme([(-0.95, 2.35), (-0.95, 1.35)] + [(0.7 * math.cos(q), 1.35 + 0.62 * math.sin(q)) for q in np.linspace(math.pi, 0, 7)] + [(0.95, 1.35), (0.95, 2.35)], 0.55, 'moellon', GRANIT, (0, 0, 6.35))
-    pans(o, 1.6, 0.7, 0.45, (0, 2.32, 6.35), nu=2, nv=2, debord=0.14, rive=0.02, fait=0.14, creux=0)
-    o.pave(1.5, 0.12, 0.9, 'planche', 0xC79A66, (0, 0.05, 7.0), biseau=0)
-    o.prisme([(-0.28, 0.6), (-0.28, 0.22), (0, 0), (0.28, 0.22), (0.28, 0.6)], 0.1, 'or', OR, (0, 1.98, 6.64))
+        tour_ronde(o, 0.6, 1.9, (s * 1.45, 0, 5.62), n=9, toit=1.6, dents=6)
+        o.pave(0.42, 1.55, 0.9, 'moellon', GRANIT, (s * 1.35, -0.2, 5.1), biseau=0.03)
+    o.prisme([(-0.95, 2.35), (-0.95, 1.35)] + [(0.7 * math.cos(q), 1.35 + 0.62 * math.sin(q)) for q in np.linspace(math.pi, 0, 7)] + [(0.95, 1.35), (0.95, 2.35)], 0.55, 'moellon', GRANIT, (0, 0, 5.75))
+    pans(o, 1.6, 0.7, 0.45, (0, 2.32, 5.75), nu=2, nv=2, debord=0.14, rive=0.02, fait=0.14, creux=0)
+    o.pave(1.5, 0.12, 0.9, 'planche', 0xC79A66, (0, 0.05, 6.35), biseau=0)
+    o.prisme([(-0.28, 0.6), (-0.28, 0.22), (0, 0), (0.28, 0.22), (0.28, 0.6)], 0.1, 'or', OR, (0, 1.98, 6.04))
     # l'or : un cercle sous chaque toit, de grands étendards aux sommets, une bannière au front des tours
     for x, z in COINS:
         q, w, h = x * 1.06, z * 1.06, 3.0 if z > 0 else 3.3
@@ -670,11 +670,12 @@ def ermitage_enceinte_5():
     for i in range(7):
         o.pave(1.7, 0.12, 0.27, 'planche', 0xD5AC74, (0, 0.24 + 0.2 * math.sin(math.pi * (i + 0.5) / 7), 5.5 + i * 0.3), biseau=0)
     for s in (-1, 1):
-        o.tube([(s * 0.9, 0.7, 5.5), (s * 0.95, 0.95, 6.3), (s * 0.9, 0.6, 7.2)], 0.08, 'bois', 0xE8CFA2, 5)
-        for z in (5.6, 7.15):
-            o.pave(0.18, 1.0, 0.18, 'bois', 0xE8CFA2, (s * 0.92, -0.1, z), biseau=0)
-        o.pave(0.14, 1.7, 0.14, 'bois_sombre', at=(s * 1.25, -0.1, 7.1), biseau=0)
-        o.lanterne((s * 1.25, 1.75, 7.25), 1.7)
+        o.tube([(s * 0.9, 0.8, 5.5), (s * 0.95, 0.75, 6.3), (s * 0.9, 0.35, 7.2)], 0.08, 'bois', 0xE8CFA2, 5)
+        for z, h in ((5.6, 1.0), (7.15, 0.55)):
+            o.pave(0.18, h, 0.18, 'bois', 0xE8CFA2, (s * 0.92, -0.1, z), biseau=0)
+        # les lanternes restent contre la porte : le bout du pont, un héros s'y tient
+        o.pave(0.14, 1.7, 0.14, 'bois_sombre', at=(s * 1.25, -0.1, 6.05), biseau=0)
+        o.lanterne((s * 1.25, 1.75, 6.2), 1.7)
     # les cascades tombent des tours de devant dans la douve
     for x, z in (COINS[0], COINS[5]):
         a = math.degrees(math.atan2(x, z))
