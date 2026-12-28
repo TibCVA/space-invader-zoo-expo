@@ -3,6 +3,7 @@ import { CREATURE_LIST } from '@auvergne/content';
 import { describe, expect, it } from 'vitest';
 import { ANATOMIES } from './anatomie.js';
 import { pleins } from './figurine.js';
+import { plat } from './modeles.js';
 
 const IMAGES = Object.keys(import.meta.glob('../../public/img/creatures/**/*.webp')).join();
 const NOMS = [...CREATURE_LIST.map((c) => c.id), 'heros_ermitage'];
@@ -20,6 +21,11 @@ describe('les figures peintes', () => {
       expect(Math.abs(px)).toBeLessThan(0.5);
       expect(l).toBeGreaterThan(0.01);
     }
+  });
+
+  it('sans son relief, une figure perd son contour, elle ne devient pas un carré noir', () => {
+    /* bleu : l'étoffe ; alpha : le champ de contour, qui encre toute la toile s'il est plein */
+    expect([...(plat().image.data as Uint8Array)].slice(2)).toEqual([0, 0]);
   });
 
   it('le doigt posé entre les jambes touche la troupe, posé sous l’aile il touche le sol', () => {

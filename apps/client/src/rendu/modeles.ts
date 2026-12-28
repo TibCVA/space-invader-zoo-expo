@@ -38,9 +38,10 @@ export function dessin(nom: string): string {
 export const PENTE = 0.35;
 const [CP, SP] = [Math.cos(PENTE).toFixed(4), Math.sin(PENTE).toFixed(4)];
 let neutre: THREE.DataTexture | null = null;
-function plat(): THREE.Texture {
+/** Relief de secours, si le vrai n'arrive pas : ni bosse, ni étoffe, ni contour. */
+export function plat(): THREE.DataTexture {
   if (!neutre) {
-    neutre = new THREE.DataTexture(new Uint8Array([128, 255, 0, 255]), 1, 1);
+    neutre = new THREE.DataTexture(new Uint8Array([128, 255, 0, 0]), 1, 1);
     neutre.needsUpdate = true;
   }
   return neutre;

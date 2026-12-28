@@ -1071,11 +1071,11 @@ export class SceneCombat implements Tableau {
       mieux = d;
       u = q.uid;
     }
-    if (u && !dessus) {
-      /* une case vide derrière une aile ou une cape reste à prendre : seul le corps l'emporte sur elle */
-      const c = this.piles.get(u)!.groupe.position;
-      const q = ray.at(mieux, new THREE.Vector3());
-      if (Math.abs((q.x - c.x) * Math.cos(vue.azimut) - (q.z - c.z) * Math.sin(vue.azimut)) > PAS * 0.36) u = null;
+    if (u && u !== dessus) {
+      /* derrière une aile, une cape ou un casque, la case reste à prendre : seul le corps l'emporte sur elle */
+      const { groupe, h: haut } = this.piles.get(u)!;
+      const q = ray.at(mieux, new THREE.Vector3()).sub(groupe.position);
+      if (Math.abs(q.x * Math.cos(vue.azimut) - q.z * Math.sin(vue.azimut)) > PAS * 0.36 || (dessus && q.y > haut * 0.6)) u = null;
     }
     u ??= dessus;
     return { h: u ? this.piles.get(u)!.hex : h, u, p };
