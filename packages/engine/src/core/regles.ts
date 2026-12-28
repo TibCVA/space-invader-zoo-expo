@@ -43,6 +43,8 @@ export interface Regles {
   readonly ouvragesBp: number;
   /** Ce que chaque tour inflige à chaque round : un socle, et une part des points de vie de l'armée qui assiège. */
   readonly traitDesTours: { readonly socle: number; readonly partBp: number };
+  /** Le joueur présent peut livrer lui-même la bataille qu'un ordinateur vient lui chercher. */
+  readonly defenseJouee: boolean;
   /** Un capitaine peut fuir : il perd son armée, pas ses trésors. */
   readonly fuite: boolean;
   /** L'ordinateur pèse le danger, attend son heure et compte son mana. */
@@ -85,6 +87,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     catapulte: null,
     ouvragesBp: 10000,
     traitDesTours: { socle: 42, partBp: 0 },
+    defenseJouee: false,
     fuite: false,
     ordinateurAvise: false,
     moralBp: 1500,
@@ -102,6 +105,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     catapulte: { precisionBp: 8000, degats: 400 },
     ouvragesBp: 5000,
     traitDesTours: { socle: 0, partBp: 40 },
+    defenseJouee: true,
     fuite: true,
     ordinateurAvise: true,
     moralBp: 600,

@@ -1,6 +1,6 @@
 /** Fait jouer une bannière de l'ordinateur sans bloquer l'écran, ou dans l'écran si l'appareil ne sait pas faire autrement. */
 import type { GameState, PlayerId, WorldMap } from '@auvergne/engine';
-import type { TourJoue } from '@auvergne/bots';
+import type { OptionsDeTour, TourJoue } from '@auvergne/bots';
 
 /** Passé ce délai, on n'attend plus l'ouvrier : le tour se joue ici, un peu saccadé, mais il se joue. */
 const PATIENCE = 20_000;
@@ -25,14 +25,14 @@ function renvoyer(): void {
   monde = null;
 }
 
-export async function jouerTourIa(game: GameState, world: WorldMap, joueur: PlayerId): Promise<TourJoue> {
+export async function jouerTourIa(game: GameState, world: WorldMap, joueur: PlayerId, options?: OptionsDeTour): Promise<TourJoue> {
   const w = embaucher();
-  const tour = w ? await demander(w, game, world, joueur) : null;
+  const tour = w ? await demander(w, game, world, joueur, options) : null;
   if (tour) return tour;
-  return (await import('@auvergne/bots')).jouerTour(game, world, joueur);
+  return (await import('@auvergne/bots')).jouerTour(game, world, joueur, options);
 }
 
-function demander(w: Worker, game: GameState, world: WorldMap, joueur: PlayerId): Promise<TourJoue | null> {
+function demander(w: Worker, game: GameState, world: WorldMap, joueur: PlayerId, options?: OptionsDeTour): Promise<TourJoue | null> {
   const id = ++numero;
   return new Promise((rendre) => {
     const finir = (tour: TourJoue | null): void => {
@@ -50,7 +50,7 @@ function demander(w: Worker, game: GameState, world: WorldMap, joueur: PlayerId)
     w.addEventListener('message', recu);
     w.addEventListener('error', rate);
     try {
-      w.postMessage({ id, game, joueur, ...(monde === world ? {} : { world }) });
+      w.postMessage({ id, game, joueur, options, ...(monde === world ? {} : { world }) });
       monde = world;
     } catch {
       rate();

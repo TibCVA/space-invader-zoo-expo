@@ -53,6 +53,7 @@ import { evaluatePosition } from './evaluate.js';
 import { fallbackHome, rankTargets, type Target } from './explore.js';
 import { hasTroops, meneLaCampagne, planEquip, planGarrisonTransfers, planHire, planLevelUp, planRegroup } from './hero.js';
 import { botProfile, type BotProfile } from './profiles.js';
+import { veutLivrer, type Veille } from './remparts.js';
 import { cEstLaRuee, profilDuJour } from './soiree.js';
 import { objectiveForRole, planStrategy, shouldRetreat, type StrategyPlan } from './strategy.js';
 
@@ -60,6 +61,7 @@ import { objectiveForRole, planStrategy, shouldRetreat, type StrategyPlan } from
 
 export { BOT_PROFILES, BOT_PROFILE_IDS, botProfile } from './profiles.js';
 export { finirLeTour, jouerTour, type TourJoue } from './tour.js';
+export { APPELS_PAR_JOUR, veutLivrer, type Defense, type Veille } from './remparts.js';
 export type {
   BotProfile,
   BotProfileId,
@@ -145,6 +147,9 @@ interface Planner {
   repris: Set<string>;
   /** motifs des refus, pour le diagnostic (voir `BotTurn.refused`) */
   refused: { command: Command; error: string }[];
+  veille: Veille | undefined;
+  /** le joueur qu'on attend aux remparts : jusqu'à la fin de sa bataille, cette maison ne fait plus rien */
+  attend: PlayerId | null;
 }
 
 function cellKey(at: MapCoord): string {
@@ -216,10 +221,14 @@ import { applyCommand as applyCommandRef } from '@auvergne/engine';
 
 /* ── Combats ─────────────────────────────────────────────────────────────── */
 
-/** Résout automatiquement tout combat en cours, dans la limite du budget. */
+/** Résout automatiquement tout combat en cours, dans la limite du budget, sauf si quelqu'un vient le livrer lui-même. */
 function resolveBattles(planner: Planner): void {
   let guard = 0;
   while (planner.state.phase === 'combat' && guard < BUDGET.battles) {
+    if (planner.veille && veutLivrer(planner.state, planner.veille)) {
+      planner.attend = planner.state.combat?.defender.player ?? null;
+      return;
+    }
     guard++;
     planner.battles++;
     if (!emit(planner, { type: 'AutoResolveCombat' })) break;
@@ -348,7 +357,7 @@ function phaseMovement(planner: Planner): void {
       if (hero.movement < 70 || planner.paths >= BUDGET.paths) break;
       if (!moveOneHero(planner, hero, maxWeeks)) break;
       resolveBattles(planner);
-      if (isOver(planner)) return;
+      if (isOver(planner) || planner.attend) return;
       const apres = planner.state.heroes[uid];
       const cite = apres?.inTown ? planner.state.towns[apres.inTown] : null;
       if (cite && cite.owner === planner.player) escale(planner, cite.uid);
@@ -446,6 +455,15 @@ export interface BotTurn {
   refusals: number;
   /** motifs des refus, dans l'ordre, pour le diagnostic */
   refused: { command: Command; error: string }[];
+  /** le tour s'est arrêté sur une bataille que ce joueur veut livrer lui-même */
+  attend: PlayerId | null;
+}
+
+export interface OptionsDeTour {
+  /** qui est là pour se défendre ; absent, toutes les batailles vont aux capitaines */
+  veille?: Veille;
+  /** ce tour s'était arrêté sur une bataille : les cités ont déjà eu leur journée, on se remet en route */
+  reprise?: boolean;
 }
 
 /**
@@ -456,7 +474,7 @@ export interface BotTurn {
  * de simulation réutilise l'état pour ne pas payer deux fois chaque
  * `applyCommand`.
  */
-export function runBotTurn(state: GameState, world: WorldMap, player: PlayerId): BotTurn {
+export function runBotTurn(state: GameState, world: WorldMap, player: PlayerId, { veille, reprise = false }: OptionsDeTour = {}): BotTurn {
   const profile = profilDuJour(state, botProfile(state.players[player]?.aiProfile));
   const sim = cloneState(state);
   const view = perceive(sim, world, player);
@@ -478,6 +496,8 @@ export function runBotTurn(state: GameState, world: WorldMap, player: PlayerId):
     claimed: new Set<string>(),
     repris: new Set<string>(),
     refused: [],
+    veille,
+    attend: null,
   };
 
   const alive = sim.players[player]?.alive === true;
@@ -491,24 +511,27 @@ export function runBotTurn(state: GameState, world: WorldMap, player: PlayerId):
       battles: 0,
       refusals: planner.refusals,
       refused: planner.refused,
+      attend: null,
     };
   }
 
   // Un combat laissé en suspens passe avant tout le reste.
   resolveBattles(planner);
 
-  if (sim.activePlayer === player && !isOver(planner)) {
+  if (sim.activePlayer === player && !isOver(planner) && !planner.attend) {
     phaseHeroes(planner);
-    phaseTowns(planner);
+    if (!reprise) phaseTowns(planner);
     // Les rôles sont recalculés une fois les recrues versées : le héros de
     // tête n'est pas forcément celui du matin.
     planner.plan = planStrategy(planner.state, world, planner.view, profile);
     planner.refusDePhase = 0;
     phaseMovement(planner);
-    planner.refusDePhase = 0;
-    // Dernier passage d'intendance : les combats ont pu donner des niveaux.
-    phaseHeroes(planner);
-    if (!isOver(planner)) emit(planner, { type: 'EndTurn' });
+    if (!planner.attend) {
+      planner.refusDePhase = 0;
+      // Dernier passage d'intendance : les combats ont pu donner des niveaux.
+      phaseHeroes(planner);
+      if (!isOver(planner)) emit(planner, { type: 'EndTurn' });
+    }
   }
 
   return {
@@ -520,6 +543,7 @@ export function runBotTurn(state: GameState, world: WorldMap, player: PlayerId):
     battles: planner.battles,
     refusals: planner.refusals,
     refused: planner.refused,
+    attend: planner.attend,
   };
 }
 

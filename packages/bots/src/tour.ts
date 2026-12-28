@@ -1,20 +1,25 @@
 /** Un tour d'ordinateur, du début à la fin : le même au serveur, à côté de l'écran ou, faute de mieux, dedans. */
 import { applyCommand } from '@auvergne/engine';
 import type { GameEvent, GameState, PlayerId, WorldMap } from '@auvergne/engine';
-import { runBotTurn } from './index.js';
+import { runBotTurn, type OptionsDeTour } from './index.js';
 
 export interface TourJoue {
   state: GameState;
   events: GameEvent[];
   /** l'ordinateur s'est emmêlé : on lui a fait passer la main pour que la partie continue */
   secours: boolean;
+  /** ce joueur est appelé aux remparts : le tour reprendra, avec `reprise`, une fois sa bataille finie */
+  attend: PlayerId | null;
 }
 
-export function jouerTour(game: GameState, world: WorldMap, joueur: PlayerId): TourJoue {
+/** Sans options, le tour va au bout quoi qu'il arrive : c'est ce qu'il faut au serveur, qui n'attend personne. */
+export function jouerTour(game: GameState, world: WorldMap, joueur: PlayerId, options?: OptionsDeTour): TourJoue {
   let { state, events } = { state: game, events: [] as GameEvent[] };
   let secours = false;
   try {
-    ({ state, events } = runBotTurn(game, world, joueur));
+    const tour = runBotTurn(game, world, joueur, options);
+    if (tour.attend) return { state: tour.state, events: tour.events, secours, attend: tour.attend };
+    ({ state, events } = tour);
   } catch {
     secours = true;
   }
@@ -23,7 +28,7 @@ export function jouerTour(game: GameState, world: WorldMap, joueur: PlayerId): T
     const fin = finirLeTour(state, world);
     ({ state, events } = { state: fin.state, events: [...events, ...fin.events] });
   }
-  return { state, events, secours };
+  return { state, events, secours, attend: null };
 }
 
 /** Rend la main sans rien jouer. Une bataille en cours est d'abord réglée par les capitaines. */
