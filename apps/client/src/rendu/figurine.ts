@@ -320,7 +320,7 @@ export class Figurine {
     if (!m.peint) mat.metalness = 0.35;
     else {
       /* fondue dans le décor plutôt que découpée : après tout ce qui est posé au sol, avant la fumée et les éclats */
-      Object.assign(mat, { transparent: true, forceSinglePass: true, alphaToCoverage: false, alphaTest: 0.04, polygonOffsetUnits: -1500 });
+      Object.assign(mat, { transparent: true, forceSinglePass: true, alphaToCoverage: false, alphaTest: 0.04 });
     }
     habiller(mat, habit);
     const mesh = new THREE.Mesh(m.geometrie, mat);
@@ -413,13 +413,11 @@ export class Figurine {
       }
     }
     v.u.uFondu.value = (quitte ? smoothstep(k, 0, 0.55) : 1) * this.presence;
-    /* deux toiles au même endroit : la neuve passe devant, sans que la fumée qu'elles cachent les traverse */
+    /* deux toiles au même endroit : seule la neuve tient sa place en profondeur, l'ancienne ne doit rien lui cacher */
     for (const t of [quitte, v]) {
       if (!t || t === this.toiles.chute) continue;
-      const dessus = t === v && this.quitte !== null;
-      t.mesh.material.depthWrite = this.presence > 0.99;
-      t.mesh.material.polygonOffset = dessus;
-      t.mesh.renderOrder = dessus ? 5.01 : 5;
+      t.mesh.material.depthWrite = t !== this.quitte && this.presence > 0.99;
+      t.mesh.renderOrder = t === v && this.quitte ? 5.01 : 5;
     }
   }
 
