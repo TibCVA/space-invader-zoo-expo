@@ -216,6 +216,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (quoi === '') {
     const depart = Date.now();
     console.log(`Le banc des batailles, règles ${regles}. « ! » : hors de la fourchette visée. Effectifs variés de 15 % en plus ou en moins.`);
+    if (n <= 24) console.log('À lire à la louche : ± 8 points en prairie, ± 10 pour les mages, ± 14 pour les sièges, ± 20 ailleurs. Pour trancher, --n 100.');
     for (const texte of await enParallele(args)) process.stdout.write(texte);
     console.log(`\n${((Date.now() - depart) / 1000).toFixed(0)} s`);
   } else {
