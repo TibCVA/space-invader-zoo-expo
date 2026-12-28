@@ -191,7 +191,42 @@ RETOUCHES: dict[str, dict] = {}
 
 
 def r(nom, **o):
-    RETOUCHES[nom] = o
+    RETOUCHES.setdefault(nom, {}).update(o)
+
+
+r('granit_t2_frappe', echelle=1.1)
+r('granit_t2_chute', echelle=1.12)
+r('ermitage_t3_frappe', echelle=1.25)
+r('ermitage_t3_chute', echelle=1.15)
+r('granit_t7_frappe', echelle=1.16)
+r('granit_t7_chute', echelle=1.08)
+# cavaliers : jambe arrière proche, arrière lointaine, puis les deux de devant
+r('heros_agathe', membres=[(270, 680, 95, 875, 38, 0), (330, 715, 160, 905, 38, .5), (660, 680, 900, 915, 42, .85), (750, 640, 745, 810, 40, .35)])
+r('heros_josephine', membres=[(200, 690, 150, 885, 50, 0), (330, 700, 385, 880, 48, .5), (680, 690, 765, 905, 55, .85), (590, 740, 500, 870, 45, .35)])
+r('heros_paul', membres=[(260, 700, 185, 895, 48, 0), (390, 700, 480, 880, 48, .5), (605, 660, 600, 905, 50, .85), (800, 600, 770, 770, 48, .35)])
+r('heros_anastasia', membres=[(290, 690, 225, 885, 44, 0), (430, 700, 500, 865, 44, .5), (700, 690, 665, 895, 44, .85), (790, 650, 855, 840, 44, .35)])
+r('heros_auguste', membres=[(330, 700, 240, 890, 46, 0), (460, 710, 545, 885, 46, .5), (730, 650, 820, 895, 46, .85), (820, 610, 830, 740, 46, .35)])
+r('heros_caroline', membres=[(290, 670, 205, 890, 42, 0), (345, 680, 435, 885, 42, .5), (650, 700, 620, 895, 42, .85), (740, 660, 770, 845, 42, .35)])
+r('heros_clotilde', membres=[(270, 660, 95, 810, 45, 0), (380, 690, 225, 810, 45, .5), (790, 700, 910, 895, 45, .85)])
+r('heros_georges', membres=[(290, 690, 210, 890, 58, 0), (410, 700, 470, 875, 58, .5), (660, 710, 635, 890, 58, .85), (740, 680, 870, 895, 58, .35)])
+r('heros_loic', membres=[(270, 720, 185, 885, 44, 0), (340, 690, 410, 900, 44, .5), (730, 700, 820, 900, 44, .85), (640, 740, 540, 870, 44, .35)])
+r('heros_matthieu', membres=[(300, 690, 200, 890, 44, 0), (400, 700, 455, 880, 44, .5), (690, 700, 635, 900, 44, .85), (790, 680, 875, 880, 44, .35)])
+r('heros_thibaut', membres=[(300, 690, 220, 885, 52, 0), (410, 700, 465, 880, 52, .5), (690, 680, 810, 900, 52, .85), (610, 700, 565, 895, 52, .35)])
+r('heros_thomas', membres=[(270, 700, 180, 890, 48, 0), (390, 720, 495, 875, 48, .5), (610, 680, 620, 900, 48, .85), (800, 620, 780, 770, 48, .35)])
+r('heros_alice', membres=[(190, 700, 80, 875, 50, 0), (330, 730, 400, 860, 50, .5), (700, 740, 840, 895, 50, .85), (690, 770, 670, 840, 50, .35)])
+r('heros_come', membres=[(320, 690, 235, 890, 40, 0), (420, 700, 455, 870, 40, .5), (670, 700, 610, 895, 40, .85), (720, 650, 785, 845, 40, .35)])
+r('heros_gustave', membres=[(180, 700, 120, 880, 60, 0), (320, 710, 385, 860, 60, .5), (680, 690, 800, 890, 60, .85), (590, 750, 510, 840, 60, .35)])
+r('heros_ines', membres=[(310, 690, 250, 890, 44, 0), (400, 720, 470, 880, 44, .5), (620, 700, 610, 895, 44, .85), (750, 690, 755, 850, 44, .35)])
+r('heros_jean', membres=[(200, 700, 140, 870, 52, 0), (370, 710, 425, 860, 52, .5), (670, 680, 820, 890, 52, .85), (560, 720, 560, 870, 52, .35)])
+r('heros_jules', membres=[(290, 690, 195, 890, 46, 0), (400, 700, 415, 870, 46, .5), (740, 670, 880, 895, 46, .85), (700, 700, 580, 860, 46, .35)])
+r('heros_lise', membres=[(250, 670, 145, 875, 44, 0), (400, 700, 505, 860, 44, .5), (770, 690, 870, 895, 44, .85), (800, 640, 860, 815, 44, .35)])
+r('heros_mathilde', membres=[(210, 690, 190, 885, 50, 0), (350, 710, 395, 860, 50, .5), (680, 690, 815, 895, 50, .85), (560, 720, 505, 885, 50, .35)])
+r('heros_roxane', membres=[(290, 680, 225, 885, 40, 0), (380, 690, 405, 870, 40, .5), (660, 680, 820, 895, 40, .85), (590, 690, 545, 895, 40, .35)])
+# leur cape tire vers le vermillon ; leur monture n'a rien de roux, tout le rouge est donc de l'étoffe
+for _n in ('auguste', 'loic'):
+    r(f'heros_{_n}', teint=[('rouge', None)])
+# son cheval est fait d'eau : seul le vert franc de la cape et du tapis se teint
+r('heros_lise', teint=[('sapin', None)])
 
 
 def _vague4():
@@ -199,7 +234,7 @@ def _vague4():
     for dessin in sorted(d[:-5] for d in (os.listdir(ici) if os.path.isdir(ici) else []) if d.endswith('.webp')):
         a, _, b = dessin.partition('-')
         if a == 'cavalier':
-            nom, o = f'heros_{b}', dict(teint=[('violet' if b == 'jules' else 'vert' if b in ERMITAGE else 'rouge', None)], **({'violet': 0.22} if b == 'jules' else {}))
+            nom, o = f'heros_{b}', dict(teint=[('violet' if b == 'jules' else 'vert' if b in ERMITAGE else 'cramoisi', None)], **({'violet': 0.22} if b == 'jules' else {}))
         elif a in FIGURES and b in ('garde', 'frappe', 'chute'):
             de = FIGURES[a]
             o = dict(comme=a, taille={'garde': 640, 'frappe': 512, 'chute': 448}[b], **({'lueur': de['lueur']} if 'lueur' in de else {}), **({'teint': [(q, None) for q, _ in de['teint'][:1]]} if 'teint' in de else {}))

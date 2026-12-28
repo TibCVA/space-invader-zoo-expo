@@ -2905,6 +2905,249 @@
    "hauteur": 640,
    "octets": 94460,
    "sha256": "b503b3f1be090d8f3858d74d5c64376ea674e9cbc40d2e036efa2cc27a589e44"
+  },
+  {
+   "clef": "creature_granit_t2_frappe",
+   "fichier": "creatures/granit_t2_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 46226,
+   "sha256": "358ded912157e643ed50c97f5abfccf6f85ec72ba6845391fdb4b4c4bc261f17"
+  },
+  {
+   "clef": "creature_granit_t2_chute",
+   "fichier": "creatures/granit_t2_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 28432,
+   "sha256": "7f0f058f062c823f4209659133a7cd49fc30c4673ff42b07bc25b61e5446301e"
+  },
+  {
+   "clef": "creature_ermitage_t3_frappe",
+   "fichier": "creatures/ermitage_t3_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 33056,
+   "sha256": "b738d1ece79e18f10ae80b36dae6e92e520ca435b96823098196f99fa1615b0a"
+  },
+  {
+   "clef": "creature_ermitage_t3_chute",
+   "fichier": "creatures/ermitage_t3_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 34186,
+   "sha256": "f22436a5c454a36595d718e7dde11cedc597673a7dc989a5023c7f9e5b33f7d0"
+  },
+  {
+   "clef": "creature_granit_t7_frappe",
+   "fichier": "creatures/granit_t7_frappe.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 54276,
+   "sha256": "8ce6fe6553ae798175cc5891c6bc0ea7a6cdef1c2fa3f4bee7164f8f13cc2f91"
+  },
+  {
+   "clef": "creature_granit_t7_chute",
+   "fichier": "creatures/granit_t7_chute.webp",
+   "categorie": "creature",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 43026,
+   "sha256": "81611c3606c3dbac4662707fd84a97c973370d47ea23edde4c6cd6a902ae6a47"
+  },
+  {
+   "clef": "creature_heros_agathe",
+   "fichier": "creatures/heros_agathe.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 94122,
+   "sha256": "22706f05d0fd7ab5026d0d95d01ad47bf3040dc6df5d7f74fea95b7bb6274ffe"
+  },
+  {
+   "clef": "creature_heros_josephine",
+   "fichier": "creatures/heros_josephine.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 77170,
+   "sha256": "f4cfccf6db8f79c7bf1581072c93461140f3e08ae1f9a0ad3171573079d6e46a"
+  },
+  {
+   "clef": "creature_heros_paul",
+   "fichier": "creatures/heros_paul.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 79792,
+   "sha256": "d63fd8a1cb244ea7cc2bd8b8206602b2d23e4cec6597774b179398e93cf1ac4d"
+  },
+  {
+   "clef": "creature_heros_anastasia",
+   "fichier": "creatures/heros_anastasia.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 78216,
+   "sha256": "cc1425db3a3da55a0380b6a604d6d1e29f28fb1f396f81cdf1312289e6637713"
+  },
+  {
+   "clef": "creature_heros_auguste",
+   "fichier": "creatures/heros_auguste.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 73512,
+   "sha256": "ac3db586c871526357aba4d4f3c941d71bebb6682aca6a89c4570313521d3392"
+  },
+  {
+   "clef": "creature_heros_caroline",
+   "fichier": "creatures/heros_caroline.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 58998,
+   "sha256": "8d92669019591b2377ad85f2d953f65168bd479417df4a3f3b102ea94ce1c538"
+  },
+  {
+   "clef": "creature_heros_clotilde",
+   "fichier": "creatures/heros_clotilde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 78604,
+   "sha256": "982d725ada7f0b754074e3abf1aa91c6f87b4adc805d5b8906b26b69ee2aa1c5"
+  },
+  {
+   "clef": "creature_heros_georges",
+   "fichier": "creatures/heros_georges.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 83628,
+   "sha256": "6eca3496a4c47ed9f2828fc0c8d9c1d3ea87040e5dd07d0916288b69d2819c7e"
+  },
+  {
+   "clef": "creature_heros_loic",
+   "fichier": "creatures/heros_loic.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 73526,
+   "sha256": "ea8bde15991b3bab013b1ef5ece50beb1991766951d100f24ebb3e3c1c9724d8"
+  },
+  {
+   "clef": "creature_heros_matthieu",
+   "fichier": "creatures/heros_matthieu.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 86966,
+   "sha256": "79cd3ac0801cef7af078a36c62242869e9e23580e65a1c0a12b59b960a9bd721"
+  },
+  {
+   "clef": "creature_heros_thibaut",
+   "fichier": "creatures/heros_thibaut.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 70180,
+   "sha256": "a1b6d8505626ddcb255de25966d19916dce5f4d2fb6044f158c6f0e684c3bdc2"
+  },
+  {
+   "clef": "creature_heros_thomas",
+   "fichier": "creatures/heros_thomas.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 76928,
+   "sha256": "07c4d57f6469d3d10946fd9ebd5a5819d50c09b9bd1f183fa6e565c7af571843"
+  },
+  {
+   "clef": "creature_heros_alice",
+   "fichier": "creatures/heros_alice.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 87926,
+   "sha256": "ed8b223eeb7a973090917459ef1860e00341b1608d69fb329d5e7ae76f0cadab"
+  },
+  {
+   "clef": "creature_heros_come",
+   "fichier": "creatures/heros_come.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 68406,
+   "sha256": "c835324c25af9ee2403c1a3fda9795addbba11d16ed55f8e103b765d42f93b29"
+  },
+  {
+   "clef": "creature_heros_gustave",
+   "fichier": "creatures/heros_gustave.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 92358,
+   "sha256": "87dd307e6a7bd1a662ae828df21ef8ce8ab58a8e50e45367599ab534181b1872"
+  },
+  {
+   "clef": "creature_heros_ines",
+   "fichier": "creatures/heros_ines.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 75512,
+   "sha256": "f27260734ea911e6942b8e28126418f4082428ba5b0ecaacac03c258776b4803"
+  },
+  {
+   "clef": "creature_heros_jean",
+   "fichier": "creatures/heros_jean.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 84872,
+   "sha256": "0cb91fad3a541358fa3c3b294c3e7dcf948df436ad4c32cc94af4930a3687bc0"
+  },
+  {
+   "clef": "creature_heros_jules",
+   "fichier": "creatures/heros_jules.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 82456,
+   "sha256": "d6fb6dfe4999d210d4e13704de19fd05b2fed0d4bde2ceb66eae24537a33a5c2"
+  },
+  {
+   "clef": "creature_heros_lise",
+   "fichier": "creatures/heros_lise.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 82614,
+   "sha256": "dcb8c11bd2d86375c415378c71d8a3bc4d23a705adda4c361dc7f55f6851f8da"
+  },
+  {
+   "clef": "creature_heros_mathilde",
+   "fichier": "creatures/heros_mathilde.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 85884,
+   "sha256": "f634b3eee37f8cd600a8ea30f5eb09dda85287072e2f97fb95472cd7383b5ca4"
+  },
+  {
+   "clef": "creature_heros_roxane",
+   "fichier": "creatures/heros_roxane.webp",
+   "categorie": "creature",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 67262,
+   "sha256": "3f8379820baea6f310d7f3bc96b1335160fc3884d0530c87cf14df4fcdb85811"
   }
  ]
 }

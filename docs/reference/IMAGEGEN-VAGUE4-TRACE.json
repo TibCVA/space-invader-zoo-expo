@@ -1,0 +1,432 @@
+{
+  "version": "4.0.0",
+  "outil": "ImageGen",
+  "note": "Invites et modèles de docs/reference/vague4/consignes.json dans l’ordre indiqué. Export WebP qualité 92 sur fond magenta uni, sans détourage. Le cadrage est ajusté à l’export pour conserver les marges et la ligne de sol.",
+  "entrees": [
+    {
+      "clef": "granit_t2-frappe",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/granit_t2-frappe.webp",
+      "generationId": "exec-85377b39-7e7b-49f9-a129-0b68a530cf8d",
+      "essais": 1,
+      "remarque": "Garde tourné vers la droite, les deux mains levées et la lame abaissée.",
+      "sha256": "ebb8a359d009c98faef874474d0e0455c2234fd99e3d87d4f4462bd768df459b"
+    },
+    {
+      "clef": "granit_t2-chute",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/granit_t2-chute.webp",
+      "generationId": "exec-98cfb1a7-a57f-4c36-ad36-88d955b3cf83",
+      "essais": 3,
+      "generationIds": [
+        "exec-98cfb1a7-a57f-4c36-ad36-88d955b3cf83",
+        "exec-9d8f6648-5a5f-4da7-861b-1cf4c585511a",
+        "exec-6b41d446-3b38-4ce8-828c-c1adf34392a9"
+      ],
+      "remarque": "Premier essai retenu sur trois. Les trois versions donnent des grains de sel isolés à la sortie de la bourse. Le vérificateur en signale 9 sur la version retenue. Le garde est à plat ventre, la tête encore relevée.",
+      "sha256": "1e39a81a38aeaab822bfa2b1f611de53cfa481f585e203b79bf2c9ab32558b84"
+    },
+    {
+      "clef": "ermitage_t3-frappe",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/ermitage_t3-frappe.webp",
+      "generationId": "exec-c9670e6d-243c-47fd-bcda-400444380153",
+      "essais": 1,
+      "remarque": "Loup en extension vers la droite, gueule ouverte et quatre pattes en l’air.",
+      "sha256": "0338a124949128da251b7f7cd29e46be2c2470dcc52ae9f6bea1c64c275816d4"
+    },
+    {
+      "clef": "ermitage_t3-chute",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/ermitage_t3-chute.webp",
+      "generationId": "exec-f40d364e-0df1-4868-bae9-79be837f9e5d",
+      "essais": 1,
+      "remarque": "Loup couché sur le flanc, tête au sol et yeux fermés.",
+      "sha256": "a24488d9139f20c7c5a38f96ad0f63df78113d806326fe214b07241fe06a37c2"
+    },
+    {
+      "clef": "granit_t7-frappe",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/granit_t7-frappe.webp",
+      "generationId": "exec-0ca754c8-e935-40d2-b34d-554fb5a3788b",
+      "essais": 1,
+      "remarque": "Griffon en attaque, ailes relevées et deux serres ouvertes vers l’avant.",
+      "sha256": "b2bf1da11630c830803d3c24d1da64ef7267c3687ac69700eb54ca509a6f21c9"
+    },
+    {
+      "clef": "granit_t7-chute",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/granit_t7-chute.webp",
+      "generationId": "exec-b431382d-4ea6-45f5-8184-604ad9b23eb8",
+      "essais": 1,
+      "remarque": "Griffon au sol, une aile étalée et l’autre repliée.",
+      "sha256": "559057db27fe80591a606e7e18b858396aa25096b234e458ea3b32daa5e2fb66"
+    },
+    {
+      "clef": "cavalier-agathe",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/cavalier-agathe.webp",
+      "generationId": "exec-1c7e2ada-50f1-47a2-9337-6ede2d55f958",
+      "essais": 3,
+      "generationIds": [
+        "exec-5ca5664e-7fb4-4955-b44b-630c3905612e",
+        "exec-4b94ee50-268d-4965-ad83-4092a84c1e32",
+        "exec-1c7e2ada-50f1-47a2-9337-6ede2d55f958"
+      ],
+      "remarque": "Troisième essai retenu. Le vert de la cape et du tapis de selle se distingue mieux du costume. Les quatre pattes du cerf et les deux ailes de la chouette sont visibles.",
+      "sha256": "50a02e841def35330a3d229dd9b76444cddad5796424bcb785329fd1ba5c6968"
+    },
+    {
+      "clef": "cavalier-josephine",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/cavalier-josephine.webp",
+      "generationId": "exec-f8d98619-64c9-48c9-80aa-b46d55e931ee",
+      "essais": 1,
+      "remarque": "Joséphine salue de la main sur le Salers. Le pain, la broche et la cloche sont visibles.",
+      "sha256": "2eaa6f387a4e0d0a6f8f7643dc7611d2631f89e48905d901c4e6b83da53dd072"
+    },
+    {
+      "clef": "cavalier-paul",
+      "lot": 1,
+      "fichier": "docs/reference/vague4/cavalier-paul.webp",
+      "generationId": "exec-3e766882-f414-4c91-9384-a4ee0e1a9d2b",
+      "essais": 1,
+      "remarque": "Paul tend son épée vers la droite. Le cheval noir lève un antérieur.",
+      "sha256": "f3e7ba84e0d0be964a44fdccb4980be72ec10c7f4bb1795fa68c5d257d12c996"
+    },
+    {
+      "clef": "cavalier-thibaut",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-thibaut.webp",
+      "generationId": "exec-cfc66999-b436-4d92-ae0a-eab60b25b168",
+      "essais": 1,
+      "remarque": "Carnet ouvert et règle en main. Le regard est baissé vers le carnet.",
+      "sha256": "d85ebadb990e8c0dfb9b13cacdc4e9331f48f94ca85fab87ca6b01e0c383c5e5"
+    },
+    {
+      "clef": "cavalier-loic",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-loic.webp",
+      "generationId": "exec-e1ea6011-4659-4121-a63b-62ed6442e8ea",
+      "essais": 1,
+      "remarque": "Les sacs de sel et la balance sont attachés à la silhouette.",
+      "sha256": "ab6cedfa6b46f50c292128a99c8cff8475b3e410936b96b0ea7fd75ed0b838fb"
+    },
+    {
+      "clef": "cavalier-matthieu",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-matthieu.webp",
+      "generationId": "exec-a434bc56-6a8d-4d56-92a5-e5d047ef8e1a",
+      "essais": 1,
+      "remarque": "Le grappin est relié à la main par la corde. Échelle fixée à la selle.",
+      "sha256": "fa3f007aeb0d9c3ad6a9c385ed0ae2e0306bd2527e61d8084bd6b7894194d222"
+    },
+    {
+      "clef": "cavalier-clotilde",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-clotilde.webp",
+      "generationId": "exec-02bcafc3-f0c6-4bcd-a1d0-ec041f8b3174",
+      "essais": 1,
+      "remarque": "Fil d’or continu depuis la main et sacoche portée en bandoulière.",
+      "sha256": "7d84fc33168be043833e695dfd03aaa71dc3df94ef289034f85f838382cf53c1"
+    },
+    {
+      "clef": "cavalier-caroline",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-caroline.webp",
+      "generationId": "exec-cf022763-aae5-4f11-b38f-a17140c1a6a7",
+      "essais": 1,
+      "remarque": "Poule posée sur la croupe du palefroi. Équerre et rouleau visibles.",
+      "sha256": "eb8f0117cd0b07f25f67fa951c3cb24ab32c730ffd0f0ee489b8ab65ccbc3743"
+    },
+    {
+      "clef": "cavalier-thomas",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-thomas.webp",
+      "generationId": "exec-e5cbbf02-2256-43de-bbec-908099fdf37e",
+      "essais": 1,
+      "remarque": "Bouquetin orienté vers la droite. Thomas regarde sur le côté, arbalète en main.",
+      "sha256": "bdc019f67c2d3d4a6a11955a3513bd82c03ca407f027a9e433c1d5e2d61b6f55"
+    },
+    {
+      "clef": "cavalier-georges",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-georges.webp",
+      "generationId": "exec-72975009-fdff-4d1e-8e8e-7a70c635981e",
+      "essais": 1,
+      "remarque": "Écu haut, masse courte et cheval bardé de fer.",
+      "sha256": "f19e1b693716ac0ed9bdeff393ab634ddec47aec24b2268d51cf187de381f5ab"
+    },
+    {
+      "clef": "cavalier-auguste",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-auguste.webp",
+      "generationId": "exec-f4751136-5455-4a2e-96da-481971ce7715",
+      "essais": 1,
+      "remarque": "Sceaux reliés au parchemin. Mèche isolée de la crinière éliminée à l’export.",
+      "sha256": "4207bea00a3d4024b326a5585bfea5a323fade812e00633b59320d3224b0199a"
+    },
+    {
+      "clef": "cavalier-anastasia",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-anastasia.webp",
+      "generationId": "exec-6204d5ad-5f01-4f71-b49f-c63e05ea271a",
+      "essais": 1,
+      "remarque": "Registre fermé et lanterne tenue sur une perche. Crinière vérifiée sur le fond de la planche.",
+      "sha256": "a9d6a655e686a724076198d7056e241b50ad3398e1ca05732138d5d3c3e3db66"
+    },
+    {
+      "clef": "cavalier-mathilde",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-mathilde.webp",
+      "generationId": "exec-9cf7d875-d98e-4f93-8018-610ba1ebd719",
+      "essais": 1,
+      "remarque": "Deux paniers et le chaudron sont fixés à la selle. Les truites se chevauchent.",
+      "sha256": "d63471f6e79fd143d584370216cad385b9dd5e64309469df871103c6834f3e70"
+    },
+    {
+      "clef": "cavalier-roxane",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-roxane.webp",
+      "generationId": "exec-42119728-893b-43b9-a259-b7aef3599e10",
+      "essais": 1,
+      "remarque": "Les feuilles de lierre restent sur la bride du cheval.",
+      "sha256": "fe4ef2e5243f97b18f67d25280caa10ab90748a3bc1046489228b461acc00fb7"
+    },
+    {
+      "clef": "cavalier-jean",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-jean.webp",
+      "generationId": "exec-0df10a85-d9fb-49f5-bc9b-69206a52bdac",
+      "essais": 1,
+      "remarque": "La main repose sur le cou du loup. Cor et laisse à la ceinture.",
+      "sha256": "19a882a58ce0d38cf22c5283f8068caae0816b30dcc7caf90f76265e343210e7"
+    },
+    {
+      "clef": "cavalier-alice",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-alice.webp",
+      "generationId": "exec-0901872e-4954-4d82-872c-dc76bb21b2c8",
+      "essais": 3,
+      "generationIds": [
+        "exec-0901872e-4954-4d82-872c-dc76bb21b2c8",
+        "exec-187496eb-9b46-441f-b99e-f40e81a65596",
+        "exec-e33bd369-6b0a-4b25-9d93-312a86a3da09"
+      ],
+      "remarque": "Premier essai retenu après trois générations pour la lisibilité des quatre pattes. Les deux petites feuilles isolées ont été écartées à l’export.",
+      "sha256": "2e12afa0cda91609a87cc464a4ccfbd277a8c465b7cdf9e9f0252d559ea42b13"
+    },
+    {
+      "clef": "cavalier-ines",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-ines.webp",
+      "generationId": "exec-60da68ae-09bb-49f1-815c-35647e583a17",
+      "essais": 1,
+      "remarque": "Croix et clochettes au bout du bâton. Deux tresses visibles.",
+      "sha256": "407c75ce86c445f8075be2a55ba9bb37c2e93e9511f7c01106337dff5d8f166b"
+    },
+    {
+      "clef": "cavalier-gustave",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-gustave.webp",
+      "generationId": "exec-86e9afbf-95f4-4779-a1ae-29a19c7a870d",
+      "essais": 1,
+      "remarque": "Marteau sur l’épaule et taureau de granit en mouvement.",
+      "sha256": "58e211e22838ac3b0b9ccb4a1ecfca36feec079807e62a3fb6a05dccaf300f1e"
+    },
+    {
+      "clef": "cavalier-come",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-come.webp",
+      "generationId": "exec-0173477c-e225-40ef-8cdd-3d40e816ab55",
+      "essais": 1,
+      "remarque": "Girouette reliée à la hampe, livre fixé à la selle.",
+      "sha256": "7396227eaaa6d0e3396967a08c3b9b8082bf39d089e943c67deedda23bc21cdc"
+    },
+    {
+      "clef": "cavalier-lise",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-lise.webp",
+      "generationId": "exec-db2a5809-7f52-4107-b8d9-e83428fa6f14",
+      "essais": 1,
+      "remarque": "Crinière et queue d’eau continues, sans gouttes isolées.",
+      "sha256": "0cce67542f6ae7606a7ecd940065ef3880cdf41a4d73d1c1fbb72407d3b8c887"
+    },
+    {
+      "clef": "cavalier-jules",
+      "lot": 2,
+      "fichier": "docs/reference/vague4/cavalier-jules.webp",
+      "generationId": "exec-9244433b-fc94-4d17-93df-07b2fb5ed2cf",
+      "essais": 1,
+      "remarque": "Borne retenue par la corde sur le cheval. Manteau violet.",
+      "sha256": "b25735463d1153ea75a959ccd7560f38d96c535554e78a496be00781be0b19d1"
+    },
+    {
+      "clef": "granit_t1-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t1-frappe.webp",
+      "generationId": "exec-e9cef61a-e110-4f93-b566-21b8451e250a",
+      "essais": 3,
+      "generationIds": [
+        "exec-adae740c-423f-465f-ad4a-84a6fd002551",
+        "exec-b8918b58-2ea2-4647-83b6-dc73acfa55f1",
+        "exec-e9cef61a-e110-4f93-b566-21b8451e250a"
+      ],
+      "remarque": "Troisième essai retenu pour la taille du visage. La tête reste légèrement plus petite que sur le modèle en garde.",
+      "sha256": "6f5da2e0ecedd20298a723ba1d09764e933406012c8edbba7c1fd6eb208934c1"
+    },
+    {
+      "clef": "granit_t1-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t1-chute.webp",
+      "generationId": "exec-9a293892-4bf7-4172-a33e-d9ed716d0e11",
+      "essais": 2,
+      "generationIds": [
+        "exec-24ca2d53-c87d-40ea-ad5d-04bc75340c52",
+        "exec-9a293892-4bf7-4172-a33e-d9ed716d0e11"
+      ],
+      "remarque": "Deuxième essai retenu. Les doigts reposent sur la fourche.",
+      "sha256": "ed2694830dbf7c8887ceaf26defd0cc9d736dbb716e19d344be3115f931b7ac9"
+    },
+    {
+      "clef": "granit_t1_up-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t1_up-frappe.webp",
+      "generationId": "exec-1d97bf8a-290f-4acb-9448-f3dddf4e8822",
+      "essais": 3,
+      "generationIds": [
+        "exec-688e59b4-24bb-41c1-ae4c-df02ea9ed4ae",
+        "exec-81b8db06-4118-4835-b21c-44dfe81999e5",
+        "exec-1d97bf8a-290f-4acb-9448-f3dddf4e8822"
+      ],
+      "remarque": "Troisième essai retenu pour la taille du casque. Légère réduction résiduelle en extension.",
+      "sha256": "b78251ffbcc5aeeaa22d58ff57fd85fd5be5921a56032fd49a2c1911e23167a1"
+    },
+    {
+      "clef": "granit_t1_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t1_up-chute.webp",
+      "generationId": "exec-8bf54a70-e51e-4745-ba4d-4211efe4cf9b",
+      "essais": 3,
+      "generationIds": [
+        "exec-e40f309e-f163-4de5-bccd-218e78c8f320",
+        "exec-8bf54a70-e51e-4745-ba4d-4211efe4cf9b",
+        "exec-d2637a87-2072-4f0d-8a77-4ccdbb5db5c2"
+      ],
+      "remarque": "Deuxième essai retenu sur trois. Espacement vertical réduit de trois pixels à l’export pour mettre les doigts au contact de la lance.",
+      "sha256": "0fefb56a136a7cca3ce67d65c03f6ee9c78fff4797eb86870ab23f87aae17e1f"
+    },
+    {
+      "clef": "granit_t2_up-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t2_up-garde.webp",
+      "generationId": "exec-e313313e-fd2f-410f-bc51-7319e149e299",
+      "essais": 1,
+      "remarque": "Bâton à la verticale et trousseau à la ceinture.",
+      "sha256": "48fef14d4c4b326cfa13df0800c7085dac6e0b68532b11272028edd5305f8808"
+    },
+    {
+      "clef": "granit_t2_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t2_up-chute.webp",
+      "generationId": "exec-cb055f80-5c7d-424b-8b3d-8d44acf764ca",
+      "essais": 1,
+      "remarque": "Personnage assis, bâton en travers des jambes.",
+      "sha256": "e2c666e5a70e2812715481eedf09397a700d3120ca8e5e7c051dcd631783106c"
+    },
+    {
+      "clef": "granit_t3-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t3-garde.webp",
+      "generationId": "exec-c58d6527-6154-4f29-956a-4db5d2282318",
+      "essais": 1,
+      "remarque": "Arbalète tenue basse et orientée à droite.",
+      "sha256": "945f64fc4125a1d1b8e6c5e9391a4b672a7b9f1e28511bd1353fa48fb8e13d5f"
+    },
+    {
+      "clef": "granit_t3-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t3-chute.webp",
+      "generationId": "exec-d589fae8-b0f7-4018-9ca6-5c5b0c3f14ff",
+      "essais": 1,
+      "remarque": "L’arbalète au sol touche la main du tireur.",
+      "sha256": "00ee65bfbe1245925a86d135ae0d723d10e7d80a3f80f23e24d3ab59d8dd8b55"
+    },
+    {
+      "clef": "granit_t3_up-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t3_up-garde.webp",
+      "generationId": "exec-4d0a30cb-2e02-4017-a383-65c34aa2c968",
+      "essais": 1,
+      "remarque": "Arbalète sur l’épaule, main sur le carquois.",
+      "sha256": "362e943cd27ff47800b49ca112d12cc0984ab91199940a9a1a8c081a0cd18c19"
+    },
+    {
+      "clef": "granit_t3_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t3_up-chute.webp",
+      "generationId": "exec-e779803f-70b2-4411-ab25-ba8dd57253f7",
+      "essais": 1,
+      "remarque": "Arbalète sur la poitrine et cape verte déployée.",
+      "sha256": "beba0c2df468c84cd19d079f6b50512988223fea7a24dca10d23e282b1bd7ec4"
+    },
+    {
+      "clef": "granit_t4-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t4-garde.webp",
+      "generationId": "exec-45a929d6-ec6a-4284-8c52-8ff1dd080c2b",
+      "essais": 1,
+      "remarque": "Fil enroulé à hauteur de la taille.",
+      "sha256": "3474bbd8471582a35f2535f4a63bf4cb27dbbcb64e6287be147a35bb8426f8b6"
+    },
+    {
+      "clef": "granit_t4-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t4-chute.webp",
+      "generationId": "exec-0732296d-1ca8-4811-8801-4864a9555715",
+      "essais": 2,
+      "generationIds": [
+        "exec-356fe2d7-150e-4041-bd4b-f0e79f5141ee",
+        "exec-0732296d-1ca8-4811-8801-4864a9555715"
+      ],
+      "remarque": "Second essai retenu. La couturière repose sur le côté, le haut du buste relevé.",
+      "sha256": "426e93350f9b7f19d0bdc10fa49570bba8400a736fdb4f94e4d08ef0ef09dbc7"
+    },
+    {
+      "clef": "granit_t4_up-garde",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t4_up-garde.webp",
+      "generationId": "exec-b3cafe40-340a-4675-8ca3-06adceaffb62",
+      "essais": 1,
+      "remarque": "Bannière derrière la couturière et fil d’or tendu.",
+      "sha256": "9b719499d68b5d7aa0c28cd6686fdff415ec12fef3a5faee2bae5755dd7069cf"
+    },
+    {
+      "clef": "granit_t4_up-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t4_up-chute.webp",
+      "generationId": "exec-3f43e0e3-b739-4daf-a517-495f60041ee4",
+      "essais": 1,
+      "remarque": "Bannière retombée sur l’épaule et main en appui au sol.",
+      "sha256": "9d6fe1a802755a6b42b5d9d5db766d0bb372d3cf765e9a6e588fb4527097c7f4"
+    },
+    {
+      "clef": "granit_t5-frappe",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t5-frappe.webp",
+      "generationId": "exec-8aa97a17-386b-47ec-98f2-703c88c221e3",
+      "essais": 1,
+      "remarque": "Deux antérieurs levés et défenses dirigées vers le haut.",
+      "sha256": "5f7cd2c37420f19e0beab88aeb443d73eca5b659e65f2079dd4e5e75b116f9eb"
+    },
+    {
+      "clef": "granit_t5-chute",
+      "lot": 3,
+      "fichier": "docs/reference/vague4/granit_t5-chute.webp",
+      "generationId": "exec-18a7ef1f-51b5-40cb-bd76-f4753a529ef4",
+      "essais": 1,
+      "remarque": "Groin au sol et membres repliés sous l’armure.",
+      "sha256": "9b393abd3d91b3745c3e5038764eef481aab35d6a3e75ec7d050874520bee6a7"
+    }
+  ]
+}

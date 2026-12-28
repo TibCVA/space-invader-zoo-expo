@@ -134,17 +134,20 @@ def morceaux(rgb, al, fiche):
     trous, n = nd.label(~(al > 0.5))
     if n > 1:
         t = nd.sum_labels(np.ones_like(al), trous, range(1, n + 1))
-        petits = np.isin(trous, [k for k in range(1, n + 1) if t[k - 1] < 70])
+        petits = np.isin(trous, [k for k in range(1, n + 1) if t[k - 1] < (12 if 'dessin' in fiche else 70)])
         al = np.maximum(al, flou(petits.astype(np.float32), 0.6))
         al[petits] = 1
     return al
 
 
-def eclairer(rgb, al, cible=0.37):
+def jour(rgb, al, cible=0.37):
+    """De combien relever les ombres d'un tableau."""
+    return np.clip(np.log(cible) / np.log(np.median(lum(rgb)[al > 0.9])), 0.66, 1)
+
+
+def eclairer(rgb, al, g):
     """Les tableaux sont peints pour un fond noir : on rend du jour aux ombres sans toucher aux noirs ni aux ors."""
     L = lum(rgb)
-    med = np.median(L[al > 0.9])
-    g = np.clip(np.log(cible) / np.log(med), 0.66, 1)
     M = np.power(np.clip(L, 1e-4, 1), g)
     M = M * lisse(-0.02, 0.10, L) * 0.55 + M * 0.45
     # un peu de modelé en plus : ce que la réduction efface
@@ -169,14 +172,17 @@ def cadrer(al):
     return (x0 + x1) / 2 - c / 2, y1 + MARGE * c - c, c
 
 
-def cadrer_pose(al, fiche):
-    """Une attitude se cadre pour elle-même ; `toile` dit de combien l'agrandir et l'avancer pour retrouver la figure de repos."""
+def accorder(rgb, al, fiche):
+    """Une attitude se cadre pour elle-même ; `toile` dit de combien l'agrandir et l'avancer pour retrouver la figure de repos, dont elle prend le jour."""
     x0, y0, c = cadrer(al)
     base = FIGURES[fiche['comme']]
-    X0, _, C = cadrer(tableau(fiche['comme'], base)[1])
+    Rgb, Al = tableau(fiche['comme'], base)
+    X0, _, C = cadrer(Al)
+    # même clarté moyenne qu'au repos une fois relevée, sinon la troupe clignoterait en frappant
+    but = np.median(lum(Rgb)[Al > 0.9]) ** jour(Rgb, Al)
     s = fiche.get('echelle', 1)
     e, dx = c * s / C, ((x0 + c / 2) - (X0 + C / 2)) * s / C + fiche.get('avance', 0)
-    return (x0, y0, c), [round(float(e), 3), round(float(-dx if base.get('miroir') else dx), 3)]
+    return (x0, y0, c), [round(float(e), 3), round(float(-dx if base.get('miroir') else dx), 3)], np.log(but) / np.log(np.median(lum(rgb)[al > 0.9]))
 
 
 def tailler(x, cadre, t):
@@ -201,8 +207,14 @@ def etoffe(rgb, al, fiche):
     for quoi, ou in fiche.get('teint', []):
         if quoi == 'rouge':
             w = lisse(0.5, 0.36, np.maximum(g, b) / (r + 1e-3)) * lisse(0.05, 0.11, r - g)
+        elif quoi == 'cramoisi':
+            # le rouge froid d'une cape, jamais le roux chaud d'une robe de bœuf ou d'un cuir
+            w = lisse(0.55, 0.4, np.maximum(g, b) / (r + 1e-3)) * lisse(-0.03, 0.05, (b - g) / (r + 1e-3)) * lisse(0.05, 0.11, r - g)
         elif quoi == 'violet':
-            w = lisse(0.03, 0.09, b - g) * lisse(0.0, 0.05, r - g) * lisse(1.02, 0.9, r / (b + 1e-3))
+            w = lisse(0.04, 0.1, b - g) * lisse(0.03, 0.1, r - g) * lisse(1.55, 1.3, r / (b + 1e-3))
+        elif quoi == 'sapin':
+            # un vert franc, jamais le bleu-vert de l'eau
+            w = lisse(1.0, 1.12, g / (r + 1e-3)) * lisse(1.12, 1.26, g / (b + 1e-3)) * lisse(0.02, 0.05, g - np.minimum(r, b))
         elif quoi == 'vert':
             w = lisse(0.97, 1.08, g / (r + 1e-3)) * lisse(0.9, 1.02, g / (b + 1e-3)) * lisse(0.008, 0.028, g - np.minimum(r, b))
         else:
@@ -304,6 +316,40 @@ def anatomie(nom, rgb, al, plan, cadre, fiche):
     }
 
 
+def deteindre(f, al, sur, brut, violet=False):
+    """Un poil, une plume, une mèche : leur teinte vient de la touffe dont ils sortent, jamais du fond ; leur clarté reste la leur."""
+    fine = (al > 0.25) & ~sur
+    c = np.dstack([f * sur[..., None], sur]).astype(np.float32)
+    reste = fine.copy()
+    for _ in range(60):
+        # de proche en proche le long du poil, sans sauter par-dessus le vide
+        m = nd.uniform_filter(c, (3, 3, 1))
+        neuf = reste & (m[..., 3] > 1e-4)
+        if not neuf.any():
+            break
+        c[neuf] = m[neuf] / m[neuf][:, 3:]
+        reste &= ~neuf
+    fine &= ~reste
+    c = c[..., :3]
+    # le fond n'apporte jamais de vert : il suffit de rendre le rouge et le bleu qu'il a mis en trop
+    v, cv = np.maximum(f[..., 1], 0.01), np.maximum(c[..., 1], 0.01)
+    trop = lisse(0.0, 0.05, np.minimum(f[..., 0], f[..., 2]) - f[..., 1] - np.maximum(np.minimum(c[..., 0], c[..., 2]) - c[..., 1], 0)) * fine
+    for i, jeu in ((0, 1.35), (2, 0.8)):
+        juste = np.minimum(f[..., i], v * np.maximum(1.08 * c[..., i] / cv, jeu))
+        f[..., i] += (juste - f[..., i]) * trop
+    if not violet:
+        # crin, fourrure, cheveux et cuir : sur une touffe chaude, le bleu ne dépasse pas le vert
+        chaud = lisse(1.0, 1.06, c[..., 0] / cv) * fine
+        juste = np.minimum(f[..., 2], v * np.clip(1.05 * c[..., 2] / cv, 0.55, 0.88))
+        f[..., 2] += (juste - f[..., 2]) * chaud
+    # à demi transparent ou presque fond, on ne sait plus ce qu'on voit : la couleur de la touffe
+    w = np.maximum(lisse(0.95, 0.6, al), brut) * fine
+    f = f + (c - f) * w[..., None]
+    vu = (al > 0.25) & ~reste
+    i = nd.distance_transform_edt(~vu, return_distances=False, return_indices=True)
+    return f[i[0], i[1]]
+
+
 def detourer(nom, fiche):
     """Un dessin de la vague 4 : le magenta du fond part, ce qu'il a déteint sur le bord aussi."""
     a = lire(f"{RACINE}/docs/reference/vague4/{fiche['dessin']}.webp")
@@ -317,10 +363,16 @@ def detourer(nom, fiche):
     # au cœur du dessin, une teinte rosée est de la peinture, pas du fond
     coeur = nd.binary_erosion(nd.binary_opening(al > 0.6, iterations=1), iterations=5)
     al[coeur & (al > 0.6)] = 1
+    # le fond vu à l'ombre, entre deux mèches, est encore du fond
+    brut = rose / np.maximum(np.maximum(rgb[..., 0], rgb[..., 2]), 0.1)
+    brut = (lisse(0.7, 0.92, brut) if 'violet' in fiche else lisse(0.45, 0.8, brut)) * ~coeur
+    al = np.minimum(al, 1 - brut)
     f = (rgb - (1 - al[..., None]) * fond) / np.maximum(al, 0.25)[..., None]
     trop = np.maximum(np.minimum(f[..., 0], f[..., 2]) - f[..., 1] - propre, 0) * ~coeur
     f[..., 0] -= trop
     f[..., 2] -= trop
+    dedans = nd.distance_transform_edt(al > 0.5) > 16
+    f = deteindre(np.clip(f, 0, 1), al, coeur & (dedans | (rose < (propre - 0.045 if 'violet' in fiche else 0))), brut, 'violet' in fiche)
     if fiche.get('lueur') == 'bleu':
         # une flamme bleue à demi transparente a pris le rose du fond : elle n'a pas plus de rouge que de vert
         flamme = lisse(0.02, 0.12, f[..., 2] - f[..., 1]) * (1 - coeur)
@@ -404,8 +456,8 @@ def produire(nom):
     fiche = FIGURES[nom]
     rgb, al = tableau(nom, fiche)
     plan = lueur(rgb, al, fiche['lueur']) if 'lueur' in fiche else etoffe(rgb, al, fiche)
-    rgb = eclairer(prolonger(rgb, al), al)
-    cadre, toile = cadrer_pose(al, fiche) if 'comme' in fiche else (cadrer(al), None)
+    cadre, toile, g = accorder(rgb, al, fiche) if 'comme' in fiche else (cadrer(al), None, jour(rgb, al))
+    rgb = eclairer(prolonger(rgb, al), al, g)
     t = fiche.get('taille', TAILLE)
     fin = affiner(tailler(al, cadre, t))
     fin[fin < 0.03] = 0
