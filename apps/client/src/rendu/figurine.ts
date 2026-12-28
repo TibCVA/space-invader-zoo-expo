@@ -118,6 +118,25 @@ interface Uniformes {
   uTon: THREE.IUniform<number>;
   uPropre: THREE.IUniform<number>;
   uPixel: THREE.IUniform<number>;
+  /** ce qu'on en voit : une attitude paraît par-dessus la précédente */
+  uFondu: THREE.IUniform<number>;
+  /** 0 : la toile ne bouge plus du tout */
+  uSouple: THREE.IUniform<number>;
+}
+
+/** Les poses qui s'ajoutent au dessin d'une créature. S'il frappe déjà, on lui donne une garde ; sinon, une frappe. */
+export type Attitude = 'garde' | 'frappe' | 'chute';
+
+/** Une des toiles de la figure, et ses mesures ramenées à celle du dessin de repos. */
+interface Toile {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  readonly u: Uniformes;
+  readonly pochoir: Uint8Array | null;
+  /** son agrandissement, et le sommet de son dessin */
+  readonly e: number;
+  readonly haut: number;
+  /** [x, y, demi-largeur] */
+  readonly pieds: readonly (readonly [number, number, number])[];
 }
 
 /** Au grand jour le soleil délave la peinture : on la rend un peu plus dense que ce qui l'entoure, noirs compris. */
@@ -151,12 +170,20 @@ const NETTETE = /* glsl */ `{ vec4 net=texture2D(map,vMapUv,-.25); vec3 q=diffus
 const LIVREE = /* glsl */ `if(uLivree.a>.001){ vec3 q=diffuseColor.rgb; float gr=q.g/(q.r+.002); float ors=smoothstep(.13,.3,gr)*smoothstep(1.02,.8,gr)*smoothstep(.012,.05,q.r-q.b); float et=texture2D(uRelief,vMapUv).b*(1.-ors*.92)*uLivree.a;
   float pli=dot(q,vec3(.55,.4,.05))/uTon; vec3 teint=uLivree.rgb*(.1+.92*pow(pli,.85))+vec3(.09)*max(0.,pli-1.35); diffuseColor.rgb=mix(q,teint,et); } diffuseColor.rgb*=1.-.3*smoothstep(.45,1.,lumT(diffuseColor.rgb));`;
 
-export type Geste = 'assaut' | 'tir' | 'coup' | 'mort' | 'sort' | 'joie';
+export type Geste = 'assaut' | 'tir' | 'coup' | 'mort' | 'sort' | 'joie' | 'releve';
+const DUREES: Record<Geste, readonly [duree: number, impact: number]> = { assaut: [0.72, 0.42], tir: [0.85, 0.5], coup: [0.45, 0], mort: [1.5, 0.2], sort: [1, 0.5], joie: [1.2, 0.5], releve: [0.9, 0.5] };
+/** La toile penche : son bas avance vers le spectateur, sa hauteur s'en trouve un peu réduite. */
+const [CP, SP] = [Math.cos(PENTE), Math.sin(PENTE)];
+/** La marge sous les pieds, sur chaque toile (tools/figures.py). */
+const MARGE = 0.046;
+/** Ces pieds, dans le plan incliné de la toile : tout grandit et se tasse à partir d'eux. */
+const [PIED_Y, PIED_Z] = [MARGE * CP, 0.171 - MARGE * SP];
+/** Un corps à terre : couché vers le sol, assombri. */
+const [COUCHE, OMBRE] = [0.5, 0.62];
+const { smoothstep } = THREE.MathUtils;
 
 const temps = communs.uT;
 const TEINTE = new THREE.Color();
-/** La toile penche : son bas avance vers le spectateur, sa hauteur s'en trouve un peu réduite. */
-const [CP, SP] = [Math.cos(PENTE), Math.sin(PENTE)];
 const [RAYON, INVERSE, POINT] = [new THREE.Ray(), new THREE.Matrix4(), new THREE.Vector3()];
 
 /** Le contour de chaque dessin en petit, pour savoir si le doigt est dessus. */
@@ -183,35 +210,55 @@ export function pleins(p: Uint8Array, cote: number): Uint8Array {
   return p;
 }
 
+/** Hausse ou tasse une toile, les pieds en place. */
+function etirer({ mesh, e }: Toile, k: number): void {
+  const s = e * k;
+  mesh.scale.y = mesh.scale.z = s;
+  mesh.position.y = (1 - s) * PIED_Y;
+  mesh.position.z = (1 - s) * PIED_Z;
+}
+
 const SANS: Anatomie = { haut: 1, membres: [] };
+const membresDe = (a: Anatomie): Pick<Uniformes, 'uMembre' | 'uPied'> => ({
+  uMembre: { value: Array.from({ length: 4 }, (_, i) => new THREE.Vector4(...(a.membres[i]?.slice(0, 4) ?? [0, 0, 0, 0]))) },
+  uPied: { value: Array.from({ length: 4 }, (_, i) => new THREE.Vector2(a.membres[i]?.[4] ?? 0, (a.membres[i]?.[5] ?? 0) * Math.PI * 2)) },
+});
 
 /** La toile d'une créature, telle qu'une figurine la demande. */
 export const peinture = (nom: string, horsCarte = false): Promise<Modele> => charger(nom, { neige: false, horsCarte });
 
 export class Figurine {
   readonly groupe = new THREE.Group();
-  readonly mesh: THREE.Mesh;
+  /** porte la taille et le sens de toutes les toiles */
+  private readonly corps = new THREE.Group();
   readonly u: Uniformes;
+  private readonly dessin: Toile;
+  private readonly toiles: Partial<Record<Attitude, Toile>> = {};
+  /** la toile qu'on voit, et celle qui s'efface sous elle */
+  private vue: Toile;
+  private quitte: Toile | null = null;
+  private fondu = { k: 1, duree: 1 };
+  private presence = 1;
+  /** à terre dans sa pose de chute, jusqu'à ce qu'on le relève */
+  gisant = false;
   readonly hauteur: number;
   readonly rayon: number;
   marche = false;
   /** la pente du terrain sous ses pattes, en radians : une bête et sa monture s'y couchent */
   pente = 0;
-  private geste: { g: Geste; t: number; duree: number; impact: number; surImpact: (() => void) | null; fin: () => void } | null = null;
+  private geste: { g: Geste; t: number; duree: number; impact: number; chute: Toile | undefined; surImpact: (() => void) | null; fin: () => void } | null = null;
   private readonly graine: number;
   private vitesse = 9;
   private readonly peint: boolean;
   private readonly k: number;
   private readonly anatomie: Anatomie;
-  private readonly pochoir: Uint8Array | null;
 
-  private constructor(nom: string, m: Modele, private readonly morpho: Morphologie, horsCarte: boolean) {
+  private constructor(private readonly nom: string, m: Modele, private readonly morpho: Morphologie, private readonly horsCarte: boolean) {
     const t = m.boite.getSize(new THREE.Vector3());
     const k = morpho.hauteur / t.y;
     this.k = k;
     this.anatomie = ANATOMIES[nom] ?? SANS;
     this.peint = m.peint;
-    this.pochoir = m.peint && m.matiere.map ? pochoirDe(nom, m.matiere.map.image) : null;
     this.hauteur = morpho.hauteur;
     this.rayon = (Math.max(t.x, t.z) * k) / 2;
     this.graine = Math.random() * 20;
@@ -234,57 +281,160 @@ export class Figurine {
       uRelief: { value: m.relief ?? null },
       /* à peine bombée : vue de haut, une bosse franche ferait onduler les membres fins ; le modelé vient de la lumière */
       uBosse: { value: 0.05 },
-      uMembre: { value: Array.from({ length: 4 }, (_, i) => new THREE.Vector4(...(this.anatomie.membres[i]?.slice(0, 4) ?? [0, 0, 0, 0]))) },
-      uPied: { value: Array.from({ length: 4 }, (_, i) => new THREE.Vector2(this.anatomie.membres[i]?.[4] ?? 0, (this.anatomie.membres[i]?.[5] ?? 0) * Math.PI * 2)) },
+      ...membresDe(this.anatomie),
       uLeger: { value: (morpho.allure === 'aile' || morpho.allure === 'rapace' || morpho.allure === 'serpent') ? (morpho.vol ?? 1) : 0 },
       uTon: { value: this.anatomie.ton ?? 0.1 },
       uPropre: { value: this.anatomie.lueur ? 1 : 0 },
       uPixel: PIXEL,
+      uFondu: { value: 1 },
+      uSouple: { value: 1 },
     };
+    this.dessin = this.vue = this.tendre(nom, m, this.u, this.anatomie);
+    this.corps.scale.setScalar(k);
+    this.groupe.add(this.corps);
+  }
+
+  /** Tend une toile : sa matière, sa forme, son contour en petit, ses pieds. */
+  private tendre(nom: string, m: Modele, u: Uniformes, a: Anatomie): Toile {
+    const { morpho, horsCarte } = this;
     const mat = m.matiere.clone();
     const sommet = m.peint
-      ? /* glsl */ `{ float vie=sin(uT*1.9+uGraine); vec2 o=vec2(uv.x-.5,uv.y); vec2 r=o; ${PANTIN_COMMUN} ${PANTINS[morpho.allure]} { vec2 c=vec2(0.,.12); float a=pivoter; r=mat2(cos(a),sin(a),-sin(a),cos(a))*(r-c)+c; } vec2 dl=r-o; transformed+=vec3(dl.x,0.,0.)+HAUT_T*dl.y; vHaut=uv.y; } ${RELIEF.sommet}`
+      ? /* glsl */ `{ float vie=sin(uT*1.9+uGraine); vec2 o=vec2(uv.x-.5,uv.y); vec2 r=o; ${PANTIN_COMMUN} ${PANTINS[morpho.allure]} { vec2 c=vec2(0.,.12); float a=pivoter; r=mat2(cos(a),sin(a),-sin(a),cos(a))*(r-c)+c; } vec2 dl=(r-o)*uSouple; transformed+=vec3(dl.x,0.,0.)+HAUT_T*dl.y; vHaut=uv.y; } ${RELIEF.sommet}`
       : /* glsl */ `{ float H=uH; vec3 p=position/H; vec3 n=objectNormal; vHaut=p.y; float vie=sin(uT*1.9+uGraine)*uVivant; ${CORPS[morpho.allure]} transformed=p*H; }`;
     const habit = {
       horsCarte,
       neige: false as const,
-      uniforms: this.u as unknown as Record<string, THREE.IUniform>,
-      sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}\n#define FOULEE ${FOULEE.toFixed(2)}\nuniform float uLeger; ${PAS}` : DECL,
+      uniforms: u as unknown as Record<string, THREE.IUniform>,
+      sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}\n#define FOULEE ${FOULEE.toFixed(2)}\nuniform float uLeger,uSouple; ${PAS}` : DECL,
       sommet,
       ...(m.peint ? { fragNormale: RELIEF.fragNormale } : {}),
-      fragDecl: `${m.peint ? RELIEF.fragDecl : ''}uniform float uMort,uTon,uPropre,uPixel; uniform vec4 uEclat,uContour,uLivree,uPeint; varying float vHaut; float bordMort; vec3 part=vec3(1.,0.,0.);`,
+      fragDecl: `${m.peint ? RELIEF.fragDecl : ''}uniform float uMort,uTon,uPropre,uPixel,uFondu; uniform vec4 uEclat,uContour,uLivree,uPeint; varying float vHaut; float bordMort; vec3 part=vec3(1.,0.,0.);`,
       fragCouleur: /* glsl */ `bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } ${m.peint ? NETTETE + LIVREE + CONTOUR : ''} diffuseColor.rgb=mix(diffuseColor.rgb,uEclat.rgb,uEclat.a*.75);`,
       /* chez une peinture : un plancher de clarté pour que l'ombre et la nuit ne la noient pas, puis le soleil qui prend le bord tourné vers lui */
       fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; ${m.peint
         ? `{ vec2 rl=texture2D(uRelief,vToile).gb; float bord=pow(1.-rl.x,1.5); vec3 so=(viewMatrix*vec4(uSoleilDir,0.)).xyz; float contre=bord*max(0.,dot(normal,normalize(so*vec3(1.,1.,.3))));
           totalEmissiveRadiance+=diffuseColor.rgb*(${PLANCHER}+uSoleilCol*contre*.22); totalEmissiveRadiance+=diffuseColor.rgb*rl.y*uPropre*(.35+uNuit*1.5)*(.88+.12*sin(uT*3.1+vToile.y*9.)); }`
         : '{ vec3 vv=normalize(cameraPosition-vMonde); float fr=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4); totalEmissiveRadiance+=uSoleilCol*fr*.05; }'}`,
-      fragFin: `${m.peint ? `outgoingLight=outgoingLight*${DENSITE}+.003;` : ''} outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a); ${m.peint ? 'outgoingLight=outgoingLight*part.x+vec3(.016,.012,.012)*part.y+uContour.rgb*part.z;' : ''}`,
+      fragFin: `${m.peint ? `outgoingLight=outgoingLight*${DENSITE}+.003;` : ''} outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a); ${m.peint ? 'outgoingLight=outgoingLight*part.x+vec3(.016,.012,.012)*part.y+uContour.rgb*part.z; diffuseColor.a*=uFondu;' : ''}`,
     };
     if (!m.peint) mat.metalness = 0.35;
     else {
       /* fondue dans le décor plutôt que découpée : après tout ce qui est posé au sol, avant la fumée et les éclats */
-      Object.assign(mat, { transparent: true, forceSinglePass: true, alphaToCoverage: false, alphaTest: 0.04 });
+      Object.assign(mat, { transparent: true, forceSinglePass: true, alphaToCoverage: false, alphaTest: 0.04, polygonOffsetUnits: -1500 });
     }
     habiller(mat, habit);
-    this.mesh = new THREE.Mesh(m.geometrie, mat);
-    this.mesh.castShadow = true;
-    this.mesh.receiveShadow = !m.peint;
-    if (m.peint) this.mesh.renderOrder = 5;
-    this.mesh.scale.setScalar(k);
-    this.mesh.rotation.y = morpho.avant ?? 0;
+    const mesh = new THREE.Mesh(m.geometrie, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = !m.peint;
+    if (m.peint) mesh.renderOrder = 5;
+    mesh.rotation.y = morpho.avant ?? 0;
     /* l'ombre suit la pose : matière de profondeur avec la même déformation */
     if (!m.peint) {
       const p = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-      const u = this.u;
       p.customProgramCacheKey = () => `ombre-${morpho.allure}`;
       p.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, u, { uT: temps });
         s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uT;\n${DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec3 objectNormal=vec3(0.,1.,0.); ${sommet} }`);
       };
-      this.mesh.customDepthMaterial = p;
+      mesh.customDepthMaterial = p;
     }
-    this.groupe.add(this.mesh);
+    this.corps.add(mesh);
+    const [e, avance] = a.toile ?? [1, 0];
+    const y = (v: number): number => MARGE + (v - MARGE) * e;
+    /* le relevé d'un membre est pris à la cheville : la semelle est un peu plus bas */
+    const pieds = a.appuis ?? a.membres.map(([, , x, cheville, l]) => [x, cheville - 0.022, l] as const);
+    return { mesh, u, pochoir: m.peint && m.matiere.map ? pochoirDe(nom, m.matiere.map.image) : null, e, haut: y(a.haut), pieds: pieds.map(([x, v, l]) => [avance + x * e, y(v), l * e] as const) };
+  }
+
+  /** Une attitude est arrivée : elle se pose sur la figure de repos, les pieds au même endroit. */
+  apprendre(quoi: Attitude, m: Modele): void {
+    const nom = `${this.nom}_${quoi}`;
+    const a = ANATOMIES[nom];
+    if (!a?.toile || this.toiles[quoi]) return;
+    const couche = quoi === 'chute';
+    const u: Uniformes = {
+      ...this.u,
+      uRelief: { value: m.relief ?? null },
+      ...membresDe(a),
+      uTon: { value: a.ton ?? this.u.uTon.value },
+      uAssaut: { value: 0 },
+      uFondu: { value: 0 },
+      ...(couche ? { uSouple: { value: 0 }, uContour: { value: new THREE.Vector4() }, uEclat: { value: new THREE.Vector4() } } : {}),
+    };
+    const t = (this.toiles[quoi] = this.tendre(nom, m, u, a));
+    const [e, avance] = a.toile;
+    t.mesh.visible = false;
+    t.mesh.scale.setScalar(e);
+    t.mesh.position.x = avance;
+    etirer(t, 1);
+    if (couche) {
+      t.mesh.material.depthWrite = false;
+      /* sous la trame et les socles : une troupe se pose dessus, la case se lit toujours, le doigt passe au travers */
+      t.mesh.renderOrder = 0.5;
+      t.mesh.rotation.x = -COUCHE;
+      /* le bas du dessin au ras de l'herbe, son milieu au milieu de la case */
+      const [c, s] = [Math.cos(COUCHE), Math.sin(COUCHE)];
+      const [bas, milieu] = [MARGE, MARGE + (a.haut - MARGE) * 0.4].map((v) => [v * CP * e, (0.171 - v * SP) * e] as const) as [readonly [number, number], readonly [number, number]];
+      t.mesh.position.set(avance, 0.012 - bas[0] * c - bas[1] * s, milieu[0] * s - milieu[1] * c);
+    }
+  }
+
+  /** Son corps restera à terre. */
+  get tombera(): boolean {
+    return this.toiles.chute !== undefined;
+  }
+
+  /** Passe à une autre toile : la neuve paraît sur l'ancienne, qui ne s'efface qu'ensuite ; jamais on ne voit au travers. */
+  private montrer(t: Toile, duree: number): void {
+    if (t === this.vue) return;
+    if (this.quitte && this.quitte !== t) this.quitte.mesh.visible = false;
+    this.fondu = { k: this.quitte === t ? 1 - this.fondu.k : 0, duree };
+    this.quitte = this.vue;
+    this.quitte.mesh.castShadow = false;
+    this.vue = t;
+    t.mesh.visible = t.mesh.castShadow = true;
+    this.fondre(0);
+  }
+
+  private fondre(dt: number): void {
+    const { quitte, vue: v } = this;
+    const k = (this.fondu.k = Math.min(1, this.fondu.k + dt / this.fondu.duree));
+    if (quitte) {
+      quitte.u.uFondu.value = (1 - smoothstep(k, 0.45, 1)) * this.presence;
+      /* les deux dessins se haussent ou se tassent ensemble : l'œil suit une seule tête, qui bouge */
+      const haut = THREE.MathUtils.lerp(quitte.haut, v.haut, smoothstep(k, 0, 1)) - MARGE;
+      for (const t of [quitte, v]) if (t !== this.toiles.chute) etirer(t, haut / (t.haut - MARGE));
+      if (k >= 1) {
+        quitte.mesh.visible = false;
+        etirer(quitte, 1);
+        this.quitte = null;
+      }
+    }
+    v.u.uFondu.value = (quitte ? smoothstep(k, 0, 0.55) : 1) * this.presence;
+    /* deux toiles au même endroit : la neuve passe devant, sans que la fumée qu'elles cachent les traverse */
+    for (const t of [quitte, v]) {
+      if (!t || t === this.toiles.chute) continue;
+      const dessus = t === v && this.quitte !== null;
+      t.mesh.material.depthWrite = this.presence > 0.99;
+      t.mesh.material.polygonOffset = dessus;
+      t.mesh.renderOrder = dessus ? 5.01 : 5;
+    }
+  }
+
+  /** S'efface plus ou moins : une troupe qui passe devant un grand coup laisse voir. */
+  paraitre(k: number): void {
+    if (k === this.presence) return;
+    this.presence = k;
+    this.fondre(0);
+  }
+
+  /** Au repos : en garde s'il en a une ; mais seul un dessin aux membres relevés sait marcher. */
+  private get repos(): Toile {
+    const { garde } = this.toiles;
+    return garde && !(this.u.uMarche.value > 0.35 || this.marche) ? garde : this.dessin;
+  }
+  private get frappe(): Toile {
+    return this.toiles.garde ? this.dessin : (this.toiles.frappe ?? this.dessin);
   }
 
   static async creer(nom: string, morpho: Morphologie, horsCarte = false): Promise<Figurine> {
@@ -293,11 +443,12 @@ export class Figurine {
 
   /** Joue un geste ; la promesse se résout à sa fin, `surImpact` au moment du contact. */
   jouer(g: Geste, surImpact?: () => void, vitesse = 1): Promise<void> {
-    const [duree, impact] = g === 'assaut' ? [0.72, 0.42] : g === 'tir' ? [0.85, 0.5] : g === 'coup' ? [0.45, 0] : g === 'mort' ? [1.5, 0.2] : g === 'sort' ? [1, 0.5] : [1.2, 0.5];
+    const [duree, impact] = DUREES[g];
+    if (this.gisant && g !== 'releve') return Promise.resolve(surImpact?.());
     return new Promise((fin) => {
       this.geste?.surImpact?.();
       this.geste?.fin();
-      this.geste = { g, t: 0, duree: duree / vitesse, impact, surImpact: surImpact ?? null, fin };
+      this.geste = { g, t: 0, duree: duree / vitesse, impact, chute: this.toiles.chute, surImpact: surImpact ?? null, fin };
     });
   }
 
@@ -306,13 +457,13 @@ export class Figurine {
     if (!this.peint) this.groupe.rotation.y = cap;
     else {
       const s = Math.sin(cap - vue.azimut);
-      if (Math.abs(s) > 0.2) this.mesh.scale.x = this.k * (s > 0 ? 1 : -1);
+      if (Math.abs(s) > 0.2) this.corps.scale.x = this.k * (s > 0 ? 1 : -1);
     }
   }
 
   /** Regard au repos, quand le cap ne dit ni droite ni gauche. */
   regarder(aDroite: boolean): void {
-    if (this.peint) this.mesh.scale.x = this.k * (aDroite ? 1 : -1);
+    if (this.peint) this.corps.scale.x = this.k * (aDroite ? 1 : -1);
   }
 
   allonger(v: number): void {
@@ -329,20 +480,21 @@ export class Figurine {
 
   /** 1 si la figure regarde à droite de l'écran, −1 sinon. */
   get sens(): number {
-    return this.mesh.scale.x < 0 ? -1 : 1;
+    return this.corps.scale.x < 0 ? -1 : 1;
   }
 
   /** Le rayon passe-t-il par le dessin lui-même, et non à côté d'une aile ou d'une lance ? À quelle distance ? */
   touche(rayon: THREE.Ray): number | null {
-    this.mesh.updateWorldMatrix(true, false);
-    const r = RAYON.copy(rayon).applyMatrix4(INVERSE.copy(this.mesh.matrixWorld).invert());
+    const { mesh, pochoir } = this.vue;
+    mesh.updateWorldMatrix(true, false);
+    const r = RAYON.copy(rayon).applyMatrix4(INVERSE.copy(mesh.matrixWorld).invert());
     const n = r.direction.y * SP + r.direction.z * CP;
     const t = (0.47 * SP - r.origin.y * SP - r.origin.z * CP) / n;
-    if (!this.pochoir || !(t > 0)) return null;
+    if (!pochoir || !(t > 0)) return null;
     const p = r.at(t, POINT);
     const [x, y] = [Math.floor((p.x + 0.5) * POCHOIR), Math.floor((0.5 - (p.y - 0.47) * CP + p.z * SP) * POCHOIR)];
-    if (x < 0 || y < 0 || x >= POCHOIR || y >= POCHOIR || !this.pochoir[y * POCHOIR + x]) return null;
-    return p.applyMatrix4(this.mesh.matrixWorld).distanceTo(rayon.origin);
+    if (x < 0 || y < 0 || x >= POCHOIR || y >= POCHOIR || !pochoir[y * POCHOIR + x]) return null;
+    return p.applyMatrix4(mesh.matrixWorld).distanceTo(rayon.origin);
   }
 
   eclat(couleur: THREE.ColorRepresentation, force: number): void {
@@ -358,28 +510,29 @@ export class Figurine {
 
   /** Le sommet du dessin, sans la marge de la toile. */
   get cime(): number {
-    return this.hauteur * this.anatomie.haut * CP;
+    return this.hauteur * this.repos.haut * CP;
   }
 
   /** Jusqu'où il avance devant son point d'appui, au ras du sol. */
   get devant(): number {
-    return Math.max(...this.anatomie.membres.map(([, , x, , l]) => x + l), 0.3) * this.hauteur;
+    return Math.max(...this.repos.pieds.map(([x, , l]) => x + l), 0.3) * this.hauteur;
   }
 
   /**
-   * Où ses pieds touchent terre, autour de son point d'appui : [x vers la droite de l'écran, z vers le spectateur, rayon].
+   * Où ses pieds touchent terre, autour de son point d'appui : [x vers la droite de l'écran, z vers le spectateur, rayon, force].
    * `site` : de combien le regard plonge. Un pied peint plus haut sur la toile se pose plus loin sur le sol.
    */
-  pieds(site: number): readonly (readonly [number, number, number])[] {
+  pieds(site: number): readonly (readonly [number, number, number, number])[] {
     const h = this.hauteur;
     const [c, s, t] = [Math.cos(vue.dresse), Math.sin(vue.dresse), Math.tan(Math.max(0.2, site))];
-    return this.anatomie.membres.map(([, , x, cheville, l]) => {
-      /* le relevé est pris à la cheville : la semelle est un peu plus bas */
-      const y = cheville - 0.022;
-      const haut = 0.47 + (y - 0.51) * CP;
-      const loin = (0.51 - y) * SP;
-      return [x * h * this.sens, (loin * c - haut * s - (haut * c + loin * s) / t) * h, l * h * 2.1] as const;
-    });
+    const poser = (l: Toile['pieds'], force: number): (readonly [number, number, number, number])[] =>
+      l.map(([x, y, large]) => {
+        const haut = 0.47 + (y - 0.51) * CP;
+        const loin = (0.51 - y) * SP;
+        return [x * h * this.sens, (loin * c - haut * s - (haut * c + loin * s) / t) * h, large * h * 2.1, force] as const;
+      });
+    /* pendant un changement de pose, les appuis passent de l'une à l'autre */
+    return this.quitte ? [...poser(this.vue.pieds, this.fondu.k), ...poser(this.quitte.pieds, 1 - this.fondu.k)] : poser(this.vue.pieds, 1);
   }
 
   /** Étoffes peintes aux couleurs d'une bannière, un peu plus franches : de loin, c'est à elles qu'on la reconnaît. */
@@ -402,21 +555,39 @@ export class Figurine {
     amortir(u.uMarche, this.marche ? 1 : 0, 9);
     if (u.uMarche.value > 0.01) u.uPhase.value += dt * this.vitesse;
     u.uEclat.value.w = Math.max(0, u.uEclat.value.w - dt * 3.2);
+    if (this.quitte) this.fondre(dt);
+    const { chute: corps, frappe } = this.toiles;
+    if (this.gisant) corps!.u.uEclat.value.w = Math.min(OMBRE, corps!.u.uEclat.value.w + dt * 0.7);
     const g = this.geste;
-    if (!g) return;
+    if (!g) {
+      if (!this.gisant) this.montrer(this.repos, 0.15);
+      return;
+    }
     g.t += dt / g.duree;
     const t = Math.min(1, g.t);
+    /* tombé avant que son corps à terre soit arrivé : il s'efface, comme sans dessin */
+    const { chute } = g;
     /* élan, frappe, retour */
-    const frappe = t < 0.28 ? -0.35 * Math.sin((t / 0.28) * Math.PI * 0.5) : t < 0.46 ? -0.35 + 1.35 * ((t - 0.28) / 0.18) : 1 - THREE.MathUtils.smoothstep(t, 0.5, 1);
-    if (g.g === 'assaut') u.uAssaut.value = frappe;
-    else if (g.g === 'tir' || g.g === 'sort') u.uTir.value = t < 0.5 ? Math.sin(t * Math.PI) : 1 - THREE.MathUtils.smoothstep(t, 0.5, 0.95);
+    const elan = t < 0.28 ? -0.35 * Math.sin((t / 0.28) * Math.PI * 0.5) : t < 0.46 ? -0.35 + 1.35 * ((t - 0.28) / 0.18) : 1 - smoothstep(t, 0.5, 1);
+    if (g.g === 'assaut') u.uAssaut.value = elan;
+    else if (g.g === 'tir' || g.g === 'sort') u.uTir.value = t < 0.5 ? Math.sin(t * Math.PI) : 1 - smoothstep(t, 0.5, 0.95);
     else if (g.g === 'coup') u.uCoup.value = Math.sin(Math.min(1, t * 1.15) * Math.PI) * (1 - t * 0.4);
     else if (g.g === 'joie') u.uMarche.value = Math.max(u.uMarche.value, Math.sin(t * Math.PI) * 0.7);
-    else if (g.g === 'mort') {
+    else if (g.g === 'releve') this.relever(t, g.duree);
+    else if (chute) this.tomber(chute, t, g.duree);
+    else {
       const c = Math.min(1, t / 0.45);
-      this.mesh.rotation.z = (c * c * Math.PI) / 2.15;
+      this.corps.rotation.z = (c * c * Math.PI) / 2.15;
       u.uVivant.value = 0;
       u.uMort.value = Math.max(0, (t - 0.4) / 0.6);
+    }
+    /* la pose de frappe arrive au plus vif de l'élan, un peu avant le contact ; un tireur vise d'emblée, un lanceur a lâché */
+    const [de, a] = g.g === 'assaut' ? [0.31, 0.7] : g.g === 'tir' || g.g === 'sort' ? [frappe ? 0.2 : 0.02, 0.74] : [2, 2];
+    if (g.g !== 'mort' && g.g !== 'releve') this.montrer(t >= de && t < a ? this.frappe : this.repos, (t < a ? 0.1 : 0.17) * g.duree);
+    if (frappe) {
+      /* déjà tendue par le peintre, elle s'étire moins, et se déploie en arrivant */
+      frappe.u.uAssaut.value = u.uAssaut.value * 0.5;
+      frappe.mesh.scale.x = frappe.e * (this.vue === frappe ? 0.9 + 0.1 * this.fondu.k : 1);
     }
     if (g.surImpact && t >= g.impact) {
       g.surImpact();
@@ -425,15 +596,51 @@ export class Figurine {
     if (g.t >= 1) {
       this.geste = null;
       if (g.g !== 'mort') u.uAssaut.value = u.uTir.value = u.uCoup.value = 0;
-      else this.groupe.visible = false;
+      else if (!chute) this.groupe.visible = false;
       g.fin();
     }
   }
 
+  /** Les genoux cèdent, la figure s'affaisse, et c'est au plus vif de la chute que le corps couché la remplace. */
+  private tomber(chute: Toile, t: number, duree: number): void {
+    if (!this.gisant && t >= 0.17) {
+      this.gisant = true;
+      chute.u.uEclat.value.set(0, 0, 0, 0);
+      this.montrer(chute, 0.07 * duree);
+    }
+    const debout = this.gisant ? this.quitte : this.vue;
+    const c = Math.min(1, t / 0.24);
+    if (debout) {
+      debout.mesh.rotation.z = c * c * 0.55;
+      etirer(debout, 1 - c * c * 0.4);
+    }
+    if (!this.gisant) return;
+    /* il s'écrase, puis se pose */
+    const r = Math.min(1, (t - 0.17) / 0.26);
+    chute.mesh.scale.y = chute.e * (1 + 0.35 * (1 - r) * Math.cos(r * 7));
+  }
+
+  /** Le chemin inverse : le corps se soulève, la figure se redresse. */
+  private relever(t: number, duree: number): void {
+    const c = 1 - smoothstep(t, 0.2, 0.75);
+    if (this.gisant && t >= 0.2) {
+      this.gisant = false;
+      for (const { mesh } of [this.dessin, ...Object.values(this.toiles)]) if (mesh !== this.vue.mesh) mesh.rotation.z = 0;
+      this.montrer(this.repos, 0.14 * duree);
+    }
+    const { chute } = this.toiles;
+    if (chute) chute.u.uEclat.value.w = OMBRE * (1 - smoothstep(t, 0, 0.2));
+    if (this.gisant) return;
+    this.vue.mesh.rotation.z = c * c * 0.4;
+    etirer(this.vue, 1 - c * c * 0.4);
+  }
+
   liberer(): void {
     this.groupe.removeFromParent();
-    (this.mesh.material as THREE.Material).dispose();
-    this.mesh.customDepthMaterial?.dispose();
+    for (const { mesh } of [this.dessin, ...Object.values(this.toiles)]) {
+      mesh.material.dispose();
+      mesh.customDepthMaterial?.dispose();
+    }
     this.geste?.fin();
     this.geste = null;
   }
