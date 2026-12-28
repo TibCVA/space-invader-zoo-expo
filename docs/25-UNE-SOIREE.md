@@ -15,6 +15,9 @@ le dernier debout. La grande guerre garde sa carte et sa règle.
   route pendant la Trêve pour être devant une capitale le matin où elle tombe (`explore.ts`).
 - **Les écrans** : « Comment gagner » (`apps/client/src/jeu/victoire.tsx`) donne les points de chaque clan et leur détail ;
   la tuile et le calendrier, les jours qui restent.
+- **La fin**, pour toute partie en règles 2 (`grandeFin`) : les grands tableaux (`apps/client/src/jeu/tableaux.ts`, joués par
+  `jouerScene` dans `regie.ts`), l'affiche (`affiche.ts`, nourrie par `packages/engine/src/world/hauts-faits.ts` et
+  `logique/prix.ts`), la revanche (`revanche.ts` ; en ligne, `POST /api/parties/:code/revanche`).
 
 Une soirée se crée avec `victory: 'conquerant'` et la carte `CARTE_DE_SOIREE`. Un `conquerant` n'a de sens que là.
 
