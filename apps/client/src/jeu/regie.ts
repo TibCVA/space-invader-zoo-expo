@@ -18,7 +18,7 @@ import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
 import { derniereEnLigne, partieReprenable } from '../state/persistence.js';
-import { passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, resteUnHumain, selectionner, subscribe } from '../state/store.js';
+import { passerLAppareil, consommerEvenements, defenseurAttendu, dispatch, getState, poserNotice, resteUnHumain, selectionner, subscribe } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { couleurDe, imgHeros } from '../ui/bases.js';
 import { magasin } from '../ui/magasin.js';
@@ -318,6 +318,7 @@ export class Regie {
     }
     this.caler();
     this.accueillirNouvelles();
+    this.chercherLeDefenseur();
     this.annoncerBataille();
     this.matin();
     const { game: g, localPlayer: moi } = getState();
@@ -853,7 +854,7 @@ export class Regie {
     }
     this.carte?.synchroniser(g, j, true);
     this.demarrerJour(g, j);
-    void this.carte?.aube();
+    if (!g.combat) void this.carte?.aube();
     this.matin();
   }
 
@@ -866,13 +867,22 @@ export class Regie {
     return this.enLigne && g.activePlayer !== moi ? null : g.combat;
   }
 
+  /** À plusieurs sur le même écran, l'attaqué n'est pas forcément celui qui tient l'appareil : on le lui fait passer. */
+  private chercherLeDefenseur(): void {
+    const { game: g, setup, localPlayer: moi } = getState();
+    const d = g && !this.enLigne ? defenseurAttendu(g, setup) : null;
+    if (!d || d === moi || this.etat.lire().passation === d) return;
+    jouerEffet('tocsin');
+    this.poser({ passation: d });
+  }
+
   private annoncerBataille(): void {
     const combat = this.aMener();
     if (!combat || this.enBataille()) return;
     /* la garnison d'en face n'est parfois connue ici que de loin : on attend celle du serveur,
        dont la réponse rappelle cette fonction, sous peine de fêter une victoire qui n'a pas eu lieu */
     if (this.enLigne && envoisEnVol() > 0) return;
-    jouerEffet(combat.siege && campDuJoueur(combat, getState().localPlayer!) === 1 ? 'tocsin' : 'alerte');
+    jouerEffet(campDuJoueur(combat, getState().localPlayer!) === 1 ? 'tocsin' : 'alerte');
     this.poser({ prelude: combat });
     /* l'annonce se déploie d'abord ; le champ de bataille se prépare pendant qu'on la lit */
     void pause(450).then(() => {

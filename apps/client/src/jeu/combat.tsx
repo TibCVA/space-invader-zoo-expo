@@ -19,6 +19,7 @@ import { utiliser } from '../ui/magasin.js';
 import { ConseilDeBataille } from './guide.js';
 import { nomNu } from './nouvelles.js';
 import { regie, type Bilan } from './regie.js';
+import { AuxRemparts } from './remparts.js';
 
 type Mode = { m: 'normal' } | { m: 'sort'; sort: SpellDef } | { m: 'capacite' };
 interface Visee {
@@ -519,6 +520,17 @@ export function Prelude(): ReactElement | null {
   const camp = campDuJoueur(c, moi) ?? 0;
   const force = (k: Camp): number => armyPower(c.units.filter((u) => u.side === k && u.alive).map((u) => ({ creature: u.creature, count: u.count })));
   const d = difficulteDe(force(camp === 0 ? 1 : 0), force(camp));
+  const forces = (
+    <div className="face-a-face">
+      <Camp1 g={g} c={c} camp={0} />
+      <div className="contre">
+        contre
+        <span className={`puce ${TONS_DIFFICULTE[d]}`}>{LIBELLES_DIFFICULTE[d]}</span>
+      </div>
+      <Camp1 g={g} c={c} camp={1} />
+    </div>
+  );
+  if (camp === 1) return <AuxRemparts g={g} c={c}>{forces}</AuxRemparts>;
   return (
     <Fenetre
       titre={c.siege ? 'À l’assaut des murs' : 'On se retrousse les manches'}
@@ -535,14 +547,7 @@ export function Prelude(): ReactElement | null {
         </>
       }
     >
-      <div className="face-a-face">
-        <Camp1 g={g} c={c} camp={0} />
-        <div className="contre">
-          contre
-          <span className={`puce ${TONS_DIFFICULTE[d]}`}>{LIBELLES_DIFFICULTE[d]}</span>
-        </div>
-        <Camp1 g={g} c={c} camp={1} />
-      </div>
+      {forces}
       <ConseilDeBataille />
     </Fenetre>
   );

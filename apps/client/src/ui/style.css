@@ -536,6 +536,8 @@ body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.treso
 .retour{position:absolute;left:0;right:0;top:50%;translate:0 -70%;text-align:center;font:800 .82em/1.5 var(--texte);color:#ffd9c9;background:#5a1a14e6;border-block:1px solid #d98062;pointer-events:none}
 .plus-un{display:block;font-size:1.35em;margin-bottom:4px}
 .conseil-bataille{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0a0f1799;border:1px solid #7a5c2b}.conseil-bataille img{width:52px;height:52px;border-radius:8px;object-fit:cover;object-position:50% 12%;flex:none}
+.alerte-remparts{position:relative;height:clamp(150px,34vh,330px);margin-bottom:14px;border:2px solid #a57a33;border-radius:12px;overflow:hidden;background:#101a2a}.alerte-remparts img{width:100%;height:100%;object-fit:cover;object-position:50% 38%;display:block}.alerte-remparts p{position:absolute;inset:auto 0 0;padding:44px 16px 11px;color:#fff1cf;text-shadow:0 1px 3px #000,0 0 9px #000;background:linear-gradient(0deg,#05080cf2 15%,#05080cb3 55%,#05080c00)}
+@media(orientation:landscape) and (max-height:520px){.alerte-remparts{height:104px;margin-bottom:8px}.alerte-remparts p{padding-top:26px}}
 .rival{display:grid;grid-template-columns:48px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:8px;margin-bottom:7px}.rival .btn{width:auto;min-width:98px}
 @media(max-width:560px){.rival{grid-template-columns:48px 1fr 1fr}.rival>div{grid-column:2/4}.rival>.btn:nth-of-type(1){grid-column:1/3}}
 .rencontre{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:center}

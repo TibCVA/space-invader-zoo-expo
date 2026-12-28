@@ -467,6 +467,8 @@ export async function deroulerIaLocale(): Promise<void> {
         ...(tour.secours ? { notice: 'L’ordinateur s’est emmêlé dans ses cartes : il passe son tour.' } : {}),
       });
       planifierSauvegarde();
+      /* sans attendre : la fin de la bataille doit nous trouver prêts à repartir */
+      if (tour.attend) return;
       await respirer();
     }
   } finally {

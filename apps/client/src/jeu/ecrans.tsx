@@ -12,6 +12,7 @@ import { Medaillon } from './dames.js';
 import { nomNu } from './nouvelles.js';
 import { dureeAnnonce } from './recits.js';
 import { regie } from './regie.js';
+import { titreDeLAlerte } from './remparts.js';
 
 /** Un guillemet ou un point d'exclamation ne passe pas seul à la ligne. */
 const insecable = (t: string): string => t.replace(/« /g, '«\u00a0').replace(/ ([»:;!?])/g, '\u00a0$1');
@@ -107,6 +108,7 @@ export function Passation(): ReactElement | null {
   if (!j || !g) return null;
   const p = g.players[j]!;
   const h = p.heroes.map((u) => g.heroes[u]).find(Boolean);
+  const siege = g.combat?.defender.player === j ? g.combat : null;
   return (
     <div className="chargement" style={{ background: 'radial-gradient(circle at 50% 40%,#26344a,#0a0e14)' }}>
       <div>
@@ -114,8 +116,8 @@ export function Passation(): ReactElement | null {
         <h1 style={{ color: '#ffe3a0', margin: '16px 0 4px' }}>
           <Fanion de={j} /> {p.name}
         </h1>
-        <p className="conte" style={{ marginBottom: 20 }}>C’est à vous. Les autres regardent ailleurs, promis.</p>
-        <Bouton id="prendre-la-main" genre="or" taille="grand" onClick={() => regie().accepterPassation()}>Je prends la main</Bouton>
+        <p className="conte" style={{ marginBottom: 20 }}>{siege ? `${titreDeLAlerte(g, siege)} ! Passez-lui l’appareil, et vite.` : 'C’est à vous. Les autres regardent ailleurs, promis.'}</p>
+        <Bouton id="prendre-la-main" genre="or" taille="grand" onClick={() => regie().accepterPassation()}>{siege ? 'J’arrive !' : 'Je prends la main'}</Bouton>
       </div>
     </div>
   );

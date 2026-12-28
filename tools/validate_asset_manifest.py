@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 IMAGE_ROOT = ROOT / "apps" / "client" / "public" / "img"
 # les attitudes n'arrivent qu'une fois la bataille dressée, un cavalier qu'avec son héros
 BATAILLE = {"attitude", "cavalier"}
-# la page d'accueil, et ce que le jeu ne demande plus
-HORS_PARTIE = {"accueil", "combat", "terrain"}
+# la page d'accueil, ce que le jeu ne demande plus, et les tableaux des grandes occasions, chacun à son heure
+HORS_PARTIE = {"accueil", "combat", "terrain", "tableau"}
 
 
 def main() -> None:

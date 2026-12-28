@@ -195,6 +195,8 @@ export function aVille(nom: string): string {
   return nom.startsWith('Le ') ? `au ${nom.slice(3)}` : nom.startsWith('Les ') ? `aux ${nom.slice(4)}` : `à ${nom}`;
 }
 const deNom = (nom: string): string => (/^[AEIOUYHÉÈÊÂÎÔ]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
+/** « de Cervières », « d’Arconsat », « du Lac », « des Salles ». */
+export const deVille = (nom: string): string => (nom.startsWith('Le ') ? `du ${nom.slice(3)}` : nom.startsWith('Les ') ? `des ${nom.slice(4)}` : deNom(nom));
 
 /** « la Carrière de la Faye », « le Péage des Hauts » ; un filon sans nom reste un filon. */
 const leGisement = (nom: string): string => (/^(Filon|Orpaillage)$/.test(nom) ? `un ${nom.toLowerCase()}` : /^[AEIOU]/.test(nom) ? `l’${nom}` : `${/^(Péage|Grenier|Dépôt|Filon|Rouet)/.test(nom) ? 'le' : 'la'} ${nom}`);
@@ -221,11 +223,11 @@ export function manchette({ acte, qui, quoi = '', chez }: Fait): string {
     case 'ruine':
       return `La maison ${deNom(qui)} s’éteint`;
     case 'duel':
-      return `${qui} a battu ${chez ?? 'une autre maison'}`;
+      return chez === 'vous' ? `${qui} a dispersé l’une de vos troupes` : `${qui} a battu ${chez ?? 'une autre maison'}`;
     case 'rapine':
       return `${qui} vous prend ${leGisement(quoi)}`;
     case 'defaite':
-      return `${qui} vient de perdre une armée`;
+      return chez === 'vous' ? `Vos capitaines ont repoussé ${qui}` : `${qui} vient de perdre une armée`;
     case 'repaire':
       return `${qui} a vidé un repaire`;
     case 'victoire':

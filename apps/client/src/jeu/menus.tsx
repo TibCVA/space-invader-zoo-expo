@@ -439,6 +439,12 @@ const FINESSES: readonly { id: Finesse; nom: string; texte: string }[] = [
   { id: 'ultra', nom: 'Somptueuse', texte: 'Pour faire chauffer la pièce en hiver.' },
 ];
 
+const DEFENSES: { id: GameSettings['defense']; nom: string; texte: string }[] = [
+  { id: 'toujours', nom: 'Toujours', texte: 'La moindre escarmouche. On vous dérange pour trois lances.' },
+  { id: 'compte', nom: 'Les batailles qui comptent', texte: 'Vos cités, votre premier capitaine, les belles troupes. Trois fois par jour au plus.' },
+  { id: 'jamais', nom: 'Jamais', texte: 'Vos capitaines se débrouillent et vous le racontent au matin.' },
+];
+
 export function Options(): ReactElement {
   const [r, setR] = useState<GameSettings>(loadSettings);
   const [relancer, setRelancer] = useState(false);
@@ -475,6 +481,18 @@ export function Options(): ReactElement {
             <button key={f.id} type="button" role="radio" aria-checked={r.qualite === f.id} className="tuile carton" onClick={() => { sonner('clic'); poser({ qualite: f.id }); }}>
               <h3>{f.nom}</h3>
               <div className="petit doux">{f.texte}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="section">
+        <h3>Défendre moi-même</h3>
+        <p className="petit doux">Quand l’ordinateur attaque pendant son tour, dans une partie sur cet appareil. En ligne, et dans les parties d’avant, vos capitaines s’en chargent seuls.</p>
+        <div className="choix" role="radiogroup" aria-label="Défendre moi-même">
+          {DEFENSES.map((d) => (
+            <button key={d.id} type="button" role="radio" aria-checked={r.defense === d.id} className="tuile carton" onClick={() => { sonner('clic'); poser({ defense: d.id }); }}>
+              <h3>{d.nom}</h3>
+              <div className="petit doux">{d.texte}</div>
             </button>
           ))}
         </div>

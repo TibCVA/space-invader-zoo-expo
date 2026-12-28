@@ -149,10 +149,18 @@ export function duRecit(evs: readonly GameEvent[], g: GameState, setup: GameSetu
   let gagnant: PlayerId | null = null;
   let force = 0;
   let ouverte = false;
+  /** qui marchait : c'est lui qui attaque */
+  let marcheur: PlayerId | undefined;
+  let prise = false;
   const clore = (): void => {
     if (!ouverte) return;
     ouverte = false;
-    if (perdant === moi || gagnant === moi) return;
+    if (perdant === moi || gagnant === moi) {
+      /* une escarmouche réglée par les capitaines pendant le tour d'un rival ; une bataille livrée ou une cité prise s'est dite sur le moment */
+      const lui = perdant === moi ? gagnant : perdant;
+      if (lui && !prise && marcheur === lui && chefDe(g, setup, lui)) l.push({ acte: perdant === moi ? 'duel' : 'defaite', maison: lui, chez: moi, jour: g.turn });
+      return;
+    }
     if (gagnant && chefDe(g, setup, gagnant)) {
       if (perdant) l.push({ acte: 'duel', maison: gagnant, chez: perdant, jour: g.turn });
       else if (force >= GROSSE) l.push({ acte: 'victoire', maison: gagnant, jour: g.turn });
@@ -162,17 +170,22 @@ export function duRecit(evs: readonly GameEvent[], g: GameState, setup: GameSetu
     if (maison && maison !== moi && chefDe(g, setup, maison)) l.push({ acte, maison, jour: g.turn, bien, ...(quoi ? { quoi } : {}) });
   };
   for (const e of evs) {
+    if (e.type === 'TownCaptured') prise = true;
+    if (e.type === 'HeroMoved' && !ouverte) marcheur = g.heroes[e.hero]?.owner;
     if (e.type === 'HeroHired') noter('renfort', e.player, e.hero, HEROES[g.heroes[e.hero]?.def ?? '']?.name);
     else if (e.type === 'ObjectVisited' && e.result === 'banque_videe') noter('repaire', g.heroes[e.hero]?.owner, e.object);
     if (e.type === 'CombatStarted') {
       clore();
-      [ouverte, perdant, gagnant, force] = [true, null, null, 0];
+      [ouverte, prise, perdant, gagnant, force] = [true, false, null, null, 0];
     } else if (!ouverte) continue;
     else if (e.type === 'ResourcesChanged' && e.reason === 'Dépouilles de la bataille') {
       gagnant = e.player;
       force = 8 * (e.delta.ecus ?? 0);
     } else if (e.type === 'Notice' && e.player && e.text.includes(`dans ${HERO_DOWN_DAYS} jours, vexé`)) perdant = e.player;
-    else if (e.type === 'HeroMoved' || e.type === 'TurnEnded') clore();
+    else if (e.type === 'HeroMoved' || e.type === 'TurnEnded') {
+      clore();
+      if (e.type === 'HeroMoved') marcheur = g.heroes[e.hero]?.owner;
+    }
   }
   clore();
   return l;
@@ -203,13 +216,15 @@ export function nouvelleDuMatin(m: Memoire, g: GameState, setup: GameSetup | nul
   m.attente = m.attente.filter((n) => encoreVraie(n, g, moi));
   const depuis = m.derniere ? jour - m.derniere.jour : 99;
   const note = (n: Nouvelle): number => POIDS[n.acte] + (n.chez === moi ? 5 : 0) + (n.maison === m.derniere?.maison ? 0 : 0.6) + (n.acte === m.derniere?.acte ? 0 : 0.6);
-  const l = m.attente.filter((n) => depuis >= silence(n.acte, jour)).sort((a, b) => note(b) - note(a));
+  /* ce que vos capitaines ont réglé sans vous se dit dès le lendemain, quitte à se répéter */
+  const rapport = (n: Nouvelle): boolean => n.chez === moi && (n.acte === 'duel' || n.acte === 'defaite');
+  const l = m.attente.filter((n) => depuis >= (rapport(n) ? 1 : silence(n.acte, jour))).sort((a, b) => note(b) - note(a));
   for (const n of l) {
     const chef = chefDe(g, setup, n.maison)!;
     const phrases = gazette(chef, n.acte);
     const neuve = phrases.find((t) => jour - (m.dites[t] ?? -99) >= REPETITION);
     /* il a déjà tout dit là-dessus : une broutille se tait, une vraie nouvelle répète la plus ancienne */
-    const texte = neuve ?? (POIDS[n.acte] >= 5 ? [...phrases].sort((a, b) => m.dites[a]! - m.dites[b]!)[0]! : null);
+    const texte = neuve ?? (POIDS[n.acte] >= 5 || rapport(n) ? [...phrases].sort((a, b) => m.dites[a]! - m.dites[b]!)[0]! : null);
     if (texte === null) continue;
     m.dites[texte] = jour;
     m.derniere = { jour, maison: n.maison, acte: n.acte };
