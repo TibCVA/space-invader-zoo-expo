@@ -791,6 +791,51 @@
       "essais": 1,
       "remarque": "Tête au sol, une aile étendue et l’autre pliée sur le dos.",
       "sha256": "6d239b5db96deccf53ab554a83c433c07bf38a22eada60ce66c992b8fd088e25"
+    },
+    {
+      "clef": "tableau-attaque",
+      "lot": 5,
+      "fichier": "docs/reference/vague4/tableau-attaque.webp",
+      "generationId": "exec-6c757739-d1fe-4718-b617-3e74aadc4b09",
+      "essais": 1,
+      "remarque": "La cloche, le guetteur, le bourg et la colonne de torches restent visibles dans le carré central.",
+      "sha256": "69f48c05e85404cf29a47ceb9cf9bca0b0f8d17a45b84ff69710b4a59bf135e6"
+    },
+    {
+      "clef": "tableau-cite_prise",
+      "lot": 5,
+      "fichier": "docs/reference/vague4/tableau-cite_prise.webp",
+      "generationId": "exec-d10eacd3-ef0b-41f8-85e1-5ffa146a9f64",
+      "essais": 2,
+      "generationIds": [
+        "exec-4c230f22-82ef-4b8c-93f2-fb6bd13345fe",
+        "exec-d10eacd3-ef0b-41f8-85e1-5ffa146a9f64"
+      ],
+      "remarque": "Deuxième essai. La porte brisée et la bannière unie sont visibles dans le carré central, le garde est au premier plan.",
+      "sha256": "68e87004ab52624bfe13dd2ce7580827c72103a88f243f2213121b83881a4e5a"
+    },
+    {
+      "clef": "tableau-victoire",
+      "lot": 5,
+      "fichier": "docs/reference/vague4/tableau-victoire.webp",
+      "generationId": "exec-35874a47-cf89-4543-88e8-d3ec30bf3d08",
+      "essais": 1,
+      "remarque": "La couronne et le siège vide sont au centre, la poule brune est sur la table de droite.",
+      "sha256": "9608402667a969b5176cea5f4bf4431b4d751ebd7a00b118577ed884d803f230"
+    },
+    {
+      "clef": "tableau-defaite",
+      "lot": 5,
+      "fichier": "docs/reference/vague4/tableau-defaite.webp",
+      "generationId": "exec-0ebe6212-0609-4b7d-a1cb-ad4c4af0e947",
+      "essais": 3,
+      "generationIds": [
+        "exec-e5665a8b-1040-4dc5-888e-1cc8bcf6259c",
+        "exec-8e022250-2689-4df3-b6f9-2948b8a59ec0",
+        "exec-0ebe6212-0609-4b7d-a1cb-ad4c4af0e947"
+      ],
+      "remarque": "Troisième essai. Le personnage de dos, son coffre, l’oie et le soleil restent lisibles dans le carré. Le château à droite apparaît surtout en plein cadre.",
+      "sha256": "1501a4c497b947bafe3d8079f27af181e33cd2364789917ae58bafb8ce010b98"
     }
   ]
 }
