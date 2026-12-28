@@ -32,6 +32,8 @@ export interface EvenementsCombat {
   journal?(e: CombatLogEntry): void;
 }
 
+type Ecart = readonly [x: number, y: number, z: number];
+
 interface Pile {
   uid: string;
   camp: 0 | 1;
@@ -45,6 +47,8 @@ interface Pile {
   etiquette: HTMLElement;
   h: number;
   morte: boolean;
+  /** où se pose son effectif, autour de son point d'appui */
+  place?: Ecart;
 }
 
 /** Vue couchée : assez basse pour que le champ ait de la profondeur, assez haute pour lire les cases. */
@@ -684,7 +688,7 @@ export class SceneCombat implements Tableau {
       const q = courbe.getPoint(k);
       const t = courbe.getTangent(k);
       if (t.lengthSq() > 0) p.capVoulu = Math.atan2(t.x, t.z);
-      if (vol) q.y += Math.sin(k * Math.PI) * Math.min(0.75, 0.25 + n * 0.08);
+      if (vol) q.y += Math.sin(k * Math.PI) * Math.min(port === 'serpent' ? 0.35 : 0.6, 0.2 + n * 0.08);
       p.groupe.position.copy(q);
       const pas = Math.floor(k * n * 1.6);
       if (pas !== der) {
@@ -1060,24 +1064,23 @@ export class SceneCombat implements Tableau {
     const ray = this.rayon(x, y);
     const p = this.viser(x, y);
     const h = p ? hexDe(p.x, p.z) : null;
-    let u: string | null = null;
-    let mieux = Infinity;
     let dessus: string | null = null;
+    const touches: { q: Pile; loin: number }[] = [];
     for (const q of this.piles.values()) {
       if (q.morte) continue;
       if (h && q.hex.col === h.col && q.hex.row === h.row) dessus = q.uid;
-      const d = q.fig?.touche(ray) ?? null;
-      if (d === null || d >= mieux) continue;
-      mieux = d;
-      u = q.uid;
+      const loin = q.fig?.touche(ray) ?? null;
+      if (loin !== null) touches.push({ q, loin });
     }
-    if (u && u !== dessus) {
-      /* derrière une aile, une cape ou un casque, la case reste à prendre : seul le corps l'emporte sur elle */
-      const { groupe, h: haut } = this.piles.get(u)!;
-      const q = ray.at(mieux, new THREE.Vector3()).sub(groupe.position);
-      if (Math.abs(q.x * Math.cos(vue.azimut) - q.z * Math.sin(vue.azimut)) > PAS * 0.36 || (dessus && q.y > haut * 0.6)) u = null;
-    }
-    u ??= dessus;
+    /* de la plus proche à la plus lointaine : une aile, une cape ou un casque ne prend ni la case ni la troupe qu'on voit derrière, seul le corps l'emporte */
+    const franc = touches
+      .sort((a, b) => a.loin - b.loin)
+      .find(({ q, loin }) => {
+        if (q.uid === dessus) return true;
+        const { x, y, z } = ray.at(loin, new THREE.Vector3()).sub(q.groupe.position);
+        return Math.abs(x * Math.cos(vue.azimut) - z * Math.sin(vue.azimut)) <= PAS * 0.36 && !(dessus && y > q.h * 0.6);
+      });
+    const u = franc?.q.uid ?? dessus;
     return { h: u ? this.piles.get(u)!.hex : h, u, p };
   }
 
@@ -1087,7 +1090,7 @@ export class SceneCombat implements Tableau {
     this.vise = survol ? { uid: survol, ennemi } : null;
     for (const p of this.piles.values()) {
       const vu = p.uid === survol;
-      p.fig?.contour(vu ? (ennemi ? 0xff4a24 : 0xbfe0ff) : p.uid === actif ? TOUR : CAMPS[p.camp]!, vu || p.uid === actif ? 2.2 : 0.7, vu || p.uid === actif ? 0.8 : 0.4);
+      p.fig?.contour(vu ? (ennemi ? 0xff4a24 : 0xbfe0ff) : TOUR, vu || p.uid === actif ? 3.5 : 0, 0.9);
       p.etiquette.classList.toggle('active', p.uid === actif);
     }
   }
@@ -1201,6 +1204,8 @@ export class SceneCombat implements Tableau {
       if (f) this.asseoir(f, f.groupe.position, 1, 1);
     }
     for (const m of this.murs.values()) if (m.pied) this.contacts.poser(m.groupe.position.x, m.groupe.position.z, m.pied, 0.8);
+    const tour = this.battement % Math.max(1, this.piles.size);
+    let n = 0;
     for (const p of this.piles.values()) {
       if (!p.groupe.visible) continue;
       let d = p.capVoulu - p.cap;
@@ -1219,8 +1224,9 @@ export class SceneCombat implements Tableau {
       const joue = p.uid === this.activeUid;
       this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : CAMPS[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
       if (p.fig) this.asseoir(p.fig, c, k, 1 / (1 + vol * 2.2));
-      const [x, z] = this.ou(p);
-      const q = this.ecran(new THREE.Vector3(c.x + x, c.y, c.z + z));
+      /* une troupe par image cherche sa place : l'œil n'y voit rien, le téléphone non plus */
+      if (!p.place || n++ === tour) p.place = this.ou(p);
+      const q = this.ecran(new THREE.Vector3(...p.place).add(c));
       if (q) p.etiquette.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
     }
     this.socles.fin();
@@ -1229,17 +1235,40 @@ export class SceneCombat implements Tableau {
   }
 
   /**
-   * L'effectif se pose au sol sans cacher ni jambes ni armes : devant les pieds, côté ennemi, ou derrière si la place
-   * est prise ; aux pieds quand on regarde le champ en long, ou quand on est cerné.
+   * L'effectif se pose au sol sans cacher ni jambes ni armes : devant les pieds, côté ennemi, ou derrière ; aux pieds
+   * quand on regarde le champ en long. Jamais sur le dessin d'une autre troupe, qui passerait pour la sienne : si tout
+   * est pris, il monte au-dessus de la tête.
    */
-  private ou(p: Pile): [number, number] {
+  private ou(p: Pile): Ecart {
     const c = p.groupe.position;
-    if (!this.portrait)
-      for (const sens of p.camp === 0 ? [1, -1] : [-1, 1]) {
-        const x = sens * (Math.min(PAS, p.fig?.devant ?? 0.3) + PAS * 0.2);
-        if (![...this.piles.values()].some((q) => q !== p && !q.morte && Math.abs(q.groupe.position.x - c.x - x) < PAS * 0.75 && Math.abs(q.groupe.position.z - c.z) < RANG * 0.8)) return [x, PAS * 0.12];
+    const pres = Math.min(PAS, p.fig?.devant ?? 0.3) + PAS * 0.2;
+    const sens = p.camp === 0 ? 1 : -1;
+    const [si, co] = [Math.sin(vue.azimut), Math.cos(vue.azimut)];
+    /* a : vers la droite de l'écran, b : vers le spectateur */
+    const sol = (a: number, b: number): Ecart => [a * co + b * si, 0, b * co - a * si];
+    const pieds = [0, 0.55, -0.55].map((a) => sol(a * PAS, PAS * 0.56));
+    const l: Ecart[] = this.portrait ? pieds : [sol(sens * pres, PAS * 0.12), sol(-sens * pres, PAS * 0.12), ...pieds];
+    l.push([0, p.h * (p.fig?.groupe.scale.x ?? 1) + PAS * 0.1, 0]);
+    return l.find((q) => this.degage(p, REGARD.set(c.x + q[0], c.y + q[1], c.z + q[2]))) ?? l[0]!;
+  }
+
+  /** La pastille posée là ne couvre-t-elle personne d'autre, ni la pastille d'un voisin ? */
+  private degage(p: Pile, en: THREE.Vector3): boolean {
+    const [o, e] = [this.camera.position, this.ecran(en)];
+    if (!e) return false;
+    /* trois points de sa largeur : le milieu et les deux bords */
+    const large = PAS * 0.22;
+    const [dx, dz] = [Math.cos(vue.azimut) * large, -Math.sin(vue.azimut) * large];
+    const rayons = [-1, 0, 1].map((k) => new THREE.Ray(o, new THREE.Vector3(en.x + dx * k, en.y, en.z + dz * k).sub(o).normalize()));
+    for (const q of this.piles.values()) {
+      if (q === p || q.morte) continue;
+      if (q.place) {
+        const v = this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position));
+        if (v && Math.abs(v.x - e.x) < 26 && Math.abs(v.y - e.y) < 17) return false;
       }
-    return [Math.sin(vue.azimut) * PAS * 0.56, Math.cos(vue.azimut) * PAS * 0.56];
+      if (rayons.some((r) => (q.fig?.touche(r) ?? null) !== null)) return false;
+    }
+    return true;
   }
 
   /** L'ombre de contact : une nappe sous le corps, un noir plus serré sous chaque pied. */

@@ -415,9 +415,10 @@ a{color:#ffd879}
   .cousins{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.cousin{border-radius:8px}.cousin b{font-size:clamp(9.5px,2.75vw,13px);letter-spacing:-.01em;padding:13px 0 3px}
   .page>footer{flex-wrap:nowrap}.btn.resume{padding:6px 8px;font-size:.84em}.btn.resume svg{flex:none}.page>footer .btn.grand{flex:none;padding-left:16px;padding-right:16px}
   .ordre{max-width:none;left:0;right:0;transform:none;border-radius:0;top:0;padding:calc(6px + var(--ht)) 52px 6px 6px;border-width:0 0 1px;justify-content:flex-start}.ordre .crea{--t:38px}.ordre .crea.tete1{--t:46px}
-  .chef{--t:44px;padding:5px;bottom:calc(84px + var(--hb))}.chef.d{padding:5px}.chef .txt{display:none}
-  .cmd{gap:5px;padding:6px}.cmd .icone{width:48px;height:48px}
-  .blason-cite{width:44px;height:44px}.face-a-face{gap:6px;--t:46px}.contre{font-size:1em}
+  /* les portraits tiennent de part et d'autre des ordres : au-dessus, ils cachaient les troupes du bout */
+  .chef,.chef.d{--t:40px;padding:4px;bottom:calc(17px + var(--hb))}.chef.g{left:calc(4px + var(--hg))}.chef.d{right:calc(4px + var(--hd))}.chef .txt{display:none}
+  .cmd{gap:3px;padding:6px 5px}.cmd .icone{width:42px;height:48px}.combat:has(.chef.d) .cmd .icone{width:38px}
+  .blason-cite{width:40px;height:40px}.face-a-face{gap:6px;--t:46px}.contre{font-size:1em}
   .outils.outils-c{top:calc(66px + var(--ht))}
   .grimoire{grid-template-columns:1fr;gap:7px}.sort{display:grid;grid-template-columns:52px 1fr auto;text-align:left;gap:0 10px;padding:8px 10px}.sort .fond-sort{grid-row:1/3}.sort strong{align-self:end}.sort .effet{grid-column:2}.sort .mana{grid-column:3;grid-row:1/3;align-self:center}.sort>.ton-rouge{grid-column:2/4}
   .pays>.consigne{right:72px}

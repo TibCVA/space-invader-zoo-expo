@@ -120,6 +120,9 @@ interface Uniformes {
   uPixel: THREE.IUniform<number>;
 }
 
+/** Au grand jour le soleil délave la peinture : on la rend un peu plus dense que ce qui l'entoure, noirs compris. */
+const DENSITE = 'mix(.74,.86,uNuit)';
+
 /** Clarté minimale d'une peinture : le jour la porte, la nuit la garde lisible, un peu bleutée. */
 const PLANCHER = 'mix(vec3(.1,.095,.09),vec3(.07,.082,.11),uNuit)';
 
@@ -127,21 +130,21 @@ const PLANCHER = 'mix(vec3(.1,.095,.09),vec3(.07,.082,.11),uNuit)';
 export const PIXEL = { value: 1 };
 
 /**
- * Le tour de la figure se lit dans le champ de contour (alpha du relief) : un trait d'encre fin,
- * toujours là, puis au besoin un filet de couleur dehors. `encre` et `filet` servent en fin de calcul.
+ * Le tour de la figure se lit dans le champ de contour (alpha du relief), qui dit à combien de points d'écran on est d'elle :
+ * un trait d'encre fin, puis au besoin un halo de couleur qui s'éteint en douceur. `part` : ce qui revient à la peinture, à
+ * l'encre et au halo. Chacun se fond dans le suivant et dans le décor, d'où un bord lisse sans rien demander à l'anticrénelage.
  */
-const CONTOUR = /* glsl */ `{ float px=max(length(dFdx(vMapUv)),length(dFdy(vMapUv))); float loin=.044/px; float d=(1.-texture2D(uRelief,vMapUv).a)*loin; float peau=smoothstep(.34,.6,diffuseColor.a);
-  float e1=min(.9*uPixel,loin*.24); float e2=min(e1+uContour.a*uPixel,loin-.6);
-  float t1=1.-smoothstep(e1-.6,e1+.5,d), t2=1.-smoothstep(e2-.6,e2+.5,d); if(uContour.a<=0.) t2=0.;
-  encre=t1*(1.-peau); filet=t2*(1.-t1)*(1.-peau); diffuseColor.a=max(diffuseColor.a,max(t1,t2)); }`;
+const CONTOUR = /* glsl */ `{ float loin=.044/max(length(dFdx(vMapUv)),length(dFdy(vMapUv))); float d=(1.-texture2D(uRelief,vMapUv).a)*loin; float peau=smoothstep(.14,.8,diffuseColor.a);
+  float e=min(.7*uPixel,loin*.3); float encre=(1.-smoothstep(e-.6,e+.6,d))*.8; float h=clamp((d-e)/max(min(uContour.a*uPixel,loin*.96-e),.01),0.,1.); float halo=uContour.a>0.?(1.-h)*(1.-h)*(1.+2.*h)*.9:0.;
+  part=vec3(peau,(1.-peau)*encre,(1.-peau)*(1.-encre)*halo); diffuseColor.a=part.x+part.y+part.z; part/=max(diffuseColor.a,1e-3); }`;
 
 /**
  * La peinture relue un cran plus fine que ne le voudrait sa taille à l'écran, puis un rien de contraste : elle reste nette et franche de loin.
  * Le liseré d'or des tableaux, fait pour un fond noir, s'éteint au bord : au grand jour il cernait d'orange les deux camps. Les rouges restent.
  */
-const NETTETE = /* glsl */ `{ vec4 net=texture2D(map,vMapUv,-.5); vec3 q=diffuse*net.rgb; float l=lumT(q);
+const NETTETE = /* glsl */ `{ vec4 net=texture2D(map,vMapUv,-.25); vec3 q=diffuse*net.rgb; float l=lumT(q);
   float dore=smoothstep(.34,.12,texture2D(uRelief,vMapUv).g)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,q.g/(q.r+.002)); q=mix(q,l*vec3(.62,.55,.46),dore*.72); l=lumT(q);
-  q=mix(vec3(l),q,1.06)*(.76+.34*smoothstep(0.,.3,l)); diffuseColor=vec4(max(q,0.),opacity*net.a); }`;
+  q=mix(vec3(l),q,.94)*(.88+.2*smoothstep(0.,.3,l)); diffuseColor=vec4(max(q,0.),opacity*net.a); }`;
 
 /** Étoffes aux couleurs du clan : le masque dit où, la peinture garde ses plis ; les ors restent d'or. */
 const LIVREE = /* glsl */ `if(uLivree.a>.001){ vec3 q=diffuseColor.rgb; float gr=q.g/(q.r+.002); float ors=smoothstep(.13,.3,gr)*smoothstep(1.02,.8,gr)*smoothstep(.012,.05,q.r-q.b); float et=texture2D(uRelief,vMapUv).b*(1.-ors*.92)*uLivree.a;
@@ -245,20 +248,25 @@ export class Figurine {
       sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}\n#define FOULEE ${FOULEE.toFixed(2)}\nuniform float uLeger; ${PAS}` : DECL,
       sommet,
       ...(m.peint ? { fragNormale: RELIEF.fragNormale } : {}),
-      fragDecl: `${m.peint ? RELIEF.fragDecl : ''}uniform float uMort,uTon,uPropre,uPixel; uniform vec4 uEclat,uContour,uLivree,uPeint; varying float vHaut; float bordMort,encre=0.,filet=0.;`,
+      fragDecl: `${m.peint ? RELIEF.fragDecl : ''}uniform float uMort,uTon,uPropre,uPixel; uniform vec4 uEclat,uContour,uLivree,uPeint; varying float vHaut; float bordMort; vec3 part=vec3(1.,0.,0.);`,
       fragCouleur: /* glsl */ `bordMort=0.; if(uMort>.001){ float g=bruits(vMonde.xz*7.+vMonde.y*5.)*.75+vHaut*.25; float s=uMort*1.15-.06; if(g<s) discard; bordMort=smoothstep(s+.10,s,g); } ${m.peint ? NETTETE + LIVREE + CONTOUR : ''} diffuseColor.rgb=mix(diffuseColor.rgb,uEclat.rgb,uEclat.a*.75);`,
       /* chez une peinture : un plancher de clarté pour que l'ombre et la nuit ne la noient pas, puis le soleil qui prend le bord tourné vers lui */
       fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; ${m.peint
         ? `{ vec2 rl=texture2D(uRelief,vToile).gb; float bord=pow(1.-rl.x,1.5); vec3 so=(viewMatrix*vec4(uSoleilDir,0.)).xyz; float contre=bord*max(0.,dot(normal,normalize(so*vec3(1.,1.,.3))));
           totalEmissiveRadiance+=diffuseColor.rgb*(${PLANCHER}+uSoleilCol*contre*.22); totalEmissiveRadiance+=diffuseColor.rgb*rl.y*uPropre*(.35+uNuit*1.5)*(.88+.12*sin(uT*3.1+vToile.y*9.)); }`
         : '{ vec3 vv=normalize(cameraPosition-vMonde); float fr=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4); totalEmissiveRadiance+=uSoleilCol*fr*.05; }'}`,
-      fragFin: `outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a); ${m.peint ? 'outgoingLight=mix(mix(outgoingLight,vec3(.016,.012,.012),encre),uContour.rgb,filet);' : ''}`,
+      fragFin: `${m.peint ? `outgoingLight=outgoingLight*${DENSITE}+.003;` : ''} outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a); ${m.peint ? 'outgoingLight=outgoingLight*part.x+vec3(.016,.012,.012)*part.y+uContour.rgb*part.z;' : ''}`,
     };
     if (!m.peint) mat.metalness = 0.35;
+    else {
+      /* fondue dans le décor plutôt que découpée : après tout ce qui est posé au sol, avant la fumée et les éclats */
+      Object.assign(mat, { transparent: true, forceSinglePass: true, alphaToCoverage: false, alphaTest: 0.04 });
+    }
     habiller(mat, habit);
     this.mesh = new THREE.Mesh(m.geometrie, mat);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = !m.peint;
+    if (m.peint) this.mesh.renderOrder = 5;
     this.mesh.scale.setScalar(k);
     this.mesh.rotation.y = morpho.avant ?? 0;
     /* l'ombre suit la pose : matière de profondeur avec la même déformation */
