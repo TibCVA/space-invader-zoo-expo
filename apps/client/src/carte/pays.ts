@@ -80,13 +80,14 @@ const VERT = ton(0.98, 1.08, 0.88);
 const SAPIN = ton(0.86, 1.02, 0.9);
 const PIN = ton(0.95, 0.95, 0.85, 0.2);
 const SEC = ton(1, 1, 1, 0);
+const DORE: Ton = [[1.95, 0.88, 0.4], [2.15, 1.4, 0.43]];
 
 /** Le pays de partout et de nulle part : le champ de bataille s'en sert. */
 const COMMUN: Identite = {
   sol: { gras: 0x678d4b, regain: 0x8eaa5b, sec: 0xb3aa6e, lande: 0x7c7e55, fleur: 0x8e657c, tapis: 0, champs: 0.4, mares: 0, pierraille: 0, roche: [1.16, 1.06, 0.9], humus: [1, 1, 1] },
   flore: {
     bois: 1, haut: 1, bosquets: 1, fourres: 1, bois_mort: 1,
-    foret: [['sapin', 5, SAPIN], ['hetre', 3, VERT], ['bouleau', 0.8, VERT], ['chene', 0.5, VERT], ['pin', 0.7, PIN]],
+    foret: [['sapin', 5, SAPIN], ['hetre', 2.5, VERT], ['hetre', 0.5, DORE], ['bouleau', 0.8, VERT], ['chene', 0.5, VERT], ['pin', 0.7, PIN]],
     pres: [['chene', 4, VERT], ['hetre', 3, VERT], ['bouleau', 2, VERT], ['sapin', 1, SAPIN]],
     buissons: [['buisson', 1, VERT]],
     sousBois: [['fougere', 0.45, ton(1.1, 1.2, 0.85, 0.4)], ['bruyere', 0.12, ton(1.25, 1.35, 0.95)], ['digitale', 0.05, SEC]],
@@ -185,14 +186,14 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
   },
   /* la sapinière noire : on n'y voit pas au travers, et la terre est noire */
   coeur_bois_noirs: {
-    sol: { gras: 0x4a5c45, regain: 0x5b6c4e, sec: 0x6e7557, lande: 0x3f4b40, fleur: 0x52614f, tapis: 0.55, champs: 0, mares: 0, pierraille: 0, roche: [0.78, 0.84, 0.93], humus: [0.95, 0.95, 1.05] },
+    sol: { gras: 0x4a5c45, regain: 0x5b6c4e, sec: 0x6e7557, lande: 0x3f4b40, fleur: 0x52614f, tapis: 0.42, champs: 0, mares: 0, pierraille: 0, roche: [0.78, 0.84, 0.93], humus: [0.95, 0.95, 1.05] },
     flore: {
-      bois: 1.35, haut: 1.3, bosquets: 4, fourres: 0.4, bois_mort: 2.4, fleurettes: 0,
+      bois: 1.25, haut: 1.3, bosquets: 3.2, fourres: 0.4, bois_mort: 2.4, fleurettes: 0,
       foret: [['sapin', 1, ton(0.52, 0.72, 0.85, 0.4)]],
       pres: [['sapin', 6, ton(0.52, 0.72, 0.85, 0.4)], ['chandelle', 1, ton(1, 1.05, 1.1, 0.2)]],
       buissons: [['buisson', 1, ton(0.6, 0.72, 0.72)]],
       sousBois: [['fougere', 0.2, ton(0.7, 0.85, 0.8)], ['myrtille', 0.4, ton(0.85, 0.95, 1.1)]],
-      herbes: [['myrtille', 0.45, ton(0.85, 0.95, 1.1)], ['drue', 0.25, ton(0.95, 1.05, 0.9)], ['fougere', 0.1, ton(0.75, 0.9, 0.85)]],
+      herbes: [['myrtille', 0.32, ton(0.85, 0.95, 1.1)], ['drue', 0.16, ton(0.95, 1.05, 0.9)], ['fougere', 0.1, ton(0.75, 0.9, 0.85)]],
     },
     signes: [['lueurs', 'bois', 0.05], ['lueurs', 'pre', 0.035], ['corbeau', 'voie', 0.03]],
     lumiere: { soleil: [0.84, 0.95, 1.06], ciel: [0.82, 0.96, 1.1], ambiante: 1.08, expo: 1, sature: 0.86, ombres: [0.93, 0.99, 1.08], lumieres: [0.97, 1.01, 1.03] },
