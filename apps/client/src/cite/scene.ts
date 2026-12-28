@@ -12,6 +12,7 @@ import type { PostTraitement } from '../rendu/post.js';
 import { brancher, CameraDiorama, pixel } from './camera.js';
 import { Diorama, eclairer, type Lumiere } from './diorama.js';
 import { Courtine } from './courtine.js';
+import { Drapeaux } from './drapeaux.js';
 import { Ombres } from './ombres.js';
 import { DUREE_CHANTIER, Ouvrage } from './ouvrage.js';
 import { carrure, DEFENSES, devantLeMur, modeleDe, panDe, placeDe, type Courtine as Pan, type Place } from './plan.js';
@@ -286,9 +287,17 @@ export class SceneCite implements Tableau {
   }
 
   private readonly ombres = new Ombres();
+  private drapeaux: Drapeaux | null = null;
+  /** Les ombres de l'enceinte et les couleurs du maître suivent ce qui est debout. */
   private ombrer(): void {
     this.scene.add(this.ombres.groupe);
-    this.ombres.refaire([...this.ouvrages.values()].filter((o) => DEFENSES.includes(o.id)));
+    const enceinte = [...this.ouvrages.values()].filter((o) => DEFENSES.includes(o.id));
+    this.ombres.refaire(enceinte);
+    this.drapeaux ??= new Drapeaux(this.lumiere, this.couleur);
+    this.scene.add(this.drapeaux.mesh);
+    /* le chantier fini, la citadelle plante une bannière sur son donjon, et le château sur toutes ses tours */
+    const debout = enceinte.some((o) => o.naissance > 0) ? [] : enceinte.filter((o) => o.groupe.visible);
+    this.drapeaux.hisser(this.ville.built.includes('chateau') ? debout : debout.filter((o) => o.dessin.startsWith('donjon-')));
   }
 
   /* ───────────────── Le petit monde ───────────────── */
@@ -417,6 +426,7 @@ export class SceneCite implements Tableau {
       x.naissance = DUREE_CHANTIER;
       x.bati = 0;
     }
+    this.ombrer();
     this.hate = 1;
     await new Promise<void>((fin) => (this.travaux = { neufs, t: 0, coups: 0, fin }));
     /* le temps d'admirer, puis la vue reprend de la hauteur */
@@ -448,6 +458,11 @@ export class SceneCite implements Tableau {
     }
     if (k < 1) return;
     this.travaux = null;
+    for (const x of c.neufs) [x.naissance, x.bati] = [0, 1];
+    if (c.neufs.some((x) => DEFENSES.includes(x.id))) {
+      this.ombrer();
+      this.drapeaux?.derouler();
+    }
     for (const x of c.neufs) {
       const l = x.large;
       const p = x.pied(0).add(new V(0, l * 0.4, l * 0.12));
@@ -589,6 +604,7 @@ export class SceneCite implements Tableau {
       f.animer(dt);
       f.opacite = 0.72 + Math.sin(temps * 3) * 0.1;
     }
+    this.drapeaux?.animer(dt);
     for (const p of this.passants) this.promener(p, dt);
     for (const { f } of this.soldats) f.animer(dt);
     this.fumer(dt);
@@ -635,6 +651,7 @@ export class SceneCite implements Tableau {
     for (const o of this.ouvrages.values()) o.liberer();
     for (const f of this.fantomes) f.liberer();
     this.ombres.liberer();
+    this.drapeaux?.liberer();
     for (const p of [...this.soldats, ...this.passants]) {
       p.ombre.geometry.dispose();
       p.f.liberer();
