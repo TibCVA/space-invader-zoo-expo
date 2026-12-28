@@ -232,7 +232,10 @@ async function enLigne() {
   await a.rendre();
   await a.photo('ligne-17-paul-a-rendu');
   /* l'ordre des maisons est tiré au sort : Agathe, qui tient désormais la troisième, passe peut-être avant Mathilde */
-  if ((await tourDe(['P2', 'P3'])) === 'P3') {
+  const suivant = await tourDe(['P2', 'P3']);
+  /* sans carte graphique, une troisième carte ouverte fait attendre les deux autres plusieurs minutes */
+  await a.page.close();
+  if (suivant === 'P3') {
     exige(await d.voit('#entrer-partie >> text=Entrer', 120_000), 'Agathe, arrivée en route, est appelée à jouer');
     await d.clic('#entrer-partie');
     exige(await d.enJeu(), 'elle entre dans la partie');
