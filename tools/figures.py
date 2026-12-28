@@ -275,27 +275,8 @@ def appuis(al, c):
     """Où une figure sans fiche de membres touche terre : les creux du bas de sa silhouette."""
     plein = nd.binary_opening(al > 0.5, iterations=3)
     bas = nd.gaussian_filter1d(np.where(plein.any(0), N - 1.0 - np.argmax(plein[::-1], 0), 0), 4)
-    creux = find_peaks(np.pad(bas, 1), height=bas.max() - 0.17 * c, prominence=0.03 * c, distance=0.05 * c)[0] - 1
+    creux = find_peaks(np.pad(bas, 1), height=bas.max() - 0.1 * c, prominence=0.03 * c, distance=0.05 * c)[0] - 1
     return [(x, bas[x], 0.055 * c) for x in sorted(sorted(creux, key=lambda x: -bas[x])[:4])]
-
-
-def pattes(al, c):
-    """Les membres d'une monture, à défaut de fiche : de chaque sabot on remonte la patte jusqu'au ventre."""
-    plein, pieds = al > 0.5, appuis(al, c)
-    r = []
-    for (x, y, l), phase in zip(pieds, ((0, 0.5, 0.35, 0.85) if len(pieds) > 2 else (0, 0.5))):
-        k, y1, larges = float(x), y - 0.02 * c, []
-        while y1 > y - 0.28 * c:
-            rang = np.flatnonzero(plein[int(y1)])
-            if not len(rang) or np.abs(rang - k).min() > 0.03 * c:
-                break
-            morceau = next(m for m in np.split(rang, np.flatnonzero(np.diff(rang) > 1) + 1) if np.abs(m - k).min() <= 0.03 * c)
-            if len(larges) > 12 and len(morceau) > 2 * np.median(larges):
-                break
-            larges.append(len(morceau))
-            k, y1 = np.clip(morceau.mean(), x - 0.12 * c, x + 0.12 * c), y1 - 3
-        r.append((k, min(y1, y - 0.15 * c), x, y - 0.02 * c, l, phase))
-    return r
 
 
 def anatomie(nom, rgb, al, plan, cadre, fiche):
@@ -306,11 +287,10 @@ def anatomie(nom, rgb, al, plan, cadre, fiche):
     haut = np.percentile(np.where(al > 0.5)[0], 0.4)
     lin = np.where(rgb < 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
     sorte = {'lueur': True} if 'lueur' in fiche else {'ton': round(float((lin @ np.array([0.55, 0.4, 0.05]))[plan > 0.7].mean()), 4)} if 'teint' in fiche else {}
-    membres = fiche.get('membres') or (pattes(al, c) if 'dessin' in fiche and 'comme' not in fiche else [])
     pose = {'appuis': [[X(x), Y(y), round(float(l) / c, 3)] for x, y, l in appuis(al, c)]} if 'comme' in fiche and not nom.endswith('_chute') else {}
     return {
         'haut': Y(haut),
-        'membres': [[X(hx), Y(hy), X(px), Y(py), round(float(l) / c, 3), ph] for hx, hy, px, py, l, ph in membres],
+        'membres': [[X(hx), Y(hy), X(px), Y(py), round(float(l) / c, 3), ph] for hx, hy, px, py, l, ph in fiche.get('membres', [])],
         **pose,
         **sorte,
     }
