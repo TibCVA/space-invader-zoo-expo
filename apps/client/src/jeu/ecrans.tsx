@@ -1,17 +1,17 @@
 /** Ce qui flotte au-dessus de tout : vignettes, nouveau jour, passage de l'appareil, attente, fin de partie. */
 import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import { ANECDOTES, HEROES } from '@auvergne/content';
-import { soireeDe, standings, weekOf } from '@auvergne/engine';
+import { regles, soireeDe, standings, weekOf } from '@auvergne/engine';
 import { nombre, pluriel } from '../screens/format.js';
-import { effacerLocal, retenirEnLigne } from '../state/persistence.js';
-import { effacerNotice, getState, quitterPartie, useApp } from '../state/store.js';
-import { navigate } from '../router.js';
+import { effacerNotice, useApp } from '../state/store.js';
 import { Bouton, couleurDe, Cout, Fanion, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { Medaillon } from './dames.js';
+import { GrandeFin } from './fin.js';
 import { nomNu } from './nouvelles.js';
 import { dureeAnnonce } from './recits.js';
 import { regie } from './regie.js';
+import { rentrer } from './revanche.js';
 
 /** Un guillemet ou un point d'exclamation ne passe pas seul à la ligne. */
 const insecable = (t: string): string => t.replace(/« /g, '«\u00a0').replace(/ ([»:;!?])/g, '\u00a0$1');
@@ -123,23 +123,16 @@ export function Passation(): ReactElement | null {
 
 export function FinDePartie(): ReactElement | null {
   const f = utiliser(regie().etat, (e) => e.fin);
-  const libre = utiliser(regie().etat, (e) => !e.bilan && e.lieu !== 'combat');
+  const libre = utiliser(regie().etat, (e) => !e.bilan && !e.scene && e.lieu !== 'combat');
   const g = useApp((s) => s.game);
   const moi = useApp((s) => s.localPlayer);
   if (!f || !g || !moi || !libre) return null;
+  if (regles(g).grandeFin) return <GrandeFin g={g} moi={moi} raison={f.raison} />;
   const r = standings(g);
   const soiree = soireeDe(g);
-  const finir = (): void => {
-    /* la partie solo de l'appareil n'a rien à voir avec une partie en ligne finie */
-    if (getState().enLigne) retenirEnLigne(null);
-    else effacerLocal();
-    navigate({ name: 'accueil' }, true);
-    regie().quitter();
-    quitterPartie();
-  };
   const h = g.players[moi]?.heroes.map((u) => g.heroes[u]).find(Boolean);
   return (
-    <Fenetre titre={f.gagne ? 'Le Forez est à vous' : soiree && g.players[moi]?.alive ? 'La soirée est finie' : 'La bannière est tombée'} icone={<Icon name={f.gagne ? 'banniere' : 'croix'} size={40} />} large={640} pied={<Bouton genre="or" onClick={finir}>Retour à l’accueil</Bouton>}>
+    <Fenetre titre={f.gagne ? 'Le Forez est à vous' : soiree && g.players[moi]?.alive ? 'La soirée est finie' : 'La bannière est tombée'} icone={<Icon name={f.gagne ? 'banniere' : 'croix'} size={40} />} large={640} pied={<Bouton genre="or" onClick={() => rentrer()}>Retour à l’accueil</Bouton>}>
       <div style={{ textAlign: 'center' }}>
         {h ? <img src={imgHeros(h.def)} alt={HEROES[h.def]?.name} style={{ width: 150, height: 186, objectFit: 'cover', objectPosition: '50% 12%', borderRadius: 12, border: `3px solid ${couleurDe(moi)}` }} /> : null}
         {f.gagne ? <p className="r-dit" style={{ justifyContent: 'center' }}><Medaillon de="mimi" taille={64} /><span className="conte">«&nbsp;C’est bien. Maintenant, tu mets la table.&nbsp;»</span></p> : null}
