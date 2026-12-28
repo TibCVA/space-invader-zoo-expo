@@ -25,6 +25,7 @@ import {
 } from '../types.js';
 import { createRng, shuffle } from '../rng.js';
 import { hashState } from '../hash.js';
+import { REGLES_DU_JOUR } from './regles.js';
 import {
   ARMY_SLOTS,
   ENGINE_VERSION,
@@ -253,6 +254,7 @@ export function createGame(setup: GameSetup, world: WorldMap): GameState {
     engineVersion: ENGINE_VERSION,
     contentVersion: setup.contentVersion || content().CONTENT_VERSION,
     mapVersion: setup.mapVersion || world.version || mapPack().MAP_VERSION,
+    regles: setup.regles ?? REGLES_DU_JOUR,
     id: encodeGameId(setup),
     seed: setup.seed >>> 0,
     rng,

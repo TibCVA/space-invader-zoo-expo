@@ -242,6 +242,7 @@ export function cloneCombatUnit(u: CombatUnit): CombatUnit {
 export function cloneCombat(c: CombatState): CombatState {
   const out: CombatState = {
     id: c.id,
+    ...(c.regles !== undefined ? { regles: c.regles } : {}),
     attacker: { player: c.attacker.player, hero: c.attacker.hero },
     defender: { player: c.defender.player, hero: c.defender.hero, town: c.defender.town },
     units: c.units.map(cloneCombatUnit),
@@ -307,6 +308,7 @@ export function cloneState(state: GameState): GameState {
     engineVersion: state.engineVersion,
     contentVersion: state.contentVersion,
     mapVersion: state.mapVersion,
+    ...(state.regles !== undefined ? { regles: state.regles } : {}),
     id: state.id,
     seed: state.seed,
     rng: { hi: state.rng.hi, lo: state.rng.lo, inchi: state.rng.inchi, inclo: state.rng.inclo },

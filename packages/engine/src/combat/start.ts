@@ -308,6 +308,7 @@ export function startCombat(state: GameState, params: StartCombatParams): Combat
 
   const combat: CombatState = {
     id,
+    ...(state.regles !== undefined ? { regles: state.regles } : {}),
     attacker: { player: params.attacker.player, hero: params.attacker.hero },
     defender: {
       player: params.defender.player,

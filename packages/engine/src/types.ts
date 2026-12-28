@@ -835,6 +835,8 @@ export interface CampDeCombat {
 
 export interface CombatState {
   id: string;
+  /** numéro de règles de la partie, recopié à l'ouverture de la bataille ; absent = règles 1 */
+  regles?: number;
   /** absent des sauvegardes anciennes : les capitaines n'y pèsent alors que par leurs caractéristiques */
   camps?: [CampDeCombat, CampDeCombat];
   attacker: { player: PlayerId; hero: HeroUid | null };
@@ -908,6 +910,8 @@ export interface GameSetup {
   seed: number;
   mapVersion: string;
   contentVersion: string;
+  /** numéro de règles demandé ; absent, la partie prend `REGLES_DU_JOUR` */
+  regles?: number;
   duration: 'eclair' | 'standard' | 'saga';
   victory: 'couronne' | 'derniere_banniere' | 'maitre_marches' | 'chronique';
   players: {
@@ -989,6 +993,8 @@ export interface GameState {
   engineVersion: string;
   contentVersion: string;
   mapVersion: string;
+  /** numéro de règles de cette partie, fixé à sa création ; absent des parties d'avant la V3, qui suivent les règles 1 */
+  regles?: number;
   id: string;
   seed: number;
   rng: RngState;

@@ -22,7 +22,7 @@
  * l'endianness de la machine.
  */
 import type { GameState, PlayerId, WorldMap } from '@auvergne/engine';
-import { hashState } from '@auvergne/engine';
+import { hashState, reglesConnues } from '@auvergne/engine';
 
 /* ── Base64 portable ────────────────────────────────────────────────────── */
 
@@ -384,6 +384,9 @@ function assertState(state: Record<string, unknown>): void {
   }
   if (!Number.isInteger(state.seed)) {
     throw new SerializationError('Sauvegarde illisible : la graine est invalide.');
+  }
+  if (state.regles !== undefined && !(typeof state.regles === 'number' && reglesConnues(state.regles))) {
+    throw new SerializationError('Cette partie demande une version plus récente du jeu : rechargez la page.');
   }
   if (!isRawObject(state.players)) {
     throw new SerializationError('Sauvegarde illisible : la liste des bannières est invalide.');

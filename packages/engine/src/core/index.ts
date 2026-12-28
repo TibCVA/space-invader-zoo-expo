@@ -75,6 +75,7 @@ export {
   cloneCoord,
   cloneCoords,
 } from './clone.js';
+export { REGLES_DU_JOUR, regles, reglesConnues, type Regles } from './regles.js';
 export { gameConfig, encodeGameId, estGrandeCarte, treveJusquau } from './config.js';
 export {
   aDecouvrir,
