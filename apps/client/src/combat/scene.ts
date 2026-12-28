@@ -107,7 +107,7 @@ export class SceneCombat implements Tableau {
   private readonly garderobe: Garderobe;
   private readonly realisateur = new Realisateur();
   /** où porte le grand coup que la caméra va voir de près */
-  private foyer: { en: THREE.Vector3; acteurs: ReadonlySet<Pile> } | null = null;
+  private foyer: { en: THREE.Vector3; acteurs: ReadonlySet<Pile>; incl: number } | null = null;
   /** ce qui est écrit au-dessus du champ, et le point du champ que cela suit pendant un plan rapproché */
   private readonly ecrits = new Map<HTMLElement, THREE.Vector3>();
   private activeUid: string | null = null;
@@ -750,9 +750,10 @@ export class SceneCombat implements Tableau {
     const recul = (this.portrait ? 6.2 : this.bas ? 3.9 : 4.4) * (large ? 1.25 : 1);
     void this.attendre(contact - 0.3).then(() => {
       if (this.libere || this.cam.recul < recul * 1.15) return;
-      this.foyer = { en: en.clone(), acteurs: new Set(acteurs) };
       /* un mur qui tombe se regarde de plus haut : ses tours le cacheraient */
-      this.cam.approcher(en.x, en.z, recul, this.portrait ? 0.66 : coup === 'breche' ? 0.64 : 0.36, 0.8);
+      const incl = this.portrait ? 0.66 : coup === 'breche' ? 0.64 : 0.36;
+      this.foyer = { en: en.clone(), acteurs: new Set(acteurs), incl };
+      this.cam.approcher(en.x, en.z, recul, incl, 0.8);
     });
     return true;
   }
@@ -1300,15 +1301,18 @@ export class SceneCombat implements Tableau {
     this.particules.envoyer();
   }
 
-  /** Pendant un plan rapproché : qui passe devant le coup s'efface à demi, et ce qu'on lit suit le champ. */
-  private mettreEnScene({ en, acteurs }: NonNullable<SceneCombat['foyer']>): void {
+  /** Pendant un plan rapproché : qui est assez près et assez grand pour cacher le coup s'efface à demi, et ce qu'on lit suit le champ. */
+  private mettreEnScene({ en, acteurs, incl }: NonNullable<SceneCombat['foyer']>): void {
     const s = this.cam.approchee;
     if (this.vitesse > 1) this.cam.rendre();
     const [si, co] = [Math.sin(vue.azimut), Math.cos(vue.azimut)];
     for (const p of this.piles.values()) {
       const { x, z } = REGARD.subVectors(p.groupe.position, en);
-      const devant = !p.morte && !acteurs.has(p) && x * si + z * co > 0.1 && Math.abs(x * co - z * si) < PAS * 2.2;
-      p.fig?.paraitre(devant ? 1 - 0.72 * s : 1);
+      const pres = x * si + z * co;
+      const cache = (p.h * (p.fig?.groupe.scale.x ?? 1)) / Math.tan(incl);
+      const devant = !p.morte && !acteurs.has(p) && pres > 0.1 && pres < cache && Math.abs(x * co - z * si) < PAS * 2.2;
+      /* sur l'herbe claire, un peu plus de la moitié : en dessous, une figure sombre a l'air de disparaître */
+      p.fig?.paraitre(devant ? 1 - 0.4 * s : 1);
     }
     for (const [e, p] of this.ecrits) {
       const q = this.ecran(p);

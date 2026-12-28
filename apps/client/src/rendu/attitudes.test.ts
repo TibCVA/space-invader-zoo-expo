@@ -98,6 +98,16 @@ describe('les attitudes', () => {
     expect([debout.rotation.z, debout.scale.y]).toEqual([0, 1]);
   });
 
+  it('bataille reprise en route : qui était tombé gît d’emblée, et peut encore se relever', async () => {
+    const { f, vues, passer } = await troupe('garde', 'chute');
+    f.gesir();
+    passer(0.1);
+    expect([f.gisant, vues().join()]).toEqual([true, 'chute']);
+    void f.jouer('releve');
+    passer(1.5);
+    expect([f.gisant, vues().join()]).toEqual([false, 'garde']);
+  });
+
   it('un dessin arrivé pendant la chute ne fait pas renaître la troupe', async () => {
     const { f, passer } = await troupe();
     void f.jouer('mort');
