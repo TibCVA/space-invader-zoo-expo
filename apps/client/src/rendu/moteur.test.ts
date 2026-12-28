@@ -12,8 +12,13 @@ vi.mock('three', async (original) => ({
     setSize = () => undefined;
   },
 }));
-vi.mock('./post.js', () => ({ PostTraitement: class { etalonnage = { voile: 0 }; taille = () => undefined; rendre = rendre; } }));
-vi.mock('./qualite.js', () => ({ QUALITES: { eco: { nom: 'eco', dpr: 1, ombres: 1024 } }, qualiteChoisie: () => 'eco', qualiteAutomatique: () => 'eco', nomCarteGraphique: () => '' }));
+vi.mock('./post.js', () => ({ PostTraitement: class { etalonnage = { voile: 0 }; taille = () => undefined; liberer = () => undefined; rendre = rendre; } }));
+let choix: 'eco' | 'haut' | null = 'eco';
+const retenirTropLourd = vi.fn();
+vi.mock('./qualite.js', () => {
+  const q = (nom: string) => ({ nom, dpr: 1, ombres: 1024 });
+  return { QUALITES: { eco: q('eco'), moyen: q('moyen'), haut: q('haut') }, qualiteChoisie: () => choix, qualiteAutomatique: () => 'haut', nomCarteGraphique: () => '', estTactile: () => true, retenirTropLourd };
+});
 
 const { Moteur } = await import('./moteur.js');
 const tableau = (flanerie: boolean): Tableau => ({ scene: {}, camera: { aspect: 1, updateProjectionMatrix: () => undefined }, flanerie, animer: () => undefined, liberer: () => undefined }) as unknown as Tableau;
@@ -22,14 +27,18 @@ const jouer = (m: InstanceType<typeof Moteur>, n: number, s: number): number => 
   for (let i = 0; i < n; i++) m.image(Math.min(0.1, s), s);
   return rendre.mock.calls.length;
 };
+const neuf = (): InstanceType<typeof Moteur> => {
+  vi.stubGlobal('devicePixelRatio', 1);
+  vi.stubGlobal('addEventListener', () => undefined);
+  vi.stubGlobal('document', { addEventListener: () => undefined });
+  return new Moteur({ clientWidth: 800, clientHeight: 600, addEventListener: () => undefined } as unknown as HTMLCanvasElement);
+};
 
 describe('le décor du menu', () => {
   let m: InstanceType<typeof Moteur>;
   beforeEach(() => {
-    vi.stubGlobal('devicePixelRatio', 1);
-    vi.stubGlobal('addEventListener', () => undefined);
-    vi.stubGlobal('document', { addEventListener: () => undefined });
-    m = new Moteur({ clientWidth: 800, clientHeight: 600, addEventListener: () => undefined } as unknown as HTMLCanvasElement);
+    choix = 'eco';
+    m = neuf();
   });
 
   it('s’arrête quand la machine peine, et se redessine si la fenêtre change', () => {
@@ -54,5 +63,32 @@ describe('le décor du menu', () => {
   it('ne fige jamais une vraie scène de jeu', () => {
     m.montrer(tableau(false));
     expect(jouer(m, 40, 0.5)).toBe(40);
+  });
+});
+
+describe('le téléphone mis d’office au niveau haut', () => {
+  const peiner = (choisi: 'haut' | null, ips: number): string => {
+    choix = choisi;
+    retenirTropLourd.mockClear();
+    const m = neuf();
+    m.montrer(tableau(false));
+    jouer(m, 20 * ips, 1 / ips);
+    expect(m.qualite.nom).toBe('haut');
+    jouer(m, 40 * ips, 1 / ips);
+    return m.qualite.nom;
+  };
+
+  it('redescend s’il peine longtemps, et s’en souvient', () => {
+    expect(peiner(null, 22)).toBe('moyen');
+    expect(retenirTropLourd).toHaveBeenCalledTimes(1);
+  });
+
+  it('redescend sans rancune quand c’est la batterie qui bride à 30', () => {
+    expect(peiner(null, 30)).toBe('moyen');
+    expect(retenirTropLourd).not.toHaveBeenCalled();
+  });
+
+  it('ne touche pas à ce que le joueur a choisi', () => {
+    expect(peiner('haut', 22)).toBe('haut');
   });
 });

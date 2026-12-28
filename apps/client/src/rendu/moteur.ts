@@ -4,7 +4,7 @@ import { communs } from './communs.js';
 import { Finesse } from './finesse.js';
 import { lisserOmbres } from './ombres.js';
 import { PostTraitement } from './post.js';
-import { QUALITES, qualiteAutomatique, qualiteChoisie, nomCarteGraphique, type Qualite } from './qualite.js';
+import { QUALITES, estTactile, qualiteAutomatique, qualiteChoisie, nomCarteGraphique, retenirTropLourd, type Qualite } from './qualite.js';
 
 export interface Tableau {
   readonly scene: THREE.Scene;
@@ -24,12 +24,14 @@ export interface Tableau {
 
 export class Moteur {
   readonly rendu: THREE.WebGLRenderer;
-  readonly qualite: Qualite;
-  readonly post: PostTraitement;
+  qualite: Qualite;
+  post: PostTraitement;
   readonly carteGraphique: string;
   tableau: Tableau | null = null;
   ips = 60;
-  private readonly finesse = new Finesse();
+  private finesse = new Finesse();
+  /** téléphone mis au niveau haut sans que le joueur l'ait demandé : s'il peine, il en redescend */
+  private aLEssai: boolean;
   temps = 0;
   private dernier = 0;
   private cumul = 0;
@@ -44,7 +46,9 @@ export class Moteur {
     this.rendu = new THREE.WebGLRenderer({ canvas: canevas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' });
     const gl = this.rendu.getContext() as WebGL2RenderingContext;
     this.carteGraphique = nomCarteGraphique(gl);
-    this.qualite = QUALITES[qualiteChoisie() ?? qualiteAutomatique(gl)];
+    const choix = qualiteChoisie();
+    this.qualite = QUALITES[choix ?? qualiteAutomatique(gl)];
+    this.aLEssai = !choix && this.qualite.nom === 'haut' && estTactile();
     this.rendu.shadowMap.enabled = true;
     this.rendu.shadowMap.type = THREE.PCFShadowMap;
     this.rendu.toneMapping = THREE.NoToneMapping;
@@ -241,5 +245,20 @@ export class Moteur {
     if (this.peine >= 2 && this.tableau?.flanerie) this.fige = this.tableau;
     if (this.qualite.nom === 'eco') return;
     if (this.finesse.juger(this.ips)) this.redimensionner();
+    if (this.aLEssai && this.finesse.essouffle) this.redescendre();
+  }
+
+  /** Du niveau haut au moyen, sans relancer : les effets d'image changent tout de suite, les scènes à venir seront plus légères. */
+  private redescendre(): void {
+    this.aLEssai = false;
+    /* 30 images par seconde pile : la batterie s'économise, la puce n'y est pour rien ; on réessaiera une autre fois */
+    if (Math.abs(this.finesse.plafond - 30) > 2) retenirTropLourd();
+    this.qualite = QUALITES.moyen;
+    this.finesse = new Finesse();
+    const { etalonnage } = this.post;
+    this.post.liberer();
+    this.post = new PostTraitement(this.rendu, this.qualite);
+    Object.assign(this.post.etalonnage, etalonnage);
+    this.redimensionner();
   }
 }
