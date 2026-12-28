@@ -227,17 +227,19 @@ function tirerRivaux(n: number, amis: readonly Capitaine[], de: number): Capitai
 }
 
 /** Une soirée ou la grande guerre : la carte, la fin et le nombre de maisons en découlent. */
-const FORMATS: readonly { soiree: boolean; nom: string; texte: string }[] = [
-  { soiree: true, nom: 'Une soirée', texte: 'Un petit pays, deux ou trois maisons, cinq semaines de jeu. Le meilleur conquérant l’emporte, et tout le monde se couche avant minuit. En principe.' },
-  { soiree: false, nom: 'La grande guerre', texte: 'Tout le Forez, jusqu’à cinq maisons. On s’arrête quand il ne reste qu’une bannière debout. Prévoyez des sandwichs.' },
+const FORMATS: readonly { soiree: boolean; nom: string; image: string; faits: readonly string[]; but: string; texte: string }[] = [
+  { soiree: true, nom: 'Une soirée', image: '/img/tableaux/sacre.webp', faits: ['2 ou 3 maisons', '35 jours', 'moins de deux heures'], but: 'Le meilleur conquérant l’emporte.', texte: 'Tout le monde se couche avant minuit. En principe.' },
+  { soiree: false, nom: 'La grande guerre', image: '/img/tableaux/cite-prise.webp', faits: ['jusqu’à 5 maisons', 'tout le Forez', 'plusieurs soirées'], but: 'Il faut prendre tous les châteaux.', texte: 'La dernière bannière debout gagne. Prévoyez des sandwichs.' },
 ];
 export function ChoixFormat({ soiree, choisir, bloque }: { soiree: boolean; choisir: (soiree: boolean) => void; bloque?: boolean }): ReactElement {
   return (
-    <div className="choix" role="radiogroup" aria-label="Quelle partie" style={{ '--m': '230px' } as never}>
+    <div className="formats" role="radiogroup" aria-label="Quelle partie">
       {FORMATS.map((f) => (
-        <button key={f.nom} type="button" role="radio" aria-checked={soiree === f.soiree} disabled={bloque && f.soiree} className="tuile carton" data-format={f.soiree ? 'soiree' : 'guerre'} onClick={() => { sonner('clic'); choisir(f.soiree); }}>
+        <button key={f.nom} type="button" role="radio" aria-checked={soiree === f.soiree} disabled={bloque && f.soiree} className="tuile format" data-format={f.soiree ? 'soiree' : 'guerre'} style={{ backgroundImage: `linear-gradient(0deg,#0b111af7 26%,#0b111a99 56%,#0b111a00 88%),url(${f.image})` }} onClick={() => { sonner('clic_lourd'); choisir(f.soiree); }}>
           <h3>{f.nom}</h3>
-          <div className="petit doux">{f.texte}</div>
+          <span className="faits">{f.faits.map((x) => <span key={x}>{x}</span>)}</span>
+          <b>{f.but}</b>
+          <span className="conte">{f.texte}</span>
         </button>
       ))}
     </div>
@@ -250,6 +252,8 @@ export function NouvellePartie(): ReactElement {
   const [elus, setElus] = useState<Capitaine[]>([]);
   const [choix, setChoix] = useState<Capitaine>({ hero: g.hero, faction: g.faction });
   const [soiree, setSoiree] = useState(g.soiree && autourDeLEcran <= PLACES_D_UNE_SOIREE);
+  /* à quatre ou cinq autour de l'écran, il n'y a que la grande guerre */
+  const [format, setFormat] = useState(autourDeLEcran <= PLACES_D_UNE_SOIREE);
   const carte = soiree ? CARTE_DE_SOIREE : carteNeuve();
   const [voulues, setMaisons] = useState(Math.max(g.maisons, autourDeLEcran));
   const maisons = soiree ? Math.min(voulues, PLACES_D_UNE_SOIREE) : voulues;
@@ -304,11 +308,17 @@ export function NouvellePartie(): ReactElement {
   };
   const noms = rivaux.map((r) => HEROES[r.hero]?.name ?? '');
   const liste = noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0];
-  const resume = [noms.length ? null : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, soiree ? 'une soirée' : `partie ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`, estUnEssai(carte) ? 'nouvelle carte à l’essai' : null].filter(Boolean).join(' · ');
+  const resume = [noms.length ? null : `${joueurs} cousins, un seul écran`, noms.length ? FORCES.find((f) => f.id === force)!.nom : null, soiree ? 'une soirée' : `grande guerre ${DUREES.find((d) => d.id === duree)!.nom.toLowerCase()}`, estUnEssai(carte) ? 'nouvelle carte à l’essai' : null].filter(Boolean).join(' · ');
+  if (format)
+    return (
+      <Page titre="Quelle partie ?" retour={() => navigate({ name: joueurs > 1 ? 'en-ligne' : 'accueil' })}>
+        <ChoixFormat soiree={soiree} choisir={(s) => { setSoiree(s); if (s && depart && !departsDe(CARTE_DE_SOIREE).includes(depart)) setDepart(null); setFormat(false); }} />
+      </Page>
+    );
   return (
     <Page
       titre={joueurs > 1 ? `Joueur ${elus.length + 1}, qui êtes-vous ?` : 'Qui êtes-vous ?'}
-      retour={() => (elus.length ? (setChoix(elus.at(-1)!), setElus(elus.slice(0, -1))) : navigate({ name: joueurs > 1 ? 'en-ligne' : 'accueil' }))}
+      retour={() => (elus.length ? (setChoix(elus.at(-1)!), setElus(elus.slice(0, -1))) : joueurs <= PLACES_D_UNE_SOIREE ? setFormat(true) : navigate({ name: 'en-ligne' }))}
       pied={
         <>
           <button type="button" className="btn resume" id="reglages" onClick={() => { sonner('clic'); setReglages(true); }}>
@@ -324,10 +334,6 @@ export function NouvellePartie(): ReactElement {
       <ChoixCousin hero={choix.hero} faction={choix.faction} pris={pris} choisir={(hero, faction) => setChoix({ hero, faction })} valider={suivant} />
       {reglages ? (
         <Fenetre titre="Réglages de la partie" onFermer={() => setReglages(false)} large={880} pied={<Bouton genre="or" onClick={() => setReglages(false)}>C’est bon</Bouton>}>
-          <div className="section">
-            <h3>Quelle partie</h3>
-            <ChoixFormat soiree={soiree} bloque={joueurs > PLACES_D_UNE_SOIREE} choisir={(s) => { setSoiree(s); if (s && depart && !departsDe(CARTE_DE_SOIREE).includes(depart)) setDepart(null); }} />
-          </div>
           <div className="section">
             <h3>Combien de maisons</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

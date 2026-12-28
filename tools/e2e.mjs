@@ -92,6 +92,7 @@ async function solo(telephone) {
   exige(await c.voit('#nouvelle-partie'), 'le menu s’ouvre');
   await c.photo(`solo-${n}-1-menu`);
   await c.clic('#nouvelle-partie');
+  await c.clic('[data-format=guerre]');
   await c.clic('#lancer-partie');
   exige(await c.enJeu(), 'la carte est là en trois clics');
   await c.page.waitForTimeout(4000);
@@ -118,6 +119,8 @@ async function enLigne() {
   const a = await cousin('Paul');
   await a.ouvrir('/');
   await a.clic('#en-ligne');
+  await a.clic('#creer-partie');
+  await a.clic('[data-format=guerre]');
   await a.clic('#ouvrir-salon');
   await a.page.fill('#prenom', 'Paul');
   await a.photo('ligne-01-qui-etes-vous');

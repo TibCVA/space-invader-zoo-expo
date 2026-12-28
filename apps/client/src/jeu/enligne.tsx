@@ -1,10 +1,10 @@
 /** Jouer avec les cousins : ouvrir une partie, partager le lien, choisir sa bannière, attendre son tour. */
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { HEROES } from '@auvergne/content';
-import type { FactionId, HeroId } from '@auvergne/engine';
+import { regles, type FactionId, type HeroId } from '@auvergne/engine';
 import type { StartKey } from '@auvergne/map';
-import { PLACES_D_UNE_SOIREE, libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
-import { abandonner, codeValide, creerPartie, lancer, lienDePartage, mesPartiesSilencieuses, modifier, normaliserCode, reglerIa, rejoindre } from '../online/api.js';
+import { PLACES_D_UNE_SOIREE, deserializeState, libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
+import { abandonner, codeValide, creerPartie, demanderRevanche, lancer, lienDePartage, mesPartiesSilencieuses, modifier, normaliserCode, reglerIa, rejoindre } from '../online/api.js';
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { autorisationNotifications, demanderNotifications, verifierNotifications } from '../online/rappels.js';
 import { useSession, useSessionDe } from '../online/session.js';
@@ -30,7 +30,8 @@ export function Prevenir(): ReactElement {
 }
 
 export function EnLigne(): ReactElement {
-  const [soiree, setSoiree] = useState(false);
+  const [cree, setCree] = useState(false);
+  const [soiree, setSoiree] = useState(true);
   const [voulues, setN] = useState(3);
   const n = soiree ? Math.min(voulues, PLACES_D_UNE_SOIREE) : voulues;
   const [duree, setDuree] = useState<'eclair' | 'standard' | 'saga'>('standard');
@@ -56,6 +57,22 @@ export function EnLigne(): ReactElement {
     if (!codeValide(c)) return setErreur('Ce code ne ressemble pas à un code de partie. Il a la forme « FOREZ-7K2P ».');
     navigate({ name: 'en-ligne-partie', code: c });
   };
+  if (cree)
+    return (
+      <Page titre="Quelle partie ?" retour={() => setCree(false)} pied={<Bouton id="ouvrir-salon" genre="or" taille="grand" icone="banniere" inactif={travail} onClick={creer}>{travail ? 'On ouvre le salon…' : 'Ouvrir la table'}</Bouton>}>
+        {erreur ? <p className="tuile ton-rouge" role="alert" style={{ padding: 12, marginBottom: 14 }}>{erreur}</p> : null}
+        <ChoixFormat soiree={soiree} choisir={setSoiree} />
+        <div className="section reglages-table">
+          <div className="rang-boutons" role="radiogroup" aria-label="Nombre de maisons">
+            {[2, 3, 4, 5].filter((k) => !soiree || k <= PLACES_D_UNE_SOIREE).map((k) => <Bouton key={k} taille="mini" genre={n === k ? 'or' : ''} onClick={() => setN(k)}>{k} maisons</Bouton>)}
+          </div>
+          {soiree ? null : <select className="champ" aria-label="Durée de la partie" value={duree} onChange={(e) => setDuree(e.target.value as 'standard')}>
+            {DUREES.map((d) => <option key={d.id} value={d.id}>{d.nom} : {d.texte}</option>)}
+          </select>}
+          <p className="petit doux">Vous aurez un lien à envoyer aux cousins. Les places vides peuvent être jouées par l’ordinateur.</p>
+        </div>
+      </Page>
+    );
   const l = [...(mes?.parties ?? [])].sort((a, b) => Number(b.monTour) - Number(a.monTour) || (a.majLe < b.majLe ? 1 : -1));
   return (
     <Page titre="Avec les cousins" retour={() => navigate({ name: 'accueil' })}>
@@ -84,15 +101,8 @@ export function EnLigne(): ReactElement {
           <Icon name="cloche" size={58} />
           <h3>Chacun chez soi</h3>
           <p className="conte">Chacun joue quand il peut, sur son téléphone ou son ordinateur. Trois jours de réflexion, c’est permis. Ricaner aussi.</p>
-          <ChoixFormat soiree={soiree} choisir={setSoiree} />
-          <div className="rang-boutons" role="radiogroup" aria-label="Nombre de maisons">
-            {[2, 3, 4, 5].filter((k) => !soiree || k <= PLACES_D_UNE_SOIREE).map((k) => <Bouton key={k} taille="mini" genre={n === k ? 'or' : ''} onClick={() => setN(k)}>{k} maisons</Bouton>)}
-          </div>
-          {soiree ? null : <select className="champ" aria-label="Durée de la partie" value={duree} onChange={(e) => setDuree(e.target.value as 'standard')}>
-            {DUREES.map((d) => <option key={d.id} value={d.id}>{d.nom} : {d.texte}</option>)}
-          </select>}
-          <Bouton id="ouvrir-salon" genre="or" taille="grand" classe="large" icone="banniere" inactif={travail} onClick={creer}>{travail ? 'On ouvre le salon…' : 'Créer la partie'}</Bouton>
-          <p className="petit doux">Vous aurez un lien à envoyer aux cousins. Les places vides peuvent être jouées par l’ordinateur.</p>
+          <Bouton id="creer-partie" genre="or" taille="grand" classe="large" icone="banniere" onClick={() => setCree(true)}>Créer une partie</Bouton>
+          <p className="petit doux">Une soirée ou la grande guerre : vous choisissez, puis vous envoyez le lien.</p>
         </section>
         <section className="tuile voie">
           <Icon name="parchemin" size={58} />
@@ -135,6 +145,8 @@ export function Salon({ code }: { code: string }): ReactElement {
   const [regle, setRegle] = useState(false);
   const salon = e.salon;
   const moi = salon?.joueurs.find((j) => j.moi) ?? null;
+  /* une partie des règles d'avant finit comme elle a commencé : sans affiche ni revanche */
+  const grandeFin = useMemo(() => e.statut === 'terminee' && e.etat !== null && regles(deserializeState(e.etat.etat)).grandeFin, [e.statut, e.etat]);
   const pris = (l: PartySalonPayload, sauf: string, k: 'heros' | 'depart'): string[] => l.joueurs.filter((j) => j.slot !== sauf).map((j) => j[k]).filter((x): x is string => x !== null);
 
   const entrer = (): void => {
@@ -212,6 +224,12 @@ export function Salon({ code }: { code: string }): ReactElement {
       {moi ? <MotDuRetour code={code} /> : null}
       {e.codeErreur === 'versions_incompatibles' ? <p style={{ marginBottom: 12 }}><Bouton genre="or" onClick={() => location.reload()}>Recharger la page</Bouton></p> : null}
       {e.statut === 'terminee' ? <p className="tuile" style={{ padding: 20 }}>{salon?.gagnant ? `La maison ${salon.joueurs.find((j) => j.slot === salon.gagnant)?.nom ?? salon.gagnant} l’emporte.` : 'La partie est terminée.'}</p> : null}
+      {grandeFin && moi ? (
+        <div className="rang-boutons" style={{ marginTop: 16 }}>
+          <Bouton id="revanche" genre="or" taille="grand" icone="epee" inactif={travail} onClick={() => void faire(async () => navigate({ name: 'en-ligne-partie', code: (await demanderRevanche(code)).code }))}>Revanche !</Bouton>
+          <Bouton id="revoir-la-fin" taille="grand" icone="parchemin" inactif={travail} onClick={entrer}>Voir la fin et l’affiche</Bouton>
+        </div>
+      ) : null}
 
       {enSalon && salon?.victoire === 'conquerant' ? <p className="tuile conte" style={{ padding: 12, marginBottom: 12 }}>C’est la partie d’une soirée : un petit pays, cinq semaines, et le meilleur conquérant l’emporte.</p> : null}
 
@@ -237,7 +255,7 @@ export function Salon({ code }: { code: string }): ReactElement {
             </div>
           </div>
           <div>
-            <Inviter code={salon.code} lien={lienDePartage(code)} />
+            <Inviter code={salon.code} lien={lienDePartage(code)} complete={!libres.length} />
             {salon.hote ? (
               <>
                 <Bouton id="lever-bannieres" genre="or" classe="large" taille="grand" icone="banniere" inactif={travail ? true : libres.length ? false : (salon.obstacles[0] ?? false)} son="clic_lourd" onClick={lever}>{libres.length ? 'Partir sans attendre' : 'Lever les bannières'}</Bouton>
