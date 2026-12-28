@@ -16,6 +16,8 @@ import { COMBAT_TUNING, livingUnits, sideHp } from './units.js';
 import { activeUnit, beginRound, checkCombatEnd, endActivation, finishByAttrition } from './order.js';
 import { applyCombatAction } from './actions.js';
 import { chooseCombatAction } from './ai.js';
+import { lancerLaBataille } from './placement.js';
+import { isFortification } from './siege.js';
 
 /**
  * Joue le combat en cours jusqu'à son terme avec l'IA tactique des deux côtés.
@@ -27,12 +29,15 @@ export function autoResolve(state: GameState): GameEvent[] {
   if (!combat) return events;
   if (combat.finished) return events;
 
+  if (combat.placement) lancerLaBataille(state, combat, events);
   if (combat.round === 0) beginRound(state, combat, events);
   if (checkCombatEnd(state, combat, events)) return events;
 
   let actions = 0;
   let lastRound = combat.round;
-  let lastHp = sideHp(combat, 0) + sideHp(combat, 1);
+  /* Une catapulte qui bat encore les murs prépare la suite : ce n'est pas une impasse. */
+  const debout = (): number => sideHp(combat, 0) + sideHp(combat, 1) + (combat.catapulte ? combat.obstacles.reduce((n, o) => n + (isFortification(o) ? (o.hp ?? 0) : 0), 0) : 0);
+  let lastHp = debout();
   let quietRounds = 0;
   let failures = 0;
 
@@ -61,7 +66,7 @@ export function autoResolve(state: GameState): GameEvent[] {
     }
 
     if (combat.round !== lastRound) {
-      const hp = sideHp(combat, 0) + sideHp(combat, 1);
+      const hp = debout();
       if (hp === lastHp) {
         quietRounds++;
         if (quietRounds >= COMBAT_TUNING.stalemateRounds) {

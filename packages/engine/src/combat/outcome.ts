@@ -181,14 +181,15 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
   const lootArtifacts: ArtifactId[] = [];
 
   if (loserHero) {
-    const taken = unboundArtifacts(loserHero);
+    const sauve = combat.fuite === true;
+    const taken = sauve ? [] : unboundArtifacts(loserHero);
     for (const id of taken) lootArtifacts.push(id);
     for (const slot of Object.keys(loserHero.artifacts) as ArtifactSlot[]) {
       const id = loserHero.artifacts[slot];
       if (!id) continue;
       if (taken.includes(id)) delete loserHero.artifacts[slot];
     }
-    loserHero.backpack = [];
+    if (!sauve) loserHero.backpack = [];
     loserHero.army = [null, null, null, null, null, null, null];
     loserHero.movement = 0;
     loserHero.path = null;
@@ -199,7 +200,9 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
     events.push({
       type: 'Notice',
       player: loserPlayer,
-      text: `Votre héros est vaincu et son armée dispersée. Il rentre à pied : on l'attend au château dans ${HERO_DOWN_DAYS} jours, vexé mais entier.`,
+      text: sauve
+        ? `Votre héros a pris la fuite. L'armée est perdue, les trésors sont saufs : on l'attend au château dans ${HERO_DOWN_DAYS} jours, essoufflé.`
+        : `Votre héros est vaincu et son armée dispersée. Il rentre à pied : on l'attend au château dans ${HERO_DOWN_DAYS} jours, vexé mais entier.`,
       severity: 'danger',
     });
   }

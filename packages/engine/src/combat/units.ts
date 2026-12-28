@@ -42,8 +42,6 @@ export const COMBAT_TUNING = {
   fortuneBp: 3000,
   fortuneChancePerPointBp: 1500,
 
-  /** Moral : chance d'Élan / de flottement par point de moral. */
-  moraleChancePerPointBp: 1500,
   /** Perte d'initiative sur moral négatif déclenché. */
   moralePenaltyInitiative: 2,
 
@@ -124,7 +122,7 @@ export const FX = {
 /* ─────────────────────────────── Créatures ──────────────────────────────── */
 
 export function unitDef(unit: CombatUnit): CreatureDef {
-  return creatureDef(unit.creature);
+  return creatureDef(unit.creature, unit);
 }
 
 export function abilityOf<K extends CreatureAbility['kind']>(

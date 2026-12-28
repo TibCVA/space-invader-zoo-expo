@@ -25,9 +25,10 @@ import type {
 } from '../types.js';
 import type { PlaceForte } from '../core/registry.js';
 import { HEX_COLS, HEX_ROWS } from '../types.js';
+import { regles } from '../core/regles.js';
 import { nextInt, shuffle } from '../rng.js';
 import { hexEquals, inBounds } from './hex.js';
-import { creatureDef } from './content.js';
+import { creatureDef, heroDef } from './content.js';
 import { campDeCombat, deploymentRows, heroCombatBonuses } from './hero.js';
 import {
   FX,
@@ -42,6 +43,7 @@ import {
   SIEGE_MOAT_COL,
   SIEGE_WALL_COL,
 } from './siege.js';
+import { largeurDePlacement } from './placement.js';
 import { pushLog } from './log.js';
 
 export interface CombatSideSetup {
@@ -102,16 +104,10 @@ export function deployColumn(side: 0 | 1, rows: number, large: boolean, siege: b
   return HEX_COLS - 1 - (large ? 1 : 0) - advance;
 }
 
-/** Zone de déploiement affichable avant la bataille. */
-export function deploymentZone(side: 0 | 1, rows: number, siege: boolean): HexCoord[] {
-  const out: HexCoord[] = [];
-  const base = deployColumn(side, rows, false, siege);
-  for (let i = 0; i < rows; i++) {
-    const col = side === 0 ? base + i : base - i;
-    if (col < 0 || col >= HEX_COLS) continue;
-    for (let row = 0; row < HEX_ROWS; row++) out.push({ col, row });
-  }
-  return out;
+/** Là où chacun se range de lui-même quand on peut placer ses troupes : les tireurs au fond, les autres devant eux. */
+function colonneDeDepart(side: 0 | 1, largeur: number, def: CreatureDef): number {
+  const avance = def.shooter ? 0 : Math.min(largeur - 1, 2);
+  return side === 0 ? avance : HEX_COLS - 1 - avance;
 }
 
 /* ──────────────────────────────── Obstacles ─────────────────────────────── */
@@ -220,9 +216,11 @@ function makeUnit(
   at: HexCoord,
   attackBonus: number,
   defenseBonus: number,
+  numero: number | undefined,
 ): CombatUnit {
   const unit: CombatUnit = {
     uid: `${side === 0 ? 'A' : 'D'}${slot}`,
+    ...(numero !== undefined ? { regles: numero } : {}),
     side,
     slot,
     creature: stack.creature,
@@ -261,12 +259,13 @@ function deploySide(
   const hero = heroUid ? (state.heroes[heroUid] ?? null) : null;
   const bonuses = heroCombatBonuses(hero);
   const rows = deploymentRows(bonuses, hero);
+  const largeur = combat.placement?.[side] ?? 0;
 
   const stacks: { slot: number; stack: ArmyStack; def: CreatureDef }[] = [];
   for (let slot = 0; slot < army.length && slot < 7; slot++) {
     const s = army[slot];
     if (!s || s.count <= 0) continue;
-    stacks.push({ slot, stack: s, def: creatureDef(s.creature) });
+    stacks.push({ slot, stack: s, def: creatureDef(s.creature, combat) });
   }
   if (stacks.length === 0) return;
 
@@ -275,7 +274,7 @@ function deploySide(
   for (let i = 0; i < stacks.length; i++) {
     const entry = stacks[i];
     const large = entry.def.size === 2;
-    const baseCol = deployColumn(side, rows, large, siege);
+    const baseCol = largeur > 0 && !(siege && side === 1) ? colonneDeDepart(side, largeur, entry.def) : deployColumn(side, rows, large, siege);
     const row = layout[i] ?? i;
     let at: HexCoord = { col: baseCol, row };
     // Recherche d'une case libre en cas de collision (grandes créatures).
@@ -292,7 +291,7 @@ function deploySide(
     taken.push(at);
     if (large) taken.push({ col: side === 0 ? at.col - 1 : at.col + 1, row: at.row });
     combat.units.push(
-      makeUnit(side, entry.slot, entry.stack, entry.def, at, bonuses.attack, bonuses.defense),
+      makeUnit(side, entry.slot, entry.stack, entry.def, at, bonuses.attack, bonuses.defense, combat.regles),
     );
   }
 }
@@ -342,14 +341,21 @@ export function startCombat(state: GameState, params: StartCombatParams): Combat
     scatterObstacles(state, combat);
   }
 
+  const capitaine = (uid: HeroUid | null): HeroInstance | null => (uid ? (state.heroes[uid] ?? null) : null);
+  const largeurs: [number, number] = [largeurDePlacement(state, capitaine(params.attacker.hero)), largeurDePlacement(state, capitaine(params.defender.hero))];
+  if (largeurs[0] > 0) combat.placement = largeurs;
+
   deploySide(state, combat, 0, params.attacker.army, params.attacker.hero, params.siege);
   deploySide(state, combat, 1, params.defender.army, params.defender.hero, params.siege);
 
-  const capitaine = (uid: HeroUid | null): HeroInstance | null => (uid ? (state.heroes[uid] ?? null) : null);
   combat.camps = [
     campDeCombat(capitaine(params.attacker.hero), params.attacker.humeur, params.attacker.effets),
     campDeCombat(capitaine(params.defender.hero), params.defender.humeur, params.defender.effets),
   ];
+  if (params.siege && regles(combat).catapulte) {
+    const chef = capitaine(params.attacker.hero);
+    combat.catapulte = { vise: chef !== null && (chef.skills.some((s) => s.skill === 'balistique') || heroDef(chef.def)?.specialty.kind === 'siege') };
+  }
   updateOathFormations(combat);
   applyForestMemory(combat);
   recomputeMoraleAndFortune(state, combat);

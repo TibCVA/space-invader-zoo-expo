@@ -766,6 +766,8 @@ export interface HexCoord {
 
 export interface CombatUnit {
   uid: string;
+  /** numéro de règles de la bataille, qui dit quelle fiche lire ; absent = règles 1 */
+  regles?: number;
   side: 0 | 1;
   slot: number;
   creature: CreatureId;
@@ -855,6 +857,12 @@ export interface CombatState {
   log: CombatLogEntry[];
   finished: boolean;
   winner: 0 | 1 | null;
+  /** colonnes ouvertes à chaque camp tant qu'on range ses troupes ; absent, la bataille est lancée */
+  placement?: [number, number];
+  /** la catapulte de l'assaillant d'un siège : peut-il choisir sa cible, et laquelle a-t-il choisie */
+  catapulte?: { vise: boolean; cible?: string };
+  /** le camp battu a pris la fuite : son capitaine sauve ses trésors */
+  fuite?: boolean;
   /** butin déterminé à la résolution */
   loot?: { resources: Partial<Resources>; artifacts: ArtifactId[]; xp: number };
 }
@@ -904,7 +912,15 @@ export type CombatAction =
   | { kind: 'defend'; unit: string }
   | { kind: 'ability'; unit: string; target?: HexCoord | string }
   | { kind: 'cast'; spell: SpellId; target?: HexCoord | string }
-  | { kind: 'surrender' };
+  | { kind: 'surrender' }
+  /** ranger une troupe avant la bataille ; sur une alliée, les deux échangent */
+  | { kind: 'place'; unit: string; to: HexCoord }
+  /** fin du placement ; toute autre action le referme aussi */
+  | { kind: 'start' }
+  /** ouvrage que la catapulte battra désormais, pour qui sait la Balistique */
+  | { kind: 'aim'; target: string }
+  /** le capitaine se sauve avec ses trésors, sans son armée */
+  | { kind: 'flee' };
 
 export interface GameSetup {
   seed: number;

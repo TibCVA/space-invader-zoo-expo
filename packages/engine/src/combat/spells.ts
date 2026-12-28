@@ -72,7 +72,7 @@ export function canCastSpell(
   if (player && combat.spellCastThisRound[player]) {
     return { ok: false, error: 'Le héros a déjà lancé un sort ce round.' };
   }
-  const spell = spellDef(spellId);
+  const spell = spellDef(spellId, combat);
   if (!spell) return { ok: false, error: `Sort inconnu : « ${spellId} ».` };
   if (spell.scope !== 'combat' && spell.scope !== 'les_deux') {
     return { ok: false, error: "Ce sort ne s'emploie pas au combat." };
@@ -449,7 +449,7 @@ export function summonStack(
   if (count <= 0) return null;
   let def: CreatureDef;
   try {
-    def = creatureDef(creature);
+    def = creatureDef(creature, combat);
   } catch {
     return null;
   }
@@ -458,6 +458,7 @@ export function summonStack(
   const uid = `S${side}_${combat.units.length}`;
   const unit: CombatUnit = {
     uid,
+    ...(combat.regles !== undefined ? { regles: combat.regles } : {}),
     side,
     slot: -1,
     creature,
@@ -574,7 +575,7 @@ export function suggestSpell(
   let best: SpellSuggestion | null = null;
 
   for (const id of hero.spells) {
-    const spell = spellDef(id);
+    const spell = spellDef(id, combat);
     if (!spell) continue;
     if (spell.scope !== 'combat' && spell.scope !== 'les_deux') continue;
     if (hero.mana < coutDuSort(heroDef(hero.def)?.specialty, spell)) continue;
@@ -670,7 +671,7 @@ function scoreEffect(
       const count = effect.base + effect.perMystique * power;
       let def: CreatureDef | null = null;
       try {
-        def = creatureDef(effect.creature);
+        def = creatureDef(effect.creature, combat);
       } catch {
         return null;
       }

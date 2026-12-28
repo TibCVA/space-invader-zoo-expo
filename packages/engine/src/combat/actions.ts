@@ -1,6 +1,7 @@
 /**
  * `applyCombatAction` — porte d'entrée unique des actions de combat :
- * déplacement, attaque, tir, attente, défense, capacité, sort, reddition.
+ * placement, déplacement, attaque, tir, attente, défense, capacité, sort,
+ * catapulte, reddition, fuite.
  *
  * La fonction mute `state.combat` et retourne les événements produits.
  * Toute erreur est renvoyée en français, sans modifier l'état.
@@ -15,6 +16,7 @@ import type {
   GameState,
   HexCoord,
 } from '../types.js';
+import { regles } from '../core/regles.js';
 import { cloneRng, nextInt } from '../rng.js';
 import { directionTo, hexDistance, hexEquals } from './hex.js';
 import {
@@ -59,7 +61,9 @@ import {
   hazardAt,
   hazardDamage,
   parseFortificationUid,
+  viser,
 } from './siege.js';
+import { lancerLaBataille, placer, refusDeFuir, sonnerLaRetraite } from './placement.js';
 import { heroCombatBonuses } from './hero.js';
 import { pushLog } from './log.js';
 
@@ -79,8 +83,28 @@ export function applyCombatAction(state: GameState, action: CombatAction): Comba
   if (!combat) return { events, ok: false, error: 'Aucun combat en cours.' };
   if (combat.finished) return { events, ok: false, error: 'Le combat est déjà terminé.' };
 
+  if (action.kind === 'place') {
+    const refus = placer(combat, action.unit, action.to);
+    return refus ? { events, ok: false, error: refus } : { events, ok: true };
+  }
+  if (action.kind === 'start' && !combat.placement) return { events, ok: false, error: 'La bataille est déjà lancée.' };
+  if (action.kind === 'aim') {
+    const refus = viser(combat, action.target);
+    return refus ? { events, ok: false, error: refus } : { events, ok: true };
+  }
+  if (combat.placement) lancerLaBataille(state, combat, events);
+  if (action.kind === 'start') return { events, ok: true };
+
   const active = activeUnit(combat);
   if (!active) return { events, ok: false, error: 'Aucune pile ne peut agir.' };
+
+  if (action.kind === 'flee') {
+    const refus = refusDeFuir(state, combat, active.side);
+    if (refus) return { events, ok: false, error: refus };
+    sonnerLaRetraite(combat, active, events);
+    finishCombat(state, combat, events, active.side === 0 ? 1 : 0, 'Le champ de bataille reste au vainqueur.');
+    return { events, ok: true };
+  }
 
   if (action.kind === 'surrender') {
     return surrender(state, combat, active, events);
@@ -461,8 +485,8 @@ function cast(
   if (!res.ok) return { events, ok: false, error: res.error };
   updateOathFormations(combat);
   if (checkCombatEnd(state, combat, events)) return { events, ok: true };
-  // Lancer un sort consomme l'activation de la pile en cours.
-  endActivation(state, combat, events);
+  // Règles 1 : lancer un sort consomme l'activation de la pile en cours.
+  if (!regles(combat).sortGratuit) endActivation(state, combat, events);
   return { events, ok: true };
 }
 

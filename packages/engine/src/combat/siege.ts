@@ -16,6 +16,8 @@ import type {
   HexCoord,
 } from '../types.js';
 import type { PlaceForte } from '../core/registry.js';
+import { regles } from '../core/regles.js';
+import { nextChance } from '../rng.js';
 import { HEX_ROWS } from '../types.js';
 import { hexDistance, hexEquals, inBounds } from './hex.js';
 import { COMBAT_TUNING, livingUnits, unitLabel, unitDef } from './units.js';
@@ -123,7 +125,7 @@ export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_P
   const obstacles: CombatObstacle[] = [];
   const { faction, walls, towers } = place;
   /* Une palissade n'est pas un rempart : la solidité suit le palier bâti. */
-  const palier = COMBAT_TUNING.wallTierBp[Math.max(0, Math.min(3, walls - 1))];
+  const palier = Math.floor((COMBAT_TUNING.wallTierBp[Math.max(0, Math.min(3, walls - 1))] * regles(combat).ouvragesBp) / 10000);
   const solide = (hp: number): number => Math.floor((hp * palier) / 10000);
   const wallHp = solide(faction === 'granit' ? COMBAT_TUNING.wallSegmentHp : Math.floor((COMBAT_TUNING.wallSegmentHp * 8500) / 10000));
   const gateHp = solide(COMBAT_TUNING.gateHp);
@@ -222,17 +224,8 @@ export interface FortificationHit {
   destroyed: boolean;
 }
 
-/**
- * Applique des dégâts à une fortification. Les trois cases d'un même segment
- * partagent leurs points de structure : on les met toutes à jour ensemble.
- */
-export function damageFortification(
-  state: GameState,
-  combat: CombatState,
-  at: HexCoord,
-  damage: number,
-  events: GameEvent[],
-): FortificationHit | null {
+/** Entame un ouvrage, sans rien écrire au journal. Les cases d'un même segment partagent leurs points de structure. */
+function entamer(combat: CombatState, at: HexCoord, damage: number): (FortificationHit & { structure: number }) | null {
   const target = fortificationAt(combat, at);
   if (!target || target.state === 2) return null;
 
@@ -258,33 +251,37 @@ export function damageFortification(
     refreshState(o, maxHp);
   }
 
-  const label =
-    target.kind === 'porte'
-      ? 'la porte'
-      : target.kind === 'tour'
-        ? 'la tour'
-        : `le ${SIEGE_SEGMENT_NAMES[seg ?? 0]}`;
-
-  const hit: FortificationHit = {
+  return {
     kind: target.kind as 'mur' | 'porte' | 'tour',
-    label,
+    label: target.kind === 'porte' ? 'la porte' : target.kind === 'tour' ? 'la tour' : `le ${SIEGE_SEGMENT_NAMES[seg ?? 0]}`,
     damage: before - after,
     state: (target.state ?? 0) as 0 | 1 | 2,
     destroyed: after <= 0,
+    structure: after,
   };
+}
 
+/** Applique des dégâts à une fortification et le dit au journal. */
+export function damageFortification(
+  state: GameState,
+  combat: CombatState,
+  at: HexCoord,
+  damage: number,
+  events: GameEvent[],
+): FortificationHit | null {
+  const hit = entamer(combat, at, damage);
+  if (!hit) return null;
   pushLog(
     combat,
     events,
     'capacite',
-    after <= 0
-      ? `${capitalize(label)} s'effondre !`
-      : target.state === 1
-        ? `${capitalize(label)} se fissure (${after} points de structure).`
-        : `${capitalize(label)} encaisse le choc (${after} points de structure).`,
-    { degats: hit.damage, structure: after },
+    hit.destroyed
+      ? `${capitalize(hit.label)} s'effondre !`
+      : hit.state === 1
+        ? `${capitalize(hit.label)} se fissure (${hit.structure} points de structure).`
+        : `${capitalize(hit.label)} encaisse le choc (${hit.structure} points de structure).`,
+    { degats: hit.damage, structure: hit.structure },
   );
-
   return hit;
 }
 
@@ -345,4 +342,62 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
       },
     );
   }
+}
+
+/* ────────────────────────────── La catapulte ────────────────────────────── */
+
+/** Sans consigne : la porte, puis ce qui la borde, puis les pans du nord et du sud. */
+const ORDRE_DE_TIR: readonly HexCoord[] = [
+  { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW },
+  { col: SIEGE_WALL_COL, row: 4 },
+  { col: SIEGE_WALL_COL, row: 2 },
+  { col: SIEGE_WALL_COL, row: 8 },
+];
+
+/** L'ouvrage que la catapulte battra au prochain tir, ou `null` si tout est à terre. */
+export function cibleDeCatapulte(combat: CombatState): HexCoord | null {
+  const choisie = combat.catapulte?.cible ? parseFortificationUid(combat.catapulte.cible) : null;
+  for (const at of choisie ? [choisie, ...ORDRE_DE_TIR] : ORDRE_DE_TIR) {
+    const o = fortificationAt(combat, at);
+    if (o && o.state !== 2) return at;
+  }
+  return null;
+}
+
+/**
+ * Le tir de la catapulte, une fois par round, sans prendre le tour de personne. Le journal en dit tout :
+ * `cible`, `degats`, `structure` restante, `breche` (l'ouvrage vient de tomber) ou `rate`.
+ */
+export function tirDeCatapulte(state: GameState, combat: CombatState, events: GameEvent[]): void {
+  const { catapulte } = regles(combat);
+  if (!catapulte || !combat.catapulte) return;
+  const at = cibleDeCatapulte(combat);
+  if (!at) return;
+  /* La Balistique vaut autant pour l'œil que pour le bras : la moitié de son bonus en précision, tout en dégâts. */
+  const art = combat.camps?.[0].siegeBp ?? 0;
+  const cible = fortificationUid(at);
+  if (!nextChance(state.rng, Math.min(10000, catapulte.precisionBp + Math.floor(art / 2)))) {
+    pushLog(combat, events, 'capacite', 'La catapulte tire… et laboure le pré.', { catapulte: 1, cible, degats: 0, breche: 0, rate: 1 });
+    return;
+  }
+  const hit = entamer(combat, at, Math.floor((catapulte.degats * (10000 + art)) / 10000));
+  if (!hit) return;
+  pushLog(
+    combat,
+    events,
+    'capacite',
+    hit.destroyed ? `La catapulte fait mouche : ${hit.label} s'effondre !` : `La catapulte touche ${hit.label} (${hit.structure} points de structure).`,
+    { catapulte: 1, cible, degats: hit.damage, structure: hit.structure, breche: hit.destroyed ? 1 : 0, rate: 0 },
+  );
+}
+
+/** Montre un ouvrage à la catapulte ; la consigne tient jusqu'à ce qu'il tombe. Retourne le refus, s'il y en a un. */
+export function viser(combat: CombatState, cible: string): string | null {
+  if (!combat.catapulte) return "Il n'y a pas de catapulte dans cette bataille.";
+  if (!combat.catapulte.vise) return 'Sans Balistique, les servants tirent où ils peuvent.';
+  const at = parseFortificationUid(cible);
+  const o = at ? fortificationAt(combat, at) : null;
+  if (!o || o.state === 2) return 'Cet ouvrage est déjà à terre.';
+  combat.catapulte.cible = cible;
+  return null;
 }

@@ -21,6 +21,7 @@ import type {
   HexCoord,
   RngState,
 } from '../types.js';
+import { regles } from '../core/regles.js';
 import { nextChance, nextInt } from '../rng.js';
 import { attackAngle, directionTo, hexDistance, hexLine, type AttackAngle } from './hex.js';
 import {
@@ -268,6 +269,10 @@ export function planDamage(
   const terrainAbility = abilityOf(aDef, 'terrain_bonus');
   if (terrainAbility && terrainAbility.terrain === combat.terrain && terrainAbility.attackBp > 0) {
     add(`Terrain favorable (${combat.terrain})`, terrainAbility.attackBp);
+  }
+  const abri = abilityOf(tDef, 'terrain_bonus');
+  if (abri && abri.terrain === combat.terrain && regles(combat).chezSoiProtege) {
+    add(`Cible chez elle (${combat.terrain})`, -abri.defenseBp);
   }
   if (hasEffect(attacker, FX.forest)) {
     add('Mémoire de la Forêt : futaie', COMBAT_TUNING.forestAttackBp);
@@ -520,7 +525,7 @@ export type MoraleOutcome = 'elan' | 'flottement' | 'aucun';
 export function rollMorale(rng: RngState, unit: CombatUnit): MoraleOutcome {
   const m = clampInt(unit.morale, -3, 3);
   if (m === 0) return 'aucun';
-  const chance = Math.abs(m) * COMBAT_TUNING.moraleChancePerPointBp;
+  const chance = Math.abs(m) * regles(unit).moralBp;
   if (!nextChance(rng, chance)) return 'aucun';
   return m > 0 ? 'elan' : 'flottement';
 }

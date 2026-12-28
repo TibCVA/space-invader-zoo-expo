@@ -28,6 +28,7 @@ export {
   artifactDef,
   skillEffects,
   type CombatContentProvider,
+  type SelonRegles,
 } from './content.js';
 export { FALLBACK_CREATURES, FALLBACK_CREATURE_IDS } from './creatures.js';
 
@@ -211,6 +212,7 @@ export {
   SIEGE_TOWERS,
   SIEGE_WALL_COL,
   buildSiegeField,
+  cibleDeCatapulte,
   damageFortification,
   fortificationAt,
   fortificationUid,
@@ -229,7 +231,6 @@ export {
 
 export {
   deployColumn,
-  deploymentZone,
   scatterObstacles,
   terrainLabel,
   weatherLabel,
@@ -237,6 +238,8 @@ export {
   type CombatSideSetup,
   type StartCombatParams,
 } from './start.js';
+
+export { casesPermises, largeurDePlacement, refusDeFuir, zoneDePlacement } from './placement.js';
 
 export { campDeCombat, deploymentRows, emptyHeroBonuses, heroCombatBonuses, type HeroCombatBonuses } from './hero.js';
 
