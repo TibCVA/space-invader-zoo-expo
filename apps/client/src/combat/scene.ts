@@ -15,7 +15,7 @@ import { Ambiance } from '../rendu/ambiance.js';
 import { ficheBatie } from '../rendu/batisse.js';
 import { attitudesDe, cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, vue } from '../rendu/communs.js';
-import { Figurine, PIXEL } from '../rendu/figurine.js';
+import { Figurine, PIXEL, type Attitude } from '../rendu/figurine.js';
 import { exemplaire, Garderobe } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
@@ -241,10 +241,20 @@ export class SceneCombat implements Tableau {
 
   /** Les autres poses des troupes : elles arrivent une fois le champ dressé, les corps à terre en dernier ; un petit appareil s'en passe. */
   private vetir(l: readonly Pile[]): void {
-    for (const quoi of ['garde', 'frappe', 'chute'] as const) {
-      if (quoi === 'chute' && this.moteur.qualite.nom === 'eco') continue;
-      for (const p of l) if (attitudesDe(p.creature).includes(quoi)) void this.garderobe.prendre(`${p.creature}_${quoi}`).then((m) => m && p.fig?.apprendre(quoi, m));
-    }
+    for (const quoi of ['garde', 'frappe', 'chute'] as const)
+      for (const p of l) {
+        if (!this.poses(p.creature).includes(quoi)) continue;
+        void this.garderobe.prendre(`${p.creature}_${quoi}`).then((m) => {
+          if (!m || !p.fig) return;
+          p.fig.apprendre(quoi, m);
+          if (quoi !== 'chute' || !p.morte || p.groupe.visible) return;
+          p.fig.gesir();
+          p.groupe.visible = true;
+        });
+      }
+  }
+  private poses(creature: string): Attitude[] {
+    return attitudesDe(creature).filter((q) => q !== 'chute' || this.moteur.qualite.nom !== 'eco');
   }
 
   repeter(debut: boolean): THREE.Object3D[] {
@@ -469,6 +479,10 @@ export class SceneCombat implements Tableau {
     this.etiquettes.append(e);
     const cap = u.side === 0 ? Math.PI / 2 : -Math.PI / 2;
     const p: Pile = { uid: u.uid, camp: u.side, creature: u.creature, groupe, fig: null, hex: { ...u.at }, cap, capVoulu: cap, compte: u.count, etiquette: e, h: 0.6, morte: !u.alive };
+    if (p.morte) {
+      e.style.display = 'none';
+      groupe.visible = false;
+    }
     this.piles.set(u.uid, p);
     const m = morphologie(u.creature);
     const f = await Figurine.creer(u.creature, { ...m, hauteur: gabarit(m.hauteur) }, true).catch(() => null);
@@ -491,6 +505,8 @@ export class SceneCombat implements Tableau {
       if (!u.alive) {
         const p = this.piles.get(u.uid);
         if (p && !p.morte) this.enterrer(p);
+        /* bataille reprise en route : qui est déjà tombé gît là où il était */
+        else if (!p && immediat && this.poses(u.creature).includes('chute')) attente.push(this.creerPile(u));
         continue;
       }
       vus.add(u.uid);

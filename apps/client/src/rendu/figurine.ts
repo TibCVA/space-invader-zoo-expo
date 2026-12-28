@@ -374,7 +374,8 @@ export class Figurine {
       uRelief: { value: m.relief ?? null },
       ...membresDe(a),
       uTon: { value: a.ton ?? this.u.uTon.value },
-      uAssaut: { value: 0 },
+      /* la garde prend son élan et revient comme le dessin qui frappe : à chaque fondu les deux corps sont au même endroit */
+      ...(quoi === 'garde' ? {} : { uAssaut: { value: 0 } }),
       uFondu: { value: 0 },
       uPenche: { value: 0 },
       ...(couche ? { uSouple: { value: 0 }, uContour: { value: new THREE.Vector4() }, uEclat: { value: new THREE.Vector4() } } : {}),
@@ -402,6 +403,15 @@ export class Figurine {
   /** Son corps restera à terre. */
   get tombera(): boolean {
     return this.toiles.chute !== undefined;
+  }
+
+  /** Tombé avant qu'on ouvre cette scène : son corps est déjà là. */
+  gesir(): void {
+    const { chute } = this.toiles;
+    if (!chute || this.gisant) return;
+    this.gisant = true;
+    chute.u.uEclat.value.w = OMBRE;
+    this.montrer(chute, 0.01);
   }
 
   /** Passe à une autre toile : la neuve paraît sur l'ancienne, qui ne s'efface qu'ensuite ; jamais on ne voit au travers. */
@@ -607,7 +617,7 @@ export class Figurine {
     }
     /* la pose de frappe arrive au plus vif de l'élan, un peu avant le contact ; un tireur vise d'emblée, un lanceur a lâché */
     const [de, a] = g.g === 'assaut' ? [0.3, 0.7] : g.g === 'tir' || g.g === 'sort' ? [frappe ? 0.2 : 0.02, 0.74] : [2, 2];
-    if (g.g !== 'mort' && g.g !== 'releve') this.montrer(t >= de && t < a ? this.frappe : this.repos, (t < a ? 0.08 : 0.17) * g.duree);
+    if (g.g !== 'mort' && g.g !== 'releve') this.montrer(t >= de && t < a ? this.frappe : this.repos, (t < a ? 0.08 : 0.12) * g.duree);
     if (frappe) {
       /* déjà tendue par le peintre, elle s'étire moins, et se déploie en arrivant */
       frappe.u.uAssaut.value = u.uAssaut.value * 0.5;
@@ -669,5 +679,3 @@ export class Figurine {
     this.geste = null;
   }
 }
-
-
