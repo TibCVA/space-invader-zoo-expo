@@ -18,9 +18,9 @@ import { chargerSols } from './terrain.js';
 
 /** Les modèles qu'on ne croise pas en début de partie : ils viendront à leur heure. */
 const RARES = /^(demeure|ressource|tente-clef|garde-frontiere|coffre-couvercle|moulin-0-roue|taverne|cite-(guilde|marche)|hotel-ville-\d|granit-porte-farges|ermitage-scriptorium|.*-(demeure-[67]|capitole|enceinte-\d|donjon|repaire))$/;
+const BETES = ['granit', 'ermitage'].flatMap((clan) => [1, 2, 3, 4, 5, 6, 7].map((n) => `${clan}_t${n}`));
 /** Les deux cavaliers communs, tant qu'il reste un héros sans le sien. */
 const COMMUNS = (['granit', 'ermitage'] as const).flatMap((clan) => HERO_LIST.map((h) => cavalier(h.id, clan, false).nom)).filter((n) => !HERO_LIST.some((h) => n === `heros_${h.id}`));
-const BETES = ['granit', 'ermitage'].flatMap((clan) => [1, 2, 3, 4, 5, 6, 7].map((n) => `${clan}_t${n}`));
 
 export async function devancerLaCarte(q: Qualite): Promise<void> {
   /* ce qui retient le rideau, puis les lieux, puis leurs gardes */
