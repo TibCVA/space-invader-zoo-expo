@@ -219,6 +219,7 @@ export {
   hazardAt,
   hazardDamage,
   isFortification,
+  nomDOuvrage,
   isGateOpen,
   parseFortificationUid,
   segmentHexes,

@@ -21,7 +21,7 @@ import { canCastSpell, degatsDuSort, selonLArt, spellPowerOf, spellTargets, type
 import { FX, effectiveInitiative, effectiveSpeed, findEffect, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
 
 /** Réglages de la conduite, en pour cent sauf mention contraire. */
-export const CONDUITE = {
+const CONDUITE = {
   /** Poids du danger à chaque round : on se tâte au début, puis il faut bien y aller. */
   prudence: [100, 60, 25, 0],
   /** Une charge sous les flèches ne se tâte pas : ce que l'avantage des tireurs d'en face retire de prudence. */

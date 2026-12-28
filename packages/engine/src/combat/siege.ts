@@ -357,6 +357,13 @@ const ORDRE_DE_TIR: readonly HexCoord[] = [
   { col: SIEGE_WALL_COL, row: 8 },
 ];
 
+/** Le nom d'un ouvrage pour les joueurs : « la porte », « le mur nord », « la tour ». */
+export function nomDOuvrage(at: HexCoord): string {
+  if (at.col !== SIEGE_WALL_COL) return 'la tour';
+  if (at.row === SIEGE_GATE_ROW) return 'la porte';
+  return ['le mur nord', 'le mur de la porte', 'le mur sud'][segmentOf(at) ?? 0];
+}
+
 /** L'ouvrage que la catapulte battra au prochain tir, ou `null` si tout est à terre. */
 export function cibleDeCatapulte(combat: CombatState): HexCoord | null {
   const choisie = combat.catapulte?.cible ? parseFortificationUid(combat.catapulte.cible) : null;
@@ -389,7 +396,7 @@ export function tirDeCatapulte(state: GameState, combat: CombatState, events: Ga
     combat,
     events,
     'capacite',
-    hit.destroyed ? `La catapulte fait mouche : ${hit.label} s'effondre !` : `La catapulte touche ${hit.label} (${hit.structure} points de structure).`,
+    hit.destroyed ? `La catapulte fait mouche : ${nomDOuvrage(at)} s'effondre !` : `La catapulte touche ${nomDOuvrage(at)} (${hit.structure} points de structure).`,
     { catapulte: 1, cible, degats: hit.damage, structure: hit.structure, breche: hit.destroyed ? 1 : 0, rate: 0 },
   );
 }
