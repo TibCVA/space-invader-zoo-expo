@@ -420,7 +420,7 @@ function Retraite({ g, c, camp, fermer, attente, partir }: { g: GameState; c: Co
           {tresors.map((a, i) => <span key={i} {...bulle(<><strong>{ARTIFACTS[a]?.name}</strong><div className="conte petit">{ARTIFACTS[a]?.lore}</div></>)}><Icon name={ARTIFACTS[a]?.icon ?? 'etoile'} size={30} /> {ARTIFACTS[a]?.name}</span>)}
         </div>
       ) : null}
-      {h ? <p className="petit doux">Ensuite, {nom} rentre à pied : {HERO_DOWN_DAYS} jours de marche, ou tout de suite si vous payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
+      {h && route().name !== 'siege' ? <p className="petit doux">Ensuite, {nom} rentre à pied : {HERO_DOWN_DAYS} jours de marche, ou tout de suite si vous payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
     </Fenetre>
   );
 }
@@ -764,7 +764,9 @@ function gainsDe(b: Bilan, g: GameState, moi: string | undefined): { butin: Part
   return { butin, objets: [...objets] };
 }
 export function Pertes({ b, camp, titre }: { b: Bilan; camp: Camp; titre: string }): ReactElement {
-  const l = b.avant.units.filter((u) => u.side === camp).map((u) => ({ u, n: u.startCount - (b.apres.units.find((x) => x.uid === u.uid)?.count ?? 0) })).filter((x) => x.n > 0);
+  /* qui quitte le champ y laisse aussi ceux qui tenaient debout */
+  const laisse = b.apres.winner !== null && b.apres.winner !== camp;
+  const l = b.avant.units.filter((u) => u.side === camp).map((u) => ({ u, n: u.startCount - (laisse ? 0 : (b.apres.units.find((x) => x.uid === u.uid)?.count ?? 0)) })).filter((x) => x.n > 0);
   return (
     <div style={{ marginBottom: 14 }}>
       <h4 style={{ color: '#f4d391', marginBottom: 6 }}>{titre}</h4>
