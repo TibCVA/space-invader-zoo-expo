@@ -10,7 +10,8 @@ const partie = (victory: GameSetup['victory'], joueurs = 3): GameState => create
 
 /** Donne à un clan les `n` premières mines qui ne sont à personne. */
 function miner(s: GameState, p: PlayerId, n: number): void {
-  for (const o of Object.values(s.objects)) if (n > 0 && o.kind === 'mine' && o.owner === null) (o.owner = p), n--;
+  const libres = Object.values(s.objects).filter((o) => o.kind === 'mine' && o.owner === null);
+  for (const o of libres.slice(0, n)) o.owner = p;
 }
 
 describe('le meilleur conquérant', () => {
