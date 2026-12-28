@@ -26,7 +26,7 @@ const scenes = vi.hoisted(() => {
 vi.mock('../carte/aventure.js', () => ({ SceneAventure: { creer: scenes.carte } }));
 vi.mock('../combat/scene.js', () => ({ SceneCombat: { creer: scenes.combat } }));
 vi.mock('../cite/scene.js', () => ({ SceneCite: { creer: scenes.cite }, vitrine: () => ({}) }));
-vi.mock('../landing/audio-bridge.js', () => ({ demarrerTheme: () => undefined, jouerEffet: () => undefined, reglerAmbiance: () => undefined }));
+vi.mock('../landing/audio-bridge.js', () => ({ demarrerTheme: () => undefined, jouerEffet: () => undefined, reglerAmbiance: () => undefined, reglerTension: () => undefined, taireTheme: () => undefined }));
 
 let world: WorldMap;
 let setup: GameSetup;

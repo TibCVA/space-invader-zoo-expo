@@ -15,29 +15,26 @@
  *     typecheck ni la construction.
  */
 
+import type { RegionId } from '@auvergne/engine';
+import type { Decor } from '../audio/ambience.js';
+import type { CleTheme } from '../audio/musique.js';
 import type { OptionsEffet, SfxKey as CleEffet } from '../audio/sfx.js';
+import type { Intensity } from '../audio/themes.js';
 
-export type { CleEffet, OptionsEffet };
+export type { CleEffet, CleTheme, Decor, OptionsEffet };
 
 export type BusAudio = 'musique' | 'effets' | 'ambiance';
-
-export type CleTheme =
-  | 'accueil'
-  | 'aventure'
-  | 'cite_granit'
-  | 'cite_ermitage'
-  | 'combat'
-  | 'victoire'
-  | 'defaite';
 
 /** Sous-ensemble de `AudioEngine` (docs/02-API.md) réellement utilisé ici. */
 export interface MoteurAudio {
   init(): Promise<void>;
   setBus(bus: BusAudio, volume0to100: number): void;
-  playTheme(theme: CleTheme): void;
+  playTheme(theme: CleTheme, region?: RegionId): void;
   stopTheme(fadeMs?: number): void;
   sfx(key: CleEffet, options?: OptionsEffet): void;
-  ambience(key: 'foret' | 'riviere' | 'vent' | 'foire' | 'cloches' | 'aucune'): void;
+  ambience(decor: Decor | null): void;
+  setRegion(region: RegionId | undefined): void;
+  setIntensity(palier: Intensity, force?: number): void;
   readonly ready: boolean;
 }
 
@@ -151,13 +148,34 @@ export function appliquerVolumes(volumes: { musique: number; effets: number; amb
   });
 }
 
-/** Ambiance de fond ; `aucune` coupe la nappe. */
-export function reglerAmbiance(
-  key: 'foret' | 'riviere' | 'vent' | 'foire' | 'cloches' | 'aucune',
-): void {
+/** Éteint la musique : le souffle retenu avant une victoire. */
+export function taireTheme(fonduMs: number): void {
   void moteurAudio().then((moteur) => {
     try {
-      moteur?.ambience(key);
+      moteur?.stopTheme(fonduMs);
+    } catch {
+      /* Sans conséquence. */
+    }
+  });
+}
+
+/** Ce qu'on entend du pays ; `null` fait le silence. */
+export function reglerAmbiance(decor: Decor | null, region?: RegionId): void {
+  void moteurAudio().then((moteur) => {
+    try {
+      moteur?.setRegion(region);
+      moteur?.ambience(decor);
+    } catch {
+      /* Sans conséquence. */
+    }
+  });
+}
+
+/** `calme`, `tension` quand un rival approche, `combat` avec une force de 0 à 1. */
+export function reglerTension(palier: Intensity, force?: number): void {
+  void moteurAudio().then((moteur) => {
+    try {
+      moteur?.setIntensity(palier, force);
     } catch {
       /* Sans conséquence. */
     }

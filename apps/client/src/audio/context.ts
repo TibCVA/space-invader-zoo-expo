@@ -35,7 +35,7 @@ export const BUS_NAMES: readonly BusName[] = Object.freeze(['musique', 'effets',
 export const DEFAULT_VOLUMES: Readonly<BusVolumes> = Object.freeze({
   musique: 62,
   effets: 78,
-  ambiance: 52,
+  ambiance: 54,
 });
 
 /**
@@ -291,6 +291,10 @@ export interface AudioGraph {
 export async function createAudioGraph(volumes: BusVolumes): Promise<AudioGraph | null> {
   const Ctor = audioContextCtor();
   if (!Ctor) return null;
+
+  // iPhone : le jeu suit l'interrupteur silencieux et se mêle à la musique des autres applications.
+  const { audioSession } = navigator as { audioSession?: { type: string } };
+  if (audioSession) audioSession.type = 'ambient';
 
   let ctx: AudioContext;
   try {

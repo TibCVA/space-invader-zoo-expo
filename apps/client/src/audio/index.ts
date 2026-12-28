@@ -1,8 +1,9 @@
 /**
  * Moteur audio — façade publique.
  *
- * Contrat imposé par `docs/02-API.md`. Musique, ambiances et interface sont
- * synthétisées en WebAudio ; les bruits du monde sont enregistrés (`prises.ts`).
+ * Contrat imposé par `docs/02-API.md`. La musique (`musique.ts`), la nature
+ * (`ambience.ts`) et les bruits du monde (`prises.ts`) sont enregistrés ; l'interface
+ * et les replis sont synthétisés en WebAudio.
  *
  * Trois garanties tenues par cette classe :
  *  1. **Aucune exception ne remonte à l'appelant.** Si WebAudio est absent,
@@ -13,8 +14,8 @@
  *     intensité demandés avant sont mémorisés puis appliqués ; un effet, lui,
  *     n'a de sens que sur le moment : il est perdu.
  *  3. **Tout se tait proprement en arrière-plan.** Passage d'onglet, mise en
- *     veille, perte de focus : la sortie descend en fondu, la planification
- *     s'arrête, et tout reprend au retour.
+ *     veille, appel : la sortie descend en fondu, la planification s'arrête, et
+ *     tout reprend au retour, au plus tard au premier geste.
  */
 
 import {
@@ -29,19 +30,20 @@ import {
   type BusName,
   type BusVolumes,
 } from './context.js';
-import { AmbienceController, type AmbienceKey } from './ambience.js';
-import { Composer } from './composer.js';
+import { AmbienceController, type Decor, type Nappe } from './ambience.js';
+import { Musique, type CleTheme } from './musique.js';
+import { DE_SIEGE } from './prises.js';
 import { SfxPlayer, type OptionsEffet, type SfxKey } from './sfx.js';
-import type { Intensity, ThemeKey } from './themes.js';
+import type { Intensity } from './themes.js';
 import type { RegionId } from '@auvergne/engine';
 
 export type { OptionsEffet, SfxKey } from './sfx.js';
-export type { AmbienceKey } from './ambience.js';
+export type { Decor, Nappe, Passage } from './ambience.js';
+export type { CleTheme } from './musique.js';
 export type { BusName, BusVolumes } from './context.js';
 export type { Intensity, ThemeKey, ThemeDef, RegionColour } from './themes.js';
 export { THEMES, THEME_KEYS, REGION_COLOURS } from './themes.js';
 export { SFX_KEYS, SFX_LABELS } from './sfx.js';
-export { AMBIENCE_KEYS, AMBIENCE_LABELS } from './ambience.js';
 export { STORAGE_KEY, DEFAULT_VOLUMES } from './context.js';
 export {
   MODES,
@@ -56,8 +58,9 @@ export {
 export { INSTRUMENT_NAMES, INSTRUMENT_LABELS } from './instruments.js';
 
 interface PendingState {
-  theme: { key: ThemeKey; region?: RegionId } | null;
-  ambience: AmbienceKey | null;
+  theme: CleTheme | null;
+  region: RegionId | undefined;
+  ambience: Decor | null;
   intensity: Intensity;
 }
 
@@ -68,7 +71,7 @@ export class AudioEngine {
   private static instance: AudioEngine | null = null;
 
   private graph: AudioGraph | null = null;
-  private composer: Composer | null = null;
+  private musique: Musique | null = null;
   private sfxPlayer: SfxPlayer | null = null;
   private ambienceController: AmbienceController | null = null;
 
@@ -77,9 +80,11 @@ export class AudioEngine {
   private silent = false;
   private hidden = false;
   private listenersBound = false;
+  private demarre = false;
 
   private readonly pending: PendingState = {
     theme: null,
+    region: undefined,
     ambience: null,
     intensity: 'calme',
   };
@@ -97,11 +102,16 @@ export class AudioEngine {
     }
   };
 
-  private readonly onBlur = (): void => {
-    // Certains navigateurs mobiles ne signalent pas la visibilité : le flou de
-    // la fenêtre sert de second filet.
+  private readonly onFocus = (): void => {
+    // Certains navigateurs mobiles ne signalent pas la visibilité : le retour
+    // du focus sert de second filet.
     if (this.hidden) return;
     this.graph?.resume().catch(() => undefined);
+  };
+
+  /** Un appel téléphonique arrête le contexte et la musique ; Safari ne relance que le premier. */
+  private readonly onEtat = (): void => {
+    if (this.graph?.ctx.state === 'running' && !this.hidden) this.musique?.relancer();
   };
 
   private constructor() {
@@ -136,6 +146,8 @@ export class AudioEngine {
    */
   async init(): Promise<void> {
     if (this.graph) {
+      // Avant toute attente : le droit de jouer se perd avec le geste.
+      this.musique?.geste();
       await this.graph.resume();
       this.demarrer(this.graph);
       return;
@@ -160,6 +172,8 @@ export class AudioEngine {
       this.graph = graph;
       this.silent = false;
       this.sfxPlayer = new SfxPlayer(graph);
+      this.musique = new Musique(graph);
+      this.musique.geste();
       this.bindListeners();
       // Sans attendre : hors d'un geste, `resume()` reste en suspens, et `init()`
       // doit pouvoir être rappelé par le geste qui le débloquera.
@@ -177,19 +191,15 @@ export class AudioEngine {
 
   /** Une fois le contexte en route : musique, ambiance, enregistrements. Idempotent. */
   private demarrer(graph: AudioGraph): void {
-    if (this.composer || this.graph !== graph || graph.ctx.state !== 'running') return;
-    this.composer = new Composer(graph);
+    if (this.demarre || this.graph !== graph || graph.ctx.state !== 'running') return;
+    this.demarre = true;
     this.ambienceController = new AmbienceController(graph);
-    void this.sfxPlayer?.charger();
+    if (this.volumes.effets > 0) void this.sfxPlayer?.charger();
 
     // Consignes reçues avant le premier geste.
-    this.composer.setIntensity(this.pending.intensity);
-    if (this.pending.theme) {
-      this.composer.play(this.pending.theme.key, this.pending.theme.region, 1800);
-    }
-    if (this.pending.ambience && this.pending.ambience !== 'aucune') {
-      this.ambienceController.set(this.pending.ambience, 3000);
-    }
+    if (this.pending.theme) this.musique?.jouer(this.pending.theme, this.pending.region);
+    this.musique?.intensifier(this.pending.intensity);
+    this.ambienceController.regler(this.pending.ambience);
   }
 
   /** Règle le volume d'un bus, 0–100. Mémorisé sous `auvergne.audio`. */
@@ -197,30 +207,27 @@ export class AudioEngine {
     if (!BUS_NAMES.includes(bus)) return;
     const value = Math.min(100, Math.max(0, Math.round(volume0to100)));
     this.volumes = { ...this.volumes, [bus]: value };
-    if (this.graph) this.graph.setBusVolume(bus, value);
-    else saveVolumes(this.volumes);
+    if (!this.graph) return saveVolumes(this.volumes);
+    this.graph.setBusVolume(bus, value);
+    if (!this.demarre) return;
+    if (bus === 'musique') this.musique?.doser(value);
+    else if (bus === 'ambiance') this.ambienceController?.volume(value);
+    else if (value > 0) void this.sfxPlayer?.charger();
   }
 
-  /** Lance un thème, éventuellement coloré par une région. */
-  playTheme(theme: ThemeKey, region?: RegionId): void {
-    this.pending.theme = region === undefined ? { key: theme } : { key: theme, region };
-    if (!this.composer) return;
-    try {
-      this.composer.play(theme, region);
-    } catch {
-      /* rien ne doit remonter */
-    }
+  /** Lance un thème. Un pays n'en change pas la musique : il choisit le prochain morceau. */
+  playTheme(theme: CleTheme, region: RegionId | undefined = this.pending.region): void {
+    this.pending.theme = theme;
+    this.pending.region = region;
+    if (!this.demarre) return;
+    this.musique?.jouer(theme, region);
+    if (theme === 'siege' && this.volumes.effets > 0) void this.sfxPlayer?.preparer(DE_SIEGE);
   }
 
   /** Éteint la musique en fondu. */
   stopTheme(fadeMs = 1600): void {
     this.pending.theme = null;
-    if (!this.composer) return;
-    try {
-      this.composer.stop(fadeMs);
-    } catch {
-      /* rien ne doit remonter */
-    }
+    this.musique?.arreter(fadeMs / 1000);
   }
 
   /** Joue un effet. Coût négligeable, jusqu'à douze effets simultanés, gros coups en plus. */
@@ -236,56 +243,35 @@ export class AudioEngine {
     }
   }
 
-  /** Change la nappe d'ambiance. `'aucune'` la coupe. */
-  ambience(key: AmbienceKey): void {
-    this.pending.ambience = key;
-    if (!this.ambienceController) return;
-    try {
-      this.ambienceController.set(key);
-    } catch {
-      /* rien ne doit remonter */
-    }
+  /** Ce qu'on entend du pays : boucles dosées et bruits de passage. `null` fait le silence. */
+  ambience(decor: Decor | null): void {
+    this.pending.ambience = decor;
+    this.ambienceController?.regler(decor);
   }
 
   /**
-   * Palier d'intensité de la musique : `calme` hors danger, `tension` quand une
-   * armée ennemie approche ou qu'un compte à rebours court, `combat` pendant
-   * une bataille. Le passage prend plusieurs secondes.
+   * Palier de la musique : `calme` hors danger, `tension` quand un rival approche,
+   * `combat` pendant une bataille, où `force` monte de 0 à 1 avec les pertes.
    */
-  setIntensity(intensity: Intensity): void {
+  setIntensity(intensity: Intensity, force?: number): void {
     this.pending.intensity = intensity;
-    if (!this.composer) return;
-    try {
-      this.composer.setIntensity(intensity);
-    } catch {
-      /* rien ne doit remonter */
-    }
+    if (this.demarre) this.musique?.intensifier(intensity, force);
   }
 
-  /** Change la couleur régionale sans changer de thème. */
+  /** Le pays qu'on regarde. */
   setRegion(region: RegionId | undefined): void {
-    if (this.pending.theme) {
-      this.pending.theme =
-        region === undefined
-          ? { key: this.pending.theme.key }
-          : { key: this.pending.theme.key, region };
-    }
-    if (!this.composer) return;
-    try {
-      this.composer.setRegion(region);
-    } catch {
-      /* rien ne doit remonter */
-    }
+    this.pending.region = region;
+    this.musique?.situer(region);
   }
 
   /** Thème en cours, ou `null`. */
-  get theme(): ThemeKey | null {
-    return this.composer?.current ?? null;
+  get theme(): CleTheme | null {
+    return this.musique?.theme ?? null;
   }
 
-  /** Nappe d'ambiance en cours. */
-  get ambienceKey(): AmbienceKey {
-    return this.ambienceController?.key ?? 'aucune';
+  /** Nappes d'ambiance en cours. */
+  get nappes(): Nappe[] {
+    return this.ambienceController?.nappes ?? [];
   }
 
   /**
@@ -295,12 +281,13 @@ export class AudioEngine {
   async dispose(): Promise<void> {
     this.unbindListeners();
     try {
-      this.composer?.dispose();
+      this.musique?.dispose();
       this.ambienceController?.dispose();
     } catch {
       /* rien ne doit remonter */
     }
-    this.composer = null;
+    this.musique = null;
+    this.demarre = false;
     this.sfxPlayer = null;
     this.ambienceController = null;
     const graph = this.graph;
@@ -313,7 +300,7 @@ export class AudioEngine {
   private goBackground(): void {
     try {
       this.graph?.mute(260);
-      this.composer?.suspend();
+      this.musique?.endormir();
       this.ambienceController?.suspend();
       // Le contexte est suspendu après le fondu : rien ne claque.
       setTimeout(() => {
@@ -331,7 +318,7 @@ export class AudioEngine {
       void graph.resume().then(() => {
         if (this.hidden) return;
         graph.unmute(420);
-        this.composer?.resume();
+        this.musique?.reveiller();
         this.ambienceController?.resume();
       });
     } catch {
@@ -346,8 +333,9 @@ export class AudioEngine {
         document.addEventListener('visibilitychange', this.onVisibility);
         this.hidden = document.visibilityState === 'hidden';
       }
+      if (this.graph) this.graph.ctx.onstatechange = this.onEtat;
       if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-        window.addEventListener('focus', this.onBlur);
+        window.addEventListener('focus', this.onFocus);
       }
       this.listenersBound = true;
     } catch {
@@ -362,7 +350,7 @@ export class AudioEngine {
         document.removeEventListener('visibilitychange', this.onVisibility);
       }
       if (typeof window !== 'undefined') {
-        window.removeEventListener('focus', this.onBlur);
+        window.removeEventListener('focus', this.onFocus);
       }
     } catch {
       /* rien à faire */
