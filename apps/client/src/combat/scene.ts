@@ -756,7 +756,7 @@ export class SceneCombat implements Tableau {
     const r = loadSettings();
     if (this.vitesse > 1 || !r.grandsPlans || motionDisabled(r) || !this.realisateur.accorder(coup, qui)) return false;
     const large = coup === 'sort' || coup === 'breche';
-    const recul = (this.portrait ? 6.2 : this.bas ? 3.9 : 4.4) * (large ? 1.25 : 1);
+    const recul = (this.portrait ? 7.4 : this.bas ? 3.9 : 4.4) * (large ? 1.25 : 1);
     void this.attendre(contact - 0.3).then(() => {
       if (this.libere || this.cam.recul < recul * 1.15) return;
       /* un mur qui tombe se regarde de plus haut : ses tours le cacheraient */
