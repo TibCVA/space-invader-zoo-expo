@@ -22,6 +22,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { mesurer, tarjan } from './carte.js';
+import { carteNumero } from './cartes.js';
 
 /**
  * L'instrument avant la mesure.
@@ -111,9 +112,11 @@ describe('le compte des goulets', () => {
 
 /** La graine de démonstration : celle que le tableau de bord imprime. */
 const GRAINE = 20250816;
-const r = mesurer(GRAINE);
+/** Les deux cartes en service : la première sert encore aux parties commencées avant la grande. */
+const premiere = mesurer(GRAINE, carteNumero(4));
+const lesDeux = [['première', premiere], ['grande', mesurer(GRAINE, carteNumero(5))]] as const;
 
-describe('la carte — ce qui est tenu', () => {
+describe.each(lesDeux)('la carte %s — ce qui est tenu', (_, r) => {
   it('porte la densité d’objets d’une XL de HMM3', () => {
     // Une case praticable sur 35 à 50 : le décompte famille par famille d'une
     // vraie XL donne de 400 à 620 lieux sur 20 736 cases.
@@ -182,7 +185,7 @@ describe('la carte — ce qui est tenu', () => {
   });
 });
 
-describe('la carte — le front', () => {
+describe.each(lesDeux)('la carte %s — le front', (_, r) => {
   /*
    * Ce que les barrières ont changé, et comment on a su qu'elles marchaient.
    *
@@ -214,40 +217,6 @@ describe('la carte — le front', () => {
     expect(r.partInfranchissable).toBeLessThanOrEqual(0.25);
   });
 
-  it('tient le mur de la ligne de partage des eaux', () => {
-    const partage = r.murs.find((m) => m.crete === 'partage');
-    expect(partage, 'la ligne de partage des eaux n’est plus mesurée').toBeDefined();
-    if (!partage) return;
-    /* Quatre cinquièmes de l'axe murés. Le reste est fait des cols percés
-       exprès, des passages voulus par le tracé — la Grande Chaussée franchit la
-       ligne à la Maison du Trésor, la vieille route au col Saint-Thomas — et des
-       tourbières de faîte, qu'on ne mure pas. */
-    expect(partage.mur * 5, `${String(partage.mur)} sur ${String(partage.axe)}`)
-      .toBeGreaterThanOrEqual(partage.axe * 4);
-    /* Et pas un mur qui coupe une route en deux : un tracé qui devrait
-       traverser passe, il ne s'interrompt pas. */
-    expect(partage.trousVoie, 'plus aucune voie ne franchit la crête').toBeGreaterThan(0);
-  });
-
-  it('mure aussi les cinq chaînes de partage', () => {
-    for (const key of [
-      'barre_nord',
-      'barre_futaies_nord',
-      'barre_futaies_sud',
-      'barre_cervieres_sud',
-      'barre_marche',
-    ]) {
-      const m = r.murs.find((x) => x.crete === key);
-      expect(m, `chaîne absente : ${key}`).toBeDefined();
-      if (!m) continue;
-      /* Les chaînes sont tracées par marche de crête entre deux bouts, donc
-         elles ne rencontrent ni capitale ni site fixe par hasard : on peut leur
-         demander plus qu'aux crêtes du relief. */
-      expect(m.mur * 4, `${key} : ${String(m.mur)} sur ${String(m.axe)}`)
-        .toBeGreaterThanOrEqual(m.axe * 3);
-    }
-  });
-
   it('ferme les zones comme HMM3 : une coupe de un à trois passages', () => {
     expect(r.coupes.length).toBe(10);
     for (const c of r.coupes) {
@@ -270,5 +239,42 @@ describe('la carte — le front', () => {
     expect(Number.isInteger(r.goulets)).toBe(true);
     expect(r.goulets).toBeLessThanOrEqual(r.articulations);
     expect(r.articulations).toBeGreaterThanOrEqual(20);
+  });
+});
+
+/* Des crêtes nommées, propres à la première carte. Les barrières de la grande sont tenues par `grande/pays.test.ts`. */
+describe('la première carte — ses murs', () => {
+  it('tient le mur de la ligne de partage des eaux', () => {
+    const partage = premiere.murs.find((m) => m.crete === 'partage');
+    expect(partage, 'la ligne de partage des eaux n’est plus mesurée').toBeDefined();
+    if (!partage) return;
+    /* Quatre cinquièmes de l'axe murés. Le reste est fait des cols percés
+       exprès, des passages voulus par le tracé — la Grande Chaussée franchit la
+       ligne à la Maison du Trésor, la vieille route au col Saint-Thomas — et des
+       tourbières de faîte, qu'on ne mure pas. */
+    expect(partage.mur * 5, `${String(partage.mur)} sur ${String(partage.axe)}`)
+      .toBeGreaterThanOrEqual(partage.axe * 4);
+    /* Et pas un mur qui coupe une route en deux : un tracé qui devrait
+       traverser passe, il ne s'interrompt pas. */
+    expect(partage.trousVoie, 'plus aucune voie ne franchit la crête').toBeGreaterThan(0);
+  });
+
+  it('mure aussi les cinq chaînes de partage', () => {
+    for (const key of [
+      'barre_nord',
+      'barre_futaies_nord',
+      'barre_futaies_sud',
+      'barre_cervieres_sud',
+      'barre_marche',
+    ]) {
+      const m = premiere.murs.find((x) => x.crete === key);
+      expect(m, `chaîne absente : ${key}`).toBeDefined();
+      if (!m) continue;
+      /* Les chaînes sont tracées par marche de crête entre deux bouts, donc
+         elles ne rencontrent ni capitale ni site fixe par hasard : on peut leur
+         demander plus qu'aux crêtes du relief. */
+      expect(m.mur * 4, `${key} : ${String(m.mur)} sur ${String(m.axe)}`)
+        .toBeGreaterThanOrEqual(m.axe * 3);
+    }
   });
 });
