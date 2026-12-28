@@ -466,6 +466,8 @@ a{color:#ffd879}
   .fiche{top:calc(62px + var(--ht));width:290px;max-height:calc(100% - 76px - var(--barre,67px) - var(--ht) - var(--hb));overflow-y:auto}
   /* une vignette ne couvre pas ce qu'elle annonce : en haut, entre la date et les héros, et moins épaisse */
   .annonces{top:calc(6px + var(--ht));left:auto;right:calc(76px + var(--hd));transform:none;width:min(440px,calc(100vw - 378px - var(--hg) - var(--hd)))}.annonce{padding:6px 14px 6px 8px}.annonce>img{width:50px;height:50px}.annonce>img.visage{height:56px}
+  /* quelqu'un parle : les vignettes d'avant se réduisent à leur titre, sinon la pile cache celui qu'on montre */
+  .annonces:has(>.annonce:last-child>.visage)>.annonce:not(:last-child) :is(p,img){display:none}
   .presentations{top:calc(62px + var(--ht));left:calc(66px + var(--hg));width:min(560px,calc(100vw - 150px - var(--hg) - var(--hd)));padding:8px 10px;gap:6px 10px;grid-template-columns:minmax(0,1fr) auto;align-items:center}.presentations h4{grid-column:1/-1;font-size:.98em}.presentations:has(li:nth-child(3)) h4,.presentations .machine,.presentations .au-large{display:none}.presentations ul{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.presentations li{padding:4px 8px 4px 4px}.presentations li img{width:36px;height:40px}.presentations .mimi p{font-size:.96em}.presentations .mimi .medaillon{width:42px!important;height:42px!important}
   body:has(.pays) .guide{top:calc(64px + var(--ht));width:min(480px,calc(100vw - 144px - var(--hg) - var(--hd)))}
   .fenetre{--l:760px}.fenetre>header{padding-bottom:4px}.fenetre>header h2{font-size:1.15em}.tete .res small{display:none}

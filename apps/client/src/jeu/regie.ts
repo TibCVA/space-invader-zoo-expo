@@ -500,7 +500,8 @@ export class Regie {
       return pause(250);
     }
     if (g.activePlayer === moi) await this.revenir();
-    await this.guetter();
+    /* l'ordinateur joue plus vite qu'on ne raconte : tant qu'il reste à montrer, le magasin parle d'un rival qui n'est pas encore là */
+    if (!getState().queue.length) await this.guetter();
   }
 
   /* ───────────────── Les rivaux ───────────────── */
@@ -576,7 +577,9 @@ export class Regie {
     this.guet = true;
     try {
       const m = this.memoire(g, moi, world);
-      for (const h of enVue(g, moi, world)) if (!m.vus.includes(h.uid)) await this.rencontrer(h, m, true);
+      const inconnus = enVue(g, moi, world).filter((h) => !m.vus.includes(h.uid));
+      if (inconnus.length) this.carte?.synchroniser(g, moi);
+      for (const h of inconnus) await this.rencontrer(h, m, true);
     } finally {
       this.guet = false;
     }

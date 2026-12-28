@@ -10,7 +10,7 @@ import { installerTransport } from '../online/api.js';
 import { brancherRelais, couperRelais, transmettre } from '../online/relais.js';
 import { setupDePapier } from '../online/serveur-de-papier.js';
 import type { Moteur } from '../rendu/moteur.js';
-import { adopterEtatDuServeur, chargerPartie, dispatch, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
+import { adopterEtatDuServeur, chargerPartie, consommerEvenements, dispatch, empilerEvenements, getState, poserNotice, previsualiserChemin, reinitialiser, selectionner } from '../state/store.js';
 import { navigate } from '../router.js';
 import { Regie } from './regie.js';
 
@@ -52,6 +52,8 @@ beforeEach(() => {
   regie = new Regie({ montrer: () => undefined, reposer: () => undefined, appreter: () => Promise.resolve(), voiler: () => Promise.resolve() } as unknown as Moteur);
 });
 afterEach(() => {
+  /* abonnée au magasin, elle prendrait les événements des essais suivants */
+  regie['suivre'] = async () => undefined;
   reinitialiser();
   vi.unstubAllGlobals();
   for (const s of Object.values(scenes)) s.mockClear();
@@ -91,7 +93,21 @@ const paraitre = (g: GameState): void => {
 };
 
 describe('les rivaux', () => {
-  /* en premier : une régie des essais suivants, restée abonnée au magasin, prendrait les événements */
+  it('on n’annonce personne avant que son pion soit là', async () => {
+    await enSolo();
+    regie['souffler'] = async () => undefined;
+    regie['deroule'] = true;
+    paraitre(getState().game!);
+    const vus = (): number => etat().annonces.filter((a) => a.titre.endsWith('est en vue !')).length;
+    /* le moteur a de l'avance : la marche qui l'amène reste à raconter */
+    empilerEvenements([{ type: 'TurnEnded', player: autre } as GameEvent]);
+    await regie['derouler']([]);
+    expect(vus()).toBe(0);
+    consommerEvenements();
+    await regie['derouler']([]);
+    expect(vus()).toBe(1);
+  });
+
   it('un capitaine inconnu paraît : la caméra y va, il se présente, et l’on n’en parle plus', async () => {
     await enSolo();
     const g = getState().game!;

@@ -677,7 +677,7 @@ function FinDuTour({ g, moi, occupe, attente, table }: { g: GameState; moi: Play
         <div className="tuile attente">
           <Icon name="sablier" size={26} />
           <div>
-            <Fanion de={g.activePlayer} /> {attente ?? g.players[g.activePlayer]?.name} réfléchit…
+            <Fanion de={g.activePlayer} /> {attente ?? `${g.players[g.activePlayer]?.name ?? ''}${g.players[g.activePlayer]?.kind === 'ia' ? ' (ordinateur)' : ''}`} réfléchit…
           </div>
           {table ? <Bouton id="voir-table" taille="mini" onClick={table} aide="Rappeler, passer un tour avec accord, inviter quelqu’un.">La table</Bouton> : null}
         </div>
