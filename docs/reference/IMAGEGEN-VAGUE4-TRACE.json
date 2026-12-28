@@ -509,6 +509,97 @@
       "essais": 1,
       "remarque": "Une aile déployée au sol, tête et serres au repos.",
       "sha256": "7cbb50c2df4f3c801358cf51de93ae620cafadaca19a0424f0b3c6518b8add43"
+    },
+    {
+      "clef": "ermitage_t1-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t1-frappe.webp",
+      "generationId": "exec-df8782eb-ce12-49dd-8e88-64644821bfdc",
+      "essais": 3,
+      "generationIds": [
+        "exec-331057a4-36c8-4351-b68b-f605ef5bb5af",
+        "exec-26986aea-176a-4409-8751-1d47ba8836ac",
+        "exec-df8782eb-ce12-49dd-8e88-64644821bfdc"
+      ],
+      "remarque": "Troisième essai retenu pour la taille du visage et le bâton entier. Le chapeau paraît un peu plus petit en extension.",
+      "sha256": "b3ae914358df3333564d66760f4bf16a0776435567cf5c2e88acfdfdd326d234"
+    },
+    {
+      "clef": "ermitage_t1-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t1-chute.webp",
+      "generationId": "exec-0efed2cb-a3b9-4024-851c-014b628a34a3",
+      "essais": 2,
+      "generationIds": [
+        "exec-e8e48d0d-bc11-4b5e-ae82-b38b8e669f41",
+        "exec-0efed2cb-a3b9-4024-851c-014b628a34a3"
+      ],
+      "remarque": "Deuxième essai. Sur le flanc, la tête appuyée sur la main, le chapeau au contact du manteau.",
+      "sha256": "ac63ace1cfa14d906cfd0a3cbd7bd324ee68b3f02284ca12ab9bdceef0d14310"
+    },
+    {
+      "clef": "ermitage_t1_up-frappe",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t1_up-frappe.webp",
+      "generationId": "exec-61078b71-a5e1-4afe-b229-85e9702d1ff7",
+      "essais": 1,
+      "remarque": "Pointe et pendentifs vers le bas, robe blanche en mouvement.",
+      "sha256": "ba3337c0f50388627ce912ae5722a6135e6df0f6bf8b5658758338c4e0b27d9c"
+    },
+    {
+      "clef": "ermitage_t1_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t1_up-chute.webp",
+      "generationId": "exec-7a9e6a20-7f4d-4781-a916-cbe6f84d6162",
+      "essais": 3,
+      "generationIds": [
+        "exec-7a9e6a20-7f4d-4781-a916-cbe6f84d6162",
+        "exec-b6f77faa-ddda-4521-9dd2-3b03341051dd",
+        "exec-98ed4623-c237-4ca5-adf4-ef1899df187f"
+      ],
+      "remarque": "Premier essai sur trois. Mains réunies sur le bâton, couché sur le dos en diagonale.",
+      "sha256": "0daf3d4e55f3a7dcbbc94c9626b8719a5a99f862b901cddcd8c0f3b511817daa"
+    },
+    {
+      "clef": "ermitage_t2-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t2-garde.webp",
+      "generationId": "exec-21d656b9-3c1c-491b-8172-190daabdab45",
+      "essais": 3,
+      "generationIds": [
+        "exec-8f0b899a-6afd-4fb0-9e55-36203b00c679",
+        "exec-ffd17dd2-04fe-47d7-9a6e-cbef85270282",
+        "exec-21d656b9-3c1c-491b-8172-190daabdab45"
+      ],
+      "remarque": "Troisième essai. Les trois vues sont frontales, regard vers l’avant et serres rentrées. Échelle ajustée à l’export.",
+      "sha256": "96a4e073988f5bf0c94b271689935ab32a806bc8d17021149ca0a9aef8c6b296"
+    },
+    {
+      "clef": "ermitage_t2-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t2-chute.webp",
+      "generationId": "exec-f9cb5e78-5cbc-4092-aca5-442ad33a903a",
+      "essais": 1,
+      "remarque": "Ailes au sol et yeux fermés, serres repliées.",
+      "sha256": "91d985cf22fa1d6ff21f70cbfe33bed07f02e7e5334d6706f2ae117e103a4e50"
+    },
+    {
+      "clef": "ermitage_t2_up-garde",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t2_up-garde.webp",
+      "generationId": "exec-2b9b1356-e62e-4b54-a8c2-dbb85c1c7ef7",
+      "essais": 1,
+      "remarque": "Regard tourné vers la gauche, chaînes dorées verticales et continues.",
+      "sha256": "320cedcf2875ea663858985cbe2ee90a5c75d04ae0bd7fcf44f4b19d4f7607a4"
+    },
+    {
+      "clef": "ermitage_t2_up-chute",
+      "lot": 4,
+      "fichier": "docs/reference/vague4/ermitage_t2_up-chute.webp",
+      "generationId": "exec-fa05570f-6b5d-4f69-9502-1d83fb78908d",
+      "essais": 1,
+      "remarque": "Chaînes relâchées en contact avec les deux ailes.",
+      "sha256": "ec300f141fbe93bb436eaafb24f5464c5b389c46d46326d5efb6fecfbe3d655a"
     }
   ]
 }
