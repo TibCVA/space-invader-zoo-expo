@@ -148,7 +148,7 @@ export function FinDePartie(): ReactElement | null {
       {r.map((x) => (
         <div key={x.player} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0' }}>
           <span>
-            <Fanion de={x.player} /> {g.players[x.player]?.name}
+            <Fanion de={x.player} /> {g.players[x.player]?.name}{g.players[x.player]?.kind === 'ia' ? <small className="doux"> (ordinateur)</small> : null}
           </span>
           <b className="nb">{nombre(x.total)}</b>
         </div>

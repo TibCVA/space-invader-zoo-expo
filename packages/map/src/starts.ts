@@ -165,11 +165,14 @@ export const START_SETS: Readonly<Record<2 | 3 | 4 | 5, StartKey[][]>> = {
 /**
  * Les mêmes combinaisons pour la carte 5, resserrées.
  *
- * Elle couvre le même pays au double de surface : les maisons s'y trouvaient à neuf, treize, quatorze jours de
- * marche, contre quatre ou cinq sur la carte 4, et l'on y jouait un mois sans croiser personne (mesuré par
- * `apps/worker/src/rivaux.ts`). On y assemble donc des voisines, sans aller jusqu'au tête-à-tête de Cervières et
- * Noirétable, plus court que tout ce que proposait la carte 4. Chaque village garde au moins une combinaison ; La
- * Renaudie reste loin de tout, elle a la moins lointaine de ses rivales.
+ * Elle couvre le même pays au double de surface : avec les ensembles ci-dessus, la rivale la plus proche s'y trouvait
+ * à huit jours de marche en moyenne, contre moins de cinq sur la carte 4. On y assemble donc des voisines, et l'on
+ * retombe à moins de sept. À deux, on évite le tête-à-tête de Cervières et Noirétable, plus court que tout ce que
+ * proposait la carte 4. Chaque village garde au moins une combinaison ; La Renaudie, loin de tout, reçoit la moins
+ * lointaine de ses rivales.
+ *
+ * Cela raccourcit la route de qui va voir ses voisins, rien de plus : les ordinateurs, eux, n'en viennent pas plus tôt
+ * (docs/22-GRANDE-CARTE.md, « Quand on croise ses rivaux »).
  */
 const SETS_GRANDE_CARTE: typeof START_SETS = {
   2: [
