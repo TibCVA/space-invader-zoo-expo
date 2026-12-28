@@ -68,7 +68,7 @@
 ## 9. PC et iPhone
 - [x] Hyper jouable à la souris **et au pavé tactile** (défilement à deux doigts, pincement) : `carte/camera.test.ts`.
 - [ ] Hyper jouable au doigt sur iPhone : intuitif, optimal. Gestes vérifiés (`carte/camera.test.ts`), boutons de
-      bataille nommés ; reste à l'essayer sur un vrai iPhone, ce que personne n'a encore fait ici.
+      bataille nommés ; reste à le confirmer sur un vrai iPhone.
 
 ## 9 bis. Rythme (demande du 26 décembre)
 - [x] Déplacement du héros sur la carte, déplacement et animations des troupes en combat : **au bon rythme**,
@@ -95,4 +95,6 @@
 - [ ] Deux familles, ou plutôt **deux clans**.
 - [ ] Les lieux, très important : **Chabreloche** et **le lac** (les deux plus importants), Viscomtat, Arconsat,
       **Cervières et son trésor** (la quête incroyable), **les Trois Rochers** (quête importante aussi).
-- [ ] Conséquence pour le jeu lui-même : ces douze cousins, ces lieux et ces deux quêtes doivent exister et compter.
+- [x] Conséquence pour le jeu lui-même : ces douze cousins, ces lieux et ces deux quêtes doivent exister et compter.
+      Les douze sont des héros jouables (`content/heroes.ts`), et les Trois Rochers comme le Trésor de Cervières
+      sont deux grandes quêtes, chacune gagnée par une seule maison (`engine/world/grandes-quetes.ts`). Mathieu s'écrit « Matthieu » dans le jeu : à confirmer par la famille.
