@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 // @ts-expect-error `node:zlib` non plus.
 import { crc32, gunzipSync } from 'node:zlib';
+import { HERO_LIST } from '@auvergne/content';
 import { describe, expect, it } from 'vitest';
 import { ANATOMIES } from './anatomie.js';
 import { colonnes } from './batisse.js';
@@ -10,6 +11,12 @@ import { FICHES } from './cavalier.js';
 const PUBLIC = new URL('../../public/', import.meta.url);
 
 describe('les cavaliers en volume', () => {
+  it('chaque cousin a le sien', () => {
+    const cousins = HERO_LIST.filter((h) => h.faction !== 'fades');
+    expect(cousins.length).toBe(21);
+    for (const h of cousins) expect(FICHES[`heros_${h.id}`], h.id).toBeDefined();
+  });
+
   it.each(Object.entries(FICHES))('%s : le fichier est le bon, léger, et ses pattes sont repérées', (nom, f) => {
     const o = readFileSync(new URL(`modeles/${nom}.bin`, PUBLIC));
     expect(crc32(o).toString(16).padStart(8, '0')).toBe(f!.v);

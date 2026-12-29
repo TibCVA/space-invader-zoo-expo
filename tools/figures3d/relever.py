@@ -141,6 +141,10 @@ def etaler(x, f, n, tours):
     return x
 
 
+# une tête que la forme tourne ou grossit autrement que la peinture : où elle est peinte (part de la toile), de combien de degrés la reprendre, sa taille peinte pour 1 de volume, et où prendre la couleur des cheveux
+TETES = {'heros_lise': (.556, .145, -20, .82, .548, .098)}
+
+
 def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     t0 = time.time(); z = np.load(forme); v = z['v'].astype(float); f = z['f'].astype(np.int64)
     v = np.stack([-v[:, 1], v[:, 2], -v[:, 0]], 1); v, f = composantes(v, f, .002)
@@ -170,6 +174,12 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     # 1. ce que le peintre voyait de chaque point : tourné vers lui, et devant tout le reste
     R = 512; Zf, _ = tracer(face, ef, R); Zf = np.where(Zf > -1e8, Zf, -9); cadre = lambda p: (np.clip(((1 - p[:, 1]) * R).astype(int), 0, R - 1), np.clip(((p[:, 0] + .5) * R).astype(int), 0, R - 1))
     p = toile(lv); nv = n @ A.T; fond = Zf[cadre(p)] - p[:, 2]
+    if nom in TETES:
+        # le milieu du crâne : à sa place sur la peinture, un rayon derrière le visage ; sous le menton, la torsion s'éteint
+        tu, tw, tour, ech = TETES[nom][:4]; o = np.hypot(p[:, 0] + .5 - tu, 1 - p[:, 1] - tw) < .03; ho = A.T @ ((np.array([tu - .5, 1 - tw, np.percentile(p[o, 2], 90) - .06]) - T) / q[3])
+        part = np.clip((.115 - np.linalg.norm((lv - ho) * [1, .9, 1], axis=1) * q[3]) / .035, 0, 1); an = np.radians(tour) * part; co, si = np.cos(an), np.sin(an)
+        tourne = lambda x: np.stack([co * x[:, 0] + si * x[:, 2], x[:, 1], co * x[:, 2] - si * x[:, 0]], 1)
+        p = toile(tourne(lv - ho) + ho); nv = tourne(n) @ A.T; fond = fond * (1 - part); k = (1 - (1 - ech) * part)[:, None]; m = np.array([tu - .5, 1 - tw]); p[:, :2] = m + (p[:, :2] - m) * k
     vu = np.clip((nv[:, 2] - .22) / .2, 0, 1) * np.clip((.045 - fond) / .015, 0, 1)
     # une cape, une patte, une lame : si minces que leur envers est comme leur endroit
     envers = np.clip((-nv[:, 2] - .22) / .2, 0, 1); mince = envers * np.clip((.07 - fond) / .02, 0, 1)
@@ -182,6 +192,7 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     tete = ((hy - y0) / (y1 - y0) > .68) & (np.abs(hx - (x0 + x1) / 2) < .17 * (x1 - x0))
     seul = np.clip(((hy - y0) / (y1 - y0) - .62) / .08, 0, 1) * np.clip((.15 - np.abs((hx - (x0 + x1) / 2) / (x1 - x0))) / .04, 0, 1) * np.clip((n[:, 0] + .35) / .3, 0, 1)
     miroir *= 1 - seul; envers *= 1 - seul
+    if nom in TETES: miroir *= 1 - part; envers *= 1 - part; mince *= 1 - part
     # à côté du dessin, on ne trouverait que son liseré de lumière, étiré : mieux vaut deviner
     uv1, dehors = ajuster(np.stack([p[:, 0] + .5, 1 - p[:, 1]], 1), masque); uv2, dehors2 = ajuster(np.stack([mp[:, 0] + .5, 1 - mp[:, 1]], 1), masque)
     dedans, dedans2 = (np.clip((9 - d) / 5, 0, 1) for d in (dehors, dehors2)); vu *= dedans; mince *= dedans; envers *= dedans; miroir *= dedans2
@@ -210,6 +221,9 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     de |= (np.bincount(ilot, minlength=N) < N * .012)[ilot] & ~chair[ilot]
     w = w * np.where(tissu[bons[i]] == de[:, None], 1, 1e-4)
     c = (c[bons[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True); c[:, :3] = etaler(c[:, :3], lf, N, 1); c[:, 3] = etaler(np.where(de, 255., 0.), lf, N, 1)
+
+    if nom in TETES:  # le crâne que le peintre ne voit pas est tout en cheveux
+        k = (part * (1 - np.clip(w1 + w2, 0, 1)) * np.clip((n[:, 1] + .75) / .3, 0, 1))[:, None]; c[:, :3] = c[:, :3] * (1 - k) + en(np.array([TETES[nom][4:]]))[0, :3] * k; c[:, 3] *= 1 - k[:, 0]
 
     # 4. d'aplomb, les pieds au sol, tournant autour du milieu de ses appuis ; les pattes relevées sur la peinture trouvent leur place en profondeur
     k = q[3]; bas = np.percentile(lv[:, 1], .2); membres = []
