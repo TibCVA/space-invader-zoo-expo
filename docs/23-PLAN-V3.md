@@ -4,6 +4,29 @@
 jouabilité, richesse, plaisir), relus par deux contradicteurs qui ont refait les mesures. Les chiffres viennent du code,
 de parties simulées ou de photos. Aucun ne vient encore d'un vrai iPhone.
 
+## Où on en est, au 29 décembre 2026
+
+Les étapes 0 à 5 sont faites et réunies. Tout ce qui change une règle ne vaut que pour les parties neuves (`regles: 2`) :
+la même partie en règles 1, jouée 40 jours par la V2.5 puis par la V3, donne le même état à chaque début de tour.
+
+| Critère | Mesure | Tenu |
+|---|---|---|
+| 20 % ± 4 par maison, 100 parties à cinq | Granit 24 %, Ermitage 16 % sur 102 parties | De justesse |
+| Siège à forces égales en 12 tours | 12,6 | Presque |
+| Mage contre guerrier, 45 à 55 % | 57 % au niveau 13 | Presque |
+| Premier rival en vue avant le 14e jour | Jour 13 ; jour 7,5 en soirée | Oui |
+| Une soirée finit en 35 jours | 60 sur 60 | Oui |
+| Premier choc d'une soirée avant le 10e jour | Jour 8 | Oui |
+| Les deux clans en soirée | 33 % chacun, à trois maisons | Oui |
+
+Restent à faire, et rien ici ne les remplace :
+
+- **Le départ.** La Renaudie gagne 38 % des grandes parties, Viscomtat 10 %. C'est désormais plus que l'écart entre clans.
+- **De vrais joueurs** : la soirée d'essai entre cousins, les douze photos à ranger sans légende, les huit héros à nommer.
+- **Un vrai iPhone** : fluidité, son, partage de l'affiche. Toutes les mesures viennent d'un navigateur sans carte graphique.
+- **Le petit relevé** de l'étape 0 (téléphone, fluidité, jour atteint) n'est pas fait : il demande l'accord des cousins.
+- **Aux remparts en soirée**, un ordinateur qui défend perd presque toujours. À revoir quand des humains auront défendu.
+
 ## La V3 en une phrase
 
 **On ne déplace plus des images sur une carte : on vit une guerre de cousins dans un pays qu'on reconnaît.**
