@@ -28,6 +28,7 @@ import {
   pathDays,
   heroStats,
   invalidateWorldCache,
+  etageDe,
 } from '@auvergne/engine';
 import type {
   Command,
@@ -524,6 +525,12 @@ export function previsualiserChemin(hero: HeroUid, to: MapCoord): boolean {
 
   const trouve = computePath(world, game, instance, to);
   if (!trouve || trouve.path.length === 0) {
+    /* deux étages, deux pays : on ne traverse pas le plancher */
+    const sous = etageDe(world, instance.at);
+    if (sous !== etageDe(world, to)) {
+      poser({ pathPreview: null, notice: `${HEROES[instance.def]?.name ?? 'Ce héros'} est ${sous ? 'au Pays d’En-Bas. Passez d’abord par une remontée.' : 'en haut, au grand jour. Passez d’abord par une descente.'}` });
+      return false;
+    }
     const guet = quiGuetteLePassage(game, world, instance, to);
     if (guet) {
       poser({ pathPreview: null, notice: `${nomDeLaCompagnie(guet)} guettent le passage, et leur troupe vaut mieux que la vôtre. Revenez plus nombreux, ou allez les chercher si vous l’osez.` });

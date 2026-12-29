@@ -65,6 +65,30 @@ function vue(heure: number, haut: number, azimut: number, serre: number): ImageD
   return g.getImageData(0, 0, L, H);
 }
 
+/** Un modèle détouré, pour les vignettes : pris sur un sol sombre puis sur un sol clair, l'écart dit ce qui est plein. */
+async function detourer(nom: string, haut = 26, azimut = -30): Promise<string> {
+  groupe.clear();
+  groupe.add(await exemplaire(nom, 1.4));
+  groupe.updateMatrixWorld(true);
+  const terre = sol.material;
+  const [noir, clair] = [0x000000, 0x707070].map((c) => {
+    sol.material = new THREE.MeshBasicMaterial({ color: c }) as unknown as typeof terre;
+    return vue(0.3, haut, azimut, 1.45);
+  }) as [ImageData, ImageData];
+  sol.material = terre;
+  const ecart = (i: number): number => clair.data[i]! + clair.data[i + 1]! + clair.data[i + 2]! - noir.data[i]! - noir.data[i + 1]! - noir.data[i + 2]!;
+  const fond = ecart(4 * (L * 20 + 20));
+  for (let i = 0; i < noir.data.length; i += 4) {
+    const a = Math.min(1, Math.max(0, 1 - ecart(i) / fond));
+    for (let q = 0; q < 3; q++) noir.data[i + q] = Math.min(255, noir.data[i + q]! / Math.max(a, 0.05));
+    noir.data[i + 3] = a < 0.06 ? 0 : a * 255;
+  }
+  const t = document.createElement('canvas');
+  [t.width, t.height] = [L, H];
+  t.getContext('2d')!.putImageData(noir, 0, 0);
+  return t.toDataURL('image/png');
+}
+
 /** Une bande par modèle : la peinture d'origine, la vue de jeu, deux vues de près le jour, une la nuit. */
 async function planche(noms: string[], detail = false): Promise<string> {
   const vues: [string, number, number, number, number][] = detail
@@ -149,4 +173,4 @@ async function attitudes(noms: string[]): Promise<string> {
   }
   return t.toDataURL('image/jpeg', 0.9);
 }
-Object.assign(window, { planche, attitudes });
+Object.assign(window, { detourer, planche, attitudes });

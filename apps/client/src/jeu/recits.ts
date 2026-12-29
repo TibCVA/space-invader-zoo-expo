@@ -47,6 +47,7 @@ export function imageDuLieu(o: MapObject): string {
     const c = /^(granit|ermitage)_t(\d)/.exec(String(o.data['creature'] ?? ''));
     if (c) return `/img/batiments/${c[1]}-demeure-${c[2]}.webp`;
   }
+  if (o.data['portail']) return `/img/carte/${o.uid.startsWith('P_') ? 'descente' : 'remontee'}.webp`;
   if (o.kind === 'mine') return IMAGES_GISEMENTS[donnee(o, 'resource') ?? ''] ?? '/img/carte/mine.webp';
   if (o.kind === 'banque') {
     const nom = String(o.data['name'] ?? '');

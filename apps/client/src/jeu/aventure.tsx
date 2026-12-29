@@ -254,6 +254,9 @@ function franchir(cite: TownUid): void {
   regie().allerEnCite(cite, true);
 }
 
+/** Un héros posé sur une échelle peut la reprendre : on le dit avec le bon verbe. */
+const gesteDuPassage = (o: MapObject): string | null => (o.data['portail'] ? (o.uid.startsWith('P_') ? 'Descendre' : 'Remonter') : null);
+
 function agirSurPlace(g: GameState, h: HeroInstance): void {
   const o = Object.values(g.objects).find((x) => sameCoord(x.entrance, h.at) && revisiteDe(g, h, x).possible);
   if (o) dispatch({ type: 'HeroInteract', hero: h.uid, object: o.uid });
@@ -628,6 +631,7 @@ function BarreHeros({ g, h, aMoi, chemin, ouvrir, telephone }: { g: GameState; h
   const d = HEROES[h.def];
   const s = heroStats(g, h);
   const ici = Object.values(g.objects).find((o) => sameCoord(o.entrance, h.at) && revisiteDe(g, h, o).possible);
+  const passage = ici && gesteDuPassage(ici);
   const parole = utiliser(regie().etat, (e) => e.parole);
   const jours = chemin ? (chemin.days.at(-1) ?? 0) + 1 : 0;
   const ouverte = utiliser(tiroirs, (t) => t.ouvert === 'troupe') && telephone;
@@ -652,7 +656,7 @@ function BarreHeros({ g, h, aMoi, chemin, ouvrir, telephone }: { g: GameState; h
         {telephone ? <BoutonTroupe h={h} /> : null}
         <Icone id="bouton-partir" nom="pas" titre={chemin ? `En route ! ${jours > 1 ? `(${jours} jours)` : '(aujourd’hui)'}` : 'En route'} touche="Entrée" aide={chemin ? 'Ou cliquez une seconde fois sur la destination.' : 'Cliquez d’abord une destination sur la carte.'} inactif={!chemin || !aMoi} presse={Boolean(chemin)} onClick={partir} />
         <Icone nom="livre" titre="Grimoire" touche="G" aide="Les sorts à lancer sur la carte." onClick={() => ouvrir('sorts')} />
-        <Icone nom="oeil" titre={ici ? `Agir ici : ${nomDuLieu(ici)}` : 'Agir sur place'} touche="Espace" aide={ici ? 'Interagir de nouveau avec ce lieu.' : 'Rien à faire là où se tient le héros.'} inactif={!ici || !aMoi} onClick={() => agirSurPlace(g, h)} />
+        <Icone nom="oeil" titre={passage ? `${passage} par ${nomDuLieu(ici!)}` : ici ? `Agir ici : ${nomDuLieu(ici)}` : 'Agir sur place'} touche="Espace" aide={passage ? 'Reprendre ce passage, sans bouger d’un pas.' : ici ? 'Interagir de nouveau avec ce lieu.' : 'Rien à faire là où se tient le héros.'} inactif={!ici || !aMoi} presse={Boolean(passage)} onClick={() => agirSurPlace(g, h)} />
         <Icone nom="bouclier" titre="Fiche du héros" touche="I" aide="Caractéristiques, artefacts, compétences, armée." onClick={() => ouvrir('heros')} />
       </div>
       {ouverte ? (
@@ -855,7 +859,7 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
         ) : null}
         {revient && objet ? (
           <Bouton taille="mini" genre="or" onClick={() => h && dispatch({ type: 'HeroInteract', hero: h.uid, object: objet.uid })}>
-            Interagir
+            {gesteDuPassage(objet) ?? 'Interagir'}
           </Bouton>
         ) : null}
       </div>

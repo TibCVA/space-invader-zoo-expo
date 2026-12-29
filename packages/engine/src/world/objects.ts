@@ -1798,6 +1798,9 @@ function visitBanque(state: GameState, hero: HeroInstance, obj: MapObject): Game
 
 /* — Pierres levées (monolithes) — */
 
+/** « La Remontée du Gour », au milieu d'une phrase : son article perd sa majuscule. */
+const enPhrase = (nom: string): string => nom.replace(/^(Le |La |Les |L’)/, (a) => a.toLowerCase());
+
 function visitMonolithe(
   state: GameState,
   world: WorldMap,
@@ -1831,8 +1834,8 @@ function visitMonolithe(
       hero.owner,
       descente
         ? etageDe(world, hero.at)
-          ? `${heroName(hero)} descend par ${objectName(obj, 'le trou')}. Il fait noir, il fait doux, et quelque chose remue. Bienvenue au Pays d’En-Bas.`
-          : `${heroName(hero)} remonte par ${objectName(obj, 'l’échelle')}. Le jour fait mal aux yeux, mais on est content de le revoir.`
+          ? `${heroName(hero)} descend par ${enPhrase(objectName(obj, 'le trou'))}. Il fait noir, il fait doux, et quelque chose remue. Bienvenue au Pays d’En-Bas.`
+          : `${heroName(hero)} remonte par ${enPhrase(objectName(obj, 'l’échelle'))}. Le jour fait mal aux yeux, mais on est content de le revoir.`
         : `${heroName(hero)} pose la main sur ${objectName(obj, 'la pierre levée')} — un froid de gouffre, un pas, ` +
           `et le pays a changé autour de la jumelle.`,
       'info',
