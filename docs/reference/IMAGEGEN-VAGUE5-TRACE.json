@@ -519,6 +519,41 @@
       "essais": 1,
       "remarque": "Cheveux noirs ruisselants et blouse améthyste aux manches relevées. Six couteaux à manche de cuivre sur le tablier, meule et cascade à l’arrière-plan.",
       "sha256": "f15f37b08e3e41a3f161505b112a4dee83846787278891d77841b4cd9c0b68ef"
+    },
+    {
+      "clef": "tableau-reveil",
+      "livraison": 1,
+      "lot": "tableaux",
+      "fichier": "docs/reference/vague5/tableau-reveil.webp",
+      "generationId": "exec-8be2dad6-a5f9-416a-a57f-e36d56311e05",
+      "essais": 1,
+      "remarque": "Trois mineurs de dos, pioche au sol et lanterne levée face aux regards dans la caverne. Les trois têtes et la lanterne tiennent dans le carré central.",
+      "sha256": "d56057274b5e9f74afedf15771dd6ea362873b53976c8c2db7d5037c5cf826ff"
+    },
+    {
+      "clef": "tableau-descente",
+      "livraison": 1,
+      "lot": "tableaux",
+      "fichier": "docs/reference/vague5/tableau-descente.webp",
+      "generationId": "exec-e85d5ef6-22d5-434a-be2a-1935d23ab637",
+      "essais": 1,
+      "remarque": "Voyageurs aux lanternes et mule chargée sur l’escalier. Dans le carré central restent les marcheurs de tête, le lac turquoise et la forêt violette.",
+      "sha256": "46846140057945b33f965d83d25941143ab819aac7a948169b4216f6bc42a027"
+    },
+    {
+      "clef": "tableau-tresor",
+      "livraison": 1,
+      "lot": "tableaux",
+      "fichier": "docs/reference/vague5/tableau-tresor.webp",
+      "generationId": "exec-21bc688f-a2fd-42f2-acc7-6aca35563596",
+      "essais": 3,
+      "generationIds": [
+        "exec-35a4c352-f920-4f09-8c64-d1cb707c6f24",
+        "exec-21bc688f-a2fd-42f2-acc7-6aca35563596",
+        "exec-4a558150-c756-4a35-ad2f-a3db0c2df29b"
+      ],
+      "remarque": "Deuxième essai retenu pour la couronne au centre, le cuivre et la lanterne isolée au premier plan. Sur les trois essais, les planches à laver en or ne sont pas identifiables.",
+      "sha256": "4a2fc58126c98424b2679e021cb0e95cff1446a68f122c16d7d3559f28125473"
     }
   ],
   "essaiRemplace": {
