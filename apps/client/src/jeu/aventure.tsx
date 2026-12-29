@@ -1,7 +1,7 @@
 /** L'écran de campagne : ressources, héros, mini-carte, fiches, fin de tour. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { anecdoteDe, BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
-import { HERO_RECALL_COST, computePath, canBuild, dayOf, heroStats, joursAvantLaFin, peuventSEchanger, playerIncomeOf, regles, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
+import { HERO_RECALL_COST, computePath, canBuild, dayOf, heroStats, joursAvantLaFin, peuventSEchanger, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
 import type { ArmyStack, GameState, HeroInstance, HeroUid, MapObject, PlayerId, ResourceKey, Resources, TownState, TownUid, WorldMap } from '@auvergne/engine';
 import type { Cible } from '../carte/aventure.js';
 import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, imgCreature, imgHeros, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
@@ -293,7 +293,7 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
         annulerChemin();
         viser(regarde);
       }
-    } else if (mien && g.activePlayer === moi && regles(g).echange && mien.movement > 0 && previsualiserChemin(mien.uid, q.case)) {
+    } else if (mien && g.activePlayer === moi && mien.movement > 0 && previsualiserChemin(mien.uid, q.case)) {
       sonner('clic');
       viser(regarde);
     } else {
@@ -561,7 +561,7 @@ function Jeton({ h, g, actif }: { h: HeroInstance; g: GameState; actif: boolean 
           </>
         }
       />
-      {retour ? <span className="retour">J{retour}</span> : null}
+      {retour ? <span className="retour">J{retour}</span> : h.inTown ? <span className="abri"><Icon name="cite" size={17} /></span> : null}
       <div className="barres">
         <i style={style({ '--b': '#8fd45a', '--k': `${Math.min(100, (h.movement / Math.max(1, s.movementMax)) * 100)}%` })} />
         <i style={style({ '--b': '#5fa8ff', '--k': `${Math.min(100, (h.mana / Math.max(1, s.manaMax)) * 100)}%` })} />
@@ -767,7 +767,7 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
   const cite = objet && (objet.kind === 'ville' || objet.kind === 'village') ? g.towns[String(objet.data['townUid'])] : null;
   const vrai = objet ? anecdoteDe(f.titre) : null;
   const vu = vise.quoi === 'heros' ? g.heroes[vise.uid] : null;
-  const cousin = vu && h && vu.owner === moi && vu.uid !== h.uid && g.activePlayer === moi && regles(g).echange ? vu : null;
+  const cousin = vu && h && vu.owner === moi && vu.uid !== h.uid && g.activePlayer === moi ? vu : null;
   const voisins = Boolean(cousin && h && peuventSEchanger(g, h, cousin));
   return (
     <div className="tuile fiche" ref={boite} style={posee ? undefined : { pointerEvents: 'none' }}>
@@ -835,9 +835,14 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
           </>
         ) : null}
         {cite?.owner === moi ? (
-          <Bouton taille="mini" genre="or" icone="cite" onClick={() => regie().allerEnCite(cite.uid)}>
-            Entrer
-          </Bouton>
+          <>
+            {h && h.inTown !== cite.uid && g.activePlayer === moi && !cite.visitingHero ? (
+              <Bouton id="y-entrer" taille="mini" genre="or" onClick={() => { fermer(); if (previsualiserChemin(h.uid, cite.at)) partir(); }}>
+                {HEROES[h.def]?.name} y va
+              </Bouton>
+            ) : null}
+            <Bouton taille="mini" icone="cite" onClick={() => regie().allerEnCite(cite.uid)}>Voir la cité</Bouton>
+          </>
         ) : null}
         {revient && objet ? (
           <Bouton taille="mini" genre="or" onClick={() => h && dispatch({ type: 'HeroInteract', hero: h.uid, object: objet.uid })}>

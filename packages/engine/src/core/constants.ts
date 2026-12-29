@@ -155,6 +155,8 @@ export const MARKET_MAX_BP = 9200;
 
 /** Coût d'amélioration : différence de coût majorée de ce ratio, en BP. */
 export const UPGRADE_COST_BP = 11000;
+/** Le même, dans une cité qui a sa forge : un quart de moins. */
+export const FORGE_COST_BP = 8250;
 
 /* ── Gabelle ────────────────────────────────────────────────────────────── */
 

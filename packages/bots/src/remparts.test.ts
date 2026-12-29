@@ -77,12 +77,15 @@ describe('aux remparts', () => {
     expect(suite.commands.filter((c) => ['BuildInTown', 'HireHero', 'TradeResources', 'UpgradeCreatures'].includes(c.type))).toEqual([]);
   });
 
-  it('personne devant l’écran, un « jamais », une partie d’avant : les capitaines s’en chargent et le tour va au bout', () => {
+  it('personne devant l’écran, ou un « jamais » : les capitaines s’en chargent et le tour va au bout', () => {
     const temoin = jouerTour(faceAFace(), monde, 'P1');
     expect(temoin.state.activePlayer).toBe('P2');
     expect(temoin.attend).toBeNull();
     for (const veille of [present('jamais'), { defense: 'toujours', appels: {} } satisfies Veille]) expect(jouerTour(faceAFace(), monde, 'P1', { veille }).state.hash).toBe(temoin.state.hash);
-    expect(jouerTour(faceAFace(1), monde, 'P1', { veille: present('toujours') }).attend).toBeNull();
+  });
+
+  it('une partie commencée avant la V3 se défend aussi à la main', () => {
+    expect(jouerTour(faceAFace(1), monde, 'P1', { veille: present() }).attend).toBe('P2');
   });
 
   it('celui qui ne revient pas ne bloque personne : la bataille se règle, placement compris', () => {

@@ -37,9 +37,10 @@ describe('deux héros de la même maison', () => {
     expect(r.ok).toBe(true);
     expect(r.state.heroes.cousin!.army[3]).toMatchObject({ count: 1 });
 
+    /* une partie commencée avant la V3 aussi */
     const g = cloneState(state);
     delete g.regles;
-    expect(applyCommand(g, troupes, world).ok).toBe(false);
+    expect(applyCommand(g, troupes, world).ok).toBe(true);
   });
 
   it('un trésor donné se porte tout de suite si la place est libre, sinon il va dans la besace', () => {

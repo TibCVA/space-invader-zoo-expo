@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createGame, type GameState, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { construireMonde } from '@auvergne/map/versions';
-import { VOISINAGE, ficheDuRepere, poser, reperesDe, toucher } from './reperes.js';
+import { VOISINAGE, arriveesDe, ficheDuRepere, poser, reperesDe, toucher } from './reperes.js';
 
 let monde: WorldMap;
 let base: GameState;
@@ -43,6 +43,25 @@ describe('les repères de la mini-carte', () => {
     const reste = combats().map((r) => r.uid);
     expect(reste).toHaveLength(tous.length - 2);
     expect(reste).not.toContain(garde.uid);
+  });
+
+  it('montrent les bornes et les pierres levées, gardées ou non, et où elles mènent une fois l’arrivée vue', () => {
+    const g = neuve(2);
+    const l = reperesDe(g, monde, 'P1', mene(g));
+    const pierres = l.filter((r) => r.sorte === 'pierre');
+    expect(l.filter((r) => r.sorte === 'borne')).toHaveLength(17);
+    expect(pierres).toHaveLength(12);
+    expect(pierres.every((r) => r.garde)).toBe(true);
+    const [a] = pierres;
+    const jumelle = pierres.find((r) => g.objects[a!.uid]!.data.jumeau === r.uid)!;
+    expect(arriveesDe(g, monde, 'P1', a!)).toEqual([{ x: jumelle.x, y: jumelle.y }]);
+    g.players.P1!.fog[(jumelle.y - 0.5) * monde.cols + jumelle.x - 0.5] = 0;
+    expect(arriveesDe(g, monde, 'P1', a!)).toEqual([]);
+    /* une borne ne mène qu'à celles que la maison a déjà touchées */
+    const [b, c] = l.filter((r) => r.sorte === 'borne');
+    expect(arriveesDe(g, monde, 'P1', b!)).toEqual([]);
+    g.objects[c!.uid]!.visitedBy = ['P1'];
+    expect(arriveesDe(g, monde, 'P1', b!)).toEqual([{ x: c!.x, y: c!.y }]);
   });
 
   it('distinguent ce que le héros peut battre de ce qui le dépasse, comme la fiche du lieu', () => {

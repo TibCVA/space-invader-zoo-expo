@@ -4,7 +4,7 @@
  * Une cité ou le premier de ses capitaines, toujours. Une escarmouche au fond des bois, non : ses capitaines s'en
  * chargent et le lui racontent au matin.
  */
-import { armyPower, regles, type GameState, type PlayerId } from '@auvergne/engine';
+import { armyPower, type GameState, type PlayerId } from '@auvergne/engine';
 
 import { armyPowerOf, strongestHero } from './army.js';
 
@@ -24,7 +24,7 @@ export function veutLivrer(state: GameState, { defense, appels }: Veille): boole
   const c = state.combat;
   const moi = c?.defender.player;
   const deja = moi ? appels[moi] : undefined;
-  if (!c || !moi || deja === undefined || defense === 'jamais' || !regles(state).defenseJouee) return false;
+  if (!c || !moi || deja === undefined || defense === 'jamais') return false;
   if (defense === 'toujours') return true;
   if (deja >= APPELS_PAR_JOUR) return false;
   const premier = strongestHero((state.players[moi]?.heroes ?? []).flatMap((u) => state.heroes[u] ?? []));

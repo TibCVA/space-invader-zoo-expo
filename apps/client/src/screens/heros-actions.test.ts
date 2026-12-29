@@ -42,6 +42,7 @@ import {
   delogePar,
   echangeDePiles,
   mainSurLeHeros,
+  herosAPortee,
   rangeesDArmee,
   bornerEmport,
   commandeDeSort,
@@ -335,6 +336,23 @@ function enCite(jeu: GameState, heros: HeroInstance): string {
   town.visitingHero = heros.uid;
   return uid;
 }
+
+describe('faire entrer son héros au château', () => {
+  it('propose celui qui peut y être ce soir, et le moteur le fait bien entrer', () => {
+    const { jeu, heros } = partie();
+    const cite = jeu.towns[jeu.players[heros.owner]!.towns[0]!]!;
+    const [x] = herosAPortee(jeu, world, heros.owner, cite, null);
+    expect(x?.h.uid).toBe(heros.uid);
+    const r = applyCommand(jeu, { type: 'MoveHero', hero: heros.uid, to: cite.at }, world);
+    expect(r.ok, r.error).toBe(true);
+    expect(r.state.heroes[heros.uid]!.inTown).toBe(cite.uid);
+    expect(r.state.towns[cite.uid]!.visitingHero).toBe(heros.uid);
+    /* dedans, on ne le propose plus ; sans jambes, ou vaincu, non plus */
+    expect(herosAPortee(r.state, world, heros.owner, r.state.towns[cite.uid]!, null)).toEqual([]);
+    heros.movement = 0;
+    expect(herosAPortee(jeu, world, heros.owner, cite, null)).toEqual([]);
+  });
+});
 
 describe('les rangées d’armée', () => {
   it('n’en montre qu’une hors des murs', () => {

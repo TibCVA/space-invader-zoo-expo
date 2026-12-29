@@ -7,7 +7,7 @@ import { renderForezMinimap } from '../landing/minimap.js';
 import { LIBELLES_DIFFICULTE, sousTitreDe, TONS_DIFFICULTE } from '../screens/estimation.js';
 import { Bouton, couleurDe, Fanion, Fenetre, Icon, imgHeros, style } from '../ui/bases.js';
 import { useTelephone } from '../ui/magasin.js';
-import { ficheDuRepere, poser, reperesDe, toucher, type Pose, type Repere } from './reperes.js';
+import { arriveesDe, ficheDuRepere, poser, reperesDe, toucher, type Pose, type Repere } from './reperes.js';
 import { regie } from './regie.js';
 
 interface Vue {
@@ -40,6 +40,9 @@ const PORTE = 'M-2.5 11V6.6a2.5 2.5 0 0 1 5 0V11Z';
 const LAMES = 'M-8.6 -9.4L6.6 6.8M8.6 -9.4L-6.6 6.8';
 const GARDES = 'M2.4 8L8 2.4M-2.4 8L-8 2.4M6.6 6.8L9.4 9.8M-6.6 6.8L-9.4 9.8';
 const ETOILE = 'M0 -10.5L2.9 -3.8L10.2 -3.2L4.7 1.6L6.4 8.7L0 4.9L-6.4 8.7L-4.7 1.6L-10.2 -3.2L-2.9 -3.8Z';
+/** La stèle des bornes, et la pierre levée : l'une est taillée, l'autre non. */
+const STELE = 'M-6 10V-3a6 6 0 0 1 12 0V10Z';
+const PIERRE = 'M-7.5 10.5L-5.5 -3L-1 -11L4.5 -8L7.5 10.5Z';
 const NUIT = '#0a0704';
 
 function Dessin({ p, clef }: { p: Pose; clef: string }): ReactElement {
@@ -56,6 +59,16 @@ function Dessin({ p, clef }: { p: Pose; clef: string }): ReactElement {
         <path d={GARDES} stroke={r.vif ? '#ffe2a0' : '#d3c3a4'} strokeWidth="2.6" />
       </g>
     );
+  if (r.sorte === 'borne' || r.sorte === 'pierre') {
+    const [forme, fond] = r.sorte === 'borne' ? [STELE, '#5fd0ff'] : [PIERRE, '#c39bff'];
+    return (
+      <g transform={`translate(${p.cx} ${p.cy}) scale(${k * 1.1})`} strokeLinejoin="round">
+        <path d={forme} stroke={NUIT} strokeWidth="6" />
+        <path d={forme} fill={fond} stroke="#fff" strokeWidth="2" />
+        {r.garde ? <circle cx="8" cy="-8" r="4.6" fill="#e4553c" stroke={NUIT} strokeWidth="2" /> : null}
+      </g>
+    );
+  }
   if (r.sorte === 'insigne')
     return (
       <g transform={`translate(${p.cx} ${p.cy}) scale(${k * 1.15})`} strokeLinejoin="round">
@@ -203,6 +216,9 @@ function Pays({ g, monde, moi, heros, vise, vers }: Vue & { vise?: Point | null;
           <rect rx="2" stroke="#000a" strokeWidth="3.6" />
           <rect rx="2" stroke="#fff6da" strokeWidth="1.5" fill="#fff6da1f" />
         </g>
+        {vise?.r ? arriveesDe(g, monde, moi, vise.r).map((a) => (
+          <path key={`${a.x},${a.y}`} className="passage-mini" style={{ stroke: vise.r!.sorte === 'borne' ? '#5fd0ff' : '#c39bff' }} d={`M${(vise.x / monde.cols) * w} ${(vise.y / monde.rows) * h}L${(a.x / monde.cols) * w} ${(a.y / monde.rows) * h}`} />
+        )) : null}
         {poses.map((p) => (
           <Dessin key={p.r.uid} p={p} clef={`${clef}${p.r.uid}`} />
         ))}
@@ -226,6 +242,7 @@ function Dit({ g, monde, moi, heros, r }: Vue & { r: Repere }): ReactNode {
           {f.proprietaire ? <> <Fanion de={f.proprietaire.id} /> {r.mien ? 'à vous' : f.proprietaire.nom}</> : null}
         </div>
       ) : null}
+      {r.sorte === 'borne' || r.sorte === 'pierre' ? <div className="petit">{f.notes[0]}</div> : null}
       {f.piles.length && !r.mien ? <div className="petit">{f.piles.slice(0, 3).map((p) => `${p.quantite} ${p.nom}`).join(', ')}</div> : null}
       {f.difficulte && f.difficulte !== 'inconnue' ? <span className={`puce ${TONS_DIFFICULTE[f.difficulte]}`}>{LIBELLES_DIFFICULTE[f.difficulte]}</span> : null}
     </>
@@ -274,6 +291,8 @@ const LEGENDE: readonly (readonly [Partial<Repere> & Pick<Repere, 'sorte'>, numb
   [{ sorte: 'combat', pres: true, vif: true }, 7.5, 'Combat gagnable'],
   [{ sorte: 'combat', pres: true }, 7, 'Combat trop fort'],
   [{ sorte: 'combat' }, 3.4, 'Combat lointain'],
+  [{ sorte: 'borne' }, 9.5, 'Bornes'],
+  [{ sorte: 'pierre' }, 9.5, 'Pierres jumelles'],
   [{ sorte: 'insigne' }, 8, 'Sceaux et trésor'],
   [{ sorte: 'bien', mien: true }, 4, 'Mines, lieux tenus'],
 ];

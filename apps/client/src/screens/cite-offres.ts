@@ -16,7 +16,7 @@
  * `./cite-commandes.js` vers le mauvais des deux, sans le moindre avertissement.
  *
  * Aucune règle n'est réécrite : les possibilités, les coûts et les refus
- * viennent de `canBuild`, `buildCost`, `canRecruit` et `recruitCost`. Le moteur
+ * viennent de `canBuild`, `buildCost`, `canRecruit` et `prixDeLaRecrue`. Le moteur
  * rend déjà ses refus en français — « Une seule construction par cité et par
  * jour », « Il faut d'abord bâtir le Fort » —, et les recopier ici les ferait
  * mentir le jour où une règle change.
@@ -33,7 +33,8 @@ import {
   creatureDef,
   drawTavernOffers,
   marketBp,
-  recruitCost,
+  prixDeLaRecrue,
+  reserveDe,
   tradeOutcome,
   upgradeUnitCost,
   upgradesOf,
@@ -65,7 +66,10 @@ export interface OffreBatiment {
 
 /** Une créature proposée au recrutement cette semaine. */
 export interface OffreRecrue {
+  /** Celle qu'on lève : montée en grade dès que l'ouvrage est debout. */
   readonly id: CreatureId;
+  /** La même sans la promotion, moins chère ; nul tant que l'ouvrage manque. */
+  readonly simple: { readonly id: CreatureId; readonly nomPluriel: string; readonly coutUnitaire: Partial<Resources>; readonly abordables: number } | null;
   readonly nom: string;
   readonly nomPluriel: string;
   readonly rang: number;
@@ -223,7 +227,7 @@ export function recruesAbordables(
   town: TownState,
   creature: CreatureId,
 ): number {
-  const plafond = town.available[creature] ?? 0;
+  const plafond = town.available[reserveDe(town, creature)] ?? 0;
   if (plafond <= 0) return 0;
   if (canRecruit(game, town, creature, plafond).ok) return plafond;
 
@@ -243,21 +247,26 @@ export function recruesAbordables(
  * On montre toute demeure levée, **y compris quand la portée de la semaine est
  * épuisée** : une ligne à zéro dit « cette demeure existe, elle rendra lundi »,
  * là où une ligne absente laisse croire qu'on ne l'a jamais bâtie.
+ *
+ * L'ouvrage d'amélioration debout, la recrue proposée est déjà montée en grade ; `simple` garde l'autre choix.
  */
 export function offresRecrues(game: GameState, town: TownState): OffreRecrue[] {
   const offres: OffreRecrue[] = [];
-  for (const id of Object.keys(town.available) as CreatureId[]) {
-    if (!CREATURES[id]) continue;
+  const grades = upgradesOf(town);
+  for (const reserve of Object.keys(town.available) as CreatureId[]) {
+    if (!CREATURES[reserve]) continue;
+    const id = grades.get(reserve) ?? reserve;
     const def = creatureDef(id, game);
     offres.push({
       id,
+      simple: id === reserve ? null : { id: reserve, nomPluriel: CREATURES[reserve].namePlural, coutUnitaire: prixDeLaRecrue(town, reserve, 1), abordables: recruesAbordables(game, town, reserve) },
       nom: def.name,
       nomPluriel: def.namePlural,
       rang: def.tier,
-      disponibles: town.available[id] ?? 0,
-      coutUnitaire: recruitCost(id, 1),
+      disponibles: town.available[reserve] ?? 0,
+      coutUnitaire: prixDeLaRecrue(town, id, 1),
       abordables: recruesAbordables(game, town, id),
-      demeure: demeureDe(id),
+      demeure: demeureDe(reserve),
       vie: def.hp,
       attaque: def.attack,
       defense: def.defense,
@@ -449,7 +458,7 @@ export function offresAmelioration(game: GameState, town: TownState): OffreAmeli
       nomDe: a.namePlural,
       nomVers: b.namePlural,
       presentes,
-      coutUnitaire: upgradeUnitCost(de, vers),
+      coutUnitaire: upgradeUnitCost(town, de, vers),
       abordables: ameliorationsAbordables(game, town, de, presentes),
       gain: gainDePromotion(game, de, vers),
     });

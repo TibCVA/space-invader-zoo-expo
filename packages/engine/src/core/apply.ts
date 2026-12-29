@@ -40,7 +40,8 @@ import {
   canRecruit,
   canUpgrade,
   applyUpgrade,
-  recruitCost,
+  prixDeLaRecrue,
+  reserveDe,
   spellCostFor,
   tradeOutcome,
 } from './economy.js';
@@ -431,8 +432,9 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       if (!addToArmy(target, cmd.creature, cmd.count)) {
         return refuse(state, 'Les sept emplacements d’armée sont déjà occupés.');
       }
-      town.available[cmd.creature] = (town.available[cmd.creature] ?? 0) - cmd.count;
-      const cost = recruitCost(cmd.creature, cmd.count);
+      const cost = prixDeLaRecrue(town, cmd.creature, cmd.count);
+      const reserve = reserveDe(town, cmd.creature);
+      town.available[reserve] = (town.available[reserve] ?? 0) - cmd.count;
       pay(next, player, cost);
       events.push({ type: 'ResourcesChanged', player, delta: deltaOf(cost), reason: 'recrutement' });
       events.push({

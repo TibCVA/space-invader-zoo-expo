@@ -28,6 +28,7 @@ import {
   RESOURCE_VALUE,
   TOWN_INCOME_ECUS,
   UNREST_INCOME_BP,
+  FORGE_COST_BP,
   UPGRADE_COST_BP,
   UPKEEP_FREE_POWER,
   UPKEEP_POWER_PER_ECU,
@@ -298,6 +299,25 @@ export function recruitCost(creature: CreatureId, count: number): Partial<Resour
   return scaleCost(def.cost, count);
 }
 
+/**
+ * D'où vient une recrue. L'ouvrage d'amélioration lève aussi des troupes déjà montées en grade : elles sortent de la
+ * réserve de leur demeure.
+ */
+export function reserveDe(town: TownState, creature: CreatureId): CreatureId {
+  if (town.available[creature] !== undefined) return creature;
+  for (const [de, vers] of upgradesOf(town)) if (vers === creature && town.available[de] !== undefined) return de;
+  return creature;
+}
+
+/** Ce que coûte une recrue dans cette cité : montée en grade, elle se paie recrue et promotion d'un seul coup. */
+export function prixDeLaRecrue(town: TownState, creature: CreatureId, count: number): Partial<Resources> {
+  const de = reserveDe(town, creature);
+  const prix = recruitCost(de, count);
+  if (de === creature) return prix;
+  for (const [k, v] of Object.entries(scaleCost(upgradeUnitCost(town, de, creature), count)) as [ResourceKey, number][]) prix[k] = (prix[k] ?? 0) + v;
+  return prix;
+}
+
 export function canRecruit(
   state: GameState,
   town: TownState,
@@ -310,7 +330,7 @@ export function canRecruit(
   const def = creatureOrNull(creature);
   if (!def) return { ok: false, reason: `Créature inconnue : « ${creature} ».` };
   if (!town.owner) return { ok: false, reason: 'Cette cité n’a pas de bannière.' };
-  const available = town.available[creature] ?? 0;
+  const available = town.available[reserveDe(town, creature)] ?? 0;
   if (available < count) {
     return {
       ok: false,
@@ -322,7 +342,7 @@ export function canRecruit(
   }
   const player = state.players[town.owner];
   if (!player) return { ok: false, reason: 'Bannière introuvable.' };
-  const cost = recruitCost(creature, count);
+  const cost = prixDeLaRecrue(town, creature, count);
   if (!canAfford(player.resources, cost)) {
     return {
       ok: false,
@@ -380,7 +400,7 @@ export function upgradesOf(town: TownState): Map<CreatureId, CreatureId> {
   return out;
 }
 
-export function upgradeUnitCost(from: CreatureId, to: CreatureId): Partial<Resources> {
+export function upgradeUnitCost(town: TownState, from: CreatureId, to: CreatureId): Partial<Resources> {
   const a = creatureOrNull(from);
   const b = creatureOrNull(to);
   if (!a || !b) return {};
@@ -389,7 +409,7 @@ export function upgradeUnitCost(from: CreatureId, to: CreatureId): Partial<Resou
     const delta = (b.cost[k] ?? 0) - (a.cost[k] ?? 0);
     if (delta > 0) diff[k] = delta;
   }
-  return costWithBp(diff, UPGRADE_COST_BP);
+  return costWithBp(diff, townHasGrant(town, 'blacksmith') ? FORGE_COST_BP : UPGRADE_COST_BP);
 }
 
 export function canUpgrade(
@@ -419,7 +439,7 @@ export function canUpgrade(
   }
   const player = state.players[town.owner];
   if (!player) return { ok: false, reason: 'Bannière introuvable.' };
-  const cost = scaleCost(upgradeUnitCost(from, to), count);
+  const cost = scaleCost(upgradeUnitCost(town, from, to), count);
   if (!canAfford(player.resources, cost)) {
     return {
       ok: false,

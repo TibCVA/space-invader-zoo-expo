@@ -5,6 +5,9 @@
  * Les parties d'avant la V3 n'ont pas ce champ et suivent les règles 1. Changer une règle, c'est ajouter une ligne
  * à `Regles`, lui donner sa valeur d'avant dans `REGLES[1]` et la nouvelle dans la dernière ; ne jamais modifier une
  * colonne déjà jouée en ligne, ne jamais comparer un numéro ailleurs qu'ici.
+ *
+ * Une commodité qui n'enlève rien à personne n'est pas une règle : livrer soi-même sa défense, se passer des troupes
+ * entre héros, recruter des troupes déjà montées en grade valent pour toutes les parties, même commencées avant.
  */
 import type { BuildingId, CombatState, CreatureAbility, CreatureDef, CreatureId, GameState, Resources, SkillId, SpellId } from '../types.js';
 
@@ -43,8 +46,6 @@ export interface Regles {
   readonly ouvragesBp: number;
   /** Ce que chaque tour inflige à chaque round : un socle, et une part des points de vie de l'armée qui assiège. */
   readonly traitDesTours: { readonly socle: number; readonly partBp: number };
-  /** Le joueur présent peut livrer lui-même la bataille qu'un ordinateur vient lui chercher. */
-  readonly defenseJouee: boolean;
   /** Un capitaine peut fuir : il perd son armée, pas ses trésors. */
   readonly fuite: boolean;
   /** À partir de ce jour, les maisons de l'ordinateur envoient un capitaine léger prendre les mines du voisin ; zéro, jamais. */
@@ -65,8 +66,6 @@ export interface Regles {
   readonly chantiers: Readonly<Record<BuildingId, Partial<Resources>>>;
   /** Dégâts ou soins d'un sort : le socle, et ce qu'y ajoute chaque point de Mystique. */
   readonly sorts: Readonly<Record<SpellId, readonly [number, number]>>;
-  /** Un héros qui en rejoint un autre de sa maison lui passe troupes et trésors, d'une case à l'autre. */
-  readonly echange: boolean;
   /** Les grandes scènes, l’affiche et les hauts faits qu’elle raconte ; une partie d’avant finit comme elle a commencé. */
   readonly grandeFin: boolean;
 }
@@ -120,7 +119,6 @@ const REGLES: Readonly<Record<number, Regles>> = {
     catapulte: null,
     ouvragesBp: 10000,
     traitDesTours: { socle: 42, partBp: 0 },
-    defenseJouee: false,
     fuite: false,
     raidsDes: 0,
     ordinateurAvise: false,
@@ -128,7 +126,6 @@ const REGLES: Readonly<Record<number, Regles>> = {
     memoire: { attaque: 1, vitesse: 1, degatsBp: 1000, rocher: 2 },
     paroles: ['diplomatie'],
     chezSoiProtege: false,
-    echange: false,
     grandeFin: false,
     creatures: {},
     chantiers: {},
@@ -143,7 +140,6 @@ const REGLES: Readonly<Record<number, Regles>> = {
     catapulte: { precisionBp: 8000, degats: 400 },
     ouvragesBp: 5000,
     traitDesTours: { socle: 0, partBp: 40 },
-    defenseJouee: true,
     fuite: true,
     raidsDes: 8,
     ordinateurAvise: true,
@@ -151,7 +147,6 @@ const REGLES: Readonly<Record<number, Regles>> = {
     memoire: { attaque: 0, vitesse: 0, degatsBp: 0, rocher: 1 },
     paroles: ['diplomatie', 'sylviculture', 'pelerinage'],
     chezSoiProtege: true,
-    echange: true,
     grandeFin: true,
     creatures: {
       granit_t5: { abilities: [charge(300)] },

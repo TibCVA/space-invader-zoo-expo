@@ -24,7 +24,6 @@ import { captureTown, entrerEnCite, moralDeLaPlace, quitterCite, rangerLaGarniso
 import { townFortification } from './economy.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, WEATHER_FALLBACK, WEATHER_TERRAIN_PENALTY } from './constants.js';
 import { treveJusquau } from './config.js';
-import { regles } from './regles.js';
 import { combatModule, content, worldModule, type CombatModulePack } from './registry.js';
 import { revealFog } from './fog.js';
 import {
@@ -170,10 +169,10 @@ export function isFootprintBlocked(state: GameState, world: WorldMap, at: MapCoo
   return obj.kind !== 'ressource' && obj.kind !== 'borne';
 }
 
-/** Deux héros de la même maison, debout et voisins : ils peuvent se passer troupes et trésors, si les règles le veulent. */
+/** Deux héros de la même maison, debout et voisins : ils peuvent se passer troupes et trésors. */
 export function peuventSEchanger(state: GameState, a: HeroInstance, b: HeroInstance): boolean {
   const debout = (h: HeroInstance): boolean => h.downUntilTurn <= state.turn;
-  return regles(state).echange && a.uid !== b.uid && a.owner === b.owner && debout(a) && debout(b) && (areAdjacent(a.at, b.at) || sameCoord(a.at, b.at));
+  return a.uid !== b.uid && a.owner === b.owner && debout(a) && debout(b) && (areAdjacent(a.at, b.at) || sameCoord(a.at, b.at));
 }
 
 /* ── Exécution du déplacement ───────────────────────────────────────────── */

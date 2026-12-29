@@ -18,7 +18,7 @@ import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
 import { derniereEnLigne, partieReprenable } from '../state/persistence.js';
-import { chargerPartie, passerLAppareil, consommerEvenements, dispatch, getState, poserNotice, quitterPartie, resteUnHumain, selectionner, subscribe, viderSauvegarde, defenseurAttendu } from '../state/store.js';
+import { chargerPartie, passerLAppareil, confirmerChemin, consommerEvenements, dispatch, getState, poserNotice, previsualiserChemin, quitterPartie, resteUnHumain, selectionner, subscribe, viderSauvegarde, defenseurAttendu } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { couleurDe, imgHeros } from '../ui/bases.js';
 import { magasin } from '../ui/magasin.js';
@@ -381,6 +381,9 @@ export class Regie {
     this.chercherLeDefenseur();
     this.annoncerBataille();
     this.matin();
+    const { arrive } = this;
+    this.arrive = null;
+    if (arrive && this.etat.lire().lieu === 'carte' && !this.enBataille() && route().name === 'partie') this.allerEnCite(arrive, true);
     const { game: g, localPlayer: moi } = getState();
     if (g && moi && !this.enBataille()) for (const x of relever(g, moi)) this.annoncer({ clef: Date.now() + Math.random(), titre: `Exploit : ${x.nom}`, texte: x.texte, image: null, icone: x.icone, son: 'niveau', longue: true });
   }
@@ -520,6 +523,7 @@ export class Regie {
             /* tant qu'une marche reste à montrer, les autres pions ne sautent pas à leur arrivée */
             if (i >= dernierPas) c.synchroniser(g, moi);
             if (mien && h && h.movement < 100 && !g.combat) this.parler(e.hero, 'fatigue');
+            this.arrive = mien && h && g.activePlayer === moi && i >= dernierPas && !evs.some((x) => x.type === 'TownCaptured') ? h.inTown : null;
           } else if (e.path.length) c.deplacer(e.hero, e.path[e.path.length - 1]!);
           break;
         }
@@ -1353,6 +1357,9 @@ export class Regie {
     demarrerTheme('aventure');
     this.caler();
     await this.moteur.voiler(0, 0.4);
+    const v = this.enChemin;
+    this.enChemin = null;
+    if (v && this.etat.lire().lieu === 'carte' && previsualiserChemin(v.h, v.to)) confirmerChemin();
   }
 
   /** L'adresse mène la danse : le bouton « retour » du téléphone marche partout. */
@@ -1361,6 +1368,14 @@ export class Regie {
     if (r.name === 'partie-cite') await this.entrerEnCite(r.uid);
     else if (this.etat.lire().lieu === 'cite') await this.sortirDeCite();
   }
+
+  /** Appelé depuis la cité : une fois la carte revenue, ce héros se met en route. */
+  private enChemin: { h: HeroUid; to: MapCoord } | null = null;
+  faireVenir(h: HeroUid, to: MapCoord): void {
+    this.enChemin = { h, to };
+  }
+  /** un des siens vient de rentrer au château */
+  private arrive: TownUid | null = null;
 
   private parLaPorte: TownUid | null = null;
   allerEnCite(uid: TownUid, parLaPorte = false): void {

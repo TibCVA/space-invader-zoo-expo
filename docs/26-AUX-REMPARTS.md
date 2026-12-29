@@ -1,4 +1,6 @@
-# Aux remparts (règles 2)
+# Aux remparts
+
+La défense jouée vaut pour toutes les parties, même commencées avant la V3 ; les raids sont une règle (règles 2).
 
 Quand l'ordinateur attaque un joueur qui est devant l'écran, son tour s'arrête et le joueur choisit : « Défendre », ou
 « Laisser faire les capitaines ». En ligne, personne n'attend personne : le serveur appelle `jouerTour` sans options.

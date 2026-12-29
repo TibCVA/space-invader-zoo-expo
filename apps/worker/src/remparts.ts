@@ -36,6 +36,8 @@ interface Releve {
   pire: number;
   appelsParSemaine: number[];
   subies: number;
+  /** jours où l'une de ses cités est attaquée, garnie ou non */
+  assauts: number[];
   tenues: number;
   /** sièges fermés et rouverts, puis ceux où la partie rouverte n'était plus la même */
   rouverts: number;
@@ -58,7 +60,7 @@ function jouer(o: { carte: number; graine: number; rotation: number; maisons: nu
   const moi: PlayerId = lui.id;
   lui.kind = 'humain';
   let state: GameState = createGame(setup, world);
-  const r: Releve = { graine: o.graine, jours: 0, finie: false, bloquee: false, vainqueur: null, profils: setup.players.map((p) => p.aiProfile!), vu: null, touche: null, appels: 0, pire: 0, appelsParSemaine: [], subies: 0, tenues: 0, rouverts: 0, alteres: 0, reprises: 0, gisementsSemaines: 0, navettes: 0, folles: 0 };
+  const r: Releve = { graine: o.graine, jours: 0, finie: false, bloquee: false, vainqueur: null, profils: setup.players.map((p) => p.aiProfile!), vu: null, touche: null, appels: 0, pire: 0, appelsParSemaine: [], subies: 0, assauts: [], tenues: 0, rouverts: 0, alteres: 0, reprises: 0, gisementsSemaines: 0, navettes: 0, folles: 0 };
   const prises = new Map<string, number>();
 
   const enVue = (at: MapCoord): boolean => state.players[moi]!.fog[at.row * world.cols + at.col] === 2;
@@ -68,6 +70,7 @@ function jouer(o: { carte: number; graine: number; rotation: number; maisons: nu
     const maison = (h: string): PlayerId => (avant.heroes[h] ?? state.heroes[h])?.owner ?? moi;
     const proprietaires = new Map(Object.values(avant.objects).filter((x) => x.kind === 'mine').map((x) => [x.uid, x.owner]));
     for (const e of evs) {
+      if (e.type === 'TownCaptured' && avant.towns[e.town]?.owner === moi && e.by !== moi && !r.assauts.includes(jour)) r.assauts.push(jour);
       if (e.type === 'HeroMoved' && maison(e.hero) !== moi && e.path.some(enVue)) r.vu ??= jour;
       if (e.type !== 'ObjectVisited' || e.result !== 'mine_prise') continue;
       const [vole, voleur] = [proprietaires.get(e.object), maison(e.hero)];
@@ -123,6 +126,7 @@ function jouer(o: { carte: number; graine: number; rotation: number; maisons: nu
       while (r.appelsParSemaine.length <= s) r.appelsParSemaine.push(0);
       r.appelsParSemaine[s]!++;
       const { hero, town } = state.combat!.defender;
+      if (town) r.assauts.push(turn);
       if (!seBattre()) {
         r.bloquee = true;
         break;
@@ -155,6 +159,7 @@ function bilan(l: readonly Releve[]): void {
   console.log(`  appels aux remparts       ${moyenne(l.map((r) => r.appels)).toFixed(1)} par partie (${l.map((r) => r.appels).join(' ')}), au pire ${String(Math.max(...l.map((r) => r.pire)))} dans la journée ; défenses réussies ${String(somme((r) => r.tenues))} sur ${String(somme((r) => r.subies))}`);
   const semaines = Math.max(...l.map((r) => r.appelsParSemaine.length));
   console.log(`  … semaine par semaine     ${Array.from({ length: semaines }, (_, i) => moyenne(l.filter((r) => r.jours > i * 7).map((r) => r.appelsParSemaine[i] ?? 0)).toFixed(1)).join('  ')}`);
+  console.log(`  cités attaquées           ${moyenne(l.map((r) => r.assauts.length)).toFixed(1)} fois par partie, la première au jour ${mediane(l.map((r) => r.assauts[0] ?? null))} en médiane   (${l.map((r) => r.assauts.join('+') || '—').join(' | ')})`);
   const tenus = Math.max(1, somme((r) => r.gisementsSemaines));
   const part = (n: number): string => `${((100 * n) / tenus).toFixed(1)} %`;
   console.log(`  une mine change de main   ${(somme((r) => r.reprises) / tenus).toFixed(2)} fois par semaine ; deux fois ou plus dans ${part(somme((r) => r.navettes))} des cas, trois fois ou plus dans ${part(somme((r) => r.folles))}`);

@@ -41,6 +41,7 @@ import {
   PRIMARY_LABELS,
   artifactDefOf,
   canEquip,
+  computePath,
   describeEffectList,
   describeOffer,
   freeSlotFor,
@@ -63,6 +64,8 @@ import type {
   SpellId,
   SkillId,
   SkillRank,
+  TownState,
+  WorldMap,
 } from '@auvergne/engine';
 import { CREATURES, SPELLS } from '@auvergne/content';
 
@@ -280,6 +283,19 @@ export function rangeesDArmee(state: GameState, hero: HeroInstance): readonly Ra
     });
   }
   return rangees;
+}
+
+/** Ceux des siens qui peuvent entrer dans cette cité aujourd'hui, le plus proche d'abord ; à égalité, celui que l'on mène. */
+export function herosAPortee(g: GameState, monde: WorldMap, moi: PlayerId, t: TownState, choisi: HeroUid | null): { h: HeroInstance; pas: number }[] {
+  const l: { h: HeroInstance; pas: number; prix: number }[] = [];
+  for (const u of g.players[moi]?.heroes ?? []) {
+    const h = g.heroes[u];
+    if (!h || h.inTown === t.uid || h.downUntilTurn > g.turn) continue;
+    const c = computePath(monde, g, h, t.at);
+    const prix = c?.costs.reduce((a, x) => a + x, 0) ?? Infinity;
+    if (c?.path.length && prix <= h.movement) l.push({ h, pas: c.path.length, prix });
+  }
+  return l.sort((a, b) => a.prix - b.prix || Number(b.h.uid === choisi) - Number(a.h.uid === choisi));
 }
 
 /** Une pile désignée : la rangée à laquelle elle appartient, et son numéro. */

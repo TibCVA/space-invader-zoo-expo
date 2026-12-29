@@ -1,14 +1,14 @@
 /**
  * Ce que la mini-carte montre du pays connu, et où elle le pose. Du calcul seulement : aucun écran ici.
  *
- * L'ordre d'importance fait foi partout : les biens dessous, puis les combats, les bourgs, les châteaux,
+ * L'ordre d'importance fait foi partout : les biens dessous, puis les combats, les passages, les bourgs, les châteaux,
  * et les héros par-dessus, celui que l'on mène en dernier.
  */
-import type { GameState, HeroInstance, PlayerId, WorldMap } from '@auvergne/engine';
+import { discoveredBornes, type GameState, type HeroInstance, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { proprietaireLieu } from '../carte/pavois.js';
 import { ficheDuHeros, ficheDuLieu, forceMediane, type Difficulte, type Fiche, type Regard } from '../screens/estimation.js';
 
-export type Sorte = 'bien' | 'combat' | 'insigne' | 'bourg' | 'cite' | 'heros';
+export type Sorte = 'bien' | 'combat' | 'borne' | 'pierre' | 'insigne' | 'bourg' | 'cite' | 'heros';
 
 export interface Repere {
   sorte: Sorte;
@@ -20,6 +20,8 @@ export interface Repere {
   y: number;
   de: PlayerId | null;
   mien: boolean;
+  /** passages : quelqu'un barre la route */
+  garde?: boolean;
   /** combats : de 1, une poignée de rôdeurs, à 3, une vraie armée ; les autres valent 1 */
   poids: 1 | 2 | 3;
   /** combats : à un ou deux jours du héros. Au-delà ce ne sont que des points : un héros aguerri, dans un pays découvert, en gagnerait trois cents. */
@@ -33,7 +35,7 @@ const CRANS = [5000, 12000] as const;
 /** Deux journées de cheval, en cases, à vol d'oiseau. */
 export const VOISINAGE = 40;
 const GAGNABLE: ReadonlySet<Difficulte> = new Set<Difficulte>(['sans_peril', 'aise', 'favorable']);
-const RANG: Record<Sorte, number> = { bien: 0, combat: 1, insigne: 2, bourg: 3, cite: 4, heros: 5 };
+const RANG: Record<Sorte, number> = { bien: 0, combat: 1, borne: 2, pierre: 2, insigne: 3, bourg: 4, cite: 5, heros: 6 };
 
 const regardDe = (g: GameState, monde: WorldMap, moi: PlayerId, heros: HeroInstance | null): Regard => ({ moi, fog: g.players[moi]?.fog ?? null, cols: monde.cols, heros });
 
@@ -48,6 +50,7 @@ export function reperesDe(g: GameState, monde: WorldMap, moi: PlayerId, heros: H
     const r = { uid: o.uid, x: o.at.col + 0.5, y: o.at.row + 0.5, de, mien: de === moi, poids: 1 as const, pres: false, vif: false };
     if (o.kind === 'ville' || o.kind === 'village') l.push({ ...r, sorte: o.kind === 'ville' ? 'cite' : 'bourg' });
     else if (o.kind === 'sceau' || o.kind === 'maison_tresor') l.push({ ...r, sorte: 'insigne' });
+    else if (o.kind === 'borne' || o.kind === 'monolithe') l.push({ ...r, sorte: o.kind === 'borne' ? 'borne' : 'pierre', garde: Boolean(o.guard?.length) });
     else if (o.guard?.length && !r.mien) {
       const f = ficheDuLieu(g, o, regard);
       const force = forceMediane(f.force);
@@ -88,7 +91,7 @@ export interface Pose {
 }
 
 /** Demi-tailles, sur la petite mini-carte. Un combat trop fort se fait plus discret, un combat lointain n'est qu'un point. */
-const TAILLE = { bien: 2.6, combat: [5, 6, 7.4], retrait: [4.2, 4.8, 5.6], lointain: [2, 2.4, 3], insigne: 6.5, bourg: [8, 9.5], cite: [11, 14], heros: [10, 14] } as const;
+const TAILLE = { bien: 2.6, combat: [5, 6, 7.4], retrait: [4.2, 4.8, 5.6], lointain: [2, 2.4, 3], borne: 6, pierre: 6.6, insigne: 6.5, bourg: [8, 9.5], cite: [11, 14], heros: [10, 14] } as const;
 
 /** En dessous de cet écart, deux combats n'en font qu'un à l'écran. */
 const SERRE = 7.5;
@@ -122,7 +125,7 @@ export function poser(reperes: readonly Repere[], cols: number, rows: number, w:
   }
   poses.push(...combats.reverse());
   for (const r of reperes) {
-    if (RANG[r.sorte] < RANG.insigne || r.sorte === 'heros') continue;
+    if (RANG[r.sorte] < RANG.borne || r.sorte === 'heros') continue;
     const p = en(r);
     /* un château tout au bord reste entier */
     p.cx = Math.min(w - p.t, Math.max(p.t, p.x));
@@ -144,6 +147,14 @@ export function poser(reperes: readonly Repere[], cols: number, rows: number, w:
     heros.push(p);
   }
   return [...poses, ...heros.reverse()];
+}
+
+/** Où mène ce passage, parmi les lieux déjà vus : la jumelle d'une pierre, ou les autres bornes du registre. */
+export function arriveesDe(g: GameState, monde: WorldMap, moi: PlayerId, r: Repere): { x: number; y: number }[] {
+  const o = g.objects[r.uid];
+  const jumelle = r.sorte === 'pierre' ? g.objects[String(o?.data.jumeau)] : undefined;
+  const l = jumelle ? [jumelle] : r.sorte === 'borne' ? discoveredBornes(g, moi).filter((b) => b.uid !== r.uid) : [];
+  return l.filter((x) => g.players[moi]?.fog[x.at.row * monde.cols + x.at.col]).map((x) => ({ x: x.at.col + 0.5, y: x.at.row + 0.5 }));
 }
 
 /** Ce qui se trouve sous le doigt : le dessin du dessus d'abord, puis le combat fondu le plus proche. */

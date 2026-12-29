@@ -12,9 +12,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { HERO_HIRE_COST, HERO_LIMIT, applyCommand, canBuild, canRecruit, createGame, upgradesOf } from '@auvergne/engine';
-import type { CreatureId, GameState, TownState } from '@auvergne/engine';
+import type { Command, CreatureId, GameState, TownState } from '@auvergne/engine';
 import { buildWorld } from '@auvergne/map';
 import { BUILDINGS } from '@auvergne/content';
+import { apport, ouvre } from '../jeu/cite.js';
 import { setupDemo } from '../state/demo.js';
 import {
   ameliorationsAbordables,
@@ -28,6 +29,7 @@ import {
   offresAmelioration,
   offresBatiments,
   offresRecrues,
+  panierRecrues,
   recruesAbordables,
 } from './cite-offres.js';
 
@@ -40,6 +42,12 @@ function partie(): { game: GameState; cite: TownState } {
 }
 
 describe('les bâtiments proposés au chantier', () => {
+  it('disent tous à quoi ils servent', () => {
+    const { cite } = partie();
+    for (const id of Object.keys(BUILDINGS)) expect(apport(id, cite), id).not.toBe('');
+    expect(ouvre('forge', { ...cite, faction: 'granit', built: [] })).toContain('Cour des Bannerets');
+  });
+
   it('ne propose jamais ce qui est déjà levé', () => {
     const { game, cite } = partie();
     expect(cite.built.length, 'une capitale part avec des bâtiments').toBeGreaterThan(0);
@@ -251,6 +259,35 @@ describe('les promotions proposées', () => {
       .filter((s): s is NonNullable<typeof s> => s !== null && s.creature === vers)
       .reduce((somme, s) => somme + s.count, 0);
     expect(promues).toBe(abordables);
+  });
+
+  it('l’ouvrage debout, on lève des troupes déjà montées en grade, au même prix qu’en deux fois', () => {
+    const { game, cite, de, vers } = citePromouvante();
+    const monde = buildWorld(setupDemo().seed);
+    cite.available[de] = 6;
+    cite.garrison.fill(null);
+    const o = offresRecrues(game, cite).find((x) => x.id === vers)!;
+    expect(o).toMatchObject({ disponibles: 6, simple: { id: de } });
+    expect(offresRecrues(game, cite).some((x) => x.id === de)).toBe(false);
+    expect(panierRecrues(game, cite).leves).toContainEqual({ id: vers, compte: 6 });
+
+    const jouer = (g: GameState, ...l: Command[]): GameState => l.reduce((s, c) => { const r = applyCommand(s, c, monde); expect(r.ok, r.error).toBe(true); return r.state; }, g);
+    const direct = jouer(game, { type: 'RecruitCreatures', town: cite.uid, creature: vers, count: 6 });
+    const enDeux = jouer(game, { type: 'RecruitCreatures', town: cite.uid, creature: de, count: 6 }, { type: 'UpgradeCreatures', town: cite.uid, from: de, count: 6 });
+    expect(direct.towns[cite.uid]!.garrison[0]).toEqual({ creature: vers, count: 6 });
+    expect(direct.towns[cite.uid]!.available).toEqual(enDeux.towns[cite.uid]!.available);
+    expect(direct.players[cite.owner!]!.resources).toEqual(enDeux.players[cite.owner!]!.resources);
+    /* l'ouvrage absent, la porte reste fermée */
+    cite.built.pop();
+    expect(applyCommand(game, { type: 'RecruitCreatures', town: cite.uid, creature: vers, count: 1 }, monde).ok).toBe(false);
+  });
+
+  it('la forge fait baisser le prix d’une montée en grade', () => {
+    const { game, cite, de } = citePromouvante();
+    const prix = (): number => offresAmelioration(game, cite).find((o) => o.de === de)!.coutUnitaire.ecus!;
+    const avant = prix();
+    cite.built.push('forge');
+    expect(prix()).toBeLessThan(avant);
   });
 
   it('un de plus que la bourse, et le moteur refuse — la bisection est au bord exact', () => {
