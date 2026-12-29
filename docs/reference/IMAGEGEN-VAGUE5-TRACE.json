@@ -1,6 +1,6 @@
 {
   "outil": "ImageGen",
-  "note": "Essai accepté puis livraison 1. Invites de docs/reference/vague5/consignes.json et modèles joints dans l’ordre indiqué. WebP qualité 92, fonds opaques. Pour les créatures de l’essai initial, les identifiants xmp:iid proviennent du champ instanceID du manifeste C2PA des PNG originaux. L’ancien Drac est conservé dans essaiRemplace. Les nouvelles entrées portent les identifiants des générations ImageGen.",
+  "note": "Essai et livraison 1 validés, puis livraison 2. Invites de docs/reference/vague5/consignes.json et modèles joints dans l’ordre indiqué. WebP qualité 92, fonds opaques. Pour les créatures de l’essai initial, les identifiants xmp:iid proviennent du champ instanceID du manifeste C2PA des PNG originaux. L’ancien Drac est conservé dans essaiRemplace. Les nouvelles entrées portent les identifiants des générations ImageGen.",
   "entrees": [
     {
       "clef": "fades_t1",
@@ -554,6 +554,526 @@
       ],
       "remarque": "Deuxième essai retenu pour la couronne au centre, le cuivre et la lanterne isolée au premier plan. Sur les trois essais, les planches à laver en or ne sont pas identifiables.",
       "sha256": "4a2fc58126c98424b2679e021cb0e95cff1446a68f122c16d7d3559f28125473"
+    },
+    {
+      "clef": "fades_t1-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t1-frappe.webp",
+      "generationId": "exec-bd0cd3f7-bcdd-4510-98f7-8ad6563a7998",
+      "essais": 1,
+      "remarque": "Fente vers la droite. La pioche descend à deux mains, la capuche se rejette en arrière et la lanterne reste à la ceinture.",
+      "sha256": "9e093358a8b71c9a711423da427a7c6f14860172ae6760b03ee0c6859b87dfba"
+    },
+    {
+      "clef": "fades_t1-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t1-chute.webp",
+      "generationId": "exec-692364b5-6a72-43d1-9094-6485abfe96bd",
+      "essais": 1,
+      "remarque": "Darbon recroquevillé, museau vers la droite. La pioche et la lanterne éteinte sont couchées devant lui.",
+      "sha256": "13ad6b78692c58413753a72683555cdf2a7edf518dcffa5d3059492dcfd0f09e"
+    },
+    {
+      "clef": "fades_t1_up-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t1_up-frappe.webp",
+      "generationId": "exec-85f0ddd6-17d4-444b-848e-20aeda589e7a",
+      "essais": 1,
+      "remarque": "Deux gantelets griffus tendus à droite l’un au-dessus de l’autre. Cape en arrière, chandelle et lanterne allumées.",
+      "sha256": "d8860b68ac9e9e5e9ca47c264852041e73dd39ff77f00130ef9fc0d1a8a32c87"
+    },
+    {
+      "clef": "fades_t1_up-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t1_up-chute.webp",
+      "generationId": "exec-ef9e349a-3252-410a-9657-a9051979158b",
+      "essais": 1,
+      "remarque": "Darbon sur le ventre, gantelets ouverts au premier plan. Le casque a roulé à côté de la tête, chandelle éteinte.",
+      "sha256": "e75379df8b89ca78b500aa8a75262e43543b36a0908806d071a6759aa513d5b6"
+    },
+    {
+      "clef": "fades_t2-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t2-frappe.webp",
+      "generationId": "exec-e4cc011a-21b9-4de9-987c-4c8a96bc696e",
+      "essais": 1,
+      "remarque": "Saut vers la droite. Les deux paumes et les plantes des pieds sont projetées en avant, le bonnet vole en arrière.",
+      "sha256": "45d93fb83637f00d1b92e703eba1bdde28c2a855eee602bfd10cafb82f125ace"
+    },
+    {
+      "clef": "fades_t2-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t2-chute.webp",
+      "generationId": "exec-1ac9460d-64be-4b70-8ff1-6d4aa1184a4a",
+      "essais": 2,
+      "generationIds": [
+        "exec-456e78e4-295d-4827-8f17-aa193013f059",
+        "exec-1ac9460d-64be-4b70-8ff1-6d4aa1184a4a"
+      ],
+      "remarque": "Deuxième essai retenu. Ventre en l’air, bonnet sur les yeux, tête à droite. Les doigts des deux mains écartées sont bien distincts.",
+      "sha256": "112a26837505b0c19717ff89f6f8d05d95fe3e94cfd11372972df58a1957ed47"
+    },
+    {
+      "clef": "fades_t2_up-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t2_up-frappe.webp",
+      "generationId": "exec-f553854e-e63a-4a3d-8afa-47649b1be544",
+      "essais": 1,
+      "remarque": "Le Tsoutsu bascule en arrière en plein saut, poings serrés. Enclume sanglée dans le dos et bonnets au vent.",
+      "sha256": "3955082ee9f3ef7038f343f40be320bdd54e970e2bb6d9ff6f43f3341d811c4a"
+    },
+    {
+      "clef": "fades_t2_up-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t2_up-chute.webp",
+      "generationId": "exec-c66d105e-565a-442f-8f9d-30217f673c66",
+      "essais": 2,
+      "generationIds": [
+        "exec-5520269f-4228-4e33-bd60-fa93e07becf5",
+        "exec-c66d105e-565a-442f-8f9d-30217f673c66"
+      ],
+      "remarque": "Deuxième essai retenu pour les mains bien dessinées. Le Tsoutsu est à plat ventre sous son enclume, les trois bonnets tombés à droite.",
+      "sha256": "d0164a1d3880436a15e291cc0924028fea1fcf8b30949839ec6d21f80087741e"
+    },
+    {
+      "clef": "fades_t3-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t3-frappe.webp",
+      "generationId": "exec-5d080091-8f2b-4cc2-ab43-611908d28b4d",
+      "essais": 3,
+      "generationIds": [
+        "exec-5d080091-8f2b-4cc2-ab43-611908d28b4d",
+        "exec-c1f0f2bb-4ece-4dda-ab21-c3a25a028776",
+        "exec-f81f3c4d-05b3-4957-b19a-a2f898f9b46c"
+      ],
+      "remarque": "Premier essai retenu sur trois pour le drap tendu, le profil droit et le genou fléchi. Minuscules gouttes isolées autour du drap retirées lors de l’uniformisation du fond magenta.",
+      "sha256": "404cefaea534a75e9e85321b0e92075f6996ab073732020f733789589e1035e5"
+    },
+    {
+      "clef": "fades_t3-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t3-chute.webp",
+      "generationId": "exec-da2620f8-ccee-442e-b7d0-757e709eb8d9",
+      "essais": 1,
+      "remarque": "Allongée sur le côté, les yeux fermés et la tête à droite. Jupe en éventail et drap sur les épaules. Fond uniformisé au bord du drap.",
+      "sha256": "dee3333f526690d93578a54ef8a93d9b2db6e74b121c1ef05c3a81ee7e62a0e1"
+    },
+    {
+      "clef": "fades_t3_up-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t3_up-frappe.webp",
+      "generationId": "exec-c2ccf8f5-37fe-4f41-935d-01e774b469d1",
+      "essais": 1,
+      "remarque": "Battoir doré tendu vers la droite, drap en arc derrière l’épaule opposée. Gouttes isolées retirées du fond magenta.",
+      "sha256": "d14f20b658709dc638cbf70fb4e2e4b8eee9926f2d31ebaff52f7e99cf692873"
+    },
+    {
+      "clef": "fades_t3_up-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t3_up-chute.webp",
+      "generationId": "exec-4435a48a-6dac-4b45-a672-73f478872f25",
+      "essais": 1,
+      "remarque": "Robe étalée et yeux clos, bras tendu à droite. Le battoir est à plat près de la main.",
+      "sha256": "82c2fa1827f4981347dd18f1cd3c47b9a13cdec3f1806c01893c6f6647ff5df2"
+    },
+    {
+      "clef": "fades_t4-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t4-frappe.webp",
+      "generationId": "exec-c0d77144-8294-457a-856b-fe7e00ab9378",
+      "essais": 1,
+      "remarque": "Bond vers la droite, mâchoire ouverte, mains écartées et griffes distinctes. Le sabot glisse du pied avant.",
+      "sha256": "d0fd5be6ec611e22f8e3362c2e12f14f3ceac111d7feef834e604d726a3552d1"
+    },
+    {
+      "clef": "fades_t4-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t4-chute.webp",
+      "generationId": "exec-8c6889d5-9f80-4612-b0a4-e9ca1de30206",
+      "essais": 1,
+      "remarque": "Galipote couchée sur le flanc, jambes pliées et tête appuyée sur la main. Le sabot est tombé près du pied nu.",
+      "sha256": "4b98386b293b0c77e3ab2b40d41053f3adbd66359decf5e1fc2260a2feab5420"
+    },
+    {
+      "clef": "fades_t4_up-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t4_up-frappe.webp",
+      "generationId": "exec-b57a3e21-a911-4b24-bd14-928682bbdbb1",
+      "essais": 1,
+      "remarque": "Pelage gris, collier brisé, deux sabots suspendus à la ceinture. La redingote déchirée s’étire derrière le bond vers la droite.",
+      "sha256": "6cc1421a709d23faf7642ed7f9522957a41bc3de51f07edb5685e7a3b1ead3bf"
+    },
+    {
+      "clef": "fades_t4_up-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t4_up-chute.webp",
+      "generationId": "exec-c5f039cd-c80f-4399-96f9-f191c214e3dd",
+      "essais": 3,
+      "generationIds": [
+        "exec-483f09d5-c733-4404-b27d-fba1cf52c7f2",
+        "exec-c5f039cd-c80f-4399-96f9-f191c214e3dd",
+        "exec-09e2cb18-b36c-4b54-a90c-60ffa2f8dc06"
+      ],
+      "remarque": "Deuxième essai retenu sur trois pour le profil droit, les mains ouvertes et le collier brisé. Le genou est plié et la redingote à terre, mais le buste reste un peu relevé.",
+      "sha256": "44fd6f2723cbd60de0f8348eb21d9ac8f006e44a59b95afce163ff1a364ee6c6"
+    },
+    {
+      "clef": "fades_t5-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t5-frappe.webp",
+      "generationId": "exec-0043f523-2d90-4769-9f45-4d55f69a9a3b",
+      "essais": 1,
+      "remarque": "Galop en extension, tête basse à droite et oreilles rabattues. Les quatre sabots et les extrémités des tresses sont dans le cadre.",
+      "sha256": "3b843a6b10b0c8dd1e1b85fb295ae6138723120c76767cd769764049a4e03dc9"
+    },
+    {
+      "clef": "fades_t5-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t5-chute.webp",
+      "generationId": "exec-beb56aa2-a038-4cd9-b162-47e1a1280181",
+      "essais": 1,
+      "remarque": "Le Drac repose sur le flanc, jambes repliées. Le museau pointe à droite, les yeux sont fermés et les tresses s’étalent au sol.",
+      "sha256": "7b682bdb588fbeab47e753cc528df1d70c7a23edb1d3392b1a840ecb0bb6140d"
+    },
+    {
+      "clef": "fades_t5_up-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t5_up-frappe.webp",
+      "generationId": "exec-9f62735e-b945-4858-9a3c-e16950fc7d34",
+      "essais": 1,
+      "remarque": "Le Drac cornu charge vers la droite, antérieurs repliés et tête inclinée. Tresses, clochettes et caparaçon améthyste bien distincts.",
+      "sha256": "733dc04a38bf3fde178c2afa5e378677dcfbd750db65a9123a8096ef6222f262"
+    },
+    {
+      "clef": "fades_t5_up-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t5_up-chute.webp",
+      "generationId": "exec-9f3cffb1-85df-4b19-96f3-766f37289e4c",
+      "essais": 1,
+      "remarque": "Couché sur le flanc, encolure au sol et tête à droite. Les deux cornes et les clochettes dans les tresses restent visibles.",
+      "sha256": "ed309127a5295501247d26898a3b9488c004c30d6744031e98c318586584eb6f"
+    },
+    {
+      "clef": "fades_t6-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t6-frappe.webp",
+      "generationId": "exec-1a026321-a875-47c6-af7a-60ae9a0d3835",
+      "essais": 1,
+      "remarque": "Cavalier penché sur l’encolure, fouet déployé jusqu’au pompon à droite. Les quatre sabots et les pans du manteau restent dans le cadre.",
+      "sha256": "373134c7decf387bd71463e5b33b4d742822f705cc2cfa830676ef91b0df90ed"
+    },
+    {
+      "clef": "fades_t6-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t6-chute.webp",
+      "generationId": "exec-050ad157-d707-4e1e-81fc-3c3d2bd2013a",
+      "essais": 1,
+      "remarque": "Cheval couché derrière le chasseur, deux profils à droite. Le chasseur prend appui sur la main, coude fléchi. Chapeau et fouet détendu au sol.",
+      "sha256": "b7d169689b374825cf331368a04b181706ffe0bac63dcb600618a5b09e4ae920"
+    },
+    {
+      "clef": "fades_t6_up-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t6_up-frappe.webp",
+      "generationId": "exec-826ede73-6863-4035-b6a0-966ccec4dca4",
+      "essais": 1,
+      "remarque": "L’épée horizontale dépasse les bois de la monture au galop. Le chasseur aux cheveux blancs garde son grand cor et sa cape améthyste.",
+      "sha256": "5c1c23b41763403cb352e1ee7e5baaeacf1ccd676391eb2507465c247c9179a2"
+    },
+    {
+      "clef": "fades_t6_up-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t6_up-chute.webp",
+      "generationId": "exec-34ecc421-4388-40df-9177-4ca31506fdbe",
+      "essais": 2,
+      "generationIds": [
+        "exec-2b47d3b0-8ba5-40b3-b73b-2d02e6150616",
+        "exec-34ecc421-4388-40df-9177-4ca31506fdbe"
+      ],
+      "remarque": "Deuxième essai retenu pour l’appui sur le coude et l’épée abaissée. Le grand cor est à terre et le manteau couvre aussi la monture.",
+      "sha256": "4202b0dedac097979a5075aea3e23bd8dc49de8f0a6e72e62c965ec52306f67a"
+    },
+    {
+      "clef": "fades_t7-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t7-frappe.webp",
+      "generationId": "exec-792a2821-019d-4a50-bc11-34183bf9153e",
+      "essais": 1,
+      "remarque": "Gorge dégonflée, gueule ouverte vers la droite et queue déroulée. Aucun jet devant le museau.",
+      "sha256": "7ad77e8e17c2ef6472e63d5246396025edbe4da1051c123466d4493591290fa5"
+    },
+    {
+      "clef": "fades_t7-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t7-chute.webp",
+      "generationId": "exec-9ec60ec9-925f-4545-97c2-e6acef3f9b87",
+      "essais": 1,
+      "remarque": "Lébraude à plat ventre, menton au sol et yeux fermés. Gorge plissée et queue repliée derrière elle.",
+      "sha256": "51c06a3d80a70c46df0170d261627195cb1770d90a62b0c6a9cec3d3b00c9217"
+    },
+    {
+      "clef": "fades_t7_up-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t7_up-frappe.webp",
+      "generationId": "exec-171cdfe6-9c74-4124-989d-405c174d13c3",
+      "essais": 1,
+      "remarque": "La gorge étirée luit d’ambre sans souffle extérieur. Les cristaux dressés, le collier et les fougères distinguent la forme supérieure.",
+      "sha256": "cdc2e249a64ffc04f31dc6fc2b69b6d0ac68cdeead7d7a1f1b7a1c1901bcf762"
+    },
+    {
+      "clef": "fades_t7_up-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/fades_t7_up-chute.webp",
+      "generationId": "exec-c0c662ed-2e52-4684-89d5-c5bf2b7626f7",
+      "essais": 1,
+      "remarque": "Pattes repliées, menton posé sur la patte avant, gorge sombre et cristaux ternis. Le médaillon touche le sol.",
+      "sha256": "476f419171186e680bf95d2c4dc6205acf31f7d632f0c7263c2465b903c5e90e"
+    },
+    {
+      "clef": "bete_souffle-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_souffle-frappe.webp",
+      "generationId": "exec-d2a97592-606f-4f31-8152-c8106023133d",
+      "essais": 1,
+      "remarque": "Dressé sur les pattes arrière, cou tendu vers la droite. Branchies ouvertes, joues creusées et petite gueule ronde sans souffle dessiné.",
+      "sha256": "82c21ce24035df8c7d45bf11c989a2ec0dd1686df5d63be5081a4a2f8235f3de"
+    },
+    {
+      "clef": "bete_souffle-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_souffle-chute.webp",
+      "generationId": "exec-03b0e911-2447-4919-b570-ceec290f4983",
+      "essais": 1,
+      "remarque": "Corps lové, queue ramenée devant les pattes. Paupières fermées et branchies retombées près du museau orienté à droite.",
+      "sha256": "b5ee3f8bffedc1b302d3a8d11becf5a32876934491dcb34d2b75d0d1f4845f94"
+    },
+    {
+      "clef": "bete_chien-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_chien-frappe.webp",
+      "generationId": "exec-2cfb3e31-5c46-40df-9d41-60b7c95c7499",
+      "essais": 1,
+      "remarque": "Chien en extension vers la droite, quatre pattes visibles. La braise éclaire seulement l’intérieur de la gueule, sans flamme ni fumée.",
+      "sha256": "9b48ab67074d4d1c2afca5c68552d40d6c3ce92e957fc2029cec2d4f86f7f78c"
+    },
+    {
+      "clef": "bete_chien-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_chien-chute.webp",
+      "generationId": "exec-a99a5ad0-8d23-4aa8-ac00-279907d62e41",
+      "essais": 1,
+      "remarque": "Couché sur le flanc, pattes étendues, yeux clos et museau à droite. La cloche reste visible et la lueur a disparu.",
+      "sha256": "7c3622d25dbe1f24cf14c270f270043b926fe556f36b4f6a2162f10731456309"
+    },
+    {
+      "clef": "bete_serpent-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_serpent-frappe.webp",
+      "generationId": "exec-387356c8-3c39-425e-bcfe-d11a4dbe0e4e",
+      "essais": 1,
+      "remarque": "Le cou est projeté vers la droite au-dessus du dernier anneau. Les deux crochets, la langue bifide et la pierre rouge sont visibles.",
+      "sha256": "4d30f3178b7b53faf5ee811a9bbfa0393ff19ce59a5a644f64698aad9889f72d"
+    },
+    {
+      "clef": "bete_serpent-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_serpent-chute.webp",
+      "generationId": "exec-0eb530f8-89f3-4258-9465-106b758b8f3b",
+      "essais": 1,
+      "remarque": "Anneaux étalés, tête posée vers la droite. L’œil est clos et le rubis a perdu son éclat.",
+      "sha256": "5b137cf9d983a25992ca373204bd4bfbf96cfc2248f09f81bf21ac721ab4324b"
+    },
+    {
+      "clef": "bete_mouton-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_mouton-frappe.webp",
+      "generationId": "exec-1f5a2834-247f-4e87-aa0d-bcf9e93843a6",
+      "essais": 2,
+      "generationIds": [
+        "exec-4300d481-1289-40f5-b8dc-5eabee726fae",
+        "exec-1f5a2834-247f-4e87-aa0d-bcf9e93843a6"
+      ],
+      "remarque": "Deuxième essai retenu. Tête baissée vers la droite, œil plissé, deux sabots avant repliés et cloche dégagée.",
+      "sha256": "bbea81d39dbf2cc50f51e4afea24bb49a39367346bd026eb3b6f669ae27ce972"
+    },
+    {
+      "clef": "bete_mouton-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_mouton-chute.webp",
+      "generationId": "exec-65d6d946-a986-44c9-bbd4-6e11da9cb430",
+      "essais": 3,
+      "generationIds": [
+        "exec-615a8944-0274-446d-8cb5-49b3745a9362",
+        "exec-9145ad21-7690-48b4-85d0-c9c07451005c",
+        "exec-65d6d946-a986-44c9-bbd4-6e11da9cb430"
+      ],
+      "remarque": "Essai 3 sur 3 retenu pour l’appui sur le flanc et les quatre sabots distincts. Museau à droite, langue sortie. L’œil reste tourné vers le spectateur comme sur le modèle.",
+      "sha256": "f355bddd997b43c27190e45f5fef023b987a31d79d8f0752bc8041801d9c2fc6"
+    },
+    {
+      "clef": "bete_ecrevisse-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_ecrevisse-frappe.webp",
+      "generationId": "exec-c907c30a-4b1c-4cd4-a99a-98354cfa413f",
+      "essais": 1,
+      "remarque": "Grande pince ouverte à droite, petite pince haute et antennes rabattues en arrière. Pointes intactes.",
+      "sha256": "ff990186256a51d8e07fd9cae49d4dff4bf4519d5a6877e44ab97f2bf55ff8fb"
+    },
+    {
+      "clef": "bete_ecrevisse-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_ecrevisse-chute.webp",
+      "generationId": "exec-7d3b9043-864d-45a5-9c04-d03373850ba4",
+      "essais": 3,
+      "generationIds": [
+        "exec-d0cca7d2-c190-4b17-af1f-029f10c1e642",
+        "exec-e9b12d9b-2574-41fc-a384-b54d45ffd6d2",
+        "exec-7d3b9043-864d-45a5-9c04-d03373850ba4"
+      ],
+      "remarque": "Essai 3 sur 3 retenu pour la grande pince au premier plan, la tête à droite et les pattes repliées. L’attache de la pince du fond paraît encore trop proche de la queue.",
+      "sha256": "73d4919b028371b35628ff5ff06ab6cfe78cfcaa9a0898834ebf0b0b8a19cefb"
+    },
+    {
+      "clef": "bete_cepe-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_cepe-frappe.webp",
+      "generationId": "exec-e3af9f83-62d8-4138-ab09-0f70cae05a7e",
+      "essais": 1,
+      "remarque": "Chapeau rejeté vers l’arrière, bouche ouverte dans la barbe. Les deux mains abaissent le gourdin vers la droite.",
+      "sha256": "08ccab654e08d0be0857e2493022ade898a3437dfa20aa6317b68178df27de2b"
+    },
+    {
+      "clef": "bete_cepe-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_cepe-chute.webp",
+      "generationId": "exec-60846685-f1d1-43a0-8a4e-1c924dc2c202",
+      "essais": 3,
+      "generationIds": [
+        "exec-60846685-f1d1-43a0-8a4e-1c924dc2c202",
+        "exec-11012b23-a9f7-438f-b915-c51c29fe612e",
+        "exec-a3b4a2f5-58f7-425c-93a6-fd93d7aecd5e"
+      ],
+      "remarque": "Essai 1 sur 3 conservé pour le fond sans ombre et les mains bien séparées du gourdin. La tête est tournée de trois quarts à droite, avec le regard encore un peu frontal.",
+      "sha256": "a9a2dcef934e48f600ef70c7230df6cf48a369f35eca62b989443dad7b9acc5d"
+    },
+    {
+      "clef": "bete_contremaitre-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_contremaitre-frappe.webp",
+      "generationId": "exec-932c92ce-5b29-4dfc-86f8-c5095e7aa949",
+      "essais": 2,
+      "generationIds": [
+        "exec-c9ae3d59-84d2-496a-8ce1-d9a9484b0467",
+        "exec-932c92ce-5b29-4dfc-86f8-c5095e7aa949"
+      ],
+      "remarque": "Deuxième essai retenu. Wagonnet bien fixé à l’avant-bras, prise à deux mains et pioche abaissée à droite. Veines lumineuses bien visibles.",
+      "sha256": "1746207c70819581f0a34c2f8bcb74f8463bd23580c972ac55b4995a936642eb"
+    },
+    {
+      "clef": "bete_contremaitre-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_contremaitre-chute.webp",
+      "generationId": "exec-dc3d4984-5b50-41cc-bfd1-4f9501b3d506",
+      "essais": 3,
+      "generationIds": [
+        "exec-44e1f6ec-84d5-48e0-b993-94424225ebec",
+        "exec-dc3d4984-5b50-41cc-bfd1-4f9501b3d506",
+        "exec-f1feafa7-7316-44b8-8bcb-f650f7209563"
+      ],
+      "remarque": "Essai 2 sur 3 retenu. Pieds en avant, main ouverte, tête à droite et veines presque éteintes. Le buste reste à demi assis dans l’amas de minerai, sans être complètement sur le dos.",
+      "sha256": "ef854561af8ec8f7a0395a1d622aa051bded7c2580389202217c2d7baebdbfd9"
+    },
+    {
+      "clef": "bete_silure-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_silure-frappe.webp",
+      "generationId": "exec-85e08bbf-c87c-4e6d-b84b-2b465b49b2a8",
+      "essais": 1,
+      "remarque": "Gueule ouverte à droite, deux nageoires en appui et queue levée. L’ancre, le filet et la rame sont conservés.",
+      "sha256": "c1153cc4e93fda9db5a040beb3a2c12174a842aadc4060b506eaf326b589286b"
+    },
+    {
+      "clef": "bete_silure-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_silure-chute.webp",
+      "generationId": "exec-f31b2bf7-d02c-4d16-a6ff-db6b663d666f",
+      "essais": 3,
+      "generationIds": [
+        "exec-cbad44ed-b449-4aae-ba35-3f5f7cebb9c1",
+        "exec-f31b2bf7-d02c-4d16-a6ff-db6b663d666f",
+        "exec-c6958819-43e4-488e-89e8-c564a795b932"
+      ],
+      "remarque": "Essai 2 sur 3 retenu pour la pose la plus basse, la queue rabattue et les barbillons bien séparés. Le silure repose encore en partie sur le ventre.",
+      "sha256": "5b1c3f61ec5a04fdac27f3ce8e56df07e6c5cee006bc34e0f7bd37c3d2548d50"
+    },
+    {
+      "clef": "bete_belier-frappe",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_belier-frappe.webp",
+      "generationId": "exec-ff4a3b25-8402-41d3-a8d2-5af445efce26",
+      "essais": 3,
+      "generationIds": [
+        "exec-c2324b85-0ed2-46ae-9dec-f73fd7a102de",
+        "exec-ff4a3b25-8402-41d3-a8d2-5af445efce26",
+        "exec-4bef41f2-7c25-43c9-8479-e31da74ff278"
+      ],
+      "remarque": "Essai 2 sur 3 retenu pour les deux pointes distinctes et l’appui sur les pattes arrière. Les cornes projetées vers l’avant sont plus allongées et moins enroulées qu’au repos.",
+      "sha256": "400f34c77cbc06c2af2b0a95d814de9451b0ac3e5c01cacc441f934dd3b62f4e"
+    },
+    {
+      "clef": "bete_belier-chute",
+      "livraison": 2,
+      "lot": "troupes",
+      "fichier": "docs/reference/vague5/bete_belier-chute.webp",
+      "generationId": "exec-ccb7e598-f20b-421f-859b-912ea1a8468d",
+      "essais": 1,
+      "remarque": "Pattes repliées, tête à droite. La corne du fond repose au sol et les fissures sont presque éteintes.",
+      "sha256": "dd073b6fa5cbefe1791482c10d1c209243507813c47e2249c1ba53dbe66a8acb"
     }
   ],
   "essaiRemplace": {
