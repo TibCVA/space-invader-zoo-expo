@@ -19,7 +19,7 @@ import { reachMap } from './move.js';
 import { prixDeLaRancon, refusDeFuir, refusDeRancon } from './placement.js';
 import { SIEGE_GATE_ROW, SIEGE_WALL_COL, fortificationAt, fortificationUid, isFortification } from './siege.js';
 import { canCastSpell, degatsDuSort, resistanceDe, selonLArt, spellPowerOf, spellTargets, type SpellSuggestion, type SpellTarget } from './spells.js';
-import { FX, abilityOf, effectiveInitiative, effectiveSpeed, findEffect, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
+import { FX, abilityOf, effectiveInitiative, effectiveSpeed, findEffect, franchit, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
 
 /** Réglages de la conduite, en pour cent sauf mention contraire. */
 const CONDUITE = {
@@ -77,7 +77,7 @@ function menaces(combat: CombatState, unit: CombatUnit): Menace[] {
     if (passages === 0) continue;
     const portee = effectiveSpeed(combat, e) + 1;
     const autres = allies.filter((a) => distance(e, a.at) <= portee).length;
-    out.push({ de: e, portee, prix: Math.floor((passages * coup(combat, e, unit)) / (1 + autres)), enferme: clos && !unitDef(e).flying });
+    out.push({ de: e, portee, prix: Math.floor((passages * coup(combat, e, unit)) / (1 + autres)), enferme: clos && !franchit(unitDef(e)) });
   }
   return out;
 }
@@ -172,7 +172,7 @@ const PORTE: HexCoord = { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW };
 /** Sans rien à frapper : s'approcher tant que cela rapporte plus que cela n'expose, ou tenir sa place. */
 function marcher(combat: CombatState, unit: CombatUnit, menacesIci: readonly Menace[], poids: number): CombatAction {
   const tenir: CombatAction = { kind: 'defend', unit: unit.uid };
-  const vol = unitDef(unit).flying === true;
+  const vol = franchit(unitDef(unit));
   const vitesse = Math.max(1, effectiveSpeed(combat, unit));
   const d0 = champDePas(combat, unit.at, vol);
 

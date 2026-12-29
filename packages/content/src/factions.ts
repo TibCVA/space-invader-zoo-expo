@@ -1,10 +1,11 @@
 /**
- * Les deux maisons du Forez.
+ * Les trois maisons du Forez.
  *
  * Aucune n'est « bonne » ni « mauvaise » (document maître §2.2) : la
  * Châtellenie apporte routes, marchés et justice au prix de l'autorité et de
  * la fiscalité ; l'Ermitage protège les sources et les futaies au prix de
- * l'isolement et de la défiance envers le commerce.
+ * l'isolement et de la défiance envers le commerce ; les Fades réclament ce
+ * qu'on leur a pris, et ne disent pas toujours ce que c'était.
  *
  * Les couleurs proviennent de la bible artistique §2 : aucun `#FFF`, aucun
  * `#000`, uniquement des teintes de la palette validée.
@@ -71,10 +72,41 @@ export const ERMITAGE: FactionDef = {
   },
 };
 
+export const FADES: FactionDef = {
+  id: 'fades',
+  name: 'Cour des Fades',
+  motto: 'Vous avez frappé notre reflet.',
+  description:
+    "Les fées du Forez, qu'on appelle ici les fades. On leur a pris leurs enfants, puis leurs lavoirs, puis on a raconté qu'elles n'existaient pas. Elles sont descendues derrière la cascade de la Durolle et s'y sont très bien installées : rues taillées dans le granit, jardins de champignons, lanternes qui ne s'éteignent jamais. Elles remontent aujourd'hui, avec toutes les créatures dont les grands-mères menaçaient les enfants. Les grands-mères disaient vrai.",
+  colors: {
+    primary: '#4A2A63',
+    secondary: '#B8713F',
+    accent: '#7E9BB0',
+    stone: '#26262E',
+    light: '#DCCFE0',
+  },
+  capitalName: 'Cour des Fades',
+  mechanic: {
+    name: 'Le Reflet',
+    description:
+      "Le premier coup que reçoit chaque troupe ne touche que son reflet, et fait moitié moins mal. Les sorts, eux, ne s'y trompent pas. En échange, ces troupes sont plus fragiles : gardez les premiers coups pour vous, et ne les laissez pas durer.",
+  },
+  startingResources: {
+    ecus: 11500,
+    bois: 14,
+    granit: 22,
+    fer: 7,
+    sel: 6,
+    essence: 9,
+    filDor: 8,
+  },
+};
+
 export const FACTIONS: Readonly<Record<FactionId, FactionDef>> = {
   granit: GRANIT,
   ermitage: ERMITAGE,
+  fades: FADES,
 };
 
 /** Identifiants de faction, dans l'ordre canonique d'affichage. */
-export const FACTION_IDS: readonly FactionId[] = ['granit', 'ermitage'];
+export const FACTION_IDS: readonly FactionId[] = ['granit', 'ermitage', 'fades'];

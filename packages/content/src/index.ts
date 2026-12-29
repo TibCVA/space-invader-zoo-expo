@@ -202,7 +202,7 @@ const ARTIFACT_SLOTS = new Set([
   'relique',
 ]);
 
-/** Identifiants de héros imposés par docs/02-API.md, dans l'ordre du document. */
+/** Identifiants de héros imposés par docs/02-API.md, dans l'ordre du document, puis ceux des Fades. */
 const REQUIRED_HERO_IDS: readonly string[] = [
   'paul',
   'thibaut',
@@ -224,6 +224,14 @@ const REQUIRED_HERO_IDS: readonly string[] = [
   'gustave',
   'come',
   'lise',
+  'vaure',
+  'liancade',
+  'morel',
+  'fadou',
+  'grelotin',
+  'brezonne',
+  'darbonne',
+  'durolle',
   'jules',
 ];
 
@@ -294,11 +302,11 @@ export function validateContent(): string[] {
 
   /* — Effectifs attendus — */
   const troupes = CREATURE_LIST.filter((c) => c.faction !== 'neutre').length;
-  if (troupes !== 28) {
-    push(`Il faut exactement 28 créatures de clan, ${troupes} déclarées.`);
+  if (troupes !== 42) {
+    push(`Il faut exactement 42 créatures de clan, ${troupes} déclarées.`);
   }
-  if (HERO_LIST.length !== 21) {
-    push(`Il faut exactement 21 héros, ${HERO_LIST.length} déclarés.`);
+  if (HERO_LIST.length !== 29) {
+    push(`Il faut exactement 29 héros, ${HERO_LIST.length} déclarés.`);
   }
   if (SPELL_LIST.length !== 32) {
     push(`Il faut exactement 32 sorts, ${SPELL_LIST.length} déclarés.`);

@@ -52,7 +52,7 @@ export const PlayerIdSchema = z.enum(['P1', 'P2', 'P3', 'P4', 'P5'], {
   errorMap: () => ({ message: 'Bannière inconnue (P1 à P5 attendus).' }),
 });
 
-export const FactionIdSchema = z.enum(['granit', 'ermitage'], {
+export const FactionIdSchema = z.enum(['granit', 'ermitage', 'fades'], {
   errorMap: () => ({ message: 'Faction inconnue : « granit » ou « ermitage » attendus.' }),
 });
 

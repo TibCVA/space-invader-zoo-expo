@@ -64,7 +64,7 @@ function build(s: Spec): CreatureDef {
   const cost: CreatureDef['cost'] = { ecus: gold };
   if (s.tier >= 4) cost.fer = s.tier - 3;
   if (s.tier >= 6) {
-    if (s.faction === 'granit') cost.filDor = s.tier - 5;
+    if (s.faction !== 'ermitage') cost.filDor = s.tier - 5;
     else cost.essence = s.tier - 5;
   }
   const def: CreatureDef = {

@@ -1,5 +1,5 @@
 /**
- * Les vingt-et-un héros du Forez (document maître §6).
+ * Les vingt-neuf héros du Forez (document maître §6, et docs/27-PLAN-V4.md pour les Fades).
  *
  * Identifiants imposés par docs/02-API.md :
  * `paul thibaut loic matthieu clotilde caroline thomas georges auguste
@@ -14,12 +14,15 @@
  *  - Sénéchal / Sénéchale : administrateur — Garde et Savoir dominants ;
  *  - Veneur / Veneuse : batteur de bois — Vaillance et Savoir ;
  *  - Prieur / Prieure : magicien — Mystique et Savoir dominantes ;
+ *  - Taillandier / Taillandière : homme de métier et de guerre chez les Fades, comme un castellan ;
+ *  - Meneur / Meneuse de loups : comme un veneur ;
+ *  - Fé / Fade : comme un prieur ;
  *  - Gardien : Jules, équilibré sur les quatre.
  *
  * `skillWeights` : poids de tirage à la montée de niveau, de 0 à 100. Chaque
  * héros reçoit un socle par classe, puis ses affinités propres.
  */
-import type { HeroDef, HeroId, SkillId } from '@auvergne/engine';
+import type { FactionId, HeroDef, HeroId, SkillId } from '@auvergne/engine';
 import { indexById } from './util.js';
 import { SKILL_IDS } from './skills.js';
 
@@ -32,6 +35,12 @@ type HeroClass =
   | 'Veneuse'
   | 'Prieur'
   | 'Prieure'
+  | 'Taillandier'
+  | 'Taillandière'
+  | 'Meneur'
+  | 'Meneuse'
+  | 'Fé'
+  | 'Fade'
   | 'Gardien';
 
 /** Socle de poids par classe : ce vers quoi la classe penche naturellement. */
@@ -107,6 +116,66 @@ const CLASS_WEIGHTS: Record<HeroClass, Partial<Record<SkillId, number>>> = {
     seigneurie: 28,
   },
   Prieure: {
+    occultisme: 62,
+    erudition: 60,
+    pelerinage: 54,
+    guerison: 50,
+    invocation: 48,
+    resistance: 42,
+    diplomatie: 32,
+    seigneurie: 28,
+  },
+  Taillandier: {
+    commandement: 62,
+    tactique: 58,
+    forges: 52,
+    seigneurie: 50,
+    balistique: 44,
+    resistance: 42,
+    logistique: 38,
+    fortune: 34,
+  },
+  Taillandière: {
+    commandement: 62,
+    tactique: 58,
+    forges: 52,
+    seigneurie: 50,
+    balistique: 44,
+    resistance: 42,
+    logistique: 38,
+    fortune: 34,
+  },
+  Meneur: {
+    sylviculture: 62,
+    embuscade: 58,
+    reconnaissance: 56,
+    cartographie: 48,
+    fortune: 42,
+    tactique: 40,
+    logistique: 38,
+    guerison: 30,
+  },
+  Meneuse: {
+    sylviculture: 62,
+    embuscade: 58,
+    reconnaissance: 56,
+    cartographie: 48,
+    fortune: 42,
+    tactique: 40,
+    logistique: 38,
+    guerison: 30,
+  },
+  Fé: {
+    occultisme: 62,
+    erudition: 60,
+    pelerinage: 54,
+    guerison: 50,
+    invocation: 48,
+    resistance: 42,
+    diplomatie: 32,
+    seigneurie: 28,
+  },
+  Fade: {
     occultisme: 62,
     erudition: 60,
     pelerinage: 54,
@@ -572,6 +641,99 @@ const ERMITAGE_HEROES: readonly HeroRow[] = [
   },
 ];
 
+/* ── Cour des Fades ──────────────────────────────────────────────────────── */
+
+const FADES_HEROES: readonly HeroRow[] = [
+  {
+    id: 'vaure', name: 'La Dame de la Vaure', faction: 'fades', cls: 'Fade', title: 'Reine en exil',
+    specialty: { kind: 'school', school: 'brumes', costBp: 8500 },
+    stats: [1, 2, 3, 2],
+    skills: [{ skill: 'occultisme', rank: 1 }, { skill: 'erudition', rank: 1 }],
+    army: [{ creature: 'fades_t1', count: 18 }, { creature: 'fades_t2', count: 6 }],
+    spells: ['brumes_2'],
+    affinities: { occultisme: 94, erudition: 84, invocation: 70, diplomatie: 58 },
+    devise: 'Je ne suis pas partie. J’ai pris du recul.',
+    bio: 'Reine des fades depuis si longtemps qu’on a arrêté de compter, par politesse. Le jour où les hommes ont cessé d’y croire, elle est descendue vivre sous la Vaure avec sa cour, sa couronne et ses champignons. Elle remonte. Elle a une liste.',
+  },
+  {
+    id: 'liancade', name: 'Liancade', faction: 'fades', cls: 'Meneuse', title: 'La voisine du Livradois',
+    specialty: { kind: 'creature', creature: 'fades_t4', perLevelBp: 350 },
+    stats: [3, 1, 2, 2],
+    skills: [{ skill: 'embuscade', rank: 1 }, { skill: 'sylviculture', rank: 1 }],
+    army: [{ creature: 'fades_t1', count: 16 }, { creature: 'fades_t3', count: 5 }],
+    spells: [],
+    affinities: { embuscade: 92, sylviculture: 86, occultisme: 66, reconnaissance: 58 },
+    devise: 'Mes loups ? Non, ce sont les voisins.',
+    bio: 'La plus célèbre sorcière du Livradois n’a jamais jeté qu’un seul sort, mais elle l’a jeté à tout le village. Depuis, elle ne manque ni de loups ni de sabots dépareillés. Elle siffle dans un os. Tout le monde vient, même ceux qui avaient autre chose.',
+  },
+  {
+    id: 'morel', name: 'Morel des Rochers', faction: 'fades', cls: 'Taillandier', title: 'Tailleur de pierre',
+    specialty: { kind: 'resource', resource: 'granit', perDay: 2 },
+    stats: [2, 3, 1, 2],
+    skills: [{ skill: 'balistique', rank: 1 }, { skill: 'resistance', rank: 1 }],
+    army: [{ creature: 'fades_t1', count: 20 }, { creature: 'fades_t2', count: 5 }],
+    spells: [],
+    affinities: { balistique: 92, resistance: 82, seigneurie: 68, forges: 60 },
+    devise: 'Donnez-moi trois jours. Ou trois siècles, si c’est pour être joli.',
+    bio: 'Il a taillé la moitié des rochers du Forez, et il a dit à tout le monde que c’était l’érosion. Des fougères poussent dans sa barbe. Il les arrose. Il parle peu, sauf aux murs, qui l’écoutent et s’écartent.',
+  },
+  {
+    id: 'fadou', name: 'Fadou', faction: 'fades', cls: 'Fé', title: 'L’enfant rendu',
+    specialty: { kind: 'vision', bonus: 3 },
+    stats: [2, 2, 2, 2],
+    skills: [{ skill: 'reconnaissance', rank: 1 }, { skill: 'guerison', rank: 1 }],
+    army: [{ creature: 'fades_t1', count: 18 }, { creature: 'fades_t2', count: 6 }],
+    spells: ['sources_1'],
+    affinities: { reconnaissance: 92, guerison: 84, cartographie: 68, pelerinage: 58 },
+    devise: 'J’ai deux familles. Les repas de fête sont compliqués.',
+    bio: 'Volé aux fades au berceau, élevé par des mineurs qui n’avaient rien de mieux à la maison qu’une lampe et beaucoup d’affection. On l’a rendu à dix-huit ans. Il y voit dans le noir, il siffle faux, et il est le seul à trouver les deux mondes normaux.',
+  },
+  {
+    id: 'grelotin', name: 'Grelotin', faction: 'fades', cls: 'Meneur', title: 'Du chemin creux',
+    specialty: { kind: 'skill', skill: 'fortune', bonusBp: 12000 },
+    stats: [2, 1, 2, 3],
+    skills: [{ skill: 'fortune', rank: 1 }, { skill: 'logistique', rank: 1 }],
+    army: [{ creature: 'fades_t1', count: 18 }, { creature: 'fades_t2', count: 7 }],
+    spells: [],
+    affinities: { fortune: 94, logistique: 84, embuscade: 66, commerce: 56 },
+    devise: 'Vous entendez des grelots ? Alors il est déjà trop tard. Bonsoir !',
+    bio: 'Soixante centimètres, dont vingt de bonnet. Il suit les voyageurs la nuit sur les chemins creux du Puy-de-Dôme, en faisant tinter ses grelots, juste pour voir la tête qu’ils font. Il a une chance insolente. Il l’a trouvée dans une poche.',
+  },
+  {
+    id: 'brezonne', name: 'Brézonne', faction: 'fades', cls: 'Meneuse', title: 'Qui a quitté la chasse',
+    specialty: { kind: 'creature', creature: 'fades_t6', perLevelBp: 300 },
+    stats: [3, 2, 1, 2],
+    skills: [{ skill: 'tactique', rank: 1 }, { skill: 'commandement', rank: 1 }],
+    army: [{ creature: 'fades_t1', count: 16 }, { creature: 'fades_t3', count: 5 }],
+    spells: [],
+    affinities: { tactique: 92, commandement: 84, embuscade: 72, logistique: 56 },
+    devise: 'Quatre cents ans de chasse. Prises : zéro. J’ai démissionné.',
+    bio: 'La seule à avoir déserté la chasse maudite. Elle a rendu le cheval, puis elle est revenue le chercher, parce que c’était un bon cheval. Ses anciens collègues la suivent encore de temps en temps. Elle fait semblant de ne pas les voir.',
+  },
+  {
+    id: 'darbonne', name: 'Capitaine Darbonne', faction: 'fades', cls: 'Taillandière', title: 'Cheffe des taupes',
+    specialty: { kind: 'creature', creature: 'fades_t1', perLevelBp: 500 },
+    stats: [2, 3, 1, 1],
+    skills: [{ skill: 'intendance', rank: 1 }, { skill: 'logistique', rank: 1 }],
+    army: [{ creature: 'fades_t1', count: 26 }, { creature: 'fades_t2', count: 4 }],
+    spells: [],
+    affinities: { intendance: 90, logistique: 84, commandement: 72, resistance: 58 },
+    devise: 'Tout droit. Le reste, on verra en arrivant.',
+    bio: 'Elle commande six cents taupes et n’en a jamais perdu une, sauf Marcel, qui l’avait cherché. Elle ne voit pas à deux mètres. Elle affirme que c’est très surfait, et que de toute façon, à deux mètres, il y a un mur.',
+  },
+  {
+    id: 'durolle', name: 'Durolle', faction: 'fades', cls: 'Taillandière', title: 'Coutelière de la cascade',
+    specialty: { kind: 'skill', skill: 'forges', bonusBp: 11500 },
+    stats: [3, 2, 2, 1],
+    skills: [{ skill: 'forges', rank: 1 }, { skill: 'embuscade', rank: 1 }],
+    army: [{ creature: 'fades_t1', count: 18 }, { creature: 'fades_t2', count: 6 }],
+    spells: [],
+    affinities: { forges: 94, embuscade: 80, tactique: 68, fortune: 56 },
+    devise: 'Si ça ne coupe pas, c’est que ça vient d’ailleurs.',
+    bio: 'Fille de la cascade, coutelière à Thiers. Elle trempe ses lames dans sa mère, ce qui surprend toujours un peu les apprentis. Ses cheveux gouttent depuis trente ans et elle n’a jamais eu un rhume. Ses couteaux, eux, ont une réputation.',
+  },
+];
+
 /* ── Héros neutre ────────────────────────────────────────────────────────── */
 
 const JULES: HeroRow = {
@@ -597,7 +759,7 @@ const JULES: HeroRow = {
 
 /* ── Assemblage ──────────────────────────────────────────────────────────── */
 
-const ROWS: readonly HeroRow[] = [...GRANIT_HEROES, ...ERMITAGE_HEROES, JULES];
+const ROWS: readonly HeroRow[] = [...GRANIT_HEROES, ...ERMITAGE_HEROES, ...FADES_HEROES, JULES];
 
 function weightsFor(row: HeroRow): Partial<Record<SkillId, number>> {
   const out: Partial<Record<SkillId, number>> = {};
@@ -647,10 +809,10 @@ export const HERO_LIST: readonly HeroDef[] = build();
 
 export const HEROES: Readonly<Record<HeroId, HeroDef>> = indexById(HERO_LIST);
 
-/** Les vingt-et-un identifiants de héros imposés par docs/02-API.md. */
+/** Tous les identifiants de héros. */
 export const HERO_IDS: readonly HeroId[] = HERO_LIST.map((h) => h.id);
 
-/** Héros recrutables par une faction (le neutre est ouvert aux deux). */
-export function heroesOf(faction: 'granit' | 'ermitage'): HeroDef[] {
+/** Héros recrutables par une faction (le neutre est ouvert à toutes). */
+export function heroesOf(faction: FactionId): HeroDef[] {
   return HERO_LIST.filter((h) => h.faction === faction || h.faction === 'neutre');
 }

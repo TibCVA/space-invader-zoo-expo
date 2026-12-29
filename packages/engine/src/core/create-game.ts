@@ -92,7 +92,7 @@ export function validateSetup(setup: GameSetup, departs: Readonly<Record<string,
       errors.push(`Deux bannières partent de ${p.start}.`);
     }
     starts.add(p.start);
-    if (p.faction !== 'granit' && p.faction !== 'ermitage') {
+    if (!content().FACTIONS[p.faction]) {
       errors.push(`Faction inconnue pour ${p.id} : ${p.faction}.`);
     }
     if (!content().HEROES[p.hero]) {

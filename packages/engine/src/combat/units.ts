@@ -116,6 +116,8 @@ export const FX = {
   rain: 'sys:memoire_pluie',
   rocky: 'sys:memoire_rocher',
   spring: 'sys:memoire_source',
+  reflet: 'sys:reflet',
+  smother: 'sys:etouffement',
 } as const;
 
 /* ─────────────────────────────── Créatures ──────────────────────────────── */
@@ -519,6 +521,20 @@ export function updateOathFormations(combat: CombatState): void {
     }
   }
 }
+
+/**
+ * « Le Reflet » (Gour des Fades).
+ * Le premier coup ou le premier tir que reçoit chaque troupe ne touche que son reflet : il fait moitié moins mal.
+ * Les sorts, eux, ne s'y trompent pas.
+ */
+export function poserLesReflets(combat: CombatState): void {
+  for (const unit of combat.units) {
+    if (unitDef(unit).faction === 'fades') addEffect(unit, { id: FX.reflet, kind: 'formation', value: 1, turnsLeft: 0, source: 'Reflet' });
+  }
+}
+
+/** Passe-t-elle au-delà des obstacles, par le ciel ou par-dessous ? */
+export const franchit = (def: CreatureDef): boolean => def.flying === true || hasAbility(def, 'burrow');
 
 /**
  * « Mémoire de la Forêt » (Ermitage des Bois Noirs).

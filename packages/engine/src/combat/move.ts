@@ -12,6 +12,7 @@ import { hexDistance, hexKey, hexLine, inBounds, keyToHex, neighbors } from './h
 import {
   canStand,
   enemiesOf,
+  franchit,
   hasAbility,
   hexesFor,
   movementPoints,
@@ -54,8 +55,8 @@ export function reachMap(combat: CombatState, unit: CombatUnit): Map<number, Rea
 
   const zoc = controlledHexes(combat, unit);
 
-  if (def.flying) {
-    // Vol : toute case posable dans le rayon de vitesse, obstacles ignorés.
+  if (franchit(def)) {
+    // Vol ou galerie : toute case posable dans le rayon de vitesse, obstacles ignorés.
     for (let row = 0; row < HEX_ROWS; row++) {
       for (let col = 0; col < HEX_COLS; col++) {
         const h: HexCoord = { col, row };
@@ -111,7 +112,7 @@ export function hexPath(combat: CombatState, unit: CombatUnit, to: HexCoord): He
   const map = reachMap(combat, unit);
   const target = map.get(hexKey(to));
   if (!target) return null;
-  if (def.flying) {
+  if (franchit(def)) {
     if (hexKey(to) === hexKey(unit.at)) return [unit.at];
     // Trajectoire droite pour l'animation ; le vol ignore les obstacles.
     return hexLine(unit.at, to);
@@ -137,7 +138,7 @@ export function fullPath(combat: CombatState, unit: CombatUnit, to: HexCoord): H
   const def = unitDef(unit);
   if (!inBounds(to)) return null;
   if (!canStand(combat, unit, to, def)) return null;
-  if (def.flying) return hexLine(unit.at, to);
+  if (franchit(def)) return hexLine(unit.at, to);
 
   const prev = new Map<number, number>();
   const startKey = hexKey(unit.at);

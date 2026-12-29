@@ -35,6 +35,7 @@ import {
   FX,
   addEffect,
   applyForestMemory,
+  poserLesReflets,
   baseRetaliations,
   updateOathFormations,
 } from './units.js';
@@ -370,6 +371,7 @@ export function startCombat(state: GameState, params: StartCombatParams): Combat
   }
   updateOathFormations(combat);
   applyForestMemory(combat);
+  poserLesReflets(combat);
   recomputeMoraleAndFortune(state, combat);
   buildInitiativeOrder(combat);
 

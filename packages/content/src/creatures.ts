@@ -1,9 +1,9 @@
 /**
- * Les vingt-huit créatures du Forez.
+ * Les quarante-deux créatures du Forez, et les bêtes d'En-Bas.
  *
  * Sept rangs par faction, chacun décliné en forme de base et en forme
  * améliorée : `granit_t1` … `granit_t7`, `granit_t1_up` … `granit_t7_up`,
- * et de même pour `ermitage_*` (identifiants imposés par docs/02-API.md).
+ * et de même pour `ermitage_*` et `fades_*` (identifiants imposés par docs/02-API.md).
  *
  * Les statistiques de base sont EXACTEMENT celles du document maître §5.1 et
  * §5.2 (points de vie, attaque, défense, dégâts, vitesse, croissance).
@@ -73,6 +73,10 @@ export function abilityBonusBp(ability: CreatureAbility): number {
       return Math.trunc((ability.bp * ability.turns) / 8);
     case 'stealth':
       return 550;
+    case 'burrow':
+      return 600;
+    case 'smother':
+      return 1600;
     case 'double_strike':
       return 3500;
     case 'sweep':
@@ -124,21 +128,23 @@ export function computePower(input: {
 
 /**
  * Coût hebdomadaire d'une recrue. La Châtellenie paie en Fer et en Fil d'or,
- * l'Ermitage en Essence sylvestre et en Sel (document maître §5.1 et §5.2).
+ * l'Ermitage en Essence sylvestre et en Sel (document maître §5.1 et §5.2), les Fades en Fil d'or.
  */
 const TIER_COST: Record<number, Record<FactionId, Partial<Resources>>> = {
-  1: { granit: { ecus: 55 }, ermitage: { ecus: 55 } },
-  2: { granit: { ecus: 120 }, ermitage: { ecus: 115 } },
-  3: { granit: { ecus: 230 }, ermitage: { ecus: 235 } },
-  4: { granit: { ecus: 420 }, ermitage: { ecus: 430 } },
-  5: { granit: { ecus: 780 }, ermitage: { ecus: 800 } },
+  1: { granit: { ecus: 55 }, ermitage: { ecus: 55 }, fades: { ecus: 55 } },
+  2: { granit: { ecus: 120 }, ermitage: { ecus: 115 }, fades: { ecus: 120 } },
+  3: { granit: { ecus: 230 }, ermitage: { ecus: 235 }, fades: { ecus: 235 } },
+  4: { granit: { ecus: 420 }, ermitage: { ecus: 430 }, fades: { ecus: 425 } },
+  5: { granit: { ecus: 780 }, ermitage: { ecus: 800 }, fades: { ecus: 790 } },
   6: {
     granit: { ecus: 1450, fer: 1 },
     ermitage: { ecus: 1480, essence: 1 },
+    fades: { ecus: 1470, filDor: 1 },
   },
   7: {
     granit: { ecus: 2900, fer: 2, filDor: 1 },
     ermitage: { ecus: 2950, essence: 2, sel: 1 },
+    fades: { ecus: 2920, filDor: 2, essence: 1 },
   },
 };
 
@@ -535,6 +541,88 @@ const ERMITAGE_ROWS: readonly CreatureRow[] = [
   },
 ];
 
+/* ── Cour des Fades : Forez, Livradois, Cantal et Puy-de-Dôme, par les contes de veillée ── */
+
+const FADES_ROWS: readonly CreatureRow[] = [
+  {
+    tier: 1, name: 'Darbon', namePlural: 'Darbons',
+    hp: 4, attack: 3, defense: 2, dmgMin: 1, dmgMax: 2, speed: 4, initiative: 7, growth: 14,
+    abilities: [{ kind: 'burrow' }],
+    lore: 'Une fée changée en taupe pour avoir répondu. Elle ne regrette pas : les galeries sont sèches, et personne n’y répond. Un rempart, pour elle, c’est surtout un plafond.',
+    up: {
+      name: 'Grand Darbon', namePlural: 'Grands Darbons',
+      lore: 'Il porte une bougie sur la tête et des griffes de cuivre aux deux mains. Il ne voit toujours rien. Il a simplement cessé de contourner.',
+      abilities: [{ kind: 'burrow' }, { kind: 'pierce_defense', bp: 1500 }],
+    },
+  },
+  {
+    tier: 2, name: 'Tsoutsu', namePlural: 'Tsoutsus',
+    hp: 12, attack: 4, defense: 6, dmgMin: 2, dmgMax: 3, speed: 4, initiative: 7, growth: 9,
+    abilities: [{ kind: 'smother' }],
+    lore: 'Haut comme une botte, lourd comme une enclume. La nuit, il s’assoit sur la poitrine des dormeurs et il attend. On n’a jamais osé demander quoi. Il a l’air très à son aise.',
+    up: {
+      name: 'Retsousu', namePlural: 'Retsousus',
+      lore: 'Le même, après une vie de bons repas, avec une vraie enclume dans le dos au cas où. Les trois bonnets de nuit qu’il porte n’étaient pas à lui.',
+      abilities: [{ kind: 'smother' }, { kind: 'slow_on_hit', bp: 1200 }],
+    },
+  },
+  {
+    tier: 3, name: 'Lavandière de nuit', namePlural: 'Lavandières de nuit',
+    hp: 18, attack: 7, defense: 5, dmgMin: 4, dmgMax: 6, speed: 4, initiative: 8, growth: 7, shooter: true, shots: 8,
+    abilities: [],
+    lore: 'Elle lave son linge à la rivière quand tout le monde dort. Si elle vous demande de l’aider à essorer, dites que vous avez une réunion. Le jet d’eau porte à trente pas.',
+    up: {
+      name: 'Lavandière au battoir d’or', namePlural: 'Lavandières au battoir d’or',
+      lore: 'Les battoirs des fées sont en or massif, et rangés au fond du lavoir. Beaucoup sont descendus en chercher un. Le linge, là-bas, est d’une propreté remarquable.',
+      abilities: [{ kind: 'double_strike' }], dmgMin: 4, dmgMax: 8,
+    },
+  },
+  {
+    tier: 4, name: 'Galipote', namePlural: 'Galipotes',
+    hp: 33, attack: 11, defense: 10, dmgMin: 7, dmgMax: 11, speed: 7, initiative: 9, growth: 5,
+    abilities: [{ kind: 'regenerate' }],
+    lore: 'Le jour, c’est un voisin très serviable. La nuit, il court sept paroisses sur un sabot et demi. Il se fait mal, bien sûr, mais il a tout oublié au petit déjeuner.',
+    up: {
+      name: 'Grande Galipote', namePlural: 'Grandes Galipotes',
+      lore: 'Celle-là ne se retransforme plus : elle a trouvé que c’était beaucoup de travail pour pas grand-chose. Elle arrive toujours par le côté, comme les mauvaises nouvelles.',
+      abilities: [{ kind: 'regenerate' }, { kind: 'no_retaliation_flank' }],
+    },
+  },
+  {
+    tier: 5, name: 'Drac', namePlural: 'Dracs',
+    hp: 74, attack: 16, defense: 14, dmgMin: 11, dmgMax: 17, speed: 9, initiative: 12, growth: 3,
+    abilities: [{ kind: 'charge_bonus', perHex: 400, max: 2400 }, { kind: 'magic_resist', bp: 2000 }],
+    lore: 'Un cheval trop beau, trop blanc et déjà sellé, à minuit, au bord de l’eau. Il a tressé sa crinière lui-même. Tout le monde sait qu’il ne faut pas monter. Tout le monde monte.',
+    up: {
+      name: 'Drac blanc', namePlural: 'Dracs blancs',
+      lore: 'Plus la nuit avance, plus son dos s’allonge : on y a compté onze garçons d’Ambert, tous ravis. Quand on veut lui rendre son coup de sabot, il est déjà dans le pré d’à côté.',
+      abilities: [{ kind: 'charge_bonus', perHex: 400, max: 2800 }, { kind: 'magic_resist', bp: 3000 }, { kind: 'no_retaliation' }],
+    },
+  },
+  {
+    tier: 6, name: 'Piqueur écarlate', namePlural: 'Piqueurs écarlates',
+    hp: 112, attack: 20, defense: 17, dmgMin: 20, dmgMax: 30, speed: 8, initiative: 11, growth: 2,
+    abilities: [{ kind: 'sweep', bp: 5000 }],
+    lore: 'Il est parti à la chasse un dimanche, pendant la messe. C’était il y a quatre cents ans et il n’a toujours rien pris. Son cor est bouché à la cire : on lui a dit que ça gênait.',
+    up: {
+      name: 'Grand Veneur', namePlural: 'Grands Veneurs',
+      lore: 'C’est lui qui a eu l’idée du dimanche. Autour de lui court une meute qui n’aboie pas. On ne passe pas devant sans être présenté.',
+      abilities: [{ kind: 'sweep', bp: 7000 }, { kind: 'zone_of_control' }],
+    },
+  },
+  {
+    tier: 7, name: 'Lébraude', namePlural: 'Lébraudes',
+    hp: 246, attack: 28, defense: 23, dmgMin: 40, dmgMax: 56, speed: 9, initiative: 12, growth: 1,
+    abilities: [{ kind: 'breath_line', length: 3 }, { kind: 'poison', bp: 1000, turns: 2 }],
+    lore: 'Un lézard noir et jaune, gros comme une grange. Elle respire une fois par jour et tout ce qui est devant tombe. Les bergers vivent très bien à côté : ils ont appris à vivre derrière.',
+    up: {
+      name: 'Grande Lébraude', namePlural: 'Grandes Lébraudes',
+      lore: 'Elle a mangé un temple romain, colonnes comprises, et l’a trouvé un peu sec. Les vieux disent qu’on peut l’arrêter avec un pain dans le museau. Aucun vieux n’a précisé la taille du pain.',
+      abilities: [{ kind: 'breath_line', length: 4 }, { kind: 'poison', bp: 1500, turns: 3 }, { kind: 'magic_resist', bp: 2500 }],
+    },
+  },
+];
+
 /* ── Assemblage ──────────────────────────────────────────────────────────── */
 
 /** Progression appliquée aux formes améliorées : environ +15 % (brief). */
@@ -698,6 +786,7 @@ function buildAll(): CreatureDef[] {
   const table: [FactionId, readonly CreatureRow[]][] = [
     ['granit', GRANIT_ROWS],
     ['ermitage', ERMITAGE_ROWS],
+    ['fades', FADES_ROWS],
   ];
   for (const [faction, rows] of table) {
     for (const row of rows) {

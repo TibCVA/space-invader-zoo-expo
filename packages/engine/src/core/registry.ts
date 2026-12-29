@@ -225,7 +225,7 @@ export interface PlaceForte {
   faction: FactionId;
   /** Porte des Farges : une porte deux fois plus solide */
   herse?: boolean;
-  /** Mur de racines : une seconde haie devant la première */
+  /** Mur de racines ou Porte d'Eau : une seconde haie, un second bassin devant le premier */
   racines?: boolean;
 }
 

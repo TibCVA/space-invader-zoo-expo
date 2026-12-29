@@ -313,7 +313,7 @@ export interface PartySeatPublic {
   couleur: string;
   kind: 'libre' | 'humain' | 'ia';
   nom: string | null;
-  faction: 'granit' | 'ermitage' | null;
+  faction: 'granit' | 'ermitage' | 'fades' | null;
   heros: string | null;
   /** Identifiant de héros servant d'avatar. Égal à `heros`. */
   avatar: string | null;

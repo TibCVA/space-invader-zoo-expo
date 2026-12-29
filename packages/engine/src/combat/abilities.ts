@@ -96,6 +96,10 @@ export function describeAbility(a: CreatureAbility): string {
       return 'Frappe ou tire deux fois de suite.';
     case 'sweep':
       return `Balaie : les autres ennemis au contact prennent ${Math.floor(a.bp / 100)} % du coup.`;
+    case 'burrow':
+      return 'Creuse : passe sous les obstacles, les troupes et les murs.';
+    case 'smother':
+      return 'Étouffe : sa victime ne riposte plus de tout le round, et passe la dernière.';
     case 'regenerate':
       return 'Ses blessures se referment au début de chaque round.';
     case 'magic_resist':
@@ -377,12 +381,35 @@ export function applyOnHitEffects(
     applied++;
   }
 
+  if (hasAbility(def, 'smother') && !opts.retaliation) {
+    etouffer(combat, target, def.name);
+    pushLog(combat, events, 'capacite', `${unitLabel(target)} ${unitVerb(target, 'manque', 'manquent')} d’air.`, { cible: target.uid, etouffe: 1 });
+    applied++;
+  }
+
   const push = abilityOf(def, 'knockback');
   if (push && !opts.retaliation && opts.charged >= push.minHexes) {
     if (knockback(state, combat, attacker, target, events)) applied++;
   }
 
   return applied;
+}
+
+/** Plus de souffle : ni riposte, ni son tour avant tout le monde ; qui a déjà joué le paie au round suivant. */
+function etouffer(combat: CombatState, target: CombatUnit, source: string): void {
+  target.retaliationsLeft = 0;
+  addEffect(target, { id: FX.smother, kind: 'debuff', stat: 'initiative', value: -20, turnsLeft: target.hasMoved ? 2 : 1, source });
+  const rang = combat.order.indexOf(target.uid);
+  if (rang <= combat.activeIndex) return;
+  combat.order.splice(rang, 1);
+  combat.order.push(target.uid);
+}
+
+/** Le premier coup a trouvé le reflet ; le suivant trouvera la troupe. */
+export function dissiperLeReflet(combat: CombatState, target: CombatUnit, events: GameEvent[]): void {
+  if (!hasEffect(target, FX.reflet)) return;
+  removeEffect(target, FX.reflet);
+  if (target.alive) pushLog(combat, events, 'capacite', `Ce n’était que le reflet : ${unitLabel(target)} ${unitVerb(target, 'apparaît', 'apparaissent')} un pas plus loin.`, { cible: target.uid, reflet: 1 });
 }
 
 /**
@@ -482,6 +509,7 @@ function eclabousser(combat: CombatState, attacker: CombatUnit, victimes: readon
       `${quoi} atteint ${unitLabel(victim)} : ${dmg} points, ${res.kills} ${res.kills > 1 ? 'pertes' : 'perte'}.`,
       { cible: victim.uid, degats: dmg, pertes: res.kills },
     );
+    dissiperLeReflet(combat, victim, events);
   }
 }
 

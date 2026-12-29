@@ -16,6 +16,7 @@ const partie = (regles: number): { s: GameState; cite: TownState } => {
 const OUVRAGES: Record<Pouvoir, string> = {
   caravanserail: 'caravanserail', capitaine_de_place: 'capitaine', porte_farges: 'granit_porte_farges', serment_des_comtes: 'granit_capitole',
   scriptorium: 'ermitage_scriptorium', mur_de_racines: 'ermitage_mur_racines', coeur_des_bois_noirs: 'ermitage_capitole',
+  porte_eau: 'fades_porte_eau', palais_de_la_cascade: 'fades_capitole',
 };
 
 describe('les ouvrages d’exception', () => {

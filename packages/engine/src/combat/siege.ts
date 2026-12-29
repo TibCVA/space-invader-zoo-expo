@@ -20,7 +20,7 @@ import { regles } from '../core/regles.js';
 import { nextChance } from '../rng.js';
 import { HEX_ROWS } from '../types.js';
 import { hexDistance, hexEquals, inBounds } from './hex.js';
-import { COMBAT_TUNING, livingUnits, unitLabel, unitDef } from './units.js';
+import { COMBAT_TUNING, franchit, livingUnits, unitLabel, unitDef } from './units.js';
 import { applyDamage } from './damage.js';
 import { pushLog } from './log.js';
 
@@ -28,7 +28,7 @@ import { pushLog } from './log.js';
 export const SIEGE_WALL_COL = 11;
 /** Ligne de la porte. */
 export const SIEGE_GATE_ROW = 5;
-/** Colonne du fossé (Châtellenie) ou de la haie vive (Ermitage). */
+/** Colonne du fossé (Châtellenie), de la haie vive (Ermitage) ou du bassin (Fades). */
 export const SIEGE_MOAT_COL = 10;
 /**
  * Positions des tours, dans la cour, **par ordre de construction**.
@@ -119,7 +119,8 @@ export function isGateOpen(combat: CombatState): boolean {
 
 /**
  * Installe la place forte. `faction` détermine l'habillage : fossé et pierre de
- * taille pour la Châtellenie, haie vive et mur de racines pour l'Ermitage.
+ * taille pour la Châtellenie, haie vive et mur de racines pour l'Ermitage,
+ * bassins d'eau pour les Fades.
  */
 export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_PAR_DEFAUT): void {
   const obstacles: CombatObstacle[] = [];
@@ -174,7 +175,7 @@ export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_P
       if (row === SIEGE_GATE_ROW) continue;
       obstacles.push({
         at: { col, row },
-        kind: faction === 'granit' ? 'fosse' : 'ronce',
+        kind: faction === 'ermitage' ? 'ronce' : 'fosse',
         state: 0,
         blocksMove: false,
         blocksSight: false,
@@ -197,7 +198,7 @@ export function hazardAt(combat: CombatState, at: HexCoord): CombatObstacle | nu
 /** Dégâts subis en traversant le fossé ou la haie vive. */
 export function hazardDamage(unit: CombatUnit, brulure?: number): number {
   const def = unitDef(unit);
-  if (def.flying) return 0;
+  if (franchit(def)) return 0;
   return Math.max(1, Math.floor((unit.count * def.hp * (brulure ? brulure * 100 : 400)) / 10000));
 }
 

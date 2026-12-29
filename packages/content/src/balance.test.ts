@@ -93,7 +93,7 @@ describe('statistiques de prototype', () => {
   const CROISSANCE_HMM3: readonly number[] = [14, 9, 7, 5, 3, 2, 1];
 
   it('fait croître les rangs à l’échelle de HMM3, et non à celle du prototype', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       for (let rang = 1; rang <= 7; rang += 1) {
         const def = CREATURES[`${faction}_t${String(rang)}`];
         expect(def, `${faction}_t${String(rang)}`).toBeDefined();
@@ -105,7 +105,7 @@ describe('statistiques de prototype', () => {
   it('fait décroître la croissance à chaque rang, sans palier plat', () => {
     // Un rang qui pousse autant que le précédent efface la hiérarchie des
     // créatures : la troupe de masse et la troupe d'élite se confondraient.
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       for (let rang = 2; rang <= 7; rang += 1) {
         const bas = CREATURES[`${faction}_t${String(rang - 1)}`].growth;
         const haut = CREATURES[`${faction}_t${String(rang)}`].growth;
@@ -115,10 +115,10 @@ describe('statistiques de prototype', () => {
   });
 
   it('les rôles du document maître sont respectés', () => {
-    // Tireurs : l'Arbalétrier des Farges et le Veneur Sylvestre, et eux seuls.
+    // Tireurs : l'Arbalétrier des Farges, le Veneur Sylvestre et la Lavandière de nuit, et eux seuls.
     const shooters = CREATURE_LIST.filter((c) => c.shooter).map((c) => c.id).sort();
     expect(shooters).toEqual(
-      ['granit_t3', 'granit_t3_up', 'ermitage_t4', 'ermitage_t4_up'].sort(),
+      ['granit_t3', 'granit_t3_up', 'ermitage_t4', 'ermitage_t4_up', 'fades_t3', 'fades_t3_up'].sort(),
     );
     // Volants : Griffon, Chouette, Vouivre.
     const flyers = CREATURE_LIST.filter((c) => c.flying).map((c) => c.id).sort();
@@ -141,7 +141,7 @@ describe('statistiques de prototype', () => {
 
 describe('progression des rangs', () => {
   it('la puissance croît strictement de rang en rang', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       let previous = 0;
       for (let tier = 1; tier <= 7; tier++) {
         const def = CREATURES[creatureIdOf(faction, tier)];
@@ -152,7 +152,7 @@ describe('progression des rangs', () => {
   });
 
   it('la croissance hebdomadaire décroît de rang en rang', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       let previous = Number.MAX_SAFE_INTEGER;
       for (let tier = 1; tier <= 7; tier++) {
         const def = CREATURES[creatureIdOf(faction, tier)];
@@ -163,7 +163,7 @@ describe('progression des rangs', () => {
   });
 
   it('le coût de recrutement croît de rang en rang', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       let previous = 0;
       for (let tier = 1; tier <= 7; tier++) {
         const def = CREATURES[creatureIdOf(faction, tier)];
@@ -175,7 +175,7 @@ describe('progression des rangs', () => {
   });
 
   it('chaque amélioration gagne de douze à cinquante pour cent sur les statistiques clefs', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       for (let tier = 1; tier <= 7; tier++) {
         const base = CREATURES[creatureIdOf(faction, tier)];
         const up = CREATURES[creatureIdOf(faction, tier, true)];
@@ -212,18 +212,16 @@ describe('progression des rangs', () => {
   });
 });
 
-describe('symétrie des deux factions', () => {
+describe('symétrie des trois factions', () => {
   it('rang par rang, les puissances restent dans un écart de trente pour cent', () => {
     for (let tier = 1; tier <= 7; tier++) {
-      const granit = CREATURES[creatureIdOf('granit', tier)].power;
-      const ermitage = CREATURES[creatureIdOf('ermitage', tier)].power;
-      const ratio = Math.max(granit, ermitage) / Math.min(granit, ermitage);
-      expect(ratio, `rang ${tier} : ${granit} contre ${ermitage}`).toBeLessThan(1.3);
+      const forces = (['granit', 'ermitage', 'fades'] as const).map((f) => CREATURES[creatureIdOf(f, tier)].power);
+      expect(Math.max(...forces) / Math.min(...forces), `rang ${tier} : ${forces.join(' contre ')}`).toBeLessThan(1.3);
     }
   });
 
-  it('les deux factions ont le même nombre de demeures et d’ateliers', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+  it('les trois factions ont le même nombre de demeures et d’ateliers', () => {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       const dwellings = BUILDING_LIST.filter(
         (b) => b.faction === faction && b.chain === 'demeures',
       );
@@ -235,10 +233,10 @@ describe('symétrie des deux factions', () => {
     }
   });
 
-  it('les réserves de départ des deux factions sont de valeur voisine', () => {
+  it('les réserves de départ des trois factions sont de valeur voisine', () => {
     // Valeur de référence des ressources, cf. `core/constants.ts`.
     const VALUE = { ecus: 1, bois: 6, granit: 6, fer: 9, sel: 9, essence: 14, filDor: 14 };
-    const worth = (id: 'granit' | 'ermitage'): number => {
+    const worth = (id: 'granit' | 'ermitage' | 'fades'): number => {
       const res = FACTIONS[id].startingResources;
       let total = 0;
       for (const [key, unit] of Object.entries(VALUE)) {
@@ -246,14 +244,12 @@ describe('symétrie des deux factions', () => {
       }
       return total;
     };
-    const a = worth('granit');
-    const b = worth('ermitage');
-    const ratio = Math.max(a, b) / Math.min(a, b);
-    expect(ratio, `${a} contre ${b}`).toBeLessThan(1.1);
+    const valeurs = (['granit', 'ermitage', 'fades'] as const).map(worth);
+    expect(Math.max(...valeurs) / Math.min(...valeurs), valeurs.join(' contre ')).toBeLessThan(1.1);
   });
 
   it('chaque faction dispose des mêmes catégories de bâtiments structurants', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       const kinds = new Set<string>();
       for (const def of BUILDING_LIST) {
         if (def.faction !== faction && def.faction !== 'commun') continue;
@@ -434,7 +430,7 @@ describe('héros', () => {
   });
 
   it('chaque faction couvre les grandes spécialités', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       const kinds = new Set(
         HERO_LIST.filter((h) => h.faction === faction).map((h) => h.specialty.kind),
       );
@@ -493,7 +489,7 @@ describe('artefacts', () => {
 
 describe('coûts de construction', () => {
   it('les demeures coûtent de plus en plus cher', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       let previous = 0;
       for (let tier = 1; tier <= 7; tier++) {
         const def = BUILDING_LIST.find((b) => b.id === `${faction}_demeure_${tier}`);
@@ -506,7 +502,7 @@ describe('coûts de construction', () => {
   });
 
   it('un atelier d’amélioration coûte plus que sa demeure', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       for (let tier = 1; tier <= 7; tier++) {
         const dwelling = BUILDING_LIST.find((b) => b.id === `${faction}_demeure_${tier}`);
         const upgrade = BUILDING_LIST.find((b) => b.id === `${faction}_amelioration_${tier}`);
@@ -524,7 +520,7 @@ describe('coûts de construction', () => {
     const paire = (a: string, b: string): boolean =>
       a.replace('_amelioration_', '_demeure_') === b ||
       b.replace('_amelioration_', '_demeure_') === a;
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       const parEmprise = new Map<string, (typeof BUILDING_LIST)[number][]>();
       for (const def of BUILDING_LIST) {
         if (def.faction !== faction && def.faction !== 'commun') continue;

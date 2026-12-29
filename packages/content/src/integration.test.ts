@@ -89,8 +89,8 @@ describe('branchement du contenu réel', () => {
     expect(hasLinkedContent()).toBe(true);
     const pack = engineContent();
     expect(pack.CONTENT_VERSION).toBe(CONTENT_VERSION);
-    expect(Object.keys(pack.CREATURES)).toHaveLength(37);
-    expect(Object.keys(pack.HEROES)).toHaveLength(21);
+    expect(Object.keys(pack.CREATURES)).toHaveLength(51);
+    expect(Object.keys(pack.HEROES)).toHaveLength(29);
     expect(Object.keys(pack.SPELLS)).toHaveLength(32);
     expect(Object.keys(pack.SKILLS)).toHaveLength(20);
     expect(Object.keys(pack.ARTIFACTS).length).toBe(ARTIFACT_LIST.length);

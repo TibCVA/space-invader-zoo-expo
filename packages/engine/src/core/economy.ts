@@ -588,7 +588,7 @@ export function townFortification(town: TownState): {
 /* ── Pouvoirs des ouvrages d'exception ──────────────────────────────────── */
 
 /** Les clefs `special` du contenu. */
-export type Pouvoir = 'caravanserail' | 'capitaine_de_place' | 'porte_farges' | 'serment_des_comtes' | 'scriptorium' | 'mur_de_racines' | 'coeur_des_bois_noirs';
+export type Pouvoir = 'caravanserail' | 'capitaine_de_place' | 'porte_farges' | 'serment_des_comtes' | 'scriptorium' | 'mur_de_racines' | 'coeur_des_bois_noirs' | 'porte_eau' | 'palais_de_la_cascade';
 
 /** Vrai si cette cité a bâti l'ouvrage qui donne ce pouvoir, dans une partie qui les connaît. */
 export const aLePouvoir = (state: GameState, town: Pick<TownState, 'built'>, pouvoir: Pouvoir): boolean =>

@@ -1,10 +1,11 @@
 /**
- * L'arbre de construction des deux cités (document maître §5.1 et §5.2).
+ * L'arbre de construction des trois cités (document maître §5.1 et §5.2).
  *
- * Trois familles :
+ * Quatre familles :
  *  - `commun`   : ce que toute cité peut bâtir, quelle que soit la bannière ;
  *  - `granit`   : l'architecture de la Châtellenie ;
- *  - `ermitage` : celle de l'Ermitage des Bois Noirs.
+ *  - `ermitage` : celle de l'Ermitage des Bois Noirs ;
+ *  - `fades`    : la ville sous la cascade.
  *
  * Identifiants imposés par le noyau (`core/create-game.ts`) : toute capitale
  * démarre avec `<faction>_demeure_1`, `<faction>_demeure_2` et `taverne`.
@@ -460,6 +461,55 @@ const ERMITAGE_DWELLINGS: readonly DwellingRow[] = [
   },
 ];
 
+const FADES_DWELLINGS: readonly DwellingRow[] = [
+  {
+    name: 'Quartier des Taupinières', upgradeName: 'Grande Galerie',
+    description: 'Trois monticules, des portes rondes et un treuil. On y habite par le bas. La boue sur le seuil est considérée comme décorative.',
+    upgradeDescription: 'Un quatrième monticule, des rails et un treuil à deux vitesses. Personne ne sait où mène la galerie du fond, mais elle est très bien entretenue.',
+    cost: { ecus: 450, granit: 6 },
+  },
+  {
+    name: 'Maison du Gros Sommeil', upgradeName: 'Les Trois Enclumes',
+    description: 'Une maison en forme de lit, avec un toit en forme de matelas. Entrez sans frapper : ils dorment. Ressortez vite : ils se réveillent.',
+    upgradeDescription: 'Trois enclumes pendues au toit et une corde à linge de bonnets de nuit volés. Le propriétaire de l’un d’eux passe parfois le regarder.',
+    cost: { ecus: 950, granit: 5, bois: 4 },
+  },
+  {
+    name: 'Séchoir de Lune', upgradeName: 'Lavoir aux Battoirs d’or',
+    description: 'Un trou dans la voûte laisse tomber un rayon de lune, et les draps sèchent dedans. Ils ne bougent jamais, même quand il y a du vent. Surtout quand il y a du vent.',
+    upgradeDescription: 'Les battoirs d’or sont alignés contre le mur, bien en vue. C’est un piège. Tout le monde le sait. Ça marche quand même.',
+    cost: { ecus: 1700, granit: 6, essence: 2 },
+  },
+  {
+    name: 'Tanière aux Sabots', upgradeName: 'Cercle aux Sabots',
+    description: 'Une ferme à moitié avalée par la roche. Aux poutres, des dizaines de sabots, un seul de chaque paire. On perd vite l’autre quand on court à quatre pattes.',
+    upgradeDescription: 'Un cercle de hêtres et un sabot pendu à chaque branche. Les soirs de pleine lune, on vient chercher le sien. Il y a toujours une dispute.',
+    cost: { ecus: 2900, bois: 10, granit: 6, essence: 2 },
+    extraRequires: ['hotel_ville_1'],
+  },
+  {
+    name: 'Écurie sans Porte', upgradeName: 'Écurie au Cheval de cuivre',
+    description: 'Une écurie ronde, magnifique, sans porte ni fenêtre. Les chevaux y entrent comme ils veulent. Le maçon jure qu’on ne lui a rien demandé.',
+    upgradeDescription: 'Un second anneau d’eau et un petit pont qui s’arrête au milieu. On a prévenu l’architecte : c’est fait exprès.',
+    cost: { ecus: 4800, granit: 14, filDor: 3 },
+    upgradeRequires: ['fades_lavoir'],
+  },
+  {
+    name: 'Loge de la Chasse muette', upgradeName: 'Grand Rendez-vous',
+    description: 'Un pavillon de granit noir, des cors bouchés à la cire et des niches vides. La chasse revient tous les matins bredouille, et repart très motivée.',
+    upgradeDescription: 'Une cloche sans battant sonne le départ. Tout le monde l’entend très bien, ce qui met les visiteurs mal à l’aise.',
+    cost: { ecus: 8000, granit: 20, fer: 10, filDor: 4 },
+    extraRequires: ['fades_lavoir'],
+  },
+  {
+    name: 'Trou qui souffle', upgradeName: 'Gueule du Vieux Temple',
+    description: 'Une bouche de roche lisse, des fougères mortes devant et des clochettes sur une corde. Quand elles tintent, ce n’est pas le vent.',
+    upgradeDescription: 'Les cristaux ont triplé et l’arche d’un temple encadre l’entrée. La cité est très fière de ce patrimoine et le visite de loin.',
+    cost: { ecus: 13500, granit: 26, essence: 12, filDor: 10 },
+    extraRequires: ['hotel_ville_2'],
+  },
+];
+
 /* ── Bâtiments propres à chaque faction ──────────────────────────────────── */
 
 const GRANIT_SPECIALS: readonly BuildingDef[] = [
@@ -575,6 +625,54 @@ const ERMITAGE_SPECIALS: readonly BuildingDef[] = [
   },
 ];
 
+const FADES_SPECIALS: readonly BuildingDef[] = [
+  {
+    id: 'fades_lavoir', faction: 'fades', name: 'Lavoir d’or',
+    description: 'Le grand bassin où tout a commencé. Le bord est en or massif, l’eau est tiède et les ragots sont garantis. On en sort propre et très au courant.',
+    cost: { ecus: 1900, granit: 8, filDor: 2 },
+    requires: [],
+    grants: [{ kind: 'mana', amount: 4 }, { kind: 'income', resource: 'filDor', amount: 1 }],
+    scene: scene(24, 48, 3, 150),
+  },
+  {
+    id: 'fades_champignonniere', faction: 'fades', name: 'Jardin de la Vaure',
+    description: 'Des champignons hauts comme des clochers, en terrasses. Le jardinier habite le plus gros. Il le dit exposé plein sud, ce qui, sous terre, demande un peu d’imagination.',
+    cost: { ecus: 2400, bois: 6, granit: 6, essence: 3 },
+    requires: ['marche'],
+    grants: [{ kind: 'income', resource: 'essence', amount: 1 }, { kind: 'income', resource: 'ecus', amount: 250 }],
+    scene: scene(52, 40, 2, 150),
+  },
+  {
+    id: 'fades_berceau', faction: 'fades', name: 'Maison des Berceaux',
+    description: 'Un berceau de pierre, des lampes comme des étoiles et une rangée de petits souliers. Un jour, on leur a rendu leurs enfants. Depuis, la cité grandit plus vite.',
+    cost: { ecus: 3200, granit: 12, essence: 5, filDor: 3 },
+    requires: ['fades_lavoir', 'fades_demeure_3'],
+    grants: [{ kind: 'growth_bp', bp: 1000 }],
+    scene: scene(68, 58, 3, 150),
+  },
+  {
+    id: 'fades_porte_eau', faction: 'fades', name: 'Porte d’Eau',
+    description: 'La porte est une cascade, et elle ferme très bien. L’assaillant hésite : c’est froid. Derrière, deux tours aux toits de cuivre l’aident à prendre sa décision.',
+    cost: { ecus: 4200, granit: 20, essence: 5, filDor: 3 },
+    requires: ['rempart'],
+    grants: [{ kind: 'defense', walls: 3, towers: 2, gate: true }, { kind: 'special', key: 'porte_eau' }],
+    scene: scene(76, 90, 5, 215),
+  },
+  {
+    id: 'fades_capitole', faction: 'fades', name: 'Palais derrière la Cascade',
+    description: 'Taillé d’une seule pièce dans une aiguille de granit, avec une cascade au milieu du salon. La reine en exil y a retrouvé son fauteuil. Il était mouillé.',
+    cost: { ecus: 20000, granit: 38, bois: 14, essence: 18, filDor: 16 },
+    requires: ['fades_demeure_7', 'hotel_ville_3', 'fades_berceau'],
+    grants: [
+      { kind: 'growth_bp', bp: 2500 },
+      { kind: 'morale', value: 1 },
+      { kind: 'income', resource: 'filDor', amount: 1 },
+      { kind: 'special', key: 'palais_de_la_cascade' },
+    ],
+    scene: scene(42, 21, 0, 225),
+  },
+];
+
 /* ── Génération des demeures ─────────────────────────────────────────────── */
 
 /** Majoration du coût d'un bâtiment d'amélioration, en points de base. */
@@ -600,6 +698,15 @@ const DWELLING_SCENE: Readonly<Record<FactionId, readonly [number, number, numbe
     [62, 24, 1, 185],
   ],
   ermitage: [
+    [24, 70, 4, 130],
+    [42, 66, 4, 135],
+    [12, 56, 3, 140],
+    [88, 54, 3, 150],
+    [16, 38, 2, 160],
+    [34, 30, 1, 172],
+    [62, 24, 1, 185],
+  ],
+  fades: [
     [24, 70, 4, 130],
     [42, 66, 4, 135],
     [12, 56, 3, 140],
@@ -671,6 +778,8 @@ function build(): BuildingDef[] {
     ...GRANIT_SPECIALS,
     ...dwellingsFor('ermitage', ERMITAGE_DWELLINGS),
     ...ERMITAGE_SPECIALS,
+    ...dwellingsFor('fades', FADES_DWELLINGS),
+    ...FADES_SPECIALS,
   ];
 }
 

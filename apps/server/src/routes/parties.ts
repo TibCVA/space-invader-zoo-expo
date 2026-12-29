@@ -105,7 +105,7 @@ import {
   type StartKey,
   type WorldMap,
 } from '@auvergne/engine';
-import { HEROES, heroesOf } from '@auvergne/content';
+import { FACTION_IDS, HEROES, heroesOf } from '@auvergne/content';
 import { departsDe } from '@auvergne/map';
 import { CARTE_DE_SOIREE, carteConnue } from '@auvergne/map/versions';
 import { finirLeTour, jouerTour } from '@auvergne/bots';
@@ -1244,7 +1244,7 @@ function verifierChoix(
 /** Remplit une bannière libre avec une IA cohérente : maison, héros, départ. */
 function remplirIa(party: StoredParty, seat: StoredSeat, profil: AiProfile): void {
   const index = party.joueurs.findIndex((s) => s.slot === seat.slot);
-  const faction: FactionId = index % 2 === 0 ? 'granit' : 'ermitage';
+  const faction: FactionId = FACTION_IDS[index % FACTION_IDS.length]!;
   const prisHeros = new Set(
     party.joueurs.filter((s) => s.slot !== seat.slot).map((s) => s.heros ?? ''),
   );

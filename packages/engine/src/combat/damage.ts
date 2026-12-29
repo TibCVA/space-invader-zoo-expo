@@ -144,7 +144,7 @@ export function canRetaliate(
   if (target.retaliationsLeft <= 0) return false;
   if (hasEffect(target, FX.blind)) return false;
   const def = unitDef(attacker);
-  if (hasAbility(def, 'no_retaliation')) return false;
+  if (hasAbility(def, 'no_retaliation') || hasAbility(def, 'smother')) return false;
   if (hasAbility(def, 'no_retaliation_flank')) {
     const angle = attackAngle(target.at, target.facing, fromHex);
     if (angle !== 'face') return false;
@@ -334,12 +334,17 @@ export function planDamage(
   /* --- informations non chiffrées --- */
   const coups = !retaliation && !opts.versusWall && ranged === (aDef.shooter === true) && hasAbility(aDef, 'double_strike') ? 2 : 1;
   if (coups === 2) note(ranged ? 'Tire deux fois' : 'Frappe deux fois');
-  if (hasAbility(aDef, 'no_retaliation')) note('La cible ne peut pas riposter');
+  if (hasAbility(aDef, 'no_retaliation') || hasAbility(aDef, 'smother')) note('La cible ne peut pas riposter');
   if (hasEffect(target, FX.blind)) note('Cible aveuglée : aucune riposte');
   if (attacker.morale > 0) note(`Moral +${attacker.morale} : Élan possible`);
   if (attacker.morale < 0) note(`Moral ${attacker.morale} : flottement possible`);
 
   mods = clampInt(mods, COMBAT_TUNING.modifiersMinBp, COMBAT_TUNING.modifiersMaxBp);
+  if (hasEffect(target, FX.reflet) && !opts.versusWall) {
+    const moitie = mods >> 1;
+    modifiers.push({ label: 'Ce n’est que son reflet', bp: moitie - mods });
+    mods = moitie;
+  }
 
   return {
     mult: multFinal,

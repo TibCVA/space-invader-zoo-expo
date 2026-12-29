@@ -240,9 +240,10 @@ export function activeEffects(state: GameState, hero: HeroInstance): SkillEffect
   out.push(...artifactEffects(hero));
   out.push(...specialtyEffects(hero));
   out.push(...buildingEffects(state, hero));
-  /* Les deux capitales suivent leurs héros partout, pas seulement sous leur toit. */
+  /* Les capitales suivent leurs héros partout, pas seulement sous leur toit. */
   if (tientLePouvoir(state, hero.owner, 'serment_des_comtes')) out.push({ kind: 'morale', value: 1 });
   if (tientLePouvoir(state, hero.owner, 'coeur_des_bois_noirs')) out.push({ kind: 'mana_regen', value: 3 });
+  if (tientLePouvoir(state, hero.owner, 'palais_de_la_cascade')) out.push({ kind: 'fortune', value: 1 });
   out.push(...effetsDeSemaine(state));
   /* Les bénédictions de visite — oratoires, fontaines — encore en cours. Les
      expirées sont ignorées ici et balayées au changement de jour : la lecture

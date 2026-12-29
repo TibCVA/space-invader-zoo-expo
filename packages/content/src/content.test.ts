@@ -30,17 +30,18 @@ describe('validateContent', () => {
 });
 
 describe('effectifs imposés par docs/02-API.md', () => {
-  it('28 créatures, 14 par faction, et les neuf bêtes d’En-Bas', () => {
-    expect(CREATURE_LIST).toHaveLength(37);
+  it('42 créatures, 14 par faction, et les neuf bêtes d’En-Bas', () => {
+    expect(CREATURE_LIST).toHaveLength(51);
     expect(CREATURE_LIST.filter((c) => c.faction === 'neutre')).toHaveLength(9);
     expect(CREATURE_LIST.filter((c) => c.unique)).toHaveLength(5);
     expect(CREATURE_LIST.filter((c) => c.faction === 'granit')).toHaveLength(14);
     expect(CREATURE_LIST.filter((c) => c.faction === 'ermitage')).toHaveLength(14);
+    expect(CREATURE_LIST.filter((c) => c.faction === 'fades')).toHaveLength(14);
   });
 
   it('les identifiants de créature suivent la nomenclature imposée', () => {
     const expected: string[] = [];
-    for (const faction of ['granit', 'ermitage']) {
+    for (const faction of ['granit', 'ermitage', 'fades']) {
       for (let tier = 1; tier <= 7; tier++) {
         expected.push(`${faction}_t${tier}`, `${faction}_t${tier}_up`);
       }
@@ -49,10 +50,11 @@ describe('effectifs imposés par docs/02-API.md', () => {
     for (const c of CREATURE_LIST) if (c.faction === 'neutre') expect(c.id).toMatch(/^bete_[a-z]+$/);
   });
 
-  it('21 héros, dont Jules neutre', () => {
-    expect(HERO_LIST).toHaveLength(21);
+  it('29 héros, dont Jules neutre', () => {
+    expect(HERO_LIST).toHaveLength(29);
     expect(HERO_LIST.filter((h) => h.faction === 'granit')).toHaveLength(10);
     expect(HERO_LIST.filter((h) => h.faction === 'ermitage')).toHaveLength(10);
+    expect(HERO_LIST.filter((h) => h.faction === 'fades')).toHaveLength(8);
     expect(content.HEROES.jules.faction).toBe('neutre');
   });
 
@@ -80,6 +82,14 @@ describe('effectifs imposés par docs/02-API.md', () => {
         'roxane',
         'thibaut',
         'thomas',
+        'vaure',
+        'liancade',
+        'morel',
+        'fadou',
+        'grelotin',
+        'brezonne',
+        'darbonne',
+        'durolle',
       ].sort(),
     );
   });
@@ -218,7 +228,7 @@ describe('contrat ContentPack', () => {
   });
 
   it('les bâtiments de départ du noyau existent et sont clos sur eux-mêmes', () => {
-    for (const faction of ['granit', 'ermitage'] as const) {
+    for (const faction of ['granit', 'ermitage', 'fades'] as const) {
       const starting = content.startingBuildingsOf(faction);
       expect(starting).toEqual([`${faction}_demeure_1`, `${faction}_demeure_2`, 'taverne']);
       for (const id of starting) {

@@ -372,12 +372,13 @@ function buildCreatures(): Record<CreatureId, CreatureDef> {
   const table: [FactionId, CreatureRow[]][] = [
     ['granit', GRANIT_ROWS],
     ['ermitage', ERMITAGE_ROWS],
+    ['fades', ERMITAGE_ROWS], // le secours n'a que deux armées : les Fades y empruntent celle de l'Ermitage
   ];
   for (const [faction, rows] of table) {
     for (const r of rows) {
       const baseId = `${faction}_t${r.tier}`;
       const upId = `${baseId}_up`;
-      const cost = TIER_COST[r.tier][faction];
+      const cost = TIER_COST[r.tier][faction === 'granit' ? 'granit' : 'ermitage'];
       const base: CreatureDef = {
         id: baseId,
         faction,
@@ -657,7 +658,7 @@ function commonBuildings(): BuildingDef[] {
   ];
 }
 
-const DWELLING_NAMES: Record<FactionId, string[]> = {
+const DWELLING_NAMES: Record<'granit' | 'ermitage', string[]> = {
   granit: [
     'Corvée du bourg',
     'Grenier à sel',
@@ -691,6 +692,7 @@ const DWELLING_COST: Partial<Resources>[] = [
 function factionBuildings(faction: FactionId): BuildingDef[] {
   const out: BuildingDef[] = [];
   const rows = faction === 'granit' ? GRANIT_ROWS : ERMITAGE_ROWS;
+  const noms = DWELLING_NAMES[faction === 'granit' ? 'granit' : 'ermitage'];
   for (let i = 0; i < 7; i++) {
     const tier = (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
     const id = `${faction}_demeure_${tier}`;
@@ -698,7 +700,7 @@ function factionBuildings(faction: FactionId): BuildingDef[] {
     out.push({
       id,
       faction,
-      name: DWELLING_NAMES[faction][i],
+      name: noms[i],
       description: `Recrutement hebdomadaire : ${rows[i].plural}.`,
       cost: DWELLING_COST[i],
       requires: prev,
@@ -710,7 +712,7 @@ function factionBuildings(faction: FactionId): BuildingDef[] {
     out.push({
       id: `${faction}_amelioration_${tier}`,
       faction,
-      name: `${DWELLING_NAMES[faction][i]} — amélioration`,
+      name: `${noms[i]} — amélioration`,
       description: `Permet d’améliorer les ${rows[i].plural} en ${rows[i].upPlural}.`,
       cost: bumpCost(DWELLING_COST[i]),
       requires: [id],
@@ -741,6 +743,7 @@ function buildBuildings(): Record<BuildingId, BuildingDef> {
   for (const b of commonBuildings()) out[b.id] = b;
   for (const b of factionBuildings('granit')) out[b.id] = b;
   for (const b of factionBuildings('ermitage')) out[b.id] = b;
+  for (const b of factionBuildings('fades')) out[b.id] = b;
   return out;
 }
 
@@ -1611,6 +1614,16 @@ const FACTION_ROWS: Record<FactionId, FactionDef> = {
       essence: 12,
       filDor: 4,
     },
+  },
+  fades: {
+    id: 'fades',
+    name: 'Cour des Fades',
+    motto: 'Vous avez frappé notre reflet.',
+    description: 'Les fées du Forez, descendues vivre derrière la cascade.',
+    colors: { primary: '#4A2A63', secondary: '#B8713F', accent: '#7E9BB0', stone: '#26262E', light: '#DCCFE0' },
+    capitalName: 'Cour des Fades',
+    mechanic: { name: 'Le Reflet', description: 'Le premier coup reçu par chaque troupe fait moitié moins mal.' },
+    startingResources: { ecus: 11500, bois: 14, granit: 22, fer: 7, sel: 6, essence: 9, filDor: 8 },
   },
 };
 

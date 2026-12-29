@@ -53,7 +53,7 @@ import {
   finishCombat,
   unitWaits,
 } from './order.js';
-import { applyBreath, applyOnHitEffects, applySweep, canBeShotAt, useAbility } from './abilities.js';
+import { applyBreath, applyOnHitEffects, applySweep, canBeShotAt, dissiperLeReflet, useAbility } from './abilities.js';
 import { castCombatSpell } from './spells.js';
 import {
   damageFortification,
@@ -591,6 +591,8 @@ export function resolveAttack(
       cible: target.uid,
     });
   }
+
+  dissiperLeReflet(combat, target, events);
 
   // Aveuglement dissipé par le coup reçu.
   if (hasEffect(target, FX.blind)) removeEffect(target, FX.blind);

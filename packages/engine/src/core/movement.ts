@@ -271,7 +271,7 @@ function aLaDefense(state: GameState, town: TownState, chef: HeroInstance | null
         ...fort,
         faction: town.faction,
         ...(aLePouvoir(state, town, 'porte_farges') ? { herse: true } : {}),
-        ...(aLePouvoir(state, town, 'mur_de_racines') ? { racines: true } : {}),
+        ...(aLePouvoir(state, town, 'mur_de_racines') || aLePouvoir(state, town, 'porte_eau') ? { racines: true } : {}),
       },
     },
     siege: fort.walls > 0,

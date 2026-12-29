@@ -13,7 +13,7 @@
 /* ────────────────────────────── Identifiants ────────────────────────────── */
 
 export type PlayerId = 'P1' | 'P2' | 'P3' | 'P4' | 'P5';
-export type FactionId = 'granit' | 'ermitage';
+export type FactionId = 'granit' | 'ermitage' | 'fades';
 export type HeroId = string; // clef de contenu, ex. 'thibaut'
 export type HeroUid = string; // instance en partie, ex. 'H3'
 export type TownUid = string; // ex. 'T_cervieres'
@@ -357,6 +357,10 @@ export type CreatureAbility =
   | { kind: 'poison'; bp: number; turns: number }
   | { kind: 'stealth' }
   | { kind: 'range_penalty_immune' }
+  /** passe sous les obstacles, les troupes et les murs, comme un vol qui irait par-dessous */
+  | { kind: 'burrow' }
+  /** sa victime ne riposte plus de tout le round, et passe la dernière */
+  | { kind: 'smother' }
   /** frappe deux fois, ou tire deux fois si c'est un tireur ; jamais en ripostant */
   | { kind: 'double_strike' }
   /** le coup balaie aussi les autres ennemis au contact, à cette part des dégâts */

@@ -27,6 +27,7 @@ import {
   MANUAL_SLOTS,
   MAX_IDENTITY_BYTES,
   MAX_SAVE_BYTES,
+  FactionIdSchema,
   RenameSaveSchema,
   SaveUploadSchema,
   SerializationError,
@@ -208,7 +209,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         week: resume.week,
         players: resume.players.map((p) => ({
           name: p.name,
-          faction: p.faction === 'ermitage' ? 'ermitage' : 'granit',
+          faction: FactionIdSchema.catch('granit').parse(p.faction),
           color: p.color,
         })),
         createdAt: existant?.slot.createdAt ?? now,
