@@ -48,7 +48,7 @@ import {
 import { computePath, bumpPathRevision, invalidateWorldCache } from './pathfinding.js';
 import { assautDuSoir, piller, rancon } from './assauts.js';
 import { captureTown, entrerEnCite, ouvrirLaGuilde, quitterCite } from './cites.js';
-import { executeMove, lancerLAssaut, objectAtCell, peuventSEchanger, townAtCell } from './movement.js';
+import { executeMove, lancerLAssaut, ramasserIci, objectAtCell, peuventSEchanger, townAtCell } from './movement.js';
 import { revealFog } from './fog.js';
 import { dailyMovement, endTurn, journal, journalFromEvents, rentrerAuBercail, visionOf } from './turn.js';
 
@@ -83,6 +83,8 @@ function gardeEnJeu(state: GameState): GardeEnJeu | null {
   if (!heros) return null;
   const instance = state.heroes[heros];
   if (!instance) return null;
+  /* celle qui guettait se tient à côté de lui */
+  if (combat.garde) return state.objects[combat.garde] ? { objet: combat.garde, heros } : null;
 
   /* Le héros se tient sur l'entrée : c'est l'invariant que pose `executeMove`
      avant d'engager le combat. On préfère l'entrée à la case-ancre, parce
@@ -136,7 +138,7 @@ function reglerGarde(
 
   const hero = state.heroes[garde.heros];
   if (!hero || hero.downUntilTurn > state.turn) return events;
-  events.push(...worldModule().visitObject(state, world, hero, obj));
+  events.push(...worldModule().visitObject(state, world, hero, obj), ...ramasserIci(state, world, hero));
   return events;
 }
 

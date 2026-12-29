@@ -65,11 +65,14 @@ describe('les vignettes de la douane et des repaires', () => {
     expect(ouvert.titre).toMatch(/^Trouvé : /);
     expect([ouvert.image, ouvert.delta]).toEqual([expect.stringContaining('artefact.webp'), { ecus: 3000 }]);
     /* dans l'ordre : le garde pousse la grille, puis l'on regarde ce qu'il y avait derrière */
-    expect(ouvert.texte).toMatch(/pousse la grille.*Carte du sénéchal — /);
+    expect(ouvert.texte).toMatch(/pousse la grille/);
+    /* le nom est au titre : on ne le lit pas deux fois */
+    expect([ouvert.relique, ouvert.texte.includes('Carte du sénéchal')]).toEqual(['carte_du_senechal', false]);
     const repaire = dire(g, poser(g, 'O_r', 'banque', { name: 'Repaire', ecus: 2000, artifact: 'sceptre_des_comtes' }));
     expect(repaire.titre).toMatch(/^Trouvé : /);
     expect(repaire.delta?.ecus).toBe(2000);
-    expect(repaire.texte).toMatch(/2000 écus.*Sceptre des comtes — /);
+    expect(repaire.texte).toMatch(/2000 écus/);
+    expect(repaire.relique).toBe('sceptre_des_comtes');
   });
 });
 

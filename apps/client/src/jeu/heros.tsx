@@ -1,5 +1,5 @@
 /** La fiche du héros, son grimoire de campagne et ses montées de niveau. */
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { ARTIFACTS, HEROES, replique, SKILLS, SPELLS } from '@auvergne/content';
 import { coutDuSort, heroProgress, heroStats, phraseDeParole } from '@auvergne/engine';
 import type { ArtifactSlot, HeroUid } from '@auvergne/engine';
@@ -8,6 +8,7 @@ import { besaceDuHeros, choixDeNiveau, commandeDeNiveau, commandeDequipement, co
 import { specialiteDe } from '../logique/specialites.js';
 import { dispatch, useApp } from '../state/store.js';
 import { Bouton, bulle, couleurDe, Fenetre, Icon, imgHeros, Jauge, Onglets, Portrait, sonner } from '../ui/bases.js';
+import { Soleil } from './eclat.js';
 import { regie } from './regie.js';
 import { Troupes } from './troupes.js';
 
@@ -203,30 +204,36 @@ export function Niveau({ uid }: { uid: HeroUid }): ReactElement | null {
   const g = useApp((s) => s.game);
   const h = g?.heroes[uid];
   const c = h ? choixDeNiveau(h) : null;
+  const gagne = c ? h!.level : 0;
+  useEffect(() => {
+    if (gagne) sonner('niveau');
+  }, [gagne, uid]);
   if (!g || !h || !c) return null;
   const d = HEROES[h.def]!;
   return (
-    <Fenetre titre={`${d.name} passe au niveau ${h.level}`} large={640} icone={<Portrait heros={h.def} taille={54} couleur={couleurDe(h.owner)} />}>
-      <p className="replique" style={{ textAlign: 'center' }}>«&nbsp;{replique(h.def, 'niveau', h.level)}&nbsp;»</p>
-      <p style={{ textAlign: 'center', margin: '8px 0 14px' }}>
-        <b className="ton-or plus-un">+1 en {c.primaire}</b>
-        Et quelle leçon tirer de la route ?
-      </p>
-      <div className="choix" style={{ '--m': '220px' } as never}>
+    <Fenetre titre={`${d.name} passe au niveau ${h.level}`} large={640}>
+      <div className="promotion">
+        <Soleil taille={118}><Portrait heros={h.def} taille={112} niveau={h.level} couleur={couleurDe(h.owner)} /></Soleil>
+        <div>
+          <b className="ton-or plus-un">+1 en {c.primaire}</b>
+          <p className="replique">«&nbsp;{replique(h.def, 'niveau', h.level)}&nbsp;»</p>
+        </div>
+      </div>
+      <p style={{ textAlign: 'center', margin: '4px 0 10px' }}>Et quelle leçon tirer de la route ?</p>
+      <div className="choix lecons" style={{ '--m': '220px' } as never}>
         {c.voies.map((v) => (
           <button
             key={v.skill}
             type="button"
             className="tuile carton"
-            style={{ textAlign: 'center' }}
             onClick={() => {
-              sonner('niveau');
+              sonner('page');
               dispatch(commandeDeNiveau(h, v.skill));
               regie().caler();
             }}
           >
             <Icon name={SKILLS[v.skill]?.icon ?? 'etoile'} size={72} />
-            <h3 style={{ marginTop: 6 }}>{v.titre}</h3>
+            <h3>{v.titre}</h3>
             <div className="petit doux">{SKILLS[v.skill]?.description}</div>
             {[phraseDeParole(g, v.skill, v.rank), ...v.effets].filter(Boolean).map((e, i) => (
               <div key={i} className="petit ton-vert">

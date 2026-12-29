@@ -4,7 +4,7 @@
  * `champDeMarche` mesure à pied. Ici on y ajoute ce qu'on gagne à toucher une pierre dont on connaît déjà la jumelle :
  * le coût pour y aller, puis la marche de l'autre côté. Une pierre jamais touchée garde son secret, comme pour un joueur.
  */
-import { champDeMarche, type GameState, type HeroInstance, type MapCoord, type WorldMap } from '@auvergne/engine';
+import { aguets, champDeMarche, type GameState, type HeroInstance, type MapCoord, type WorldMap } from '@auvergne/engine';
 
 /** On ne traverse pas le pays pour prendre un raccourci : deux journées et demie de marche au plus. */
 const DETOUR_MAX = 25;
@@ -25,8 +25,9 @@ export function champDuPays(state: GameState, world: WorldMap, hero: HeroInstanc
   const case_ = (c: MapCoord): number => c.row * world.cols + c.col;
   const ici = case_(hero.at);
   const portee = Math.trunc((Math.max(1, hero.movementMax) * DETOUR_MAX) / 10);
+  const guettees = aguets(world, state, hero, fog);
   const pierres = Object.values(state.objects)
-    .filter((o) => o.kind === 'monolithe' && !o.guard?.length && o.visitedBy?.includes(hero.owner))
+    .filter((o) => o.kind === 'monolithe' && !o.guard?.length && !guettees.has(case_(o.entrance)) && o.visitedBy?.includes(hero.owner))
     .map((o) => ({ o, jumelle: state.objects[String(o.data.jumeau ?? '')], c: pied[case_(o.entrance)]! }))
     .filter((p) => p.jumelle && p.c >= 0 && p.c <= portee && case_(p.o.entrance) !== ici)
     .sort((a, b) => a.c - b.c || (a.o.uid < b.o.uid ? -1 : 1));

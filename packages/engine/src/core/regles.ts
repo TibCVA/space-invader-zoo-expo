@@ -63,6 +63,8 @@ export interface Regles {
   readonly ranconBp: number;
   /** Ce que gagnent chaque lundi les troupes qui gardent mines, trésors et passages, de la première semaine à la dernière. */
   readonly gardes: { readonly deLaSemaine: number; readonly aLaSemaine: number; readonly bp: number } | null;
+  /** À un pas d'une compagnie plus forte que la sienne, un héros se fait attaquer. */
+  readonly aguets: boolean;
   /** À partir de ce jour, les maisons de l'ordinateur envoient un capitaine léger prendre les mines du voisin ; zéro, jamais. */
   readonly raidsDes: number;
   /** À partir de cette semaine, des routiers payés par l'ordinateur assiègent chaque semaine une cité de chaque joueur ; zéro, jamais. */
@@ -141,6 +143,7 @@ const REGLES_2: Regles = {
   fuite: true,
   ranconBp: 0,
   gardes: null,
+  aguets: false,
   raidsDes: 8,
   assautsDesLaSemaine: 0,
   pouvoirs: false,
@@ -216,6 +219,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     fuite: false,
     ranconBp: 0,
     gardes: null,
+    aguets: false,
     raidsDes: 0,
     assautsDesLaSemaine: 0,
     pouvoirs: false,
@@ -231,20 +235,21 @@ const REGLES: Readonly<Record<number, Regles>> = {
   },
   2: REGLES_2,
   3: REGLES_3,
-  /* La V4, en chantier : la colonne reste libre de changer tant que `REGLES_DU_JOUR` ne la donne pas aux parties neuves. */
+  /* La V4, première étape. */
   4: {
     ...REGLES_3,
     numero: 4,
-    serment: { partBp: 6000, avecTresorBp: 4000, jours: 14 },
+    serment: { partBp: 5000, avecTresorBp: 4000, jours: 14 },
     ranconBp: 5000,
     gardes: { deLaSemaine: 3, aLaSemaine: 14, bp: 500 },
+    aguets: true,
     pouvoirs: true,
     creatures: { ...REGLES_2.creatures, ...CREATURES_4 },
   },
 };
 
 /** Les règles des parties neuves. */
-export const REGLES_DU_JOUR = 3;
+export const REGLES_DU_JOUR = 4;
 
 /** Vrai si ce jeu sait encore jouer ces règles-là. */
 export const reglesConnues = (numero: number): boolean => REGLES[numero] !== undefined;

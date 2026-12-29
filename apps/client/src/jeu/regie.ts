@@ -5,7 +5,7 @@
  */
 import { allureChoisie } from '../logique/rythme.js';
 import { HEROES, provocation, replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
-import { applyCombatAction, applyCommand, dayOf, fogAt, joursAvantLaFin, playerName, previewAutoResolve, regleDuSerment, regles, resolveCombatOutcome, sameCoord, sermentEnCours, soireeDe, weekOf } from '@auvergne/engine';
+import { aguets, applyCombatAction, applyCommand, dayOf, fogAt, joursAvantLaFin, playerName, previewAutoResolve, quiGuette, regleDuSerment, regles, resolveCombatOutcome, sameCoord, sermentEnCours, soireeDe, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroInstance, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
 import type { Vector3 } from 'three';
 import type { SceneAventure } from '../carte/aventure.js';
@@ -504,9 +504,10 @@ export class Regie {
     c.choisir(h?.uid ?? null);
     if (pathPreview && h && pathPreview.hero === h.uid) {
       const o = pathPreview.path[pathPreview.path.length - 1];
-      const combat = Boolean(o && Object.values(g.heroes).some((x) => x.owner !== moi && sameCoord(x.at, o)));
+      const combat = Boolean(o && (Object.values(g.heroes).some((x) => x.owner !== moi && sameCoord(x.at, o)) || quiGuette(world, g, h, o)));
       c.montrerChemin(pathPreview.path, pathPreview.reachableToday, combat);
     } else c.montrerChemin(null);
+    c.montrerGuets(new Set(h && h.owner === moi ? [...aguets(world, g, h).values()].map((o) => o.uid) : []));
     const aMoi = h && h.owner === moi && g.activePlayer === moi && h.movement > 0 ? h : null;
     if (!aMoi) {
       if (this.portee) c.montrerPortee(null);

@@ -22,7 +22,7 @@ const scenes = vi.hoisted(() => {
   const tard = (): Promise<void> => Promise.resolve();
   const carton = (): object => ({
     evenements: {}, cam: { placer: rien, voler: vi.fn(tard), cible: { x: 0, z: 0 } }, point: () => ({ x: 0, y: 0, z: 0 }), ecran: () => null, incanter: rien, deplacer: rien, ambiance: { heure: 0.3 }, etiquettes: { remove: rien },
-    acheverLesMarches: rien, synchroniser: rien, reglerHeure: rien, choisir: rien, montrerChemin: rien, montrerPortee: rien, marcher: tard, nuit: tard, aube: tard, liberer: rien, ouverture: tard, jouer: tard, victoire: tard,
+    acheverLesMarches: rien, synchroniser: rien, reglerHeure: rien, choisir: rien, montrerChemin: rien, montrerPortee: rien, montrerGuets: rien, marcher: tard, nuit: tard, aube: tard, liberer: rien, ouverture: tard, jouer: tard, victoire: tard,
   });
   return { carte: vi.fn(async () => carton()), combat: vi.fn(async () => carton()), cite: vi.fn(async () => carton()) };
 });
@@ -580,7 +580,7 @@ describe('la fin d’une partie solo', () => {
     await vi.waitFor(() => expect(etat().fin?.gagne).toBe(false));
   });
   it('un vaincu disparaît vraiment : ni cercle, ni chemin, et il reparaît à la cité le jour dit', async () => {
-    const carte = { choisir: vi.fn(), montrerPortee: vi.fn(), montrerChemin: vi.fn() };
+    const carte = { choisir: vi.fn(), montrerPortee: vi.fn(), montrerGuets: vi.fn(), montrerChemin: vi.fn() };
     const [u] = depart.players[moi]!.heroes;
     chargerPartie({ state: modifie(() => undefined), world, setup: solo(), localPlayer: moi });
     await regie.entrer();

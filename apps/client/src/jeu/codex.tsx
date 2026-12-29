@@ -11,6 +11,7 @@ import { apport, imgBatiment } from './cite.js';
 import { imgDame } from './dames.js';
 import { Exploits } from './exploits.js';
 import { Page } from './menus.js';
+import { partDesCites } from './regles.js';
 
 const NOMS_RARETE: Record<string, string> = { commun: 'Commun', rare: 'Rare', majeur: 'Majeur', relique: 'Relique' };
 
@@ -58,7 +59,7 @@ function notices(r: Rayon): Notice[] {
 
 /** Celles de la partie ouverte, sinon celles du jour. */
 const pages = (r: Regles): readonly [string, string, string][] => [
-  ['banniere', 'Le but', `${r.serment ? `Tenir le pays ${r.serment.jours} jours de suite, ou abattre toutes les autres maisons. Tenir le pays, c’est tenir ${numberWord(r.serment.partBp / 1000)} cités sur dix, ou ${numberWord(r.serment.avecTresorBp / 1000)} avec la Maison du Trésor. Une cité reprise à temps, et le compte repart de zéro.` : 'Prendre toutes les cités adverses.'} Une maison sans cité a sept jours pour en reprendre une. Passé ce délai, sa bannière sert de nappe. Dans la partie d’une soirée, on compte plutôt les conquêtes, au bout de cinq semaines.`],
+  ['banniere', 'Le but', `${r.serment ? `Tenir le pays ${r.serment.jours} jours de suite, ou abattre toutes les autres maisons. Tenir le pays, c’est tenir ${partDesCites(r.serment.partBp)}, ou ${numberWord(r.serment.avecTresorBp / 1000)} sur dix avec la Maison du Trésor. Qu’il en manque une au matin, et le compte repart de zéro.` : 'Prendre toutes les cités adverses.'} Une maison sans cité a sept jours pour en reprendre une. Passé ce délai, sa bannière sert de nappe. Dans la partie d’une soirée, on compte plutôt les conquêtes, au bout de cinq semaines.`],
   ['pas', 'Marcher', 'Chaque héros a des points de marche, rendus chaque matin. La route est rapide, la forêt et les pentes sont lentes. Cliquez une fois pour tracer, une deuxième pour partir.'],
   ['mine', 'Amasser', 'Ramassez ce qui traîne, prenez les mines, visitez les moulins. Une mine à vos couleurs rapporte chaque jour.'],
   ['marteau', 'Bâtir', 'Un seul ouvrage par cité et par jour. Les demeures donnent des troupes, l’hôtel de ville donne des écus, les murs donnent du temps.'],

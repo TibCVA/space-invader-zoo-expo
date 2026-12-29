@@ -18,7 +18,7 @@ import {
   type WorldMap,
 } from '../types.js';
 import { createRng, nextInt, pickWeighted } from '../rng.js';
-import { addToArmy, affronterLaGarde, chebyshev, content, estGrandeCarte, revealFog, terrainAt } from '../core/index.js';
+import { addToArmy, affronterLaGarde, chebyshev, content, estGrandeCarte, ramasserIci, revealFog, terrainAt } from '../core/index.js';
 import { affaireDuLieu, enrolerLaCompagnie, offreDeLaCompagnie } from './affaires.js';
 import { acquireArtifact } from './artifacts.js';
 import { accrocherAventure, avancerAventure, aventureDef, rumeurs } from './aventures.js';
@@ -215,7 +215,7 @@ function conclureUneAffaire(state: GameState, world: WorldMap, hero: HeroInstanc
   const events: GameEvent[] = [{ type: 'EncounterResolved', hero: hero.uid, encounter: d.id, text: '', effect: {} }];
   if (genre === 'solde') {
     if (choix > 0) return [...events, ...affronterLaGarde(state, world, hero, obj)];
-    return [...events, ...enrolerLaCompagnie(state, hero, obj, Number(solde ?? 0)), ...visitObject(state, world, hero, obj)];
+    return [...events, ...enrolerLaCompagnie(state, hero, obj, Number(solde ?? 0)), ...visitObject(state, world, hero, obj), ...ramasserIci(state, world, hero)];
   }
   if (choix === d.choix.length - 1) {
     dataBag(obj, 'refus')[hero.owner] = true;

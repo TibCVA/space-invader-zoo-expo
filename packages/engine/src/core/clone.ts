@@ -262,6 +262,7 @@ export function cloneCombat(c: CombatState): CombatState {
     ...(c.placement ? { placement: [c.placement[0], c.placement[1]] as [number, number] } : {}),
     ...(c.catapulte ? { catapulte: { ...c.catapulte } } : {}),
     ...(c.assaut ? { assaut: true as const } : {}),
+    ...(c.garde ? { garde: c.garde } : {}),
     ...(c.fuite !== undefined ? { fuite: c.fuite } : {}),
     ...(c.rancon !== undefined ? { rancon: c.rancon } : {}),
   };

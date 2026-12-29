@@ -110,12 +110,12 @@ export function lieu(o: MapObject, faction: 'granit' | 'ermitage', bati: readonl
       return MINES[String(o.data['resource'])] ?? MINES['fer']!;
     case 'ressource': {
       const r = String(o.data['resource'] ?? '');
-      return seul(r ? `ressource-${r}` : 'ressource', 0.68, 0.6);
+      return seul(r ? `ressource-${r}` : 'ressource', 0.98, 0.85);
     }
     case 'artefact':
-      return seul('artefact', 0.6, 0.8);
+      return seul('artefact', 0.84, 1.05);
     case 'coffre':
-      return seul('coffre', 0.62, 0.65);
+      return seul('coffre', 0.86, 0.85);
     case 'garde':
       return { pieces: [], haut: 1.4 };
     case 'garde_frontiere':

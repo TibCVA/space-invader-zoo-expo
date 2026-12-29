@@ -1,7 +1,7 @@
 /** Des événements du moteur aux vignettes : une image, un titre, une phrase. */
 import { ARTIFACTS, BUILDINGS, CREATURES, HEROES, manchette as titreDuFait, type Acte } from '@auvergne/content';
 import { annonceSansCite, OBJECT_KIND_LABELS, weatherName, weatherStory, weekEventOf } from '@auvergne/engine';
-import type { GameEvent, GameSetup, GameState, MapObject, PlayerId, Resources } from '@auvergne/engine';
+import type { ArtifactId, GameEvent, GameSetup, GameState, MapObject, PlayerId, Resources } from '@auvergne/engine';
 import { modeleDe } from '../cite/plan.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 import { couleurDe, imgHeros } from '../ui/bases.js';
@@ -18,10 +18,12 @@ export interface Annonce {
   delta?: Partial<Resources>;
   longue?: boolean;
   son?: CleEffet;
+  /** une pièce trouvée : on la montre en grand, avec ce qu'elle donne */
+  relique?: ArtifactId;
 }
 
 /** Le temps de la lire : trois secondes pour « +500 écus », dix pour un paragraphe, un peu plus quand un cousin parle. Un toucher la congédie avant. */
-export const dureeAnnonce = (a: Annonce): number => Math.min(10_000, Math.max(a.longue ? 4400 : 2600, (a.couleur ? 2400 : 1000) + 38 * (a.titre.length + a.texte.length)));
+export const dureeAnnonce = (a: Annonce): number => Math.min(10_000, Math.max(a.relique ? 5200 : a.longue ? 4400 : 2600, (a.couleur ? 2400 : 1000) + 38 * (a.titre.length + a.texte.length)));
 
 let clefs = 1;
 const vus = new WeakSet<GameEvent>();
@@ -84,7 +86,7 @@ function manchette(o: MapObject, result: string, relique: string | null): { titr
   if (result === 'depot_ouvert') return { titre: `${nomDuLieu(o)} : grille ouverte` };
   return { titre: nomDuLieu(o) };
 }
-const NOMS_D_ARTEFACTS: ReadonlySet<string> = new Set(Object.values(ARTIFACTS).map((a) => a.name));
+const NOMS_D_ARTEFACTS: ReadonlyMap<string, ArtifactId> = new Map(Object.values(ARTIFACTS).map((a) => [a.name, a.id]));
 
 export const annonce = (a: Omit<Annonce, 'clef'>): Annonce => ({ clef: clefs++, ...a });
 
@@ -146,10 +148,12 @@ export function raconter(evs: readonly GameEvent[], i: number, g: GameState, moi
       const gain = Object.keys(delta).length > 0;
       return poser({
         titre,
-        texte: (textes.join(' ') || (gain ? 'De quoi arrondir la fin de semaine.' : 'Rien de plus ici pour aujourd’hui.')) + clin,
+        /* la carte d'une pièce porte déjà son nom en titre */
+        texte: ((relique ? textes.map((t) => (t.startsWith(`${relique} — `) ? t.slice(relique.length + 3) : t)) : textes).join(' ') || (gain ? 'De quoi arrondir la fin de semaine.' : 'Rien de plus ici pour aujourd’hui.')) + clin,
         image: image ?? imageDuLieu(o),
         ...(gain ? { delta } : {}),
-        son: SONS[e.result] ?? 'page',
+        ...(relique ? { relique: NOMS_D_ARTEFACTS.get(relique)! } : {}),
+        son: SONS[e.result] ?? (relique ? 'niveau' : 'page'),
         longue: textes.join(' ').length > 90 || clin !== '',
       });
     }

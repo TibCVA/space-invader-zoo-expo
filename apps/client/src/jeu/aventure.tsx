@@ -1,7 +1,7 @@
 /** L'écran de campagne : ressources, héros, mini-carte, fiches, fin de tour. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { anecdoteDe, BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
-import { HERO_RECALL_COST, computePath, canBuild, dayOf, heroStats, joursAvantLaFin, peuventSEchanger, sermentEnCours, playerIncomeOf, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
+import { HERO_RECALL_COST, armyPower, computePath, canBuild, dayOf, heroStats, joursAvantLaFin, peuventSEchanger, sermentEnCours, playerIncomeOf, regles, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
 import type { ArmyStack, GameState, HeroInstance, HeroUid, MapObject, PlayerId, ResourceKey, Resources, TownState, TownUid, WorldMap } from '@auvergne/engine';
 import type { Cible } from '../carte/aventure.js';
 import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, imgCreature, imgHeros, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
@@ -769,6 +769,7 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
   const revient = objet && h && g.activePlayer === moi ? revisiteDe(g, h, objet).possible : false;
   const cite = objet && (objet.kind === 'ville' || objet.kind === 'village') ? g.towns[String(objet.data['townUid'])] : null;
   const vrai = objet ? anecdoteDe(f.titre) : null;
+  const guette = Boolean(objet?.kind === 'garde' && h && h.owner === moi && regles(g).aguets && armyPower(objet.guard ?? []) > armyPower(h.army));
   const vu = vise.quoi === 'heros' ? g.heroes[vise.uid] : null;
   const cousin = vu && h && vu.owner === moi && vu.uid !== h.uid && g.activePlayer === moi ? vu : null;
   const voisins = Boolean(cousin && h && peuventSEchanger(g, h, cousin));
@@ -790,6 +791,7 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
           <span className={`puce ${TONS_DIFFICULTE[f.difficulte]}`}>
             <Icon name="combat" size={16} /> {LIBELLES_DIFFICULTE[f.difficulte]}
           </span>
+          {guette ? <span className="puce grenat" style={{ marginLeft: 6 }}>Attaque à un pas</span> : null}
         </div>
       ) : null}
       {f.piles.length ? (

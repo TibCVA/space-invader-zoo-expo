@@ -7,6 +7,7 @@ import { effacerNotice, useApp } from '../state/store.js';
 import { Bouton, couleurDe, Cout, Fanion, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { Medaillon } from './dames.js';
+import { Piece } from './eclat.js';
 import { GrandeFin } from './fin.js';
 import { nomNu } from './nouvelles.js';
 import { dureeAnnonce } from './recits.js';
@@ -25,8 +26,8 @@ export function Annonces(): ReactElement {
     <>
       <div className="annonces" role="status" aria-live="polite">
         {l.map((a) => (
-          <div key={a.clef} className="tuile annonce" style={{ '--reste': `${dureeAnnonce(a) - 400}ms` } as CSSProperties}>
-            {a.image ? <img src={a.image} alt="" {...(a.couleur ? { className: 'visage', style: { borderColor: a.couleur } } : {})} /> : a.icone ? <Icon name={a.icone} size={58} /> : null}
+          <div key={a.clef} className={`tuile annonce${a.relique ? ' trouvaille' : ''}`} style={{ '--reste': `${dureeAnnonce(a) - 400}ms` } as CSSProperties}>
+            {a.relique ? <Piece id={a.relique} taille={92} /> : a.image ? <img src={a.image} alt="" {...(a.couleur ? { className: 'visage', style: { borderColor: a.couleur } } : {})} /> : a.icone ? <Icon name={a.icone} size={58} /> : null}
             <div style={{ minWidth: 0 }}>
               <h4>{insecable(a.titre)}</h4>
               <p>{insecable(a.texte)}</p>

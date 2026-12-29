@@ -29,6 +29,7 @@ export { champDeMarche, computePath, pathDays } from './pathfinding.js';
 export { revealFog } from './fog.js';
 export { townIncome, playerIncome, canBuild } from './economy.js';
 export { terrainCost } from './movement.js';
+export { aguets, quiGuette } from './aguets.js';
 
 /* ── Composition (branchement des paquets réels) ────────────────────────── */
 
@@ -95,6 +96,8 @@ export {
   heroAtCell,
   isFootprintBlocked,
   affronterLaGarde,
+  nomDeLaCompagnie,
+  ramasserIci,
   executeMove,
   peuventSEchanger,
   terrainUnder,

@@ -29,7 +29,8 @@ import { Figurine, PIXEL } from '../rendu/figurine.js';
 import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules, type Emission } from '../rendu/particules.js';
-import { Lueurs, type Promis } from './lueurs.js';
+import { Butin, cadre, Guet } from './butin.js';
+import { Lueurs, promesse, TONS, type Promis } from './lueurs.js';
 import type { PostTraitement } from '../rendu/post.js';
 import { blasonDe, rangDuBlason } from '../ui/blason.js';
 
@@ -65,6 +66,9 @@ interface Pose {
   groupe: THREE.Group;
   figurine: Figurine | null;
   assise?: Assise;
+  /** ce qui se ramasse porte un trait clair et son cercle au sol */
+  butin?: Butin;
+  guet?: Guet | undefined;
   taille: number;
   clef: string;
   /** place de son drapeau, à qui il est, et jusqu'où il est hissé */
@@ -331,8 +335,8 @@ export class SceneAventure implements Tableau {
       if (o.kind === 'obstacle') continue;
       /* Un lieu se voit de loin ou n'existe pas : les plus grands ont leur clairière, tous ont une
          rangée libre du côté de la caméra, là où un sapin les cacherait. */
-      const r = o.kind === 'ville' || estGrandeQuete(o) ? 2 : MENUS.has(o.kind) ? 0 : 1;
-      const devant = r + (o.kind === 'garde' || o.kind === 'ressource' ? 0 : 1);
+      const r = o.kind === 'ville' || estGrandeQuete(o) ? 2 : 1;
+      const devant = r + (MENUS.has(o.kind) ? 0 : 1);
       for (const f of [...o.footprint, o.entrance])
         for (let a = -r; a <= devant; a++)
           for (let b = -r; b <= r; b++) {
@@ -779,10 +783,14 @@ export class SceneAventure implements Tableau {
     if (!effet || !p.groupe.visible) {
       p.figurine?.liberer();
       p.assise?.liberer();
+      p.butin?.liberer();
+      p.guet?.liberer();
       p.groupe.removeFromParent();
       return;
     }
     p.assise?.liberer();
+    p.butin?.liberer();
+    p.guet?.liberer();
     if (p.figurine) this.abattre(p.figurine);
     else this.seuils.emporter(p.objet, p.groupe);
     /* la place se libère : le héros s'y range */
@@ -1192,6 +1200,12 @@ export class SceneAventure implements Tableau {
     c.color.set(combat ? 0xff4326 : chemin.length <= atteignables ? 0xffd060 : 0xe0572e).multiplyScalar(2.1);
   }
 
+  /** Les compagnies qui attaqueraient à un pas le héros qu'on mène. */
+  montrerGuets(l: ReadonlySet<ObjectUid>): void {
+    this.guets = l;
+  }
+  private guets: ReadonlySet<ObjectUid> = new Set();
+
   /** Cases accessibles aujourd'hui, en liseré doré ; null pour effacer. */
   montrerPortee(cases: Iterable<number> | null): void {
     const d = this.porteeTex.image.data as Uint8Array;
@@ -1263,6 +1277,7 @@ export class SceneAventure implements Tableau {
     this.pixels = PIXEL.value = clientHeight ? height / clientHeight : 1;
     this.particules.taille(height, this.camera.fov);
     this.lueurs.taille(height, this.camera.fov, this.pixels);
+    cadre.value.set(this.moteur.rendu.domElement.width, height, this.pixels);
   }
 
   get mouvement(): boolean {
@@ -1356,6 +1371,12 @@ export class SceneAventure implements Tableau {
       const s = p.groupe.scale.x;
       if (Math.abs(s - k) > 0.002) p.groupe.scale.setScalar(s + (k - s) * Math.min(1, dt * 8));
       p.figurine?.animer(dt);
+      if (MENUS.has(p.objet.kind) && p.objet.kind !== 'garde') {
+        p.butin ??= new Butin(p.groupe, (x, z) => this.relief.hauteur(x, z), TONS[promesse(p.objet, this.vu as PlayerId, null)?.rang ?? 'ramasser'][0]);
+        p.butin.cerner();
+      }
+      if (this.guets.has(p.objet.uid)) p.guet ??= new Guet(p.groupe, (x, z) => this.relief.hauteur(x, z));
+      else if (p.guet) p.guet = void p.guet.liberer();
       if (!p.figurine) continue;
       p.figurine.contour(0xffd27a, p === this.survole ? 3.5 : 0, 0.7);
       /* son ombre naît quand on la voit : des centaines de gardes attendent hors du champ */
@@ -1417,6 +1438,8 @@ export class SceneAventure implements Tableau {
     for (const p of this.poses.values()) {
       p.figurine?.liberer();
       p.assise?.liberer();
+      p.butin?.liberer();
+      p.guet?.liberer();
     }
     oublier(this.scene);
     for (const f of this.mourants) f.liberer();

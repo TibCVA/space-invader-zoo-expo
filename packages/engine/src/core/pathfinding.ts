@@ -26,11 +26,13 @@ import {
   type GameState,
   type HeroInstance,
   type MapCoord,
+  type MapObject,
   type SkillEffect,
   type WorldMap,
 } from '../types.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, MIN_TERRAIN_COST } from './constants.js';
 import { DIRECTIONS, sameCoord } from './util.js';
+import { aguets } from './aguets.js';
 import { objectAtCell, stepCost } from './movement.js';
 import { worldModule } from './registry.js';
 
@@ -547,13 +549,17 @@ export function computePath(
     cache.trajets.clear();
     cache.revision = pathRevision;
   }
-  const cacheKey = `${hero.uid}|${hero.at.col},${hero.at.row}|${to.col},${to.row}|${state.weather.current}`;
+  /* qui guette dépend de la troupe qu'on mène et de ce qu'on a vu : le trajet retenu aussi */
+  const guettees = aguets(world, state, hero);
+  let guet = guettees.size;
+  for (const i of guettees.keys()) guet = (Math.imul(guet, 31) + i) | 0;
+  const cacheKey = `${hero.uid}|${hero.at.col},${hero.at.row}|${to.col},${to.row}|${state.weather.current}|${guet}`;
   if (cache.trajets.has(cacheKey)) {
     const hit = cache.trajets.get(cacheKey);
     return hit ? { path: hit.path.map((c) => ({ ...c })), costs: hit.costs.slice() } : null;
   }
 
-  const result = computePathUncached(world, state, hero, to, cache);
+  const result = computePathUncached(world, state, hero, to, cache, guettees);
   cache.trajets.set(cacheKey, result);
   return result ? { path: result.path.map((c) => ({ ...c })), costs: result.costs.slice() } : null;
 }
@@ -564,6 +570,7 @@ function computePathUncached(
   hero: HeroInstance,
   to: MapCoord,
   cache: WorldCache,
+  guettees: ReadonlyMap<number, MapObject>,
 ): { path: MapCoord[]; costs: number[] } | null {
   const mods = safeEffects(state, hero);
   const costs = costTableFor(state, world, cache, mods);
@@ -594,6 +601,9 @@ function computePathUncached(
    */
   const arrets = arretsDe(world, state, hero);
   for (const i of arrets.gardes) if (i !== goalIndex) dynamicBlocked.add(i);
+  /* à un pas d'une compagnie plus forte, on ne passe pas : on s'y arrête, et l'on se bat */
+  /* sauf pour aller droit sur elle */
+  for (const [i, o] of guettees) if (i !== goalIndex && !sameCoord(o.entrance, to)) dynamicBlocked.add(i);
   const detour = new Set(dynamicBlocked);
   for (const i of arrets.etapes) if (i !== goalIndex) detour.add(i);
   const parLeDetour = detour.size > dynamicBlocked.size ? chercher(world, cache, startIndex, goalIndex, costs, detour) : null;
@@ -684,6 +694,8 @@ export function champDeMarche(
   }
   const arrets = arretsDe(world, state, hero, brouillard);
   for (const i of arrets.gardes) terme[i] = 1;
+  const guettees = aguets(world, state, hero, brouillard);
+  for (const i of guettees.keys()) terme[i] = 1;
   const depart = hero.at.row * cols + hero.at.col;
 
   /* Des seaux plutôt qu'un tas : large comme le pas le moins cher, un seau ne reçoit plus rien quand
@@ -738,6 +750,14 @@ export function champDeMarche(
   if (barree) {
     const droit = repandre(new Int32Array(cols * rows).fill(-1), terme);
     for (let i = 0; i < dist.length; i++) if (dist[i] < 0) dist[i] = droit[i];
+  }
+  /* ses abords arrêtent la marche, mais on peut toujours aller droit sur celle qui guette */
+  for (const [i, o] of guettees) {
+    const la = o.entrance.row * cols + o.entrance.col;
+    if (dist[i] < 0 || costs[la] === 0) continue;
+    const biais = i % cols !== o.entrance.col && Math.trunc(i / cols) !== o.entrance.row;
+    const c = dist[i] + (biais ? Math.trunc((costs[la] * DIAGONAL_NUM) / DIAGONAL_DEN) : costs[la]);
+    if (dist[la] < 0 || c < dist[la]) dist[la] = c;
   }
   return dist;
 }

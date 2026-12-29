@@ -40,13 +40,22 @@ describe('le serment du comté', () => {
     expect(s).toMatchObject({ phase: 'termine', winner: 'P1' });
   });
 
-  it('se rompt dès qu’une cité est reprise, et tout le compte repart', () => {
+  it('se rompt le matin où une cité manque, et tout le compte repart', () => {
     const s = partie();
     const { cites } = seuilDuSerment(s)!;
     tenir(s, 'P1', cites);
     checkVictory(s);
     s.turn += 13;
+    checkVictory(s);
+    /* perdue puis reprise dans la journée : rien n'est rompu */
     tenir(s, 'P1', cites - 1);
+    expect(textes(s).join()).toContain('perd pied');
+    expect(textes(s)).toEqual([]);
+    expect(sermentEnCours(s)).toMatchObject({ reste: 1, perdPied: true });
+    tenir(s, 'P1', cites);
+    expect(textes(s)).toEqual([]);
+    tenir(s, 'P1', cites - 1);
+    s.turn += 1;
     expect(textes(s).join()).toContain('rompu');
     expect(sermentEnCours(s)).toBeNull();
     tenir(s, 'P1', cites);
@@ -54,6 +63,19 @@ describe('le serment du comté', () => {
     s.turn += 13;
     checkVictory(s);
     expect(s.phase).not.toBe('termine');
+  });
+
+  it('continue pour qui reprend sa cité avant la nuit', () => {
+    const s = partie();
+    const { cites } = seuilDuSerment(s)!;
+    tenir(s, 'P1', cites);
+    checkVictory(s);
+    tenir(s, 'P1', cites - 1);
+    checkVictory(s);
+    tenir(s, 'P1', cites);
+    s.turn += 1;
+    expect(textes(s).join()).toContain('repris pied');
+    expect(sermentEnCours(s)).toMatchObject({ player: 'P1', reste: 13, perdPied: false });
   });
 
   it('demande moins de cités à qui tient la Maison du Trésor', () => {
@@ -65,6 +87,16 @@ describe('le serment du comté', () => {
     tresor.owner = 'P1';
     expect(textes(s).join()).toContain('la Maison du Trésor');
     expect(sermentEnCours(s)?.player).toBe('P1');
+  });
+
+  it('moitié contre moitié, le pays n’est à personne', () => {
+    const s = partie();
+    const { cites, total } = seuilDuSerment(s)!;
+    expect(cites).toBe(Math.ceil(total / 2));
+    tenir(s, 'P1', cites);
+    s.players.P2!.towns = [...s.players.P1!.towns];
+    checkVictory(s);
+    expect(sermentEnCours(s)).toBeNull();
   });
 
   it('ne change ni les parties déjà commencées, ni la partie d’une soirée', () => {

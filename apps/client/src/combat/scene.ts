@@ -1687,10 +1687,11 @@ export class SceneCombat implements Tableau {
   private sansPastille(p: Pile, en: THREE.Vector3): boolean {
     const e = this.ecran(en);
     if (!e) return false;
+    const [large, haut] = this.portrait || this.bas ? [50, 22] : [38, 17];
     return [...this.piles.values()].every((q) => {
       if (q === p || q.morte || !q.place) return true;
       const v = this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position));
-      return !v || Math.abs(v.x - e.x) >= 38 || Math.abs(v.y - e.y) >= 17;
+      return !v || Math.abs(v.x - e.x) >= large || Math.abs(v.y - e.y) >= haut;
     });
   }
 

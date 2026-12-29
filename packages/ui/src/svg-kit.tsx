@@ -94,7 +94,7 @@ export function Materials(props: {
   const { id, keys, radial = [] } = props;
   return (
     <>
-      {keys.map((k) => {
+      {[...new Set(keys)].map((k) => {
         const [hi, base, lo] = MATERIALS[k];
         return (
           <linearGradient key={k} id={`${id}-${k}`} x1="0" y1="0" x2="1" y2="1">

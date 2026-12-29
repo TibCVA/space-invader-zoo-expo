@@ -9,7 +9,7 @@ import { communs } from '../rendu/communs.js';
 
 type Rang = 'visiter' | 'ramasser' | 'combattre' | 'merveille';
 /** couleur, force, éclats par lieu */
-const TONS: Record<Rang, readonly [THREE.Color, number, number]> = {
+export const TONS: Record<Rang, readonly [THREE.Color, number, number]> = {
   visiter: [new THREE.Color(0xffe2a0), 0.8, 2],
   ramasser: [new THREE.Color(0xffb428), 1.15, 2],
   combattre: [new THREE.Color(0xff6a34), 0.8, 2],

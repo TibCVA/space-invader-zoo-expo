@@ -19,6 +19,7 @@ import { getState, poserNotice, useApp } from '../state/store.js';
 import { Bouton, bulle, couleurDe, Cout, Creature, Fanion, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, Portrait, sonner, style } from '../ui/bases.js';
 import { livreeDe } from '../ui/blason.js';
 import { utiliser } from '../ui/magasin.js';
+import { Piece } from './eclat.js';
 import { ConseilDeBataille } from './guide.js';
 import { nomNu } from './nouvelles.js';
 import { regie, type Bilan } from './regie.js';
@@ -799,12 +800,8 @@ export function BilanDeBataille(): ReactElement | null {
                 </span>
               ) : null}
               <Cout cout={butin} signe />
-              {objets.map((a) => (
-                <span key={a} {...bulle(<><strong>{ARTIFACTS[a]?.name}</strong><div className="conte petit">{ARTIFACTS[a]?.lore}</div></>)}>
-                  <Icon name={ARTIFACTS[a]?.icon ?? 'etoile'} size={34} /> {ARTIFACTS[a]?.name}
-                </span>
-              ))}
               {niveau ? <span className="puce bon">Niveau supérieur !</span> : null}
+              {objets.length ? <div className="pieces">{objets.map((a) => <Piece key={a} id={a} taille={66} />)}</div> : null}
             </div>
           ) : null}
         </div>

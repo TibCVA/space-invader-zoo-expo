@@ -873,6 +873,8 @@ export interface CombatState {
   catapulte?: { vise: boolean; cible?: string };
   /** des routiers assiègent la cité : vainqueurs, ils la pillent sans la prendre */
   assaut?: true;
+  /** la compagnie aux aguets qui a fondu sur le héros : elle se tient à côté, et non sous ses pieds */
+  garde?: ObjectUid;
   /** le camp battu a pris la fuite : son capitaine sauve ses trésors */
   fuite?: boolean;
   /** le camp battu a payé pour garder son armée : ce que cela lui a coûté, en écus */

@@ -30,6 +30,8 @@ const Objet = ({ src, nom, or }: { src: string; nom: string; or?: string }): Rea
 
 const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
+export const partDesCites = (bp: number): string => (bp === 5000 ? 'la moitié des cités' : `${numberWord(bp / 1000)} cités sur dix`);
+
 /** Une partie garde ses règles toute sa vie : ces pages disent celles de la partie ouverte, sinon celles du jour. */
 const planches = (r: ReglesDuMoteur): readonly Planche[] => [
   {
@@ -44,7 +46,7 @@ const planches = (r: ReglesDuMoteur): readonly Planche[] => [
     ),
     points: [
       ['banniere', <>Vous menez un clan. Les autres clans sont menés par l’ordinateur, ou par vos cousins.</>],
-      ...(r.serment ? ([['competence_seigneurie', <>Tenir le pays, c’est tenir <b>{numberWord(r.serment.partBp / 1000)} cités sur dix</b>, ou {numberWord(r.serment.avecTresorBp / 1000)} avec la <b>Maison du Trésor</b>. Tout le monde est prévenu : une cité reprise, et le compte repart.</>]] as Planche['points'][number][]) : []),
+      ...(r.serment ? ([['competence_seigneurie', <>Tenir le pays, c’est tenir <b>{partDesCites(r.serment.partBp)}</b>, ou {numberWord(r.serment.avecTresorBp / 1000)} sur dix avec la <b>Maison du Trésor</b>. Tout le monde est prévenu : une cité reprise et gardée jusqu’au matin, et le compte repart.</>]] as Planche['points'][number][]) : []),
       ['sablier', <>Un clan sans cité a <b>sept jours</b> pour en reprendre une (trois dans une soirée). Après, il est éliminé.</>],
       ['cloche', <>Dans la partie d’<b>une soirée</b>, on s’arrête au bout de cinq semaines, et le <b>meilleur conquérant</b> l’emporte.</>],
       ['competence_seigneurie', <>Pendant la partie, touchez <b>la couronne</b> : elle rappelle le but et dit où en est chaque clan.</>],
@@ -123,7 +125,7 @@ const planches = (r: ReglesDuMoteur): readonly Planche[] => [
     ),
     points: [
       ['mine', <>Une mine prise porte vos couleurs. Un adversaire peut vous la reprendre : passez la voir.</>],
-      ['epee', <>{r.gardes ? <>Les gardes se renforcent <b>chaque lundi</b> : n’attendez pas trop. </> : null}Une troupe barre un passage ? On la <b>force</b>, ou on fait <b>le tour</b>.</>],
+      ['epee', <>{r.gardes ? <>Les gardes se renforcent <b>chaque lundi</b> : n’attendez pas trop. </> : null}{r.aguets ? <>Un <b>cercle rouge</b> ? Cette troupe est plus forte que la vôtre : à un pas d’elle, elle attaque. </> : null}Une troupe barre un passage ? On la <b>force</b>, ou on fait <b>le tour</b>.</>],
       ['parchemin', <>Percez les <b>Trois Rochers</b>, trouvez le <b>trésor de Cervières</b>, et passez saluer Mimi au Lac.</>],
     ],
     qui: 'mimi',

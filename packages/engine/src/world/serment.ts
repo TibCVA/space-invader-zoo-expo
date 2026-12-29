@@ -38,6 +38,10 @@ export interface SermentEnCours {
   depuis: number;
   /** jours qui restent aux autres pour l'empêcher */
   reste: number;
+  /** le dernier matin où l'on a compté les cités */
+  vu: number;
+  /** il a perdu le pays dans la journée : il a jusqu'au matin pour le reprendre */
+  perdPied: boolean;
 }
 
 /** À qui le comté s'apprête à prêter serment. Lecture seule. */
@@ -45,8 +49,8 @@ export function sermentEnCours(state: GameState): SermentEnCours | null {
   const r = regleDuSerment(state);
   const note = state.objects[LEDGER_UID]?.data[CLEF];
   if (!r || typeof note !== 'string' || !note) return null;
-  const [player, jour] = note.split(':') as [PlayerId, string];
-  return { player, depuis: Number(jour), reste: Math.max(0, Number(jour) + r.jours - state.turn) };
+  const [player, jour, vu, pied] = note.split(':') as [PlayerId, string, string, string?];
+  return { player, depuis: Number(jour), vu: Number(vu), perdPied: pied !== undefined, reste: Math.max(0, Number(jour) + r.jours - state.turn) };
 }
 
 /** Qui tient le pays ce matin : la part de cités d'abord, la Maison du Trésor ensuite. */
@@ -56,18 +60,31 @@ export function maitreDuPays(state: GameState): PlayerId | null {
   const tenues = (p: PlayerId): number => state.players[p]?.towns.length ?? 0;
   const tresor = treasuryHolder(state);
   const debout = alivePlayers(state);
-  return debout.find((p) => tenues(p) >= seuil.cites) ?? debout.find((p) => p === tresor && tenues(p) >= seuil.avecTresor) ?? null;
+  /* moitié contre moitié, il faut en tenir plus que l'autre, ou tenir le Trésor */
+  const [premier, second] = debout.filter((p) => tenues(p) >= seuil.cites).sort((a, b) => tenues(b) - tenues(a));
+  if (premier && !(second && tenues(second) === tenues(premier))) return premier;
+  return debout.find((p) => p === tresor && tenues(p) >= seuil.avecTresor) ?? null;
 }
 
 /**
  * Ouvre, rappelle ou rompt le serment. Rend le vainqueur quand les jours sont écoulés.
- * Idempotente dans une même journée, comme `checkVictory` qui l'appelle.
+ * Idempotente dans une même journée, comme `checkVictory` qui l'appelle : seul le matin compte.
  */
 export function suivreLeSerment(state: GameState, events: GameEvent[]): PlayerId | null {
   const r = regleDuSerment(state);
   if (!r) return null;
   const avant = sermentEnCours(state);
   const maitre = maitreDuPays(state);
+  const noter = (de: number, perd = false): void => setLedgerString(state, CLEF, `${avant?.player ?? maitre}:${de}:${state.turn}${perd ? ':perd' : ''}`);
+
+  /* on compte les cités le matin : une cité prise et reprise dans la journée ne rompt rien */
+  if (avant && avant.vu === state.turn) {
+    if (avant.player !== maitre && !avant.perdPied) {
+      noter(avant.depuis, true);
+      events.push(notice(null, `${playerName(state, avant.player)} perd pied : si rien n’est repris avant demain matin, le serment du comté sera rompu.`, 'warn'));
+    }
+    return null;
+  }
 
   if (avant && avant.player !== maitre) {
     setLedgerString(state, CLEF, '');
@@ -76,7 +93,7 @@ export function suivreLeSerment(state: GameState, events: GameEvent[]): PlayerId
   if (!maitre) return null;
 
   if (avant?.player !== maitre) {
-    setLedgerString(state, CLEF, `${maitre}:${state.turn}`);
+    setLedgerString(state, CLEF, `${maitre}:${state.turn}:${state.turn}`);
     const n = state.players[maitre]!.towns.length;
     const tresor = n < seuilDuSerment(state)!.cites ? ' et la Maison du Trésor' : '';
     events.push(
@@ -90,6 +107,8 @@ export function suivreLeSerment(state: GameState, events: GameEvent[]): PlayerId
     return null;
   }
 
+  noter(avant.depuis);
+  if (avant.perdPied) events.push(notice(null, `${playerName(state, maitre)} a repris pied avant la nuit : le compte du serment continue.`, 'warn'));
   const reste = avant.reste;
   if (reste <= 0) return maitre;
   const clefDuRappel = `${CLEF}.rappel`;

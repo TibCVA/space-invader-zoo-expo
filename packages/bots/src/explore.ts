@@ -16,6 +16,7 @@ import {
   RESOURCE_VALUE,
   aDecouvrir,
   armySlotsFree,
+  aguets,
   computePath,
   questSatisfied,
   MORCEAUX_REQUIS,
@@ -322,6 +323,7 @@ export function rankTargets(
   const laisse = tete ? laisseSur(world, profile) : 0;
   /* La Trêve tient les capitales fermées ; dans une soirée, on se met en route pour le matin où elle tombe. */
   const fermees = treveJusquau(state);
+  const guettees = aguets(world, state, hero, fog);
   const out: Target[] = [];
 
   /** Journées de marche en millièmes : la journée en cours est déjà payée, les suivantes non. */
@@ -339,6 +341,13 @@ export function rankTargets(
     if (cout < 0) {
       if (t.kind !== 'cite' && t.kind !== 'bourg') return;
       cout = Math.trunc((travelEstimate(state, world, view.player, hero.at, t.at) * 13) / 10);
+    }
+    /* un lieu guetté se paie d'une bataille ; deux d'affilée, c'est trop */
+    const guet = guettees.get(t.at.row * world.cols + t.at.col);
+    if (guet && !place && !t.enemyHero) {
+      if (garde || gardeSupposee > 0) return;
+      garde = guet.guard!;
+      engagement = 'garde';
     }
     const libre = t.kind === 'repli' || t.kind === 'cite' || t.kind === 'heros';
     if (laisse > 0 && !libre && cells(t.at, foyer) > laisse) return;

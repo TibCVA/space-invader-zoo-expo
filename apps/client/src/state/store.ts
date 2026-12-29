@@ -23,6 +23,7 @@ import { useCallback, useRef, useSyncExternalStore } from 'react';
 import {
   applyCommand,
   computePath,
+  nomDeLaCompagnie,
   createGame,
   pathDays,
   heroStats,
@@ -43,7 +44,7 @@ import { construireMonde } from '@auvergne/map/versions';
 import { memeCarte, type SaveSlot } from '@auvergne/protocol';
 import type { Veille } from '@auvergne/bots';
 import { loadSettings } from '../landing/settings.js';
-import { quiBarre } from '../logique/passage.js';
+import { quiBarre, quiGuetteLePassage } from '../logique/passage.js';
 import { jouerTourIa } from './ia.js';
 import { duel, enPersonne } from './duel.js';
 import { Autosave, SLOT_AUTO, decrireEmplacement, garderLeMonde, retenirEnLigne, serialiser } from './persistence.js';
@@ -523,6 +524,11 @@ export function previsualiserChemin(hero: HeroUid, to: MapCoord): boolean {
 
   const trouve = computePath(world, game, instance, to);
   if (!trouve || trouve.path.length === 0) {
+    const guet = quiGuetteLePassage(game, world, instance, to);
+    if (guet) {
+      poser({ pathPreview: null, notice: `${nomDeLaCompagnie(guet)} guettent le passage, et leur troupe vaut mieux que la vôtre. Revenez plus nombreux, ou allez les chercher si vous l’osez.` });
+      return false;
+    }
     const gene = quiBarre(game, world, instance, to);
     const nom = gene ? (HEROES[gene.def]?.name ?? 'Un héros') : null;
     poser({ pathPreview: null, notice: !gene ? 'Aucun chemin ne mène jusque-là.' : gene.owner === instance.owner ? `${nom} occupe le passage. Faites-lui faire un pas de côté d’abord.` : `${nom} barre le passage : il faut l’affronter, ou attendre son départ.` });

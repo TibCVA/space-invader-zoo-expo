@@ -254,7 +254,7 @@ a{color:#ffd879}
 .etiquettes{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;contain:strict}
 .pile{position:absolute;left:0;top:0;min-width:26px;padding:1px 6px 2px;border-radius:5px;text-align:center;white-space:nowrap;font:700 13px/1.25 var(--texte);color:#fff8e4;border:1px solid #f1d48a;background:linear-gradient(#0002,#0009),var(--c);box-shadow:0 1px 4px #000a,inset 0 1px #ffffff30;will-change:transform;font-variant-numeric:tabular-nums}
 .pile::before{content:'';display:inline-block;width:14px;height:15px;margin:-2px 3px -3px -3px;background:var(--ecu) center/contain no-repeat}
-@media (max-width:560px),(max-height:480px){.pile{min-width:19px;padding:0 4px 1px;font-size:11px;border-radius:4px}}
+@media (max-width:560px),(max-height:480px){.pile{min-width:22px;padding:0 5px 1px;font-size:14px}}
 .pile b{font:inherit}
 /* ce qui dure : de petits signes au-dessus du nombre */
 .pile i{position:absolute;left:50%;bottom:calc(100% + 1px);translate:-50% 0;display:flex;gap:1px}
@@ -392,6 +392,8 @@ a{color:#ffd879}
 .page>.corps>.centre{max-width:1120px;margin:0 auto}
 .page>footer{padding:12px calc(18px + var(--hd)) calc(12px + var(--hb)) calc(18px + var(--hg));border-top:1px solid #7a5c2b;background:#0f1621f0;display:flex;gap:12px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
 .choix{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--m,180px)),1fr));gap:10px}
+.lecons>button{text-align:center}.lecons h3{margin-top:6px}
+@media (max-width:560px){.lecons>button{text-align:left;padding:10px 12px 10px 74px;position:relative}.lecons>button>svg{position:absolute;left:12px;top:12px;width:52px;height:52px}.lecons h3{margin:0 0 2px}}
 .carton{display:block;text-align:left;padding:14px 16px;cursor:pointer;color:inherit;font:inherit;width:100%}
 .carton:hover{filter:brightness(1.16)}
 .carton[aria-checked=true],.carton[aria-pressed=true]{border-color:#ffe09a;box-shadow:0 0 0 1px #ffe09a,0 0 22px #ffb83c55;background:linear-gradient(180deg,#38475d,#1a2433)}
@@ -579,6 +581,21 @@ body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.treso
 .aide-troupes.volante{position:absolute;left:0;bottom:calc(100% + 16px);padding:7px 12px;width:max-content;max-width:min(92vw,520px)}
 .abri{position:absolute;left:-5px;top:-5px;padding:2px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9b0,#d9a94c);border:1px solid #fff0c4;line-height:0;pointer-events:none}
 .retour{position:absolute;left:0;right:0;top:50%;translate:0 -70%;text-align:center;font:800 .82em/1.5 var(--texte);color:#ffd9c9;background:#5a1a14e6;border-block:1px solid #d98062;pointer-events:none}
+/* un soleil d'or qui tourne derrière ce qu'on vient de gagner */
+.soleil{position:relative;display:grid;place-items:center;flex:none;width:var(--s);height:var(--s);--r:255,206,104}
+.soleil.s-commun{--r:214,196,160}.soleil.s-rare{--r:120,190,255}.soleil.s-majeur{--r:255,190,70}.soleil.s-relique{--r:255,140,60}
+.soleil>i{position:absolute;inset:-36%;border-radius:50%;background:repeating-conic-gradient(rgba(var(--r),.6) 0 7deg,rgba(var(--r),0) 16deg 30deg);-webkit-mask:radial-gradient(closest-side,#000 30%,#0000 96%);mask:radial-gradient(closest-side,#000 30%,#0000 96%);animation:tourner 26s linear infinite}
+.soleil>i+i{inset:-22%;opacity:.8;animation-duration:17s;animation-direction:reverse}
+.soleil>div{position:relative;display:grid;place-items:center;animation:eclore .55s cubic-bezier(.2,1.5,.4,1) both;filter:drop-shadow(0 4px 8px #000c)}
+@keyframes tourner{to{transform:rotate(1turn)}}
+@keyframes eclore{0%{opacity:0;transform:scale(.3) rotate(-24deg)}100%{opacity:1;transform:none}}
+[data-animations=reduites] .soleil>*{animation:none}
+.promotion{display:flex;align-items:center;justify-content:center;gap:46px;padding:40px 12px 40px 40px}.promotion>div:last-child{min-width:0;max-width:300px}
+.piece{display:flex;align-items:center;gap:20px;min-width:0;padding:4px}.piece strong{display:block;font:700 1.12em/1.15 var(--titre);color:#ffe9b4}.piece>div:last-child{min-width:0;position:relative}
+.rarete{font:600 12px/1.3 var(--texte);letter-spacing:.1em;text-transform:uppercase;color:#d6c4a0}.rarete.t-rare{color:#8fc6ff}.rarete.t-majeur{color:#ffcb5a}.rarete.t-relique{color:#ff9f5a}
+.pieces{flex:1 1 100%;display:grid;gap:14px;padding:12px 6px 6px 14px}
+.trouvaille{flex-wrap:wrap;overflow:hidden;padding:20px 18px 14px 26px;gap:12px}.trouvaille>.piece{flex:1 1 100%}.trouvaille h4{display:none}.trouvaille>.piece+div{position:relative}
+@media (max-width:480px){.promotion{gap:34px;padding:36px 0 34px 30px}.promotion .soleil{--s:100px!important}.promotion .portrait{--t:94px!important}}
 .plus-un{display:block;font-size:1.35em;margin-bottom:4px}
 .conseil-bataille{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0a0f1799;border:1px solid #7a5c2b}.conseil-bataille img{width:52px;height:52px;border-radius:8px;object-fit:cover;object-position:50% 12%;flex:none}
 .alerte-remparts{position:relative;height:clamp(140px,26vh,240px);margin-bottom:14px;border:2px solid #a57a33;border-radius:12px;overflow:hidden;background:#101a2a}.alerte-remparts img{width:100%;height:100%;object-fit:cover;object-position:50% 38%;display:block}.alerte-remparts p{position:absolute;inset:auto 0 0;padding:44px 16px 11px;color:#fff1cf;text-shadow:0 1px 3px #000,0 0 9px #000;background:linear-gradient(0deg,#05080cf2 15%,#05080cb3 55%,#05080c00)}

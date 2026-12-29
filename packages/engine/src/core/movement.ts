@@ -21,7 +21,9 @@ import {
   type WeatherKind,
   type WorldMap,
 } from '../types.js';
+import { aguets } from './aguets.js';
 import { piller } from './assauts.js';
+import { regles } from './regles.js';
 import { captureTown, entrerEnCite, moralDeLaPlace, quitterCite, rangerLaGarnison } from './cites.js';
 import { aLePouvoir, townFortification } from './economy.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, WEATHER_FALLBACK, WEATHER_TERRAIN_PENALTY } from './constants.js';
@@ -223,13 +225,15 @@ function startCombatWith(
   defenseur: { hero: HeroInstance } | { garde: MapObject },
 ): GameEvent[] {
   const chef = 'hero' in defenseur ? defenseur.hero : null;
-  return ouvrir(state, world, hero, {
+  const events = ouvrir(state, world, hero, {
     player: chef?.owner ?? null,
     hero: chef?.uid ?? null,
     town: null,
     army: 'hero' in defenseur ? stacksOf(defenseur.hero.army) : guardArmy(defenseur.garde),
     ...etatDuCamp(state, chef),
   });
+  if ('garde' in defenseur && !sameCoord(defenseur.garde.entrance, hero.at)) state.combat!.garde = defenseur.garde.uid;
+  return events;
 }
 
 /**
@@ -311,6 +315,21 @@ function ouvrir(
   return [{ type: 'CombatStarted', combat: combat.id }];
 }
 
+/** « Les Loups des Brumes » : la troupe la plus nombreuse donne son nom à la compagnie. */
+export function nomDeLaCompagnie(o: MapObject): string {
+  const s = [...(o.guard ?? [])].sort((a, b) => b.count - a.count)[0];
+  const d = s ? content().CREATURES[s.creature] : undefined;
+  return d ? `Les ${d.namePlural}` : 'Ils';
+}
+
+/** La compagnie battue ou ralliée gardait ce sur quoi le héros se tient : il le prend. */
+export function ramasserIci(state: GameState, world: WorldMap, hero: HeroInstance): GameEvent[] {
+  if (!regles(state).aguets || hero.rencontre) return [];
+  const ici = objectAtCell(state, world, hero.at);
+  if (!ici || ici.spent || ici.guard?.length || !sameCoord(ici.entrance, hero.at) || ici.owner === hero.owner || ici.visitedBy?.includes(hero.owner)) return [];
+  return worldModule().visitObject(state, world, hero, ici);
+}
+
 /** On tire l'épée contre la garde d'un lieu. */
 export function affronterLaGarde(state: GameState, world: WorldMap, hero: HeroInstance, garde: MapObject): GameEvent[] {
   return startCombatWith(state, world, hero, { garde });
@@ -340,10 +359,14 @@ export function executeMove(
   let combatStarted = false;
   let rejoint: HeroInstance | null = null;
   let i = 0;
+  /* on n'est attaqué que là où l'on a choisi d'aller : une compagnie découverte en route arrête la marche avant */
+  const connues = aguets(world, state, hero);
+  let guettees = connues;
 
   for (; i < path.length; i++) {
     const next = path[i];
     const cost = costs[i];
+    const ici = next.row * world.cols + next.col;
 
     if (cost >= Number.MAX_SAFE_INTEGER) {
       stopped = 'Le chemin est coupé : la case suivante est infranchissable.';
@@ -380,6 +403,15 @@ export function executeMove(
       break;
     }
 
+    const veille = guettees.get(ici);
+    /* qui va droit sur elle n'est pas surpris : la bataille l'attend au bout */
+    const guet = veille && !sameCoord(veille.entrance, path[path.length - 1]) ? veille : undefined;
+    if (guet && !blocker && (i < path.length - 1 || connues.get(ici) !== guet)) {
+      stopped = `${nomDeLaCompagnie(guet)} guettent, et leur troupe vaut mieux que la vôtre. Un pas de plus, et c’est la bataille.`;
+      barre = true;
+      break;
+    }
+
     // Le pas est payé, quelle que soit la suite.
     hero.movement -= cost;
     costSpent += cost;
@@ -391,6 +423,7 @@ export function executeMove(
     const revealed = revealFog(state, world, hero.owner, hero.at, ctx.vision);
     if (revealed.length > 0) {
       events.push({ type: 'FogRevealed', player: hero.owner, cells: revealed });
+      guettees = aguets(world, state, hero);
     }
 
     // ── Rencontres ────────────────────────────────────────────────────────
@@ -420,6 +453,18 @@ export function executeMove(
     }
 
     const obj = objectAtCell(state, world, next);
+    /* elle garde ce qui l'entoure : on ramasse après l'avoir battue, pas avant */
+    if (guet && !(obj?.guard?.length && sameCoord(obj.entrance, next))) {
+      const parole = worldModule().parlementer?.(state, hero, guet) ?? { events: [], issue: 'combat' };
+      events.push(...parole.events);
+      if (parole.issue !== 'passe') {
+        if (parole.issue === 'combat') events.push(...affronterLaGarde(state, world, hero, guet));
+        combatStarted = parole.issue === 'combat';
+        stopped = combatStarted ? `${nomDeLaCompagnie(guet)} fondent sur vous.` : null;
+        i++;
+        break;
+      }
+    }
     if (obj && sameCoord(obj.entrance, next)) {
       if (obj.guard && obj.guard.length > 0 && !armyIsEmpty(guardArmy(obj))) {
         const parole = worldModule().parlementer?.(state, hero, obj) ?? { events: [], issue: 'combat' };
