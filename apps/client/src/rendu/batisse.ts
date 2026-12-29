@@ -134,13 +134,19 @@ export async function batisse(nom: string, horsCarte = false): Promise<THREE.Mes
 
 const cache = new Map<string, Promise<THREE.BufferGeometry>>();
 
-/** Relit un modèle rangé par `ranger` (tools/lieux3d/atelier.py). */
-export function lireModele(b: ArrayBuffer): THREE.BufferGeometry {
+/** Les colonnes d'un modèle rangé par `ranger` (tools/lieux3d/atelier.py, tools/figures3d/relever.py), à lire dans l'ordre. */
+export function colonnes(b: ArrayBuffer): {
+  readonly ns: number;
+  readonly q: number;
+  colonne(n: number, poser: (i: number, v: number) => void): void;
+  petite(vers: Int8Array | Uint8Array, pas: number, k: number): void;
+  index(): THREE.BufferAttribute;
+} {
   const tete = new DataView(b);
   const [ns, ni, q] = [tete.getUint32(0, true), tete.getUint32(4, true), tete.getFloat32(8, true)];
   const o = new Uint8Array(b, 12);
   let p = 0;
-  /* une colonne d'écarts sur trois octets, signe replié */
+  /* des écarts sur trois octets, signe replié */
   const colonne = (n: number, poser: (i: number, v: number) => void): void => {
     let v = 0;
     for (let i = 0; i < n; i++) {
@@ -155,6 +161,16 @@ export function lireModele(b: ArrayBuffer): THREE.BufferGeometry {
     for (let i = 0; i < ns; i++) vers[i * pas + k] = v = (v + o[p + i]!) & 255;
     p += ns;
   };
+  const index = (): THREE.BufferAttribute => {
+    const t = ns > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    colonne(ni, (i, v) => (t[i] = v));
+    return new THREE.BufferAttribute(t, 1);
+  };
+  return { ns, q, colonne, petite, index };
+}
+
+function lireModele(b: ArrayBuffer): THREE.BufferGeometry {
+  const { ns, q, colonne, petite, index } = colonnes(b);
   const pos = new Float32Array(ns * 3);
   const toile = new Int16Array(ns * 2);
   const nor = new Int8Array(ns * 4);
@@ -165,8 +181,6 @@ export function lireModele(b: ArrayBuffer): THREE.BufferGeometry {
   for (let k = 0; k < 3; k++) petite(nor, 4, k);
   for (let k = 0; k < 4; k++) petite(sorte, 4, k);
   for (let k = 0; k < 3; k++) petite(teinte, 4, k);
-  const index = ns > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-  colonne(ni, (i, v) => (index[i] = v));
   /* positions en mètres dès le départ : la mise à l'échelle, l'ombre et les effets n'ont rien à savoir du rangement */
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -174,7 +188,7 @@ export function lireModele(b: ArrayBuffer): THREE.BufferGeometry {
   g.setAttribute('aToile', new THREE.BufferAttribute(toile, 2));
   g.setAttribute('aSorte', new THREE.BufferAttribute(sorte, 4));
   g.setAttribute('aTeinte', new THREE.BufferAttribute(teinte, 4, true));
-  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.setIndex(index());
   g.computeBoundingBox();
   g.computeBoundingSphere();
   return g;

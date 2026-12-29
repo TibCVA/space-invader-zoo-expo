@@ -64,6 +64,8 @@ const CORPS: Record<Allure, string> = {
     p.y+=abs(sin(uPhase))*.022*uMarche+vie*.01*buste; p.z+=uAssaut*.1;`,
 };
 
+/** Demi-course du pied, en part de la longueur du membre. */
+export const FOULEE = 0.34;
 /**
  * Marionnettes : les peintures s'animent dans leur plan. `o` : point de la toile
  * (x −0,5..0,5, l'avant à droite ; y 0..1), `r` : sa position animée. Chaque membre
@@ -73,11 +75,9 @@ const CORPS: Record<Allure, string> = {
 const PAS = /* glsl */ `uniform vec4 uMembre[4]; uniform vec2 uPied[4];
 vec2 enjambee(vec2 o){ vec2 d=vec2(0.); float w=1e-4;
   for(int i=0;i<4;i++){ float l=uPied[i].x; if(l<=0.) break; vec2 h=uMembre[i].xy,a=uMembre[i].zw-h; float t=dot(o-h,a)/dot(a,a); float k=smoothstep(l*1.7,l*.75,length(o-h-a*clamp(t,0.,1.)))*smoothstep(.05,.95,t);
-    float f=uPhase+uPied[i].y; d+=k*k*length(a)*vec2(sin(f)*FOULEE,max(0.,cos(f))*.24); w+=k; }
+    float f=uPhase+uPied[i].y; d+=k*k*length(a)*vec2(sin(f)*${FOULEE.toFixed(2)},max(0.,cos(f))*.24); w+=k; }
   return d/w; }
 `;
-/** Demi-course du pied, en part de la longueur du membre. */
-const FOULEE = 0.34;
 const PANTIN_COMMUN = /* glsl */ `float pivoter=0.; float corps=smoothstep(.06,.4,o.y); float cape=smoothstep(-.06,-.34,o.x)*smoothstep(.12,.34,o.y); r+=vec2(sin(uT*2.6+o.y*8.),sin(uT*2.1+o.x*10.))*.010*cape*(1.+uMarche*1.8)*uVivant; if(uMarche>.001) r+=enjambee(o)*uMarche*(1.-uLeger);`;
 const PANTINS: Record<Allure, string> = {
   bipede: `r.y+=abs(sin(uPhase))*.028*uMarche*corps;
@@ -147,7 +147,7 @@ interface Toile {
 const DENSITE = 'mix(.74,.86,uNuit)';
 
 /** Clarté minimale d'une peinture : le jour la porte, la nuit la garde lisible, un peu bleutée. */
-const PLANCHER = 'mix(vec3(.1,.095,.09),vec3(.07,.082,.11),uNuit)';
+export const CLARTE = 'mix(vec3(.1,.095,.09),vec3(.07,.082,.11),uNuit)';
 
 /** Points d'image par point d'écran : les traits gardent leur épaisseur quelle que soit la finesse du rendu. */
 export const PIXEL = { value: 1 };
@@ -238,10 +238,35 @@ const membresDe = (a: Anatomie): Pick<Uniformes, 'uMembre' | 'uPied'> => ({
   uPied: { value: Array.from({ length: 4 }, (_, i) => new THREE.Vector2(a.membres[i]?.[4] ?? 0, (a.membres[i]?.[5] ?? 0) * Math.PI * 2)) },
 });
 
+/** La cadence du pas pour une vitesse au sol. */
+export function course(a: Anatomie, hauteur: number, v: number): number {
+  const m = a.membres[0];
+  const pas = m ? 2 * FOULEE * Math.hypot(m[2] - m[0], m[3] - m[1]) * hauteur : 0.2;
+  /* à la course, on quitte la terre entre deux appuis : une foulée porte presque deux fois plus loin que le pas */
+  return THREE.MathUtils.clamp((Math.PI * v) / (pas * 1.8), 5, 19);
+}
+
+/** Ce que la carte et le champ demandent à un héros, qu'il soit peint ou en volume. */
+export interface Personnage {
+  readonly groupe: THREE.Group;
+  readonly hauteur: number;
+  readonly sens: number;
+  marche: boolean;
+  pente: number;
+  orienter(cap: number): void;
+  galoper(v: number): void;
+  contour(couleur: THREE.ColorRepresentation, epais: number, force?: number): void;
+  livree(couleur: THREE.ColorRepresentation): void;
+  pieds(site: number): readonly (readonly [number, number, number, number])[];
+  jouer(g: Geste, surImpact?: () => void, vitesse?: number): Promise<void>;
+  animer(dt: number): void;
+  liberer(): void;
+}
+
 /** La toile d'une créature, telle qu'une figurine la demande. */
 export const peinture = (nom: string, horsCarte = false): Promise<Modele> => charger(nom, { neige: false, horsCarte });
 
-export class Figurine {
+export class Figurine implements Personnage {
   readonly groupe = new THREE.Group();
   /** porte la taille et le sens de toutes les toiles */
   private readonly corps = new THREE.Group();
@@ -320,7 +345,7 @@ export class Figurine {
       horsCarte,
       neige: false as const,
       uniforms: u as unknown as Record<string, THREE.IUniform>,
-      sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}\n#define FOULEE ${FOULEE.toFixed(2)}\nuniform float uLeger,uSouple,uPenche; ${PAS}` : DECL,
+      sommetDecl: m.peint ? `${DECL}${RELIEF.sommetDecl}\nuniform float uLeger,uSouple,uPenche; ${PAS}` : DECL,
       sommet,
       ...(m.peint ? { fragNormale: RELIEF.fragNormale } : {}),
       fragDecl: `${m.peint ? RELIEF.fragDecl : ''}uniform float uMort,uTon,uPropre,uPixel,uFondu; uniform vec4 uEclat,uContour,uLivree,uPeint; varying float vHaut; float bordMort; vec3 part=vec3(1.,0.,0.);`,
@@ -328,7 +353,7 @@ export class Figurine {
       /* chez une peinture : un plancher de clarté pour que l'ombre et la nuit ne la noient pas, puis le soleil qui prend le bord tourné vers lui */
       fragEmission: /* glsl */ `totalEmissiveRadiance+=vec3(1.,.45,.12)*bordMort*3.5+uEclat.rgb*uEclat.a*.5; ${m.peint
         ? `{ vec2 rl=texture2D(uRelief,vToile).gb; float bord=pow(1.-rl.x,1.5); vec3 so=(viewMatrix*vec4(uSoleilDir,0.)).xyz; float contre=bord*max(0.,dot(normal,normalize(so*vec3(1.,1.,.3))));
-          totalEmissiveRadiance+=diffuseColor.rgb*(${PLANCHER}+uSoleilCol*contre*.22); totalEmissiveRadiance+=diffuseColor.rgb*rl.y*uPropre*(.35+uNuit*1.5)*(.88+.12*sin(uT*3.1+vToile.y*9.)); }`
+          totalEmissiveRadiance+=diffuseColor.rgb*(${CLARTE}+uSoleilCol*contre*.22); totalEmissiveRadiance+=diffuseColor.rgb*rl.y*uPropre*(.35+uNuit*1.5)*(.88+.12*sin(uT*3.1+vToile.y*9.)); }`
         : '{ vec3 vv=normalize(cameraPosition-vMonde); float fr=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),2.4); totalEmissiveRadiance+=uSoleilCol*fr*.05; }'}`,
       fragFin: `${m.peint ? `outgoingLight=outgoingLight*${DENSITE}+.003;` : ''} outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a); ${m.peint ? 'outgoingLight=outgoingLight*part.x+vec3(.016,.012,.012)*part.y+uContour.rgb*part.z; diffuseColor.a*=uFondu;' : ''}`,
     };
@@ -506,10 +531,7 @@ export class Figurine {
 
   /** La cadence qui convient à une vitesse au sol, en unités par seconde : le pied qui porte recule d'autant qu'on avance. */
   galoper(v: number): void {
-    const m = this.anatomie.membres[0];
-    const course = m ? 2 * FOULEE * Math.hypot(m[2] - m[0], m[3] - m[1]) * this.hauteur : 0.2;
-    /* à la course, on quitte la terre entre deux appuis : une foulée porte presque deux fois plus loin que le pas */
-    this.vitesse = THREE.MathUtils.clamp((Math.PI * v) / (course * 1.8), 5, 19);
+    this.vitesse = course(this.anatomie, this.hauteur, v);
   }
 
   /** 1 si la figure regarde à droite de l'écran, −1 sinon. */

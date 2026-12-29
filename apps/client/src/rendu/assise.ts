@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { communs } from './communs.js';
-import type { Figurine } from './figurine.js';
+import type { Personnage } from './figurine.js';
 
 const [NX, NZ, LX, LZ] = [10, 8, 1.35, 1.05];
 const SOMMETS = (NX + 1) * (NZ + 1);
@@ -66,7 +66,7 @@ export class Assise {
   }
 
   /** Suit la figure ; tant qu'elle ne bouge pas, rien n'est recalculé. `groupe` porte la nappe et la figure. */
-  poser(f: Figurine, groupe: THREE.Object3D, azimut: number, site: number): void {
+  poser(f: Personnage, groupe: THREE.Object3D, azimut: number, site: number): void {
     const p = f.groupe.position;
     const [x0, z0] = [groupe.position.x + p.x, groupe.position.z + p.z];
     const sens = f.sens * 100 + azimut + Math.round(site * 20) * 10;

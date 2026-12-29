@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Ambiance } from './rendu/ambiance.js';
 import { ficheBatie, reglerMatieres } from './rendu/batisse.js';
 import { attitudesDe, cavalier, morphologie } from './rendu/bestiaire.js';
+import { Cavalier } from './rendu/cavalier.js';
 import { communs, habiller } from './rendu/communs.js';
 import { Figurine, type Geste } from './rendu/figurine.js';
 import { dessin, exemplaire, Garderobe } from './rendu/modeles.js';
@@ -173,4 +174,43 @@ async function attitudes(noms: string[]): Promise<string> {
   }
   return t.toDataURL('image/jpeg', 0.9);
 }
-Object.assign(window, { detourer, planche, attitudes });
+
+/** Un cavalier en volume, comme sur la carte : sa peinture d'abord, puis cinq caps, le galop, la nuit. */
+const CAPS: readonly (readonly [titre: string, cap: number, galop: boolean, heure: number])[] = [['à droite', 90, false, 0.3], ['vers nous', 35, false, 0.3], ['de face', 0, false, 0.3], ['au loin', 145, false, 0.3], ['à gauche', -90, true, 0.3], ['galop', 90, true, 0.42], ['nuit', 60, false, 1]];
+async function cavaliers(noms: string[], teinte = '#b03324', site = 48): Promise<string> {
+  const t = document.createElement('canvas');
+  [t.width, t.height] = [COTE * 8, COTE * noms.length];
+  const g = t.getContext('2d')!;
+  g.font = '15px sans-serif';
+  g.fillStyle = '#fff';
+  canevas.style.width = canevas.style.height = `${COTE}px`;
+  moteur.redimensionner();
+  for (const [i, nom] of noms.entries()) {
+    const { morpho } = cavalier(nom.slice(6), 'ermitage', false);
+    for (const [j, [titre, cap, galop, heure]] of [['peinture', 90, false, 0.3] as const, ...CAPS].entries()) {
+      ambiance.heure = heure;
+      ambiance.appliquer(true);
+      const f = await (j ? Cavalier : Figurine).creer(nom, morpho);
+      f.livree(teinte);
+      f.contour(teinte, 2.4, 0.5);
+      f.marche = galop;
+      f.orienter((cap * Math.PI) / 180);
+      groupe.clear();
+      groupe.add(f.groupe);
+      for (let s = 0; s < 0.6 + j * 0.05; s += 1 / 60) f.animer(1 / 60);
+      const h = morpho.hauteur;
+      const a = (site * Math.PI) / 180;
+      camera.position.set(0, h * 0.45 + Math.sin(a) * h * 2.3, Math.cos(a) * h * 2.3);
+      camera.lookAt(0, h * 0.42, 0);
+      ambiance.portee = h * 2;
+      ambiance.suivre(groupe.position);
+      camera.updateMatrixWorld();
+      for (let n = 0; n < 2; n++) moteur.image(0.01);
+      g.drawImage(canevas, j * COTE, i * COTE, COTE, COTE);
+      g.fillText(`${j ? '' : `${nom} : `}${titre}`, j * COTE + 8, i * COTE + 20);
+      f.liberer();
+    }
+  }
+  return t.toDataURL('image/jpeg', 0.92);
+}
+Object.assign(window, { detourer, planche, attitudes, cavaliers });

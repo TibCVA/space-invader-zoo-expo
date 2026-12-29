@@ -20,7 +20,8 @@ import { batisse, ficheBatie } from '../rendu/batisse.js';
 import { attitudesDe, cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, vue } from '../rendu/communs.js';
 import { Feux } from '../rendu/feux.js';
-import { Figurine, PIXEL, type Attitude } from '../rendu/figurine.js';
+import { Cavalier } from '../rendu/cavalier.js';
+import { Figurine, PIXEL, type Attitude, type Personnage } from '../rendu/figurine.js';
 import { exemplaire, Garderobe } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
@@ -166,7 +167,7 @@ export class SceneCombat implements Tableau {
   private battement = 0;
   private ombre = 0;
   private libere = false;
-  private readonly heros: Figurine[] = [];
+  private readonly heros: Personnage[] = [];
   private readonly y0: number;
   private readonly brume: THREE.DataTexture;
   private readonly contacts: Contacts;
@@ -308,7 +309,7 @@ export class SceneCombat implements Tableau {
     for (const [h, cote] of chefs) {
       if (!h || (c.siege && cote === 1)) continue;
       const { nom, morpho } = cavalier(h.def, g.players[h.owner]?.faction ?? 'granit', true);
-      void Figurine.creer(nom, morpho, true).then((f) => {
+      void Cavalier.creer(nom, morpho, true).then((f) => {
         if (s.libere) return f.liberer();
         const x = CX + cote * PAS * 9.6;
         const z = CZ - RANG * 4.2;
@@ -1727,7 +1728,7 @@ export class SceneCombat implements Tableau {
   }
 
   /** L'ombre de contact : une nappe sous le corps, un noir plus serré sous chaque pied. */
-  private asseoir(f: Figurine, en: THREE.Vector3, k: number, force: number): void {
+  private asseoir(f: Personnage, en: THREE.Vector3, k: number, force: number): void {
     const [co, si] = [Math.cos(vue.azimut), Math.sin(vue.azimut)];
     this.contacts.poser(en.x, en.z, f.hauteur * 0.44 * k, 0.8 * force, vue.azimut);
     for (const [x, z, r, appui] of f.pieds(this.site)) this.contacts.poser(en.x + (x * co + z * si) * k, en.z + (z * co - x * si) * k, r * k, force * appui, vue.azimut);

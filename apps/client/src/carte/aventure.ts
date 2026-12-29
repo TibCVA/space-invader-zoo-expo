@@ -26,7 +26,8 @@ import { cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
 import { Assise } from '../rendu/assise.js';
 import { enEtoffe, geoGonfanon, teindre } from '../rendu/etoffes.js';
-import { Figurine, PIXEL } from '../rendu/figurine.js';
+import { Cavalier } from '../rendu/cavalier.js';
+import { Figurine, PIXEL, type Personnage } from '../rendu/figurine.js';
 import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules, type Emission } from '../rendu/particules.js';
@@ -90,7 +91,7 @@ interface Depart {
 
 interface Jeton {
   groupe: THREE.Group;
-  fig: Figurine | null;
+  fig: Personnage | null;
   assise: Assise;
   at: MapCoord | null;
   pos: THREE.Vector3;
@@ -976,7 +977,7 @@ export class SceneAventure implements Tableau {
         const jet = j;
         const faction = g.players[h.owner]?.faction ?? 'granit';
         const { nom, morpho } = cavalier(h.def, faction, false);
-        void Figurine.creer(nom, morpho).then((f) => {
+        void Cavalier.creer(nom, morpho).then((f) => {
           if (this.jetons.get(h.uid) !== jet) {
             f.liberer();
             return;
