@@ -27,5 +27,5 @@ Mesuré le 29 décembre sur 30 grandes guerres entre ordinateurs, cinq bannière
 
 ## Ce qui manque encore
 
-- Les dessins de la livraison 2 sont en place : un coup et une chute pour chaque troupe et chaque bête d'en bas, une monture par chef (bouc, loup, blaireau, renard, lièvre, jument, taupe, loutre). Restent les volumes de ces huit montures, en calcul (`tools/figures3d/LISEZMOI.md`).
+- Les dessins de la livraison 2 sont en place : un coup et une chute pour chaque troupe et chaque bête d'en bas, une monture par chef (bouc, loup, blaireau, renard, lièvre, jument, taupe, loutre). Les huit chefs ont aussi leur vrai volume sur la carte (`tools/figures3d/LISEZMOI.md`).
 - Aucune cité neutre de la carte n'est aux Fades : il faudrait une nouvelle version de la carte.

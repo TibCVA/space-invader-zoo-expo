@@ -172,7 +172,11 @@ def assouplir(M, masque, tours=240):
 # les héros dont la peinture s'étire pour épouser la silhouette de leur volume
 SOUPLES = {'heros_vaure', 'heros_liancade', 'heros_fadou', 'heros_grelotin', 'heros_brezonne', 'heros_darbonne', 'heros_durolle'}
 # une tête que la forme tourne ou grossit autrement que la peinture : où elle est peinte (part de la toile), de combien de degrés la reprendre, sa taille peinte pour 1 de volume, et où prendre la couleur des cheveux (rien : coiffé)
-TETES = {'heros_lise': (.556, .145, -20, .82, .548, .098), 'heros_vaure': (.465, .155, -30, .92, .41, .11), 'heros_grelotin': (.55, .235, -55, 1)}
+TETES = {'heros_lise': (.556, .145, -20, .82, .548, .098), 'heros_vaure': (.465, .155, -30, .92, .41, .11), 'heros_grelotin': (.55, .235, -55, 1), 'heros_brezonne': (.555, .165, -30, 1, .595, .137)}
+# une lance que la forme tient un peu autrement : son talon et sa pointe sur la forme, puis sa ligne sur la peinture
+HAMPES = {'heros_brezonne': ((.238, .457), (.916, .168), (.1695, .497), (.453, .36), (.609, .279), (.797, .1875), (.894, .1453))}
+# une robe noire sous une lumière dorée : ses reflets y feraient des zébrures. Où prendre la vraie couleur de la robe, et jusqu'où va l'arrière-main (part de la longueur)
+SOMBRES = {'heros_brezonne': (.66, .58, .45)}
 
 
 def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
@@ -214,15 +218,32 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     if nom in TETES: miroir *= 1 - part; envers *= 1 - part; mince *= 1 - part
     # à côté du dessin, on ne trouverait que son liseré de lumière, étiré : mieux vaut deviner
     if nom in SOUPLES: glisse = assouplir(tracer(face, ef, 256)[1] >= 0, masque); p, mp = glisse(p), glisse(mp)
+    hampe = np.zeros(N, bool)
+    if nom in HAMPES:
+        va, vb, *peinte = (np.array([x - .5, 1 - y]) for x, y in HAMPES[nom]); peinte = np.array(peinte); q0 = toile(ev); d = vb - va; L = np.linalg.norm(d); d /= L; bis = np.array([-d[1], d[0]])
+        sur_ligne = lambda x: ((x[:, :2] - va) @ d / L, (x[:, :2] - va) @ bis); t, e = sur_ligne(q0); k = np.linspace(.03, .97, 48); a, b = np.zeros(2), np.zeros(2)
+        # son axe : ce qui passe devant tout le reste, le long de sa ligne, sans la main qui la serre
+        for large in (.03, .024, .018, .018):
+            pas = [(x, q0[o, 2].max(), np.median(e[o][q0[o, 2] > q0[o, 2].max() - .012])) for x in k for o in [(np.abs(t - x) < .015) & (np.abs(e - np.polyval(b, t)) < large)] if o.sum() > 3]; x, zz, ee = np.array(pas).T
+            ok = np.ones(len(x), bool)
+            for _ in range(5): a, b = np.polyfit(x[ok], zz[ok], 1), np.polyfit(x[ok], ee[ok], 1); m = np.abs(np.polyval(a, x) - zz) + np.abs(np.polyval(b, x) - ee); ok = m <= max(np.percentile(m, 70), .004)
+        t, e = sur_ligne(toile(lv)); e = e - np.polyval(b, t); ray = np.where(t > .8, .036, .02); prof_l = toile(lv)[:, 2] - np.polyval(a, t) + .009; hampe = (t > -.03) & (t < 1.03) & (np.hypot(e, prof_l) < ray)
+        print(f'   hampe : {hampe.sum()} points, écart {m[ok].max():.3f}, décalage {b.round(3)}, profondeur {a.round(3)}')
+        # chaque point à la même hauteur de la lance peinte, bien au milieu de son bois
+        pl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(peinte, axis=0), axis=1))]; o = np.where(t > .8, 1, .4) * e; p[hampe, :2] = np.stack([np.interp(t, pl / pl[-1], peinte[:, c]) for c in (0, 1)], 1)[hampe] + (o[:, None] * bis)[hampe]
     uv1, dehors = ajuster(np.stack([p[:, 0] + .5, 1 - p[:, 1]], 1), masque); uv2, dehors2 = ajuster(np.stack([mp[:, 0] + .5, 1 - mp[:, 1]], 1), masque)
     dedans, dedans2 = (np.clip((9 - d) / 5, 0, 1) for d in (dehors, dehors2)); vu *= dedans; mince *= dedans; envers *= dedans; miroir *= dedans2
     # l'autre flanc quand les deux se répondent ; sinon la peinture vue au travers, comme sur un calque
     sur = np.maximum(vu, mince); w2 = etaler(miroir * (1 - sur), lf, N, 2); w1 = np.minimum(etaler(np.maximum(sur, envers * (1 - miroir)), lf, N, 2), 1 - w2)
     fr = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - .12) / .4, 0, 1)); w1, w2 = fr(w1), fr(w2)
+    w1[hampe], w2[hampe] = 1, 0
 
     # 3. le reste emprunte sa couleur à ses voisins bien vus
     rgb = deborder(im[..., :3].astype(float), nd.binary_erosion(im[..., 3] > 200, iterations=2)); rel = np.array(Image.open(pathlib.Path(peinture).parent / 'relief' / pathlib.Path(peinture).name).convert('RGBA').resize((W, H)))[..., 2].astype(float)
     doux = np.stack([nd.gaussian_filter(rgb[..., k], 3.5) for k in range(3)] + [nd.gaussian_filter(rel, 2)], -1); en = lambda uv: doux[np.clip((uv[:, 1] * H).astype(int), 0, H - 1), np.clip((uv[:, 0] * W).astype(int), 0, W - 1)]
+    if nom in SOMBRES:
+        ru, rv, fin = SOMBRES[nom]; robe = en(np.array([[ru, rv]]))[0]; print('   robe', robe.round()); bete = np.clip((.5 - (hy - y0) / (y1 - y0)) / .05, 0, 1) * np.clip((x0 + fin * (x1 - x0) - hx) / .04, 0, 1) * ~hampe
+        for w_, uv_ in ((w1, uv1), (w2, uv2)): k = en(uv_); w_ *= 1 - bete * (k[:, 3] < 110) * np.clip((k[:, :3].sum(1) / robe[:3].sum() - 1.25) / .4, 0, 1)
     s = np.maximum(w1 + w2, 1e-6)[:, None]; c = (en(uv1) * w1[:, None] + en(uv2) * w2[:, None]) / s; bons = np.where(w1 + w2 > .6)[0]
     d, i = cKDTree(np.column_stack([lv[bons], n[bons] * .05])).query(np.column_stack([lv, n * .05]), k=40, workers=4); w = 1 / (d + .006) ** 2; tissu = c[:, 3] > 110
     # le bord du dessin porte un liseré de lumière chaude : on emprunte à la robe, vue bien en face, plutôt qu'à lui
@@ -240,9 +261,12 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     chair = (moy[:, 3] > .5) & ((moy[:, 1] < .9 * moy[:, 0]) | (moy[:, 2] > .75 * moy[:, 0]))  # un visage, une guimpe : à la tête, seul un vrai reflet de l'étoffe compte
     # un reflet est entouré d'étoffe ; un bâton, une lame ne la touchent que d'un bout
     bout = np.concatenate([lf[:, [0, 1]], lf[:, [1, 2]], lf[:, [2, 0]]]); bout = np.r_[bout, bout[:, ::-1]]; bout = bout[~de[bout[:, 0]]]; cerne = np.bincount(ilot[bout[:, 0]], de[bout[:, 1]], N) / np.maximum(np.bincount(ilot[bout[:, 0]], minlength=N), 1)
-    de |= (np.bincount(ilot, minlength=N) < N * .012)[ilot] & ~chair[ilot] & (cerne > .12)[ilot]
+    de &= ~hampe; de |= ~hampe & (np.bincount(ilot, minlength=N) < N * .012)[ilot] & ~chair[ilot] & (cerne > .12)[ilot]
     w = w * np.where(tissu[bons[i]] == de[:, None], 1, 1e-4)
     c = (c[bons[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True); c[:, :3] = etaler(c[:, :3], lf, N, 1); c[:, 3] = etaler(np.where(de, 255., 0.), lf, N, 1)
+
+    if nom in SOMBRES:
+        k = c[:, :3].sum(1, keepdims=True); k = c[:, :3] * np.minimum(1, robe[:3].sum() * 1.15 / np.maximum(k, 1)); g = (bete * (1 - c[:, 3] / 255))[:, None]; c[:, :3] = c[:, :3] * (1 - g) + (.35 * k + .65 * robe[:3]) * g
 
     if len(TETES.get(nom, ())) > 4:  # le crâne que le peintre ne voit pas est tout en cheveux
         k = (part * (1 - np.clip(w1 + w2, 0, 1)) * np.clip((n[:, 1] + .75) / .3, 0, 1))[:, None]; c[:, :3] = c[:, :3] * (1 - k) + en(np.array([TETES[nom][4:]]))[0, :3] * k; c[:, 3] *= 1 - k[:, 0]
@@ -251,7 +275,11 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     k = q[3]; bas = np.percentile(lv[:, 1], .2); membres = []
     An = A * k
     for hx, hy, px, py, large, phase in lire(pathlib.Path(__file__).parents[2] / 'apps/client/src/rendu/anatomie.ts', nom)['membres']:
-        o = np.hypot(p[:, 0] - px, p[:, 1] - py) < large * 1.1
+        # une patte levée plus haut sur la forme que sur la peinture : on cherche un peu plus loin
+        for pres in (1.1, 1.6, 2.2, 3):
+            o = np.hypot(p[:, 0] - px, p[:, 1] - py) < large * pres
+            if o.sum() >= 4: break
+        if pres > 1.1: print(f'   patte cherchée à {pres} largeurs', px, py)
         if o.sum() < 4: print('   patte introuvable', px, py); continue
         devant = p[o, 2].max(); o &= p[:, 2] > devant - .1; pied = lv[o].mean(0)
         # la hanche : à sa place sur la peinture, dans le plan de sa patte

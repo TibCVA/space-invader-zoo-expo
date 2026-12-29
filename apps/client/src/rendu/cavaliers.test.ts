@@ -11,10 +11,9 @@ import { FICHES } from './cavalier.js';
 const PUBLIC = new URL('../../public/', import.meta.url);
 
 describe('les cavaliers en volume', () => {
-  it('chaque héros des deux clans du dessus a le sien', () => {
-    const heros = HERO_LIST.filter((h) => h.faction !== 'fades');
-    expect(heros.length).toBe(21);
-    for (const h of heros) expect(FICHES[`heros_${h.id}`], h.id).toBeDefined();
+  it('chaque héros a le sien', () => {
+    expect(HERO_LIST.length).toBe(29);
+    for (const h of HERO_LIST) expect(FICHES[`heros_${h.id}`], h.id).toBeDefined();
   });
 
   it.each(Object.entries(FICHES))('%s : le fichier est le bon, léger, et ses pattes sont repérées', (nom, f) => {
