@@ -145,7 +145,17 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     t0 = time.time(); z = np.load(forme); v = z['v'].astype(float); f = z['f'].astype(np.int64)
     v = np.stack([-v[:, 1], v[:, 2], -v[:, 0]], 1); v, f = composantes(v, f, .002)
     im = np.array(Image.open(peinture).convert('RGBA')); H, W = im.shape[:2]; masque = nd.binary_opening(im[..., 3] > 128)
-    q, note = caler(v, f, masque); print(f'{nom} : lacet {np.degrees(q[0]):.0f}°, site {np.degrees(q[1]):.0f}°, roulis {np.degrees(q[2]):.0f}°, taille {q[3]:.2f}, ressemblance {note:.3f}', flush=True)
+    q, note = caler(v, f, masque)
+    if note < .8:  # la forme sort parfois tournée d'un ou deux quarts de tour : on garde le sens qui ressemble
+        for k in (1, 2, 3):
+            w = v @ rot(np.pi / 2 * k, 0, 0).T; r, n2 = caler(w, f, masque)
+            if n2 > note + .01: q, note, mieux = r, n2, w
+        v = locals().get('mieux', v)
+    # l'échine dans l'axe de la marche : la forme sort parfois de biais ; de ses deux bouts, l'avant est celui que le peintre voit venir à droite
+    bas = v[v[:, 1] < np.percentile(v[:, 1], 45)]; e = bas[:, [0, 2]] - bas[:, [0, 2]].mean(0); a = np.linalg.eigh(e.T @ e)[1][:, 1]; biais = np.arctan2(a[1], a[0]) % np.pi
+    biais = min((biais + np.pi * k for k in (-2, -1, 0, 1)), key=lambda b: abs(q[0] - b + np.radians(35)))
+    if abs(biais) > np.radians(9): v = v @ rot(biais, 0, 0).T; q = np.array([q[0] - biais, *q[1:]])
+    print(f'{nom} : lacet {np.degrees(q[0]):.0f}°, site {np.degrees(q[1]):.0f}°, roulis {np.degrees(q[2]):.0f}°, taille {q[3]:.2f}, ressemblance {note:.3f}', flush=True)
     ev, ef = enveloppe(v, f); ev = lisser(ev, ef, 6); ev, ef = composantes(ev, ef, .003); hn = normales(ev, ef); n0 = len(ef)
     A = rot(*q[:3]); T = np.array([q[4], q[5], 0]); toile = lambda x: (x @ A.T) * q[3] + T; face = toile(ev)
     lv, lf = ev.astype(np.float32), ef.astype(np.int32)
@@ -164,6 +174,10 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     corps = lv[(lv[:, 1] > np.percentile(lv[:, 1], 25)) & (lv[:, 1] < np.percentile(lv[:, 1], 55))]; axe = (np.percentile(corps[:, 2], 4) + np.percentile(corps[:, 2], 96)) / 2
     mv = lv * [1, 1, -1] + [0, 0, 2 * axe]; mn = n * [1, 1, -1]; mp = toile(mv); mz = mn @ A.T; mfond = Zf[cadre(mp)] - mp[:, 2]
     miroir = np.clip((mz[:, 2] - .22) / .2, 0, 1) * np.clip((.11 - np.abs(mfond)) / .04, 0, 1)
+    # sauf le visage : il n'y en a qu'un. Autour de la tête du cavalier, ce qu'on ne voit pas n'est que chevelure ou capuche
+    hx, hy = lv[:, 0], lv[:, 1]; x0, x1 = np.percentile(hx, [2, 98]); y0, y1 = hy.min(), np.percentile(hy, 99.5)
+    seul = np.clip(((hy - y0) / (y1 - y0) - .62) / .08, 0, 1) * np.clip((.15 - np.abs((hx - (x0 + x1) / 2) / (x1 - x0))) / .04, 0, 1)
+    miroir *= 1 - seul; envers *= 1 - seul
     # l'autre flanc quand les deux se répondent ; sinon la peinture vue au travers, comme sur un calque
     sur = np.maximum(vu, mince); w2 = etaler(miroir * (1 - sur), lf, N, 2); w1 = np.minimum(etaler(np.maximum(sur, envers * (1 - miroir)), lf, N, 2), 1 - w2)
     fr = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - .12) / .4, 0, 1)); w1, w2 = fr(w1), fr(w2)

@@ -11,7 +11,7 @@ export function Medaillon({ de, taille = 84 }: { de: DoyenneId; taille?: number 
   return <img className={`medaillon ${de}`} src={imgRonde(de)} alt={DOYENNES[de].name} width={taille} height={taille} style={{ width: taille, height: taille }} />;
 }
 
-/** Mimi, au milieu des deux clans et au-dessus d'eux. On la touche, elle a toujours quelque chose à dire. */
+/** Mimi, au milieu des clans et au-dessus d'eux. On la touche, elle a toujours quelque chose à dire. */
 export function MimiPreside(): ReactElement {
   const d = DOYENNES.mimi;
   const [i, setI] = useState(() => Math.floor(Math.random() * d.mots.length));

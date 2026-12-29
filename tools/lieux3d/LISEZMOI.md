@@ -8,6 +8,7 @@ Chaque lieu de la carte est un petit programme Python qui assemble des pièces (
 | `atelier.py` | l'établi : la classe `Ouvrage`, ses primitives et sa finition |
 | `exemples.py`, … | les lieux eux-mêmes, une fonction par modèle |
 | `lieux_cites.py` | les cités, pièce par pièce : la cour, les maisons, les hôtels de ville, les cinq couches de l'enceinte et le donjon de chaque camp |
+| `lieux_fades.py` | la cité des Fades, pièce par pièce comme les deux autres : granit sombre, cuivre, cascade et champignons |
 | `monuments.py` | les douze monuments des pays, un par région : `carte/monuments.ts` leur trouve une place où personne ne marche |
 | `signes.py` | les petits riens semés au bord des chemins (moutons, gerbes, ruches), 500 triangles au plus : `carte/signes.ts` les sème, `carte/pays.ts` dit où |
 | `dessous.py` | le Pays d'En-Bas : la descente, la remontée, les cristaux, les champignons, les lieux et les monuments de grotte ; leurs vignettes (`carte/descente.webp`, `carte/remontee.webp`) sortent de `window.detourer` dans l'atelier |
@@ -19,6 +20,7 @@ python tools/lieux3d/exemples.py auberge            # Python avec numpy et bpy (
 npx vite --port 5174                                # dans apps/client
 node tools/lieux3d/voir.mjs sortie.jpg auberge source      # vue de jeu, deux vues de près, la nuit
 node tools/lieux3d/voir.mjs sortie.jpg --detail auberge    # six angles
+node tools/lieux3d/voir.mjs sortie.jpg --villes fades granit      # une cité entière en six étapes, --nuit pour la nuit
 ```
 
 ## Règles de style

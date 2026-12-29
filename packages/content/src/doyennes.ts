@@ -22,7 +22,7 @@ export const DOYENNES: Readonly<Record<DoyenneId, Doyenne>> = {
     name: 'Mimi',
     title: 'Comtesse du Forez',
     devise: 'Battez-vous si vous voulez, mais on passe à table à midi.',
-    bio: 'Elle règne sur le Forez depuis son manoir du Lac. Les deux clans se disputent le comté ; Mimi, elle, l’a déjà. Elle le laissera au dernier debout, à condition qu’il ait mis une veste. Aucun cousin n’a jamais gagné une discussion contre elle. Paul prétend que si. Paul n’était pas là.',
+    bio: 'Elle règne sur le Forez depuis son manoir du Lac. Les trois clans se disputent le comté ; Mimi, elle, l’a déjà. Elle le laissera au dernier debout, à condition qu’il ait mis une veste. Aucun cousin n’a jamais gagné une discussion contre elle. Paul prétend que si. Paul n’était pas là.',
     mots: [
       'Battez-vous si vous voulez, mais on passe à table à midi.',
       'Je n’ai pas de préféré. Je n’ai pas dit que je n’avais pas de liste.',

@@ -181,7 +181,7 @@ export function Salon({ code }: { code: string }): ReactElement {
   const libres = salon?.joueurs.filter((j) => j.kind === 'libre') ?? [];
   const place = libres[0] ?? null;
   const herosPris = salon ? pris(salon, '', 'heros') : [];
-  /* le clan le moins fourni d'abord : la guerre des cousins se joue à deux clans */
+  /* le clan le moins fourni d'abord : une guerre où chacun a son camp est plus belle */
   const defaut = parDefaut(salon, herosPris);
   const mien = elu && !herosPris.includes(elu.hero) ? elu : { ...(heroDuPrenom(prenom, herosPris, defaut.faction) ?? defaut), start: elu?.start ?? null };
   const nomHeros = HEROES[mien.hero]?.name ?? 'Un cousin';

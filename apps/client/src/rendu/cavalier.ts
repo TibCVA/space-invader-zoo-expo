@@ -144,9 +144,12 @@ export class Cavalier implements Personnage {
   orienter(cap: number): void {
     this.lacet = cap - vue.azimut;
     this.corps.rotation.y = this.lacet;
+    /* le peintre n'a vu que son flanc droit : qui va vers la gauche se retourne comme dans un miroir, et garde son beau côté vers nous */
+    const s = Math.sin(this.lacet);
+    if (Math.abs(s) > 0.1) this.mesh.scale.z = Math.sign(s);
     /* s'incliner loin du spectateur, dit dans le repère du modèle : x vers l'avant, z vers son flanc */
     const recul = RECUL + Math.tan(vue.dresse);
-    this.u.uRecul.value.set(-Math.cos(this.lacet) * recul, -Math.sin(this.lacet) * recul);
+    this.u.uRecul.value.set(-Math.cos(this.lacet) * recul, -s * recul * this.mesh.scale.z);
   }
 
   galoper(v: number): void {
@@ -178,7 +181,8 @@ export class Cavalier implements Personnage {
   pieds(): readonly (readonly [number, number, number, number])[] {
     const h = this.hauteur;
     const [c, s] = [Math.cos(this.lacet), Math.sin(this.lacet)];
-    return this.membres.map(([, , , x, , z, l]) => [(x * s - z * c) * h, (x * c + z * s) * h, l * h * 2, 0.9] as const);
+    const cote = this.mesh.scale.z;
+    return this.membres.map(([, , , x, , z, l]) => [(x * s - z * cote * c) * h, (x * c + z * cote * s) * h, l * h * 2, 0.9] as const);
   }
 
   jouer(_: Geste, surImpact?: () => void, vitesse = 1): Promise<void> {

@@ -131,6 +131,8 @@ function tendre(regie: Regie): void {
   if (lieu === 'cite') {
     const t = cite ? g.towns[cite] : null;
     const granit = t?.faction === 'granit';
+    /* sous terre, l'heure ne s'entend pas : la cascade, et quelqu'un qui bat le linge ou le cuivre */
+    if (t?.faction === 'fades') return reglerAmbiance({ nappes: { ruisseau: 0.9 }, passages: ['forge'], attente: [18, 40] });
     const nappes: Partial<Record<Nappe, number>> = nuit ? { nuit: 0.75 } : granit ? { bourg: 0.75 } : { foret: 0.5, ruisseau: 0.5 };
     return reglerAmbiance({ nappes, passages: nuit ? ['chouette', 'cloches'] : granit ? ['forge', 'cloches'] : ['cloches'], attente: [18, 40] });
   }

@@ -77,6 +77,22 @@ const planches = (r: ReglesDuMoteur, enBas: boolean): readonly Planche[] => [
     mot: r.serment ? 'Prendre le comté, c’est une chose. Le garder quinze jours, c’en est une autre.' : 'Le dernier debout hérite du comté. Et de la vaisselle.',
   },
   {
+    titre: 'Trois clans, trois caractères',
+    idee: <>Chaque clan a sa cité, ses créatures et <b>un tour bien à lui</b>.</>,
+    scene: (
+      <div className="r-but r-trois">
+        {(['granit', 'fades', 'ermitage'] as const).map((f) => <img key={f} className="fort" src={`${BAT}${f}-capitole.webp`} alt="" />)}
+      </div>
+    ),
+    points: [
+      ['bouclier', <>La <b>Châtellenie de Granit</b> tient la ligne : deux troupes côte à côte se protègent et ripostent plus fort.</>],
+      ['oeil', <>L’<b>Ermitage des Bois Noirs</b> lit le terrain : la forêt le cache, la source rend du mana, la pluie l’arrange.</>],
+      ['goutte', <>La <b>Cour des Fades</b> se dédouble : le premier coup reçu ne touche qu’un reflet et fait moitié moins mal. Ensuite, elle est fragile.</>],
+    ],
+    qui: 'lilette',
+    mot: 'Les Fades disent que le comté leur a été emprunté. Elles ont gardé le reçu.',
+  },
+  {
     titre: 'Des héros et des cités',
     idee: <>Vous commencez avec <b>un héros</b> et <b>une cité</b>. Vous pouvez en avoir plusieurs.</>,
     scene: (
