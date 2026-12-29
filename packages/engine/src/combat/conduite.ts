@@ -8,17 +8,18 @@
  *
  * Tout se compte en puissance de créatures : ce que l'on détruit chez l'autre, ce que l'on perd chez soi.
  */
-import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, SpellDef } from '../types.js';
+import type { CombatAction, CombatState, CombatUnit, GameState, HeroInstance, HexCoord, SpellDef } from '../types.js';
+import { activeAbilityOf, canUseAbility, creatureSpellPower, creatureSpellTargets, sweepTargets } from './abilities.js';
 import { vaFlotter } from './actions.js';
 import { averageDamage, damageValue, evaluateAbility, evaluateShots, unitPriority, type AttackPlan } from './ai.js';
-import { creatureDef } from './content.js';
-import { damageForRoll, killsFor, planDamage } from './damage.js';
+import { creatureDef, spellDef } from './content.js';
+import { degatsMoyens, killsFor, planDamage } from './damage.js';
 import { allHexes, areAdjacent, hexDistance, hexEquals, hexKey, keyToHex, neighbors } from './hex.js';
 import { reachMap } from './move.js';
 import { prixDeLaRancon, refusDeFuir, refusDeRancon } from './placement.js';
 import { SIEGE_GATE_ROW, SIEGE_WALL_COL, fortificationAt, fortificationUid, isFortification } from './siege.js';
-import { canCastSpell, degatsDuSort, selonLArt, spellPowerOf, spellTargets, type SpellSuggestion, type SpellTarget } from './spells.js';
-import { FX, effectiveInitiative, effectiveSpeed, findEffect, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
+import { canCastSpell, degatsDuSort, resistanceDe, selonLArt, spellPowerOf, spellTargets, type SpellSuggestion, type SpellTarget } from './spells.js';
+import { FX, abilityOf, effectiveInitiative, effectiveSpeed, findEffect, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
 
 /** Réglages de la conduite, en pour cent sauf mention contraire. */
 const CONDUITE = {
@@ -122,9 +123,11 @@ function meilleurAssaut(combat: CombatState, unit: CombatUnit, menacesIci: reado
     for (const from of cases.values()) {
       const pas = portee.get(hexKey(from))?.cost ?? 0;
       const plan = planDamage(combat, unit, e, { ranged: false, fromHex: from, chargeHexes: pas });
-      const inflige = (damageForRoll(plan, plan.rollMin) + damageForRoll(plan, plan.rollMax)) >> 1;
+      const inflige = degatsMoyens(plan);
       const debout = e.count - killsFor(e, inflige).kills;
       let score = damageValue(combat, e, inflige) + Math.floor(unitPriority(combat, e) / 25);
+      const revers = abilityOf(unitDef(unit), 'sweep')?.bp ?? 0;
+      if (revers > 0) for (const v of sweepTargets(combat, { ...unit, at: from }, e)) score += damageValue(combat, v, Math.floor((averageDamage(combat, unit, v, { ranged: false, fromHex: from }).damage * revers) / 10000));
       if (debout > 0) {
         score += derange;
         if (plan.retaliation) score -= damageValue(combat, unit, Math.floor((riposte * debout) / Math.max(1, e.count)));
@@ -211,16 +214,16 @@ function marcher(combat: CombatState, unit: CombatUnit, menacesIci: readonly Men
 /* ───────────────────────────────── Le sort ──────────────────────────────── */
 
 /** Ce qu'un sort rapporte, en puissance détruite ou sauvée, sur la cible donnée. */
-function valeurDuSort(state: GameState, combat: CombatState, side: 0 | 1, spell: SpellDef, target: SpellTarget): number {
-  const hero = heroOfSide(state, combat, side);
-  const power = spellPowerOf(hero);
+function valeurDuSort(state: GameState, combat: CombatState, side: 0 | 1, spell: SpellDef, target: SpellTarget, power: number, hero: HeroInstance | null): number {
   const touchees = spellTargets(combat, spell, side, target);
   const amis = touchees.filter((u) => u.side === side);
   const ennemis = touchees.filter((u) => u.side !== side);
   /* Une bataille se joue surtout sur les trois rounds à venir, et un charme encore actif ne se cumule pas : seuls comptent les rounds gagnés. */
   const rounds = (u: CombatUnit, effet: string, turns: number): number => Math.max(0, Math.min(3, turns) - (findEffect(u, effet)?.turnsLeft ?? 0));
   const pris = (u: CombatUnit): number => Math.max(...livingUnits(combat, autre(u.side)).map((e) => coup(combat, e, u)), 0);
-  const somme = (l: readonly CombatUnit[], f: (u: CombatUnit) => number): number => l.reduce((n, u) => n + f(u), 0);
+  /* Une troupe qui résiste à la magie ne prend, en moyenne, que sa part. */
+  const somme = (l: readonly CombatUnit[], f: (u: CombatUnit) => number): number =>
+    l.reduce((n, u) => n + (u.side === side ? f(u) : Math.floor((f(u) * (10000 - resistanceDe(u))) / 10000)), 0);
   let total = 0;
   for (const e of spell.effects) {
     switch (e.kind) {
@@ -280,9 +283,22 @@ export function sortUtile(state: GameState, combat: CombatState, side: 0 | 1): S
     if (!k.ok || !k.spell) continue;
     const prix = Math.floor(((k.cout ?? k.spell.cost) * nous * aisance) / (CONDUITE.manaPourUneArmee * 100));
     for (const target of ciblesDuSort(combat, side, k.spell)) {
-      const score = valeurDuSort(state, combat, side, k.spell, target);
+      const score = valeurDuSort(state, combat, side, k.spell, target, spellPowerOf(hero), hero);
       if (score - prix > mieux) [best, mieux] = [{ spell: id, target, score }, score - prix];
     }
+  }
+  return best;
+}
+
+/** Le sort d'une troupe : il ne coûte pas de mana, mais il prend la place de son coup. */
+function sortDeTroupe(state: GameState, combat: CombatState, unit: CombatUnit): AttackPlan | null {
+  const pouvoir = activeAbilityOf(unit);
+  if (pouvoir?.kind !== 'caster' || !canUseAbility(combat, unit).ok) return null;
+  const spell = spellDef(pouvoir.spell, combat)!;
+  let best: AttackPlan | null = null;
+  for (const u of creatureSpellTargets(combat, unit)) {
+    const score = valeurDuSort(state, combat, unit.side, spell, u.uid, creatureSpellPower(unit, pouvoir.powerBp), null);
+    if (score > (best?.score ?? 0)) best = { score, action: { kind: 'ability', unit: unit.uid, target: u.uid } };
   }
   return best;
 }
@@ -336,7 +352,7 @@ export function choisirAvise(state: GameState, combat: CombatState, unit: Combat
   const dangers = menaces(combat, unit);
   const assaut = meilleurAssaut(combat, unit, dangers, poids);
   // Une pile qui va flotter perd sa capacité au moment d'agir : la proposer serait refusé.
-  const capacite = vaFlotter(state, unit) ? null : evaluateAbility(combat, unit);
+  const capacite = vaFlotter(state, unit) ? null : (sortDeTroupe(state, combat, unit) ?? evaluateAbility(combat, unit));
   let best: AttackPlan | null = null;
   for (const c of [evaluateShots(combat, unit), assaut, capacite]) if (c && c.score > 0 && (!best || c.score > best.score)) best = c;
   if (best) return best.action;

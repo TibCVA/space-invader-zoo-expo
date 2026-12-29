@@ -73,6 +73,16 @@ export function abilityBonusBp(ability: CreatureAbility): number {
       return Math.trunc((ability.bp * ability.turns) / 8);
     case 'stealth':
       return 550;
+    case 'double_strike':
+      return 3500;
+    case 'sweep':
+      return Math.trunc(ability.bp / 8);
+    case 'regenerate':
+      return 400;
+    case 'magic_resist':
+      return Math.trunc(ability.bp / 10);
+    case 'caster':
+      return 300 * ability.uses;
     case 'range_penalty_immune':
       return 450;
     case 'siege_bonus':

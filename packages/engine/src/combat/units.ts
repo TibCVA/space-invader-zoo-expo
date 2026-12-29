@@ -102,6 +102,7 @@ export const FX = {
   elan: 'sys:elan',
   noAbility: 'sys:capacite_bloquee',
   boulder: 'sys:bloc_de_pierre',
+  spells: 'sys:sorts_restants',
   oath: 'sys:serment_de_pierre',
   oathShield: 'sys:serment_immunite',
   poison: 'sys:venin',

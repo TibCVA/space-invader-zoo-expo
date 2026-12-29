@@ -72,6 +72,8 @@ export interface DamagePlan {
   rollMax: number;
   /** nombre de créatures qui frappent */
   count: number;
+  /** coups portés de suite, 1 ou 2 */
+  coups: 1 | 2;
   /** riposte attendue */
   retaliation: boolean;
   angle: AttackAngle;
@@ -330,6 +332,8 @@ export function planDamage(
   }
 
   /* --- informations non chiffrées --- */
+  const coups = !retaliation && !opts.versusWall && ranged === (aDef.shooter === true) && hasAbility(aDef, 'double_strike') ? 2 : 1;
+  if (coups === 2) note(ranged ? 'Tire deux fois' : 'Frappe deux fois');
   if (hasAbility(aDef, 'no_retaliation')) note('La cible ne peut pas riposter');
   if (hasEffect(target, FX.blind)) note('Cible aveuglée : aucune riposte');
   if (attacker.morale > 0) note(`Moral +${attacker.morale} : Élan possible`);
@@ -344,6 +348,7 @@ export function planDamage(
     rollMin: aDef.dmgMin,
     rollMax: aDef.dmgMax,
     count: attacker.count,
+    coups,
     retaliation: canRetaliate(combat, attacker, target, ranged, fromHex),
     angle,
   };
@@ -367,6 +372,9 @@ export interface KillResult {
   topHp: number;
   wiped: boolean;
 }
+
+/** Dégâts moyens d'un assaut entier, second coup compris : ce que pèse l'ordinateur. */
+export const degatsMoyens = (plan: DamagePlan): number => ((damageForRoll(plan, plan.rollMin) + damageForRoll(plan, plan.rollMax)) * plan.coups) >> 1;
 
 /** Pertes provoquées par `damage` sur une pile, sans la modifier. */
 export function killsFor(target: CombatUnit, damage: number, def?: CreatureDef): KillResult {
@@ -445,11 +453,11 @@ export function damageRange(
   const plan = planDamage(combat, attacker, target, { ranged, fromHex, chargeHexes });
   const min = damageForRoll(plan, plan.rollMin);
   const max = damageForRoll(plan, plan.rollMax);
-  const kMin = killsFor(target, min).kills;
-  const kMax = killsFor(target, max).kills;
+  const kMin = killsFor(target, min * plan.coups).kills;
+  const kMax = killsFor(target, max * plan.coups).kills;
   return {
-    min,
-    max,
+    min: min * plan.coups,
+    max: max * plan.coups,
     kills: [kMin, kMax],
     retaliation: plan.retaliation,
     retaliationDamage: plan.retaliation

@@ -346,6 +346,16 @@ export type CreatureAbility =
   | { kind: 'poison'; bp: number; turns: number }
   | { kind: 'stealth' }
   | { kind: 'range_penalty_immune' }
+  /** frappe deux fois, ou tire deux fois si c'est un tireur ; jamais en ripostant */
+  | { kind: 'double_strike' }
+  /** le coup balaie aussi les autres ennemis au contact, à cette part des dégâts */
+  | { kind: 'sweep'; bp: number }
+  /** la créature de tête est remise sur pied au début de chaque round */
+  | { kind: 'regenerate' }
+  /** chance qu'un sort ennemi glisse sans effet */
+  | { kind: 'magic_resist'; bp: number }
+  /** lance un sort à la place de son coup ; sa puissance suit le nombre de créatures (10000 = un point de Mystique par tête) */
+  | { kind: 'caster'; spell: SpellId; uses: number; powerBp: number }
   | { kind: 'siege_bonus'; bp: number }
   | { kind: 'terrain_bonus'; terrain: Terrain; attackBp: number; defenseBp: number };
 

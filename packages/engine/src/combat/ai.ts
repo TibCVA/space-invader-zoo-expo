@@ -38,7 +38,7 @@ import {
   unitsAdjacent,
 } from './units.js';
 import { reachMap, fullPath, advanceAlong } from './move.js';
-import { damageForRoll, killsFor, planDamage } from './damage.js';
+import { degatsMoyens, killsFor, planDamage } from './damage.js';
 import { activeUnit } from './order.js';
 import { vaFlotter } from './actions.js';
 import { activeAbilityOf, boulderUses, canBeShotAt, canUseAbility } from './abilities.js';
@@ -87,9 +87,7 @@ export function averageDamage(
     fromHex: opts.fromHex ?? attacker.at,
     retaliation: opts.retaliation === true,
   });
-  const lo = damageForRoll(plan, plan.rollMin);
-  const hi = damageForRoll(plan, plan.rollMax);
-  return { damage: (lo + hi) >> 1, retaliation: plan.retaliation };
+  return { damage: degatsMoyens(plan), retaliation: plan.retaliation };
 }
 
 /** Menace exercée par une pile : ce qu'elle peut infliger en un round. */
@@ -181,9 +179,7 @@ function evaluateMelee(combat: CombatState, unit: CombatUnit): AttackPlan | null
         fromHex: from,
         chargeHexes: charge,
       });
-      const lo = damageForRoll(plan, plan.rollMin);
-      const hi = damageForRoll(plan, plan.rollMax);
-      const dealt = (lo + hi) >> 1;
+      const dealt = degatsMoyens(plan);
       let score = damageValue(combat, enemy, dealt);
 
       // Riposte attendue.
@@ -223,6 +219,9 @@ export function evaluateAbility(combat: CombatState, unit: CombatUnit): AttackPl
   const ability = activeAbilityOf(unit);
   if (!ability) return null;
   if (!canUseAbility(combat, unit).ok) return null;
+
+  /* Le sort d'une troupe se pèse comme celui d'un capitaine : voir `conduite.ts`. */
+  if (ability.kind === 'caster') return null;
 
   if (ability.kind === 'boulder') {
     if (boulderUses(unit) <= 0) return null;

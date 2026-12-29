@@ -178,6 +178,28 @@ const REGLES_2: Regles = {
   },
 };
 
+/**
+ * Dix troupes gagnent un tour à elles. Qui frappe deux fois frappe moins fort : ses deux coups valent un septième de
+ * plus que l'ancien, et une riposte vient entre les deux.
+ */
+const DEUX_COUPS: RetoucheDeCreature = { dmgMin: 3, dmgMax: 5, abilities: [{ kind: 'double_strike' }] };
+const aussi = (id: CreatureId, ...abilities: CreatureAbility[]): RetoucheDeCreature => ({ ...REGLES_2.creatures[id], abilities: [...(REGLES_2.creatures[id]?.abilities ?? []), ...abilities] });
+
+const CREATURES_4: Readonly<Record<CreatureId, RetoucheDeCreature>> = {
+  /* le sel éloigne les maléfices : on en jetait sur le seuil */
+  granit_t2: { abilities: [{ kind: 'magic_resist', bp: 1500 }] },
+  granit_t2_up: { abilities: [{ kind: 'magic_resist', bp: 3000 }] },
+  granit_t3_up: DEUX_COUPS,
+  granit_t4_up: { abilities: [{ kind: 'caster', spell: 'braises_2', uses: 2, powerBp: 0 }] },
+  granit_t7_up: { abilities: [{ kind: 'sweep', bp: 5000 }] },
+  ermitage_t2_up: { abilities: [{ kind: 'no_retaliation' }] },
+  ermitage_t3_up: { ...DEUX_COUPS, abilities: [...REGLES_2.creatures.ermitage_t3_up!.abilities!, ...DEUX_COUPS.abilities!] },
+  ermitage_t4_up: aussi('ermitage_t4_up', { kind: 'range_penalty_immune' }),
+  ermitage_t5_up: { abilities: [{ kind: 'caster', spell: 'sources_3', uses: 2, powerBp: 0 }] },
+  ermitage_t6: aussi('ermitage_t6', { kind: 'magic_resist', bp: 2500 }),
+  ermitage_t6_up: aussi('ermitage_t6_up', { kind: 'magic_resist', bp: 4000 }, { kind: 'regenerate' }),
+};
+
 const REGLES_3: Regles = { ...REGLES_2, numero: 3, assautsDesLaSemaine: 2 };
 
 const REGLES: Readonly<Record<number, Regles>> = {
@@ -217,6 +239,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     ranconBp: 5000,
     gardes: { deLaSemaine: 3, aLaSemaine: 14, bp: 500 },
     pouvoirs: true,
+    creatures: { ...REGLES_2.creatures, ...CREATURES_4 },
   },
 };
 

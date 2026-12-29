@@ -53,7 +53,7 @@ import {
   finishCombat,
   unitWaits,
 } from './order.js';
-import { applyBreath, applyOnHitEffects, canBeShotAt, useAbility } from './abilities.js';
+import { applyBreath, applyOnHitEffects, applySweep, canBeShotAt, useAbility } from './abilities.js';
 import { castCombatSpell } from './spells.js';
 import {
   damageFortification,
@@ -356,7 +356,7 @@ function doAttack(
     return { events, ok: false, error: "La cible n'est pas au contact." };
   }
 
-  resolveAttack(state, combat, unit, target, events, { ranged: false });
+  porterLesCoups(state, combat, unit, target, events, false);
   updateOathFormations(combat);
   if (checkCombatEnd(state, combat, events)) return { events, ok: true };
   finishActivation(state, combat, unit, events);
@@ -430,7 +430,7 @@ function doShoot(
 
   unit.shots--;
   unit.facing = directionTo(unit.at, target.at);
-  resolveAttack(state, combat, unit, target, events, { ranged: true });
+  porterLesCoups(state, combat, unit, target, events, true);
   if (checkCombatEnd(state, combat, events)) return { events, ok: true };
   finishActivation(state, combat, unit, events);
   return { events, ok: true };
@@ -521,6 +521,14 @@ export interface AttackOptions {
   retaliation?: boolean;
 }
 
+/** Un assaut, ou deux de suite pour qui sait frapper deux fois ; le second attend la riposte, et ne court pas après la cible. */
+function porterLesCoups(state: GameState, combat: CombatState, attacker: CombatUnit, target: CombatUnit, events: GameEvent[], ranged: boolean): void {
+  const { coups } = planDamage(combat, attacker, target, { ranged });
+  for (let i = 0; i < coups && attacker.alive && target.alive && (ranged || unitsAdjacent(attacker, target)); i++) {
+    resolveAttack(state, combat, attacker, target, events, { ranged });
+  }
+}
+
 /**
  * Résout une attaque complète : fortune, jet de dégâts, pertes, souffle,
  * effets au contact, puis riposte éventuelle.
@@ -589,7 +597,8 @@ export function resolveAttack(
 
   // Souffle en ligne (Vouivre Couronnée).
   if (!opts.ranged && !retaliation) {
-    applyBreath(state, combat, attacker, target, roll, events);
+    applyBreath(combat, attacker, target, roll, events);
+    applySweep(combat, attacker, target, roll, events);
   }
 
   // Venin, entrave, refoulement.

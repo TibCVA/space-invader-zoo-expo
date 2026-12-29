@@ -5,11 +5,12 @@
  *  `no_retaliation`, `no_retaliation_flank`, `pierce_defense`, `charge_bonus`,
  *  `range_penalty_immune`, `siege_bonus`, `terrain_bonus` → `damage.ts` ;
  *  `retaliations`, `morale_aura`, `heal_aura`, `cleanse` (aura) → `order.ts` ;
- *  `zone_of_control` → `move.ts` ; `resurrect_after_win` → `outcome.ts`.
+ *  `zone_of_control` → `move.ts` ; `resurrect_after_win` → `outcome.ts` ;
+ *  `double_strike` → `actions.ts` ; `regenerate` → `order.ts` ; `magic_resist` → `spells.ts`.
  *
- * Ce module traite les capacités **actives** (`boulder`, `cleanse` volontaire,
+ * Ce module traite les capacités **actives** (`boulder`, `caster`, `cleanse` volontaire,
  * `reveal_fortune`) et les effets **au contact** (`poison`, `slow_on_hit`,
- * `knockback`, `breath_line`, `stealth`).
+ * `knockback`, `breath_line`, `sweep`, `stealth`).
  */
 
 import type {
@@ -46,6 +47,8 @@ import {
 import { applyDamage, damageForRoll, planDamage, rollFortune } from './damage.js';
 import { pushLog } from './log.js';
 import { damageFortification, fortificationAt, parseFortificationUid } from './siege.js';
+import { spellDef } from './content.js';
+import { journalDuSort, resoudreLeSort, spellTargets } from './spells.js';
 
 /* ──────────────────────────── Description (UI) ──────────────────────────── */
 
@@ -89,6 +92,16 @@ export function describeAbility(a: CreatureAbility): string {
       return `Venin : la cible perd ${Math.floor(a.bp / 100)} % de ses points de vie pendant ${a.turns} rounds.`;
     case 'stealth':
       return 'Camouflage : difficile à prendre pour cible à distance.';
+    case 'double_strike':
+      return 'Frappe ou tire deux fois de suite.';
+    case 'sweep':
+      return `Balaie : les autres ennemis au contact prennent ${Math.floor(a.bp / 100)} % du coup.`;
+    case 'regenerate':
+      return 'Ses blessures se referment au début de chaque round.';
+    case 'magic_resist':
+      return `${Math.floor(a.bp / 100)} % de chances qu'un sort ennemi glisse sans effet.`;
+    case 'caster':
+      return `Lance « ${spellDef(a.spell)?.name ?? a.spell} » ${a.uses} fois par combat.`;
     case 'range_penalty_immune':
       return 'Aucune pénalité de tir à longue portée.';
     case 'siege_bonus':
@@ -104,6 +117,7 @@ export function describeAbility(a: CreatureAbility): string {
 
 export type ActiveAbility =
   | Extract<CreatureAbility, { kind: 'boulder' }>
+  | Extract<CreatureAbility, { kind: 'caster' }>
   | Extract<CreatureAbility, { kind: 'cleanse' }>
   | Extract<CreatureAbility, { kind: 'reveal_fortune' }>;
 
@@ -112,6 +126,9 @@ export function activeAbilityOf(unit: CombatUnit): ActiveAbility | null {
   const def = unitDef(unit);
   const boulder = abilityOf(def, 'boulder');
   if (boulder) return boulder;
+  /* Son dernier sort lancé, elle retrouve son autre pouvoir, si elle en a un. */
+  const caster = abilityOf(def, 'caster');
+  if (caster && creatureSpells(unit) > 0) return caster;
   const cleanse = abilityOf(def, 'cleanse');
   if (cleanse) return cleanse;
   const reveal = abilityOf(def, 'reveal_fortune');
@@ -150,6 +167,23 @@ export function boulderUses(unit: CombatUnit): number {
   return e.value;
 }
 
+/** Sorts qu'il reste à cette pile, ou zéro. */
+export function creatureSpells(unit: CombatUnit): number {
+  const ability = abilityOf(unitDef(unit), 'caster');
+  return ability ? (findEffect(unit, FX.spells)?.value ?? ability.uses) : 0;
+}
+
+/** Puissance de son sort : un point, plus ce que le nombre y ajoute. */
+export const creatureSpellPower = (unit: CombatUnit, powerBp: number): number => 1 + Math.floor((unit.count * powerBp) / 10000);
+
+/** Troupes que son sort peut viser. */
+export function creatureSpellTargets(combat: CombatState, unit: CombatUnit): CombatUnit[] {
+  const ability = abilityOf(unitDef(unit), 'caster');
+  const spell = ability && spellDef(ability.spell, combat);
+  if (!spell) return [];
+  return combat.units.filter((u) => u.alive && spellTargets(combat, spell, unit.side, u.uid).includes(u));
+}
+
 function consumeBoulder(unit: CombatUnit): void {
   const left = boulderUses(unit) - 1;
   addEffect(unit, {
@@ -180,6 +214,16 @@ export function useAbility(
   switch (ability.kind) {
     case 'boulder':
       return throwBoulder(state, combat, unit, target, events, ability.damage);
+    case 'caster': {
+      const spell = spellDef(ability.spell, combat);
+      if (!spell) return { ok: false, error: 'Sort inconnu.' };
+      if (typeof target !== 'string' || !creatureSpellTargets(combat, unit).some((u) => u.uid === target)) return { ok: false, error: 'Ce sort ne peut rien pour cette troupe.' };
+      addEffect(unit, { id: FX.spells, kind: 'buff', value: creatureSpells(unit) - 1, turnsLeft: 0, source: spell.name });
+      const journal = journalDuSort(combat, events, spell);
+      journal(`${unitLabel(unit)} ${unitVerb(unit, 'lance', 'lancent')} « ${spell.name} ».`, { sort: spell.id, camp: unit.side, lanceur: unit.uid });
+      resoudreLeSort(state, combat, unit.side, spell, target, creatureSpellPower(unit, ability.powerBp), null, journal);
+      return { ok: true };
+    }
     case 'cleanse': {
       let purified = 0;
       for (const ally of combat.units) {
@@ -405,24 +449,37 @@ export function breathTargets(
 
 /** Applique le souffle aux piles situées derrière la cible (60 % des dégâts). */
 export function applyBreath(
-  state: GameState,
   combat: CombatState,
   attacker: CombatUnit,
   target: CombatUnit,
   roll: number,
   events: GameEvent[],
 ): void {
-  const extra = breathTargets(combat, attacker, target);
-  for (const victim of extra) {
+  eclabousser(combat, attacker, breathTargets(combat, attacker, target), 6000, roll, 'Le souffle', events);
+}
+
+/** Les autres ennemis au contact d'une pile qui balaie. */
+export function sweepTargets(combat: CombatState, attacker: CombatUnit, target: CombatUnit): CombatUnit[] {
+  if (!hasAbility(unitDef(attacker), 'sweep')) return [];
+  return enemiesOf(combat, attacker).filter((u) => u.uid !== target.uid && unitsAdjacent(attacker, u));
+}
+
+/** Balayage : une part du coup pour chaque autre ennemi au contact, sans riposte. */
+export function applySweep(combat: CombatState, attacker: CombatUnit, target: CombatUnit, roll: number, events: GameEvent[]): void {
+  eclabousser(combat, attacker, sweepTargets(combat, attacker, target), abilityOf(unitDef(attacker), 'sweep')?.bp ?? 0, roll, 'Le revers', events);
+}
+
+function eclabousser(combat: CombatState, attacker: CombatUnit, victimes: readonly CombatUnit[], bp: number, roll: number, quoi: string, events: GameEvent[]): void {
+  for (const victim of victimes) {
     const plan = planDamage(combat, attacker, victim, { ranged: false, fromHex: attacker.at });
     const full = damageForRoll(plan, roll);
-    const dmg = Math.floor((full * 6000) / 10000);
+    const dmg = Math.floor((full * bp) / 10000);
     const res = applyDamage(victim, dmg);
     pushLog(
       combat,
       events,
       'capacite',
-      `Le souffle atteint ${unitLabel(victim)} : ${dmg} points, ${res.kills} ${res.kills > 1 ? 'pertes' : 'perte'}.`,
+      `${quoi} atteint ${unitLabel(victim)} : ${dmg} points, ${res.kills} ${res.kills > 1 ? 'pertes' : 'perte'}.`,
       { cible: victim.uid, degats: dmg, pertes: res.kills },
     );
   }
@@ -448,6 +505,7 @@ export function abilityTargets(combat: CombatState, unit: CombatUnit): CombatUni
   if (ability.kind === 'boulder') {
     return enemiesOf(combat, unit).filter((e) => !hexEquals(e.at, unit.at));
   }
+  if (ability.kind === 'caster') return creatureSpellTargets(combat, unit);
   if (ability.kind === 'cleanse') {
     return combat.units.filter(
       (u) => u.alive && u.side === unit.side && (u.uid === unit.uid || unitsAdjacent(unit, u)),

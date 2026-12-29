@@ -1,4 +1,5 @@
 /** Les règles dites en français courant. */
+import { SPELLS } from '@auvergne/content';
 import type { CreatureAbility } from '@auvergne/engine';
 
 const pc = (bp: number): string => `${Math.round(bp / 100)} %`;
@@ -40,6 +41,16 @@ export function capacite(a: CreatureAbility): { nom: string; texte: string } {
       return { nom: 'Venin', texte: `ronge ${pc(a.bp)} de la vie pendant ${a.turns} rounds.` };
     case 'stealth':
       return { nom: 'Camouflage', texte: 'difficile à viser de loin.' };
+    case 'double_strike':
+      return { nom: 'Coup double', texte: 'frappe ou tire deux fois de suite.' };
+    case 'sweep':
+      return { nom: 'Grand revers', texte: `les autres ennemis au contact prennent ${pc(a.bp)} du coup.` };
+    case 'regenerate':
+      return { nom: 'Chair de pierre', texte: 'ses blessures se referment au début de chaque round.' };
+    case 'magic_resist':
+      return { nom: 'Rétif aux sorts', texte: `${pc(a.bp)} de chances qu’un sort ennemi glisse dessus.` };
+    case 'caster':
+      return { nom: 'Lanceur de sort', texte: `lance « ${SPELLS[a.spell]?.name ?? 'un sort'} » ${a.uses} fois par combat, à la place de son coup.` };
     case 'range_penalty_immune':
       return { nom: 'Œil de lynx', texte: 'aucun malus de tir à longue distance.' };
     case 'siege_bonus':

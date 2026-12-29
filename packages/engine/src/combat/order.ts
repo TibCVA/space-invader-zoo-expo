@@ -181,6 +181,7 @@ export function beginRound(state: GameState, combat: CombatState, events: GameEv
   tickMagicWalls(combat);
   applyPoison(state, combat, events);
   applyHealAuras(state, combat, events);
+  regenerer(combat, events);
   updateOathFormations(combat);
   applyForestMemory(combat);
   recomputeMoraleAndFortune(state, combat);
@@ -231,6 +232,16 @@ function applyPoison(state: GameState, combat: CombatState, events: GameEvent[])
         : `Le venin ronge ${unitLabel(unit)}.`,
       { unite: unit.uid, degats: dmg, pertes: kills },
     );
+  }
+}
+
+/** Les blessures de la créature de tête se referment. */
+function regenerer(combat: CombatState, events: GameEvent[]): void {
+  for (const u of livingUnits(combat)) {
+    const { hp } = unitDef(u);
+    if (u.topHp >= hp || !abilityOf(unitDef(u), 'regenerate')) continue;
+    pushLog(combat, events, 'capacite', `Les blessures de ${unitLabel(u)} se referment.`, { cible: u.uid, soin: hp - u.topHp });
+    u.topHp = hp;
   }
 }
 

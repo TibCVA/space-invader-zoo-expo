@@ -23,6 +23,7 @@ import { regles } from '../core/regles.js';
 import { hexDistance, hexLine, inBounds } from './hex.js';
 import {
   FX,
+  abilityOf,
   addEffect,
   canStand,
   cleanseUnit,
@@ -40,6 +41,7 @@ import {
   unitEst,
   unitMaxHp,
 } from './units.js';
+import { nextChance } from '../rng.js';
 import { applyDamage } from './damage.js';
 import { coutDuSort } from '../cout-sort.js';
 import { creatureDef, heroDef, spellDef } from './content.js';
@@ -196,7 +198,6 @@ export function castCombatSpell(
   const spell = check.spell;
   const hero = check.hero;
   const power = spellPowerOf(hero);
-  const enemySide: 0 | 1 = side === 0 ? 1 : 0;
 
   const cout = check.cout ?? spell.cost;
   hero.mana -= cout;
@@ -210,9 +211,7 @@ export function castCombatSpell(
    * Foudre des Bois Noirs s'entourait de brume, un Regain de racines. Une
    * donnée qui existe ne se redevine pas dans du texte.
    */
-  const journal = (text: string, detail?: Record<string, number | string>): void => {
-    pushLog(combat, events, 'sort', text, { ...detail, ecole: spell.school });
-  };
+  const journal = journalDuSort(combat, events, spell);
 
   journal(`Le héros lance « ${spell.name} ».`, {
     sort: spell.id,
@@ -221,7 +220,37 @@ export function castCombatSpell(
     mana: hero.mana,
   });
 
-  const units = spellTargets(combat, spell, side, target);
+  return resoudreLeSort(state, combat, side, spell, target, power, hero, journal);
+}
+
+export type JournalDuSort = (text: string, detail?: Record<string, number | string>) => void;
+
+export const journalDuSort =
+  (combat: CombatState, events: GameEvent[], spell: SpellDef): JournalDuSort =>
+  (text, detail) =>
+    pushLog(combat, events, 'sort', text, { ...detail, ecole: spell.school });
+
+/** Chance qu'un sort ennemi glisse sur cette troupe, en BP. */
+export const resistanceDe = (u: CombatUnit): number => abilityOf(unitDef(u), 'magic_resist')?.bp ?? 0;
+
+/** Les effets d'un sort, qu'un capitaine ou une troupe l'ait lancé (`hero` est alors `null`). */
+export function resoudreLeSort(
+  state: GameState,
+  combat: CombatState,
+  side: 0 | 1,
+  spell: SpellDef,
+  target: SpellTarget,
+  power: number,
+  hero: HeroInstance | null,
+  journal: JournalDuSort,
+): CastResult {
+  const enemySide: 0 | 1 = side === 0 ? 1 : 0;
+  const units = spellTargets(combat, spell, side, target).filter((u) => {
+    const bp = u.side === side ? 0 : resistanceDe(u);
+    if (bp <= 0 || !nextChance(state.rng, bp)) return true;
+    journal(`Le sort glisse sur ${unitLabel(u)}.`, { cible: u.uid, resiste: 1 });
+    return false;
+  });
   /* Un sort de tout le champ bénit les siens et n'entrave que les autres. */
   const concernes = (faveur: boolean): CombatUnit[] => (spell.target === 'battlefield' ? units.filter((u) => (u.side === side) === faveur) : units);
   let totalDamage = 0;
