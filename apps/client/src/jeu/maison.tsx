@@ -2,7 +2,7 @@
 import { useState, type ReactElement } from 'react';
 import { CREATURES, estCousin, FACTIONS, HEROES, heroesOf, COUSINS } from '@auvergne/content';
 import type { FactionId, HeroId } from '@auvergne/engine';
-import { START_POSITIONS, departsDe, type StartKey } from '@auvergne/map';
+import { START_POSITIONS, departsDe, expositionDe, type StartKey } from '@auvergne/map';
 import { specialiteDe } from '../logique/specialites.js';
 import { MimiPreside } from './dames.js';
 import { bulle, Creature, Icon, imgHeros, sonner } from '../ui/bases.js';
@@ -91,13 +91,17 @@ export function ChoixCousin({ hero, faction, pris, choisir, valider, verrou }: {
 
 export function ChoixDepart({ carte, start, pris = [], choisir, hasard }: { carte: string; start: StartKey | null; pris?: readonly string[]; choisir: (k: StartKey | null) => void; hasard?: boolean }): ReactElement {
   return (
-    <div className="choix" role="radiogroup" aria-label="Votre départ" style={{ '--m': '120px' } as never}>
+    <div className="choix" role="radiogroup" aria-label="Votre départ" style={{ '--m': '230px' } as never}>
       {hasard ? <button type="button" role="radio" aria-checked={start === null} className="tuile carton court" onClick={() => { sonner('clic'); choisir(null); }}>Au hasard</button> : null}
-      {departsDe(carte).map((k) => (
-        <button key={k} type="button" role="radio" aria-checked={start === k} disabled={pris.includes(k)} className="tuile carton court" onClick={() => { sonner('clic'); choisir(k); }}>
-          {START_POSITIONS[k].label}
-        </button>
-      ))}
+      {departsDe(carte).map((k) => {
+        const { risque, phrase } = expositionDe(carte, k);
+        return (
+          <button key={k} type="button" role="radio" aria-checked={start === k} disabled={pris.includes(k)} className="tuile carton depart" onClick={() => { sonner('clic'); choisir(k); }}>
+            <h3>{START_POSITIONS[k].label}{risque ? <span className="risque" data-risque={risque}>{risque}</span> : null}</h3>
+            <div className="petit doux">{phrase}</div>
+          </button>
+        );
+      })}
     </div>
   );
 }

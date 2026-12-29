@@ -362,6 +362,8 @@ a{color:#ffd879}
 .lien:hover{color:#ffe3a0}
 .btn.resume{margin-right:auto;font:400 .95em/1.25 var(--texte);letter-spacing:0;background:none;border-color:#7a5c2b;box-shadow:none;color:#e6d7b2;text-align:left;min-width:0}
 .btn.resume:hover{background:#ffffff10}
+.carton.depart{padding:9px 13px 10px}.carton.depart h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.risque{font:600 .72em/1.5 var(--texte,inherit);padding:0 8px;border-radius:9px;color:#1b2432;background:#e2b456}.risque[data-risque=tranquille]{background:#9fd07c}.risque[data-risque=exposé]{background:#e8795a}
 .carton.court{padding:9px 12px;text-align:center;font-family:var(--titre)}
 .rivaux{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px}.rivaux span{display:inline-flex;gap:7px;align-items:center}
 .rivaux img{width:38px;height:44px;object-fit:cover;object-position:50% 10%;border-radius:6px;border:1px solid #a57a33}

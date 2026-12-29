@@ -73,55 +73,34 @@ function build(): Record<StartKey, StartPosition> {
   return out;
 }
 
+/** Ce qu'on dit d'un départ à qui doit le choisir : son risque en un mot, s'il diffère des autres, et une phrase. */
+export interface Exposition {
+  readonly risque?: 'tranquille' | 'disputé' | 'exposé';
+  readonly phrase: string;
+}
+
 /**
- * Ce que vaut chaque siège, en une phrase, pour qui doit le choisir.
- *
- * **Pourquoi cette table existe.** Les cinq capitales sont des lieux RÉELS du
- * Forez et la géographie est fixe (document maître §4) : on ne va pas déplacer
- * Cervières pour l'éloigner de Noirétable, qui en est voisine dans la vraie vie
- * comme sur la carte. Or ce voisinage se paie, et il se mesure. Vingt-cinq
- * parties à cinq bannières, une fois la richesse accessible égalisée à moins de
- * trois pour cent près :
- *
- *     La Renaudie   44 % de victoires · 3,0 cités · niveau 11,5 · debout 20/25
- *     Viscomtat     20 %              · 1,6        · niveau  7,4 · debout 17/25
- *     Cervières     20 %              · 1,1        · niveau  7,9 · debout 10/25
- *     Arconsat       8 %              · 1,2        · niveau  6,8 · debout 16/25
- *     Noirétable     8 %              · 0,7        · niveau  5,5 · debout  8/25
- *
- * L'isolement explique l'essentiel : La Renaudie est à 8 943 points de marche de
- * sa plus proche rivale, Cervières et Noirétable à 3 246 l'une de l'autre. Une
- * marche frontière gardée a été posée entre ces deux-là — le semis de postes ne
- * pouvait pas le faire seul, il ne garde que les transitions d'anneau et entre
- * deux capitales voisines il n'y en a pas — et cela n'a pas suffi à égaliser.
- *
- * Plutôt que de feindre une symétrie que la géographie n'a pas, on la DIT. Le
- * joueur qui choisit son siège doit savoir ce qu'il choisit : c'est ainsi qu'on
- * joue à HMM3, où l'on regarde la carte avant de prendre sa place. Les faits
- * énoncés ici sont mesurés, pas devinés — coût de marche jusqu'à la plus proche
- * rivale, nombre de rivales à une semaine de marche, distance au bourg neutre le
- * plus proche.
+ * Les cinq capitales sont des lieux réels du Forez : la géographie leur donne plus ou moins de voisins, et l'on ne
+ * déplacera pas Cervières. Plutôt que de feindre une symétrie, on la dit, comme à HMM3 où l'on regarde la carte avant
+ * de prendre sa place. Les distances et les mines viennent de `apps/worker/src/equite.ts`, vingt graines, au pas d'un
+ * héros ordinaire ; le risque, des victoires relevées par `capitales.ts`.
  */
-export const EXPOSITION_DEPART: Readonly<Record<StartKey, string>> = {
-  arconsat:
-    'Estive du nord, adossée au bord de la carte. Chabreloche à onze cases, ' +
-    'donc un bourg neutre sous la main dès la première semaine — mais trois ' +
-    'rivales à une semaine de marche.',
-  viscomtat:
-    'Futaies de l’ouest, la position la plus centrale des cinq. Le Lac à trente ' +
-    'et une cases ; quatre rivales à une semaine, donc autant de fronts.',
-  cervieres:
-    'Châtellenie de l’est, à MOINS DE DEUX JOURS de Noirétable : le front est ' +
-    'immédiat, et une marche gardée sépare les deux bourgs. Aucun bourg neutre ' +
-    'à moins de quarante cases.',
-  noiretable:
-    'Pays du Forez oriental, à MOINS DE DEUX JOURS de Cervières : même front, ' +
-    'même marche gardée. Notre-Dame de l’Hermitage à trente-quatre cases.',
-  renaudie:
-    'La marche du sud, la plus isolée des cinq : neuf mille points de marche ' +
-    'jusqu’à la première rivale, et aucun bourg neutre à moins de cinquante ' +
-    'cases. On y grandit tard, mais tranquille.',
+const EXPOSITION_GRANDE: Readonly<Record<StartKey, Exposition>> = {
+  arconsat: { risque: 'disputé', phrase: 'Au nord, dos à la montagne. Du sel à la porte, un premier rival à sept jours.' },
+  viscomtat: { risque: 'exposé', phrase: 'Au carrefour du pays : quatre voisins, autant de fronts. De l’essence à la porte.' },
+  cervieres: { risque: 'disputé', phrase: 'À l’est, le fil d’or à la porte. Noirétable est à six jours.' },
+  noiretable: { risque: 'exposé', phrase: 'La vallée la plus riche en mines, mais coincée entre deux voisins. Cervières est à six jours.' },
+  renaudie: { risque: 'tranquille', phrase: 'Seule au sud, à dix jours du premier rival. Du fer à la porte ; le sel et l’essence sont loin.' },
 };
+/** Le pays d'une soirée est petit : les trois maisons y sont à égale distance, seules les richesses diffèrent. */
+const EXPOSITION_SOIREE: Partial<Record<StartKey, Exposition>> = {
+  arconsat: { phrase: 'Un bourg à prendre dès le premier jour ; le sel et le fil d’or sont loin.' },
+  viscomtat: { phrase: 'De l’essence à la porte ; le fer et le sel sont à deux jours.' },
+  cervieres: { phrase: 'Le fil d’or à la porte, un bourg à un jour, et quelques hommes de plus dans les murs.' },
+};
+
+/** Ce que risque et promet ce départ, sur cette carte. */
+export const expositionDe = (carte: string, k: StartKey): Exposition => (Number.parseInt(carte, 10) === 6 ? EXPOSITION_SOIREE[k] : undefined) ?? EXPOSITION_GRANDE[k];
 
 /** Contrat `docs/02-API.md` : les cinq positions de départ. */
 export const START_POSITIONS: Readonly<Record<StartKey, StartPosition>> = build();

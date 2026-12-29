@@ -4,7 +4,9 @@ import { applyCombatAction } from './actions.js';
 import { chooseCombatAction } from './ai.js';
 import { activeUnit } from './order.js';
 import { FX, hasEffect } from './units.js';
-import { army, makeBattle } from './testkit.js';
+import { SIEGE_TOWERS, cibleDeCatapulte } from './siege.js';
+import { startCombat } from './start.js';
+import { army, makeBattle, makeHero } from './testkit.js';
 
 describe('le choix du moteur', () => {
   it('se passe de la capacité quand le moral va faire flotter la pile', () => {
@@ -29,5 +31,22 @@ describe('le choix du moteur', () => {
     }
     expect(flottements).toBeGreaterThan(0);
     expect(capacites).toBeGreaterThan(0);
+  });
+
+  it('fait taire les tours d’abord quand ses servants savent viser, et laisse viser les joueurs', () => {
+    const cible = (kind: 'ia' | 'humain', balistique: boolean) => {
+      const { state } = makeBattle({ attackerArmy: army(['granit_t1', 20]), defenderArmy: army(['granit_t1', 20]), regles: 4 });
+      state.players.P1.kind = kind;
+      const hero = makeHero('H1', 'P1', { skills: balistique ? [{ skill: 'balistique', rank: 1 }] : [] });
+      state.heroes.H1 = hero;
+      return cibleDeCatapulte(startCombat(state, {
+        attacker: { player: 'P1', hero: 'H1', army: army(['granit_t1', 20]) },
+        defender: { player: 'P2', hero: null, town: null, army: army(['granit_t1', 20]), place: { walls: 4, towers: 2, faction: 'granit' } },
+        terrain: 'prairie', region: 'pays_noiretable', siege: true,
+      }));
+    };
+    expect(SIEGE_TOWERS).toContainEqual(cible('ia', true));
+    expect(SIEGE_TOWERS).not.toContainEqual(cible('ia', false));
+    expect(SIEGE_TOWERS).not.toContainEqual(cible('humain', true));
   });
 });

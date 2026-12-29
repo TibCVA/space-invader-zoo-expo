@@ -40,7 +40,10 @@ import {
 import { buildInitiativeOrder, recomputeMoraleAndFortune } from './order.js';
 import {
   buildSiegeField,
+  fortificationAt,
+  fortificationUid,
   SIEGE_MOAT_COL,
+  SIEGE_TOWERS,
   SIEGE_WALL_COL,
 } from './siege.js';
 import { largeurDePlacement } from './placement.js';
@@ -353,6 +356,9 @@ export function startCombat(state: GameState, params: StartCombatParams): Combat
   if (params.siege && regles(combat).catapulte) {
     const chef = capitaine(params.attacker.hero);
     combat.catapulte = { vise: chef !== null && (chef.skills.some((s) => s.skill === 'balistique') || heroDef(chef.def)?.specialty.kind === 'siege') };
+    /* Un ordinateur qui sait viser fait taire les tours d'abord : sur 480 sièges à forces égales, il en gagne 36 % au lieu de 27. */
+    const tour = SIEGE_TOWERS.find((at) => (fortificationAt(combat, at)?.state ?? 2) !== 2);
+    if (combat.catapulte.vise && tour && params.attacker.player && state.players[params.attacker.player]?.kind === 'ia') combat.catapulte.cible = fortificationUid(tour);
   }
   updateOathFormations(combat);
   applyForestMemory(combat);
