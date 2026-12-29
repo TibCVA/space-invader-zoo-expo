@@ -1,5 +1,6 @@
 /** Une notification n'est promise que si elle peut partir, et ne part que si elle sert. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installerTransport } from './api.js';
 import { autorisationNotifications, demanderNotifications, marquerMonTour, reinitialiserRappels, verifierNotifications } from './rappels.js';
 
 const montrer = vi.fn(() => Promise.resolve());
@@ -47,5 +48,22 @@ describe('les rappels', () => {
     expect(await demanderNotifications()).toBe('indisponible');
     vi.stubGlobal('Notification', undefined); // iPhone, dans Safari
     expect(autorisationNotifications()).toBe('indisponible');
+  });
+
+  it('abonnent l’appareil quand le navigateur le permet, et le disent', async () => {
+    navigateur('granted', { visible: true, focus: true });
+    const recus: unknown[] = [];
+    installerTransport((_url, init) => {
+      if (init.body) recus.push(JSON.parse(String(init.body)));
+      return Promise.resolve(init.method === 'POST' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ clef: 'BAEC' })));
+    });
+    const pushManager = { getSubscription: () => Promise.resolve(null), subscribe: vi.fn(() => Promise.resolve({ endpoint: 'https://web.push.apple.com/x' })) };
+    vi.stubGlobal('navigator', { serviceWorker: { register: enregistrer, ready: Promise.resolve({ showNotification: montrer, pushManager }) } });
+    expect(await verifierNotifications()).toBe('abonne');
+    expect(recus).toEqual([{ adresse: 'https://web.push.apple.com/x' }]);
+    /* refusé par le navigateur : on ne promet que la page ouverte */
+    pushManager.subscribe.mockRejectedValue(new Error('non'));
+    expect(await verifierNotifications()).toBe('granted');
+    installerTransport(null);
   });
 });

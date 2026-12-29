@@ -485,7 +485,9 @@ a{color:#ffd879}
   .avis{bottom:calc(270px + var(--hb));width:88vw}
   .annonces{top:calc(74px + var(--ht))}.rivaux>b{width:100%}
   .guide{left:8px;right:92px;max-width:460px;width:auto;top:auto;bottom:calc(14px + var(--barre,min(calc(80px + 100vw/7),165px)) + var(--hb));z-index:7;padding:10px 12px 10px 74px;min-height:0;font-size:.93em}.guide .tete-g{width:54px;height:66px;left:10px;top:10px}
-  .presentations{left:8px;right:8px;top:calc(70px + var(--ht));width:auto;max-width:460px;margin:0 auto;padding:9px 10px;gap:7px}.presentations h4{font-size:1.06em}.presentations .machine{display:none}.presentations ul{gap:6px}.presentations li{padding:4px 8px 4px 4px;gap:9px}.presentations li img{width:44px;height:50px}.presentations .mimi .medaillon{width:42px!important;height:42px!important}.presentations .mimi p{font-size:.98em}
+  /* dans la cité, le bas sert à recruter et à entrer : le conseil monte sous le nom de la ville, à droite des outils */
+  body:has(.hud.cite) .guide{left:calc(62px + var(--hg));right:8px;bottom:auto;top:calc(120px + var(--ht))}
+  .presentations{left:8px;right:8px;top:calc(70px + var(--ht));width:auto;max-width:460px;margin:0 auto;padding:8px 9px;gap:6px 9px;grid-template-columns:minmax(0,1fr) auto;align-items:center}.presentations h4{display:none}.presentations .machine{display:none}.presentations ul{grid-column:1/-1;gap:4px}.presentations li{padding:2px 7px 2px 3px;gap:8px}.presentations li img{width:32px;height:36px}.presentations li>span{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}.presentations li em,.presentations .au-large{display:none}.presentations .mimi{gap:8px}.presentations .mimi .medaillon{width:34px!important;height:34px!important}.presentations .mimi p{font-size:.92em;line-height:1.22}
   .duo,.duo.du-heros{grid-template-columns:minmax(0,1fr)}
   .accueil{background:linear-gradient(0deg,#05080ce0 6%,#05080ca6 34%,#05080c00 62%)}
   .menu #siege{font-size:.95em;gap:8px;letter-spacing:0}.menu #siege small{margin-left:auto}

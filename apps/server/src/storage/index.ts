@@ -135,6 +135,10 @@ export interface Storage extends PartyStore {
   getProfile(identity: string): Promise<Profile | null>;
   putProfile(identity: string, profile: Profile): Promise<Profile>;
 
+  /** Petits papiers du serveur (la clef des rappels, les téléphones à prévenir) : une clef, un JSON. */
+  getNote(cle: string): Promise<unknown>;
+  putNote(cle: string, valeur: unknown): Promise<void>;
+
   /** Enregistre un replay déterministe. */
   putReplay(identity: string, replay: StoredReplay): Promise<void>;
   listReplays(identity: string): Promise<StoredReplay[]>;

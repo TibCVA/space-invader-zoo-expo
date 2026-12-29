@@ -207,6 +207,21 @@ export class FileStorage implements Storage {
     return profile;
   }
 
+  /* ── Petits papiers ───────────────────────────────────────────────────── */
+
+  async getNote(cle: string): Promise<unknown> {
+    return await readJson<unknown>(this.notePath(cle));
+  }
+
+  async putNote(cle: string, valeur: unknown): Promise<void> {
+    await mkdir(join(this.root, 'notes'), { recursive: true });
+    await writeAtomic(this.notePath(cle), JSON.stringify(valeur));
+  }
+
+  private notePath(cle: string): string {
+    return join(this.root, 'notes', `${safeSegment(cle.replace(':', '-'))}.json`);
+  }
+
   /* ── Replays ──────────────────────────────────────────────────────────── */
 
   async putReplay(identity: string, replay: StoredReplay): Promise<void> {

@@ -44,6 +44,7 @@ import { clearIdentityCookie, identityTag, resolveIdentity } from './identity.js
 import { RateLimiter } from './rate-limit.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerPartyRoutes } from './routes/parties.js';
+import { registerRappels } from './rappels.js';
 import { registerProfileRoutes } from './routes/profile.js';
 import { registerSaveRoutes } from './routes/saves.js';
 import { registerStatic, sansEmpreinte } from './static.js';
@@ -128,6 +129,7 @@ export async function buildServer(
   registerSaveRoutes(app, ctx);
   registerProfileRoutes(app, ctx);
   registerPartyRoutes(app, ctx);
+  registerRappels(app, ctx);
   registerIdentityRoutes(app);
 
   const statics = await registerStatic(app, ctx);

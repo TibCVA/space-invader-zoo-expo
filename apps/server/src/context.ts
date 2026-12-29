@@ -33,6 +33,8 @@ export interface ServerContext {
   readonly limiter: RateLimiter;
   /** Dossier du client compilé, ou `null` s'il est absent. */
   clientDir: string | null;
+  /** Porte les rappels aux messageries ; `fetch` par défaut, remplacé par les essais. */
+  poster?: typeof fetch;
   /** Vrai si le secret de session est dérivé (développement). */
   readonly secretDerived: boolean;
 }

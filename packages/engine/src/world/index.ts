@@ -58,7 +58,7 @@ export { castAdventureSpell } from './spells-adventure.js';
 export { advanceWeather, weatherModifiers } from './weather.js';
 export { gabelleIncome } from './gabelle.js';
 export { annonceSansCite, checkVictory } from './victory.js';
-export { weeklyEvent } from './week-events.js';
+export { renforcerLaGarde, weeklyEvent } from './week-events.js';
 export { RENCONTRE, oublierRencontres, refusRencontre, rencontreDef, repondreRencontre, tenterRencontre } from './rencontres.js';
 
 /**

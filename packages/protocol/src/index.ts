@@ -144,6 +144,8 @@ export {
   PARTY_LINK_PREFIX,
   MyPartiesSchema,
   PartySeatSchema,
+  RAPPELS_API,
+  RappelSchema,
   TakeSeatSchema,
 } from './parties.js';
 export type {
@@ -167,6 +169,8 @@ export type {
   PartySeatPublic,
   PartySeatRequest,
   PartyStatePayload,
+  RappelRequest,
+  RappelsPayload,
   TakeSeatRequest,
 } from './parties.js';
 

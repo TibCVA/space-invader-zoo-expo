@@ -10,7 +10,7 @@
  *  - **aucun secret journalisé** : la chaîne de connexion n'est ni conservée
  *    en clair dans le libellé, ni recopiée dans un message d'erreur.
  *
- * Tables : `players`, `saves`, `save_blobs`, `replays`, `profiles`, et les
+ * Tables : `players`, `saves`, `save_blobs`, `replays`, `profiles`, `notes`, et les
  * cinq tables des parties en ligne (`parties`, `partie_joueurs`,
  * `partie_etats`, `partie_commandes`, cf. `writeParty`, et `partie_mondes`).
  * L'état sérialisé est stocké en `text` (et non en `jsonb`) : c'est la chaîne
@@ -87,6 +87,11 @@ const MIGRATIONS: string[] = [
   `CREATE TABLE IF NOT EXISTS profiles (
      identity    text        PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
      data        jsonb       NOT NULL,
+     updated_at  timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS notes (
+     cle         text        PRIMARY KEY,
+     valeur      jsonb       NOT NULL,
      updated_at  timestamptz NOT NULL DEFAULT now()
    )`,
   /* — Parties en ligne asynchrones (`docs/04-MULTIJOUEUR.md` §3) — */
@@ -477,6 +482,22 @@ export class PostgresStorage implements Storage {
       [identity, JSON.stringify(profile)],
     );
     return profile;
+  }
+
+  /* ── Petits papiers ───────────────────────────────────────────────────── */
+
+  async getNote(cle: string): Promise<unknown> {
+    const res = await this.pool.query<{ valeur: unknown }>(`SELECT valeur FROM notes WHERE cle = $1`, [cle]);
+    return res.rows[0]?.valeur ?? null;
+  }
+
+  async putNote(cle: string, valeur: unknown): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO notes (cle, valeur, updated_at)
+       VALUES ($1, $2::jsonb, now())
+       ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur, updated_at = now()`,
+      [cle, JSON.stringify(valeur)],
+    );
   }
 
   /* ── Replays ──────────────────────────────────────────────────────────── */

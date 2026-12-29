@@ -26,6 +26,7 @@ import {
   clefLieuxTenus,
   emptyResources,
   lieuxTenus,
+  renforcerLaGarde,
   scoreOf,
   setLedgerInt,
   soireeDe,
@@ -114,6 +115,7 @@ function masquerLieux(state: GameState, rivaux: string[], world: WorldMap, vu: (
     if (vu(o.at) === 0 && vu(o.entrance) === 0 && !PUBLICS.includes(o.kind)) {
       const neuf = structuredClone(modele);
       if (o.kind === 'demeure') neuf.data.stock = recrues(neuf, weekOf(state.turn) - 1);
+      for (let s = 2; s <= weekOf(state.turn); s++) renforcerLaGarde(state, neuf, s);
       state.objects[o.uid] = neuf;
       tus.add(o.uid);
       continue;

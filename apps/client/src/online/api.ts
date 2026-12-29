@@ -47,6 +47,8 @@ import {
   type DefendRequest,
   type PartyStatePayload,
   deserializeWorld,
+  RAPPELS_API,
+  type RappelsPayload,
 } from '@auvergne/protocol';
 import type { Command, WorldMap } from '@auvergne/engine';
 
@@ -315,6 +317,11 @@ async function lireErreur(reponse: Response): Promise<ErreurPartie | ErreurResea
   }
   return new ErreurPartie(message, code, reponse.status, details);
 }
+
+/* ── Rappels, page fermée ───────────────────────────────────────────────── */
+
+export const clefDesRappels = async (): Promise<string> => (await appel<RappelsPayload>(RAPPELS_API)).clef;
+export const abonnerAppareil = (adresse: string): Promise<void> => appel(RAPPELS_API, { methode: 'POST', corps: { adresse } });
 
 /* ── Les dix routes ─────────────────────────────────────────────────────── */
 

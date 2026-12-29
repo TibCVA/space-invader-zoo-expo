@@ -332,6 +332,14 @@ function contratDeStockage(nom: string, fabrique: () => Promise<Storage>): void 
       expect(await storage.getProfile(AUTRE)).toBeNull();
     });
 
+    it('garde ses petits papiers, et les remplace', async () => {
+      expect(await storage.getNote(`postes:${IDENTITE}`)).toBeNull();
+      await storage.putNote(`postes:${IDENTITE}`, ['a']);
+      await storage.putNote(`postes:${IDENTITE}`, ['a', 'b']);
+      expect(await storage.getNote(`postes:${IDENTITE}`)).toEqual(['a', 'b']);
+      expect(await storage.getNote(`postes:${AUTRE}`)).toBeNull();
+    });
+
     it('conserve un replay', async () => {
       await storage.putReplay(IDENTITE, {
         id: 'replay-1',

@@ -16,11 +16,17 @@ import { ChoixFormat, DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
 import { Arrivee, AutreAppareil, garderPrenom, Inviter, MotDuRetour, nomLibre, Prenom, prenomGarde, Tablee, useGeste } from './tablee.js';
 
+/** Un iPhone ne laisse sonner que les jeux posés sur l'écran d'accueil. */
+const iphoneSansIcone = (): boolean =>
+  (/iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && !matchMedia('(display-mode: standalone)').matches;
+
 /** On ne promet un rappel que s'il peut partir, et on dit jusqu'où il porte. */
 export function Prevenir(): ReactElement {
   const [a, setA] = useState(autorisationNotifications);
   useEffect(() => void verifierNotifications().then(setA), []);
+  if (a === 'abonne') return <p className="petit ton-vert">C’est noté : cet appareil vous préviendra quand ce sera à vous, même page fermée.</p>;
   if (a === 'granted') return <p className="petit ton-vert">Gardez cette page ouverte, même cachée derrière une autre : elle vous sonnera quand ce sera à vous. Fermée, elle se tait.</p>;
+  if (a === 'indisponible' && iphoneSansIcone()) return <p className="petit doux">Pour être prévenu sur iPhone : touchez <b>Partager</b>, puis <b>Sur l’écran d’accueil</b>. Ouvrez le jeu par sa nouvelle icône et revenez ici.</p>;
   if (a !== 'default') return <p className="petit doux">{a === 'denied' ? 'Les rappels sont coupés dans les réglages de votre navigateur.' : 'Pas de rappel possible sur cet appareil.'} Repassez de temps en temps : l’accueil dira « à vous ! ».</p>;
   return (
     <Bouton taille="mini" icone="cloche" onClick={() => void demanderNotifications().then(setA)}>

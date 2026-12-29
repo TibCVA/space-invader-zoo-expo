@@ -115,6 +115,7 @@ import { attaquantDepasse, coupsDepuis, defenseEnCours, defensePublique, jugerLO
 import { masquerPour } from '../equite.js';
 import { HttpError, fail } from '../errors.js';
 import { mondesDe } from '../monde.js';
+import { sonner } from '../rappels.js';
 import {
   MAX_SNAPSHOTS,
   SEAT_IDS,
@@ -1012,6 +1013,7 @@ async function ecrire(
     request.log.error({ raison: describe(err) }, 'écriture de partie impossible');
     throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
   }
+  void sonner(ctx, party, request);
 }
 
 /* ══════════════════════════ Jetons et identité ════════════════════════════ */

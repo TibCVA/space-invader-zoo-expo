@@ -55,6 +55,9 @@ export const communs = {
   uFoyers: { value: noir() as THREE.Texture },
   /** la lanterne du héros choisi : où elle est, et sa force */
   uTorche: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** les braseros d'un champ de bataille : où ils sont, leur force, et s'il y en a d'allumés (`rendu/feux.ts`) */
+  uBrasiers: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
+  uBrasier: { value: 0 },
   /** ombre des nuages qui passent, de 0 à 1 */
   uNuages: { value: 0 },
 };
@@ -86,7 +89,7 @@ float bruits(vec2 p){ return bruit(p)*.55+bruit(p*2.13+7.7)*.28+bruit(p*4.31+3.1
 `;
 
 export const GLSL_BRUME = /* glsl */ `
-uniform sampler2D uCarteBrume; uniform vec2 uCarteTaille; uniform float uT,uAirDensite,uAirPortee,uNuit,uGivre,uMouille,uVent; uniform vec3 uBrumeAir,uSoleilDir,uSoleilCol; uniform sampler2D uFoyers; uniform vec4 uTorche; uniform float uNuages;
+uniform sampler2D uCarteBrume; uniform vec2 uCarteTaille; uniform float uT,uAirDensite,uAirPortee,uNuit,uGivre,uMouille,uVent; uniform vec3 uBrumeAir,uSoleilDir,uSoleilCol; uniform sampler2D uFoyers; uniform vec4 uTorche,uBrasiers[4]; uniform float uNuages,uBrasier;
 float ombreNuages(vec2 xz){ float n=bruit(xz*.036+vec2(uT*.02,uT*.008)*uVent)*.66+bruit(xz*.1+vec2(uT*.035,uT*.016)*uVent+9.)*.34; return 1.-uNuages*smoothstep(.44,.72,n); }
 /** ce que les fenêtres et la lanterne jettent sur ce qui les entoure : la pente de la nappe donne le sens de la lumière */
 vec3 lueurs(vec3 w, vec3 n){
@@ -96,6 +99,7 @@ vec3 lueurs(vec3 w, vec3 n){
     if(m>.004){ vec2 g=vec2(texture2D(uFoyers,u+vec2(e.x,0.)).r-texture2D(uFoyers,u-vec2(e.x,0.)).r,texture2D(uFoyers,u+vec2(0.,e.y)).r-texture2D(uFoyers,u-vec2(0.,e.y)).r); vec3 l=normalize(vec3(g.x,.06+m*.35,g.y)); o+=f*f*(.25+.95*max(dot(n,l),0.))*uNuit*(.92+.08*sin(uT*5.+w.x*.7+w.z)); } }
   #endif
   if(uTorche.w>.001){ vec3 d=uTorche.xyz-w; float q=dot(d,d); o+=vec3(1.,.55,.22)*(.2+.8*max(dot(n,normalize(d)),0.))/(1.+q*1.6)*smoothstep(12.,2.,q)*uTorche.w*(.93+.07*sin(uT*9.)*sin(uT*5.3)); }
+  if(uBrasier>.001) for(int i=0;i<4;i++){ vec3 d=uBrasiers[i].xyz-w; float q=dot(d,d), k=float(i); o+=vec3(1.1,.43,.12)*(.3+.7*max(dot(n,normalize(d)),0.))*smoothstep(34.,1.,q)*2.1/(1.+q*.34)*uBrasiers[i].w*(.88+.12*sin(uT*(7.+k)+k*2.4)*sin(uT*4.3+k)); }
   return o; }
 /** découpe du pays connu : le parchemin s'arrête à .5, l'ombre de sa tranche va jusqu'à .8 */
 vec2 lireBrume(vec2 xz){ vec2 b=texture2D(uCarteBrume,xz/uCarteTaille).rg; b.r+=((bruit(xz*1.25)-.5)*.42+(bruit(xz*4.7+9.)-.5)*.16)*smoothstep(0.,.12,b.r)*smoothstep(1.,.88,b.r); return b; }

@@ -17,6 +17,7 @@ import { Ambiance } from '../rendu/ambiance.js';
 import { batisse, ficheBatie } from '../rendu/batisse.js';
 import { attitudesDe, cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, vue } from '../rendu/communs.js';
+import { Feux } from '../rendu/feux.js';
 import { Figurine, PIXEL, type Attitude } from '../rendu/figurine.js';
 import { exemplaire, Garderobe } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
@@ -175,6 +176,8 @@ export class SceneCombat implements Tableau {
   /** le contre-jour : il ourle troupes et rochers, et s'embrase quand la foudre tombe */
   private readonly contre = new THREE.DirectionalLight(0xffffff, 0);
   private decor: Decor | null = null;
+  /** la nuit, quatre braseros bordent le champ ; devant une place, ceux d'en face brûlent au pied des murs */
+  private feux: Feux | null = null;
   private horizon: Horizon | null = null;
   /** l'assaillant, le défenseur ; personne derrière les bêtes et les brigands */
   private readonly maisons: readonly [PlayerId | null, PlayerId | null];
@@ -282,8 +285,10 @@ export class SceneCombat implements Tableau {
     const graine = (ici.col * 7 + ici.row * 13) % 97;
     const sol = (x: number, z: number): number => relief.hauteur(x, z);
     s.decor = new Decor(sol, s.y0, site, c.region, moteur.qualite, graine, Boolean(c.siege), s.maisons);
+    const coins: [number, number][] = [[-2.75, -2.75], [-4.5, 2.1], ...(c.siege ? [] : [[2.75, -2.75], [4.5, 2.1]] as [number, number][])];
+    s.feux = new Feux(coins.map(([dx, dz]) => [CX + dx, CZ + dz] as const), sol);
     s.horizon = new Horizon(sol, s.y0, c.region, graine, moteur.qualite);
-    s.scene.add(s.decor.groupe, s.horizon.groupe);
+    s.scene.add(s.decor.groupe, s.horizon.groupe, s.feux.groupe);
     /* sans ce décor on se bat quand même : un fichier absent ne bloque rien */
     await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.dresserLaMachine(c), s.decor.planter().catch(() => undefined), s.horizon.peupler(reperesDe(monde, g, ici, c.region, graine, (o) => connue(o) && !surPlace(o.at.col - Math.floor(ici.col + 0.5 - CX), o.at.row - Math.floor(ici.row + 0.5 - CZ)))).catch(() => undefined)]);
     void s.planterDecor(monde, g, ici, connue, Boolean(c.siege), ville?.faction ?? 'granit', ville?.built ?? [], site === 'lac');
@@ -1587,6 +1592,8 @@ export class SceneCombat implements Tableau {
     e.nuit = this.ambiance.nuit;
     e.foyer = this.cam.distance;
     this.eclairerContre();
+    this.feux?.eclairer(e.nuit);
+    if (e.nuit > 0.2 && Math.random() < dt0 * 7) this.etincelle();
     this.ambiance.portee = 10;
     this.ambiance.suivre(this.cam.cible);
     this.terrain.ajuster(this.cam.cible, this.cam.recul);
@@ -1713,6 +1720,13 @@ export class SceneCombat implements Tableau {
   }
 
   /** La lumière de derrière, opposée au soleil ; l'éclair la rend blanche et violente. */
+  /** Une braise s'échappe d'un des feux. */
+  private etincelle(): void {
+    const l = this.feux?.foyers ?? [];
+    const f = l[Math.floor(Math.random() * l.length)];
+    if (f) this.particules.emettre({ grain: 'magie', en: f.clone().setY(f.y + 0.2), nombre: 1, couleur: 0xff8a2a, couleur2: 0xc22c08, rayon: 0.07, vitesse: 0.12, vers: new THREE.Vector3(0.12, 0.8, 0), gravite: 0.35, duree: 1.3, taille: 0.05 });
+  }
+
   private eclairerContre(): void {
     const c = this.contre;
     const o = this.effets.orage;
@@ -1735,6 +1749,7 @@ export class SceneCombat implements Tableau {
     this.machine?.liberer();
     this.ambiance.liberer();
     this.decor?.liberer();
+    this.feux?.liberer();
     this.horizon?.liberer();
     /* les murs d'une place ne servent qu'à ce siège */
     if (this.assiege) for (const { groupe } of this.murs.values()) groupe.traverse((m) => (m as THREE.Mesh).geometry?.dispose());

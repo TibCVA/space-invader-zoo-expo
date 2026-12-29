@@ -22,7 +22,8 @@ export function noterPresence(code: string, clef: string, maintenant = Date.now(
   vus.set(`${code} ${clef}`, maintenant);
 }
 
-function estPresent(party: StoredParty, slot: PlayerId, maintenant: number): boolean {
+/** Vrai si l'un des appareils de cette bannière a la partie sous les yeux. */
+export function estPresent(party: StoredParty, slot: PlayerId, maintenant = Date.now()): boolean {
   const seat = siege(party, slot);
   const appareils = Object.entries(party.appareils ?? {}).filter(([, s]) => s === slot);
   return [seat?.jeton, seat?.identite, ...appareils.map(([identite]) => identite)].some(

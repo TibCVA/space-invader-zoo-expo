@@ -20,6 +20,7 @@ import {
   weekOf,
   type GameEvent,
   type GameState,
+  type MapObject,
   type ResourceKey,
   type Resources,
   type SkillEffect,
@@ -335,21 +336,24 @@ export function applyWeekEffects(state: GameState, def: WeekEventDef): GameEvent
 }
 
 /**
- * Chaque lundi, le pays résiste un peu plus : ce qui garde mines et trésors se renforce, sauf où l'on a déjà gagné.
- * Une troupe de dix ne gagne pas un demi-homme : la semaine et l'ordre des lieux disent à qui revient l'arrondi.
+ * Ce qu'une garde gagne le lundi de cette semaine. Une troupe de dix ne gagne pas un demi-homme : la semaine et le nom
+ * du lieu disent à qui revient l'arrondi, et rien d'autre, pour que le serveur sache le refaire sans rien dévoiler.
  */
-export function renforcerLesGardes(state: GameState): void {
+export function renforcerLaGarde(state: GameState, obj: MapObject, semaine: number): void {
   const r = regles(state).gardes;
-  const semaine = weekOf(state.turn);
-  if (!r || semaine < r.deLaSemaine || semaine > r.aLaSemaine) return;
+  if (!r || semaine < r.deLaSemaine || semaine > r.aLaSemaine || obj.owner !== null) return;
   let k = semaine * 3571;
-  for (const obj of allObjects(state)) {
-    if (obj.owner !== null || !obj.guard?.length) continue;
-    for (const pile of obj.guard) {
-      k += 7919;
-      if (pile.count > 0) pile.count += Math.trunc((pile.count * r.bp + (k % 10000)) / 10000);
-    }
+  for (let i = 0; i < obj.uid.length; i++) k = (k * 31 + obj.uid.charCodeAt(i)) % 1000003;
+  for (const pile of obj.guard ?? []) {
+    k += 7919;
+    if (pile.count > 0) pile.count += Math.trunc((pile.count * r.bp + (k % 10000)) / 10000);
   }
+}
+
+/** Chaque lundi, le pays résiste un peu plus : ce qui garde mines et trésors se renforce, sauf où l'on a déjà gagné. */
+export function renforcerLesGardes(state: GameState): void {
+  const semaine = weekOf(state.turn);
+  for (const obj of allObjects(state)) renforcerLaGarde(state, obj, semaine);
 }
 
 /** Fait grossir les gardes neutres. Retourne le nombre de combattants ajoutés. */

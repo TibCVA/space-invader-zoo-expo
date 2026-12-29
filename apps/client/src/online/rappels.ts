@@ -1,8 +1,7 @@
 /**
  * Les rappels « c'est ton tour » — `docs/04-MULTIJOUEUR.md` §6.
  *
- * Aucun courriel, aucun SMS, aucune infrastructure. Trois rappels, tous
- * locaux :
+ * Aucun courriel, aucun SMS. Trois rappels :
  *
  *  1. **Le titre de l'onglet** devient `TITRE_A_VOUS`. Il n'est écrit qu'à
  *     un seul endroit — `App.tsx` s'abonne au petit magasin de ce fichier —
@@ -10,13 +9,16 @@
  *  2. **Une notification du navigateur**, et seulement si le joueur l'a
  *     autorisée. **On ne demande jamais l'autorisation de nous-mêmes** :
  *     `demanderNotifications()` n'est appelée que par le bouton « Me
- *     prévenir », au clic, comme les navigateurs l'exigent désormais. Elle
- *     part de la page elle-même : page fermée, pas de rappel. L'écran le dit.
+ *     prévenir », au clic, comme les navigateurs l'exigent désormais. Page
+ *     ouverte, elle part d'ici ; page fermée, le serveur réveille `sw.js`
+ *     (`apps/server/src/rappels.ts`) si l'appareil a pu s'abonner.
  *  3. **Le bandeau d'accueil**, rendu par `bandeauMonTour()` du protocole à
  *     partir du compte tenu ici.
  */
 
 import { bandeauMonTour } from '@auvergne/protocol';
+
+import { abonnerAppareil, clefDesRappels } from './api.js';
 
 export const TITRE_A_VOUS = '● À vous — Les Comtes du Forez';
 
@@ -100,7 +102,8 @@ export function titreDocument(titreDeRoute: string, attentes = compte): string {
 
 /* ════════════════════════ Notifications locales ═══════════════════════════ */
 
-export type EtatAutorisation = 'indisponible' | 'default' | 'granted' | 'denied';
+/** « granted » : tant que la page est ouverte. « abonne » : même fermée. */
+export type EtatAutorisation = 'indisponible' | 'default' | 'granted' | 'denied' | 'abonne';
 
 function apiNotification(): typeof Notification | null {
   const globale = globalThis as { Notification?: typeof Notification };
@@ -128,10 +131,32 @@ async function facteur(): Promise<ServiceWorkerRegistration | null> {
   }
 }
 
+/** Confie cet appareil au serveur, qui le réveillera page fermée. Faux si le navigateur ou le réseau s'y refusent. */
+async function abonner(poste: ServiceWorkerRegistration): Promise<boolean> {
+  try {
+    const clef = await clefDesRappels();
+    const octets = Uint8Array.from(atob(clef.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    let abonnement = await poste.pushManager.getSubscription();
+    const sienne = abonnement?.options.applicationServerKey;
+    if (abonnement && sienne && !octets.every((o, i) => o === new Uint8Array(sienne)[i])) {
+      await abonnement.unsubscribe();
+      abonnement = null;
+    }
+    abonnement ??= await poste.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets });
+    await abonnerAppareil(abonnement.endpoint);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Où en sont les rappels. « granted » : une notification peut vraiment partir. */
 export async function verifierNotifications(): Promise<EtatAutorisation> {
   const etat = autorisationNotifications();
-  return etat !== 'granted' || (await facteur()) ? etat : 'indisponible';
+  if (etat !== 'granted') return etat;
+  const poste = await facteur();
+  if (!poste) return 'indisponible';
+  return (await abonner(poste)) ? 'abonne' : 'granted';
 }
 
 /**

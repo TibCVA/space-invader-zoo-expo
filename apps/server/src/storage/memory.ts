@@ -38,6 +38,7 @@ export class MemoryStorage implements Storage {
   /** Parties en ligne, indexées par code. */
   private readonly parties = new Map<string, StoredParty>();
   private readonly mondes = new Map<string, Uint8Array>();
+  private readonly notes = new Map<string, unknown>();
 
   constructor(label = 'Stockage en mémoire') {
     this.label = label;
@@ -101,6 +102,14 @@ export class MemoryStorage implements Storage {
   async putProfile(identity: string, profile: Profile): Promise<Profile> {
     this.bucket(identity).profile = clone(profile);
     return clone(profile);
+  }
+
+  async getNote(cle: string): Promise<unknown> {
+    return clone(this.notes.get(cle) ?? null);
+  }
+
+  async putNote(cle: string, valeur: unknown): Promise<void> {
+    this.notes.set(cle, clone(valeur));
   }
 
   async putReplay(identity: string, replay: StoredReplay): Promise<void> {
@@ -171,6 +180,7 @@ export class MemoryStorage implements Storage {
     this.buckets.clear();
     this.parties.clear();
     this.mondes.clear();
+    this.notes.clear();
   }
 }
 

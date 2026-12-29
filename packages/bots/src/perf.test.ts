@@ -41,7 +41,8 @@ bootstrapEngine();
 const BUDGET_EARLY_MS = 400;
 const BUDGET_LATE_MS = 1500;
 
-function setupFive(seed: number): GameSetup {
+/** La petite carte ne reçoit plus de partie neuve : elle se mesure avec les règles de celles qui y sont encore. */
+function setupFive(seed: number, regles?: number): GameSetup {
   const starts = START_SETS[5][0];
   const ids: PlayerId[] = ['P1', 'P2', 'P3', 'P4', 'P5'];
   const granit = ['paul', 'loic', 'clotilde'];
@@ -52,6 +53,7 @@ function setupFive(seed: number): GameSetup {
     contentVersion: '',
     duration: 'standard',
     victory: 'couronne',
+    ...(regles ? { regles } : {}),
     players: Array.from({ length: 5 }, (_, i) => ({
       id: ids[i],
       name: `Bannière ${i + 1}`,
@@ -74,9 +76,9 @@ function millis(): number {
 }
 
 /** Joue `turns` tours à cinq bannières en chronométrant chaque plan. */
-function measure(world: WorldMap, turns: number, seed: number): Sample[] {
+function measure(world: WorldMap, turns: number, seed: number, regles?: number): Sample[] {
   resetBotMemory();
-  let state: GameState = createGame(setupFive(seed), world);
+  let state: GameState = createGame(setupFive(seed, regles), world);
   const samples: Sample[] = [];
 
   for (let i = 0; i < turns && state.phase !== 'termine'; i++) {
@@ -109,11 +111,11 @@ function quantile(values: readonly number[], q: number): number {
   return sorted[index];
 }
 
-describe.each(['4.0.0-forez', '5.0.0-forez'])('budget de réflexion, carte %s', (carte) => {
+describe.each([['4.0.0-forez', 3], ['5.0.0-forez', undefined]] as const)('budget de réflexion, carte %s', (carte, regles) => {
   it('tient les budgets de début et de fin de partie à cinq bannières', async () => {
     // Une partie « standard » dure douze semaines ; 5 × 7 × 11 = 385 tours
     // couvre largement la huitième semaine, où l'on mesure la fin de partie.
-    const samples = measure(await construireMonde(carte, 424242), 360, 424242);
+    const samples = measure(await construireMonde(carte, 424242), 360, 424242, regles);
     expect(samples.length).toBeGreaterThan(100);
 
     const early = samples.filter((s) => s.week <= 3).map((s) => s.ms);
@@ -153,7 +155,7 @@ describe.each(['4.0.0-forez', '5.0.0-forez'])('budget de réflexion, carte %s', 
   it('le premier tour, le plus coûteux en découverte, reste sous le budget', async () => {
     resetBotMemory();
     const world = await construireMonde(carte, 777);
-    const state = createGame(setupFive(777), world);
+    const state = createGame(setupFive(777, regles), world);
     const t0 = millis();
     planTurn(state, world, state.activePlayer);
     const elapsed = millis() - t0;

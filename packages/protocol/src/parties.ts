@@ -277,6 +277,15 @@ export type DefendRequest = z.infer<typeof DefendSchema>;
 export const TakeSeatSchema = z.object({ slot: PlayerIdSchema, nom: SeatNameSchema.optional() }).strict();
 export type TakeSeatRequest = z.infer<typeof TakeSeatSchema>;
 
+/** `GET` : la clef publique des rappels. `POST` : cet appareil veut être prévenu, page fermée. */
+export const RAPPELS_API = '/api/rappels';
+export interface RappelsPayload {
+  clef: string;
+}
+/** L'adresse que le navigateur a reçue de sa messagerie. */
+export const RappelSchema = z.object({ adresse: z.string().url('Adresse de rappel illisible.').max(1024) }).strict();
+export type RappelRequest = z.infer<typeof RappelSchema>;
+
 /** `POST …/mes-parties` : les jetons que ce navigateur a gardés, par code de partie. */
 export const MyPartiesSchema = z
   .object({ jetons: z.record(PartyCodeSchema, PartyTokenSchema).refine((r) => Object.keys(r).length <= 40, 'Trop de parties à la fois.') })
