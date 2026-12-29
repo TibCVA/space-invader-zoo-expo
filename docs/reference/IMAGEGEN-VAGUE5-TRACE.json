@@ -1074,6 +1074,114 @@
       "essais": 1,
       "remarque": "Pattes repliées, tête à droite. La corne du fond repose au sol et les fissures sont presque éteintes.",
       "sha256": "dd073b6fa5cbefe1791482c10d1c209243507813c47e2249c1ba53dbe66a8acb"
+    },
+    {
+      "clef": "cavalier-liancade",
+      "livraison": 2,
+      "lot": "cavaliers",
+      "fichier": "docs/reference/vague5/cavalier-liancade.webp",
+      "generationId": "exec-dedb4387-e631-4d4c-b37c-9acf7b8ff39c",
+      "essais": 1,
+      "remarque": "Liancade et sa louve rousse avancent vers la droite. Sifflet aux lèvres, broche et chapeau du portrait, main posée sur l’encolure. Hauteur de 86 %.",
+      "sha256": "3c152fa75d8c04691b958679399c75a77b242243fd12f42f9b92111dc77807b3"
+    },
+    {
+      "clef": "cavalier-morel",
+      "livraison": 2,
+      "lot": "cavaliers",
+      "fichier": "docs/reference/vague5/cavalier-morel.webp",
+      "generationId": "exec-8453e4ca-9d68-4e36-9772-7c454b0ff385",
+      "essais": 2,
+      "generationIds": [
+        "exec-08c3a529-ebde-452b-873c-46fcd4c0e998",
+        "exec-8453e4ca-9d68-4e36-9772-7c454b0ff385"
+      ],
+      "remarque": "Deuxième essai retenu. Les quatre pattes du blaireau se distinguent, l’une repliée. Maillet sur l’épaule, ciseau derrière l’oreille et fougères dans la barbe. Hauteur de 86 %.",
+      "sha256": "8a1e7d06695856da0fc69862f9c24e2f13b0b94e222a5a20ed9e222b44e31605"
+    },
+    {
+      "clef": "cavalier-fadou",
+      "livraison": 2,
+      "lot": "cavaliers",
+      "fichier": "docs/reference/vague5/cavalier-fadou.webp",
+      "generationId": "exec-10d09197-1f5b-4eeb-b869-49ee92fbec95",
+      "essais": 1,
+      "remarque": "Renard au trot et visage de Fadou tournés à droite. Lampe haute, corde en bandoulière et pièce améthyste du portrait visibles. Hauteur de 85 %.",
+      "sha256": "ffb58b59d2aeaaf69a67d1280ce9f43c4a061af9b881eda32fc8d54a75d0b919"
+    },
+    {
+      "clef": "cavalier-vaure",
+      "livraison": 2,
+      "lot": "cavaliers",
+      "fichier": "docs/reference/vague5/cavalier-vaure.webp",
+      "generationId": "exec-abe4104d-6389-4fc0-9dea-77adcaccb855",
+      "essais": 3,
+      "generationIds": [
+        "exec-2e8d6b2f-6dd8-4609-9f98-2760a0ffddfe",
+        "exec-ab75af0f-14f0-40e8-83b6-e2166b4f1624",
+        "exec-abe4104d-6389-4fc0-9dea-77adcaccb855"
+      ],
+      "remarque": "Essai 3 sur 3 retenu pour la pose en amazone, le visage tourné à droite et la séparation entre le sceptre et les cornes du bouc. Une pierre violette subsiste au sommet de la racine de cuivre. Hauteur de 86 %.",
+      "sha256": "4f09fff58e14fa1441537cba286c5b421dcd3a5d78199562dadb52b4fbbc6486"
+    },
+    {
+      "clef": "cavalier-grelotin",
+      "livraison": 2,
+      "lot": "cavaliers",
+      "fichier": "docs/reference/vague5/cavalier-grelotin.webp",
+      "generationId": "exec-5e51428c-538c-4aea-ac87-e745c37b16d6",
+      "essais": 3,
+      "generationIds": [
+        "exec-5799a039-50a2-473c-8a91-fe9b714400c0",
+        "exec-3d8f5502-202d-4ebb-b9d8-16b5b3bd8a71",
+        "exec-5e51428c-538c-4aea-ac87-e745c37b16d6"
+      ],
+      "remarque": "Essai 3 sur 3 retenu. Deux bras, une main aux oreilles et l’autre aux grelots. Les deux pattes avant du lapin se chevauchent en perspective mais restent distinctes. Le regard de Grelotin reste complice, vers le spectateur. Hauteur de 86 %.",
+      "sha256": "a189b530ecf4f35e55b65b0884780999e4d82cf3816ebe6721bfa83352490378"
+    },
+    {
+      "clef": "cavalier-brezonne",
+      "livraison": 2,
+      "lot": "cavaliers",
+      "fichier": "docs/reference/vague5/cavalier-brezonne.webp",
+      "generationId": "exec-ff7f3431-f5e2-43f8-a4dc-8b5d1d9d9848",
+      "essais": 3,
+      "generationIds": [
+        "exec-43d2d555-e5dc-4ee0-929e-be3e4b4f4493",
+        "exec-ff7f3431-f5e2-43f8-a4dc-8b5d1d9d9848",
+        "exec-4359ccdf-f697-4287-89a8-62c02dd6520f"
+      ],
+      "remarque": "Essai 2 sur 3 retenu pour les quatre jambes distinctes et la tenue de la lance. Le cheval galope vers la droite. Réserve sur les trois essais, Brézonne tourne la tête vers la gauche comme sur le portrait. Échelle verticale ajustée de 1,3 % à l’export pour une hauteur de 84 %.",
+      "sha256": "378a3146fb351e6d246ed5a8c2039c77d6e1450abb486150d6aaf36ccaef2f24"
+    },
+    {
+      "clef": "cavalier-darbonne",
+      "livraison": 2,
+      "lot": "cavaliers",
+      "fichier": "docs/reference/vague5/cavalier-darbonne.webp",
+      "generationId": "exec-12cff7b5-9a56-4e88-8ab2-7216de909dfb",
+      "essais": 2,
+      "generationIds": [
+        "exec-59fcc84a-d6ce-4f8f-bcca-00393dda6c40",
+        "exec-12cff7b5-9a56-4e88-8ab2-7216de909dfb"
+      ],
+      "remarque": "Deuxième essai retenu. Les deux grandes pattes fouisseuses de la taupe se distinguent, ainsi que les deux lanternes. Darbonne lève son pic vers la droite en riant. Hauteur de 86 %.",
+      "sha256": "00577ef5337a0a60e06616ccb02cf6103f515c26c1d6f9e89e051430ecc356cb"
+    },
+    {
+      "clef": "cavalier-durolle",
+      "livraison": 2,
+      "lot": "cavaliers",
+      "fichier": "docs/reference/vague5/cavalier-durolle.webp",
+      "generationId": "exec-2b2f9f8f-f064-4541-bdc6-32e4419572f5",
+      "essais": 3,
+      "generationIds": [
+        "exec-dc67716e-a140-4e0d-ae0f-428ea4f2bdc7",
+        "exec-2b2f9f8f-f064-4541-bdc6-32e4419572f5",
+        "exec-c01ccbbd-b324-400a-be8a-fef6d259a703"
+      ],
+      "remarque": "Essai 2 sur 3 retenu pour la séparation des quatre pattes et des deux lames. Loutre à droite, gouttes isolées nettoyées sur le fond, perles d’eau sur le pelage. Échelle verticale ajustée de 1,1 % à l’export pour une hauteur de 84 %.",
+      "sha256": "eb943f034a8b28966cc7a34ad95be1b97b5fe2b2dca9140526bdc1416977f067"
     }
   ],
   "essaiRemplace": {
