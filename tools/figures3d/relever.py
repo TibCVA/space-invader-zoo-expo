@@ -171,8 +171,8 @@ def assouplir(M, masque, tours=240):
 
 # les héros dont la peinture s'étire pour épouser la silhouette de leur volume
 SOUPLES = {'heros_vaure', 'heros_liancade', 'heros_fadou', 'heros_grelotin', 'heros_brezonne', 'heros_darbonne', 'heros_durolle'}
-# une tête que la forme tourne ou grossit autrement que la peinture : où elle est peinte (part de la toile), de combien de degrés la reprendre, sa taille peinte pour 1 de volume, et où prendre la couleur des cheveux
-TETES = {'heros_lise': (.556, .145, -20, .82, .548, .098), 'heros_vaure': (.465, .155, -30, .92, .41, .11)}
+# une tête que la forme tourne ou grossit autrement que la peinture : où elle est peinte (part de la toile), de combien de degrés la reprendre, sa taille peinte pour 1 de volume, et où prendre la couleur des cheveux (rien : coiffé)
+TETES = {'heros_lise': (.556, .145, -20, .82, .548, .098), 'heros_vaure': (.465, .155, -30, .92, .41, .11), 'heros_grelotin': (.55, .235, -55, 1)}
 
 
 def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
@@ -244,7 +244,7 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     w = w * np.where(tissu[bons[i]] == de[:, None], 1, 1e-4)
     c = (c[bons[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True); c[:, :3] = etaler(c[:, :3], lf, N, 1); c[:, 3] = etaler(np.where(de, 255., 0.), lf, N, 1)
 
-    if nom in TETES:  # le crâne que le peintre ne voit pas est tout en cheveux
+    if len(TETES.get(nom, ())) > 4:  # le crâne que le peintre ne voit pas est tout en cheveux
         k = (part * (1 - np.clip(w1 + w2, 0, 1)) * np.clip((n[:, 1] + .75) / .3, 0, 1))[:, None]; c[:, :3] = c[:, :3] * (1 - k) + en(np.array([TETES[nom][4:]]))[0, :3] * k; c[:, 3] *= 1 - k[:, 0]
 
     # 4. d'aplomb, les pieds au sol, tournant autour du milieu de ses appuis ; les pattes relevées sur la peinture trouvent leur place en profondeur
