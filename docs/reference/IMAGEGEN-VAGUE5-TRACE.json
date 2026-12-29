@@ -265,6 +265,295 @@
       "essais": 1,
       "remarque": "Bélier en charge de trois quarts vers la droite, quatre sabots au sol, toison en colonnes de basalte et deux cornes spiralées.",
       "sha256": "994594ae5879d9a3b39cbd3b19a0d2110825aff552ffa42dcc542aa532bc75a0"
+    },
+    {
+      "clef": "fades-demeure-1",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-demeure-1.webp",
+      "generationId": "exec-b02f313c-382e-4c65-8dc2-86c40593848f",
+      "essais": 1,
+      "remarque": "Trois monticules aux portes rondes, un palan et un seau de cuivre sur la passerelle supérieure.",
+      "sha256": "470daf7276a89816c9fc364398218f1aad43eeade8edbbcf08304e11bec9a61e"
+    },
+    {
+      "clef": "fades-amelioration-1",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-amelioration-1.webp",
+      "generationId": "exec-2faf6ce1-3f93-43be-876d-def388b93124",
+      "essais": 1,
+      "remarque": "Les trois portes et le palan sont conservés. Une quatrième butte domine les autres avec une galerie, des rails et une roue de treuil.",
+      "sha256": "8d10726b274bc2a4897dbbd7c25b7a43fd0e79b2897dc196babaec709c93b54d"
+    },
+    {
+      "clef": "fades-demeure-2",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-demeure-2.webp",
+      "generationId": "exec-f36e815f-9dd4-490f-b1f3-79c69f0195f6",
+      "essais": 1,
+      "remarque": "Maison en forme de lit à quatre montants, rideaux améthyste, toiture bombée d’ardoise et fenêtre à demi close.",
+      "sha256": "1bd811de297c2effe0f8b78f6b5ffabc2356d624548496138add3f6f03d29b7a"
+    },
+    {
+      "clef": "fades-amelioration-2",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-amelioration-2.webp",
+      "generationId": "exec-43ecbf34-d6d4-4070-9c58-4b66cf22cd48",
+      "essais": 2,
+      "generationIds": [
+        "exec-961eaf11-4f5a-46e5-afc5-36c16b663538",
+        "exec-43ecbf34-d6d4-4070-9c58-4b66cf22cd48"
+      ],
+      "remarque": "Deuxième essai retenu pour les trois enclumes de cuivre au lieu de quatre. L’aile latérale et les bonnets complètent la maison d’origine.",
+      "sha256": "30a421f647b512af5fd6cabb8d8cbd98faa6dbbc94eeb89c347ad4f278fd0233"
+    },
+    {
+      "clef": "fades-demeure-3",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-demeure-3.webp",
+      "generationId": "exec-701b9084-cc2f-41c0-ad68-9a492489902b",
+      "essais": 1,
+      "remarque": "Les draps blancs et violets pendent aux mâts de cuivre. La lumière traverse la voûte rocheuse au-dessus du lavoir.",
+      "sha256": "ecbf75d05a440905709435a09a15fd5b1039454e98ad3cbac1ca4b0045f82f46"
+    },
+    {
+      "clef": "fades-amelioration-3",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-amelioration-3.webp",
+      "generationId": "exec-5ea011a5-57ab-4aa4-bac5-9b4b1890f974",
+      "essais": 1,
+      "remarque": "Lavoir et puits de lumière conservés. Le cadran lunaire, les planches dorées et les hautes arches distinguent l’agrandissement.",
+      "sha256": "e8f3208c19171d2df4114fb84b0bb676b5cbc84acc1567110779ce8e1b183889"
+    },
+    {
+      "clef": "fades-demeure-4",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-demeure-4.webp",
+      "generationId": "exec-f06aadff-10ac-42a9-ace7-89138a9c967b",
+      "essais": 1,
+      "remarque": "Les sabots accrochés aux poutres, les griffures sur la porte et la clôture rongée entourent le dortoir dans la roche.",
+      "sha256": "a870884b64325ec8d70fb76a151c6747f95fe0abfe9a874046b603777a4a8075"
+    },
+    {
+      "clef": "fades-amelioration-4",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-amelioration-4.webp",
+      "generationId": "exec-616752de-808b-4177-9ecf-2609918c3234",
+      "essais": 1,
+      "remarque": "Chaumière, dortoir et porte griffée préservés dans un enclos de hêtres aux sabots suspendus. Chaudron et portail à crocs au premier plan.",
+      "sha256": "50f4161f3ef811579226474e810d0944dfec65172d5bcd5b211b42c24ef704e2"
+    },
+    {
+      "clef": "fades-demeure-5",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-demeure-5.webp",
+      "generationId": "exec-fe8dcf2c-fd16-4a7b-b887-376e09624edd",
+      "essais": 1,
+      "remarque": "Écurie circulaire ouverte entre les piliers, sans porte ni fenêtre. Bassin de granit clair, fers renversés et tresses de crin blanc.",
+      "sha256": "d5d099597de28c10f4139914f63c1e38cc48768e7c7ab351f466ab72e5cac238"
+    },
+    {
+      "clef": "fades-amelioration-5",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-amelioration-5.webp",
+      "generationId": "exec-b5b21f6c-c67d-408d-9312-fd4a92736b8f",
+      "essais": 1,
+      "remarque": "Le pont ne traverse que le premier des deux anneaux d’eau. La girouette en cheval et les rubans améthyste s’ajoutent aux tresses blanches.",
+      "sha256": "048139ccac473637156ab4bab1439d96dbb6823517ecc3414dca9f79b01463da"
+    },
+    {
+      "clef": "fades-demeure-6",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-demeure-6.webp",
+      "generationId": "exec-38365a50-a746-40d3-bb5e-d2ed8530e4b3",
+      "essais": 1,
+      "remarque": "Pavillon de granit sombre, ramure en cuivre et volets rouge brique. Cinq cors scellés à la cire au-dessus du chenil vide.",
+      "sha256": "dd90c621a8e1650372eaa6cbb65738042d8975231df80883b451953845fa7a71"
+    },
+    {
+      "clef": "fades-amelioration-6",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-amelioration-6.webp",
+      "generationId": "exec-b838f84a-f498-44b7-8de3-434a2ce83981",
+      "essais": 1,
+      "remarque": "Le pavillon garde son porche, ses cinq cors et le chenil. La tour à cloche, les deux chiens sculptés et la grande ramure le distinguent.",
+      "sha256": "73d1d232c42a3472f6a37748ae071b3e63e3f7831f157d0ae4a4f37d7af87f99"
+    },
+    {
+      "clef": "fades-demeure-7",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-demeure-7.webp",
+      "generationId": "exec-0b047412-81fd-4092-94b6-7720e5a75eb7",
+      "essais": 1,
+      "remarque": "Grotte basse sans créature visible, cernée de fougères pâles et d’améthystes. Trois cloches de cuivre devant la lueur ambrée.",
+      "sha256": "53697345ee66eb3907b8b726d8e7561294c935d2b54824392a46635bad4c891e"
+    },
+    {
+      "clef": "fades-amelioration-7",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-amelioration-7.webp",
+      "generationId": "exec-14299fec-5c59-499a-a526-786a5bcd55a4",
+      "essais": 1,
+      "remarque": "L’arche brisée et les chaînes soulignent l’entrée de la même grotte. Les améthystes sont plus hautes et la lumière ambrée plus vive.",
+      "sha256": "ee943998bebcfecf33ffed76a75ba2032084677f46b7e89f50c7fee9b7091ca2"
+    },
+    {
+      "clef": "fades-champignonniere",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-champignonniere.webp",
+      "generationId": "exec-da50e617-f728-4880-9891-940825497d33",
+      "essais": 1,
+      "remarque": "Champignon à deux niveaux avec escalier en spirale. Les terrasses sous les lamelles violettes accueillent les paniers et les conduites en cuivre.",
+      "sha256": "4014f3d8ee424456f191ef3eb7ce57791a235746a41b177c2e261050a73c2fd3"
+    },
+    {
+      "clef": "fades-berceau",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-berceau.webp",
+      "generationId": "exec-7e65d579-455c-44da-a6d4-ff40129cb589",
+      "essais": 1,
+      "remarque": "Berceau vide en pierre sous le dais de cuivre, lampes étoilées et voiles améthyste. Quatre paires de chaussures sur la marche.",
+      "sha256": "db68dfc7b7499973f5f4b38b7534bde5ff1fa13ff847ad82786d57e275b27d70"
+    },
+    {
+      "clef": "fades-porte-eau",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-porte-eau.webp",
+      "generationId": "exec-e4478a0e-eac7-4ac3-8c13-d6cda41dc201",
+      "essais": 1,
+      "remarque": "Muraille en diagonale descendante vers la droite, travées répétées à gauche et tour entière à droite. Le rideau d’eau reste dans la porte.",
+      "sha256": "ae74c7e0c6b5032e0c82fd5d16e3657f161df42e69db28461c92bac6437b07f7"
+    },
+    {
+      "clef": "fades-capitole",
+      "livraison": 1,
+      "lot": "batiments",
+      "fichier": "docs/reference/vague5/fades-capitole.webp",
+      "generationId": "exec-0ec266bf-ff42-4a83-b733-0a6899ad6c56",
+      "essais": 1,
+      "remarque": "Palais élancé aux vitraux violets et aux flèches de cuivre. La cascade descend les gradins jusqu’au bassin doré entre les champignons.",
+      "sha256": "22f2a758ca7c121e5c0d07ec3225f68ba8f1cd666c6b2145e180c01a6321f721"
+    },
+    {
+      "clef": "morel",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/morel.webp",
+      "generationId": "exec-c13f8e54-e849-472c-8ee5-96cbc03dbc85",
+      "essais": 1,
+      "remarque": "Morel porte un ciseau derrière l’oreille ébréchée et des fougères dans la barbe. Le granit de la grotte est éclairé par une lanterne.",
+      "sha256": "c3c1fa8af9a4e72da8e327acdb4364ef95f46b696734cedbaa6e129d89ca34e7"
+    },
+    {
+      "clef": "fadou",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/fadou.webp",
+      "generationId": "exec-a4f846ee-a113-44a8-9d9c-144f3189cc61",
+      "essais": 1,
+      "remarque": "Fadou se tient devant la galerie bleue. Cheveux presque blancs, suie sur la joue et pièce améthyste cousue sur la veste.",
+      "sha256": "f93a1fdc1e58eb23f1704edec49a1a0ddb6fe3a663aaea38e2ff2105f461aa91"
+    },
+    {
+      "clef": "vaure",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/vaure.webp",
+      "generationId": "exec-799f6388-ed83-4675-98d7-7bc503869d85",
+      "essais": 1,
+      "remarque": "Couronne de racines en cuivre et tresse argentée ponctuée de petits champignons. Le haut col améthyste ressort devant la grotte violette.",
+      "sha256": "450d5d747bf824cd8923e3ef5ecd641ccebc1e007926186523ecd9650afb9230"
+    },
+    {
+      "clef": "grelotin",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/grelotin.webp",
+      "generationId": "exec-b1243e73-58fe-459f-aeac-59a7617736cf",
+      "essais": 1,
+      "remarque": "Portrait de trois quarts, nez tourné à droite et regard malicieux vers le spectateur. Grelots de cuivre sur le bonnet violet, chemin au clair de lune.",
+      "sha256": "c24ee391e837331aebebf6cdbc507d9d5fbf22f8d411bfe4017240aa84e5a905"
+    },
+    {
+      "clef": "brezonne",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/brezonne.webp",
+      "generationId": "exec-50dd8108-0e5f-40ed-9fa0-30c1188f25d7",
+      "essais": 1,
+      "remarque": "Mèche blanche, fine cicatrice au sourcil gauche et cor de cuivre scellé à la cire. Le plateau du Cantal demeure visible au crépuscule.",
+      "sha256": "eaeac8e9080dbbf94bee6de8d28a6f94af6d1082b6545b17eab16868af037549"
+    },
+    {
+      "clef": "darbonne",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/darbonne.webp",
+      "generationId": "exec-db04c831-799e-41f3-8de9-f8bccd462768",
+      "essais": 1,
+      "remarque": "Rire franc, lunettes et chandelle sur la casquette, deux nattes et col de fourrure. Le cadrage en buste laisse les mains hors champ.",
+      "sha256": "fd3298bc1c34d1c0f40c94cb672b5e8fbd601bbab5750bb64f1506afa80866ae"
+    },
+    {
+      "clef": "durolle",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/durolle.webp",
+      "generationId": "exec-3f34d35b-0fb0-4dc8-a76c-58e4607df0da",
+      "essais": 1,
+      "remarque": "Cheveux noirs ruisselants et blouse améthyste aux manches relevées. Six couteaux à manche de cuivre sur le tablier, meule et cascade à l’arrière-plan.",
+      "sha256": "f15f37b08e3e41a3f161505b112a4dee83846787278891d77841b4cd9c0b68ef"
+    },
+    {
+      "clef": "tableau-reveil",
+      "livraison": 1,
+      "lot": "tableaux",
+      "fichier": "docs/reference/vague5/tableau-reveil.webp",
+      "generationId": "exec-8be2dad6-a5f9-416a-a57f-e36d56311e05",
+      "essais": 1,
+      "remarque": "Trois mineurs de dos, pioche au sol et lanterne levée face aux regards dans la caverne. Les trois têtes et la lanterne tiennent dans le carré central.",
+      "sha256": "d56057274b5e9f74afedf15771dd6ea362873b53976c8c2db7d5037c5cf826ff"
+    },
+    {
+      "clef": "tableau-descente",
+      "livraison": 1,
+      "lot": "tableaux",
+      "fichier": "docs/reference/vague5/tableau-descente.webp",
+      "generationId": "exec-e85d5ef6-22d5-434a-be2a-1935d23ab637",
+      "essais": 1,
+      "remarque": "Voyageurs aux lanternes et mule chargée sur l’escalier. Dans le carré central restent les marcheurs de tête, le lac turquoise et la forêt violette.",
+      "sha256": "46846140057945b33f965d83d25941143ab819aac7a948169b4216f6bc42a027"
+    },
+    {
+      "clef": "tableau-tresor",
+      "livraison": 1,
+      "lot": "tableaux",
+      "fichier": "docs/reference/vague5/tableau-tresor.webp",
+      "generationId": "exec-21bc688f-a2fd-42f2-acc7-6aca35563596",
+      "essais": 3,
+      "generationIds": [
+        "exec-35a4c352-f920-4f09-8c64-d1cb707c6f24",
+        "exec-21bc688f-a2fd-42f2-acc7-6aca35563596",
+        "exec-4a558150-c756-4a35-ad2f-a3db0c2df29b"
+      ],
+      "remarque": "Deuxième essai retenu pour la couronne au centre, le cuivre et la lanterne isolée au premier plan. Sur les trois essais, les planches à laver en or ne sont pas identifiables.",
+      "sha256": "4a2fc58126c98424b2679e021cb0e95cff1446a68f122c16d7d3559f28125473"
     }
   ],
   "essaiRemplace": {
