@@ -5,7 +5,7 @@ import type { CleEffet } from '../landing/audio-bridge.js';
 import { pluriel } from '../screens/format.js';
 import { nomNu } from './nouvelles.js';
 
-export type Tableau = 'cite' | 'eteinte' | 'sacre' | 'defaite';
+export type Tableau = 'cite' | 'eteinte' | 'tresor' | 'sacre' | 'defaite';
 
 export interface Scene {
   clef: number;
@@ -34,6 +34,7 @@ interface Mise {
 export const MISES: Readonly<Record<Tableau, Mise>> = {
   cite: { image: '/img/tableaux/cite-prise.webp', drap: '/img/tableaux/cite-prise-drap.webp', surtitre: 'Cité prise', son: 'ville_prise', duree: [7000, 2600] },
   eteinte: { image: '/img/tableaux/defaite.webp', surtitre: 'Une maison s’éteint', son: 'cor', duree: [7000, 3000] },
+  tresor: { image: '/img/tableaux/tresor.webp', surtitre: 'Un trésor du Pays d’En-Bas', son: 'victoire', duree: [7000, 3000] },
   sacre: { image: '/img/tableaux/sacre.webp', drap: '/img/tableaux/sacre-drap.webp', surtitre: 'Le sacre', son: 'sacre', duree: [9000, 5000] },
   defaite: { image: '/img/tableaux/defaite.webp', surtitre: 'La route du retour', son: 'cor', duree: [8000, 4500] },
 };

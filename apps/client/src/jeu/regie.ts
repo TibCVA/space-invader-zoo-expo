@@ -31,7 +31,7 @@ import { relever } from './exploits.js';
 import { actualiser, chefDe, dejaDit, duRecit, encoreVraie, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Gazette, type Memoire } from './nouvelles.js';
 import { ouvrirLOreille } from './oreille.js';
 import { plonger } from './plongee.js';
-import { annonce, dureeAnnonce, raconter, type Annonce } from './recits.js';
+import { annonce, dureeAnnonce, nomDuLieu, raconter, type Annonce } from './recits.js';
 import { apporter, dejaVu, MISES, sceneDeFin, visageDe, type Scene } from './tableaux.js';
 
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
@@ -648,7 +648,8 @@ export class Regie {
         const scene = this.sceneDe(e, a, g, moi);
         if (scene) {
           await this.jouerScene(scene);
-          continue;
+          /* le trésor d'abord, puis la carte de la pièce rare : c'est elle qui dit à quoi elle sert */
+          if (scene.quoi !== 'tresor') continue;
         }
         if (a.son) jouerEffet(a.son);
         this.annoncer(a);
@@ -856,12 +857,14 @@ export class Regie {
 
   /* ───────────────── Les grandes scènes ───────────────── */
 
-  /** Une cité que l'on prend, une maison qui s'éteint : un tableau, sauf si la partie finit dans le même souffle. */
+  /** Une cité que l'on prend, un grand trésor d'En-Bas, une maison qui s'éteint : un tableau, sauf si la partie finit dans le même souffle. */
   private sceneDe(e: GameEvent, a: Annonce, g: GameState, moi: PlayerId): Parameters<Regie['jouerScene']>[0] | null {
     if (!regles(g).grandeFin || g.phase === 'termine') return null;
     const { setup } = getState();
     const dit = { titre: a.titre, texte: a.texte };
     if (e.type === 'TownCaptured' && e.by === moi) return { quoi: 'cite', de: moi, heros: Object.values(g.heroes).find((h) => h.owner === moi && sameCoord(h.at, g.towns[e.town]!.at))?.def ?? visageDe(g, setup, moi), ...dit };
+    /* les cinq grands trésors d'En-Bas : on a traversé tout un pays pour eux */
+    if (e.type === 'ObjectVisited' && e.result === 'banque_videe' && g.objects[e.object]?.data['grand'] === true && g.heroes[e.hero]?.owner === moi) return { quoi: 'tresor', de: moi, heros: g.heroes[e.hero]!.def, titre: nomDuLieu(g.objects[e.object]!), texte: 'La lampe tremble, et tout ce qui brille lui répond. Personne n’était venu jusqu’ici. Personne n’en était revenu, en tout cas.' };
     /* qui perd la sienne sans personne pour continuer ici aura le tableau de la fin */
     if (e.type === 'PlayerDefeated' && (e.player !== moi || (!this.enLigne && resteUnHumain(g, setup)))) return { quoi: 'eteinte', de: e.player, heros: visageDe(g, setup, e.player), ...dit };
     return null;

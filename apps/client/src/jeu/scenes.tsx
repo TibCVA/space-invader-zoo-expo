@@ -43,7 +43,7 @@ export function GrandeScene(): ReactElement | null {
               </svg>
             </div>
           </div>
-          {s.quoi === 'cite' || s.quoi === 'sacre' ? <div className="eclats" aria-hidden="true">{ECLATS.map((st, i) => <i key={i} style={st} />)}</div> : null}
+          {s.quoi === 'cite' || s.quoi === 'sacre' || s.quoi === 'tresor' ? <div className="eclats" aria-hidden="true">{ECLATS.map((st, i) => <i key={i} style={st} />)}</div> : null}
           <div className="dit">
             {s.heros ? <div className="effigie"><img src={imgHeros(s.heros)} alt={HEROES[s.heros]?.name ?? ''} /></div> : null}
             <div>
