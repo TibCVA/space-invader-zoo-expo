@@ -8,7 +8,7 @@
  * canvas obtenu est mémorisé au niveau du module, et le monde n'est que lu.
  */
 
-import { TERRAINS, type WorldMap } from '@auvergne/engine';
+import { REGIONS, TERRAINS, type RegionId, type WorldMap } from '@auvergne/engine';
 import { context2d, surface } from './paint.js';
 import { clamp, makeNoise2D } from './noise.js';
 
@@ -23,6 +23,22 @@ const TEINTES: Readonly<Record<string, readonly [number, number, number]>> = {
   rocher: [146, 140, 130],
   falaise: [128, 120, 112],
   eau: [58, 122, 178],
+};
+
+/** En bas, c'est la contrée qui fait la couleur ; la roche pleine reste sombre, et l'on voit d'un coup d'œil où l'on passe. */
+const CONTREES: Readonly<Partial<Record<RegionId, readonly [number, number, number]>>> = {
+  gour_des_fades: [72, 142, 128],
+  cavernes_vaure: [158, 116, 92],
+  filon_luisant: [132, 142, 86],
+  mer_sans_soleil: [102, 128, 158],
+  cheminees: [142, 84, 70],
+};
+const teinteDEnBas = (region: RegionId, terrain: string): readonly [number, number, number] => {
+  const sol = CONTREES[region] ?? TEINTES.rocher!;
+  if (terrain === 'falaise') return [56, 54, 62];
+  if (terrain === 'eau') return region === 'cheminees' ? [255, 122, 40] : [40, 98, 158];
+  if (terrain === 'route' || terrain === 'chemin') return TEINTES.chemin!;
+  return terrain === 'foret' ? [sol[0] * 0.72, sol[1] * 0.72, sol[2] * 0.72] : sol;
 };
 
 const faites = new WeakMap<WorldMap, HTMLCanvasElement>();
@@ -58,7 +74,9 @@ export function renderForezMinimap(monde: WorldMap): HTMLCanvasElement {
   const ctx = context2d(canvas);
   const image = ctx.createImageData(w, h);
   const data = image.data;
-  const teintes = TERRAINS.map((t) => TEINTES[t] ?? TEINTES.prairie!);
+  const enBas = monde.dessous === 0;
+  const nt = TERRAINS.length;
+  const teintes = enBas ? REGIONS.flatMap((r) => TERRAINS.map((t) => teinteDEnBas(r, t))) : TERRAINS.map((t) => TEINTES[t] ?? TEINTES.prairie!);
   /* un carré de bruit, relu à deux endroits : le retirer à chaque point coûtait dix fois plus */
   const bruit = new Float32Array(T * T);
   const noise = makeNoise2D(4242);
@@ -72,7 +90,8 @@ export function renderForezMinimap(monde: WorldMap): HTMLCanvasElement {
       const u = (x + 0.5) / FIN;
       const du = bruit[(y % T) * T + (x % T)]!;
       const dv = bruit[((y + 71) % T) * T + ((x + 113) % T)]!;
-      const t = teintes[terrain[clamp(Math.floor(v + dv), 0, rows - 1) * cols + clamp(Math.floor(u + du), 0, cols - 1)]!]!;
+      const ici = clamp(Math.floor(v + dv), 0, rows - 1) * cols + clamp(Math.floor(u + du), 0, cols - 1);
+      const t = teintes[terrain[ici]! + (enBas ? monde.region[ici]! * nt : 0)]!;
       const a = clamp(u - 0.5, 0, cols - 1.001);
       const ca = Math.floor(a);
       const fa = a - ca;

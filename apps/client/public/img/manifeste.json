@@ -3600,51 +3600,6 @@
    "sha256": "0f3eb8248a421955a2b6b98eb29b099afdf98a11f470936632cf8ce834829e58"
   },
   {
-   "clef": "tableau_cite_prise",
-   "fichier": "tableaux/cite-prise.webp",
-   "categorie": "tableau",
-   "largeur": 1200,
-   "hauteur": 800,
-   "octets": 116390,
-   "sha256": "ef02a59d022feb97fe2991f1582c2fb3bb95956ee52b6f36c56d066449fee2f7"
-  },
-  {
-   "clef": "tableau_cite_prise_drap",
-   "fichier": "tableaux/cite-prise-drap.webp",
-   "categorie": "tableau",
-   "largeur": 1200,
-   "hauteur": 800,
-   "octets": 2636,
-   "sha256": "39428343d4e62172fbfeb6c6ce07f465136a98a4b77a841d451d63e2043f651a"
-  },
-  {
-   "clef": "tableau_sacre",
-   "fichier": "tableaux/sacre.webp",
-   "categorie": "tableau",
-   "largeur": 1200,
-   "hauteur": 800,
-   "octets": 117792,
-   "sha256": "47c43f6c5a8082fd0d73eab55d7d45b30c91003e9e85fe0129f8f64399078255"
-  },
-  {
-   "clef": "tableau_sacre_drap",
-   "fichier": "tableaux/sacre-drap.webp",
-   "categorie": "tableau",
-   "largeur": 1200,
-   "hauteur": 800,
-   "octets": 4450,
-   "sha256": "bb4e607c7db7ed24d81ebf1e6cf4449a3f030361248e12c0504a1c43eb71fcaa"
-  },
-  {
-   "clef": "tableau_defaite",
-   "fichier": "tableaux/defaite.webp",
-   "categorie": "tableau",
-   "largeur": 1200,
-   "hauteur": 800,
-   "octets": 118974,
-   "sha256": "f71c11cdf9562fbf8e884f0e761e6f7788935ad62ab7cd1562cfca500504b74a"
-  },
-  {
    "clef": "tableau_attaque",
    "fichier": "tableaux/attaque.webp",
    "categorie": "tableau",
@@ -3733,6 +3688,69 @@
    "octets": 50922,
    "sha256": "f1721d7bca4f7a3196f3ded6578a3d5c1fdd51c91d250869cd576fd88934e100",
    "categorie": "creature"
+  },
+  {
+   "clef": "tableau_cite_prise",
+   "fichier": "tableaux/cite-prise.webp",
+   "categorie": "tableau",
+   "largeur": 1200,
+   "hauteur": 800,
+   "octets": 116390,
+   "sha256": "ef02a59d022feb97fe2991f1582c2fb3bb95956ee52b6f36c56d066449fee2f7"
+  },
+  {
+   "clef": "tableau_cite_prise_drap",
+   "fichier": "tableaux/cite-prise-drap.webp",
+   "categorie": "tableau",
+   "largeur": 1200,
+   "hauteur": 800,
+   "octets": 2636,
+   "sha256": "39428343d4e62172fbfeb6c6ce07f465136a98a4b77a841d451d63e2043f651a"
+  },
+  {
+   "clef": "tableau_sacre",
+   "fichier": "tableaux/sacre.webp",
+   "categorie": "tableau",
+   "largeur": 1200,
+   "hauteur": 800,
+   "octets": 117792,
+   "sha256": "47c43f6c5a8082fd0d73eab55d7d45b30c91003e9e85fe0129f8f64399078255"
+  },
+  {
+   "clef": "tableau_sacre_drap",
+   "fichier": "tableaux/sacre-drap.webp",
+   "categorie": "tableau",
+   "largeur": 1200,
+   "hauteur": 800,
+   "octets": 4450,
+   "sha256": "bb4e607c7db7ed24d81ebf1e6cf4449a3f030361248e12c0504a1c43eb71fcaa"
+  },
+  {
+   "clef": "tableau_defaite",
+   "fichier": "tableaux/defaite.webp",
+   "categorie": "tableau",
+   "largeur": 1200,
+   "hauteur": 800,
+   "octets": 118974,
+   "sha256": "f71c11cdf9562fbf8e884f0e761e6f7788935ad62ab7cd1562cfca500504b74a"
+  },
+  {
+   "clef": "tableau_descente",
+   "fichier": "tableaux/descente.webp",
+   "categorie": "tableau",
+   "largeur": 1200,
+   "hauteur": 800,
+   "octets": 116878,
+   "sha256": "a281e84aa9dccae2be9b6b6571a9367af657988c0fc943dd5dd96f4e18fd1237"
+  },
+  {
+   "clef": "tableau_tresor",
+   "fichier": "tableaux/tresor.webp",
+   "categorie": "tableau",
+   "largeur": 1200,
+   "hauteur": 800,
+   "octets": 118966,
+   "sha256": "43a98688622a43e49f3c1e4ee0bd05a25a46a166b7eaff1fcd828d425c3813d3"
   }
  ]
 }

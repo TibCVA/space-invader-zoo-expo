@@ -1,12 +1,13 @@
 /** La mini-carte : le pays connu, les châteaux, les héros, les combats, et ce que regarde la caméra. */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { GameState, HeroInstance, PlayerId, WorldMap } from '@auvergne/engine';
+import { fogAt, type GameState, type HeroInstance, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { mondeDeLEtage, partieDeLEtage } from '../carte/etages.js';
 import { finesseMini, MARGE } from '../carte/parchemin.js';
 import { renderForezMinimap } from '../landing/minimap.js';
 import { LIBELLES_DIFFICULTE, sousTitreDe, TONS_DIFFICULTE } from '../screens/estimation.js';
 import { Bouton, couleurDe, Fanion, Fenetre, Icon, imgHeros, style } from '../ui/bases.js';
-import { useTelephone } from '../ui/magasin.js';
+import { useTelephone, utiliser } from '../ui/magasin.js';
 import { arriveesDe, ficheDuRepere, poser, reperesDe, toucher, type Pose, type Repere } from './reperes.js';
 import { regie } from './regie.js';
 
@@ -24,6 +25,34 @@ interface Point {
   x: number;
   y: number;
   r: Repere | null;
+}
+
+/** La même vue, réduite à l'étage que l'on regarde : c'est elle que l'on dessine. Les fiches, elles, lisent la partie entière. */
+function useEtage(v: Vue): Vue {
+  const etage = utiliser(regie().etat, (e) => e.etage);
+  const { g, monde, moi, heros } = v;
+  return useMemo(() => {
+    const ici = partieDeLEtage(g, monde, etage);
+    return { g: ici, monde: mondeDeLEtage(monde, etage), moi, heros: heros && (ici.heroes[heros.uid] ?? null) };
+  }, [g, monde, moi, heros, etage]);
+}
+
+/** Connaît-on un passage vers l'autre étage ? Avant cela, on n'en dit rien. */
+export const connaitEnBas = (g: GameState, monde: WorldMap, moi: PlayerId): boolean => monde.dessous !== undefined && Object.values(g.objects).some((o) => o.data['portail'] === true && fogAt(g, moi, monde, o.at) > 0);
+
+/** L'échelle : on regarde l'autre étage, et l'on revient. */
+export function Echelle({ g, monde, moi, large = false }: Pick<Vue, 'g' | 'monde' | 'moi'> & { large?: boolean }): ReactElement | null {
+  const etage = utiliser(regie().etat, (e) => e.etage);
+  if (!connaitEnBas(g, monde, moi) && !etage) return null;
+  const nom = etage ? 'En-Haut' : 'En-Bas';
+  return (
+    <button type="button" className={`echelle${large ? ' large' : ''}`} aria-label={etage ? 'Regarder le pays du dessus' : 'Regarder le Pays d’En-Bas'} title={`${etage ? 'Le pays du dessus' : 'Le Pays d’En-Bas'} (B)`} onClick={() => void regie().changerDEtage()}>
+      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={etage ? 'M3 17H17M10 13V3M5.5 7.5L10 3L14.5 7.5' : 'M3 3H17M10 7V17M5.5 12.5L10 17L14.5 12.5'} />
+      </svg>
+      {nom}
+    </button>
+  );
 }
 
 /* ───────────────── Les dessins ───────────────── */
@@ -44,6 +73,7 @@ const ETOILE = 'M0 -10.5L2.9 -3.8L10.2 -3.2L4.7 1.6L6.4 8.7L0 4.9L-6.4 8.7L-4.7 
 const STELE = 'M-6 10V-3a6 6 0 0 1 12 0V10Z';
 const PIERRE = 'M-7.5 10.5L-5.5 -3L-1 -11L4.5 -8L7.5 10.5Z';
 const NUIT = '#0a0704';
+const PASSAGES: ReadonlySet<Repere['sorte']> = new Set<Repere['sorte']>(['borne', 'pierre', 'descente', 'remontee']);
 
 function Dessin({ p, clef }: { p: Pose; clef: string }): ReactElement {
   const { r, t } = p;
@@ -69,6 +99,15 @@ function Dessin({ p, clef }: { p: Pose; clef: string }): ReactElement {
       </g>
     );
   }
+  if (r.sorte === 'descente' || r.sorte === 'remontee')
+    return (
+      <g transform={`translate(${p.cx} ${p.cy}) scale(${k * 1.1})`} strokeLinecap="round" strokeLinejoin="round">
+        <circle r="10.5" fill={NUIT} stroke={NUIT} strokeWidth="5" />
+        <circle r="10.5" fill={r.sorte === 'descente' ? '#2a1c4a' : '#bfe4ff'} stroke="#ffb648" strokeWidth="2.6" />
+        <path d="M0 -6V5M-5 0.5L0 6L5 0.5" transform={r.sorte === 'remontee' ? 'rotate(180)' : undefined} fill="none" stroke={r.sorte === 'descente' ? '#ffd35c' : '#1d3f66'} strokeWidth="3.4" />
+        {r.garde ? <circle cx="9" cy="-9" r="4.6" fill="#e4553c" stroke={NUIT} strokeWidth="2" /> : null}
+      </g>
+    );
   if (r.sorte === 'insigne')
     return (
       <g transform={`translate(${p.cx} ${p.cy}) scale(${k * 1.15})`} strokeLinejoin="round">
@@ -242,7 +281,7 @@ function Dit({ g, monde, moi, heros, r }: Vue & { r: Repere }): ReactNode {
           {f.proprietaire ? <> <Fanion de={f.proprietaire.id} /> {r.mien ? 'à vous' : f.proprietaire.nom}</> : null}
         </div>
       ) : null}
-      {r.sorte === 'borne' || r.sorte === 'pierre' ? <div className="petit">{f.notes[0]}</div> : null}
+      {PASSAGES.has(r.sorte) ? <div className="petit">{f.notes[0]}</div> : null}
       {f.piles.length && !r.mien ? <div className="petit">{f.piles.slice(0, 3).map((p) => `${p.quantite} ${p.nom}`).join(', ')}</div> : null}
       {f.difficulte && f.difficulte !== 'inconnue' ? <span className={`puce ${TONS_DIFFICULTE[f.difficulte]}`}>{LIBELLES_DIFFICULTE[f.difficulte]}</span> : null}
     </>
@@ -257,6 +296,7 @@ function allerA(p: Point): void {
 
 /** Celle du coin de l'écran : on y promène la caméra, on y lit ce que l'on survole. */
 export function MiniCarte({ agrandir, ...v }: Vue & { agrandir: () => void }): ReactElement {
+  const ici = useEtage(v);
   const [dit, dire] = useState<{ r: Repere; x: number; y: number } | null>(null);
   const attente = useRef(0);
   useEffect(() => () => clearTimeout(attente.current), []);
@@ -271,7 +311,8 @@ export function MiniCarte({ agrandir, ...v }: Vue & { agrandir: () => void }): R
   };
   return (
     <div className="tuile minicarte">
-      <Pays {...v} vers={vers} />
+      <Pays {...ici} vers={vers} />
+      <Echelle {...v} />
       <button type="button" className="agrandir" aria-label="Ouvrir la grande carte" title="Grande carte (M)" onClick={agrandir}>
         <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#ffe3a0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3h5v5M17 3l-6 6M8 17H3v-5M3 17l6-6" />
@@ -293,11 +334,12 @@ const LEGENDE: readonly (readonly [Partial<Repere> & Pick<Repere, 'sorte'>, numb
   [{ sorte: 'combat' }, 3.4, 'Combat lointain'],
   [{ sorte: 'borne' }, 9.5, 'Bornes'],
   [{ sorte: 'pierre' }, 9.5, 'Pierres jumelles'],
+  [{ sorte: 'descente' }, 9.5, 'Vers l’En-Bas'],
   [{ sorte: 'insigne' }, 8, 'Sceaux et trésor'],
   [{ sorte: 'bien', mien: true }, 4, 'Mines, lieux tenus'],
 ];
 
-function Legende({ moi, heros }: { moi: PlayerId; heros: HeroInstance | null }): ReactElement {
+function Legende({ moi, heros, enBas }: { moi: PlayerId; heros: HeroInstance | null; enBas: boolean }): ReactElement {
   return (
     <ul className="legende-c">
       {heros ? (
@@ -313,7 +355,7 @@ function Legende({ moi, heros }: { moi: PlayerId; heros: HeroInstance | null }):
         </svg>
         Héros d’un rival
       </li>
-      {LEGENDE.map(([r, t, nom]) => (
+      {LEGENDE.filter(([r]) => enBas || r.sorte !== 'descente').map(([r, t, nom]) => (
         <li key={nom}>
           <svg viewBox="-15 -15 30 30" width="30" height="30" aria-hidden="true">
             <Dessin clef="" p={{ x: 0, y: 0, cx: 0, cy: 0, t, autres: [], r: { uid: '', x: 0, y: 0, poids: 2, pres: false, vif: false, mien: false, de: r.mien ? moi : null, ...r } }} />
@@ -327,6 +369,7 @@ function Legende({ moi, heros }: { moi: PlayerId; heros: HeroInstance | null }):
 
 /** En grand, dans une fenêtre : au doigt, on touche pour savoir et l'on retouche pour s'y rendre ; à la souris, un clic y mène. */
 export function GrandeCarte({ fermer, ...v }: Vue & { fermer: () => void }): ReactElement {
+  const ici = useEtage(v);
   const [vise, viser] = useState<Point | null>(null);
   /* au doigt, pas de survol : on touche une fois pour savoir, une fois pour partir */
   const [doigt, auDoigt] = useState(useTelephone());
@@ -336,8 +379,9 @@ export function GrandeCarte({ fermer, ...v }: Vue & { fermer: () => void }): Rea
   useLayoutEffect(() => {
     const c = cadre.current!;
     defiler(c.scrollHeight > c.clientHeight + 8);
-    if (v.heros) c.scrollTop = ((v.heros.at.row + 0.5) / v.monde.rows) * c.scrollHeight - c.clientHeight / 2;
-  }, []);
+    if (ici.heros) c.scrollTop = ((ici.heros.at.row + 0.5) / ici.monde.rows) * c.scrollHeight - c.clientHeight / 2;
+    viser(null);
+  }, [ici.monde]);
   const partir = (p: Point): void => {
     allerA(p);
     fermer();
@@ -356,21 +400,22 @@ export function GrandeCarte({ fermer, ...v }: Vue & { fermer: () => void }): Rea
     else viser(p.r ? { x: p.r.x, y: p.r.y, r: p.r } : p);
   };
   return (
-    <Fenetre titre="Le pays connu" icone={<Icon name="carte" size={28} />} large={700} onFermer={fermer}>
+    <Fenetre titre={ici.monde.dessous === undefined ? 'Le pays connu' : 'Le Pays d’En-Bas'} icone={<Icon name="carte" size={28} />} large={700} onFermer={fermer}>
       <div className="grande-c">
+        <Echelle {...v} large />
         <div className="cadre-c" ref={cadre}>
-          <Pays {...v} vise={vise} vers={vers} />
+          <Pays {...ici} vise={vise} vers={vers} />
         </div>
         <div className="cote-c" aria-live="polite">
           {vise ? (
             <div className="dit-c">
-              <div>{vise.r ? <Dit {...v} r={vise.r} /> : <strong>{v.g.players[v.moi]?.fog[Math.floor(vise.y) * v.monde.cols + Math.floor(vise.x)] ? 'Un coin de lande' : 'Terres inconnues'}</strong>}</div>
+              <div>{vise.r ? <Dit {...v} r={vise.r} /> : <strong>{ici.g.players[v.moi]?.fog[Math.floor(vise.y) * v.monde.cols + Math.floor(vise.x)] ? (ici.monde.dessous === undefined ? 'Un coin de lande' : 'Un coin de galerie') : 'Terres inconnues'}</strong>}</div>
               {doigt ? <Bouton genre="or" taille="mini" onClick={() => partir(vise)}>Aller voir</Bouton> : null}
             </div>
           ) : (
             <p className="petit doux">{doigt ? `${defile ? 'Faites glisser la carte. ' : ''}Touchez un lieu pour savoir, encore pour aller voir.` : 'Survolez un lieu pour savoir ce que c’est, cliquez pour aller voir.'}</p>
           )}
-          <Legende moi={v.moi} heros={v.heros} />
+          <Legende moi={v.moi} heros={v.heros} enBas={connaitEnBas(v.g, v.monde, v.moi)} />
         </div>
       </div>
     </Fenetre>

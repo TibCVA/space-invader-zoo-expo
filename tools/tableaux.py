@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Les grands tableaux du jeu, à partir des peintures de docs/reference/vague4.
+"""Les grands tableaux du jeu, à partir des peintures de docs/reference/vague4 et vague5 (le Pays d'En-Bas).
 
     python3 tools/tableaux.py
 
@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 RACINE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-SOURCE = os.path.join(RACINE, 'docs/reference/vague4')
+SOURCES = [os.path.join(RACINE, 'docs/reference', v) for v in ('vague4', 'vague5')]
 IMAGES = os.path.join(RACINE, 'apps/client/public/img')
 TAILLE = (1200, 800)
 PLAFOND = 119_000
@@ -31,8 +31,10 @@ ETOFFES = {
         ('ecru', [(1378, 82), (1440, 62), (1500, 14), (1506, 288), (1440, 316), (1376, 344)]),
     ],
     'defaite': [],
+    'descente': [],
+    'tresor': [],
 }
-NOMS = {'cite_prise': 'cite-prise', 'victoire': 'sacre', 'defaite': 'defaite'}
+NOMS = {'cite_prise': 'cite-prise', 'victoire': 'sacre'}
 
 
 def etoffe(a: np.ndarray, teinte: str, contour) -> np.ndarray:
@@ -75,7 +77,8 @@ def main() -> None:
     os.makedirs(os.path.join(IMAGES, 'tableaux'), exist_ok=True)
     entrees = []
     for source, etoffes in ETOFFES.items():
-        a = np.asarray(Image.open(os.path.join(SOURCE, f'tableau-{source}.webp')).convert('RGB')).astype(float)
+        fichier = next(f for f in (os.path.join(d, f'tableau-{source}.webp') for d in SOURCES) if os.path.exists(f))
+        a = np.asarray(Image.open(fichier).convert('RGB')).astype(float)
         drap = np.zeros(a.shape[:2])
         for teinte, contour in etoffes:
             m = etoffe(a, teinte, contour)
@@ -85,12 +88,13 @@ def main() -> None:
                 clair *= 150 / clair[m > 0.5].mean()
                 ecru = np.clip(clair[..., None] * np.array([1.14, 0.98, 0.76]), 0, 255)
                 a = a * (1 - m[..., None]) + ecru * m[..., None]
-        clef = NOMS[source].replace('-', '_')
-        entrees.append(ecrire(f'tableau_{clef}', NOMS[source], Image.fromarray(a.astype(np.uint8)).resize(TAILLE, Image.LANCZOS)))
+        nom = NOMS.get(source, source)
+        clef = nom.replace('-', '_')
+        entrees.append(ecrire(f'tableau_{clef}', nom, Image.fromarray(a.astype(np.uint8)).resize(TAILLE, Image.LANCZOS)))
         if etoffes:
             alpha = Image.fromarray((drap * 255).astype(np.uint8)).resize(TAILLE, Image.LANCZOS)
             masque = Image.merge('RGBA', [Image.new('L', TAILLE, 255)] * 3 + [alpha])
-            entrees.append(ecrire(f'tableau_{clef}_drap', f'{NOMS[source]}-drap', masque, quality=1, alpha_quality=70))
+            entrees.append(ecrire(f'tableau_{clef}_drap', f'{nom}-drap', masque, quality=1, alpha_quality=70))
 
     chemin = os.path.join(IMAGES, 'manifeste.json')
     with open(chemin, encoding='utf-8') as f:

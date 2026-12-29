@@ -1,6 +1,7 @@
 /** Forêts, prairies et landes : tout ce qui pousse, par tuiles instanciées et sous le vent. */
 import * as THREE from 'three';
 import { TERRAINS, type Terrain as Nature, type WorldMap } from '@auvergne/engine';
+import { CLARTES, lumiereDe, type Clarte } from './antre.js';
 import * as essences from './arbres.js';
 import type { Detail } from './arbres.js';
 import { HERBE, teindre, tirer, type Pays, type Semence } from './pays.js';
@@ -187,6 +188,8 @@ export class Vegetation {
   /** deux gabarits pour toutes les herbes : le brin dressé et le bouquet ouvert */
   private readonly brin: THREE.BufferGeometry;
   private readonly bouquet: THREE.BufferGeometry;
+  /** sous terre, ce que les plantes éclairent autour d'elles, à mesure qu'elles se plantent */
+  readonly clartes: Clarte[] = [];
   private readonly fin: boolean;
 
   constructor(
@@ -241,6 +244,12 @@ export class Vegetation {
     const rangs: NonNullable<Tuile['rangs']> = [[], [], []];
     const listes = new Map<string, Semis[]>();
     const semer = (e: Espece, v: number, s: Semis): void => {
+      const luit = this.monde.dessous === 0 && CLARTES[e];
+      if (luit) {
+        const p = s.m.elements;
+        const large = Math.hypot(p[0]!, p[1]!, p[2]!);
+        this.clartes.push({ x: p[12]!, z: p[14]!, force: luit[0], rayon: luit[1] * (0.6 + large * 0.5), teinte: lumiereDe(s.c) });
+      }
       const clef = `${e} ${v}`;
       const l = listes.get(clef);
       if (l) l.push(s);

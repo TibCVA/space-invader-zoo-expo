@@ -252,14 +252,14 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
   /* ── En-Bas ── */
   /* le lavoir des Fades : calcaire blanc, mousse d'eau, linge qui sèche on ne sait comment */
   gour_des_fades: {
-    sol: { gras: 0x4c7f76, regain: 0x7ea898, sec: 0xbccab8, lande: 0x6c9088, fleur: 0x9cbcac, tapis: 0.35, champs: 0, mares: 0.85, pierraille: 0.3, roche: [1.3, 1.36, 1.26], humus: [0.85, 1.55, 1.5], couvert: 0.6 },
+    sol: { gras: 0x2f5a4c, regain: 0x477462, sec: 0x6a8a78, lande: 0x3c665c, fleur: 0x568474, tapis: 0.35, champs: 0, mares: 0.85, pierraille: 0.4, roche: [1.3, 1.36, 1.26], humus: [0.85, 1.55, 1.5], couvert: 0.6 },
     flore: {
-      bois: 0.62, haut: 0.95, bosquets: 0.75, fourres: 0.8, bois_mort: 0, fleurettes: 0.5, gazon: 0.55,
-      foret: [['champignon', 4, [[0.6, 1.35, 1.6], [0.9, 1.9, 1.9]]], ['stalagmite', 2, ton(4.2, 4.1, 3.7, 0.15)]],
-      pres: [['stalagmite', 3, ton(4.2, 4.1, 3.7, 0.15)], ['champignon', 1, [[0.6, 1.35, 1.6], [0.9, 1.9, 1.9]]]],
-      buissons: [['mousseron', 3, [[0.7, 1.5, 1.8], [1.4, 1.9, 2.1]]], ['stalagmite', 0.6, ton(4.2, 4.1, 3.7, 0.15)]],
-      sousBois: [['fougere', 0.5, ton(0.8, 1.5, 1.35, 0.4)]],
-      herbes: [['fougere', 0.22, ton(0.8, 1.5, 1.35, 0.4)], ['linaigrette', 0.12, ton(2.3, 2.5, 2.6, 0)]],
+      bois: 0.68, haut: 1.05, bosquets: 0.95, fourres: 1, bois_mort: 0, fleurettes: 0.5, gazon: 0.8,
+      foret: [['champignon', 4, [[0.45, 1.5, 1.7], [0.7, 2.1, 2]]], ['champignon', 1, [[1.1, 0.95, 2.2], [1.5, 1.3, 2.7]]], ['stalagmite', 1.4, ton(3.1, 3.2, 2.9, 0.15)]],
+      pres: [['stalagmite', 2.4, ton(3.1, 3.2, 2.9, 0.15)], ['champignon', 1.8, [[0.45, 1.5, 1.7], [0.7, 2.1, 2]]]],
+      buissons: [['mousseron', 3, [[0.6, 1.6, 1.8], [1.1, 2, 2.1]]], ['stalagmite', 0.5, ton(3.1, 3.2, 2.9, 0.15)]],
+      sousBois: [['fougere', 0.6, ton(0.7, 1.5, 1.2, 0.4)]],
+      herbes: [['fougere', 0.34, ton(0.7, 1.5, 1.2, 0.4)], ['linaigrette', 0.14, ton(2.3, 2.5, 2.6, 0)]],
     },
     signes: [['linge', 'pre', 0.03], ['lanterne', 'voie', 0.07], ['mousserons', 'bois', 0.05]],
     lumiere: { soleil: [0.9, 1.04, 1.06], ciel: [0.8, 1.08, 1.14], ambiante: 1.08, expo: 1.04, sature: 0.96, ombres: [0.9, 1.03, 1.1], lumieres: [0.99, 1.03, 1.02] },
@@ -294,17 +294,17 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
   },
   /* la mer : sable gris, eau tiède qui éclaire par en dessous, cristaux bleus */
   mer_sans_soleil: {
-    sol: { gras: 0x5a7078, regain: 0x7d929a, sec: 0xb0b8b4, lande: 0x6a7c8c, fleur: 0x8fa2b0, tapis: 0.4, champs: 0, mares: 0.55, pierraille: 0.4, roche: [0.92, 1.04, 1.2], humus: [0.9, 1.2, 1.4], couvert: 0.5 },
+    sol: { gras: 0x47535c, regain: 0x5d6a70, sec: 0x7f8680, lande: 0x4a5a6c, fleur: 0x63768a, tapis: 0.4, champs: 0, mares: 0.55, pierraille: 0.4, roche: [0.92, 1.04, 1.2], humus: [0.9, 1.2, 1.4], couvert: 0.5 },
     flore: {
-      bois: 0.55, haut: 1, bosquets: 0.8, fourres: 0.7, bois_mort: 0.6, fleurettes: 0, gazon: 0.2,
+      bois: 0.6, haut: 1.05, bosquets: 1, fourres: 0.95, bois_mort: 0.6, fleurettes: 0, gazon: 0.35,
       foret: [['cristal', 3, [[1.6, 5.2, 9.6], [2.6, 7.6, 11]]], ['stalagmite', 2, ton(2.7, 3, 3.4, 0.15)]],
-      pres: [['stalagmite', 3, ton(2.7, 3, 3.4, 0.15)], ['cristal', 1, [[1.6, 5.2, 9.6], [2.6, 7.6, 11]]]],
+      pres: [['stalagmite', 2.4, ton(2.5, 2.7, 3, 0.15)], ['cristal', 1.6, [[1.6, 5.2, 9.6], [2.6, 7.6, 11]]]],
       buissons: [['eclat', 1.4, [[1.6, 5.2, 9.6], [2.6, 7.6, 11]]], ['mousseron', 1, [[0.6, 1.2, 2], [0.9, 1.6, 2.4]]]],
       sousBois: [['jonc', 0.2, ton(0.9, 1.3, 1.5)]],
       herbes: [['jonc', 0.12, ton(0.9, 1.3, 1.5)]],
     },
     signes: [['barque', 'pre', 0.02], ['cristaux', 'pre', 0.03], ['lanterne', 'voie', 0.07]],
-    lumiere: { soleil: [0.88, 0.99, 1.12], ciel: [0.8, 0.98, 1.24], ambiante: 1.1, expo: 1.05, sature: 0.92, ombres: [0.9, 0.98, 1.14], lumieres: [0.98, 1.01, 1.05] },
+    lumiere: { soleil: [0.92, 1, 1.08], ciel: [0.88, 1, 1.1], ambiante: 1.25, expo: 1.17, sature: 0.84, ombres: [0.9, 0.98, 1.14], lumieres: [0.98, 1.01, 1.05] },
   },
   /* les cheminées : basalte en orgues, cendre, lave ; il fait bon, un peu trop */
   cheminees: {

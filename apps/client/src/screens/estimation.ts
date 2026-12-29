@@ -505,6 +505,7 @@ function utiliteDuLieu(o: MapObject): string | null {
     case 'banque':
       return 'Le butin est à la mesure des gardes : des écus, des ressources, parfois un artefact.';
     case 'monolithe':
+      if (o.data['portail']) return o.uid.startsWith('P_') ? 'Ça descend au Pays d’En-Bas : des bêtes plus fortes, des trésors plus beaux. On remonte par le même chemin.' : 'Par là, on remonte au grand jour.';
       return 'Posez la main dessus : vous voilà devant sa jumelle, loin d’ici.';
     case 'borne':
       return 'Touchez-en deux, et vous voyagerez de l’une à l’autre.';

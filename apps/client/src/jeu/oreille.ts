@@ -3,7 +3,7 @@
  * tout proches, l'heure et le temps qu'il fait. Et ce qui serre la gorge : un rival en
  * vue des siens, une couronne réclamée, une bataille qui s'use.
  */
-import { regionAt, terrainAt, type CombatState, type GameState, type MapCoord, type MapObjectKind, type PlayerId, type RegionId, type Terrain, type WeatherKind, type WorldMap } from '@auvergne/engine';
+import { etageDe, lignesDeLEtage, regionAt, terrainAt, type CombatState, type GameState, type MapCoord, type MapObjectKind, type PlayerId, type RegionId, type Terrain, type WeatherKind, type WorldMap } from '@auvergne/engine';
 import { reglerAmbiance, reglerTension, type Decor } from '../landing/audio-bridge.js';
 import type { Nappe, Passage } from '../audio/ambience.js';
 import { getState } from '../state/store.js';
@@ -63,21 +63,26 @@ export interface Lieu {
 }
 
 /** Le décor d'un endroit de la carte : trois nappes au plus, dosées par quarts pour ne pas trembler avec la caméra. */
-export function decorDe(world: WorldMap, { at, nuit, matin, meteo }: Lieu): { region: RegionId; decor: Decor } {
+export function decorDe(world: WorldMap, { at, ...ciel }: Lieu): { region: RegionId; decor: Decor } {
   const col = Math.min(world.cols - 1, Math.max(0, Math.round(at.col)));
   const row = Math.min(world.rows - 1, Math.max(0, Math.round(at.row)));
   const region = regionAt(world, col, row);
+  /* on n'entend pas à travers la voûte, et là-dessous il n'est jamais d'heure ni de temps */
+  const [haut, bas] = lignesDeLEtage(world, { row });
+  const antre = etageDe(world, { row }) === 1;
+  const [nuit, matin, meteo] = antre ? [false, false, 'eclaircie' as const] : [ciel.nuit, ciel.matin, ciel.meteo];
   const parts = new Map<Nappe, number>();
   const ajouter = (n: Nappe, k: number): void => void parts.set(n, (parts.get(n) ?? 0) + k);
   let cases = 0;
-  for (let r = Math.max(0, row - RAYON); r <= Math.min(world.rows - 1, row + RAYON); r++)
+  for (let r = Math.max(haut, row - RAYON); r <= Math.min(bas, row + RAYON); r++)
     for (let c = Math.max(0, col - RAYON); c <= Math.min(world.cols - 1, col + RAYON); c++) {
       cases++;
       const t = terrainAt(world, c, r);
-      const pays = NAPPE[t];
-      if (t === 'eau' || t === 'humide') ajouter(region === 'lac_sagnes' || t === 'humide' ? 'etang' : 'ruisseau', t === 'eau' ? 6 : 1.5);
+      /* sous terre, ni feuilles ni alouettes : l'air des galeries, et ce qui goutte */
+      const pays = antre ? 'monts' : NAPPE[t];
+      if (t === 'eau' || t === 'humide') ajouter(!antre && (region === 'lac_sagnes' || t === 'humide') ? 'etang' : 'ruisseau', t === 'eau' ? 6 : 1.5);
       /* la nuit, bois et prés se taisent : restent les grillons, et le vent des hauteurs */
-      else if (pays) ajouter(nuit && pays !== 'monts' ? 'nuit' : pays, nuit ? 0.8 : 1);
+      else if (pays) ajouter(nuit && pays !== 'monts' ? 'nuit' : pays, antre ? 0.4 : nuit ? 0.8 : 1);
     }
   const proches = world.objects.filter((o) => Math.hypot(o.at.col - col, o.at.row - row) < 6);
   if (!nuit && proches.some((o) => HABITES.has(o.kind))) ajouter('bourg', cases * 0.5);
@@ -114,8 +119,8 @@ function tendre(regie: Regie): void {
   const { game: g, localPlayer: moi, world } = getState();
   const { carte } = regie;
   if (lieu === 'menu' || !g || !moi || !world || !carte) return reglerAmbiance(MENU);
-  const { heure, nuit: obscur, meteo } = carte.ambiance;
-  const nuit = obscur > 0.5;
+  const { heure, nuit: obscur, meteo, antre } = carte.ambiance;
+  const nuit = obscur > 0.5 && !antre;
   if (lieu === 'combat' && combat) {
     const fini = combat.finished || bilan !== null;
     const force = ardeur(combat);
@@ -130,7 +135,7 @@ function tendre(regie: Regie): void {
     return reglerAmbiance({ nappes, passages: nuit ? ['chouette', 'cloches'] : granit ? ['forge', 'cloches'] : ['cloches'], attente: [18, 40] });
   }
   if (lieu !== 'carte') return;
-  const { region, decor } = decorDe(world, { at: { col: carte.cam.cible.x, row: carte.cam.cible.z }, nuit, matin: heure < 0.25, meteo });
+  const { region, decor } = decorDe(world, { at: { col: carte.regard.x, row: carte.regard.z }, nuit, matin: heure < 0.25, meteo });
   reglerAmbiance(decor, region);
   reglerTension(menace(g, moi, world) ? 'tension' : 'calme');
 }

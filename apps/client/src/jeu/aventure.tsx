@@ -15,7 +15,7 @@ import { annulerChemin, confirmerChemin, dispatch, effacerNotice, previsualiserC
 import type { Selection } from '../state/types.js';
 import { Echange } from './echange.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
-import { GrandeCarte, MiniCarte } from './minicarte.js';
+import { connaitEnBas, Echelle, GrandeCarte, MiniCarte } from './minicarte.js';
 import { AlerteAssaut } from './remparts.js';
 import { nomNu } from './nouvelles.js';
 import { Rencontre } from './rencontre.js';
@@ -133,6 +133,9 @@ export function EcranAventure(): ReactElement | null {
         case 'm':
           setVolet('carte');
           break;
+        case 'b':
+          if (monde && connaitEnBas(jeu, monde, j)) void regie().changerDEtage();
+          break;
         case 'v':
           setVolet('victoire');
           break;
@@ -149,7 +152,7 @@ export function EcranAventure(): ReactElement | null {
     };
     addEventListener('keydown', touche);
     return () => removeEventListener('keydown', touche);
-  }, [visible]);
+  }, [visible, monde]);
 
   if (!g || !monde || !moi || !visible) return null;
   const joueur = g.players[moi];
@@ -174,6 +177,7 @@ export function EcranAventure(): ReactElement | null {
           {telephone ? (
             <>
               <Icone id="bouton-carte" nom="carte" titre="Carte du pays" aide="Châteaux, héros et combats des terres connues." onClick={() => setVolet('carte')} />
+              <Echelle g={g} monde={monde} moi={moi} />
               <Icone id="comment-gagner" nom="competence_seigneurie" titre="Comment gagner" aide="Le but du jeu, et où en est chaque clan." point={joueur.towns.length ? null : '!'} onClick={() => setVolet('victoire')} />
             </>
           ) : (

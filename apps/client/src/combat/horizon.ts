@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type { GameState, MapCoord, MapObject, RegionId, WorldMap } from '@auvergne/engine';
+import { SOUFFLES } from '../carte/antre.js';
 import { fondre } from '../carte/chantier.js';
 import type { Piece } from '../carte/lieux.js';
 import { lieu } from '../carte/lieux.js';
@@ -143,9 +144,9 @@ export class Horizon {
       new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
         defines: { SANS_CARTE: '' },
-        uniforms: { ...communs, gras: { value: new THREE.Color(sol.gras) }, regain: { value: new THREE.Color(sol.regain) }, sec: { value: new THREE.Color(sol.sec) }, lande: { value: new THREE.Color(sol.lande) }, fleur: { value: new THREE.Color(sol.fleur) }, roche: { value: new THREE.Vector3(...sol.roche).multiplyScalar(0.2) }, cime: { value: teinte(0) }, cime2: { value: teinte(1) }, parts: { value: new THREE.Vector2(CHAMPS[this.region].lointain.champs, sol.tapis) } },
+        uniforms: { ...communs, bas: { value: SOUFFLES[this.region] ? 1 : 0 }, gras: { value: new THREE.Color(sol.gras) }, regain: { value: new THREE.Color(sol.regain) }, sec: { value: new THREE.Color(sol.sec) }, lande: { value: new THREE.Color(sol.lande) }, fleur: { value: new THREE.Color(sol.fleur) }, roche: { value: new THREE.Vector3(...sol.roche).multiplyScalar(0.2) }, cime: { value: teinte(0) }, cime2: { value: teinte(1) }, parts: { value: new THREE.Vector2(CHAMPS[this.region].lointain.champs, sol.tapis) } },
         vertexShader: 'attribute float bois; varying vec3 w,n; varying float b; void main(){ w=position; n=normal; b=bois; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: /* glsl */ `varying vec3 w,n; varying float b; uniform vec3 gras,regain,sec,lande,fleur,roche,cime,cime2; uniform vec2 parts; ${GLSL_BRUIT} ${GLSL_BRUME}
+        fragmentShader: /* glsl */ `varying vec3 w,n; varying float b; uniform vec3 gras,regain,sec,lande,fleur,roche,cime,cime2; uniform vec2 parts; uniform float bas; ${GLSL_BRUIT} ${GLSL_BRUME}
           void main(){ vec3 q=normalize(n); q*=sign(q.y+1e-4); float v=bruits(w.xz*.13),m=bruits(w.xz*.7+4.);
             vec3 c=mix(mix(gras,regain,smoothstep(.3,.7,v)),sec,smoothstep(.45,.8,m*.5+v*.5)*.7);
             c=mix(c,mix(lande,fleur,smoothstep(.35,.7,m)),smoothstep(.75,.35,bruits(w.xz*.16+70.)+.55-parts.y*.6)*step(.01,parts.y));
@@ -155,7 +156,7 @@ export class Horizon {
             c=mix(c,roche*(.6+.8*m),smoothstep(.86,.66,q.y+(m-.5)*.2)*(1.-b));
             c=mix(c,mix(cime,cime2,m)*(.55+.9*m),smoothstep(.25,.6,b+(m-.5)*.4));
             c=mix(c,vec3(.6,.68,.78),uGivre*.75*smoothstep(.4,.8,q.y));
-            c*=uSoleilCol*max(dot(q,uSoleilDir),0.)*.3*ombreNuages(w.xz)+uBrumeAir*(.34+.12*q.y);
+            c*=uSoleilCol*max(dot(q,uSoleilDir),0.)*.3*ombreNuages(w.xz)+uBrumeAir*(.34+.12*q.y)+vec3(.30,.36,.5)*(.55+.3*q.y)*bas;
             gl_FragColor=vec4(couvrir(c,w,distance(w,cameraPosition)),1.); }`,
       }),
     );

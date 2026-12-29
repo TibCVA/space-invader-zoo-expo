@@ -99,5 +99,5 @@ export function decouper(m: WorldMap, ici: MapCoord, nature: Terrain, region: Re
       elevation[i] = Math.round(h);
       flags[i] = d < RAYON_ARENE + 2.5 || t !== m.terrain[j] ? 0 : m.flags[j]!;
     }
-  return { cols: COLS, rows: ROWS, terrain, elevation, flags, region: pays, slope: new Uint8Array(n), objectAt: new Uint32Array(n), objects: [], anchors: [] };
+  return { ...(m.dessous === 0 ? { dessous: 0 } : {}), cols: COLS, rows: ROWS, terrain, elevation, flags, region: pays, slope: new Uint8Array(n), objectAt: new Uint32Array(n), objects: [], anchors: [] };
 }

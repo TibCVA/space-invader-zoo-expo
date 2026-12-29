@@ -225,6 +225,8 @@ export class Terrain {
     private readonly relief: Relief,
     s: Sols,
     pays: Pays,
+    /** où l'eau est de la lave, de 0 à 1 */
+    lave?: (x: number, z: number) => number,
   ) {
     const tex = (d: Uint8Array, w: number, h: number): THREE.DataTexture => {
       const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, w, h);
@@ -325,7 +327,7 @@ export class Terrain {
     });
     for (let z = TUILE / 2; z < relief.rows + TUILE / 2; z += TUILE) for (let x = TUILE / 2; x < relief.cols + TUILE / 2; x += TUILE) this.tuiles.push({ x, z, niveaux: [], semis: null });
     this.pierres = new Pierres(relief, s, leger);
-    this.eau = construireEau(relief, peinture);
+    this.eau = construireEau(relief, peinture, lave);
     this.groupe.add(...this.pierres.ponts, this.eau);
   }
 
@@ -411,10 +413,11 @@ export class Terrain {
 }
 
 /** La nappe des rivières, posée au niveau calculé par le relief ; `peinture`, celle du sol, dit où sont les rives. */
-function construireEau(r: Relief, peinture: THREE.Texture): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+function construireEau(r: Relief, peinture: THREE.Texture, lave?: (x: number, z: number) => number): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
   const pos: number[] = [];
   const idx: number[] = [];
   const cour: number[] = [];
+  const feu: number[] = [];
   const vus = new Map<number, number>();
   const W = r.hc;
   const pw = r.cols * 8;
@@ -427,6 +430,7 @@ function construireEau(r: Relief, peinture: THREE.Texture): THREE.Mesh<THREE.Buf
     if (v !== undefined) return v;
     const n = pos.length / 3;
     pos.push(x / FIN, r.eauNiveau[k]! + 0.03, y / FIN);
+    if (lave) feu.push(lave(x / FIN, y / FIN));
     /* le courant est connu au milieu des cases */
     const cx = Math.min(r.cols - 1.001, Math.max(0, x / FIN - 0.5));
     const cz = Math.min(r.rows - 1.001, Math.max(0, y / FIN - 0.5));
@@ -454,14 +458,15 @@ function construireEau(r: Relief, peinture: THREE.Texture): THREE.Mesh<THREE.Buf
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('courant', new THREE.Float32BufferAttribute(cour, 2));
+  if (lave) g.setAttribute('lave', new THREE.Float32BufferAttribute(feu, 1));
   g.setIndex(idx);
   g.computeVertexNormals();
   const m = habiller(new THREE.MeshStandardMaterial({ color: 0x1b4a52, roughness: 0.1, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 1 }), {
     neige: false,
     uniforms: { uPeinture: { value: peinture }, uRides: { value: rides() } },
-    sommetDecl: 'attribute vec2 courant; varying vec2 vCour;',
-    sommet: 'vCour=courant;',
-    fragDecl: /* glsl */ `${leger ? '#define LEGER\n' : ''}uniform sampler2D uPeinture,uRides; varying vec2 vCour; float ecume,rive;
+    sommetDecl: `attribute vec2 courant; varying vec2 vCour;${lave ? ' attribute float lave; varying float vLave;' : ''}`,
+    sommet: `vCour=courant;${lave ? 'vLave=lave;' : ''}`,
+    fragDecl: /* glsl */ `${leger ? '#define LEGER\n' : ''}uniform sampler2D uPeinture,uRides; varying vec2 vCour; float ecume,rive;${lave ? ' varying float vLave; float ardent; vec3 braise,eclat;' : ''}
       /* deux nappes qui glissent dans le courant et se relaient : on ne voit jamais la reprise */
       vec4 coule(vec2 p, vec2 c, float t){ float a=fract(t),b=fract(t+.5); return mix(texture2D(uRides,p-c*(a-.5)),texture2D(uRides,p+vec2(.41,.17)-c*(b-.5)),abs(a*2.-1.)); }`,
     fragCouleur: /* glsl */ `
@@ -477,9 +482,15 @@ function construireEau(r: Relief, peinture: THREE.Texture): THREE.Mesh<THREE.Buf
       ecume=smoothstep(.48,.95,maille*(.55+.75*smoothstep(.2,.62,dE)+.35*vif)*smoothstep(.40,.68,bruits(xz*.9-cr*uT*.12)+.16*smoothstep(.3,.6,dE)))*.75+lisere*(.25+.6*maille);
       ecume=clamp(ecume,0.,1.);
       vec3 teau=mix(vec3(.085,.165,.125),vec3(.010,.056,.056),smoothstep(0.,.9,prof)); diffuseColor.rgb=mix(teau,vec3(.74,.80,.82),ecume*.85);
-      diffuseColor.a=max((1.-exp(-prof*2.1)),ecume*.72)*rive;`,
+      diffuseColor.a=max((1.-exp(-prof*2.1)),ecume*.72)*rive;${lave ? /* glsl */ `
+      /* la lave : des plaques de croûte qui dérivent sur un fond ardent, plus claire au large qu'au bord */
+      ardent=smoothstep(.35,.65,vLave); braise=vec3(0.);
+      if(ardent>.001){ vec2 q=xz*.62+vec2(uT*.018,uT*.011); vec2 w=(vec2(bruits(q*.8+3.),bruits(q*.8+21.))-.5)*1.5; float a=abs(bruits(q+w)-.5), b=abs(bruits(q*2.3-w*.7+uT*.012)-.5); float veine=smoothstep(.085,.0,a)+smoothstep(.055,.0,b)*.55; float coeur=smoothstep(.47,.68,bruits(q*.55-w*.4+uT*.02))*smoothstep(.55,.2,dE); float chaud=clamp(veine*.75+coeur+smoothstep(.5,.62,dE)*.35,0.,1.4)*(.86+.14*sin(uT*1.3+bruit(xz*.7)*9.));
+        braise=mix(vec3(.55,.035,.004),mix(vec3(1.5,.32,.03),vec3(2.3,1.05,.22),smoothstep(.7,1.3,chaud)),smoothstep(.0,.75,chaud))*(.12+1.25*chaud); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.022,.02)*(.6+maille),ardent); diffuseColor.a=mix(diffuseColor.a,rive,ardent); ecume*=1.-ardent; }
+      /* l'eau d'En-Bas éclaire d'elle-même : une lueur le long des rives, et des voiles qui dérivent au large */
+      { vec2 q=xz*.2+vec2(uT*.012,-uT*.008); float voile=smoothstep(.07,.0,abs(bruits(q*1.6+(vec2(bruit(q*3.1),bruit(q*3.1+9.))-.5)*1.1)-.5))*smoothstep(.42,.72,bruits(xz*.34+vec2(uT*.02,0.)+13.)); float onde=smoothstep(.5,.95,maille); eclat=mix(vec3(.01,.30,.36),vec3(.05,.26,.62),smoothstep(.35,.65,bruits(xz*.09+5.)))*(smoothstep(.22,.6,dE)*(.35+.9*onde)+voile*(.12+1.3*onde)+.07)*(1.-ardent)*rive; }` : ''}`,
     fragNormale: /* glsl */ `{ vec2 s=((r1.rg-.5)*.22+(r2.rg-.5)*.33)*(.5+.6*vif); normal=normalize(normal+(viewMatrix*vec4(-s.x,0.,-s.y,0.)).xyz); }`,
-    fragRugosite: 'roughnessFactor=mix(.11,.75,ecume);',
+    fragRugosite: `roughnessFactor=mix(.11,.75,ecume);${lave ? 'roughnessFactor=mix(roughnessFactor,.85,ardent);' : ''}`,
     fragFin: /* glsl */ `{ vec3 V=normalize(vViewPosition); float fr=.06+.94*pow(1.-clamp(dot(V,normal),0.,1.),4.); vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix); vec3 ciel;
       #if defined(ENVMAP_TYPE_PMREM) && !defined(LEGER)
         ciel=getIBLRadiance(V,normal,.12);
@@ -488,7 +499,7 @@ function construireEau(r: Relief, peinture: THREE.Texture): THREE.Mesh<THREE.Buf
       #endif
       /* des nuages passent dans le reflet */
       ciel*=vec3(.94,1.,.97)*(.8+.45*smoothstep(.4,.7,bruits((xz+R.xz*.7)*.21+vec2(uT*.02,uT*.008)*uVent))); float vu=smoothstep(.44,.86,texture2D(uCarteBrume,xz/uCarteTaille).r);
-      float al=max(diffuseColor.a,.10*rive); outgoingLight=(outgoingLight*diffuseColor.a+(totalSpecular*(1.-diffuseColor.a)+ciel*fr*(1.-ecume))*rive*vu)/max(al,1e-3); diffuseColor.a=al; }`,
+      ${lave ? 'ciel*=1.-ardent; totalSpecular*=1.-ardent*.8; outgoingLight+=(braise*ardent+eclat)*vu;' : ''}float al=max(diffuseColor.a,.10*rive); outgoingLight=(outgoingLight*diffuseColor.a+(totalSpecular*(1.-diffuseColor.a)+ciel*fr*(1.-ecume))*rive*vu)/max(al,1e-3); diffuseColor.a=al; }`,
   });
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true;

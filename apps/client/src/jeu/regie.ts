@@ -5,10 +5,11 @@
  */
 import { allureChoisie } from '../logique/rythme.js';
 import { HEROES, provocation, replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
-import { aguets, applyCombatAction, applyCommand, dayOf, fogAt, joursAvantLaFin, playerName, previewAutoResolve, quiGuette, regleDuSerment, regles, resolveCombatOutcome, sameCoord, sermentEnCours, soireeDe, weekOf } from '@auvergne/engine';
+import { aguets, applyCombatAction, applyCommand, dayOf, etageDe, fogAt, joursAvantLaFin, playerName, previewAutoResolve, quiGuette, regleDuSerment, regles, resolveCombatOutcome, sameCoord, sermentEnCours, soireeDe, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroInstance, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
 import type { Vector3 } from 'three';
-import type { SceneAventure } from '../carte/aventure.js';
+import type { Carte } from '../carte/carte.js';
+import type { Etage } from '../carte/etages.js';
 import type { SceneCite } from '../cite/scene.js';
 import type { SceneCombat } from '../combat/scene.js';
 import { demarrerTheme, jouerEffet, taireTheme } from '../landing/audio-bridge.js';
@@ -57,7 +58,10 @@ export interface EtatRegie {
   lieu: Lieu;
   /** une animation se joue : l'interface attend */
   occupe: boolean;
-  chargement: { texte: string; k: number } | null;
+  /** `image` : le tableau derrière la jauge ; absent, celui des cousins */
+  chargement: { texte: string; k: number; image?: string } | null;
+  /** l'étage de la carte que l'on regarde */
+  etage: Etage;
   annonces: Annonce[];
   jour: { titre: string; sous: string; clef: number; dame?: DoyenneId } | null;
   /** affrontement qui attend le choix du joueur : mener la bataille ou déléguer */
@@ -97,8 +101,8 @@ type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
 const ECOLES = { braises: [0xff7a22, 'flamme'], sources: [0x4fb8ff, 'vague'], brumes: [0xb9a8ff, 'spectre'], racines: [0x7ed04a, 'ronces'] } as const;
 
 export class Regie {
-  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null, presentation: false, echange: null, scene: null });
-  carte: SceneAventure | null = null;
+  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, etage: 0, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null, presentation: false, echange: null, scene: null });
+  carte: Carte | null = null;
   combat: SceneCombat | null = null;
   cite: SceneCite | null = null;
   /** allure des batailles : 1 posée, 2 rapide */
@@ -208,7 +212,7 @@ export class Regie {
       }
     } else {
       if (this.carte && this.etat.lire().lieu === 'menu') {
-        this.moteur.montrer(this.carte);
+        this.moteur.montrer(this.carte.ici);
         this.poser({ lieu: 'carte' });
       }
       this.poser({ chargement: null });
@@ -269,26 +273,27 @@ export class Regie {
     this.portee = null;
     /* ce qui se racontait sur l'autre carte s'est arrêté avec elle */
     this.deroule = false;
-    const { SceneAventure } = await import('../carte/aventure.js');
+    const { Carte } = await import('../carte/carte.js');
     const etapes = ['On plante les sapins, un par un…', 'On remplit les ruisseaux…', 'On réveille les gardes…', 'On chauffe la soupe…'];
-    const carte = await SceneAventure.creer(this.moteur, world, (k) => this.poser({ chargement: { texte: etapes[Math.min(3, Math.floor(k * 4))]!, k } }));
+    const h = this.premierHeros(game, moi);
+    const t = game.players[moi]?.towns[0];
+    const ou = h ? game.heroes[h]!.at : t ? game.towns[t]!.at : { col: world.cols >> 1, row: (world.dessous ?? world.rows) >> 1 };
+    const carte = await Carte.creer(this.moteur, world, (k) => this.poser({ chargement: { texte: etapes[Math.min(3, Math.floor(k * 4))]!, k } }), ou);
     this.carte = carte;
     this.mondeCharge = world;
     this.brancherCarte(carte);
+    this.poser({ etage: carte.etage });
     carte.synchroniser(game, moi, true);
-    const h = this.premierHeros(game, moi);
-    const t = game.players[moi]?.towns[0];
-    const ou = h ? game.heroes[h]!.at : t ? game.towns[t]!.at : { col: world.cols >> 1, row: world.rows >> 1 };
-    carte.cam.placer(ou.col + 0.5, ou.row + 0.5, 26);
+    carte.placer(ou.col + 0.5, ou.row + 0.5, 26);
     carte.reglerHeure(0.2, true);
     if (h) selectionner({ kind: 'heros', uid: h });
     this.poser({ chargement: { texte: 'On chauffe la soupe…', k: 0.94 } });
     /* châteaux et héros sont posés avant que le rideau ne se lève ; un réseau lent ne le retient pas longtemps */
     await (await import('../rendu/modeles.js')).modelesPrets(7000);
-    await this.moteur.appreter(carte);
-    this.moteur.montrer(carte);
+    await this.moteur.appreter(carte.ici);
+    this.moteur.montrer(carte.ici);
     this.fermerVitrine();
-    void carte.cam.voler(ou.col + 0.5, ou.row + 0.5, 15, 2.4);
+    void carte.voler(ou.col + 0.5, ou.row + 0.5, 15, 2.4);
     this.poser({ chargement: null });
     this.demarrerJour(game, moi);
     void pause(6000).then(() => {
@@ -344,7 +349,7 @@ export class Regie {
     this.quitterCombat();
     /* une bataille rendue ne finit pas ses gestes : la partie rouverte attendrait toujours leur fin */
     this.ouvre = this.referme = false;
-    if (this.cite && this.carte) this.moteur.montrer(this.carte);
+    if (this.cite && this.carte) this.moteur.montrer(this.carte.ici);
     this.quitterCite();
     this.enCoulisse = [];
     this.baisserLeRideau();
@@ -352,7 +357,15 @@ export class Regie {
     void this.accueillir();
   }
 
-  private brancherCarte(c: SceneAventure): void {
+  private brancherCarte(c: Carte): void {
+    c.evenements.etage = (etage) => {
+      this.poser({ etage });
+      jouerEffet('porte');
+    };
+    c.evenements.creuser = (etage, k) => {
+      const mots = etage ? ['On descend. Attention à la tête, puis à la marche…', 'On allume les lanternes, une par une…', 'On compte les champignons…', 'On évite de compter les yeux…'] : ['On remonte. Ça va piquer les yeux…', 'On retrouve le ciel, là où on l’avait laissé…', 'On secoue la poussière…', 'On respire un grand coup…'];
+      this.poser({ chargement: k === null ? null : { texte: mots[Math.min(3, Math.floor(k * 4))]!, k, ...(etage ? { image: '/img/tableaux/descente.webp' } : {}) } });
+    };
     let sonne = 0;
     c.evenements.pas = (_h, terrain) => {
       const t = performance.now();
@@ -674,6 +687,7 @@ export class Regie {
 
   /** Hors de l'écran, ou caché sous ce qui le borde. */
   private loin(at: MapCoord): boolean {
+    if (!this.carte!.sousLesYeux(at)) return true;
     const p = this.carte!.ecran(this.carte!.point(at));
     return !p || p.x < innerWidth * 0.15 || p.x > innerWidth * 0.85 || p.y < innerHeight * 0.2 || p.y > innerHeight * 0.7;
   }
@@ -685,7 +699,7 @@ export class Regie {
     const c = this.carte;
     this.quittee = null;
     if (!q || !c || this.etat.lire().lieu !== 'carte') return;
-    if (Math.hypot(c.cam.cible.x - q.la.col, c.cam.cible.z - q.la.row) < 5) await c.cam.voler(q.x, q.z, undefined, 0.8);
+    if (Math.hypot(c.regard.x - q.la.col, c.regard.z - q.la.row) < 5) await c.voler(q.x, q.z, undefined, 0.8);
   }
 
   /**
@@ -699,13 +713,14 @@ export class Regie {
     /* l'état raconté, pas celui du magasin : la suite s'y joue déjà, et notre vue y a pu changer */
     const yeux = chemin.map((p) => fogAt(marche.apres, moi, world, p) === 2);
     const [de, a] = [yeux.indexOf(true), yeux.lastIndexOf(true)];
-    if (de < 0) return c.deplacer(h.uid, chemin.at(-1)!);
+    /* à l'autre étage, il passe sans nous : on ne change pas de monde pour regarder marcher un voisin */
+    if (de < 0 || !c.sousLesYeux(chemin[de]!)) return c.deplacer(h.uid, chemin.at(-1)!);
     const inconnu = !m.vus.includes(h.uid);
     const pas = { suivre: true, rapide: inconnu ? this.hate : this.hate * 0.6, ...marche };
-    this.quittee = { x: this.quittee?.x ?? c.cam.cible.x, z: this.quittee?.z ?? c.cam.cible.z, la: chemin[a]! };
+    this.quittee = { x: this.quittee?.x ?? c.regard.x, z: this.quittee?.z ?? c.regard.z, la: chemin[a]! };
     if (de > 0) c.deplacer(h.uid, chemin[de - 1]!);
     /* d'abord l'endroit, puis le passant : une caméra qui court après lui arrive quand il est parti */
-    if (this.loin(chemin[de]!)) await c.cam.voler(chemin[de]!.col + 0.5, chemin[de]!.row + 0.5, undefined, 0.7 * this.hate);
+    if (this.loin(chemin[de]!)) await c.voler(chemin[de]!.col + 0.5, chemin[de]!.row + 0.5, undefined, 0.7 * this.hate);
     const halte = inconnu ? Math.min(a, de + 2) : a;
     await c.marcher(h.uid, chemin.slice(de, halte + 1), pas);
     if (inconnu) await this.rencontrer(h, m);
@@ -724,7 +739,7 @@ export class Regie {
     this.guet = true;
     try {
       const m = this.memoire(g, moi, world);
-      const inconnus = enVue(g, moi, world).filter((h) => !m.vus.includes(h.uid));
+      const inconnus = enVue(g, moi, world).filter((h) => !m.vus.includes(h.uid) && this.carte?.sousLesYeux(h.at) !== false);
       if (inconnus.length) this.carte?.synchroniser(g, moi);
       for (const h of inconnus) await this.rencontrer(h, m, true);
     } finally {
@@ -743,9 +758,9 @@ export class Regie {
     m.vus.push(h.uid);
     retenir(this.souvenir!.partie, m);
     const loin = revenir && this.loin(h.at);
-    const { x, z } = c.cam.cible;
+    const { x, z } = c.regard;
     /* un peu plus bas que le milieu de l'écran : la vignette occupe le haut */
-    if (loin) await c.cam.voler(h.at.col + 0.5, h.at.row - 0.2, undefined, 0.8);
+    if (loin) await c.voler(h.at.col + 0.5, h.at.row - 0.2, undefined, 0.8);
     const mien = getState().selection;
     const face = mien?.kind === 'heros' ? (g.heroes[mien.uid]?.def ?? null) : null;
     const nom = HEROES[h.def]?.name ?? 'Un capitaine';
@@ -755,7 +770,7 @@ export class Regie {
     c.incanter(h.uid, parseInt(couleurDe(h.owner).slice(1), 16));
     this.annoncer(annonce({ titre: nom === maison ? `${nom} est en vue !` : `${nom} est en vue, pour ${maison}`, texte: machine ? `« ${provocation(h.def, face, m.vus.length - 1)} »` : 'En personne, avec son armée. Un signe de la main ne coûte rien.', image: imgHeros(h.def), couleur: couleurDe(h.owner), longue: true }));
     await this.souffler(2000);
-    if (loin && !g.combat) await c.cam.voler(x, z, undefined, 0.8);
+    if (loin && !g.combat) await c.voler(x, z, undefined, 0.8);
   }
 
   /**
@@ -988,7 +1003,7 @@ export class Regie {
   private flotter(delta: Partial<Resources>, en?: Vector3): { x: number; y: number } | null {
     const s = getState();
     const h = s.selection?.kind === 'heros' ? s.game?.heroes[s.selection.uid] : null;
-    if (!this.carte || (!en && !h) || !Object.values(delta).some((v) => (v ?? 0) > 0)) return null;
+    if (!this.carte || (!en && !(h && this.carte.sousLesYeux(h.at))) || !Object.values(delta).some((v) => (v ?? 0) > 0)) return null;
     const p = en?.clone() ?? this.carte.point(h!.at);
     p.y += en ? 0.5 : 1.5;
     const q = this.carte.ecran(p);
@@ -1025,7 +1040,7 @@ export class Regie {
     if (!j) return;
     /* le suivant trouve sa carte, pas la cité où le précédent s'attardait */
     if (this.etat.lire().lieu === 'cite' && this.carte) {
-      this.moteur.montrer(this.carte);
+      this.moteur.montrer(this.carte.ici);
       this.quitterCite();
       this.poser({ lieu: 'carte', cite: null });
       demarrerTheme('aventure');
@@ -1178,7 +1193,9 @@ export class Regie {
     const montee = this.dresserLeChamp(g, world);
     montee.catch(() => undefined);
     /* champ encore en chantier : le vol saccaderait, le voile le cache mieux */
-    const lever = await plonger(this.moteur, this.champ?.pret && this.etat.lire().lieu === 'carte' ? this.carte : null, lieuDuCombat(g, world));
+    const ici = lieuDuCombat(g, world);
+    const vue = this.champ?.pret && this.etat.lire().lieu === 'carte' && this.carte?.sousLesYeux(ici) ? this.carte : null;
+    const lever = await plonger(this.moteur, vue?.ici ?? null, vue?.local(ici) ?? ici);
     /* sorti pendant que le voile tombait : l'accueil est déjà là, on ne le recouvre pas */
     if (this.etat.lire().lieu === 'menu') return lever(0.3);
     this.fermerLeChamp();
@@ -1192,7 +1209,7 @@ export class Regie {
       this.champ = null;
     } catch {
       if (this.etat.lire().lieu === 'menu' || (await enRechargement())) return;
-      if (this.carte) this.moteur.montrer(this.carte);
+      if (this.carte) this.moteur.montrer(this.carte.ici);
       this.poser({ lieu: 'carte', combat: null, prelude: getState().game?.combat ?? null, occupe: false, chargement: null });
       await lever(0.4);
       return poserNotice('Le champ de bataille n’a pas pu se charger. Réessayez, ou laissez faire vos capitaines.');
@@ -1350,13 +1367,14 @@ export class Regie {
       await this.moteur.voiler(1, 0.35);
       this.quitterCombat();
       this.poser({ lieu: 'carte', combat: null });
-      if (this.carte) this.moteur.montrer(this.carte);
+      if (this.carte) this.moteur.montrer(this.carte.ici);
       const { game: g, localPlayer: moi } = getState();
       if (g && moi) this.releve(g, moi);
       const q = getState().selection;
       const h = q?.kind === 'heros' ? g?.heroes[q.uid] : null;
       if (h && g && h.downUntilTurn > g.turn) this.absent = h.uid;
-      if (h) this.carte?.cam.placer(h.at.col + 0.5, h.at.row + 0.5);
+      if (h && this.carte?.sousLesYeux(h.at) === false) await this.carte.aller(etageDe(getState().world!, h.at), h.at, g).catch(() => false);
+      else if (h) this.carte?.placer(h.at.col + 0.5, h.at.row + 0.5);
       const lever = this.moteur.voiler(0, 0.5);
       /* le gardien battu tombe sous nos yeux, pas derrière le voile */
       await pause(280);
@@ -1403,7 +1421,7 @@ export class Regie {
     /* venu par la carte, on fond sur la porte qui s'ouvre ; venu par l'interface, on y est tout de suite */
     const parLaPorte = this.parLaPorte === uid && this.etat.lire().lieu === 'carte' && document.documentElement.dataset['animations'] !== 'reduites';
     this.parLaPorte = null;
-    const recul = this.carte?.cam.recul;
+    const recul = this.carte?.recul;
     const dresser = async (): Promise<SceneCite> => (await import('../cite/scene.js')).SceneCite.creer(this.moteur, t, g, this.carte?.ambiance.heure ?? 0.3);
     /* la cité se monte pendant qu'on fond sur sa porte, ou que le voile tombe */
     const montee = dresser();
@@ -1414,8 +1432,8 @@ export class Regie {
     } else jouerEffet('page');
     await this.moteur.voiler(1, parLaPorte ? 0.24 : 0.3);
     if (parLaPorte) {
-      this.carte?.cam.interrompre();
-      this.carte?.cam.placer(t.at.col + 0.5, t.at.row + 0.5, recul);
+      this.carte?.interrompre();
+      this.carte?.placer(t.at.col + 0.5, t.at.row + 0.5, recul);
     }
     if (n !== this.entreeCite) return void montee.then((s) => s.liberer(), () => undefined);
     this.cite?.liberer();
@@ -1426,7 +1444,7 @@ export class Regie {
       this.cite = scene;
     } catch {
       if (n !== this.entreeCite || (await enRechargement())) return;
-      if (this.carte) this.moteur.montrer(this.carte);
+      if (this.carte) this.moteur.montrer(this.carte.ici);
       this.poser({ lieu: 'carte', cite: null, occupe: false });
       navigate({ name: 'partie' }, true);
       await this.moteur.voiler(0, 0.4);
@@ -1437,7 +1455,7 @@ export class Regie {
       this.quitterCite();
       navigate({ name: 'partie' }, true);
       if (this.ouvre || this.etat.lire().lieu === 'combat') return;
-      if (this.carte) this.moteur.montrer(this.carte);
+      if (this.carte) this.moteur.montrer(this.carte.ici);
       this.poser({ lieu: 'carte', cite: null });
       await this.moteur.voiler(0, 0.3);
       return this.poser({ occupe: false });
@@ -1447,7 +1465,7 @@ export class Regie {
     if (r.name !== 'partie-cite' || r.uid !== uid || !getState().game) {
       this.quitterCite();
       if (this.carte && this.etat.lire().lieu !== 'menu') {
-        this.moteur.montrer(this.carte);
+        this.moteur.montrer(this.carte.ici);
         this.poser({ lieu: 'carte', cite: null });
         demarrerTheme('aventure');
       }
@@ -1477,7 +1495,7 @@ export class Regie {
     if (!this.cite || !this.carte) return this.moteur.voiler(0, 0.25);
     this.quitterCite();
     this.poser({ lieu: 'carte', cite: null });
-    this.moteur.montrer(this.carte);
+    this.moteur.montrer(this.carte.ici);
     demarrerTheme('aventure');
     this.caler();
     await this.moteur.voiler(0, 0.4);
@@ -1507,8 +1525,27 @@ export class Regie {
     navigate({ name: 'partie-cite', uid });
   }
 
+  /** Le bouton de la mini-carte : on regarde l'autre étage, sans que personne ne bouge. */
+  async changerDEtage(): Promise<void> {
+    const c = this.carte;
+    const { game: g, localPlayer: moi, selection: q, world } = getState();
+    if (!c?.aDeuxEtages || !g || !moi || !world || this.deroule || this.etat.lire().occupe || this.etat.lire().chargement || this.etat.lire().lieu !== 'carte') return;
+    const vers: Etage = c.etage ? 0 : 1;
+    /* on se pose sur le héros choisi s'il est là-bas, sinon sur l'un des siens, sinon sur un lieu que l'on connaît */
+    const la = (at: MapCoord): boolean => etageDe(world, at) === vers;
+    const siens = [q?.kind === 'heros' ? q.uid : null, ...(g.players[moi]?.heroes ?? [])].flatMap((u) => (u && this.debout(g, u, moi) && la(g.heroes[u]!.at) ? [g.heroes[u]!.at] : []));
+    const connus = [...Object.values(g.towns).filter((t) => t.owner === moi), ...Object.values(g.objects).filter((o) => o.data.portail === true)].map((x) => x.at).filter((at) => la(at) && fogAt(g, moi, world, at) > 0);
+    try {
+      await c.aller(vers, siens[0] ?? connus[0] ?? { col: world.cols >> 1, row: vers ? (world.dessous! + world.rows) >> 1 : world.dessous! >> 1 });
+    } catch {
+      return poserNotice('L’échelle a cassé. On réessaie dans un instant.');
+    }
+    this.caler();
+    void this.suivre();
+  }
+
   regarder(at: MapCoord, recul?: number): void {
-    void this.carte?.cam.voler(at.col + 0.5, at.row + 0.5, recul);
+    void this.carte?.voler(at.col + 0.5, at.row + 0.5, recul);
   }
 }
 

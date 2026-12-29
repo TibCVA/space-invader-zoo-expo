@@ -2,9 +2,11 @@
 import { etatsDe, lieuDuCombat } from '../logique/combat.js';
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
-import { SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, segmentHexes, segmentOf, unitDef, isExplored } from '@auvergne/engine';
+import { SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, etageDe, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, segmentHexes, segmentOf, unitDef, isExplored } from '@auvergne/engine';
 import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, PlayerId, WorldMap, MapObject } from '@auvergne/engine';
+import { clartesDeLave, laveDe, Nappe, SOUFFLES } from '../carte/antre.js';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
+import { mondeDeLEtage, partieDeLEtage, type Etage } from '../carte/etages.js';
 import { chargerFeuillage, matiereFeuillage, uPercee, Vegetation } from '../carte/foret.js';
 import { fondre, oublier } from '../carte/chantier.js';
 import { cite, defenseDe, donjon } from '../carte/cites.js';
@@ -179,6 +181,11 @@ export class SceneCombat implements Tableau {
   /** la nuit, quatre braseros bordent le champ ; devant une place, ceux d'en face brûlent au pied des murs */
   private feux: Feux | null = null;
   private horizon: Horizon | null = null;
+  /** sous terre : cristaux, champignons et lave éclairent le champ */
+  private antre = false;
+  private readonly nappe = new Nappe(COLS, ROWS);
+  private luisent = -1;
+  private souffle = 0;
   /** l'assaillant, le défenseur ; personne derrière les bêtes et les brigands */
   private readonly maisons: readonly [PlayerId | null, PlayerId | null];
   private readonly tons: readonly THREE.Color[];
@@ -249,7 +256,10 @@ export class SceneCombat implements Tableau {
     );
   }
 
-  static async creer(moteur: Moteur, monde: WorldMap, g: GameState, heure = 0.3, vu: PlayerId | null = null): Promise<SceneCombat> {
+  static async creer(moteur: Moteur, entier: WorldMap, partie: GameState, heure = 0.3, vu: PlayerId | null = null): Promise<SceneCombat> {
+    /* on se bat à un étage, et l'autre n'existe pas */
+    const etage = etageDe(entier, lieuDuCombat(partie, entier)) as Etage;
+    const [monde, g] = [mondeDeLEtage(entier, etage), partieDeLEtage(partie, entier, etage)];
     const c = g.combat!;
     /* une cité jamais vue ne se trahit pas au bout du champ ; celle qu'on assiège est déjà devant nous */
     const connue = (o: MapObject): boolean => !(c.siege && o.data['townUid'] === c.defender.town) && (!vu || isExplored(g, vu, monde, o.at));
@@ -278,9 +288,11 @@ export class SceneCombat implements Tableau {
     const part = [1, tapis, 0, tapis * 0.6];
     const pays = new Pays(petit, (i, mesure) => (Math.hypot((i % COLS) + 0.5 - CX, (Math.floor(i / COLS) + 0.5 - CZ) * 1.3) < RAYON_ARENE + 0.4 ? part[mesure]! : 1));
     const foret = new Vegetation(petit, relief, moteur.qualite, feuilles, libres, (x, z) => Math.hypot(x - CX, (z - CZ) * 1.35) < RAYON_ARENE - 0.2, pays);
-    const s = new SceneCombat(moteur, relief, new Terrain(relief, sols, pays), foret, feuilles, c, pays);
+    const s = new SceneCombat(moteur, relief, new Terrain(relief, sols, pays, etage ? laveDe(petit) : undefined), foret, feuilles, c, pays);
     s.ambiance.heure = heure;
-    s.ambiance.meteo = c.weather;
+    s.ambiance.meteo = etage ? 'eclaircie' : c.weather;
+    s.ambiance.antre = s.antre = etage === 1;
+    if (s.antre) for (const l of clartesDeLave(petit)) s.nappe.garder(l);
     s.ambiance.pays = PAYS[c.region].lumiere;
     const graine = (ici.col * 7 + ici.row * 13) % 97;
     const sol = (x: number, z: number): number => relief.hauteur(x, z);
@@ -339,6 +351,7 @@ export class SceneCombat implements Tableau {
   activer(post: PostTraitement): void {
     communs.uCarteBrume.value = this.brume;
     communs.uCarteTaille.value.set(COLS, ROWS);
+    communs.uFoyers.value = this.nappe.texture;
     communs.uAirPortee.value = 46;
     uPercee.value.z = communs.uTorche.value.w = 0;
     Object.assign(post.etalonnage, { saturation: 1.12, contraste: 1.07, halo: 0.6, vignette: 0.4, maquette: 0.5, peinture: 0, occlusion: true });
@@ -1589,15 +1602,16 @@ export class SceneCombat implements Tableau {
     this.ombre += ((this.effets.nuit ? 0.44 : 0) - this.ombre) * Math.min(1, dt0 * 4);
     e.exposition = this.ambiance.exposition * 0.9 * (1 - this.ombre) * (1 + this.effets.eblouir);
     e.saturation = this.ambiance.sature * 1.06;
-    e.nuit = this.ambiance.nuit;
+    e.nuit = this.antre ? 0.12 : this.ambiance.nuit;
     e.foyer = this.cam.distance;
     this.eclairerContre();
-    this.feux?.eclairer(e.nuit);
-    if (e.nuit > 0.2 && Math.random() < dt0 * 7) this.etincelle();
+    this.feux?.eclairer(this.antre ? 0.75 : e.nuit);
+    if ((this.antre || e.nuit > 0.2) && Math.random() < dt0 * 7) this.etincelle();
     this.ambiance.portee = 10;
     this.ambiance.suivre(this.cam.cible);
     this.terrain.ajuster(this.cam.cible, this.cam.recul);
     this.foret.ajuster(this.cam.cible, this.cam.recul);
+    if (this.antre) this.luire(dt0);
     this.grille.animer(dt0);
     PIXEL.value = this.moteur.canevas.clientHeight ? this.moteur.rendu.domElement.height / this.moteur.canevas.clientHeight : 1;
     this.site = Math.asin(-this.camera.getWorldDirection(REGARD).y);
@@ -1727,6 +1741,21 @@ export class SceneCombat implements Tableau {
     if (f) this.particules.emettre({ grain: 'magie', en: f.clone().setY(f.y + 0.2), nombre: 1, couleur: 0xff8a2a, couleur2: 0xc22c08, rayon: 0.07, vitesse: 0.12, vers: new THREE.Vector3(0.12, 0.8, 0), gravite: 0.35, duree: 1.3, taille: 0.05 });
   }
 
+  /** Ce que la grotte ajoute au champ : la lumière de ses plantes, et ce qui flotte dans son air. */
+  private luire(dt: number): void {
+    const l = this.foret.clartes;
+    if (l.length !== this.luisent) {
+      for (let i = Math.max(0, this.luisent); i < l.length; i++) this.nappe.garder(l[i]!);
+      this.luisent = l.length;
+      this.nappe.peindre();
+    }
+    const s = SOUFFLES[this.combat.region];
+    for (this.souffle += dt * 5; this.souffle > 1; this.souffle--) {
+      const [x, z] = [CX + (Math.random() - 0.5) * 16, CZ + 3 - Math.random() * 12];
+      if (s) this.particules.emettre({ ...s, taille: s.taille! * 0.55, en: new THREE.Vector3(x, this.relief.hauteur(x, z) + 0.2 + Math.random() * 1.4, z), nombre: 1 });
+    }
+  }
+
   private eclairerContre(): void {
     const c = this.contre;
     const o = this.effets.orage;
@@ -1751,6 +1780,7 @@ export class SceneCombat implements Tableau {
     this.decor?.liberer();
     this.feux?.liberer();
     this.horizon?.liberer();
+    this.nappe.liberer();
     /* les murs d'une place ne servent qu'à ce siège */
     if (this.assiege) for (const { groupe } of this.murs.values()) groupe.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     this.pays.liberer();

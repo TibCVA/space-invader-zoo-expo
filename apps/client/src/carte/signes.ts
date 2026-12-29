@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { TERRAINS, type WorldMap } from '@auvergne/engine';
 import { geometrieBatie, matiereBatie } from '../rendu/batisse.js';
+import { LANTERNE, LAVE, type Clarte } from './antre.js';
 import type { Pays } from './pays.js';
 import { alea, type Relief } from './relief.js';
 
@@ -29,12 +30,22 @@ interface Tuile {
   readonly r: number;
   etat: 'friche' | 'monte' | 'semee';
   mesh: THREE.Mesh | null;
+  /** ses lumières sont comptées : une fois pour toutes, même si la tuile s'oublie et revient */
+  luit?: true;
 }
+/** Sous terre, ces petits riens éclairent : force, rayon, couleur. */
+const LUISANTS: Readonly<Record<string, Pick<Clarte, 'force' | 'rayon' | 'teinte'>>> = {
+  'signe-lanterne': { force: 1, rayon: 2.1, teinte: LANTERNE },
+  'signe-cristaux': { force: 0.6, rayon: 1.5, teinte: [0.35, 0.72, 1] },
+  'signe-filon': { force: 0.6, rayon: 1.4, teinte: [0.72, 1, 0.28] },
+  'signe-fumerolle': { force: 0.75, rayon: 1.5, teinte: LAVE },
+};
 
 export class Signes {
   readonly groupe = new THREE.Group();
   private readonly tuiles: Tuile[] = [];
   private mort = false;
+  readonly clartes: Clarte[] = [];
 
   constructor(
     private readonly monde: WorldMap,
@@ -93,6 +104,8 @@ export class Signes {
   private async semer(t: Tuile): Promise<void> {
     t.etat = 'monte';
     const poses = this.poses(t);
+    if (this.monde.dessous === 0 && !t.luit) for (const p of poses) if (LUISANTS[p.nom]) this.clartes.push({ x: p.x, z: p.z, ...LUISANTS[p.nom]! });
+    t.luit = true;
     if (!poses.length) return void (t.etat = 'semee');
     try {
       const [{ m, ombre }, ...formes] = await Promise.all([matiereBatie(), ...poses.map((p) => geometrieBatie(p.nom))]);

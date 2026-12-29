@@ -149,6 +149,8 @@ export function lieu(o: MapObject, faction: 'granit' | 'ermitage', bati: readonl
     case 'banque':
       return repaire(String(o.data['name'] ?? ''));
     case 'monolithe':
+      /* une galerie n'est pas une pierre levée : on doit voir de loin par où l'on descend, et par où l'on remonte */
+      if (o.data['portail']) return o.uid.startsWith('P_') ? seul('descente', 1.75, 1.15) : seul('remontee', 1.6, 1.6);
       return seul('monolithe', 1.3, 1.4, {}, true);
     case 'obelisque':
       return seul('obelisque', 1.2, 1.3, {}, true);

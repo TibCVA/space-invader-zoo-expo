@@ -405,18 +405,18 @@ export function boisMort(graine: number, d: Detail): THREE.BufferGeometry {
 /** Un champignon haut comme un arbre : le pied ventru, le chapeau, et dessous les lamelles qui éclairent. */
 export function champignon(graine: number, d: Detail): THREE.BufferGeometry {
   const g = new Plant();
-  const cotes = [13, 9, 6][d]!;
+  const cotes = [20, 15, 10][d]!;
   const pousse = (pied: V3, haut: number, r: number, k: number): void => {
     const penche: [number, number] = [(alea(graine, k, 1) - 0.5) * 0.24, (alea(graine, k, 2) - 0.5) * 0.24];
     const plat = 0.24 + alea(graine, k, 3) * 0.2;
     const y0 = haut * (1 - plat);
     const pale = (): V3 => [2.7, 2.9, 3];
-    g.tour(pied, penche, [[r * 0.4, -0.03, 0.55], [r * 0.42, haut * 0.1, 0.8], [r * 0.24, haut * 0.42, 1], [r * 0.2, y0 * 1.02, 0.8]], Math.max(5, cotes - 3), LISSE, pale);
+    g.tour(pied, penche, [[r * 0.4, -0.03, 0.55], [r * 0.42, haut * 0.1, 0.8], [r * 0.24, haut * 0.42, 1], [r * 0.2, y0 * 1.02, 0.8]], Math.round(cotes * 0.55), LISSE, pale);
     /* les lamelles : plus claires que tout ce qui les entoure */
     g.tour(pied, penche, [[r * 0.2, y0 * 1.02, 1], [r * 0.94, y0 * 0.95, 1]], cotes, LISSE, () => [9, 9, 9]);
     const peau = (i: number, a: number): V3 => {
-      const tache = i > 1 && i < 5 && alea(graine * 7 + k, a * 3 + i, 5) < 0.2 ? 1.9 : 1;
-      const v = (0.92 + alea(graine + k, a, 6) * 0.16) * tache;
+      const tache = i > 1 && i < 5 && alea(graine * 7 + k, a * 3 + i, 5) < 0.13 ? 1.7 : 1;
+      const v = (0.92 + alea(graine + k, a, 6) * 0.06) * tache;
       return [v * 1.5, v * 1.5, v * 1.5];
     };
     g.tour(pied, penche, [[r * 0.94, y0 * 0.95, 0.7], [r, y0 + haut * plat * 0.16, 0.85], [r * 0.93, y0 + haut * plat * 0.45, 1], [r * 0.7, y0 + haut * plat * 0.75, 1.1], [r * 0.36, y0 + haut * plat * 0.94, 1.18], [0.002, haut, 1.2]], cotes, LISSE, peau);

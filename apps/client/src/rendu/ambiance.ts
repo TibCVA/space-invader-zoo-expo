@@ -44,6 +44,12 @@ const CLEFS: Clef[] = [
   { h: 1, hauteur: 44, azimut: 50, soleil: 0xc3d4f2, force: 2.9, zenith: 0x263753, horizon: 0x5b7090, sol: 0x2c333d, ambiante: 1, brume: 0x51647f, expo: 1.95, nuit: 1, sature: 0.92 },
 ];
 
+/**
+ * Sous terre il n'est jamais d'heure : une clarté froide tombe des fissures de la voûte, les lanternes et la lave font
+ * le reste. Il y fait sombre pour l'œil, jamais pour le joueur : tout s'y lit comme en plein jour.
+ */
+const ANTRE: Clef = { h: 0, hauteur: 56, azimut: -40, soleil: 0xd9e2f5, force: 2.5, zenith: 0x3c4f7a, horizon: 0x68779a, sol: 0x4a4038, ambiante: 0.92, brume: 0x26324a, expo: 1.32, nuit: 0.85, sature: 1.08 };
+
 /** Aucun temps ne voile la carte : l'air du lointain (`brume`) reste à peu près celui d'un beau jour. */
 const METEO: Record<WeatherKind, { soleil: number; gris: number; brume: number }> = {
   eclaircie: { soleil: 1, gris: 0, brume: 1 },
@@ -72,6 +78,8 @@ export class Ambiance {
   sature = 1;
   /** distance couverte par les ombres */
   portee = 26;
+  /** sous terre : ni heure, ni nuages, ni étoiles */
+  antre = false;
   /** le pays que l'on regarde ; aucun : la lumière de l'heure, telle quelle */
   pays: LumierePays | null = null;
   /** le zénith, l'horizon et le soleil de l'heure, avant qu'un pays n'y touche : le ciel que les matières reflètent partout */
@@ -98,9 +106,9 @@ export class Ambiance {
         side: THREE.BackSide,
         depthWrite: false,
         toneMapped: false,
-        uniforms: { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sol: { value: new THREE.Color() }, sun: { value: new THREE.Vector3() }, cs: { value: new THREE.Color() }, uT: communs.uT, nuit: { value: 0 }, gris: { value: 0 } },
+        uniforms: { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sol: { value: new THREE.Color() }, sun: { value: new THREE.Vector3() }, cs: { value: new THREE.Color() }, uT: communs.uT, nuit: { value: 0 }, gris: { value: 0 }, voute: { value: 0 } },
         vertexShader: /* glsl */ `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position*100.,1.); gl_Position=p.xyww; }`,
-        fragmentShader: /* glsl */ `varying vec3 vD; uniform vec3 zen,hor,sol,sun,cs; uniform float uT,nuit,gris;
+        fragmentShader: /* glsl */ `varying vec3 vD; uniform vec3 zen,hor,sol,sun,cs; uniform float uT,nuit,gris,voute;
         float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
         float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+17.; a*=.5; } return s; }
@@ -109,6 +117,9 @@ export class Ambiance {
           if(y>.02){ vec2 p=d.xz/(y+.16)*1.3+uT*.006; float f=fbm(p); float k=smoothstep(.52-gris*.3,.86-gris*.3,f)*smoothstep(.02,.2,y); float e=fbm(p+sun.xz*.18); vec3 nu=mix(hor*1.15+cs*.12,zen*.6+hor*.25,smoothstep(.35,.8,e)); c=mix(c,nu,k*.85);
             /* des étoiles de un à trois pixels, toutes différentes : plus grosses, elles flottent comme des boules */
             vec2 g=d.xz/(1.+y)*150.,i=floor(g); float r=.1+.16*h(i+3.); float et=step(.982,h(i))*smoothstep(r,r*.3,length(fract(g)-.3-.4*vec2(h(i+7.),h(i+11.)))); c+=et*nuit*(1.-k)*(.35+r*3.); }
+          /* sous terre, une voûte de pierre et ce qui en pend */
+          if(voute>.5){ float az=atan(d.x,-d.z); vec2 p=d.xz/(abs(y)+.3); c=mix(hor*.5,zen*.16,smoothstep(0.,.75,y))*(.45+1.1*fbm(p*4.+fbm(p*9.)*1.6));
+            for(int k=0;k<3;k++){ float q=float(k),a=az*(5.+q*4.)+q*2.7,i=floor(a),l=h(vec2(i,q)),f=abs(fract(a)-.5)*2.; float bout=.62-q*.1-l*l*.42+f*f*(.2+l*.3)+f*.05; float m=smoothstep(-.006,.006,y-bout); c=mix(c,hor*(.42-.13*q)*(.5+.7*n(vec2(a*7.,y*16.)))*(1.15-f*.7),m); } }
           gl_FragColor=vec4(c,1.); }`,
       }),
     );
@@ -128,9 +139,10 @@ export class Ambiance {
     const h = THREE.MathUtils.clamp(this.heure, 0, 1);
     let i = 0;
     while (i < CLEFS.length - 2 && h > CLEFS[i + 1]!.h) i++;
-    const a = CLEFS[i]!;
-    const b = CLEFS[i + 1]!;
-    const t = THREE.MathUtils.smoothstep((h - a.h) / (b.h - a.h), 0, 1);
+    const { antre } = this;
+    const a = antre ? ANTRE : CLEFS[i]!;
+    const b = antre ? ANTRE : CLEFS[i + 1]!;
+    const t = antre ? 0 : THREE.MathUtils.smoothstep((h - a.h) / (b.h - a.h), 0, 1);
     const m = (x: number, y: number): number => x + (y - x) * t;
     const col = (x: number, y: number): THREE.Color => new THREE.Color(x).lerp(new THREE.Color(y), t);
     /* une partie commencée avant le retrait de la brume s'ouvre par temps clair */
@@ -140,7 +152,7 @@ export class Ambiance {
       return c.lerp(new THREE.Color(l * 0.82, l * 0.86, l * 0.92), w.gris);
     };
     /* La nuit, le soleil devient la lune : la lumière baisse un peu, sans jamais s'éteindre. */
-    const lune = h > 0.86 ? 0.62 + Math.abs(t - 0.5) * 0.76 : 1;
+    const lune = h > 0.86 && !antre ? 0.62 + Math.abs(t - 0.5) * 0.76 : 1;
     const H = m(a.hauteur, b.hauteur) * (Math.PI / 180);
     const A = m(a.azimut, b.azimut) * (Math.PI / 180);
     /* la lumière vient toujours du côté du spectateur, de biais : les façades restent lisibles */
@@ -172,18 +184,20 @@ export class Ambiance {
     u['sol']!.value.copy(sol);
     u['sun']!.value.copy(this.dir);
     u['cs']!.value.copy(this.soleil.color).multiplyScalar(this.soleil.intensity / 5);
-    u['nuit']!.value = this.nuit;
-    u['gris']!.value = w.gris;
+    u['nuit']!.value = antre ? 0 : this.nuit;
+    u['voute']!.value = antre ? 1 : 0;
+    /* la voûte n'a pas de nuages */
+    u['gris']!.value = antre ? -2 : w.gris;
     communs.uBrumeAir.value.copy(gris(col(a.brume, b.brume)));
     communs.uAirDensite.value = w.brume;
     communs.uSoleilDir.value.copy(this.dir);
     communs.uSoleilCol.value.copy(this.soleil.color).multiplyScalar(this.soleil.intensity);
     communs.uNuit.value = this.nuit;
-    communs.uNuages.value = 0.5 * (1 - w.gris) * (1 - this.nuit * 0.5);
+    communs.uNuages.value = antre ? 0 : 0.5 * (1 - w.gris) * (1 - this.nuit * 0.5);
     communs.uGivre.value = this.meteo === 'givre' ? 1 : 0;
     communs.uMouille.value = this.meteo === 'pluie' ? 1 : 0;
-    communs.uVent.value = this.meteo === 'vent' ? 2.3 : 1;
-    this.clefVoulue = `${Math.round(h * 24)}${this.meteo}`;
+    communs.uVent.value = antre ? 0.35 : this.meteo === 'vent' ? 2.3 : 1;
+    this.clefVoulue = antre ? 'antre' : `${Math.round(h * 24)}${this.meteo}`;
     if (net || !this.scene.environment) while (this.tisser());
   }
 

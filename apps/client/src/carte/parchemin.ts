@@ -103,6 +103,29 @@ const NOTES_DE_PLUS: readonly Nom[] = [
   { texte: 'Bornes à vérifier (toutes)', x: 34, y: 173, corps: 1.15, pente: -0.08 },
 ];
 
+/** Le Pays d'En-Bas a sa propre feuille, dressée à la lanterne : ses cinq contrées, et les mêmes cousins. En cases de cet étage. */
+const PAYS_D_EN_BAS: readonly Nom[] = [
+  { texte: 'LE GOUR DES FADES', x: 34, y: 30, corps: 2.9, pente: -0.07, espace: 0.9 },
+  { texte: 'CAVERNES DE LA VAURE', x: 124, y: 28, corps: 2.7, pente: 0.06, espace: 0.8 },
+  { texte: 'LA MER SANS SOLEIL', x: 80, y: 58, corps: 3, pente: -0.04, espace: 1 },
+  { texte: 'LE FILON LUISANT', x: 34, y: 101, corps: 2.9, pente: 0.07, espace: 0.9 },
+  { texte: 'LES CHEMINÉES', x: 124, y: 98, corps: 3.1, pente: -0.06, espace: 1.1 },
+];
+const NOTES_D_EN_BAS: readonly Nom[] = [
+  { texte: 'Il fait noir. C’est normal. — Thibaut', x: 62, y: 12, corps: 1.2, pente: 0.05 },
+  { texte: 'Perdu ici : une lanterne. Allumée. — Loïc', x: 24, y: 48, corps: 1.2, pente: -0.06 },
+  { texte: 'Là-dessous aussi, c’est moi qui décide. — Paul', x: 88, y: 44, corps: 1.15, pente: 0.05 },
+  { texte: 'Raccourci. On remonte mal. — Thomas', x: 26, y: 72, corps: 1.2, pente: 0.07 },
+  { texte: 'Champignons. N’en goûtez aucun. — Mathilde', x: 118, y: 46, corps: 1.15, pente: -0.06 },
+  { texte: 'Descente en 4 minutes. Remontée en 40. — Clotilde', x: 74, y: 118, corps: 1.15, pente: 0.04 },
+  { texte: 'Plage privée. — Anastasia', x: 80, y: 78, corps: 1.25, pente: -0.07 },
+  { texte: 'J’ai dit oui au silure. — Alice', x: 100, y: 66, corps: 1.2, pente: 0.08 },
+  { texte: 'Pas de soleil, pas de coups de soleil. — Caroline', x: 36, y: 88, corps: 1.15, pente: -0.05 },
+  { texte: 'Cette fois, c’est bien un mur. — Matthieu', x: 82, y: 94, corps: 1.2, pente: 0.06 },
+  { texte: 'Les bêtes d’ici sont timides. Pas toutes. — Roxane', x: 128, y: 74, corps: 1.15, pente: 0.05 },
+  { texte: 'Déjà passée. Rien rangé. — Agathe', x: 122, y: 112, corps: 1.2, pente: -0.05 },
+];
+
 /** Demi-largeur d'un texte, en cases, à peu de chose près ; `chasse` : celle d'une lettre, pour un corps de 1. */
 const demi = (n: Nom, chasse = n.texte === n.texte.toUpperCase() ? 0.72 : 0.42): number => (n.texte.length * (n.corps * chasse + (n.espace ?? 0))) / 2;
 
@@ -113,13 +136,14 @@ export function ecritures(monde: WorldMap): { lieux: (Nom & { signe: Signe })[];
     const [corps, signe] = ECRITURES[String(o.data['townUid'])] ?? ECRITURES[o.kind]!;
     return [{ texte: String(o.data['name']).replace(/'/g, '’'), x: o.at.col, y: o.at.row, corps, signe }];
   });
-  const vaste = monde.cols * monde.rows > VASTE;
+  const enBas = monde.dessous !== undefined;
+  const vaste = monde.cols * monde.rows > VASTE || enBas;
   /* sur la carte pour laquelle ils ont été placés à la main, les pays et les notes n'ont pas à bouger */
   if (!vaste) return { lieux, pays: [...PAYS], notes: [...NOTES] };
   type Boite = readonly [number, number, number, number];
   /* un lieu, c'est son dessin et son nom dessous, en petites capitales */
   const pris: Boite[] = lieux.map((l) => [l.x - demi(l, 0.62), l.y - 2.5, l.x + demi(l, 0.62), l.y + 1.5 + l.corps * 1.1]);
-  const [kx, ky] = [monde.cols / GRILLE[0], monde.rows / GRILLE[1]];
+  const [kx, ky] = enBas ? [1, 1] : [monde.cols / GRILLE[0], monde.rows / GRILLE[1]];
   const placer = (l: readonly Nom[]): Nom[] =>
     l.flatMap((n) => {
       for (const d of [0, 3, -3, 6, -6, 9, -9]) {
@@ -132,6 +156,7 @@ export function ecritures(monde: WorldMap): { lieux: (Nom & { signe: Signe })[];
       }
       return [];
     });
+  if (enBas) return { lieux, pays: placer(PAYS_D_EN_BAS), notes: placer(NOTES_D_EN_BAS) };
   return { lieux, pays: placer([...PAYS, ...PAYS_DE_PLUS]), notes: placer([...NOTES, ...NOTES_DE_PLUS]) };
 }
 

@@ -90,7 +90,7 @@ export function Chargement(): ReactElement | null {
   }, [la]);
   if (!c) return null;
   return (
-    <div className="chargement" style={{ backgroundImage: 'linear-gradient(0deg,#05080cf5 6%,#05080c55 45%,#05080c22),url(/img/teaser/cousins.webp)' }} role="progressbar" aria-valuenow={Math.round(c.k * 100)} aria-valuemin={0} aria-valuemax={100}>
+    <div className="chargement" style={{ backgroundImage: `linear-gradient(0deg,#05080cf5 6%,#05080c55 45%,#05080c22),url(${c.image ?? '/img/teaser/cousins.webp'})` }} role="progressbar" aria-valuenow={Math.round(c.k * 100)} aria-valuemin={0} aria-valuemax={100}>
       <img className="enseigne-chargement" src="/img/teaser/logo.webp" alt="Les Comtes du Forez" />
       <div className="bas">
         <h3 style={{ color: '#ffe3a0' }}>{c.texte}</h3>
