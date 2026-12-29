@@ -28,7 +28,7 @@ import {
 } from './constants.js';
 import { estGrandeCarte, gameConfig } from './config.js';
 import { content, worldModule } from './registry.js';
-import { addToArmy, canBuild, playerIncomeOf, stablesBonus, upkeepOf, weeklyGrowth } from './economy.js';
+import { addToArmy, canBuild, playerIncomeOf, prixDuChantier, stablesBonus, upkeepOf, weeklyGrowth } from './economy.js';
 import { applyBuildingGrants } from './economy.js';
 import { entrerEnCite, ouvrirLaGuilde, rendreLesChambres } from './cites.js';
 import { recomputeVisibility, revealFog } from './fog.js';
@@ -525,8 +525,7 @@ export function processBuildQueues(state: GameState): GameEvent[] {
         remaining.push(entry);
         continue;
       }
-      const def = content().BUILDINGS[entry.building];
-      const cost = def ? def.cost : {};
+      const cost = prixDuChantier(entry.building, state);
       for (const k of RESOURCE_KEYS) {
         const c = cost[k];
         if (c) p.resources[k] = Math.max(0, (p.resources[k] | 0) - c);
@@ -540,7 +539,7 @@ export function processBuildQueues(state: GameState): GameEvent[] {
       events.push({
         type: 'Notice',
         player: id,
-        text: `${def ? def.name : entry.building} s’élève à ${town.name}.`,
+        text: `${content().BUILDINGS[entry.building]?.name ?? entry.building} s’élève à ${town.name}.`,
         severity: 'info',
       });
       events.push(...ouvrirLaGuilde(state, town));

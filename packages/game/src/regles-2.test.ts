@@ -13,6 +13,7 @@ import {
   cloneState,
   creatureDef,
   phraseDeParole,
+  prixDuChantier,
   parleyChance,
   fortificationAt,
   resolveCombatOutcome,
@@ -25,7 +26,7 @@ import {
   type HeroInstance,
 } from '@auvergne/engine';
 import { army, makeBattle, makeHero, type BattleOptions } from '@auvergne/engine/combat/testkit';
-import { ARTIFACTS, CREATURES, SPELLS } from '@auvergne/content';
+import { ARTIFACTS, BUILDINGS, CREATURES, SPELLS } from '@auvergne/content';
 import { bootstrapEngine } from './index.js';
 
 bootstrapEngine();
@@ -278,5 +279,23 @@ describe('la parole des règles 2', () => {
     const { state } = bataille({ regles: 1 });
     expect(phraseDeParole(state, 'sylviculture', 1)).toBeNull();
     expect(phraseDeParole(state, 'diplomatie', 1)).not.toBeNull();
+  });
+});
+
+describe('les chantiers des règles 2', () => {
+  const total = (clan: string, numero: number, quoi: 'bois' | 'essence' | 'fer' | 'granit' | 'filDor'): number =>
+    [1, 2, 3, 4, 5, 6, 7].reduce((n, k) => n + (prixDuChantier(`${clan}_demeure_${k}`, { regles: numero })[quoi] ?? 0), 0);
+
+  it('l’Ermitage bâtit ses demeures avec autant de ressources que le Granit, sans changer un écu', () => {
+    const tout = (clan: string, numero: number): number => (['bois', 'essence', 'fer', 'granit', 'filDor'] as const).reduce((n, q) => n + total(clan, numero, q), 0);
+    expect(tout('ermitage', 2)).toBeLessThanOrEqual(tout('granit', 2));
+    expect(total('ermitage', 2, 'essence')).toBeLessThan(total('ermitage', 1, 'essence') * 0.7);
+    for (let k = 1; k <= 7; k++) for (const sorte of ['demeure', 'amelioration']) expect(prixDuChantier(`ermitage_${sorte}_${k}`, { regles: 2 }).ecus).toBe(BUILDINGS[`ermitage_${sorte}_${k}`]!.cost.ecus);
+  });
+
+  it('les parties d’avant gardent leurs prix, et un nom inconnu ne casse rien', () => {
+    for (const b of Object.values(BUILDINGS)) expect(prixDuChantier(b.id, { regles: 1 })).toEqual(b.cost);
+    for (const id of ['ermitage_demeure_7', 'ermitage_amelioration_7', 'ermitage_capitole']) expect(BUILDINGS[id]).toBeDefined();
+    expect(prixDuChantier('rien', { regles: 2 })).toEqual({});
   });
 });

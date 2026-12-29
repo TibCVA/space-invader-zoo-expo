@@ -112,6 +112,7 @@ export {
   playerIncomeOf,
   upkeepOf,
   buildCost,
+  prixDuChantier,
   canRecruit,
   canUpgrade,
   recruitCost,

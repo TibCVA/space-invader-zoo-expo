@@ -45,6 +45,7 @@ import {
   missingResources,
   scaleCost,
 } from './util.js';
+import { regles } from './regles.js';
 
 /* ── Aides ──────────────────────────────────────────────────────────────── */
 
@@ -205,11 +206,17 @@ export function upkeepOf(state: GameState, player: PlayerId): number {
 
 /* ── Construction ───────────────────────────────────────────────────────── */
 
+/** Prix affiché d'un ouvrage, selon les règles de la partie, avant toute remise. */
+export function prixDuChantier(id: BuildingId, de: Pick<GameState, 'regles'>): Partial<Resources> {
+  return regles(de).chantiers[id] ?? content().BUILDINGS[id]?.cost ?? {};
+}
+
 /** Coût réel d'une construction, remises de héros comprises. */
 export function buildCost(state: GameState, town: TownState, building: BuildingId): Partial<Resources> {
   const def = content().BUILDINGS[building];
   if (!def) return {};
-  if (!town.owner) return def.cost;
+  const prix = prixDuChantier(building, state);
+  if (!town.owner) return prix;
   let bp = bestHeroBp(state, town.owner, 'build_cost_bp');
   const heroes = state.players[town.owner]?.heroes ?? [];
   for (const uid of heroes) {
@@ -220,7 +227,7 @@ export function buildCost(state: GameState, town: TownState, building: BuildingI
       bp = hdef.specialty.bp;
     }
   }
-  return bp === 10000 ? def.cost : costWithBp(def.cost, bp);
+  return bp === 10000 ? prix : costWithBp(prix, bp);
 }
 
 /**

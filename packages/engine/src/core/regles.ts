@@ -6,7 +6,7 @@
  * à `Regles`, lui donner sa valeur d'avant dans `REGLES[1]` et la nouvelle dans la dernière ; ne jamais modifier une
  * colonne déjà jouée en ligne, ne jamais comparer un numéro ailleurs qu'ici.
  */
-import type { CombatState, CreatureAbility, CreatureDef, CreatureId, GameState, SkillId, SpellId } from '../types.js';
+import type { BuildingId, CombatState, CreatureAbility, CreatureDef, CreatureId, GameState, Resources, SkillId, SpellId } from '../types.js';
 
 /** Ce qu'une créature a de changé ; une capacité citée remplace celle du même genre, les autres restent. */
 export type RetoucheDeCreature = Partial<Pick<CreatureDef, 'hp' | 'attack' | 'defense' | 'dmgMin' | 'dmgMax' | 'speed' | 'initiative' | 'shots' | 'abilities'>>;
@@ -61,6 +61,8 @@ export interface Regles {
   readonly chezSoiProtege: boolean;
   /** Lus par `creatureDef` et `spellDef` : moteur, ordinateur et fiches de l'écran voient les mêmes chiffres. */
   readonly creatures: Readonly<Record<CreatureId, RetoucheDeCreature>>;
+  /** Prix d'un ouvrage de cité, quand il n'est plus celui du contenu. */
+  readonly chantiers: Readonly<Record<BuildingId, Partial<Resources>>>;
   /** Dégâts ou soins d'un sort : le socle, et ce qu'y ajoute chaque point de Mystique. */
   readonly sorts: Readonly<Record<SpellId, readonly [number, number]>>;
   /** Un héros qui en rejoint un autre de sa maison lui passe troupes et trésors, d'une case à l'autre. */
@@ -73,6 +75,29 @@ const chezSoi = (terrain: 'foret' | 'rocher', attackBp: number, defenseBp: numbe
 
 /** Un élan de huit cases donne tout ce qu'une charge peut donner. */
 const charge = (perHex: number): CreatureAbility => ({ kind: 'charge_bonus', perHex, max: 8 * perHex });
+
+/**
+ * L'Ermitage payait ses demeures en bois et en essence, que la guilde et la source lui prenaient déjà : il ouvrait
+ * sa septième demeure deux semaines après le Granit, et perdait la partie là. Le plan d'une amélioration vaut un
+ * cinquième de plus que la demeure, comme dans le contenu.
+ */
+const DEMEURES_DE_L_ERMITAGE: readonly Partial<Resources>[] = [
+  { ecus: 450, bois: 5 },
+  { ecus: 950, bois: 8 },
+  { ecus: 1700, bois: 10, essence: 1 },
+  { ecus: 2900, bois: 10, granit: 4, essence: 2 },
+  { ecus: 4800, bois: 8, granit: 10, essence: 4 },
+  { ecus: 8000, granit: 22, essence: 7 },
+  { ecus: 13500, granit: 26, bois: 12, essence: 12 },
+];
+const plusUnCinquieme = (prix: Partial<Resources>): Partial<Resources> =>
+  Object.fromEntries(Object.entries(prix).map(([k, n]) => [k, Math.ceil((n * 6) / 5)]));
+
+const CHANTIERS: Readonly<Record<BuildingId, Partial<Resources>>> = {
+  ...Object.fromEntries(DEMEURES_DE_L_ERMITAGE.map((prix, i) => [`ermitage_demeure_${i + 1}`, prix])),
+  ...Object.fromEntries(DEMEURES_DE_L_ERMITAGE.map((prix, i) => [`ermitage_amelioration_${i + 1}`, plusUnCinquieme(prix)])),
+  ermitage_capitole: { ecus: 20000, granit: 26, bois: 26, essence: 16, sel: 8 },
+};
 
 const SOIREE: Soiree = {
   jours: 35,
@@ -106,6 +131,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     echange: false,
     grandeFin: false,
     creatures: {},
+    chantiers: {},
     sorts: {},
   },
   2: {
@@ -140,6 +166,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
       ermitage_t6: { hp: 135, abilities: [chezSoi('rocher', 0, 1000)] },
       ermitage_t6_up: { abilities: [chezSoi('rocher', 500, 1000), { kind: 'boulder', uses: 2, damage: 18 }, { kind: 'siege_bonus', bp: 2500 }] },
     },
+    chantiers: CHANTIERS,
     sorts: {
       braises_1: [12, 6],
       braises_4: [35, 38],
