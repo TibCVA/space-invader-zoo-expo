@@ -449,6 +449,76 @@
       "essais": 1,
       "remarque": "Palais élancé aux vitraux violets et aux flèches de cuivre. La cascade descend les gradins jusqu’au bassin doré entre les champignons.",
       "sha256": "22f2a758ca7c121e5c0d07ec3225f68ba8f1cd666c6b2145e180c01a6321f721"
+    },
+    {
+      "clef": "morel",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/morel.webp",
+      "generationId": "exec-c13f8e54-e849-472c-8ee5-96cbc03dbc85",
+      "essais": 1,
+      "remarque": "Morel porte un ciseau derrière l’oreille ébréchée et des fougères dans la barbe. Le granit de la grotte est éclairé par une lanterne.",
+      "sha256": "c3c1fa8af9a4e72da8e327acdb4364ef95f46b696734cedbaa6e129d89ca34e7"
+    },
+    {
+      "clef": "fadou",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/fadou.webp",
+      "generationId": "exec-a4f846ee-a113-44a8-9d9c-144f3189cc61",
+      "essais": 1,
+      "remarque": "Fadou se tient devant la galerie bleue. Cheveux presque blancs, suie sur la joue et pièce améthyste cousue sur la veste.",
+      "sha256": "f93a1fdc1e58eb23f1704edec49a1a0ddb6fe3a663aaea38e2ff2105f461aa91"
+    },
+    {
+      "clef": "vaure",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/vaure.webp",
+      "generationId": "exec-799f6388-ed83-4675-98d7-7bc503869d85",
+      "essais": 1,
+      "remarque": "Couronne de racines en cuivre et tresse argentée ponctuée de petits champignons. Le haut col améthyste ressort devant la grotte violette.",
+      "sha256": "450d5d747bf824cd8923e3ef5ecd641ccebc1e007926186523ecd9650afb9230"
+    },
+    {
+      "clef": "grelotin",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/grelotin.webp",
+      "generationId": "exec-b1243e73-58fe-459f-aeac-59a7617736cf",
+      "essais": 1,
+      "remarque": "Portrait de trois quarts, nez tourné à droite et regard malicieux vers le spectateur. Grelots de cuivre sur le bonnet violet, chemin au clair de lune.",
+      "sha256": "c24ee391e837331aebebf6cdbc507d9d5fbf22f8d411bfe4017240aa84e5a905"
+    },
+    {
+      "clef": "brezonne",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/brezonne.webp",
+      "generationId": "exec-50dd8108-0e5f-40ed-9fa0-30c1188f25d7",
+      "essais": 1,
+      "remarque": "Mèche blanche, fine cicatrice au sourcil gauche et cor de cuivre scellé à la cire. Le plateau du Cantal demeure visible au crépuscule.",
+      "sha256": "eaeac8e9080dbbf94bee6de8d28a6f94af6d1082b6545b17eab16868af037549"
+    },
+    {
+      "clef": "darbonne",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/darbonne.webp",
+      "generationId": "exec-db04c831-799e-41f3-8de9-f8bccd462768",
+      "essais": 1,
+      "remarque": "Rire franc, lunettes et chandelle sur la casquette, deux nattes et col de fourrure. Le cadrage en buste laisse les mains hors champ.",
+      "sha256": "fd3298bc1c34d1c0f40c94cb672b5e8fbd601bbab5750bb64f1506afa80866ae"
+    },
+    {
+      "clef": "durolle",
+      "livraison": 1,
+      "lot": "chefs",
+      "fichier": "docs/reference/vague5/durolle.webp",
+      "generationId": "exec-3f34d35b-0fb0-4dc8-a76c-58e4607df0da",
+      "essais": 1,
+      "remarque": "Cheveux noirs ruisselants et blouse améthyste aux manches relevées. Six couteaux à manche de cuivre sur le tablier, meule et cascade à l’arrière-plan.",
+      "sha256": "f15f37b08e3e41a3f161505b112a4dee83846787278891d77841b4cd9c0b68ef"
     }
   ],
   "essaiRemplace": {
