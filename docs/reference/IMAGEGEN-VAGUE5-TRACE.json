@@ -1,0 +1,83 @@
+{
+  "outil": "ImageGen",
+  "note": "Invites de docs/reference/vague5/consignes.json transmises telles quelles avec les modèles dans l’ordre indiqué. Export WebP opaque, qualité 92. Cadrage ajusté pour les créatures. Pour les cinq créatures générées pendant la déconnexion du terminal, ImageGen n’a pas fourni de nom de fichier exec. Les identifiants xmp:iid proviennent du champ instanceID du manifeste C2PA de chaque PNG original. Les quatre autres identifiants sont ceux des fichiers ImageGen.",
+  "entrees": [
+    {
+      "clef": "fades_t1",
+      "fichier": "docs/reference/vague5/fades_t1.webp",
+      "generationId": "xmp:iid:bfe1e51d-aaf8-44b8-a496-000aa43e87fa",
+      "essais": 1,
+      "remarque": "Darbon de trois quarts vers la droite, les deux mains sur la pioche. Lanterne, pieds et moustaches dans le cadre.",
+      "sha256": "1fa8836e51751c68a75022ab3c27c32e7aa140ca272a73b77d86aedfadc16517"
+    },
+    {
+      "clef": "fades_t3",
+      "fichier": "docs/reference/vague5/fades_t3.webp",
+      "generationId": "xmp:iid:fc03e9b1-54e4-48a3-983e-744e9b1f488c",
+      "essais": 1,
+      "remarque": "Lavandière tournée vers la droite, drap torsadé tenu à deux mains et battoir à la ceinture. Quelques gouttes sous le linge, sans gerbe d’eau.",
+      "sha256": "e55f33ba4dcb88454df7e46171fb72ccbb155f32fe094f67aa8ca3a18c5ce4df"
+    },
+    {
+      "clef": "fades_t4",
+      "fichier": "docs/reference/vague5/fades_t4.webp",
+      "generationId": "xmp:iid:01872a1a-5175-433e-bdfa-512677f1cd4a",
+      "essais": 1,
+      "remarque": "Galipote orientée à droite, oreille entaillée, deux bras distincts et un seul sabot de bois au pied gauche.",
+      "sha256": "1694a19421e016c9214b47f65d5fd0438d41d61b616ffd3af83d1cdba441a311"
+    },
+    {
+      "clef": "fades_t5",
+      "fichier": "docs/reference/vague5/fades_t5.webp",
+      "generationId": "xmp:iid:ab0bfec6-29af-4f35-bc28-a197b4b07c6b",
+      "essais": 3,
+      "generationIds": [
+        "xmp:iid:2138eaa5-9adf-4de5-8026-cf2a2ea452c3",
+        "xmp:iid:9b9b1241-3f44-4697-9810-1432efd045da",
+        "xmp:iid:ab0bfec6-29af-4f35-bc28-a197b4b07c6b"
+      ],
+      "remarque": "Troisième essai retenu sur trois. Corps et antérieur levé vers la droite. Sur les trois essais, le Drac tourne la tête en arrière comme l’indique l’invite. Le regard reste de biais vers le spectateur et la gauche au lieu de porter à droite.",
+      "sha256": "e3b21070e2dba990bfb5ae97ad25a7f7fa7f89ab2d48650e566d5392842e797f"
+    },
+    {
+      "clef": "fades_t7",
+      "fichier": "docs/reference/vague5/fades_t7.webp",
+      "generationId": "xmp:iid:3516d8e5-2ca1-4991-a03e-defbbaed4b22",
+      "essais": 1,
+      "remarque": "Lébraude tournée vers la droite, gueule fermée, gorge gonflée et queue enroulée. La patte arrière opposée est masquée par le corps.",
+      "sha256": "7b353ba3b8a563dfcb1631e28b9de21c2a00dbe0625dc29e1e388c0c314b15a8"
+    },
+    {
+      "clef": "fades-lavoir",
+      "fichier": "docs/reference/vague5/fades-lavoir.webp",
+      "generationId": "exec-9d52ec68-f7d1-4f0e-820b-680cc31239b3",
+      "essais": 1,
+      "remarque": "Lavoir sans personnage, bassin à rebord doré, deux lanternes et champignon intégré à la roche.",
+      "sha256": "302fd3994ee524d36acf0a1e726ea0154eb5e3907bdb250233d02c74f4c23618"
+    },
+    {
+      "clef": "liancade",
+      "fichier": "docs/reference/vague5/liancade.webp",
+      "generationId": "exec-c114956d-58f1-44a0-83a9-117d6efb4bde",
+      "essais": 1,
+      "remarque": "Liancade aux yeux vairons, avec broche et sifflet. Deux paires d’yeux jaunes sont visibles dans le bois.",
+      "sha256": "18316c0e067f555d9066cd65678cf7fb5890553618bf5d5c1dd9c73cca232526"
+    },
+    {
+      "clef": "cite-fades",
+      "fichier": "docs/reference/vague5/cite-fades.webp",
+      "generationId": "exec-d6874c6d-3583-4a48-afe9-f67c8b1f1f17",
+      "essais": 1,
+      "remarque": "Dix-sept terrasses libres. Cascade en haut à gauche, bassin doré sur la droite. La rivière ressort par le bas, un peu à droite du centre.",
+      "sha256": "a91bfbad1663aaeac04b7236b1a502754daf29562bc1201ca4c08707b071bdb4"
+    },
+    {
+      "clef": "cite-fades-portrait",
+      "fichier": "docs/reference/vague5/cite-fades-portrait.webp",
+      "generationId": "exec-cfc496aa-443e-40ec-b8e3-f8cd0da0c0d1",
+      "essais": 1,
+      "remarque": "Même cité recomposée en hauteur avec cite-fades.webp comme second modèle. Quatorze terrasses libres, cascade à gauche et bassin doré à droite. La rivière disparaît au premier plan.",
+      "sha256": "41c93eab5584418c83e9bfb989a8f8ec653c505d9a2dc8d799a5953acd377d05"
+    }
+  ]
+}
