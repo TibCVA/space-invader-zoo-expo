@@ -27,5 +27,5 @@ Mesuré le 29 décembre sur 30 grandes guerres entre ordinateurs, cinq bannière
 
 ## Ce qui manque encore
 
-- Les poses des troupes (garde, coup, chute) et les huit cavaliers des chefs : c'est la livraison 2 des dessins. En attendant, les troupes n'ont qu'une pose, et les chefs montent le piqueur.
+- Les dessins de la livraison 2 sont en place : un coup et une chute pour chaque troupe et chaque bête d'en bas, une monture par chef (bouc, loup, blaireau, renard, lièvre, jument, taupe, loutre). Restent les volumes de ces huit montures, en calcul (`tools/figures3d/LISEZMOI.md`).
 - Aucune cité neutre de la carte n'est aux Fades : il faudrait une nouvelle version de la carte.

@@ -144,7 +144,7 @@ def etaler(x, f, n, tours):
 def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     t0 = time.time(); z = np.load(forme); v = z['v'].astype(float); f = z['f'].astype(np.int64)
     v = np.stack([-v[:, 1], v[:, 2], -v[:, 0]], 1); v, f = composantes(v, f, .002)
-    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]]]); mx = np.bincount(connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(v), len(v))), directed=False)[1]); print(f'   ATTENTION : forme en morceaux ({1 - mx.max() / mx.sum():.1%} détachés), à recalculer' if mx.max() < .992 * mx.sum() else '', end='')
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]]]); mx = np.bincount(connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(v), len(v))), directed=False)[1]); print(f'   ATTENTION : forme en morceaux ({1 - mx.max() / mx.sum():.1%} détachés), à regarder de près\n' if mx.max() < .992 * mx.sum() else '', end='')
     im = np.array(Image.open(peinture).convert('RGBA')); H, W = im.shape[:2]; masque = nd.binary_opening(im[..., 3] > 128)
     q, note = caler(v, f, masque)
     if note < .84:  # la forme sort parfois tournée d'un ou deux quarts de tour : on garde le sens qui ressemble
@@ -193,7 +193,10 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     rgb = deborder(im[..., :3].astype(float), nd.binary_erosion(im[..., 3] > 200, iterations=2)); rel = np.array(Image.open(pathlib.Path(peinture).parent / 'relief' / pathlib.Path(peinture).name).convert('RGBA').resize((W, H)))[..., 2].astype(float)
     doux = np.stack([nd.gaussian_filter(rgb[..., k], 3.5) for k in range(3)] + [nd.gaussian_filter(rel, 2)], -1); en = lambda uv: doux[np.clip((uv[:, 1] * H).astype(int), 0, H - 1), np.clip((uv[:, 0] * W).astype(int), 0, W - 1)]
     s = np.maximum(w1 + w2, 1e-6)[:, None]; c = (en(uv1) * w1[:, None] + en(uv2) * w2[:, None]) / s; bons = np.where(w1 + w2 > .6)[0]
-    d, i = cKDTree(np.column_stack([lv[bons], n[bons] * .05])).query(np.column_stack([lv, n * .05]), k=12, workers=4); w = 1 / (d + .006) ** 2; tissu = c[:, 3] > 110
+    d, i = cKDTree(np.column_stack([lv[bons], n[bons] * .05])).query(np.column_stack([lv, n * .05]), k=40, workers=4); w = 1 / (d + .006) ** 2; tissu = c[:, 3] > 110
+    # le bord du dessin porte un liseré de lumière chaude : on emprunte à la robe, vue bien en face, plutôt qu'à lui
+    prof = nd.distance_transform_edt(masque); au = lambda uv: prof[np.clip((uv[:, 1] * H).astype(int), 0, H - 1), np.clip((uv[:, 0] * W).astype(int), 0, W - 1)]
+    franc = np.where(w1 > w2, np.clip((au(uv1) - 4) / 10, .02, 1) * np.clip(np.abs(nv[:, 2]) * 1.6 - .4, .05, 1), np.clip((au(uv2) - 4) / 10, .02, 1) * np.clip(mz[:, 2] * 1.6 - .4, .05, 1)); w = w * franc[bons[i]]
     # d'abord étoffe ou non, à la majorité, puis la couleur des seuls voisins de même nature : jamais de la peau mêlée à la cape
     # (la voix des voisins dans l'espace, et celle du même tissu suivi de proche en proche : derrière un poing, la cape reste une cape)
     ab = np.concatenate([lf[:, [0, 1]], lf[:, [1, 2]], lf[:, [2, 0]]]); G = coo_matrix((np.ones(2 * len(ab)), (np.r_[ab[:, 0], ab[:, 1]], np.r_[ab[:, 1], ab[:, 0]])), (N, N)).tocsr(); G.data[:] = 1; dg = np.maximum(np.asarray(G.sum(1)).ravel(), 1)
