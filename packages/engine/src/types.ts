@@ -865,6 +865,8 @@ export interface CombatState {
   assaut?: true;
   /** le camp battu a pris la fuite : son capitaine sauve ses trésors */
   fuite?: boolean;
+  /** le camp battu a payé pour garder son armée : ce que cela lui a coûté, en écus */
+  rancon?: number;
   /** butin déterminé à la résolution */
   loot?: { resources: Partial<Resources>; artifacts: ArtifactId[]; xp: number };
 }
@@ -924,7 +926,9 @@ export type CombatAction =
   /** ouvrage que la catapulte battra désormais, pour qui sait la Balistique */
   | { kind: 'aim'; target: string }
   /** le capitaine se sauve avec ses trésors, sans son armée */
-  | { kind: 'flee' };
+  | { kind: 'flee' }
+  /** le capitaine paie le vainqueur et repart avec ses trésors et ses troupes encore debout */
+  | { kind: 'ransom' };
 
 export interface GameSetup {
   seed: number;

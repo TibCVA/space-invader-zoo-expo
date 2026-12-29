@@ -128,7 +128,7 @@ export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_P
   const palier = Math.floor((COMBAT_TUNING.wallTierBp[Math.max(0, Math.min(3, walls - 1))] * regles(combat).ouvragesBp) / 10000);
   const solide = (hp: number): number => Math.floor((hp * palier) / 10000);
   const wallHp = solide(faction === 'granit' ? COMBAT_TUNING.wallSegmentHp : Math.floor((COMBAT_TUNING.wallSegmentHp * 8500) / 10000));
-  const gateHp = solide(COMBAT_TUNING.gateHp);
+  const gateHp = solide(COMBAT_TUNING.gateHp) * (place.herse ? 2 : 1);
   const tourHp = Math.floor((COMBAT_TUNING.towerHp * regles(combat).ouvragesBp) / 10000);
 
   for (let s = 0; s < SIEGE_SEGMENT_ROWS.length; s++) {
@@ -169,15 +169,17 @@ export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_P
   }
 
   // Fossé / haie vive devant le rempart, interrompu devant la porte ; une palissade n'en a pas.
-  for (let row = 0; walls >= 2 && row < HEX_ROWS; row++) {
-    if (row === SIEGE_GATE_ROW) continue;
-    obstacles.push({
-      at: { col: SIEGE_MOAT_COL, row },
-      kind: faction === 'granit' ? 'fosse' : 'ronce',
-      state: 0,
-      blocksMove: false,
-      blocksSight: false,
-    });
+  for (const col of place.racines ? [SIEGE_MOAT_COL, SIEGE_MOAT_COL - 1] : [SIEGE_MOAT_COL]) {
+    for (let row = 0; walls >= 2 && row < HEX_ROWS; row++) {
+      if (row === SIEGE_GATE_ROW) continue;
+      obstacles.push({
+        at: { col, row },
+        kind: faction === 'granit' ? 'fosse' : 'ronce',
+        state: 0,
+        blocksMove: false,
+        blocksSight: false,
+      });
+    }
   }
 
   combat.obstacles = obstacles;

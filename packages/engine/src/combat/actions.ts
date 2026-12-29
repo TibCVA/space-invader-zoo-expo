@@ -63,7 +63,7 @@ import {
   parseFortificationUid,
   viser,
 } from './siege.js';
-import { lancerLaBataille, placer, refusDeFuir, sonnerLaRetraite } from './placement.js';
+import { lancerLaBataille, placer, prixDeLaRancon, refusDeFuir, refusDeRancon, sonnerLaRetraite } from './placement.js';
 import { heroCombatBonuses } from './hero.js';
 import { pushLog } from './log.js';
 
@@ -103,6 +103,15 @@ export function applyCombatAction(state: GameState, action: CombatAction): Comba
     if (refus) return { events, ok: false, error: refus };
     sonnerLaRetraite(combat, active, events);
     finishCombat(state, combat, events, active.side === 0 ? 1 : 0, 'Le champ de bataille reste au vainqueur.');
+    return { events, ok: true };
+  }
+
+  if (action.kind === 'ransom') {
+    const refus = refusDeRancon(state, combat, active.side);
+    if (refus) return { events, ok: false, error: refus };
+    combat.rancon = prixDeLaRancon(combat, active.side);
+    pushLog(combat, events, 'info', `On compte ${combat.rancon} écus sur un tambour, et l’armée repart, enseignes basses.`, { rancon: active.side });
+    finishCombat(state, combat, events, active.side === 0 ? 1 : 0, 'Rançon payée.');
     return { events, ok: true };
   }
 

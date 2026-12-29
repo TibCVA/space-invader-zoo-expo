@@ -324,6 +324,8 @@ export {
 export type { ScoreBreakdown, VictoryProgress } from './victory.js';
 export { classementDesConquerants, clefLieuxTenus, compterLaBataille, conquete, joursAvantLaFin, lieuxTenus } from './conquete.js';
 export type { Conquete, LigneDeConquete, NatureDeConquete } from './conquete.js';
+export { maitreDuPays, regleDuSerment, sermentEnCours, seuilDuSerment } from './serment.js';
+export type { SermentEnCours, SeuilDuSerment } from './serment.js';
 export { hautsFaits, noterLaBataille, noterLaMarche } from './hauts-faits.js';
 export type { BatailleFolle, HautsFaits } from './hauts-faits.js';
 

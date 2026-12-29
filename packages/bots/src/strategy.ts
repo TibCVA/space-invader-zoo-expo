@@ -19,13 +19,13 @@
  */
 import {
   SEALS_REQUIRED,
-  gameConfig,
   joursAvantLaFin,
   weekOf,
   type GameState,
   type HeroInstance,
   type PlayerId,
   type WorldMap,
+  sermentEnCours,
 } from '@auvergne/engine';
 
 import { armyPowerOf, strongestHero } from './army.js';
@@ -81,7 +81,6 @@ export function planStrategy(
   profile: BotProfile,
 ): StrategyPlan {
   const week = weekOf(state.turn);
-  const config = gameConfig(state);
   const lead = perceivedLead(state, world, view.player, profile, view);
   const bias = profile.strategy.bias;
 
@@ -124,9 +123,9 @@ export function planStrategy(
     }
   }
 
-  /* La proclamation est publique (brief §6) : la lire n'est pas tricher. */
-  const enemyClaim = state.claim && state.claim.by !== view.player ? state.claim : null;
-  const ourClaim = state.claim && state.claim.by === view.player ? state.claim : null;
+  /* Le serment du comté est public : quand un autre va gagner, on lâche tout pour lui reprendre une cité. */
+  const serment = sermentEnCours(state);
+  const aEmpecher = serment && serment.player !== view.player && view.enemyTowns.some((t) => t.town.owner === serment.player) ? serment : null;
 
   const scores: Record<ObjectiveKind, number> = {
     developpement: 0,
@@ -163,9 +162,6 @@ export function planStrategy(
   if ((reste === null ? seals >= SEALS_REQUIRED : !treasuryOurs) && treasuryKnown) {
     scores.tresor = bp(9000, bias.tresor);
   }
-  void ourClaim;
-  void enemyClaim;
-  void config;
 
   /* — Harcèlement : seulement si l'on voit une proie plus faible que nous — */
   let prey = 0;
@@ -215,7 +211,8 @@ export function planStrategy(
     /* La curée : moins il reste de cités adverses connues, plus elles valent. À deux ou trois maisons, elles ne sont
        jamais que deux : une soirée commencerait par traverser le pays, et finirait sans armée. */
     const curee = reste === null && view.enemyTowns.length <= 2 ? 20000 - view.enemyTowns.length * 4000 : 0;
-    scores.conquete = bp(3000 + Math.trunc(superiorite) + age + curee, bias.conquete);
+    const urgence = aEmpecher ? 14000 + (14 - Math.min(14, aEmpecher.reste)) * 1000 : 0;
+    scores.conquete = bp(3000 + Math.trunc(superiorite) + age + curee + urgence, bias.conquete);
   }
 
   /* — Défense : la pression visible, et rien d'autre — */

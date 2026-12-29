@@ -1,7 +1,7 @@
 /** Le codex du Forez : tout ce qu'on peut croiser, recruter, porter ou subir. */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ANECDOTES, ANECDOTE_TREVE, ARTIFACT_LIST, BUILDING_LIST, COUSINS, CREATURE_LIST, DOYENNES, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
-import { REGLES_DU_JOUR, prixDuChantier, regles as reglesDe, spellDef, type Regles } from '@auvergne/engine';
+import { REGLES_DU_JOUR, numberWord, prixDuChantier, regles as reglesDe, spellDef, type Regles } from '@auvergne/engine';
 import { effetTexte } from '../logique/effets.js';
 import { specialiteDe } from '../logique/specialites.js';
 import { RANGS } from '../screens/format.js';
@@ -58,12 +58,12 @@ function notices(r: Rayon): Notice[] {
 
 /** Celles de la partie ouverte, sinon celles du jour. */
 const pages = (r: Regles): readonly [string, string, string][] => [
-  ['banniere', 'Le but', 'Prendre toutes les cités adverses. Une maison sans cité a sept jours pour en reprendre une. Passé ce délai, sa bannière sert de nappe. Dans la partie d’une soirée, on compte plutôt les conquêtes, au bout de cinq semaines.'],
+  ['banniere', 'Le but', `${r.serment ? `Tenir le pays ${r.serment.jours} jours de suite, ou abattre toutes les autres maisons. Tenir le pays, c’est tenir ${numberWord(r.serment.partBp / 1000)} cités sur dix, ou ${numberWord(r.serment.avecTresorBp / 1000)} avec la Maison du Trésor. Une cité reprise à temps, et le compte repart de zéro.` : 'Prendre toutes les cités adverses.'} Une maison sans cité a sept jours pour en reprendre une. Passé ce délai, sa bannière sert de nappe. Dans la partie d’une soirée, on compte plutôt les conquêtes, au bout de cinq semaines.`],
   ['pas', 'Marcher', 'Chaque héros a des points de marche, rendus chaque matin. La route est rapide, la forêt et les pentes sont lentes. Cliquez une fois pour tracer, une deuxième pour partir.'],
   ['mine', 'Amasser', 'Ramassez ce qui traîne, prenez les mines, visitez les moulins. Une mine à vos couleurs rapporte chaque jour.'],
   ['marteau', 'Bâtir', 'Un seul ouvrage par cité et par jour. Les demeures donnent des troupes, l’hôtel de ville donne des écus, les murs donnent du temps.'],
   ['epee', 'Recruter', 'Les volontaires arrivent chaque lundi, le premier jour de la semaine. Un héros en visite les emmène ; sinon, ils gardent les murs.'],
-  ['combat', 'Se battre', `${r.colonnesDeDepart ? 'On range d’abord ses troupes, puis elles' : 'Les troupes'} jouent par ordre d’initiative. Frapper de flanc ou de dos fait plus mal. Une troupe riposte une fois par round. Un héros lance un sort par round${r.sortGratuit ? ', sans prendre le tour de personne' : ''}.${r.fuite ? ' Fuir coûte l’armée ; se rendre coûte aussi les trésors.' : ''}`],
+  ['combat', 'Se battre', `${r.colonnesDeDepart ? 'On range d’abord ses troupes, puis elles' : 'Les troupes'} jouent par ordre d’initiative. Frapper de flanc ou de dos fait plus mal. Une troupe riposte une fois par round. Un héros lance un sort par round${r.sortGratuit ? ', sans prendre le tour de personne' : ''}.${r.fuite ? (r.ranconBp ? ' Fuir coûte l’armée. Payer la rançon la sauve, si l’on perd contre un capitaine et qu’on a les écus.' : ' Fuir coûte l’armée ; se rendre coûte aussi les trésors.') : ''}`],
   ['etoile', 'Grandir', 'Chaque niveau augmente une caractéristique et laisse choisir une compétence. Les artefacts se portent dans la fiche du héros.'],
   ['tour', 'Assiéger', `${r.catapulte ? 'Votre catapulte tire une pierre par round. ' : ''}Les murs arrêtent les marcheurs, pas les créatures qui volent. On abat la porte, on fait une brèche, ou on survole en souriant.`],
   ['cloche', 'Aux remparts', 'On vous attaque pendant le tour d’un autre ? La cloche sonne, et vous menez vos troupes vous-même. En ligne aussi : votre cousin joue les siennes, vous les vôtres, chacun sur son écran. Il vous attend un peu, pas toute la nuit. Si vous tardez, vos capitaines prennent le relais, et vous rendent le commandement quand vous revenez.'],

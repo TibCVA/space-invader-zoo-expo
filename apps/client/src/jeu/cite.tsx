@@ -1,8 +1,8 @@
 /** La cité : on y bâtit, on y lève des troupes, on y boit un coup et on y marchande. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { BUILDINGS, CREATURES, HEROES, SPELLS } from '@auvergne/content';
-import { HERO_RECALL_COST, townIncome, weeklyGrowth } from '@auvergne/engine';
-import type { BuildingId, CreatureId, GameState, PlayerId, ResourceKey, Resources, TownState } from '@auvergne/engine';
+import { HERO_RECALL_COST, REGLES_DU_JOUR, regles, townIncome, weeklyGrowth } from '@auvergne/engine';
+import type { BuildingId, CreatureId, GameState, PlayerId, Pouvoir, ResourceKey, Resources, TownState } from '@auvergne/engine';
 import { apportDeDefense } from '../cite/defenses.js';
 import { modeleDe } from '../cite/plan.js';
 import { navigate } from '../router.js';
@@ -11,7 +11,7 @@ import { nombre } from '../screens/format.js';
 import { specialiteDe } from '../logique/specialites.js';
 import { herosAPortee, rangeesDArmee, type RangeeDArmee } from '../screens/heros-actions.js';
 import { CHARTES, charteOffrable, commandeDeCharte } from '../screens/politiques.js';
-import { dispatch, selectionner, useApp } from '../state/store.js';
+import { dispatch, getState, selectionner, useApp } from '../state/store.js';
 import { Bouton, bulle, cacherBulle, couleurDe, Cout, Creature, Curseur, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, sonner } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { Tete } from './aventure.js';
@@ -198,6 +198,17 @@ function familleDe(id: BuildingId): 'cite' | 'troupes' | 'defense' | 'savoir' {
   if (d.grants.some((x) => x.kind === 'mage_guild' || x.kind === 'mana')) return 'savoir';
   return 'cite';
 }
+/** Les ouvrages d'exception ont chacun leur pouvoir, dans les parties qui les connaissent. */
+const POUVOIRS: Record<Pouvoir, string> = {
+  caravanserail: 'Vos échanges au marché rapportent un dixième de plus, dans toutes vos cités',
+  capitaine_de_place: 'Sans héros dans les murs, un capitaine mène la garnison : elle frappe et résiste un cinquième de mieux',
+  porte_farges: 'La porte tient deux fois plus longtemps',
+  mur_de_racines: 'Une seconde haie de ronces devant le mur : qui la traverse saigne deux fois',
+  serment_des_comtes: '+1 au moral de tous vos héros, où qu’ils soient',
+  coeur_des_bois_noirs: '+3 mana par jour à tous vos héros, où qu’ils soient',
+  scriptorium: 'La guilde retrouve ses pages : les quatre écoles à chaque cercle',
+};
+
 /** Ce que rapporte un ouvrage, dit en une ligne ; une défense se compare à ce que la cité `t` a déjà. */
 export function apport(id: BuildingId, t?: TownState): string {
   const d = BUILDINGS[id];
@@ -229,6 +240,8 @@ export function apport(id: BuildingId, t?: TownState): string {
           return `+${x.value} au moral des défenseurs`;
         case 'blacksmith':
           return 'Faire monter ses troupes en grade coûte un quart de moins';
+        case 'special':
+          return regles(getState().game ?? { regles: REGLES_DU_JOUR }).pouvoirs ? (POUVOIRS[x.key as Pouvoir] ?? '') : '';
         default:
           return '';
       }

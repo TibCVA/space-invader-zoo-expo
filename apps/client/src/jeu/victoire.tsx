@@ -1,6 +1,6 @@
 /** « Comment gagner » : le but en une phrase, qui tient encore debout, et ce que tout le reste rapporte. */
 import type { ReactElement } from 'react';
-import { classementDesConquerants, grandesQuetes, joursAvantLaFin, joursDeSursis, numberWord, playerName, soireeDe, treveJusquau, type Conquete, type GameState, type GrandeQuete, type NatureDeConquete, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { classementDesConquerants, grandesQuetes, joursAvantLaFin, joursDeSursis, numberWord, playerName, regleDuSerment, sermentEnCours, seuilDuSerment, soireeDe, treveJusquau, type Conquete, type GameState, type GrandeQuete, type NatureDeConquete, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { Bouton, couleurDe, Fanion, Fenetre, Icon, Portrait, style } from '../ui/bases.js';
 import { pluriel } from '../screens/format.js';
 import { clansDe, rivauxDebout, type Clan } from './clans.js';
@@ -37,9 +37,14 @@ const MOTS: Record<NatureDeConquete, (n: number) => string> = {
 };
 const detail = (c: Conquete): string => c.lignes.filter((l) => l.nombre > 0).map((l) => `${MOTS[l.nature](l.nombre)} : ${l.points}`).join(' · ') || 'Rien du tout. Ça se remarque.';
 
-/** `compte` : ses points, dans la partie d'une soirée. */
-function LigneClan({ c, compte, voir }: { c: Clan; compte?: Conquete | undefined; voir: () => void }): ReactElement {
-  const e = compte && c.debout && c.sursis === null ? { ton: 'debout', texte: pluriel(compte.total, 'point') } : etat(c);
+/** `compte` : ses points, dans la partie d'une soirée. `pays` : ses cités et ce qu'il en faut, dans une grande guerre. */
+function LigneClan({ c, compte, pays, voir }: { c: Clan; compte?: Conquete | undefined; pays?: { tenues: number; but: number; reste: number | null } | undefined; voir: () => void }): ReactElement {
+  const tient = c.debout && c.sursis === null;
+  const e = compte && tient
+    ? { ton: 'debout', texte: pluriel(compte.total, 'point') }
+    : pays && tient
+      ? { ton: pays.reste === null ? 'debout' : 'sursis', texte: pays.reste === null ? `${pays.tenues} / ${pays.but} cités` : `Serment : ${jours(pays.reste)}` }
+      : etat(c);
   return (
     <li className={`clan-v ${e.ton}`} data-clan={c.id} style={style({ '--c': couleurDe(c.id) })}>
       {c.heros ? <Portrait heros={c.heros} taille={52} couleur={couleurDe(c.id)} /> : <span className="sans-tete"><Fanion de={c.id} /></span>}
@@ -64,6 +69,9 @@ export function CommentGagner({ g, monde, moi, fermer, quetes }: { g: GameState;
   const fin = joursAvantLaFin(g) ?? 0;
   const sansCite = `Un clan sans cité a ${numberWord(joursDeSursis(g))} jours pour en reprendre une. Après, il est éliminé.`;
   const comptes = soiree ? classementDesConquerants(g) : [];
+  const seuil = seuilDuSerment(g);
+  const serment = sermentEnCours(g);
+  const delai = regleDuSerment(g)?.jours ?? 0;
   const rang = (c: Clan): number => (soiree ? comptes.findIndex((x) => x.player === c.id) : 2 * Number(!c.mien) + Number(!c.debout));
   return (
     <Fenetre titre="Comment gagner" onFermer={fermer} large={700} icone={<Icon name="competence_seigneurie" size={36} />}>
@@ -78,15 +86,24 @@ export function CommentGagner({ g, monde, moi, fermer, quetes }: { g: GameState;
             </>
           ) : (
             <>
-              Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres clans.
-              <small>{sansCite}</small>
+              {seuil ? <>Tenez <b>{seuil.cites} cités sur {seuil.total}</b> pendant {delai}&nbsp;jours, ou soyez la <b>dernière bannière debout</b>.</> : <>Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres clans.</>}
+              <small>{seuil ? `Avec la Maison du Trésor, ${seuil.avecTresor} cités suffisent. ` : ''}{sansCite}</small>
             </>
           )}
         </p>
+        {serment ? (
+          <div className="treve-v serment-v">
+            <Icon name="competence_seigneurie" size={40} />
+            <p>
+              <b>{serment.player === moi ? `Encore ${jours(serment.reste)} à tenir.` : `Dans ${jours(serment.reste)}, ${playerName(g, serment.player)} l’emporte.`}</b>{' '}
+              {serment.player === moi ? 'Le comté vous prêtera serment. Gardez vos cités : on va venir vous en reprendre.' : 'Reprenez-lui assez de cités et tout le compte repart de zéro. N’importe lequel des autres clans peut le faire.'}
+            </p>
+          </div>
+        ) : null}
         <h3>{soiree ? (fin > 1 ? `Encore ${fin} jours à jouer` : 'Dernier jour !') : reste > 1 ? `Encore ${reste} rivaux à abattre` : 'Plus qu’un rival à abattre'}</h3>
         <ul className="clans-v">
           {[...clans].sort((a, b) => rang(a) - rang(b)).map((c) => (
-            <LigneClan key={c.id} c={c} compte={comptes.find((x) => x.player === c.id)} voir={() => { fermer(); regie().regarder(c.cites[0]!, 16); }} />
+            <LigneClan key={c.id} c={c} compte={comptes.find((x) => x.player === c.id)} pays={seuil ? { tenues: g.players[c.id]?.towns.length ?? 0, but: seuil.cites, reste: serment?.player === c.id ? serment.reste : null } : undefined} voir={() => { fermer(); regie().regarder(c.cites[0]!, 16); }} />
           ))}
         </ul>
         {treve > 0 ? (

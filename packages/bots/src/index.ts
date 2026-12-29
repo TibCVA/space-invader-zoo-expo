@@ -51,6 +51,7 @@ import {
 } from './economy.js';
 import { evaluatePosition } from './evaluate.js';
 import { fallbackHome, rankTargets, type Target } from './explore.js';
+import type { Ailleurs } from './passages.js';
 import { hasTroops, meneLaCampagne, planEquip, planGarrisonTransfers, planHire, planLevelUp, planRegroup } from './hero.js';
 import { botProfile, type BotProfile } from './profiles.js';
 import { veutLivrer, type Veille } from './remparts.js';
@@ -143,6 +144,8 @@ interface Planner {
   refusDePhase: number;
   battles: number;
   claimed: Set<string>;
+  /** l'autre côté des pierres levées, mesuré une fois par tour */
+  ailleurs: Ailleurs;
   /** buts manqués une fois en chemin, auxquels on a déjà redonné une chance */
   repris: Set<string>;
   /** motifs des refus, pour le diagnostic (voir `BotTurn.refused`) */
@@ -399,12 +402,12 @@ function moveOneHero(planner: Planner, hero: HeroInstance, maxWeeks: number): bo
   /* Un héros sans troupe, ou qu'une force supérieure serre de près, rentre se refaire. */
   if (!hasTroops(hero) || role === 'garde' || shouldRetreat(view, profile, hero, role === 'pillard')) {
     if (hero.inTown) return false;
-    const home = fallbackHome(planner.state, planner.world, view, hero);
+    const home = fallbackHome(planner.state, planner.world, view, hero, planner.ailleurs);
     return home !== null && !sameCell(home, hero.at) && emit(planner, { type: 'MoveHero', hero: hero.uid, to: home });
   }
 
   const viser = (r: HeroRole): Target[] =>
-    rankTargets(planner.state, planner.world, view, profile, hero, { objective: objectiveForRole(planner.plan, r), role: r, maxWeeks, claimed: planner.claimed, proie: planner.plan.proie });
+    rankTargets(planner.state, planner.world, view, profile, hero, { objective: objectiveForRole(planner.plan, r), role: r, maxWeeks, claimed: planner.claimed, proie: planner.plan.proie, ailleurs: planner.ailleurs });
   let cibles = viser(role);
   /* Un pillard qui a tout pris et tout vu redevient un éclaireur comme un autre. */
   if (role === 'pillard' && cibles.length === 0) cibles = viser('eclaireur');
@@ -412,7 +415,7 @@ function moveOneHero(planner: Planner, hero: HeroInstance, maxWeeks: number): bo
   for (const cible of cibles) {
     if (essais++ >= 3) break;
     planner.claimed.add(cellKey(cible.at));
-    if (!emit(planner, { type: 'MoveHero', hero: hero.uid, to: cible.at })) {
+    if (!emit(planner, { type: 'MoveHero', hero: hero.uid, to: cible.via ?? cible.at })) {
       if (hero.movement < 300) return false;
       continue;
     }
@@ -493,6 +496,7 @@ export function runBotTurn(state: GameState, world: WorldMap, player: PlayerId, 
     refusDePhase: 0,
     battles: 0,
     claimed: new Set<string>(),
+    ailleurs: new Map(),
     repris: new Set<string>(),
     refused: [],
     veille,

@@ -23,7 +23,7 @@ import {
 } from '../types.js';
 import { piller } from './assauts.js';
 import { captureTown, entrerEnCite, moralDeLaPlace, quitterCite, rangerLaGarnison } from './cites.js';
-import { townFortification } from './economy.js';
+import { aLePouvoir, townFortification } from './economy.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, WEATHER_FALLBACK, WEATHER_TERRAIN_PENALTY } from './constants.js';
 import { treveJusquau } from './config.js';
 import { combatModule, content, worldModule, type CombatModulePack } from './registry.js';
@@ -241,19 +241,33 @@ function assieger(state: GameState, world: WorldMap, hero: HeroInstance, town: T
   return ouvrir(state, world, hero, defender, siege);
 }
 
+/** Ce qu'un capitaine de place apporte à une garnison sans héros : un cinquième de coups et de cuir en plus. */
+const CAPITAINE_DE_PLACE: readonly SkillEffect[] = [
+  { kind: 'first_strike_bp', bp: 12000 },
+  { kind: 'defense_bp', bp: 12000 },
+];
+
 type Defenseur = Parameters<CombatModulePack['startCombat']>[1]['defender'];
 
 function aLaDefense(state: GameState, town: TownState, chef: HeroInstance | null): { defender: Defenseur; siege: boolean } {
   if (chef) rangerLaGarnison(chef, town);
   const fort = townFortification(town);
+  const tenue = etatDuCamp(state, chef, moralDeLaPlace(town));
+  /* La Loge du Capitaine : sans héros dans les murs, quelqu'un commande quand même. */
+  if (!chef && aLePouvoir(state, town, 'capitaine_de_place')) tenue.effets = [...tenue.effets, ...CAPITAINE_DE_PLACE];
   return {
     defender: {
       player: town.owner,
       hero: chef?.uid ?? null,
       town: town.uid,
       army: stacksOf(chef ? chef.army : town.garrison),
-      ...etatDuCamp(state, chef, moralDeLaPlace(town)),
-      place: { ...fort, faction: town.faction },
+      ...tenue,
+      place: {
+        ...fort,
+        faction: town.faction,
+        ...(aLePouvoir(state, town, 'porte_farges') ? { herse: true } : {}),
+        ...(aLePouvoir(state, town, 'mur_de_racines') ? { racines: true } : {}),
+      },
     },
     siege: fort.walls > 0,
   };

@@ -16,7 +16,6 @@ import {
   RESOURCE_VALUE,
   aDecouvrir,
   armySlotsFree,
-  champDeMarche,
   computePath,
   questSatisfied,
   MORCEAUX_REQUIS,
@@ -40,6 +39,8 @@ import {
   type WorldMap,
   townFortification,
   type TownState,
+  sermentEnCours,
+  seuilDuSerment,
 } from '@auvergne/engine';
 
 import { armyPowerOf, considerEngagement, profileArmy, type ArmyProfile, type EngagementKind } from './army.js';
@@ -47,6 +48,7 @@ import { CARTE_DE_REGLAGE, bp, cells, grandPays, sameCell, travelEstimate, type 
 import { plancherDeGarnison } from './evaluate.js';
 import { meneLaCampagne } from './hero.js';
 import type { BotProfile, ObjectiveKind } from './profiles.js';
+import { champDuPays, type Ailleurs } from './passages.js';
 import { compteDuSoir } from './soiree.js';
 import type { HeroRole } from './strategy.js';
 
@@ -81,6 +83,8 @@ export interface Target {
   guard: number;
   /** coût de marche exact, en points */
   cost: number;
+  /** la pierre levée à toucher d'abord, si le plus court passe par elle */
+  via: MapCoord | null;
   /** journées de marche, arrondies vers le haut (0 = aujourd'hui) */
   days: number;
   /** note finale, entière : écus par journée */
@@ -156,7 +160,7 @@ function valeurDuLieu(state: GameState, view: Perception, hero: HeroInstance, o:
     case 'sceau':
       return o.owner === moi ? null : { gain: 6000, kind: 'sceau' };
     case 'maison_tresor':
-      return o.owner === moi ? null : { gain: 14000, kind: 'tresor' };
+      return o.owner === moi ? null : { gain: 14000 + primeDuSerment(state, moi, o.owner) + tresorQuiDecide(state, moi), kind: 'tresor' };
     case 'ecole': {
       const prix = nombre(o, 'prix', 1000);
       if (sac(o, 'eleves')[hero.uid] === true || bourse < prix + 1500) return null;
@@ -192,11 +196,34 @@ function valeurDuLieu(state: GameState, view: Perception, hero: HeroInstance, o:
     case 'obelisque':
       /* Chaque montjoie rapproche du Trésor de Cervières. */
       return sac(o, 'lecteurs')[moi] === true ? null : { gain: 900 + 300 * Math.min(MORCEAUX_REQUIS, morceauxLus(state, moi)), kind: 'savoir' };
+    case 'monolithe':
+      /* Une pierre inconnue mène quelque part ; une fois sa jumelle connue, elle n'est plus qu'un chemin. */
+      return une(1100);
     case 'temple':
       return (hero.benedictions ?? []).some((b) => b.source === o.uid && b.jusquau >= state.turn) ? null : { gain: 180, kind: 'savoir' };
     default:
       return null;
   }
+}
+
+/**
+ * Le serment du comté : reprendre une cité à qui va gagner vaut chaque matin davantage, et la cité qui fait basculer
+ * le pays vaut plus que les autres. Le compte des cités est public, le lire n'est pas tricher.
+ */
+function primeDuSerment(state: GameState, moi: PlayerId, a: PlayerId | null): number {
+  const seuil = seuilDuSerment(state);
+  if (!seuil) return 0;
+  const serment = sermentEnCours(state);
+  if (serment && serment.player !== moi) return a === serment.player ? 14000 + Math.max(0, 14 - serment.reste) * 1500 : 0;
+  const manque = seuil.cites - (state.players[moi]?.towns.length ?? 0);
+  return manque > 0 && manque <= 3 ? (4 - manque) * 3000 : 0;
+}
+
+/** La Maison du Trésor emporte la partie quand on tient déjà presque assez de cités pour elle. */
+function tresorQuiDecide(state: GameState, moi: PlayerId): number {
+  const seuil = seuilDuSerment(state);
+  const n = state.players[moi]?.towns.length ?? 0;
+  return seuil && n >= seuil.avecTresor - 1 && n < seuil.cites ? 16000 : 0;
 }
 
 /** L'expérience d'une victoire et ses dépouilles, en écus : la moitié de la puissance abattue, plus un huitième. */
@@ -231,6 +258,8 @@ function primeBp(kind: TargetKind, objective: ObjectiveKind, role: HeroRole): nu
 /* ── Classement ──────────────────────────────────────────────────────────── */
 
 export interface RankOptions {
+  /** ce qu'on a déjà mesuré de l'autre côté des pierres levées, ce tour-ci */
+  ailleurs?: Ailleurs;
   objective: ObjectiveKind;
   role?: HeroRole;
   /** semaines de partie, pour capitaliser la valeur des gisements */
@@ -274,7 +303,8 @@ export function rankTargets(
   options: RankOptions,
 ): Target[] {
   const fog = view.self.fog;
-  const champ = champDeMarche(world, state, hero, fog);
+  const pays = champDuPays(state, world, hero, options.ailleurs);
+  const champ = pays.cout;
   const role = options.role ?? 'tete';
   const tete = role === 'tete';
   const pille = role === 'pillard';
@@ -296,7 +326,7 @@ export function rankTargets(
 
   /** Journées de marche en millièmes : la journée en cours est déjà payée, les suivantes non. */
   const noter = (
-    t: Omit<Target, 'days' | 'score' | 'cost' | 'guard'>,
+    t: Omit<Target, 'days' | 'score' | 'cost' | 'guard' | 'via'>,
     garde: readonly (ArmyStack | null)[] | null,
     engagement: EngagementKind,
     gardeSupposee = 0,
@@ -335,7 +365,7 @@ export function rankTargets(
     if (place?.isCapital && place.owner && state.turn + jours <= fermees) return;
     const net = bp(gain, primeBp(t.kind, options.objective, role));
     if (pille && net <= 0) return;
-    out.push({ ...t, gain, guard, cost: cout, days: jours, score: Math.trunc((net * perDay) / (cout + ARRET)) });
+    out.push({ ...t, via: pays.par(t.at.row * world.cols + t.at.col), gain, guard, cost: cout, days: jours, score: Math.trunc((net * perDay) / (cout + ARRET)) });
   };
 
   for (const { obj } of view.places) {
@@ -352,7 +382,7 @@ export function rankTargets(
   for (const { town, fresh } of view.neutralTowns) {
     const garde = fresh ? town.garrison : null;
     noter(
-      { kind: 'bourg', at: town.at, object: null, town: town.uid, enemyHero: null, gain: (town.isCapital ? 14000 : 6000) + town.built.length * 300 + (compte?.cite(town) ?? 0) },
+      { kind: 'bourg', at: town.at, object: null, town: town.uid, enemyHero: null, gain: (town.isCapital ? 14000 : 6000) + town.built.length * 300 + (compte?.cite(town) ?? 0) + primeDuSerment(state, view.player, null) },
       garde,
       'siege',
       garde ? 0 : town.isCapital ? 7800 : 5700,
@@ -368,7 +398,7 @@ export function rankTargets(
     /* La dernière cité adverse vaut la partie : la curée grossit à mesure qu'elles tombent. */
     const curee = Math.max(0, 4 - view.enemyTowns.length) * 8000;
     noter(
-      { kind: 'cite', at: town.at, object: null, town: town.uid, enemyHero: null, gain: (town.isCapital ? 18000 : 9000) + curee + (compte?.cite(town) ?? 0) },
+      { kind: 'cite', at: town.at, object: null, town: town.uid, enemyHero: null, gain: (town.isCapital ? 18000 : 9000) + curee + (compte?.cite(town) ?? 0) + primeDuSerment(state, view.player, town.owner) },
       garde,
       'siege',
       garde ? 0 : estimateGarrison(state, town.isCapital, semaine),
@@ -412,7 +442,7 @@ export function rankTargets(
       cout += route.costs[i]!;
       pas = i;
     }
-    if (route && pas >= 0) out.push({ kind: 'lisiere', at: route.path[pas]!, object: null, town: null, enemyHero: null, gain: 0, guard: 0, cost: cout, days: 0, score: 0 });
+    if (route && pas >= 0) out.push({ kind: 'lisiere', at: route.path[pas]!, object: null, town: null, enemyHero: null, via: null, gain: 0, guard: 0, cost: cout, days: 0, score: 0 });
   }
 
   out.sort((a, b) => b.score - a.score || a.at.row - b.at.row || a.at.col - b.at.col);
@@ -427,14 +457,17 @@ function estimateGarrison(state: GameState, capital: boolean, semaine = weekOf(s
 }
 
 /** Case de repli : la cité amie la plus proche. */
-export function fallbackHome(state: GameState, world: WorldMap, view: Perception, hero: HeroInstance): MapCoord | null {
+export function fallbackHome(state: GameState, world: WorldMap, view: Perception, hero: HeroInstance, ailleurs?: Ailleurs): MapCoord | null {
   let best: MapCoord | null = null;
   let bestCost = Number.POSITIVE_INFINITY;
+  const pays = view.towns.length ? champDuPays(state, world, hero, ailleurs) : null;
   for (const town of view.towns) {
-    const cost = travelEstimate(state, world, view.player, hero.at, town.at);
+    const i = town.at.row * world.cols + town.at.col;
+    const marche = pays!.cout[i]!;
+    const cost = marche >= 0 ? marche : travelEstimate(state, world, view.player, hero.at, town.at);
     if (cost < bestCost) {
       bestCost = cost;
-      best = town.at;
+      best = pays!.par(i) ?? town.at;
     }
   }
   return best;

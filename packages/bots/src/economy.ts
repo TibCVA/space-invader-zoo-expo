@@ -92,7 +92,7 @@ function classify(def: BuildingDef): BuildLine {
         break;
     }
   }
-  if (hasGrowth) return 'prestige';
+  if (hasGrowth) return hasDefense ? 'croissance' : 'prestige';
   if (hasUpgrade) return 'amelioration';
   if (hasDwelling) return 'demeure';
   if (hasDefense) return 'defense';
@@ -180,6 +180,10 @@ export function linesFor(
     lines.splice(at, 1);
     lines.splice(to, 0, line);
   };
+
+  /* La Citadelle rend moitié plus de recrues chaque lundi : elle vaut son prix dès que quatre demeures en profitent. */
+  const demeures = town.built.filter((id) => LINE_OF[id] === 'demeure').length;
+  lines.splice(demeures >= 4 ? lines.indexOf('demeure') : lines.indexOf('prestige'), 0, 'croissance');
 
   if (threat > defence) move('defense', 0);
   if (week >= profile.economy.upgradeFromWeek) {

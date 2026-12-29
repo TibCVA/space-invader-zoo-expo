@@ -75,7 +75,7 @@ export {
   cloneCoord,
   cloneCoords,
 } from './clone.js';
-export { REGLES_DU_JOUR, regles, reglesConnues, type Regles, type Soiree } from './regles.js';
+export { REGLES_DU_JOUR, regles, reglesConnues, type Regles, type Serment, type Soiree } from './regles.js';
 export { gameConfig, encodeGameId, estGrandeCarte, soireeDe, treveJusquau } from './config.js';
 export {
   aDecouvrir,
@@ -131,10 +131,13 @@ export {
   tradeOutcome,
   weeklyGrowth,
   townGrowthBp,
+  aLePouvoir,
+  tientLePouvoir,
   townFortification,
   townHasGrant,
   mageGuildLevel,
   stablesBonus,
+  type Pouvoir,
 } from './economy.js';
 export {
   startTurn,

@@ -47,6 +47,7 @@ import { abaisserPavois } from '../core/apply.js';
 import { acquireArtifact } from './artifacts.js';
 import { classementDesConquerants, conquete, joursAvantLaFin } from './conquete.js';
 import { CLEF_DU_GRAND_LIVRE } from './grandes-quetes.js';
+import { regleDuSerment, sermentEnCours, seuilDuSerment, suivreLeSerment } from './serment.js';
 import {
   alivePlayers,
   giveResources,
@@ -521,6 +522,10 @@ export function checkVictory(state: GameState): GameEvent[] {
   const soiree = soireeDe(state);
   if (soiree) return state.turn > soiree.jours ? [...events, ...leMeilleurConquerant(state)] : events;
 
+  /* Une grande guerre a deux fins : le dernier debout, ou celui à qui le pays prête serment. */
+  const maitre = suivreLeSerment(state, events);
+  if (maitre) return [...events, ...endGame(state, maitre, motifDuSerment(state, maitre))];
+
   // 2. Proclamation de la Maison du Trésor (annoncée dans tous les modes).
   const claimed = tickClaim(state, events);
   if (claimed && state.claim) {
@@ -546,8 +551,8 @@ export function checkVictory(state: GameState): GameEvent[] {
     if (p) events.push(...signerLeGrandLivre(state, p));
   }
 
-  // 4. Le Maître des Marches reste un titre de prestige, jamais une fin.
-  updateMasterHold(state, events);
+  // 4. Le Maître des Marches reste un titre de prestige, jamais une fin. Un seul compte de cités à la fois : le serment le remplace.
+  if (!regleDuSerment(state)) updateMasterHold(state, events);
 
   /* Il n'y a plus de terme de chronique : une partie ne s'achève que par la
      prise du dernier château adverse. Vingt parties mesurées se réglaient
@@ -558,6 +563,9 @@ export function checkVictory(state: GameState): GameEvent[] {
      que la conquête. */
   return events;
 }
+
+const motifDuSerment = (state: GameState, p: PlayerId): string =>
+  `Le comté lui prête serment : ${pluralize(state.players[p]!.towns.length, 'cité tenue', 'cités tenues')} sur ${Object.keys(state.towns).length}, et personne pour les lui reprendre.`;
 
 /** Le dernier soir : on compte, et le premier du classement l'emporte. */
 function leMeilleurConquerant(state: GameState): GameEvent[] {
@@ -629,8 +637,14 @@ export function objectiveSentence(state: GameState): string {
       return state.claim
         ? `Proclamation en cours : ${pluralize(claimRemaining(state), 'jour restant', 'jours restants')}.`
         : `Réunir ${numberWord(VICTORY_TUNING.sealsRequired)} Sceaux des Marches, forcer la Maison du Trésor, tenir la proclamation ${VICTORY_TUNING.claimTurns} jours.`;
-    case 'derniere_banniere':
-      return 'Abattre toutes les autres bannières du Forez.';
+    case 'derniere_banniere': {
+      const serment = sermentEnCours(state);
+      if (serment) return `Dans ${pluralize(serment.reste, 'jour', 'jours')}, le comté prête serment à ${playerName(state, serment.player)}, si personne ne lui reprend de cité.`;
+      const seuil = seuilDuSerment(state);
+      return seuil
+        ? `Abattre toutes les autres bannières du Forez, ou tenir ${pluralize(seuil.cites, 'cité', 'cités')} sur ${seuil.total} pendant ${pluralize(regleDuSerment(state)!.jours, 'jour', 'jours')} (${seuil.avecTresor} suffisent avec la Maison du Trésor).`
+        : 'Abattre toutes les autres bannières du Forez.';
+    }
     case 'maitre_marches':
       return `Tenir ${numberWord(VICTORY_TUNING.masterCenters)} centres majeurs pendant ${VICTORY_TUNING.masterHold} jours sans les perdre.`;
     case 'chronique':

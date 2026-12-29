@@ -21,6 +21,7 @@ import {
 } from '../types.js';
 import {
   CAPITAL_INCOME_ECUS,
+  CARAVANSERAIL_BP,
   MARKET_BASE_BP,
   MARKET_BUILDING_BP,
   MARKET_MAX_BP,
@@ -519,6 +520,7 @@ export function marketBp(state: GameState, player: PlayerId): number {
   }
   if (hasMarket) bp += MARKET_BUILDING_BP;
   if (merchant) bp += 600;
+  if (tientLePouvoir(state, player, 'caravanserail')) bp += CARAVANSERAIL_BP;
   const trade = bestHeroBp(state, player, 'trade_bp');
   if (trade > 10000) bp += trade - 10000;
   return Math.min(MARKET_MAX_BP, bp);
@@ -582,6 +584,19 @@ export function townFortification(town: TownState): {
   }
   return { walls, towers, gate };
 }
+
+/* ── Pouvoirs des ouvrages d'exception ──────────────────────────────────── */
+
+/** Les clefs `special` du contenu. */
+export type Pouvoir = 'caravanserail' | 'capitaine_de_place' | 'porte_farges' | 'serment_des_comtes' | 'scriptorium' | 'mur_de_racines' | 'coeur_des_bois_noirs';
+
+/** Vrai si cette cité a bâti l'ouvrage qui donne ce pouvoir, dans une partie qui les connaît. */
+export const aLePouvoir = (state: GameState, town: Pick<TownState, 'built'>, pouvoir: Pouvoir): boolean =>
+  regles(state).pouvoirs && town.built.some((id) => content().BUILDINGS[id]?.grants.some((g) => g.kind === 'special' && g.key === pouvoir));
+
+/** Vrai si l'une des cités de cette bannière l'a. */
+export const tientLePouvoir = (state: GameState, player: PlayerId, pouvoir: Pouvoir): boolean =>
+  regles(state).pouvoirs && (state.players[player]?.towns ?? []).some((uid) => state.towns[uid] !== undefined && aLePouvoir(state, state.towns[uid], pouvoir));
 
 /* ── Croissance hebdomadaire ────────────────────────────────────────────── */
 

@@ -25,7 +25,7 @@ import {
   type SkillEffect,
 } from '../types.js';
 import { pickWeighted } from '../rng.js';
-import { MAX_UNREST as UNREST_CEILING, clampInt, content } from '../core/index.js';
+import { MAX_UNREST as UNREST_CEILING, clampInt, content, regles } from '../core/index.js';
 import type { WeekEventDef } from '../core/index.js';
 import {
   allObjects,
@@ -195,6 +195,7 @@ export function weeklyEvent(state: GameState): GameEvent[] {
   const events: GameEvent[] = [];
   const week = weekOf(state.turn);
   const chosen = drawWeekEvent(state);
+  renforcerLesGardes(state);
 
   if (!chosen) {
     setLedgerString(state, WEEK_EVENT_TUNING.ledgerKey, '');
@@ -331,6 +332,24 @@ export function applyWeekEffects(state: GameState, def: WeekEventDef): GameEvent
   }
 
   return events;
+}
+
+/**
+ * Chaque lundi, le pays résiste un peu plus : ce qui garde mines et trésors se renforce, sauf où l'on a déjà gagné.
+ * Une troupe de dix ne gagne pas un demi-homme : la semaine et l'ordre des lieux disent à qui revient l'arrondi.
+ */
+export function renforcerLesGardes(state: GameState): void {
+  const r = regles(state).gardes;
+  const semaine = weekOf(state.turn);
+  if (!r || semaine < r.deLaSemaine || semaine > r.aLaSemaine) return;
+  let k = semaine * 3571;
+  for (const obj of allObjects(state)) {
+    if (obj.owner !== null || !obj.guard?.length) continue;
+    for (const pile of obj.guard) {
+      k += 7919;
+      if (pile.count > 0) pile.count += Math.trunc((pile.count * r.bp + (k % 10000)) / 10000);
+    }
+  }
 }
 
 /** Fait grossir les gardes neutres. Retourne le nombre de combattants ajoutés. */

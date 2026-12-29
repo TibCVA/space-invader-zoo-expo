@@ -32,6 +32,7 @@ export type BuildLine =
   | 'defense' // palissade, rempart, tours, portes
   | 'magie' // guildes des arts, source, scriptorium
   | 'mobilite' // taverne, écuries, capitaine
+  | 'croissance' // citadelle, château : des murs qui remplissent aussi les demeures ; `linesFor` les glisse à leur place
   | 'prestige'; // capitole
 
 /** Objectifs à moyen terme gérés par `strategy.ts`. */

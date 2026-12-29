@@ -1,7 +1,7 @@
 /** Les quêtes du pays : ce qu'on poursuit, où on en est, et le chemin pour y aller. */
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { ANECDOTE_TREVE } from '@auvergne/content';
-import { aventuresEnCours, butsProches, champDeMarche, classementDesConquerants, dameAttend, grandesQuetes, heroName, herosDebout, joursAvantLaFin, laissezPasser, playerName, soireeDe, treveJusquau, type ButProche, type Depart, type GameState, type GrandeQuete, type LaissezPasser, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { aventuresEnCours, butsProches, champDeMarche, classementDesConquerants, dameAttend, grandesQuetes, heroName, herosDebout, joursAvantLaFin, laissezPasser, playerName, sermentEnCours, seuilDuSerment, soireeDe, treveJusquau, type ButProche, type Depart, type GameState, type GrandeQuete, type LaissezPasser, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { Bouton, bulle, Fanion, Icon } from '../ui/bases.js';
 import { clansDe } from './clans.js';
 import { regie } from './regie.js';
@@ -42,15 +42,19 @@ export function SuiviQuetes({ g, monde, moi, ouvrir, gagner }: { g: GameState; m
   const fin = joursAvantLaFin(g);
   const comptes = fin === null ? [] : classementDesConquerants(g);
   const rang = comptes.findIndex((c) => c.player === moi);
-  const but = fin === null ? 'Soyez la dernière bannière debout. Cliquez pour voir où en est chaque clan.' : 'Au dernier soir, le meilleur conquérant l’emporte. Cliquez pour voir le compte de chaque clan.';
+  const serment = sermentEnCours(g);
+  const seuil = seuilDuSerment(g);
+  const but = seuil ? `Tenez ${seuil.cites} cités sur ${seuil.total}, ou soyez la dernière bannière debout. Cliquez pour voir où en est chaque clan.` : fin === null ? 'Soyez la dernière bannière debout. Cliquez pour voir où en est chaque clan.' : 'Au dernier soir, le meilleur conquérant l’emporte. Cliquez pour voir le compte de chaque clan.';
   return (
     <div className="tuile suivi-q">
-      <button type="button" id="comment-gagner" className={`but-q${sursis === null ? '' : ' alerte'}`} onClick={gagner} {...bulle(<><strong>Comment gagner (V)</strong>{but}</>)}>
+      <button type="button" id="comment-gagner" className={`but-q${sursis === null && (!serment || serment.player === moi) ? '' : ' alerte'}`} onClick={gagner} {...bulle(<><strong>Comment gagner (V)</strong>{but}</>)}>
         <Icon name="competence_seigneurie" size={22} />
         {sursis !== null ? (
           <><b>Sans cité</b><small>{jours(sursis)}</small></>
         ) : fin !== null ? (
           <><b>{fin > 1 ? `Encore ${fin} jours` : 'Dernier jour !'}</b><small>{rang ? `${rang + 1}e` : '1er'} · {comptes[rang]?.total} pts</small></>
+        ) : serment ? (
+          <><b>Serment{'\u00a0'}: {jours(serment.reste)}</b><Fanion de={serment.player} /></>
         ) : (
           <>
             <b>Rivaux debout</b>

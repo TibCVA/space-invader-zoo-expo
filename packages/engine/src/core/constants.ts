@@ -151,6 +151,8 @@ export const MARKET_BASE_BP = 4000;
 /** Rendement apporté par un marché construit, en BP. */
 export const MARKET_BUILDING_BP = 2200;
 /** Rendement maximal du marché, en BP (jamais de profit sur un aller-retour). */
+/** Le Caravansérail : les marchands de passage paient mieux que ceux d'ici. */
+export const CARAVANSERAIL_BP = 1000;
 export const MARKET_MAX_BP = 9200;
 
 /** Coût d'amélioration : différence de coût majorée de ce ratio, en BP. */

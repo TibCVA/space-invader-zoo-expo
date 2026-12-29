@@ -5,7 +5,7 @@
  */
 import { allureChoisie } from '../logique/rythme.js';
 import { HEROES, provocation, replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
-import { applyCombatAction, applyCommand, dayOf, fogAt, joursAvantLaFin, playerName, previewAutoResolve, regles, resolveCombatOutcome, sameCoord, soireeDe, weekOf } from '@auvergne/engine';
+import { applyCombatAction, applyCommand, dayOf, fogAt, joursAvantLaFin, playerName, previewAutoResolve, regleDuSerment, regles, resolveCombatOutcome, sameCoord, sermentEnCours, soireeDe, weekOf } from '@auvergne/engine';
 import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroInstance, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
 import type { Vector3 } from 'three';
 import type { SceneAventure } from '../carte/aventure.js';
@@ -314,7 +314,19 @@ export class Regie {
   /** Ce que dit le jour qui se lève. Mimi se dérange pour le premier, et pour les derniers d'une soirée. */
   private bandeau(g: GameState, tour: number, sous: string): NonNullable<EtatRegie['jour']> {
     const mimi = (titre: string, mot: string): NonNullable<EtatRegie['jour']> => ({ titre, sous: `« ${mot} »`, dame: 'mimi', clef: clefs++ });
-    if (tour === 1) return mimi(titreDuJour(tour), soireeDe(g) ? 'Dans cinq semaines, je compte vos conquêtes. Pas vos économies.' : 'Le comté ira au dernier debout. La vaisselle aussi.');
+    if (tour === 1) return mimi(titreDuJour(tour), soireeDe(g) ? 'Dans cinq semaines, je compte vos conquêtes. Pas vos économies.' : regleDuSerment(g) ? 'Le comté ira à qui le tiendra deux semaines. La vaisselle aussi.' : 'Le comté ira au dernier debout. La vaisselle aussi.');
+    const serment = sermentEnCours(g);
+    if (serment) {
+      const moi = serment.player === getState().localPlayer;
+      const nom = playerName(g, serment.player);
+      /* le lendemain du jour où le pays a basculé, puis quand cela presse */
+      if (serment.reste === (regleDuSerment(g)?.jours ?? 0) - 1) return moi ? mimi('Le pays est à vous', 'Deux semaines à tenir, et on sort la nappe brodée. Gardez vos cités.') : mimi(`${nom} tient le pays`, 'Dans deux semaines, tout le monde lui dira « Monseigneur ». Reprenez-lui une cité, vite.');
+      if (serment.reste === 7) return moi ? mimi('Encore sept jours', 'Ne perdez pas une cité maintenant, j’ai déjà commandé la brioche.') : mimi(`Sept jours avant le serment`, `Le comté apprend déjà le nom de ${nom} par cœur. Une cité reprise, et il l’oublie.`);
+      if (serment.reste === 1) {
+        void apporter(moi ? 'sacre' : 'defaite');
+        return moi ? mimi('Dernier jour', 'Demain, le comté vous prête serment. Ce soir, fermez bien les portes.') : mimi('Dernier jour', `Demain, c’est ${nom} qu’on sacre. Si vous avez un siège en réserve, c’est maintenant.`);
+      }
+    }
     const reste = joursAvantLaFin(g);
     if (reste === 7) return mimi('Dernière semaine', 'Sept jours, et je compte les châteaux. Ceux qu’on allait prendre ne comptent pas.');
     if (reste === 1) {

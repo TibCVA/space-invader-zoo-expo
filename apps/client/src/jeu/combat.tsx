@@ -3,7 +3,7 @@ import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { ARTIFACTS, HEROES, provocation, replique } from '@auvergne/content';
-import { HERO_DOWN_DAYS, HERO_RECALL_COST, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, casesPermises, cibleDeCatapulte, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, nomDOuvrage, reachableHexes, refusDeFuir, regles, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel, zoneDePlacement } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, HERO_RECALL_COST, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, casesPermises, cibleDeCatapulte, coutDuSort, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, nomDOuvrage, reachableHexes, refusDeFuir, regles, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel, zoneDePlacement, prixDeLaRancon, refusDeRancon } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, ResourceKey, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
@@ -418,7 +418,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
 }
 
 /** Deux façons de quitter le champ. Chacune dit en une phrase ce qu'on garde et ce qu'on perd, avant de laisser dire oui. */
-function Retraite({ g, c, camp, fermer, attente, partir }: { g: GameState; c: CombatState; camp: Camp; fermer: () => void; attente: string | null; partir: (k: 'flee' | 'surrender') => void }): ReactElement {
+function Retraite({ g, c, camp, fermer, attente, partir }: { g: GameState; c: CombatState; camp: Camp; fermer: () => void; attente: string | null; partir: (k: 'flee' | 'surrender' | 'ransom') => void }): ReactElement {
   const h = heroOfSide(g, c, camp);
   const nom = HEROES[h?.def ?? '']?.name ?? 'Votre capitaine';
   const troupes = c.units.filter((x) => x.side === camp && x.alive && x.slot >= 0);
@@ -426,10 +426,13 @@ function Retraite({ g, c, camp, fermer, attente, partir }: { g: GameState; c: Co
   const cite = camp === 1 && c.defender.town ? g.towns[c.defender.town]?.name : null;
   const preneur = heroOfSide(g, c, camp === 0 ? 1 : 0);
   const refus = refusDeFuir(g, c, camp) ?? attente;
+  /* les parties neuves : contre un capitaine, l'armée se rachète ; tout laisser n'a plus de sens */
+  const prix = regles(c).ranconBp && preneur && refusDeFuir(g, c, camp) === null ? prixDeLaRancon(c, camp) : 0;
+  const refusRancon = prix ? (refusDeRancon(g, c, camp) ?? attente) : null;
   const sesTresors = tresors.length > 1 ? `ses ${tresors.length} trésors` : tresors.length ? 'son trésor' : null;
   return (
     <Fenetre titre="Quitter le champ ?" onFermer={fermer} large={620} pied={<>{route().name === 'siege' ? <Bouton id="quitter-siege" onClick={() => navigate({ name: 'accueil' })}>Revenir à l’accueil</Bouton> : null}<Bouton id="tenir-bon" genre="or" onClick={fermer}>Tenir bon</Bouton></>}>
-      <h4 className="laisse">Dans les deux cas, vous laissez ces troupes</h4>
+      <h4 className="laisse">{prix ? 'Ces troupes tiennent encore debout' : 'Dans les deux cas, vous laissez ces troupes'}</h4>
       <div className="rangee-laissee">
         {troupes.map((x) => <Creature key={x.uid} pile={{ creature: x.creature, count: x.count }} />)}
       </div>
@@ -440,6 +443,14 @@ function Retraite({ g, c, camp, fermer, attente, partir }: { g: GameState; c: Co
           <Bouton id="fuir" onClick={() => partir('flee')} inactif={refus ?? false}>Prendre la fuite</Bouton>
           {refus ? <p className="petit ton-rouge">{refus}</p> : null}
         </section>
+        {prix ? (
+        <section className="tuile">
+          <h4><Icon name="ecus" size={26} /> Payer la rançon</h4>
+          <p>{nom} repart avec {sesTresors ? `${sesTresors} et ` : ''}ces troupes. {HEROES[preneur?.def ?? '']?.name} recompte les <b className="ton-or">{nombre(prix)} écus</b>, deux fois.</p>
+          <Bouton id="rancon" genre="or" onClick={() => partir('ransom')} inactif={refusRancon ?? false}>Payer {nombre(prix)} écus</Bouton>
+          {refusRancon ? <p className="petit ton-rouge">{refusRancon}</p> : null}
+        </section>
+        ) : (
         <section className="tuile">
           <h4><Icon name="banniere" size={26} /> Se rendre</h4>
           <p>
@@ -450,6 +461,7 @@ function Retraite({ g, c, camp, fermer, attente, partir }: { g: GameState; c: Co
           <Bouton id="ceder" genre="rouge" onClick={() => partir('surrender')} inactif={attente ?? false}>Tout laisser</Bouton>
           {attente ? <p className="petit ton-rouge">{attente}</p> : null}
         </section>
+        )}
       </div>
       {tresors.length ? (
         <div className="tuile gains">
@@ -771,7 +783,8 @@ export function BilanDeBataille(): ReactElement | null {
               <p className="replique">«&nbsp;{replique(def, b.gagne ? 'victoire' : 'defaite', n)}&nbsp;»</p>
             </div>
           ) : <p className="conte" style={{ textAlign: 'center', marginBottom: 14 }}>{(b.gagne ? PHRASES_GAGNE : PHRASES_PERDU)[n % 4]}</p>}
-          {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{b.apres.fuite ? 'L’armée est perdue, les trésors sont saufs. ' : ''}{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} rentre à pied : on l’attend à la cité dans {HERO_DOWN_DAYS} jours, ou tout de suite si vous lui payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
+          {!b.gagne && h ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>{b.apres.rancon ? `Rançon payée : ${nombre(b.apres.rancon)} écus. L’armée est sauve. ` : b.apres.fuite ? 'L’armée est perdue, les trésors sont saufs. ' : ''}{HEROES[g.heroes[h]?.def ?? '']?.name ?? 'Votre héros'} rentre à pied : on l’attend à la cité dans {HERO_DOWN_DAYS} jours, ou tout de suite si vous lui payez la calèche ({nombre(HERO_RECALL_COST)} écus).</p> : null}
+          {b.gagne && b.apres.rancon ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>On vous a payé {nombre(b.apres.rancon)} écus de rançon. Son armée repart, vos coffres restent.</p> : null}
           {b.gagne && b.apres.fuite ? <p className="petit doux" style={{ textAlign: 'center', marginBottom: 12 }}>Le capitaine d’en face a filé, ses trésors sous le bras. L’armée, elle, est restée.</p> : null}
           {b.gagne && (xp > 0 || Object.keys(butin).length || objets.length) ? (
             <div className="tuile gains">

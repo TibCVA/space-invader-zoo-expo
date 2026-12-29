@@ -15,7 +15,7 @@ import { creatureDef } from './content.js';
 import { damageForRoll, killsFor, planDamage } from './damage.js';
 import { allHexes, areAdjacent, hexDistance, hexEquals, hexKey, keyToHex, neighbors } from './hex.js';
 import { reachMap } from './move.js';
-import { refusDeFuir } from './placement.js';
+import { prixDeLaRancon, refusDeFuir, refusDeRancon } from './placement.js';
 import { SIEGE_GATE_ROW, SIEGE_WALL_COL, fortificationAt, fortificationUid, isFortification } from './siege.js';
 import { canCastSpell, degatsDuSort, selonLArt, spellPowerOf, spellTargets, type SpellSuggestion, type SpellTarget } from './spells.js';
 import { FX, effectiveInitiative, effectiveSpeed, findEffect, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
@@ -317,10 +317,17 @@ function doitFuir(state: GameState, combat: CombatState, side: 0 | 1): boolean {
   return h.mystique + h.savoir > h.vaillance + h.garde;
 }
 
+/** Racheter son armée, tant que le coffre s'en remet : au plus le tiers. */
+function vautRancon(state: GameState, combat: CombatState, side: 0 | 1): boolean {
+  if (refusDeRancon(state, combat, side) !== null) return false;
+  const joueur = state.players[playerOfSide(combat, side)!]!;
+  return joueur.kind !== 'humain' && prixDeLaRancon(combat, side) * 3 <= joueur.resources.ecus;
+}
+
 /* ─────────────────────────────── Le choix ───────────────────────────────── */
 
 export function choisirAvise(state: GameState, combat: CombatState, unit: CombatUnit): CombatAction {
-  if (doitFuir(state, combat, unit.side)) return { kind: 'flee' };
+  if (doitFuir(state, combat, unit.side)) return vautRancon(state, combat, unit.side) ? { kind: 'ransom' } : { kind: 'flee' };
   const sort = sortUtile(state, combat, unit.side);
   if (sort) return { kind: 'cast', spell: sort.spell, target: sort.target };
   if (hasEffect(unit, FX.blind)) return { kind: 'defend', unit: unit.uid };

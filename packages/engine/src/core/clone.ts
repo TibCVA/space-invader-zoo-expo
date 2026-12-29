@@ -263,6 +263,7 @@ export function cloneCombat(c: CombatState): CombatState {
     ...(c.catapulte ? { catapulte: { ...c.catapulte } } : {}),
     ...(c.assaut ? { assaut: true as const } : {}),
     ...(c.fuite !== undefined ? { fuite: c.fuite } : {}),
+    ...(c.rancon !== undefined ? { rancon: c.rancon } : {}),
   };
   if (c.camps) {
     const copie = (k: CampDeCombat): CampDeCombat => ({ ...k, favori: k.favori ? { ...k.favori } : null });

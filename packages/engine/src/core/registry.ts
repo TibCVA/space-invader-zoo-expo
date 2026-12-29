@@ -223,6 +223,10 @@ export interface PlaceForte {
   walls: number;
   towers: number;
   faction: FactionId;
+  /** Porte des Farges : une porte deux fois plus solide */
+  herse?: boolean;
+  /** Mur de racines : une seconde haie devant la première */
+  racines?: boolean;
 }
 
 /** Contrat de `packages/engine/src/combat/index.ts` (docs/02-API.md). */

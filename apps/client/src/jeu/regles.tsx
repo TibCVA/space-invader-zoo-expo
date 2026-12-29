@@ -1,6 +1,6 @@
 /** Les règles du jeu, racontées par Mimi : huit images qu'on fait glisser du doigt, une idée par image. */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { REGLES_DU_JOUR, regles as reglesDe, type Regles as ReglesDuMoteur } from '@auvergne/engine';
+import { REGLES_DU_JOUR, numberWord, regles as reglesDe, type Regles as ReglesDuMoteur } from '@auvergne/engine';
 import { navigate } from '../router.js';
 import { getState } from '../state/store.js';
 import { Bouton, Icon, sonner } from '../ui/bases.js';
@@ -34,7 +34,7 @@ const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 const planches = (r: ReglesDuMoteur): readonly Planche[] => [
   {
     titre: 'Le but du jeu',
-    idee: <>Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres.</>,
+    idee: r.serment ? <>Prenez les cités des autres : qui tient <b>le pays</b> pendant {r.serment.jours} jours l’emporte.</> : <>Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres.</>,
     scene: (
       <div className="r-but">
         <img className="fort" src={`${BAT}granit-capitole.webp`} alt="" />
@@ -44,12 +44,13 @@ const planches = (r: ReglesDuMoteur): readonly Planche[] => [
     ),
     points: [
       ['banniere', <>Vous menez un clan. Les autres clans sont menés par l’ordinateur, ou par vos cousins.</>],
+      ...(r.serment ? ([['competence_seigneurie', <>Tenir le pays, c’est tenir <b>{numberWord(r.serment.partBp / 1000)} cités sur dix</b>, ou {numberWord(r.serment.avecTresorBp / 1000)} avec la <b>Maison du Trésor</b>. Tout le monde est prévenu : une cité reprise, et le compte repart.</>]] as Planche['points'][number][]) : []),
       ['sablier', <>Un clan sans cité a <b>sept jours</b> pour en reprendre une (trois dans une soirée). Après, il est éliminé.</>],
       ['cloche', <>Dans la partie d’<b>une soirée</b>, on s’arrête au bout de cinq semaines, et le <b>meilleur conquérant</b> l’emporte.</>],
       ['competence_seigneurie', <>Pendant la partie, touchez <b>la couronne</b> : elle rappelle le but et dit où en est chaque clan.</>],
     ],
     qui: 'mimi',
-    mot: 'Le dernier debout hérite du comté. Et de la vaisselle.',
+    mot: r.serment ? 'Prendre le comté, c’est une chose. Le garder quinze jours, c’en est une autre.' : 'Le dernier debout hérite du comté. Et de la vaisselle.',
   },
   {
     titre: 'Des héros et des cités',
@@ -122,7 +123,7 @@ const planches = (r: ReglesDuMoteur): readonly Planche[] => [
     ),
     points: [
       ['mine', <>Une mine prise porte vos couleurs. Un adversaire peut vous la reprendre : passez la voir.</>],
-      ['epee', <>Une troupe barre un passage ? On la <b>force</b>, ou on fait <b>le tour</b>.</>],
+      ['epee', <>{r.gardes ? <>Les gardes se renforcent <b>chaque lundi</b> : n’attendez pas trop. </> : null}Une troupe barre un passage ? On la <b>force</b>, ou on fait <b>le tour</b>.</>],
       ['parchemin', <>Percez les <b>Trois Rochers</b>, trouvez le <b>trésor de Cervières</b>, et passez saluer Mimi au Lac.</>],
     ],
     qui: 'mimi',
@@ -143,7 +144,7 @@ const planches = (r: ReglesDuMoteur): readonly Planche[] => [
     points: [
       ...(r.colonnesDeDepart ? [['pas', <>Avant le premier coup, <b>rangez vos troupes</b> dans les cases claires. La Tactique en ouvre davantage.</>] as const] : []),
       ['combat', <>Les troupes jouent chacune leur tour. Frapper <b>de flanc ou de dos</b> fait plus mal.</>],
-      ['banniere', r.fuite ? <>Ça tourne mal ? <b>Fuir</b> laisse l’armée et sauve les trésors. <b>Se rendre</b> laisse tout.</> : <>Ça tourne mal ? On peut <b>se rendre</b>, mais on laisse l’armée et les trésors.</>],
+      ['banniere', r.ranconBp ? <>Ça tourne mal ? <b>Fuir</b> laisse l’armée et sauve les trésors. Contre un capitaine, <b>payer la rançon</b> sauve aussi l’armée.</> : r.fuite ? <>Ça tourne mal ? <b>Fuir</b> laisse l’armée et sauve les trésors. <b>Se rendre</b> laisse tout.</> : <>Ça tourne mal ? On peut <b>se rendre</b>, mais on laisse l’armée et les trésors.</>],
       ['vitesse', <>Avant de partir, le jeu dit si le combat est <b>facile ou dangereux</b>. Vous pouvez aussi le laisser se jouer tout seul.</>],
     ],
     qui: 'mimi',

@@ -1,7 +1,7 @@
 /** Les écrans hors partie : accueil, nouvelle partie, parties gardées, options. */
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { CONTENT_VERSION, HEROES } from '@auvergne/content';
-import type { FactionId, GameSetup, HeroId, PlayerId } from '@auvergne/engine';
+import { REGLES_DU_JOUR, regles, type FactionId, type GameSetup, type HeroId, type PlayerId } from '@auvergne/engine';
 import { combinaisonsDeDeparts, departsDe, placer, type StartKey } from '@auvergne/map';
 import { CARTE_DE_SOIREE } from '@auvergne/map/versions';
 import { PLACES_D_UNE_SOIREE, deserializeState, type SaveSlot } from '@auvergne/protocol';
@@ -230,10 +230,11 @@ function tirerRivaux(n: number, amis: readonly Capitaine[], de: number): Capitai
   return out;
 }
 
+const SERMENT = regles({ regles: REGLES_DU_JOUR }).serment !== null;
 /** Une soirée ou la grande guerre : la carte, la fin et le nombre de maisons en découlent. */
 const FORMATS: readonly { soiree: boolean; nom: string; image: string; faits: readonly string[]; but: string; texte: string }[] = [
   { soiree: true, nom: 'Une soirée', image: '/img/tableaux/sacre.webp', faits: ['2 ou 3 maisons', '35 jours', 'moins de deux heures'], but: 'Le meilleur conquérant l’emporte.', texte: 'Tout le monde se couche avant minuit. En principe.' },
-  { soiree: false, nom: 'La grande guerre', image: '/img/tableaux/cite-prise.webp', faits: ['jusqu’à 5 maisons', 'tout le Forez', 'plusieurs soirées'], but: 'Il faut prendre tous les châteaux.', texte: 'La dernière bannière debout gagne. Prévoyez des sandwichs.' },
+  { soiree: false, nom: 'La grande guerre', image: '/img/tableaux/cite-prise.webp', faits: ['jusqu’à 5 maisons', 'tout le Forez', 'plusieurs soirées'], but: SERMENT ? 'Il faut tenir le pays.' : 'Il faut prendre tous les châteaux.', texte: SERMENT ? 'Six cités sur dix pendant deux semaines, ou la dernière bannière debout. Prévoyez des sandwichs.' : 'La dernière bannière debout gagne. Prévoyez des sandwichs.' },
 ];
 export function ChoixFormat({ soiree, choisir }: { soiree: boolean; choisir: (soiree: boolean) => void }): ReactElement {
   return (

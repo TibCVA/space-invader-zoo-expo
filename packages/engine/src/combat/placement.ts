@@ -8,6 +8,7 @@
 import type { CombatState, CombatUnit, GameEvent, GameState, HeroInstance, HexCoord } from '../types.js';
 import { HEX_COLS, HEX_ROWS } from '../types.js';
 import { regles } from '../core/regles.js';
+import { creatureDef } from './content.js';
 import { hexEquals, inBounds } from './hex.js';
 import { SIEGE_WALL_COL, tirDeCatapulte } from './siege.js';
 import { findUnit, heroOfSide, hexBlocked, hexesFor, unitHexes, unitLabel, unitVerb, updateOathFormations } from './units.js';
@@ -88,6 +89,24 @@ export function refusDeFuir(state: GameState, combat: CombatState, side: 0 | 1):
   if (!heroOfSide(state, combat, side)) return 'Sans capitaine, personne ne sonne la retraite.';
   if (side === 1 && (combat.siege || combat.defender.town !== null)) return 'La cité est assiégée : il n’y a nulle part où courir.';
   return null;
+}
+
+/** Ce que coûte le rachat de l'armée : une part du prix de ce qui tient encore debout. */
+export function prixDeLaRancon(combat: CombatState, side: 0 | 1): number {
+  const valeur = combat.units.reduce((n, u) => (u.side === side && u.alive && u.slot >= 0 ? n + u.count * (creatureDef(u.creature, combat)?.cost.ecus ?? 0) : n), 0);
+  return Math.max(100, Math.ceil((valeur * regles(combat).ranconBp) / 1000000) * 100);
+}
+
+/** Ce qui empêche ce camp de se racheter, ou `null`. On ne négocie qu'avec un capitaine : une bande ne sait pas compter. */
+export function refusDeRancon(state: GameState, combat: CombatState, side: 0 | 1): string | null {
+  if (!regles(combat).ranconBp) return 'On ne rachète pas son armée dans cette partie.';
+  if (!heroOfSide(state, combat, side)) return 'Sans capitaine, personne ne négocie.';
+  if (side === 1 && (combat.siege || combat.defender.town !== null)) return 'La cité est assiégée : on ne rachète pas des murs.';
+  const eux = side === 0 ? combat.defender : combat.attacker;
+  if (!eux.player || !heroOfSide(state, combat, side === 0 ? 1 : 0)) return 'Personne en face ne sait compter jusqu’à une rançon.';
+  const moi = (side === 0 ? combat.attacker : combat.defender).player;
+  const bourse = moi ? (state.players[moi]?.resources.ecus ?? 0) : 0;
+  return bourse < prixDeLaRancon(combat, side) ? 'Il n’y a pas assez d’écus au coffre.' : null;
 }
 
 /** Dit la fuite au journal et la note pour le butin ; clore la bataille revient à l'appelant. */

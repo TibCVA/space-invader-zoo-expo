@@ -182,7 +182,8 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
   const lootArtifacts: ArtifactId[] = [];
 
   if (loserHero) {
-    const sauve = combat.fuite === true;
+    const rancon = combat.rancon ?? 0;
+    const sauve = combat.fuite === true || rancon > 0;
     const taken = sauve ? [] : unboundArtifacts(loserHero);
     for (const id of taken) lootArtifacts.push(id);
     for (const slot of Object.keys(loserHero.artifacts) as ArtifactSlot[]) {
@@ -191,7 +192,7 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
       if (taken.includes(id)) delete loserHero.artifacts[slot];
     }
     if (!sauve) loserHero.backpack = [];
-    loserHero.army = [null, null, null, null, null, null, null];
+    loserHero.army = rancon > 0 ? armyFromSide(combat, loser) : [null, null, null, null, null, null, null];
     loserHero.movement = 0;
     loserHero.path = null;
     loserHero.downUntilTurn = state.turn + HERO_DOWN_DAYS;
@@ -201,15 +202,22 @@ export function resolveCombatOutcome(state: GameState): GameEvent[] {
     events.push({
       type: 'Notice',
       player: loserPlayer,
-      text: sauve
+      text: rancon > 0
+        ? `La rançon est payée : ${rancon} écus. Votre héros ramène ses troupes au château, on l'attend dans ${HERO_DOWN_DAYS} jours.`
+        : sauve
         ? `Votre héros a pris la fuite. L'armée est perdue, les trésors sont saufs : on l'attend au château dans ${HERO_DOWN_DAYS} jours, essoufflé.`
         : `Votre héros est vaincu et son armée dispersée. Il rentre à pied : on l'attend au château dans ${HERO_DOWN_DAYS} jours, vexé mais entier.`,
       severity: 'danger',
     });
   }
 
-  // Rançon / dépouilles : proportionnelles aux pertes infligées.
-  const spoils = Math.floor(killedPower(combat, loser) / 8);
+  // Dépouilles, proportionnelles aux pertes infligées, et rançon : elle passe d'un coffre à l'autre.
+  const payeur = combat.rancon && loserPlayer ? state.players[loserPlayer] : undefined;
+  if (combat.rancon && payeur) {
+    payeur.resources.ecus -= combat.rancon;
+    events.push({ type: 'ResourcesChanged', player: payeur.id, delta: { ecus: -combat.rancon }, reason: 'Rançon' });
+  }
+  const spoils = Math.floor(killedPower(combat, loser) / 8) + (payeur ? combat.rancon! : 0);
   if (spoils > 0) lootResources.ecus = spoils;
 
   if (winnerPlayer) {

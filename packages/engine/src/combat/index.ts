@@ -240,7 +240,7 @@ export {
   type StartCombatParams,
 } from './start.js';
 
-export { casesPermises, largeurDePlacement, refusDeFuir, zoneDePlacement } from './placement.js';
+export { casesPermises, largeurDePlacement, prixDeLaRancon, refusDeFuir, refusDeRancon, zoneDePlacement } from './placement.js';
 
 export { campDeCombat, deploymentRows, emptyHeroBonuses, heroCombatBonuses, type HeroCombatBonuses } from './hero.js';
 

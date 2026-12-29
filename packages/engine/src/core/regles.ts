@@ -31,9 +31,20 @@ export interface Soiree {
   readonly garnison: readonly (readonly [rang: number, nombre: number])[];
 }
 
+/** Le comté prête serment à qui le tient : ce qu'il faut de cités, avec ou sans la Maison du Trésor, et combien de jours les autres ont pour l'empêcher. */
+export interface Serment {
+  /** part des cités du pays, 10000 = toutes */
+  readonly partBp: number;
+  /** la même, quand on tient aussi la Maison du Trésor */
+  readonly avecTresorBp: number;
+  readonly jours: number;
+}
+
 export interface Regles {
   readonly numero: number;
   readonly soiree: Soiree | null;
+  /** Une grande guerre se gagne aussi en tenant le pays ; absent, il faut abattre toutes les autres maisons. */
+  readonly serment: Serment | null;
   /** Un sort laisse la troupe active jouer son tour. */
   readonly sortGratuit: boolean;
   /** Une grande bête invoquée cherche ses deux cases, au lieu de poser sa croupe sur le voisin. */
@@ -48,10 +59,16 @@ export interface Regles {
   readonly traitDesTours: { readonly socle: number; readonly partBp: number };
   /** Un capitaine peut fuir : il perd son armée, pas ses trésors. */
   readonly fuite: boolean;
+  /** Un capitaine peut racheter son armée à celui qui la bat : cette part du prix de ses troupes encore debout ; zéro, jamais. */
+  readonly ranconBp: number;
+  /** Ce que gagnent chaque lundi les troupes qui gardent mines, trésors et passages, de la première semaine à la dernière. */
+  readonly gardes: { readonly deLaSemaine: number; readonly aLaSemaine: number; readonly bp: number } | null;
   /** À partir de ce jour, les maisons de l'ordinateur envoient un capitaine léger prendre les mines du voisin ; zéro, jamais. */
   readonly raidsDes: number;
   /** À partir de cette semaine, des routiers payés par l'ordinateur assiègent chaque semaine une cité de chaque joueur ; zéro, jamais. */
   readonly assautsDesLaSemaine: number;
+  /** Les sept ouvrages d'exception ont chacun leur pouvoir ; avant, le contenu les nommait et rien ne les lisait. */
+  readonly pouvoirs: boolean;
   /** L'ordinateur pèse le danger, attend son heure et compte son mana. */
   readonly ordinateurAvise: boolean;
   /** Chance d'élan ou de flottement par point de moral. */
@@ -114,6 +131,7 @@ const SOIREE: Soiree = {
 const REGLES_2: Regles = {
   numero: 2,
   soiree: SOIREE,
+  serment: null,
   sortGratuit: true,
   grandesInvocations: true,
   colonnesDeDepart: [2, 3, 5, 7],
@@ -121,8 +139,11 @@ const REGLES_2: Regles = {
   ouvragesBp: 5000,
   traitDesTours: { socle: 0, partBp: 40 },
   fuite: true,
+  ranconBp: 0,
+  gardes: null,
   raidsDes: 8,
   assautsDesLaSemaine: 0,
+  pouvoirs: false,
   ordinateurAvise: true,
   moralBp: 600,
   memoire: { attaque: 0, vitesse: 0, degatsBp: 0, rocher: 1 },
@@ -157,10 +178,13 @@ const REGLES_2: Regles = {
   },
 };
 
+const REGLES_3: Regles = { ...REGLES_2, numero: 3, assautsDesLaSemaine: 2 };
+
 const REGLES: Readonly<Record<number, Regles>> = {
   1: {
     numero: 1,
     soiree: null,
+    serment: null,
     sortGratuit: false,
     grandesInvocations: false,
     colonnesDeDepart: null,
@@ -168,8 +192,11 @@ const REGLES: Readonly<Record<number, Regles>> = {
     ouvragesBp: 10000,
     traitDesTours: { socle: 42, partBp: 0 },
     fuite: false,
+    ranconBp: 0,
+    gardes: null,
     raidsDes: 0,
     assautsDesLaSemaine: 0,
+    pouvoirs: false,
     ordinateurAvise: false,
     moralBp: 1500,
     memoire: { attaque: 1, vitesse: 1, degatsBp: 1000, rocher: 2 },
@@ -181,7 +208,16 @@ const REGLES: Readonly<Record<number, Regles>> = {
     sorts: {},
   },
   2: REGLES_2,
-  3: { ...REGLES_2, numero: 3, assautsDesLaSemaine: 2 },
+  3: REGLES_3,
+  /* La V4, en chantier : la colonne reste libre de changer tant que `REGLES_DU_JOUR` ne la donne pas aux parties neuves. */
+  4: {
+    ...REGLES_3,
+    numero: 4,
+    serment: { partBp: 6000, avecTresorBp: 4000, jours: 14 },
+    ranconBp: 5000,
+    gardes: { deLaSemaine: 3, aLaSemaine: 14, bp: 500 },
+    pouvoirs: true,
+  },
 };
 
 /** Les règles des parties neuves. */

@@ -1,7 +1,7 @@
 /** La porte des cités : y entrer, en sortir, les défendre, les prendre — et ce que leur guilde enseigne. */
 import type { ArmyStack, GameEvent, GameState, HeroInstance, PlayerId, SpellId, SpellSchool, TownState } from '../types.js';
 import { createRng, nextInt } from '../rng.js';
-import { armyPower, mageGuildLevel } from './economy.js';
+import { aLePouvoir, armyPower, mageGuildLevel } from './economy.js';
 import { HERO_DOWN_DAYS } from './constants.js';
 import { content } from './registry.js';
 
@@ -101,16 +101,16 @@ const ECOLES: readonly SpellSchool[] = ['braises', 'sources', 'brumes', 'racines
  * Ce que chaque cercle enseigne : trois écoles sur quatre par degré jusqu'au quatrième, puis la
  * bibliothèque haute, un sort de chacun des quatre derniers degrés. Le tirage ne dépend que de la
  * graine, de la cité et du degré : chaque guilde a ses manques, et l'on a une raison d'en visiter
- * une autre.
+ * une autre. `complete` : le Scriptorium a retrouvé les pages manquantes.
  */
-export function sortsDeLaGuilde(seed: number, town: Pick<TownState, 'uid'>, cercle: number): SpellId[] {
+export function sortsDeLaGuilde(seed: number, town: Pick<TownState, 'uid'>, cercle: number, complete = false): SpellId[] {
   const out: SpellId[] = [];
   let h = 2166136261;
   for (const c of town.uid) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   for (let degre = 1; degre <= (cercle >= 5 ? 8 : cercle); degre++) {
     const r = createRng((seed ^ h) >>> 0, 0x6d5 + degre);
     const ecoles = ECOLES.slice();
-    const combien = degre <= 4 ? 3 : 1;
+    const combien = complete ? 4 : degre <= 4 ? 3 : 1;
     while (ecoles.length > combien) ecoles.splice(nextInt(r, 0, ecoles.length - 1), 1);
     for (const e of ecoles) {
       const s = Object.values(content().SPELLS).filter((x) => x.level === degre && x.school === e).map((x) => x.id).sort()[0];
@@ -123,7 +123,7 @@ export function sortsDeLaGuilde(seed: number, town: Pick<TownState, 'uid'>, cerc
 /** Met les pupitres à jour ; sans effet si rien n'a changé, ce qui complète aussi les vieilles parties. */
 function garnirLaGuilde(state: GameState, town: TownState): void {
   const niveau = mageGuildLevel(town);
-  if (niveau > 0) town.spells = sortsDeLaGuilde(state.seed, town, niveau);
+  if (niveau > 0) town.spells = sortsDeLaGuilde(state.seed, town, niveau, aLePouvoir(state, town, 'scriptorium'));
 }
 
 /** Au matin, ou quand un cercle vient d'ouvrir : les pupitres se garnissent et le visiteur recopie. */
