@@ -861,6 +861,8 @@ export interface CombatState {
   placement?: [number, number];
   /** la catapulte de l'assaillant d'un siège : peut-il choisir sa cible, et laquelle a-t-il choisie */
   catapulte?: { vise: boolean; cible?: string };
+  /** des routiers assiègent la cité : vainqueurs, ils la pillent sans la prendre */
+  assaut?: true;
   /** le camp battu a pris la fuite : son capitaine sauve ses trésors */
   fuite?: boolean;
   /** butin déterminé à la résolution */
@@ -1010,6 +1012,17 @@ export interface GameConfig {
   turnTimerSeconds: number | null;
 }
 
+/** Une bande de routiers en marche vers la cité d'un joueur (`core/assauts.ts`). */
+export interface Assaut {
+  joueur: PlayerId;
+  cite: TownUid;
+  /** le jour où elle frappe, quand ce joueur rend la main */
+  jour: number;
+  /** la maison qui la paie, et dont elle porte les couleurs au combat */
+  solde: PlayerId;
+  armee: ArmyStack[];
+}
+
 export interface GameState {
   engineVersion: string;
   contentVersion: string;
@@ -1031,6 +1044,8 @@ export interface GameState {
   gabelle: GabellePolicy;
   seals: Record<SealId, { owner: PlayerId | null; at: MapCoord }>;
   claim: ClaimState | null;
+  /** les assauts annoncés pour cette semaine ; absent quand il n'y en a pas */
+  assauts?: Assaut[];
   phase: 'setup' | 'aventure' | 'combat' | 'termine';
   combat: CombatState | null;
   winner: PlayerId | null;

@@ -46,8 +46,9 @@ import {
   tradeOutcome,
 } from './economy.js';
 import { computePath, bumpPathRevision, invalidateWorldCache } from './pathfinding.js';
+import { assautDuSoir, piller, rancon } from './assauts.js';
 import { captureTown, entrerEnCite, ouvrirLaGuilde, quitterCite } from './cites.js';
-import { executeMove, objectAtCell, peuventSEchanger, townAtCell } from './movement.js';
+import { executeMove, lancerLAssaut, objectAtCell, peuventSEchanger, townAtCell } from './movement.js';
 import { revealFog } from './fog.js';
 import { dailyMovement, endTurn, journal, journalFromEvents, rentrerAuBercail, visionOf } from './turn.js';
 
@@ -150,7 +151,10 @@ function conclure(state: GameState): GameEvent[] {
   const avant = uid ? (state.heroes[uid]?.xp ?? 0) : 0;
   const events = combatModule().resolveCombatOutcome(state);
   const cite = c?.winner === 0 && c.defender.town ? state.towns[c.defender.town] : undefined;
-  if (c && cite) {
+  if (c?.assaut) {
+    const place = c.defender.town ? state.towns[c.defender.town] : undefined;
+    if (place) events.push(...(c.winner === 0 ? piller : rancon)(state, place));
+  } else if (c && cite) {
     events.push(...captureTown(state, cite, c.attacker.player));
     const vainqueur = c.attacker.hero ? state.heroes[c.attacker.hero] : undefined;
     if (vainqueur) events.push(...entrerEnCite(state, vainqueur, cite));
@@ -907,6 +911,10 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
 
     /* ── Fin de tour ──────────────────────────────────────────────────── */
     case 'EndTurn': {
+      const assaut = assautDuSoir(next, player);
+      if (assaut) events.push(...lancerLAssaut(next, world, assaut));
+      /* la journée finit après la bataille : le joueur panse ses plaies, puis rend la main */
+      if (next.phase === 'combat') break;
       worldModule().oublierRencontres?.(next);
       events.push(...endTurn(next, world));
       break;

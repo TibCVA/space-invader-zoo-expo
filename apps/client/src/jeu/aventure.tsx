@@ -16,6 +16,7 @@ import type { Selection } from '../state/types.js';
 import { Echange } from './echange.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
 import { GrandeCarte, MiniCarte } from './minicarte.js';
+import { AlerteAssaut } from './remparts.js';
 import { nomNu } from './nouvelles.js';
 import { Rencontre } from './rencontre.js';
 import { SuiviQuetes } from './quetes.js';
@@ -675,6 +676,7 @@ function FinDuTour({ g, moi, occupe, attente, table }: { g: GameState; moi: Play
   };
   return (
     <div className="fin">
+      {mien && !demande ? <AlerteAssaut g={g} moi={moi} /> : null}
       {demande ? (
         <div className="tuile" style={{ padding: 14, width: 290 }}>
           <p style={{ marginBottom: 10 }}>

@@ -431,6 +431,8 @@ a{color:#ffd879}
 .repere svg{display:block;width:100%;height:100%;overflow:visible}.repere:hover{filter:drop-shadow(0 0 5px #ffd67a) brightness(1.15)}
 .repere.conseil{z-index:1;filter:drop-shadow(0 0 4px #ffe09a) drop-shadow(0 0 7px #ffb83c)}.repere.conseil::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid #ffe09a;animation:onde 1.7s ease-out infinite}
 @keyframes onde{from{transform:scale(.7);opacity:1}to{transform:scale(1.6);opacity:0}}
+.alerte-assaut{display:flex;align-items:center;gap:8px;padding:7px 12px;color:#ffd9c9;border-color:#d98062;background:#4a1712ee;cursor:pointer;text-align:left}.alerte-assaut strong{color:#fff0c4}
+.bande-en-vue{display:flex;align-items:center;gap:6px 10px;padding:6px 12px;--t:40px;border-color:#d98062}.bande-en-vue .armee{display:flex;gap:3px;min-width:0;overflow-x:auto;scrollbar-width:none}
 .renfort{display:flex;align-items:center;gap:6px 9px;padding:8px 12px;--t:46px}.renfort>.doux{writing-mode:vertical-rl;rotate:180deg;font-size:.72em}
 .renfort .armee{display:flex}.renfort .btn{white-space:nowrap}.renfort .cout{flex-direction:column;align-items:flex-start;font-size:.84em;gap:0}
 .basse .devis h3{display:none}
@@ -568,7 +570,7 @@ a{color:#ffd879}
 body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.tresor) .presentations,body:has(.voile) .presentations,body:has(.fiche) .guide,body:has(.troupe) .guide,body:has(.tresor) .guide,body:has(.voile) .guide,body:has(.fin .tuile) .guide{display:none}
 .aide-troupes{display:flex;gap:8px;align-items:center;min-height:36px}.aide-troupes .btn{white-space:nowrap}.garnisons-corps{position:relative}
 .aide-troupes.volante{position:absolute;left:0;bottom:calc(100% + 16px);padding:7px 12px;width:max-content;max-width:min(92vw,520px)}
-.abri{position:absolute;left:-5px;top:-5px;padding:2px;border-radius:50%;background:#14202ef2;border:1px solid #ffd35c;line-height:0;pointer-events:none}
+.abri{position:absolute;left:-5px;top:-5px;padding:2px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9b0,#d9a94c);border:1px solid #fff0c4;line-height:0;pointer-events:none}
 .retour{position:absolute;left:0;right:0;top:50%;translate:0 -70%;text-align:center;font:800 .82em/1.5 var(--texte);color:#ffd9c9;background:#5a1a14e6;border-block:1px solid #d98062;pointer-events:none}
 .plus-un{display:block;font-size:1.35em;margin-bottom:4px}
 .conseil-bataille{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0a0f1799;border:1px solid #7a5c2b}.conseil-bataille img{width:52px;height:52px;border-radius:8px;object-fit:cover;object-position:50% 12%;flex:none}

@@ -45,7 +45,7 @@ export function Presentations(): ReactElement | null {
   const machines = rivaux.filter(({ p }) => chefDe(g, setup, p.id) !== null).length;
   const un = rivaux.length === 1;
   const pillards = regles(g).raidsDes > 0 && rivaux.some(({ p }) => p.kind === 'ia' && p.aiProfile !== 'prudent');
-  const conseil = soireeDe(g) ? 'Cinq semaines, pas une de plus.' : pillards ? 'Avant quinze jours, on viendra compter tes mines à ta place.' : 'Reste au chaud, et tu risques un mois sans visite.';
+  const conseil = soireeDe(g) ? 'Cinq semaines, pas une de plus.' : regles(g).assautsDesLaSemaine && rivaux.some(({ p }) => p.kind === 'ia') ? 'Garde du monde sur tes murs : dès la deuxième semaine, on viendra y frapper.' : pillards ? 'Avant quinze jours, on viendra compter tes mines à ta place.' : 'Reste au chaud, et tu risques un mois sans visite.';
   return (
     <aside className="tuile presentations" aria-live="polite">
       <h4>{un ? 'Votre rival' : 'Vos rivaux'}</h4>

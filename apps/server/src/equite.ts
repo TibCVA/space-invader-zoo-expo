@@ -55,6 +55,7 @@ export function masquerPour(state: GameState, moi: PlayerId, world: WorldMap): v
   const { cols } = world;
   state.journal = journalServi(state.journal, moi);
   const rivaux = Object.values(state.players).filter((p) => p.id !== moi);
+  if (state.assauts) state.assauts = state.assauts.filter((a) => a.joueur === moi);
   for (const p of rivaux) p.fog = new Uint8Array(p.fog.length);
   // Partie finie : plus rien à cacher, on montre les comptes.
   if (state.phase === 'termine') return;

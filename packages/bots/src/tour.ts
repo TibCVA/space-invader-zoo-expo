@@ -36,8 +36,9 @@ export function finirLeTour(depart: GameState, world: WorldMap): { state: GameSt
   let state = depart;
   const events: GameEvent[] = [];
   let ok = false;
-  for (const type of ['AutoResolveCombat', 'EndTurn'] as const) {
-    if (state.phase === 'termine') return { state, events, ok: true };
+  /* deux fois : rendre la main peut faire sonner l'assaut du soir, qui se règle avant que le jour ne passe */
+  for (const type of ['AutoResolveCombat', 'EndTurn', 'AutoResolveCombat', 'EndTurn'] as const) {
+    if (state.phase === 'termine' || state.turn !== depart.turn || state.activePlayer !== depart.activePlayer) return { state, events, ok: true };
     if (type === 'AutoResolveCombat' && state.phase !== 'combat') continue;
     const r = applyCommand(state, { type }, world);
     if (r.ok) state = r.state;

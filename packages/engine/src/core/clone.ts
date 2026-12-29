@@ -261,6 +261,7 @@ export function cloneCombat(c: CombatState): CombatState {
     winner: c.winner,
     ...(c.placement ? { placement: [c.placement[0], c.placement[1]] as [number, number] } : {}),
     ...(c.catapulte ? { catapulte: { ...c.catapulte } } : {}),
+    ...(c.assaut ? { assaut: true as const } : {}),
     ...(c.fuite !== undefined ? { fuite: c.fuite } : {}),
   };
   if (c.camps) {
@@ -331,6 +332,7 @@ export function cloneState(state: GameState): GameState {
     gabelle: state.gabelle,
     seals,
     claim: cloneClaim(state.claim),
+    ...(state.assauts ? { assauts: state.assauts.map((a) => ({ ...a, armee: a.armee.map((s) => ({ ...s })) })) } : {}),
     phase: state.phase,
     combat: state.combat ? cloneCombat(state.combat) : null,
     winner: state.winner,

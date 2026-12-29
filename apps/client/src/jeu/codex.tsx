@@ -66,6 +66,7 @@ const pages = (r: Regles): readonly [string, string, string][] => [
   ['combat', 'Se battre', `${r.colonnesDeDepart ? 'On range d’abord ses troupes, puis elles' : 'Les troupes'} jouent par ordre d’initiative. Frapper de flanc ou de dos fait plus mal. Une troupe riposte une fois par round. Un héros lance un sort par round${r.sortGratuit ? ', sans prendre le tour de personne' : ''}.${r.fuite ? ' Fuir coûte l’armée ; se rendre coûte aussi les trésors.' : ''}`],
   ['etoile', 'Grandir', 'Chaque niveau augmente une caractéristique et laisse choisir une compétence. Les artefacts se portent dans la fiche du héros.'],
   ['tour', 'Assiéger', `${r.catapulte ? 'Votre catapulte tire une pierre par round. ' : ''}Les murs arrêtent les marcheurs, pas les créatures qui volent. On abat la porte, on fait une brèche, ou on survole en souriant.`],
+  ...(r.assautsDesLaSemaine ? ([['bouclier', 'Tenir ses murs', 'Contre l’ordinateur, des routiers attaquent chaque semaine une de vos cités, dès la deuxième. Ils s’annoncent le lundi et frappent le mercredi, quand vous finissez votre tour. Un héros dans la place mène la défense ; sinon, la garnison se débrouille. Repoussés, ils laissent leur caisse. Vainqueurs, ils prennent un quart du trésor, mais la cité reste à vous.']] satisfies [string, string, string][]) : []),
 ];
 
 export function Codex(): ReactElement {

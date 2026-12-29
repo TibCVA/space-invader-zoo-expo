@@ -17,6 +17,12 @@ Quand l'ordinateur attaque un joueur qui est devant l'écran, son tour s'arrête
 - **Les raids** : `packages/bots/src/raids.ts` dit qui part et chez qui, `explore.ts` (rôle `pillard`) ce qu'il vise. Un seul
   par joueur visé, jamais en « Promenade », jamais entre ordinateurs : ils ne feraient que raboter le meilleur.
 
+- **Les assauts de la semaine** (règles 3) : `packages/engine/src/core/assauts.ts`. Dès la deuxième semaine, une bande de
+  routiers payée par une maison de l'ordinateur s'annonce le lundi et frappe le mercredi, quand le joueur rend la main :
+  `EndTurn` ouvre alors la bataille au lieu de passer le jour, et c'est le joueur actif qui la mène. Rien ne change donc en
+  ligne. La bande pèse une part des forces du joueur (`POIDS_BP`, selon le niveau) ; elle pille, elle ne prend rien.
+  Repères : une bande par semaine ; avec un joueur qui ne se prépare pas, six à sept sur dix sont repoussées en « Équilibré ».
+
 ## Mesurer
 
 ```bash

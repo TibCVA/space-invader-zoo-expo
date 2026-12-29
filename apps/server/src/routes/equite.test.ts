@@ -148,6 +148,31 @@ describe('la triche au clavier', () => {
     expect((await vraie(p.code)).combat).toBeNull();
   });
 
+  it('l’assaut du soir sonne quand on rend la main : celui qu’il vise le livre, l’autre n’en sait rien', async () => {
+    const p = await partieLancee(built);
+    let cite = '';
+    await truquer(p.code, (s) => {
+      cite = s.players.P1.towns[0]!;
+      const { garrison, faction } = s.towns[cite]!;
+      garrison[0] = { creature: `${faction}_t1`, count: 40 };
+      s.assauts = [{ joueur: 'P1', cite, jour: s.turn, solde: 'P2', armee: [{ creature: 'granit_t1', count: 6 }] }];
+    });
+    expect((await vuePar(p.agathe, p.code)).assauts).toEqual([]);
+    expect((await p.thibaut.jouer({ type: 'EndTurn' })).statusCode).toBe(200);
+    expect(await vuePar(p.thibaut, p.code)).toMatchObject({ phase: 'combat', activePlayer: 'P1', combat: { assaut: true } });
+    expect(await vuePar(p.agathe, p.code)).toMatchObject({ phase: 'aventure', combat: null });
+    for (let coups = 0; coups < 400; coups++) {
+      const vue = await vuePar(p.thibaut, p.code);
+      if (vue.combat === null) break;
+      const r = await p.thibaut.jouer({ type: 'CombatAction', action: chooseCombatAction(vue, vue.combat) });
+      expect(r.statusCode, r.body.slice(0, 200)).toBe(200);
+    }
+    const apres = await vraie(p.code);
+    expect([apres.phase, apres.activePlayer, apres.towns[cite]!.owner]).toEqual(['aventure', 'P1', 'P1']);
+    expect((await p.thibaut.jouer({ type: 'EndTurn' })).statusCode).toBe(200);
+    expect((await vraie(p.code)).activePlayer).toBe('P2');
+  });
+
   it('laisse passer l’invocation du héros d’en face, un sort sans cible', async () => {
     const p = await partieLancee(built);
     const monde = buildWorld(TEST_SEED);

@@ -17,6 +17,7 @@ import { utiliser } from '../ui/magasin.js';
 import { Tete } from './aventure.js';
 import { FicheHeros, Niveau } from './heros.js';
 import { regie } from './regie.js';
+import { BandeEnVue } from './remparts.js';
 import { Troupes } from './troupes.js';
 
 type Panneau = 'batir' | 'ouvrage' | 'recruter' | 'taverne' | 'marche' | 'guilde' | 'charte' | 'heros' | null;
@@ -131,6 +132,7 @@ function Cite({ g, moi, t }: { g: GameState; moi: PlayerId; t: TownState }): Rea
           {charteOffrable(t) ? <Icone nom="parchemin" titre="Accorder une charte" aide="Un choix définitif, qui donne son caractère à la cité." point="!" onClick={() => ouvrir('charte')} /> : null}
         </div>
         <div className="cite-bas">
+          <BandeEnVue g={g} moi={moi} cite={t.uid} />
           <Attente g={g} t={t} main={main} ouvrir={(id) => { setAccent(id); ouvrir('recruter'); }} />
           <div className="tuile garnisons">
             <Troupes g={g} rangees={rangees} verrou={!main} tetes={[<span key="g" className="portrait" style={{ width: 'var(--t)', height: 'var(--t)', display: 'grid', placeItems: 'center' }} {...bulle('La garnison tient les murs quand vous n’y êtes pas.')}><Icon name="tour" size={32} /></span>, ...(visiteur && visiteur.owner === moi ? [<Portrait key="v" heros={visiteur.def} niveau={visiteur.level} taille={50} couleur={couleurDe(visiteur.owner)} onClick={() => ouvrir('heros')} aide={`${HEROES[visiteur.def]?.name} est dans la place : il la défend, et ses recrues le suivent.`} />] : [])]} />

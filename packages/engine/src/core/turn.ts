@@ -31,6 +31,7 @@ import { content, worldModule } from './registry.js';
 import { addToArmy, canBuild, playerIncomeOf, prixDuChantier, stablesBonus, upkeepOf, weeklyGrowth } from './economy.js';
 import { applyBuildingGrants } from './economy.js';
 import { entrerEnCite, ouvrirLaGuilde, rendreLesChambres } from './cites.js';
+import { preparerLesAssauts } from './assauts.js';
 import { recomputeVisibility, revealFog } from './fog.js';
 import { weekEventGrowthBp } from './fallback-world.js';
 import { applyBp, chebyshev, isPassable, mergeDelta, RESOURCE_LABELS } from './util.js';
@@ -196,6 +197,7 @@ export function advanceDay(state: GameState, world: WorldMap): GameEvent[] {
     growthBp = weekEventGrowthBp(key);
     events.push(...applyWeeklyGrowth(state, growthBp));
     refreshTaverns(state);
+    events.push(...preparerLesAssauts(state));
     events.push(...renouvelerLieux(state, world));
   }
 

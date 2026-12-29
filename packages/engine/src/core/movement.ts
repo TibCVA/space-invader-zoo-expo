@@ -9,6 +9,7 @@
 import {
   TERRAIN_COST,
   type ArmyStack,
+  type Assaut,
   type GameEvent,
   type GameState,
   type HeroInstance,
@@ -20,6 +21,7 @@ import {
   type WeatherKind,
   type WorldMap,
 } from '../types.js';
+import { piller } from './assauts.js';
 import { captureTown, entrerEnCite, moralDeLaPlace, quitterCite, rangerLaGarnison } from './cites.js';
 import { townFortification } from './economy.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, WEATHER_FALLBACK, WEATHER_TERRAIN_PENALTY } from './constants.js';
@@ -235,13 +237,17 @@ function startCombatWith(
  * tours et son moral comptent selon ce qui est bâti. Sans palissade, on se bat devant les portes.
  */
 function assieger(state: GameState, world: WorldMap, hero: HeroInstance, town: TownState, chef: HeroInstance | null): GameEvent[] {
+  const { defender, siege } = aLaDefense(state, town, chef);
+  return ouvrir(state, world, hero, defender, siege);
+}
+
+type Defenseur = Parameters<CombatModulePack['startCombat']>[1]['defender'];
+
+function aLaDefense(state: GameState, town: TownState, chef: HeroInstance | null): { defender: Defenseur; siege: boolean } {
   if (chef) rangerLaGarnison(chef, town);
   const fort = townFortification(town);
-  return ouvrir(
-    state,
-    world,
-    hero,
-    {
+  return {
+    defender: {
       player: town.owner,
       hero: chef?.uid ?? null,
       town: town.uid,
@@ -249,15 +255,34 @@ function assieger(state: GameState, world: WorldMap, hero: HeroInstance, town: T
       ...etatDuCamp(state, chef, moralDeLaPlace(town)),
       place: { ...fort, faction: town.faction },
     },
-    fort.walls > 0,
-  );
+    siege: fort.walls > 0,
+  };
+}
+
+/** Les routiers sont sous les murs, sans capitaine. Personne pour les tenir : ils entrent. */
+export function lancerLAssaut(state: GameState, world: WorldMap, a: Assaut): GameEvent[] {
+  const town = state.towns[a.cite]!;
+  const chef = town.visitingHero ? (state.heroes[town.visitingHero] ?? null) : null;
+  if (armyIsEmpty(town.garrison) && (!chef || armyIsEmpty(chef.army))) return piller(state, town);
+  const { defender, siege } = aLaDefense(state, town, chef);
+  const combat = combatModule().startCombat(state, {
+    attacker: { player: a.solde, hero: null, army: a.armee, ...etatDuCamp(state, null) },
+    defender,
+    terrain: terrainAt(world, town.at.col, town.at.row),
+    region: regionAt(world, town.at.col, town.at.row),
+    siege,
+  });
+  combat.assaut = true;
+  state.combat = combat;
+  state.phase = 'combat';
+  return [{ type: 'CombatStarted', combat: combat.id }];
 }
 
 function ouvrir(
   state: GameState,
   world: WorldMap,
   hero: HeroInstance,
-  defender: Parameters<CombatModulePack['startCombat']>[1]['defender'],
+  defender: Defenseur,
   siege = false,
 ): GameEvent[] {
   const combat = combatModule().startCombat(state, {

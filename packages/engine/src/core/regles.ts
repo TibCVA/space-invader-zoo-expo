@@ -50,6 +50,8 @@ export interface Regles {
   readonly fuite: boolean;
   /** À partir de ce jour, les maisons de l'ordinateur envoient un capitaine léger prendre les mines du voisin ; zéro, jamais. */
   readonly raidsDes: number;
+  /** À partir de cette semaine, des routiers payés par l'ordinateur assiègent chaque semaine une cité de chaque joueur ; zéro, jamais. */
+  readonly assautsDesLaSemaine: number;
   /** L'ordinateur pèse le danger, attend son heure et compte son mana. */
   readonly ordinateurAvise: boolean;
   /** Chance d'élan ou de flottement par point de moral. */
@@ -109,6 +111,52 @@ const SOIREE: Soiree = {
   garnison: [[1, 14], [2, 6]],
 };
 
+const REGLES_2: Regles = {
+  numero: 2,
+  soiree: SOIREE,
+  sortGratuit: true,
+  grandesInvocations: true,
+  colonnesDeDepart: [2, 3, 5, 7],
+  catapulte: { precisionBp: 8000, degats: 400 },
+  ouvragesBp: 5000,
+  traitDesTours: { socle: 0, partBp: 40 },
+  fuite: true,
+  raidsDes: 8,
+  assautsDesLaSemaine: 0,
+  ordinateurAvise: true,
+  moralBp: 600,
+  memoire: { attaque: 0, vitesse: 0, degatsBp: 0, rocher: 1 },
+  paroles: ['diplomatie', 'sylviculture', 'pelerinage'],
+  chezSoiProtege: true,
+  grandeFin: true,
+  creatures: {
+    granit_t5: { abilities: [charge(300)] },
+    granit_t5_up: { abilities: [charge(400)] },
+    granit_t6: { abilities: [charge(300)] },
+    granit_t6_up: { abilities: [charge(300)] },
+    ermitage_t3: { abilities: [chezSoi('foret', 1500, 500)] },
+    ermitage_t3_up: { abilities: [chezSoi('foret', 2000, 1000)] },
+    ermitage_t4: { hp: 32, dmgMin: 5, dmgMax: 8 },
+    ermitage_t4_up: { hp: 38, dmgMin: 7, dmgMax: 10 },
+    ermitage_t5: { dmgMin: 12, dmgMax: 19 },
+    ermitage_t6: { hp: 135, abilities: [chezSoi('rocher', 0, 1000)] },
+    ermitage_t6_up: { abilities: [chezSoi('rocher', 500, 1000), { kind: 'boulder', uses: 2, damage: 18 }, { kind: 'siege_bonus', bp: 2500 }] },
+  },
+  chantiers: CHANTIERS,
+  sorts: {
+    braises_1: [12, 6],
+    braises_4: [35, 38],
+    braises_6: [60, 55],
+    braises_7: [45, 30],
+    braises_8: [60, 28],
+    sources_3: [30, 30],
+    sources_5: [50, 50],
+    sources_7: [45, 30],
+    sources_8: [60, 38],
+    racines_2: [10, 6],
+  },
+};
+
 const REGLES: Readonly<Record<number, Regles>> = {
   1: {
     numero: 1,
@@ -121,6 +169,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     traitDesTours: { socle: 42, partBp: 0 },
     fuite: false,
     raidsDes: 0,
+    assautsDesLaSemaine: 0,
     ordinateurAvise: false,
     moralBp: 1500,
     memoire: { attaque: 1, vitesse: 1, degatsBp: 1000, rocher: 2 },
@@ -131,54 +180,12 @@ const REGLES: Readonly<Record<number, Regles>> = {
     chantiers: {},
     sorts: {},
   },
-  2: {
-    numero: 2,
-    soiree: SOIREE,
-    sortGratuit: true,
-    grandesInvocations: true,
-    colonnesDeDepart: [2, 3, 5, 7],
-    catapulte: { precisionBp: 8000, degats: 400 },
-    ouvragesBp: 5000,
-    traitDesTours: { socle: 0, partBp: 40 },
-    fuite: true,
-    raidsDes: 8,
-    ordinateurAvise: true,
-    moralBp: 600,
-    memoire: { attaque: 0, vitesse: 0, degatsBp: 0, rocher: 1 },
-    paroles: ['diplomatie', 'sylviculture', 'pelerinage'],
-    chezSoiProtege: true,
-    grandeFin: true,
-    creatures: {
-      granit_t5: { abilities: [charge(300)] },
-      granit_t5_up: { abilities: [charge(400)] },
-      granit_t6: { abilities: [charge(300)] },
-      granit_t6_up: { abilities: [charge(300)] },
-      ermitage_t3: { abilities: [chezSoi('foret', 1500, 500)] },
-      ermitage_t3_up: { abilities: [chezSoi('foret', 2000, 1000)] },
-      ermitage_t4: { hp: 32, dmgMin: 5, dmgMax: 8 },
-      ermitage_t4_up: { hp: 38, dmgMin: 7, dmgMax: 10 },
-      ermitage_t5: { dmgMin: 12, dmgMax: 19 },
-      ermitage_t6: { hp: 135, abilities: [chezSoi('rocher', 0, 1000)] },
-      ermitage_t6_up: { abilities: [chezSoi('rocher', 500, 1000), { kind: 'boulder', uses: 2, damage: 18 }, { kind: 'siege_bonus', bp: 2500 }] },
-    },
-    chantiers: CHANTIERS,
-    sorts: {
-      braises_1: [12, 6],
-      braises_4: [35, 38],
-      braises_6: [60, 55],
-      braises_7: [45, 30],
-      braises_8: [60, 28],
-      sources_3: [30, 30],
-      sources_5: [50, 50],
-      sources_7: [45, 30],
-      sources_8: [60, 38],
-      racines_2: [10, 6],
-    },
-  },
+  2: REGLES_2,
+  3: { ...REGLES_2, numero: 3, assautsDesLaSemaine: 2 },
 };
 
 /** Les règles des parties neuves. */
-export const REGLES_DU_JOUR = 2;
+export const REGLES_DU_JOUR = 3;
 
 /** Vrai si ce jeu sait encore jouer ces règles-là. */
 export const reglesConnues = (numero: number): boolean => REGLES[numero] !== undefined;

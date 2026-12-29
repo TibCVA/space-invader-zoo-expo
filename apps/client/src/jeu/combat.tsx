@@ -479,7 +479,7 @@ function Chef({ g, c, camp }: { g: GameState | null; c: CombatState; camp: Camp 
     <div className={`tuile chef ${camp === 0 ? 'g' : 'd'}`}>
       {h ? <Portrait heros={h.def} niveau={h.level} taille={undefined} couleur={couleurDe(h.owner)} aide={s ? <><strong>{HEROES[h.def]?.name}</strong><div className="petit">Vaillance {s.vaillance}, garde {s.garde}, mystique {s.mystique}, savoir {s.savoir}</div></> : null} /> : <img className="blason-cite" src="/img/carte/ville.webp" alt="" />}
       <div className="txt">
-        <div className="ton-or">{h ? HEROES[h.def]?.name : (cite ?? 'Garnison')}</div>
+        <div className="ton-or">{h ? HEROES[h.def]?.name : (cite ?? (c.assaut ? 'Les routiers' : 'Garnison'))}</div>
         <div className="petit doux">
           <Fanion de={j} /> {j ? `${nomNu(g, j)}${g.players[j]?.kind === 'ia' ? ', l’ordinateur' : ''}` : 'Neutres'}
         </div>
@@ -675,9 +675,9 @@ function Camp1({ g, c, camp }: { g: GameState; c: CombatState; camp: Camp }): Re
           <Portrait heros={h.def} niveau={h.level} taille={92} couleur={couleurDe(h.owner)} />
         </div>
       ) : (
-        c.defender.town ? <img src="/img/carte/ville.webp" alt="" style={{ height: 92, objectFit: 'contain' }} /> : <img src="/img/carte/garde.webp" alt="" style={{ height: 92, objectFit: 'contain' }} />
+        camp === 1 && c.defender.town ? <img src="/img/carte/ville.webp" alt="" style={{ height: 92, objectFit: 'contain' }} /> : <img src="/img/carte/garde.webp" alt="" style={{ height: 92, objectFit: 'contain' }} />
       )}
-      <h4 style={{ color: '#ffe3a0', margin: '6px 0 8px' }}>{h ? HEROES[h.def]?.name : c.defender.town ? g.towns[c.defender.town]?.name : j ? g.players[j]?.name : 'Gardiens des lieux'}</h4>
+      <h4 style={{ color: '#ffe3a0', margin: '6px 0 8px' }}>{h ? HEROES[h.def]?.name : camp === 1 && c.defender.town ? g.towns[c.defender.town]?.name : c.assaut ? 'Les routiers' : j ? g.players[j]?.name : 'Gardiens des lieux'}</h4>
       {h ? <p className="replique" style={{ marginBottom: 10 }}>«&nbsp;{provocation(h.def, heroOfSide(g, c, camp === 0 ? 1 : 0)?.def ?? null)}&nbsp;»</p> : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
         {c.units.filter((u) => u.side === camp).map((u) => (
