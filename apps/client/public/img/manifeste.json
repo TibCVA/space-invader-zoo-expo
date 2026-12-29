@@ -2,7 +2,7 @@
  "version": "3.0.0-imagegen-2026-08-20",
  "budgetOctets": 18874368,
  "budgetPremierOctets": 12450000,
- "budgetBatailleOctets": 6000000,
+ "budgetBatailleOctets": 9000000,
  "noteInvite": "Le champ invite contient l’invite canonique de régénération, normalisée à partir de l’appel initial et conservant toutes ses contraintes matérielles. L’ordre et les espaces exacts de l’appel interactif initial ne sont pas exposés comme métadonnée par l’outil intégré.",
  "noteGraine": "ImageGen intégré ne fournit pas de graine numérique. Le champ graine conserve donc honnêtement l’identifiant de génération; invite, generationId et sha256 assurent la traçabilité sans prétendre à une régénération bit-identique.",
  "entrees": [
@@ -3956,6 +3956,492 @@
    "octets": 83858,
    "sha256": "e3e730507d96828414165ca54951813c98958a7bce66dc4c3edfe2ba39fb41d4",
    "invite": "Image 1 only gives the painting style, the framing and the light of the hero portraits: do not copy its face.\nPortrait of Durolle, daughter of the waterfall and cutler of Thiers: a woman of thirty, brown skin with a wet sheen, sharp grey-green eyes, long black hair always dripping, leather cutler’s apron over an amethyst blouse with rolled sleeves, a row of fine knives with copper handles across the chest, a thin confident smile. Behind her: a grindstone and the waterfall seen from behind.\nHead-and-shoulders portrait, 1024x1280, the face in the upper half, painted background. No text, no frame, no signature. Invented face, resembling no real person.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. New subject, but exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657."
+  },
+  {
+   "clef": "creature_heros_morel",
+   "fichier": "creatures/heros_morel.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 89000,
+   "sha256": "a3b14dbcd0be4e5bbbbefebf2bcca8b686049452d50d9ead3bf018cdf9d11b4f",
+   "categorie": "cavalier"
+  },
+  {
+   "clef": "creature_heros_fadou",
+   "fichier": "creatures/heros_fadou.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 86086,
+   "sha256": "69fe377e90fbc9ee630bfaa5d020fcca49ecb54eb16dfac35851ae8f0cd58478",
+   "categorie": "cavalier"
+  },
+  {
+   "clef": "creature_heros_vaure",
+   "fichier": "creatures/heros_vaure.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 86254,
+   "sha256": "818db644c2a7b064a03556b3da69f69dde3167daa5ac7086199af75a2c98e9cf",
+   "categorie": "cavalier"
+  },
+  {
+   "clef": "creature_heros_liancade",
+   "fichier": "creatures/heros_liancade.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 79770,
+   "sha256": "ff61899b80918e922a91feecf44d539f2ae3df50a9ed1d684c292e38a4de5292",
+   "categorie": "cavalier"
+  },
+  {
+   "clef": "creature_heros_grelotin",
+   "fichier": "creatures/heros_grelotin.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 92288,
+   "sha256": "b29a8b3bf940c580e8a258e8fdf822647a928c98399657a12e6c6c242b866333",
+   "categorie": "cavalier"
+  },
+  {
+   "clef": "creature_heros_brezonne",
+   "fichier": "creatures/heros_brezonne.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 80964,
+   "sha256": "20c9119da926f1b78650599600db2740927d4f95e531098aa127658501d184d4",
+   "categorie": "cavalier"
+  },
+  {
+   "clef": "creature_heros_darbonne",
+   "fichier": "creatures/heros_darbonne.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 99218,
+   "sha256": "e2c1e2daecbd40939e0f70bf7162398be145892ac60b7d2aaf8898a8125aaf2a",
+   "categorie": "cavalier"
+  },
+  {
+   "clef": "creature_heros_durolle",
+   "fichier": "creatures/heros_durolle.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 90846,
+   "sha256": "058a308808ff831baac95955966bf3aad4ac08d8097ea264000878af72fd7a72",
+   "categorie": "cavalier"
+  },
+  {
+   "clef": "creature_fades_t2_chute",
+   "fichier": "creatures/fades_t2_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 39728,
+   "sha256": "134a6da79e551b0e19af24e4c0db880f946294ac1f7a9d062e0425f4ef59f032",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t2_frappe",
+   "fichier": "creatures/fades_t2_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 45900,
+   "sha256": "2cd023711c3536306e1cd51e31f454725648ecc5050ff06841371eeee45a9e4c",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t1_chute",
+   "fichier": "creatures/fades_t1_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 42812,
+   "sha256": "cbd4b5da49e859c89495945896772d5d29356280cbad128c53b053e12330c5a5",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t1_frappe",
+   "fichier": "creatures/fades_t1_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 54848,
+   "sha256": "5874ff45f203a085a50a46284c0c25aec6e3de5070e6f855a81deda5c5f77a49",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t3_chute",
+   "fichier": "creatures/fades_t3_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 38246,
+   "sha256": "9d070a276b0ee364122a7bf13a7fd30e83f355e830b55b0624368a78eea3b66a",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t3_frappe",
+   "fichier": "creatures/fades_t3_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 39888,
+   "sha256": "402e809e76be74f1a9153756d935ed7683b55e6f7f3ef1fc5a6a8c89c7a6e8a0",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t4_chute",
+   "fichier": "creatures/fades_t4_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 39702,
+   "sha256": "24f8a4c282bb619fa018ae617ef49c3de61ebdea8f583c46b5eab12102e1545b",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t4_frappe",
+   "fichier": "creatures/fades_t4_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 51476,
+   "sha256": "d0fc29021a3e9ca441e4eeb5baa48aaedb60daffdae108dce3df70c6a0878992",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t5_chute",
+   "fichier": "creatures/fades_t5_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 26824,
+   "sha256": "eb8866edb3655ddf84237b36092eb4d72a4b88b2d2c46087fedb92b72e4c7785",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t5_frappe",
+   "fichier": "creatures/fades_t5_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 33452,
+   "sha256": "4c1b9f48c489b8f6b88a7144af78a321c5a8447f2f770e8754427b0a250f3c0f",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t6_chute",
+   "fichier": "creatures/fades_t6_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 33690,
+   "sha256": "104ccc31773b07e3daa80d7c96de0305275600e8f29e4a40a7ffc15c14a86408",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t7_chute",
+   "fichier": "creatures/fades_t7_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 28306,
+   "sha256": "fad20591988b38edd085a5b0bef9679cb80d57f2b5ff8525f8e6cce907c1f629",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t6_frappe",
+   "fichier": "creatures/fades_t6_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 35324,
+   "sha256": "9a56046cd27d9806466c64e409278ffdf2e14c83901ae051e10d19c706e22572",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t7_frappe",
+   "fichier": "creatures/fades_t7_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 31322,
+   "sha256": "04a67576385d707f6acffa0be853d8173c558d512e35e02c4c79ef6b627e5664",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t2_up_chute",
+   "fichier": "creatures/fades_t2_up_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 42936,
+   "sha256": "800daab4f4c951be3567a22bfba36b8bdd7f6f400799e538141f107b7f822ca4",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t2_up_frappe",
+   "fichier": "creatures/fades_t2_up_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 53428,
+   "sha256": "8de0806af9831ed0f07ae0c43aa125ae758ed540715cfa07600f9f5fc87a462c",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t1_up_frappe",
+   "fichier": "creatures/fades_t1_up_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 49972,
+   "sha256": "4f868e3f2566509198d25a99006f223a1bd8d07457cdd4d1c00245f97e103913",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t1_up_chute",
+   "fichier": "creatures/fades_t1_up_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 28320,
+   "sha256": "2e69512a6d6a0d5a524af50596f36487a49d6c2987cd4db40162070a2bc6b7d6",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t4_up_chute",
+   "fichier": "creatures/fades_t4_up_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 42234,
+   "sha256": "d2609c6c5a4262d0a0dc0097d5df4b7f2dea8dce038e68df36e7ec4e91074085",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t4_up_frappe",
+   "fichier": "creatures/fades_t4_up_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 53194,
+   "sha256": "4390fce18726efe2ebea33774b6c8da5b8dc88b0e3e4d29bd869bfb267239417",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t3_up_frappe",
+   "fichier": "creatures/fades_t3_up_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 44324,
+   "sha256": "a78a6270ce87ce7f3b882b5632146258a2e352c80d7033e68874f6e499b99397",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t3_up_chute",
+   "fichier": "creatures/fades_t3_up_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 26710,
+   "sha256": "6856e121f73312c4f2ef7425bd0f17595ac0755ff781409c651cea14e80f0ae8",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t5_up_chute",
+   "fichier": "creatures/fades_t5_up_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 33170,
+   "sha256": "e2005d5d9d3afd50edbe49a4dd5c47d54839b909ec7b1316706396c6b74bf238",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t5_up_frappe",
+   "fichier": "creatures/fades_t5_up_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 57066,
+   "sha256": "651fff511bb3ba9b478aadbd2127bce8cc44aeddb44fc1ef92854794b09128ff",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t6_up_chute",
+   "fichier": "creatures/fades_t6_up_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 35688,
+   "sha256": "c64c03dc90b5f2e13edeb8018802704c190102cdf61c347755f944766dff2a02",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t6_up_frappe",
+   "fichier": "creatures/fades_t6_up_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 45340,
+   "sha256": "28f403141229d4ecf7b76ac03365815314529c38ec54e722e9a08d840c2c57bd",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t7_up_chute",
+   "fichier": "creatures/fades_t7_up_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 41428,
+   "sha256": "fa6737768ce6b86efde4c3a53de8f29264012cee62bebaf860c0fed05a4345c1",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_fades_t7_up_frappe",
+   "fichier": "creatures/fades_t7_up_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 59254,
+   "sha256": "679744f2f8d72cfc6be6347bd5ae81232a97f3963563b9c309adfb01830f4237",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_souffle_chute",
+   "fichier": "creatures/bete_souffle_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 32050,
+   "sha256": "62294aaaae62fe5eac08a1b417fd99c7598f9661e91d853c5e8ae42873934d01",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_souffle_frappe",
+   "fichier": "creatures/bete_souffle_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 38136,
+   "sha256": "63d289b26f5692a040f5b58edd2c7dc537e0b5719a307e5a3a5cb353a0fadbf5",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_chien_chute",
+   "fichier": "creatures/bete_chien_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 17564,
+   "sha256": "88533b81a870cb0db63e52d96e902bbf6e29342b1874e6021dc980656884ad73",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_chien_frappe",
+   "fichier": "creatures/bete_chien_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 28562,
+   "sha256": "e6242a09f6d15d81d850d423fa4d7ac66959d4270fa8462d8fdcfe75f66b1889",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_mouton_chute",
+   "fichier": "creatures/bete_mouton_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 30750,
+   "sha256": "820b503cd7c934e32536e7fd1f0e274a84040fcf50c5e558660a088c8584dce9",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_mouton_frappe",
+   "fichier": "creatures/bete_mouton_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 43222,
+   "sha256": "46a306bd781f54dd79859ce58f4bd030ddeae9a9539dffb5a6a45d55c2b39504",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_serpent_chute",
+   "fichier": "creatures/bete_serpent_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 30644,
+   "sha256": "855fb8ed3093a889da0559d80520b96c646de189cb790707d836c4f16ab01ac2",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_serpent_frappe",
+   "fichier": "creatures/bete_serpent_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 36612,
+   "sha256": "75e7795c156749cfeefa417a9d503cd0df889fc6cb70e108a63994a3d5778bef",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_cepe_chute",
+   "fichier": "creatures/bete_cepe_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 30774,
+   "sha256": "64412d54d945349079ce469d39dde7a54767dfd6605f7ddac92657e3615604ad",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_ecrevisse_chute",
+   "fichier": "creatures/bete_ecrevisse_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 52432,
+   "sha256": "406e8c880888cecd5b8fe907c63a652a87153f2bbee8810600a00e943012704e",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_ecrevisse_frappe",
+   "fichier": "creatures/bete_ecrevisse_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 58482,
+   "sha256": "e65f6c7d7f073c76f40e8f548be7ba4ca6307cdbc61a4d15ce28e35951b38e95",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_cepe_frappe",
+   "fichier": "creatures/bete_cepe_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 59554,
+   "sha256": "3d970406cdd33e20808b09d8796ec5e9725bedf73e7399bebc89b2f989551193",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_contremaitre_chute",
+   "fichier": "creatures/bete_contremaitre_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 45112,
+   "sha256": "cc24688b68731bdcc023692848b0b17018a2bfeda46e83521ebd4015ba30252c",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_belier_frappe",
+   "fichier": "creatures/bete_belier_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 42646,
+   "sha256": "44cb830d9605a4003bc495404dd1ecfeb21daf0d843ffb88b59cc90fce84787d",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_contremaitre_frappe",
+   "fichier": "creatures/bete_contremaitre_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 66420,
+   "sha256": "b62f85e7e6e8e348edb0853adbb59f676175d7cf5210758942f3b6575352e810",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_silure_frappe",
+   "fichier": "creatures/bete_silure_frappe.webp",
+   "largeur": 512,
+   "hauteur": 512,
+   "octets": 60716,
+   "sha256": "1ed5f3c0729cc626d34cb53ac210cc2b898f27046490fd3e38d34771ce7143ff",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_belier_chute",
+   "fichier": "creatures/bete_belier_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 37046,
+   "sha256": "b195c8d655b3085f27d7f37431309f4cbe64836e37493c22fa0b349d4e7ac873",
+   "categorie": "attitude"
+  },
+  {
+   "clef": "creature_bete_silure_chute",
+   "fichier": "creatures/bete_silure_chute.webp",
+   "largeur": 448,
+   "hauteur": 448,
+   "octets": 29870,
+   "sha256": "946a5683e4f3522e5a991d9a5251224cb7239c02ec3d39e1d79c23dfabe4f4f8",
+   "categorie": "attitude"
   }
  ]
 }

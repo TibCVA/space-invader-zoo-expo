@@ -306,7 +306,37 @@ for _n, _m in {
     't7': [(190, 690, 180, 850, 75, 0), (450, 740, 525, 915, 90, .5), (830, 770, 865, 865, 70, 0)],
     't7_up': [(185, 690, 175, 825, 75, 0), (470, 720, 510, 910, 95, .5), (840, 770, 880, 855, 70, 0)],
 }.items():
-    f(f'fades_{_n}', dessin=f'fades_{_n}', membres=_m, violet=0.26, **({} if _n == 't7' else {'teint': [('violet', None)]}))
+    f(f'fades_{_n}', dessin=f'fades_{_n}', membres=_m, violet=0.26, **({} if _n == 't7' else {'teint': [('prune', None)]}))
+
+
+# — leurs chefs : bouc, loup, blaireau, renard, lièvre, jument, taupe et loutre —
+for _n, _m in {
+    'vaure': [(260, 690, 170, 905, 44, 0), (370, 720, 440, 895, 42, .5), (720, 690, 870, 925, 46, .85), (630, 720, 580, 905, 42, .35)],
+    'liancade': [(250, 680, 175, 885, 48, 0), (400, 700, 425, 865, 44, .5), (640, 680, 800, 912, 56, .85), (570, 720, 550, 888, 46, .35)],
+    'morel': [(150, 700, 115, 868, 74, 0), (320, 750, 365, 862, 58, .5), (720, 700, 855, 905, 92, .85), (540, 740, 505, 838, 62, .35)],
+    'fadou': [(300, 700, 200, 893, 44, 0), (450, 720, 525, 890, 42, .5), (720, 700, 850, 915, 46, .85), (640, 740, 605, 908, 42, .35)],
+    'grelotin': [(200, 680, 85, 792, 52, 0), (300, 750, 135, 866, 50, .5), (640, 730, 890, 905, 72, .85)],
+    'brezonne': [(290, 660, 85, 890, 44, 0), (360, 700, 335, 860, 42, .5), (700, 690, 865, 915, 42, .85), (775, 640, 760, 800, 48, .35)],
+    'darbonne': [(160, 720, 130, 858, 72, 0), (330, 785, 370, 853, 48, .5), (560, 700, 740, 890, 108, .85), (800, 660, 860, 770, 66, .35)],
+    'durolle': [(240, 700, 130, 880, 54, 0), (370, 760, 390, 848, 46, .5), (700, 690, 850, 908, 62, .85), (640, 760, 570, 838, 46, .35)],
+}.items():
+    r(f'heros_{_n}', membres=_m)
+
+
+# une bête qui s'allonge ou s'étale garde la tête qu'elle avait debout : de combien agrandir le coup, puis la chute
+for _n, (_f, _c) in {
+    'fades_t1': (1.14, 1), 'fades_t1_up': (1.28, 1.2), 'fades_t2': (1.12, 1.06), 'fades_t2_up': (1.1, 1.1), 'fades_t3': (1.22, .96), 'fades_t3_up': (1.16, 1.14),
+    'fades_t4': (1.1, .98), 'fades_t4_up': (1.14, 1.08), 'fades_t5': (1.34, 1.18), 'fades_t5_up': (1.12, 1.18), 'fades_t6': (1.36, 1.12), 'fades_t6_up': (1.26, 1.2),
+    'fades_t7': (1.2, 1.04), 'fades_t7_up': (1.02, 1), 'bete_souffle': (1, .9), 'bete_chien': (1.18, 1.2), 'bete_mouton': (1.1, 1.1), 'bete_serpent': (1.24, 1),
+    'bete_ecrevisse': (1.06, 1), 'bete_cepe': (1.1, 1.1), 'bete_contremaitre': (1.14, 1.02), 'bete_silure': (1, 1.14), 'bete_belier': (1.12, 1),
+}.items():
+    r(f'{_n}_frappe', echelle=_f)
+    r(f'{_n}_chute', echelle=_c)
+
+
+# la patte rose de la taupe et la barbe du bouc prennent des reflets violets : hors de l'étoffe
+r('heros_darbonne', teint=[('prune', [(0, 0), (1024, 0), (1024, 560), (620, 1000), (0, 1024)])])
+r('heros_vaure', teint=[('prune', [(0, 0), (700, 0), (700, 760), (0, 1024)])])
 
 
 def _vague5():
@@ -319,7 +349,7 @@ def _vague5():
             nom = f'{a}_{b}'
             f(nom, **{**dict(dessin=dessin, vague=5, comme=a, taille={'garde': 640, 'frappe': 512, 'chute': 448}[b], **{k: de[k] for k in ('lueur', 'miroir', 'teint', 'violet') if k in de}), **RETOUCHES.get(nom, {})})
         elif a == 'cavalier':
-            f(f'heros_{b}', **{**dict(dessin=dessin, vague=5, teint=[('violet', None)], violet=0.26), **RETOUCHES.get(f'heros_{b}', {})})
+            f(f'heros_{b}', **{**dict(dessin=dessin, vague=5, teint=[('prune', None)], violet=0.26), **RETOUCHES.get(f'heros_{b}', {})})
 
 
 for _n in [n for n in FIGURES if n.startswith(('bete_', 'fades_'))]:
