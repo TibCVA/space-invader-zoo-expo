@@ -23,7 +23,7 @@ import { COURANTES, PRISES, chargerPrises, fichiersDe, type ClePrise, type Prise
 import { playCloche, playPsalterion, voiceBus, type VoiceBus } from './instruments.js';
 
 /** Clefs imposées par `docs/02-API.md`, puis celles des bruits enregistrés. */
-export type SfxKey = 'clic' | 'clic_lourd' | 'page' | 'recrutement' | 'sort' | 'victoire' | 'defaite' | 'alerte' | 'borne' | 'niveau' | ClePrise;
+export type SfxKey = 'clic' | 'clic_lourd' | 'page' | 'recrutement' | 'sort' | 'victoire' | 'defaite' | 'alerte' | 'borne' | 'niveau' | 'enclume' | 'souffle' | 'pluie' | 'cloche' | 'meute' | 'terre' | 'feuillage' | 'hulotte' | ClePrise;
 
 export interface OptionsEffet {
   /** Multiplie le niveau ; 1 par défaut. */
@@ -89,6 +89,14 @@ export const SFX_LABELS: Readonly<Record<SfxKey, string>> = Object.freeze({
   porte_brisee: 'porte qui cède',
   ville_prise: 'foule d’une cité prise',
   sacre: 'sacre',
+  enclume: 'marteau sur l’enclume',
+  souffle: 'bourrasque',
+  pluie: 'averse',
+  cloche: 'cloche de chapelle',
+  meute: 'hurlement de la meute',
+  terre: 'terre qui gronde',
+  feuillage: 'vent dans les arbres',
+  hulotte: 'chouette hulotte',
 });
 
 export const SFX_KEYS: readonly SfxKey[] = Object.freeze(Object.keys(SFX_LABELS) as SfxKey[]);
@@ -121,6 +129,14 @@ const VOICE_HOLD_MS: Readonly<Partial<Record<SfxKey, number>>> = Object.freeze({
   alerte: 900,
   borne: 1400,
   niveau: 1500,
+  enclume: 700,
+  souffle: 1000,
+  pluie: 1000,
+  cloche: 1000,
+  meute: 1000,
+  terre: 1000,
+  feuillage: 1000,
+  hulotte: 900,
 });
 
 /* ------------------------------------------------------------------ */
@@ -528,6 +544,86 @@ export class SfxPlayer {
           [3.11, 0.045, 0.4],
         ] as const) {
           tone(c, t + rng.range(0, 0.05), { type: 'sine', from: base * ratio, peak: level, attack: 0.02, decay });
+        }
+        break;
+      }
+
+      /* --- Sortilèges : un bruit par sort (combat/sorts.ts) ----------------- */
+      case 'enclume': {
+        // Deux coups de marteau : le fer chante haut et longtemps, l'enclume répond.
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.5 * crowd, rng.range(-0.1, 0.1), 0.4) };
+        for (const [d, v] of [[0, 1], [0.17, 0.6]] as const) {
+          burst(c, t + d, { type: 'highpass', freq: 3000, q: 0.8, peak: 0.3 * v, decay: 0.02, offset: rng.range(0, 2.8) });
+          tone(c, t + d, { type: 'sine', from: 210, to: 120, glide: 0.05, peak: 0.3 * v, decay: 0.09 });
+          for (const [f, l, q] of [[1180, 0.2, 0.5], [2790, 0.13, 0.62], [4630, 0.06, 0.34]] as const) tone(c, t + d, { type: 'sine', from: f * rng.range(0.99, 1.01), peak: l * v, decay: q });
+        }
+        break;
+      }
+      case 'souffle':
+      case 'feuillage': {
+        // Le vent se lève et retombe ; dans les arbres, il est plus clair et vient en deux vagues.
+        const bois = key === 'feuillage';
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.62 * crowd, rng.range(-0.25, 0.25), 0.4) };
+        for (const [d, v] of bois ? ([[0, 0.7], [0.42, 1]] as const) : ([[0, 1]] as const)) {
+          burst(c, t + d, { type: 'bandpass', freq: bois ? 2100 : 340, q: bois ? 0.6 : 1.1, peak: 0.3 * v, attack: 0.28, decay: bois ? 0.55 : 0.85, sweepTo: bois ? 3400 : 900, offset: rng.range(0, 2.8) });
+          burst(c, t + d + 0.05, { type: bois ? 'highpass' : 'lowpass', freq: bois ? 5200 : 260, q: 0.7, peak: (bois ? 0.1 : 0.4) * v, attack: 0.25, decay: 0.6, offset: rng.range(0, 2.8) });
+        }
+        break;
+      }
+      case 'pluie': {
+        // Une nappe fine, et des gouttes qu'on distingue une à une.
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.5 * crowd, rng.range(-0.15, 0.15), 0.22) };
+        burst(c, t, { type: 'highpass', freq: 3600, q: 0.5, peak: 0.15, attack: 0.3, decay: 1.2, offset: rng.range(0, 2.8) });
+        burst(c, t, { type: 'bandpass', freq: 1200, q: 0.6, peak: 0.08, attack: 0.3, decay: 1.1, offset: rng.range(0, 2.8) });
+        for (let i = 0; i < 9; i += 1) {
+          const f = rng.range(1500, 3400);
+          tone(c, t + 0.1 + i * rng.range(0.08, 0.13), { type: 'sine', from: f, to: f * 1.35, glide: 0.03, peak: 0.055, decay: 0.045 });
+        }
+        break;
+      }
+      case 'cloche': {
+        // La chapelle dans le vallon : une grande, puis sa petite sœur.
+        playCloche(bus, { freq: midiToFreq(62), time: t, duration: 1.9, velocity: 0.5 * crowd, pan: -0.1, wet: 0.9, brightness: 0.42, seed: 0xc10 });
+        playCloche(bus, { freq: midiToFreq(69), time: t + 0.38, duration: 1.5, velocity: 0.3 * crowd, pan: 0.16, wet: 0.9, brightness: 0.5, seed: 0xc11 });
+        break;
+      }
+      case 'meute': {
+        // Trois loups : le premier monte et tient, les autres le rejoignent un peu à côté de la note.
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.42 * crowd, rng.range(-0.2, 0.2), 0.95) };
+        for (const [d, f, v] of [[0, 392, 0.24], [0.34, 466, 0.15], [0.58, 330, 0.13]] as const) {
+          const o = ctx.createOscillator();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(f * 0.62, t + d);
+          o.frequency.exponentialRampToValueAtTime(f * 1.02, t + d + 0.3);
+          o.frequency.linearRampToValueAtTime(f, t + d + 0.8);
+          o.frequency.exponentialRampToValueAtTime(f * 0.72, t + d + 1.35);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(MIN_GAIN, t + d);
+          g.gain.linearRampToValueAtTime(v, t + d + 0.22);
+          g.gain.setValueAtTime(v, t + d + 0.8);
+          g.gain.exponentialRampToValueAtTime(MIN_GAIN, t + d + 1.4);
+          g.gain.linearRampToValueAtTime(0, t + d + 1.45);
+          o.connect(bq(ctx, 'lowpass', 1500, 0.8)).connect(g).connect(c.out);
+          o.start(t + d);
+          o.stop(t + d + 1.5);
+        }
+        break;
+      }
+      case 'terre': {
+        // Le sol gronde avant de s'ouvrir.
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.85 * crowd, rng.range(-0.1, 0.1), 0.3) };
+        tone(c, t, { type: 'sine', from: 44, to: 62, glide: 0.7, peak: 0.55, attack: 0.18, decay: 0.95 });
+        burst(c, t, { type: 'lowpass', freq: 170, q: 0.9, peak: 0.9, attack: 0.22, decay: 1, sweepTo: 420, offset: rng.range(0, 2.8) });
+        for (let i = 0; i < 6; i += 1) burst(c, t + 0.15 + i * rng.range(0.08, 0.14), { type: 'bandpass', freq: rng.range(500, 1300), q: 1.4, peak: 0.13, decay: 0.05, offset: rng.range(0, 2.8) });
+        break;
+      }
+      case 'hulotte': {
+        // « Hou… hou-hou-hououou » : un souffle, presque un sifflet de terre cuite.
+        const c: Ctxs = { ctx, bus, out: makeOut(bus, 0.4 * crowd, rng.range(-0.3, 0.3), 0.8) };
+        for (const [d, l, f] of [[0, 0.34, 410], [0.52, 0.1, 385], [0.66, 0.5, 420]] as const) {
+          tone(c, t + d, { type: 'sine', from: f * 0.94, to: f, glide: 0.09, peak: 0.34, attack: 0.05, decay: l });
+          tone(c, t + d, { type: 'sine', from: f * 1.9, to: f * 2, glide: 0.09, peak: 0.045, attack: 0.05, decay: l * 0.8 });
+          burst(c, t + d, { type: 'bandpass', freq: f * 1.5, q: 2, peak: 0.05, attack: 0.05, decay: l, offset: rng.range(0, 2.8) });
         }
         break;
       }

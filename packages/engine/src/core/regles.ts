@@ -195,9 +195,9 @@ const CREATURES_4: Readonly<Record<CreatureId, RetoucheDeCreature>> = {
   ermitage_t2_up: { abilities: [{ kind: 'no_retaliation' }] },
   ermitage_t3_up: { ...DEUX_COUPS, abilities: [...REGLES_2.creatures.ermitage_t3_up!.abilities!, ...DEUX_COUPS.abilities!] },
   ermitage_t4_up: aussi('ermitage_t4_up', { kind: 'range_penalty_immune' }),
-  ermitage_t5_up: { abilities: [{ kind: 'caster', spell: 'sources_3', uses: 2, powerBp: 0 }] },
+  ermitage_t5_up: { abilities: [{ kind: 'caster', spell: 'sources_3', uses: 2, powerBp: 1500 }] },
   ermitage_t6: aussi('ermitage_t6', { kind: 'magic_resist', bp: 2500 }),
-  ermitage_t6_up: aussi('ermitage_t6_up', { kind: 'magic_resist', bp: 4000 }, { kind: 'regenerate' }),
+  ermitage_t6_up: aussi('ermitage_t6_up', { kind: 'magic_resist', bp: 4000 }),
 };
 
 const REGLES_3: Regles = { ...REGLES_2, numero: 3, assautsDesLaSemaine: 2 };

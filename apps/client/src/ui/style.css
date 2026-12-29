@@ -255,6 +255,11 @@ a{color:#ffd879}
 .pile{position:absolute;left:0;top:0;min-width:26px;padding:1px 6px 2px;border-radius:5px;text-align:center;white-space:nowrap;font:700 13px/1.25 var(--texte);color:#fff8e4;border:1px solid #f1d48a;background:linear-gradient(#0002,#0009),var(--c);box-shadow:0 1px 4px #000a,inset 0 1px #ffffff30;will-change:transform;font-variant-numeric:tabular-nums}
 .pile::before{content:'';display:inline-block;width:14px;height:15px;margin:-2px 3px -3px -3px;background:var(--ecu) center/contain no-repeat}
 @media (max-width:560px),(max-height:480px){.pile{min-width:19px;padding:0 4px 1px;font-size:11px;border-radius:4px}}
+.pile b{font:inherit}
+/* ce qui dure : de petits signes au-dessus du nombre */
+.pile i{position:absolute;left:50%;bottom:calc(100% + 1px);translate:-50% 0;display:flex;gap:1px}
+.pile svg{width:15px;height:15px;padding:1.5px;border-radius:50%;background:#140d08e0;box-shadow:0 0 0 1px var(--e),0 1px 2px #000a}
+.pile path{fill:none;stroke:var(--e);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .pile.active{box-shadow:0 0 0 2px #ffd77a,0 0 14px #ffc24a}
 .pile.frappe{animation:frappe .45s}
 @keyframes frappe{0%{scale:1.7;filter:brightness(2)}100%{scale:1}}

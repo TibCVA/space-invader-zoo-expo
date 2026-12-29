@@ -117,8 +117,42 @@ const NOMS: Record<string, string> = {
   'sys:memoire_rocher': 'Mémoire : rocher',
   'sys:memoire_source': 'Mémoire : source',
 };
+const TRAITS: Record<string, string> = { attack: 'attaque', defense: 'défense', speed: 'vitesse', initiative: 'initiative', venin: 'venin' };
 export function effetsVisibles(u: CombatUnit): { nom: string; tours: number }[] {
-  return u.effects.filter((e) => NOMS[e.id] ?? !e.id.startsWith('sys:')).map((e) => ({ nom: NOMS[e.id] ?? e.stat ?? e.kind, tours: e.turnsLeft < 90 ? e.turnsLeft : 0 }));
+  return u.effects
+    .filter((e) => NOMS[e.id] ?? !e.id.startsWith('sys:'))
+    .map((e) => {
+      const trait = e.stat ? TRAITS[e.stat] : undefined;
+      const chiffre = trait && e.value ? ` : ${trait} ${e.value > 0 ? '+' : '−'}${Math.abs(e.value)}` : '';
+      return { nom: NOMS[e.id] ?? `${e.source}${chiffre}`, tours: e.turnsLeft < 90 ? e.turnsLeft : 0 };
+    });
+}
+
+/** Ce qu'une troupe porte de durable et qui change le prochain coup : un signe près de son effectif, une trace sur le champ. */
+export type Etat = 'entrave' | 'aveugle' | 'venin' | 'ralenti' | 'affaibli' | 'protege' | 'renforce' | 'cache';
+export const ETATS: Readonly<Record<Etat, string>> = {
+  entrave: 'Entravée',
+  aveugle: 'Aveuglée',
+  venin: 'Empoisonnée',
+  ralenti: 'Ralentie',
+  affaibli: 'Affaiblie',
+  protege: 'Protégée',
+  renforce: 'Renforcée',
+  cache: 'À couvert',
+};
+/** Du plus grave au plus anodin. L'élan, les formations et le terrain n'en sont pas : tout le champ clignoterait. */
+export function etatsDe(u: CombatUnit): Etat[] {
+  const vus = new Set<Etat>();
+  for (const e of u.effects) {
+    if (e.kind === 'root') vus.add('entrave');
+    else if (e.kind === 'blind') vus.add('aveugle');
+    else if (e.kind === 'shield') vus.add('protege');
+    else if (e.id === 'sys:venin') vus.add('venin');
+    else if (e.id === 'sys:camouflage') vus.add('cache');
+    else if (e.id === 'sys:ralentissement') vus.add('ralenti');
+    else if (e.id.startsWith('sort:')) vus.add(e.value >= 0 ? 'renforce' : e.stat === 'speed' ? 'ralenti' : 'affaibli');
+  }
+  return (Object.keys(ETATS) as Etat[]).filter((x) => vus.has(x));
 }
 
 /** Où l'on se bat : là où se tient l'assaillant, sinon le défenseur ou la place qu'il garde. */

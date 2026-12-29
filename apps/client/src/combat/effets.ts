@@ -17,7 +17,8 @@ export type SonCombat =
   | 'corde' | 'sifflement' | 'fleche' | 'lancer' | 'fracas' | 'lame' | 'griffe' | 'masse' | 'impact'
   | 'flamme' | 'explosion' | 'tonnerre' | 'vague' | 'givre' | 'ronces' | 'spectre' | 'soin' | 'faveur' | 'malefice'
   | 'mort' | 'clameur' | 'pas' | 'galop' | 'ailes'
-  | 'treuil' | 'catapulte' | 'impact_mur' | 'breche' | 'porte_brisee';
+  | 'treuil' | 'catapulte' | 'impact_mur' | 'breche' | 'porte_brisee'
+  | 'foyer' | 'enclume' | 'souffle' | 'pluie' | 'cloche' | 'meute' | 'terre' | 'feuillage' | 'hulotte';
 
 /** Ce que les effets empruntent à la scène. */
 export interface Theatre {
@@ -40,7 +41,7 @@ const alea = (a: number, b: number): number => a + Math.random() * (b - a);
 export const FEU = [0xffc44a, 0xff5a10, 0x2a211d] as const;
 export const VENIN = [0xcdff52, 0x3fb81a, 0x1d2618] as const;
 export const SPECTRE = [0xf4f0ff, 0x8a6cff, 0x211c30] as const;
-type Palette = readonly [number, number, number];
+export type Palette = readonly [number, number, number];
 
 const BRUIT = /* glsl */ `
 float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -73,6 +74,19 @@ const PEINTURES = {
   onde: [SOL, /* glsl */ `void main(){ float d=length(v); float r=(1.-pow(1.-k,2.6))*.95; float n=.7+.6*bv(vec2(atan(v.y,v.x)*5.,g)); float a=smoothstep(r-.3*n,r,d)*smoothstep(r+.04,r,d)*(1.-k)*(1.-k); gl_FragColor=vec4(c2*a*1.7,a*.2); }`],
   /** Cercle d'incantation : deux anneaux et des signes qui tournent. */
   cercle: [SOL, /* glsl */ `void main(){ float d=length(v),t=atan(v.y,v.x)/6.2832; float vie=smoothstep(0.,.2,k)*(1.-smoothstep(.65,1.,k)); float an=smoothstep(.03,0.,abs(d-.93))+smoothstep(.02,0.,abs(d-.66)); float c=fract(t*12.+k*.7); float s=step(.72,d)*step(d,.87)*step(.25,c)*step(c,.8)*step(.38,h2(vec2(floor(t*12.+k*.7),floor((d-.72)*20.)))); float f=pow(max(0.,1.-abs(d-.93)*3.4),3.)*.35; gl_FragColor=vec4(mix(c2,c1,an*.5)*(an+s*.8+f)*vie*1.05,0.); }`],
+  /** Trois brins qui montent en vrille autour d'un corps : eau, cendre ou brume selon la palette. */
+  vrille: [FACE, /* glsl */ `void main(){ float y=v.y*.5+.5; float vie=smoothstep(0.,.12,k)*(1.-smoothstep(.62,1.,k)); float a=0.,cl=0.; for(int i=0;i<3;i++){ float t=y*5.6-k*10.+float(i)*2.094+g; float z=cos(t)*.5+.5; float e=.045+.1*z; float b=pow(max(0.,1.-abs(v.x-sin(t)*(.8-.35*y))/e),1.5)*(.25+.75*z); a+=b; cl+=b*b*z; }
+    float m=smoothstep(0.,.08,y)*smoothstep(k*2.1,k*2.1-.4,y)*smoothstep(1.,.55,y)*(.65+.5*bv(vec2(v.x*5.,y*9.-uT*5.))); a*=m*vie; gl_FragColor=vec4((c2*a*1.25+c1*cl*m*vie*.9),min(1.,a)*.4); }`],
+  /** Un nuage grand comme la troupe, et l'averse qui en tombe. */
+  averse: [FACE, /* glsl */ `void main(){ float y=v.y*.5+.5; float vie=smoothstep(0.,.14,k)*(1.-smoothstep(.74,1.,k)); float n=fb(vec2(v.x*2.2+g,v.y*3.4+uT*.25)); float bx=1.-pow(abs(v.x),2.6); float nu=smoothstep(.0,.35,bx-(1.-n)*.75)*smoothstep(.66,.8,y+(n-.5)*.16)*smoothstep(1.,.88,y+(1.-bx)*.1);
+    vec2 q=vec2(v.x*15.+v.y*1.1,y*1.7+uT*3.1); float co=h2(vec2(floor(q.x),g)); float s=pow(max(0.,1.-abs(fract(q.x)-.5)*3.2),1.5)*smoothstep(.55,1.,fract(q.y+co*9.))*step(.22,co)*smoothstep(0.,.06,y)*smoothstep(.8,.68,y)*smoothstep(1.,.75,abs(v.x));
+    vec3 c=mix(c2,c1,.6)*s*1.15+mix(c3*1.2,vec3(.78,.84,.9),smoothstep(.3,.75,n+(y-.82)*1.6))*nu*.85; gl_FragColor=vec4(c*vie,(nu*.85+s*.3)*vie); }`],
+  /** Des rais de lumière qui descendent en éventail. */
+  rayons: [FACE, /* glsl */ `void main(){ float y=v.y*.5+.5; float vie=smoothstep(0.,.25,k)*(1.-smoothstep(.6,1.,k)); float t=v.x/(.38+.62*(1.-y)); float n=bv(vec2(t*5.+g,uT*.35))*.6+bv(vec2(t*13.+g,uT*.5+4.))*.4; float a=smoothstep(.28,.85,n)*smoothstep(1.,.35,abs(t))*smoothstep(0.,.12,y)*smoothstep(1.,.7,y); float c=pow(max(0.,1.-abs(t)*2.2),2.)*.35; gl_FragColor=vec4((c2*a*.5+c1*(a*a*.3+c*smoothstep(0.,.1,y)*smoothstep(1.,.75,y)*.35))*vie,0.); }`],
+  /** Une bulle : presque rien au milieu, un bord qui chatoie, un reflet qui la parcourt. */
+  bulle: [FACE, /* glsl */ `void main(){ float d=length(v); float vie=smoothstep(0.,.2,k)*(1.-smoothstep(.72,1.,k)); float n=fb(v*2.6+vec2(g,-uT*.4)); float b=pow(smoothstep(.5,.96,d),2.4)*smoothstep(1.,.955,d); float r=pow(max(0.,1.-abs(v.y*.8+v.x*.35+1.5-k*3.)*2.6),2.)*smoothstep(.97,.8,d); float l=pow(max(0.,1.-length(v-vec2(-.42,.5))*3.2),2.); gl_FragColor=vec4((c2*b*(.2+n*.6)+c1*(b*b*n*.35+r*.16+l*.3))*vie,b*.1*vie); }`],
+  /** Un oiseau de lumière, ailes ouvertes, qui plane en battant à peine. */
+  oiseau: [FACE, /* glsl */ `void main(){ float x=abs(v.x); float bat=.34+.3*sin(uT*7.+g); float l=.1+x*bat*1.5-x*x*(.55+bat*.5); float ep=.2*(1.-x)*smoothstep(1.,.82,x)+.012; float pl=.82+.18*step(.5,fract(x*9.)); float a=smoothstep(ep,ep*.35,abs(v.y-l+ep*.6))*step(x,.99)*pl; float co=smoothstep(1.,.7,length(vec2(v.x*5.2,(v.y+.02)*2.7))); float te=smoothstep(1.,.75,length(vec2(v.x*6.,(v.y-.33)*6.))); float y=smoothstep(1.,.4,length(vec2((x-.055)*30.,(v.y-.35)*30.))); float vie=smoothstep(0.,.18,k)*(1.-smoothstep(.75,1.,k)); float t=max(a,max(co,te)); vec3 c=mix(c2,c1,.5+.4*co)*t*1.5; c=mix(c,vec3(.05,.05,.12),y); gl_FragColor=vec4(c*vie,t*.8*vie); }`],
   /** Brûlure, cratère ou flaque : la trace qui reste. */
   trace: [SOL, /* glsl */ `void main(){ float d=length(v)*(1.2-fb(v*3.+g)*.5); float a=smoothstep(.9,.3,d)*(1.-smoothstep(.6,1.,k)); float br=pow(1.-abs(fb(v*5.5+g*1.7)*2.-1.),9.)*smoothstep(.8,.15,d)*(1.-smoothstep(0.,.5,k))*(.7+.3*sin(uT*6.+d*20.)); gl_FragColor=vec4(c3*.12*a+mix(c2,c1,br)*br*1.1,a*.6); }`],
 } as const;
@@ -351,7 +365,7 @@ export class Effets {
     this.eblouir = Math.max(this.eblouir, 0.16 * r);
     cam.secouer(0.05 + r * 0.06);
     this.filantes.gerbe(p, 16 + 44 * r, 4.6 * Math.sqrt(r), c[1]);
-    this.blocs.lancer(p.clone().setY(this.t.sol + 0.06), 4 + 12 * r, 1.5 * Math.sqrt(r), 0.05 + r * 0.025, 0x4a4038);
+    this.blocs.lancer(p.clone().setY(this.t.sol + 0.06), 6 + 15 * r, 1.6 * Math.sqrt(r), 0.028 + r * 0.016, 0x4a4038);
     this.souffleAuSol(p, r, 0x9a8a70);
     particules.emettre({ grain: 'etincelle', en: p, nombre: 46 * r + 14, couleur: c[1], couleur2: c[0], rayon: 0.1, vitesse: 3.4 * Math.sqrt(r), vers: V(0, 1.1, 0), gravite: -6, duree: 0.8, taille: 0.07 });
     particules.emettre({ grain: 'debris', en: p, nombre: 18 * r + 6, couleur: 0x8a6f52, couleur2: 0x4a3a2a, rayon: 0.15, vitesse: 2.4, vers: V(0, 1.8, 0), gravite: -7, duree: 1, taille: 0.06 });
@@ -376,13 +390,13 @@ export class Effets {
     const { particules, cam } = this.t;
     const c: Palette = [0xfff4dc, 0xd8c39a, 0x3a3228];
     this.t.son(son, Math.min(1, 0.6 + r * 0.4), p);
-    this.flash(p, r * 1.3, c, 0.16);
+    this.flash(p, r * 0.8, c, 0.13);
     this.onde(p, r * 2, c, 0.5);
     this.trace(p, r * 0.8, [0, 0, 0x2a2118], 5);
     this.eclairer(p, 0xffd9a0, 5);
     cam.secouer(0.05 + r * 0.06);
     this.filantes.gerbe(p, 8 + 14 * r, 3.2, 0xffc070);
-    this.blocs.lancer(p.clone().setY(Math.max(this.t.sol + 0.06, p.y - 0.1)), 6 + 16 * r, 1.4, 0.05 + r * 0.035, 0x8f897c);
+    this.blocs.lancer(p.clone().setY(Math.max(this.t.sol + 0.06, p.y - 0.1)), 8 + 20 * r, 1.5, 0.028 + r * 0.02, 0x8f897c);
     this.souffleAuSol(p, r * 0.8, 0xb7a88c);
     particules.emettre({ grain: 'debris', en: p, nombre: 30 * r + 8, couleur: 0xc4bdae, couleur2: 0x8a7f6e, rayon: 0.14, vitesse: 2.3, vers: V(0, 1.7, 0), gravite: -8, duree: 0.95, taille: 0.07 });
     particules.emettre({ grain: 'poussiere', en: p, nombre: 18 * r + 8, couleur: 0xb7a88c, couleur2: 0x8a7c66, rayon: 0.18, vitesse: 1.5, vers: V(0, 0.4, 0), duree: 1.5, taille: 0.5 * r + 0.15 });
@@ -604,6 +618,26 @@ export class Effets {
     });
   }
 
+  /** Une gerbe d'étincelles jetée à la figure : une poignée de traits vifs, qui crépitent en arrivant. */
+  async etinceler(de: THREE.Vector3, vers: THREE.Vector3, c: Palette): Promise<void> {
+    const d = de.distanceTo(vers);
+    const n = this.t.qualite === 'eco' ? 5 : 9;
+    this.t.particules.emettre({ grain: 'etincelle', en: de, nombre: 22, couleur: c[1], couleur2: c[0], rayon: 0.12, vitesse: 0.9, vers: V(0, 0.5, 0), gravite: -4, duree: 0.5, taille: 0.055 });
+    const vols = Array.from({ length: n }, async (_, i) => {
+      await this.t.attendre(i * 0.035);
+      const but = vers.clone().add(V(alea(-0.16, 0.16), alea(-0.2, 0.2), alea(-0.1, 0.1)));
+      await this.voler(de, but, d * alea(0.04, 0.24) + 0.1, 0.24 + d * alea(0.05, 0.075), { large: 0.05, c, long: 0.3 }, (p, _s, k) => {
+        if (i === 0) this.eclairer(p, c[1], 6);
+        if (k > 0.2 && Math.random() < 0.3) this.t.particules.emettre({ grain: 'etincelle', en: p, nombre: 1, couleur: c[1], couleur2: c[0], rayon: 0.02, vitesse: 0.3, gravite: -3, duree: 0.45, taille: 0.045 });
+      });
+      this.filantes.gerbe(but, 7, 2.2, c[1]);
+      if (i % 3 === 0) this.flash(but, 0.24, c, 0.14);
+    });
+    await vols[0];
+    this.eclairer(vers, c[1], 8, 4);
+    void Promise.all(vols);
+  }
+
   /** Lance de métal en fusion qui traverse le champ ; `passe` est appelé à chaque point franchi. */
   async lance(de: THREE.Vector3, vers: THREE.Vector3, jalons: readonly { k: number; passe: () => void }[]): Promise<void> {
     const d = de.distanceTo(vers);
@@ -716,6 +750,12 @@ export class Effets {
   /** Des ronces crèvent le sol, serrent, puis se rétractent. */
   ronces(p: THREE.Vector3, h: number, duree = 1.7): void {
     this.t.son('ronces', 1, p);
+    const retirer = this.enlacer(p, h);
+    void this.t.attendre(duree - 0.35).then(retirer);
+  }
+
+  /** Les mêmes, qui restent tant qu'on ne les retire pas. */
+  enlacer(p: THREE.Vector3, h: number): () => void {
     this.trace(p, 0.42, [0, 0, 0x241a10], 4);
     this.t.cam.secouer(0.035);
     this.t.particules.emettre({ grain: 'feuille', en: V(p.x, this.t.sol + 0.05, p.z), nombre: 26, couleur: 0x5a4630, couleur2: 0x54802c, rayon: 0.2, vitesse: 1.3, vers: V(0, 1.6, 0), gravite: -6, duree: 0.9, taille: 0.07 });
@@ -745,14 +785,12 @@ export class Effets {
     }
     g.position.set(p.x, this.t.sol, p.z);
     this.groupe.add(g);
-    void this.t.tween(0.24, (k) => g.scale.set(1.3 - k * 0.3, Math.max(0.01, k), 1.3 - k * 0.3))
-      .then(() => this.t.attendre(duree - 0.6))
-      .then(() => this.t.tween(0.35, (k) => g.scale.set(1, Math.max(0.01, 1 - k), 1)))
-      .then(() => {
-        g.removeFromParent();
-        for (const x of geos) x.dispose();
-        mat.dispose();
-      });
+    void this.t.tween(0.24, (k) => g.scale.set(1.3 - k * 0.3, Math.max(0.01, k), 1.3 - k * 0.3));
+    return () => void this.t.tween(0.35, (k) => g.scale.set(1, Math.max(0.01, 1 - k), 1)).then(() => {
+      g.removeFromParent();
+      for (const x of geos) x.dispose();
+      mat.dispose();
+    });
   }
 
   /** L'eau jaillit au pied, monte en colonne et retombe en gouttes. */
@@ -782,6 +820,163 @@ export class Effets {
     this.eclairer(p, c[1], 3);
     this.t.particules.emettre({ grain: 'fumee', en, nombre: 22, couleur: c[2], couleur2: new THREE.Color(c[1]).lerp(new THREE.Color(0x9a9aa6), 0.7), rayon: 0.32, vitesse: 0.22, vers: V(0, 0.2, 0), duree: 1.7, taille: 0.42, etale: 0.3 });
     this.t.particules.emettre({ grain: 'magie', en, nombre: 12, couleur: c[1], couleur2: c[0], rayon: 0.4, vitesse: 0.15, vers: V(0, -0.35, 0), duree: 0.9, taille: 0.08, etale: 0.3 });
+  }
+
+  /* ── Les gestes des sorts (voir sorts.ts) ── */
+
+  /** Des brins montent en vrille autour du corps. */
+  vrille(p: THREE.Vector3, haut: number, c: Palette, duree = 1.3, r = 0.42): void {
+    void this.peindre('vrille', p.clone().setY(this.t.sol + haut / 2), { r, ry: haut / 2, duree, c, avance: 0.2 });
+    this.t.particules.emettre({ grain: 'magie', en: V(p.x, this.t.sol + 0.1, p.z), nombre: 14, couleur: c[1], couleur2: c[0], rayon: 0.3, vitesse: 0.25, vers: V(0, 1.1, 0), duree: 1, taille: 0.075, etale: 0.5 });
+  }
+
+  /** Un nuage se forme au-dessus d'elle, et il pleut là, nulle part ailleurs. */
+  averse(p: THREE.Vector3, h: number, c: Palette, duree = 1.9): void {
+    const haut = h + 0.75;
+    void this.peindre('averse', p.clone().setY(this.t.sol + haut / 2), { r: 0.52, ry: haut / 2, duree, c, avance: 0.25 });
+    this.t.particules.emettre({ grain: 'etincelle', en: V(p.x, this.t.sol + 0.03, p.z), nombre: 26, couleur: 0x8fd0f0, couleur2: 0xffffff, rayon: 0.32, vitesse: 0.25, vers: V(0, 0.75, 0), gravite: -4.5, duree: 0.34, taille: 0.035, etale: duree * 0.75 });
+  }
+
+  /** La lumière descend du ciel sur elle. */
+  rayons(p: THREE.Vector3, haut: number, c: Palette, duree = 1.6): void {
+    void this.peindre('rayons', p.clone().setY(this.t.sol + haut / 2), { r: 0.75, ry: haut / 2, duree, c, avance: 0.1 });
+    this.cercle(p, 0.55, c, duree);
+    this.eclairer(p, c[1], 4, 2.4);
+  }
+
+  /** Une protection se referme : on la voit un instant tout entière. */
+  bulle(p: THREE.Vector3, h: number, c: Palette, duree = 1.4): void {
+    const r = Math.max(0.36, h * 0.62);
+    void this.peindre('bulle', p.clone().setY(this.t.sol + h * 0.5), { r, duree, c, avance: 0.45 });
+  }
+
+  /** Une fumée épaisse à hauteur d'yeux. */
+  voiler(p: THREE.Vector3, y: number, couleur: number, couleur2: number, nombre: number): void {
+    this.t.particules.emettre({ grain: 'fumee', en: V(p.x, this.t.sol + y, p.z + 0.08), nombre, couleur, couleur2, rayon: 0.24, vitesse: 0.3, vers: V(0, 0.1, 0), duree: 1.5, taille: 0.34, etale: 0.4 });
+  }
+
+  /** La rosée : des perles qui descendent lentement et s'éteignent en touchant. */
+  perler(p: THREE.Vector3, h: number, c: Palette): void {
+    this.t.particules.emettre({ grain: 'eclat', en: V(p.x, this.t.sol + h * 1.15, p.z), nombre: 26, couleur: c[1], couleur2: c[0], rayon: 0.32, vitesse: 0.08, vers: V(0, -h * 0.55, 0), duree: 1.5, taille: 0.13, etale: 0.6 });
+    this.t.particules.emettre({ grain: 'fumee', en: V(p.x, this.t.sol + h * 0.4, p.z), nombre: 7, couleur: 0xcfeee6, couleur2: c[1], rayon: 0.25, vitesse: 0.1, duree: 1.2, taille: 0.4 });
+    this.eclairer(p, c[1], 2.4, 3);
+  }
+
+  /** Ce qui tombe sans bruit : pétales, plumes. */
+  neiger(p: THREE.Vector3, h: number, couleur: number, couleur2: number): void {
+    this.t.particules.emettre({ grain: 'feuille', en: V(p.x, this.t.sol + h + 0.35, p.z), nombre: 16, couleur, couleur2, rayon: 0.34, vitesse: 0.12, vers: V(0, -0.55, 0), duree: 1.9, taille: 0.075, etale: 0.7 });
+    this.t.particules.emettre({ grain: 'magie', en: V(p.x, this.t.sol + h * 0.6, p.z), nombre: 12, couleur: couleur2, couleur2: couleur, rayon: 0.32, vitesse: 0.08, vers: V(0, 0.25, 0), duree: 1.4, taille: 0.08, etale: 0.5 });
+  }
+
+  /** Les feuilles tourbillonnent autour d'elle. */
+  effeuiller(p: THREE.Vector3, h: number): void {
+    for (const [i, a] of [0, 2.1, 4.2].entries()) {
+      const d = V(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4);
+      this.t.particules.emettre({ grain: 'feuille', en: V(p.x + d.x, this.t.sol + 0.15 + (h * i) / 3, p.z + d.z), nombre: 9, couleur: 0x5f9a2c, couleur2: 0xb8c84a, rayon: 0.12, vitesse: 0.3, vers: V(-d.z * 1.5, 0.55, d.x * 1.5), duree: 1.5, taille: 0.085, etale: 0.35 });
+    }
+  }
+
+  /** La nappe de brume qui rampe à hauteur de genou. */
+  napper(p: THREE.Vector3, c: Palette): void {
+    const en = V(p.x, this.t.sol + 0.12, p.z);
+    for (const s of [-1, 1]) this.t.particules.emettre({ grain: 'fumee', en, nombre: 11, couleur: c[2], couleur2: c[1], rayon: 0.42, vitesse: 0.12, vers: V(0.4 * s, 0.03, 0), duree: 2.4, taille: 0.62, etale: 0.4 });
+    this.t.particules.emettre({ grain: 'magie', en, nombre: 8, couleur: c[1], couleur2: c[0], rayon: 0.4, vitesse: 0.06, vers: V(0, 0.12, 0), duree: 1.6, taille: 0.06, etale: 0.5 });
+  }
+
+  /** L'eau gicle autour des pieds. */
+  eclabousser(p: THREE.Vector3, c: Palette): void {
+    this.onde(p, 0.75, c, 0.6);
+    this.t.particules.emettre({ grain: 'etincelle', en: V(p.x, this.t.sol + 0.05, p.z), nombre: 24, couleur: c[1], couleur2: c[0], rayon: 0.2, vitesse: 0.9, vers: V(0, 1.5, 0), gravite: -5.5, duree: 0.6, taille: 0.055 });
+  }
+
+  /** Les armes rougissent, crachent des étincelles et reprennent leur gris. */
+  tremper(p: THREE.Vector3, h: number): void {
+    const en = V(p.x, this.t.sol + h * 0.62, p.z + 0.05);
+    this.eclairer(en, FEU[1], 7, 3.5);
+    for (const s of [0, 0.22]) void this.t.attendre(s).then(() => {
+      this.filantes.gerbe(en, 16, 2.4, FEU[1]);
+      this.flash(en, 0.3, FEU, 0.16);
+    });
+    this.t.particules.emettre({ grain: 'etincelle', en, nombre: 18, couleur: FEU[1], couleur2: FEU[0], rayon: 0.18, vitesse: 1, vers: V(0, 0.8, 0), gravite: -4, duree: 0.7, taille: 0.05 });
+    this.t.particules.emettre({ grain: 'fumee', en, nombre: 8, couleur: 0xb8b2aa, couleur2: 0x7d7770, rayon: 0.16, vitesse: 0.2, vers: V(0, 0.7, 0), duree: 1.3, taille: 0.3, etale: 0.45 });
+  }
+
+  /** Des plaques d'écorce viennent se poser sur elle. */
+  ecorcer(p: THREE.Vector3, h: number): void {
+    this.cercle(p, 0.52, [0xffe6b0, 0xa8783a, 0], 1);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 6.283;
+      const [x, z] = [Math.cos(a), Math.sin(a)];
+      this.t.particules.emettre({ grain: 'debris', en: V(p.x + x * 0.62, this.t.sol + h * alea(0.15, 0.85), p.z + z * 0.62), nombre: 7, couleur: 0x9a7040, couleur2: 0x5d4426, rayon: 0.07, vitesse: 0.06, vers: V(-x * 0.62, 0.12, -z * 0.62), duree: 0.9, taille: 0.042, etale: 0.35 });
+    }
+    this.t.particules.emettre({ grain: 'poussiere', en: V(p.x, this.t.sol + 0.1, p.z), nombre: 9, couleur: 0x9a8058, rayon: 0.3, vitesse: 0.25, vers: V(0, 0.35, 0), duree: 1.1, taille: 0.3 });
+  }
+
+  /** Un flot court au ras du sol, de l'un à l'autre. */
+  async courir(de: THREE.Vector3, l: readonly THREE.Vector3[], c: Palette): Promise<void> {
+    let ici = V(de.x, this.t.sol + 0.12, de.z);
+    for (const p of l) {
+      const vers = V(p.x, this.t.sol + 0.12, p.z);
+      const d = ici.distanceTo(vers);
+      await Promise.all([-0.09, 0, 0.09].map((e) => this.voler(ici.clone().setZ(ici.z + e), vers.clone().setZ(vers.z + e), 0.04 + Math.abs(e) * 0.5, 0.1 + d * 0.055, { large: 0.075, c, long: 0.7 }, (q) => {
+        if (e === 0) this.t.particules.emettre({ grain: 'etincelle', en: q, nombre: 2, couleur: c[1], couleur2: c[0], rayon: 0.08, vitesse: 0.5, vers: V(0, 0.8, 0), gravite: -4, duree: 0.45, taille: 0.045 });
+      })));
+      ici = vers;
+    }
+  }
+
+  /** De la fontaine partent autant d'arcs que de troupes. */
+  async jaillir(de: THREE.Vector3, l: readonly THREE.Vector3[], c: Palette): Promise<void> {
+    const h = de.clone().setY(this.t.sol + 1.5);
+    await this.t.attendre(0.35);
+    await Promise.all(l.map((p, i) => this.t.attendre(i * 0.05).then(() => this.voler(h, V(p.x, this.t.sol + 0.5, p.z), 0.7, 0.55, { large: 0.09, c, long: 0.5 }, () => undefined))));
+  }
+
+  /** La chouette passe au-dessus des siens, sans un bruit. */
+  async planer(de: THREE.Vector3, au: THREE.Vector3, c: Palette): Promise<void> {
+    const [a, b] = [V(de.x, this.t.sol + 1.7, de.z), V(au.x + (au.x - de.x) * 0.25, this.t.sol + 1.45, au.z)];
+    let t = 0;
+    const vol = this.peindre('oiseau', a, { r: 0.95, ry: 0.95, duree: 1.15, c, avance: 0.3, suit: (m, k) => {
+      const x = k * k * (3 - 2 * k);
+      m.position.lerpVectors(a, b, x);
+      m.position.y -= Math.sin(x * Math.PI) * 0.45;
+      if (++t % 3 === 0) this.t.particules.emettre({ grain: 'feuille', en: m.position, nombre: 1, couleur: 0xf4f0e4, couleur2: 0xb8b4c8, rayon: 0.25, vitesse: 0.08, vers: V(0, -0.4, 0), duree: 1.6, taille: 0.07 });
+    } });
+    await this.t.attendre(0.75);
+    void vol;
+  }
+
+  /** Deux ombres se croisent et repartent avec le corps de l'autre. */
+  async croiser(l: readonly THREE.Vector3[], c: Palette): Promise<void> {
+    const [a, b] = l;
+    if (!a || !b) return;
+    for (const p of [a, b]) this.trace(p, 0.5, [0, 0, 0x0c0a14], 2.4);
+    const [x, y] = [a, b].map((p) => V(p.x, this.t.sol + 0.35, p.z)) as [THREE.Vector3, THREE.Vector3];
+    const d = 0.35 + x.distanceTo(y) * 0.07;
+    const fil = (de: THREE.Vector3, vers: THREE.Vector3, haut: number): Promise<void> => this.voler(de, vers, haut, d, { large: 0.16, c, long: 0.55 }, (p) => {
+      this.t.particules.emettre({ grain: 'fumee', en: p, nombre: 1, couleur: 0x181424, couleur2: 0x3a3060, rayon: 0.08, vitesse: 0.1, duree: 0.9, taille: 0.42 });
+    });
+    await Promise.all([fil(x, y, 0.9), fil(y, x, 0.25)]);
+  }
+
+  /** Ce qui dure : une bulle qui reste autour d'elle, jusqu'à ce qu'on la retire. */
+  garder(groupe: THREE.Object3D, h: number, c: Palette): () => void {
+    const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(PLAN, toile('bulle'));
+    const u = m.material.uniforms;
+    m.frustumCulled = false;
+    m.renderOrder = 9;
+    m.position.y = h * 0.5;
+    u['uCadre']!.value.setScalar(Math.max(0.36, h * 0.62));
+    u['uAvance']!.value = 0.45;
+    u['g']!.value = Math.random() * 50;
+    /* bien plus pâle que la même au moment du sort : elle est là tout le combat */
+    ['c1', 'c2', 'c3'].forEach((n, i) => u[n]!.value.set(c[i as 0]).multiplyScalar(0.6));
+    groupe.add(m);
+    void this.t.tween(0.4, (k) => (u['k']!.value = k * 0.3), false);
+    return () => void this.t.tween(0.4, (k) => (u['k']!.value = 0.72 + k * 0.28), false).then(() => {
+      m.removeFromParent();
+      m.material.dispose();
+    });
   }
 }
 

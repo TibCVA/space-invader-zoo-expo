@@ -2,7 +2,7 @@
 import { activeAbilityOf, activeUnit, applyCombatAction, applySweep, canUseAbility, castCombatSpell, creatureDef, creatureSpells, damageRange, beginRound, planDamage, resolveAttack, sweepTargets, useAbility, type CombatState, type CombatUnit, type GameState, type HexCoord } from '@auvergne/engine';
 import { army, makeBattle, makeHero } from '@auvergne/engine/combat/testkit';
 import { bootstrapEngine } from '@auvergne/game';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 bootstrapEngine();
 
@@ -69,8 +69,13 @@ describe('les capacités de la V4', () => {
     expect(b[1]!.count).toBe(reste);
   });
 
-  it('le colosse de Pamole se referme au round suivant', () => {
+  it('une chair de pierre se referme au round suivant, celle des autres non', () => {
     const { state, combat, a } = bataille([['ermitage_t6_up', 2], ['ermitage_t5_up', 2]], [['granit_t1', 5]]);
+    /* aucune troupe des deux clans ne la porte encore : on la prête au colosse le temps de l'essai */
+    const def = creatureDef('ermitage_t6_up', combat) as { abilities: unknown[] };
+    const siennes = def.abilities;
+    def.abilities = [...siennes, { kind: 'regenerate' }];
+    onTestFinished(() => void (def.abilities = siennes));
     a[0]!.topHp = 3;
     a[1]!.topHp = 3;
     poser(a[1]!, 0, 0);

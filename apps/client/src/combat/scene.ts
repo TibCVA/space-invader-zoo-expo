@@ -1,5 +1,5 @@
 /** Le champ de bataille en volume : arène découpée dans le pays, figurines, coups, sorts, sièges. */
-import { lieuDuCombat } from '../logique/combat.js';
+import { etatsDe, lieuDuCombat } from '../logique/combat.js';
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
 import { SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, segmentHexes, segmentOf, unitDef, isExplored } from '@auvergne/engine';
@@ -26,12 +26,14 @@ import { blasonDe, livreeDe } from '../ui/blason.js';
 import { Catapulte } from './catapulte.js';
 import { CHAMPS, obstacleDe } from './champs.js';
 import { Contacts, Decor, rocherDeCase, Socles } from './decor.js';
-import { Effets, FEU, SPECTRE, VENIN, type SonCombat, type Theatre } from './effets.js';
+import { Effets, FEU, VENIN, type SonCombat, type Theatre } from './effets.js';
+import { signes, Traces } from './etats.js';
 import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
 import { Horizon, reperesDe } from './horizon.js';
 import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS, siteDe } from './lieu.js';
 import { matierePierre, Place, rangAssiege } from './murs.js';
 import { coupDeGrace, Realisateur, type GrandCoup } from './realisateur.js';
+import { GESTE_SIMPLE, GESTES } from './sorts.js';
 import { loadSettings, motionDisabled } from '../landing/settings.js';
 
 export interface EvenementsCombat {
@@ -65,6 +67,11 @@ interface Pile {
   capVoulu: number;
   compte: number;
   etiquette: HTMLElement;
+  /** le nombre, et au-dessus les signes de ce qui dure */
+  effectif: HTMLElement;
+  signes: HTMLElement;
+  etats: string;
+  traces: Traces | null;
   h: number;
   morte: boolean;
   /** où se pose son effectif, autour de son point d'appui */
@@ -87,8 +94,7 @@ const loupe = (hauteur: number): number => (PAS * (1.45 + 0.5 * hauteur)) / gaba
 /** une case, en mètres de l'atelier (tools/lieux3d/obstacles.py) */
 const CASE = 2.4;
 const REGARD = new THREE.Vector3();
-/** Les écoles : cœur, corps, fumée. */
-const ECOLES: Record<string, readonly [number, number, number]> = { braises: FEU, sources: [0xf2fdff, 0x3fb4ff, 0x20405a], brumes: SPECTRE, racines: [0xf0ffc0, 0x6fd23a, 0x23301a] };
+const EAU = [0xf2fdff, 0x3fb4ff, 0x20405a] as const;
 const OR = [0xfff6d8, 0xffc24a, 0x3a2a14] as const;
 const ACIER = [0xffffff, 0xffe2b0, 0x2a2622] as const;
 const texte = (d: CombatLogEntry['detail'], k: string): string | null => (typeof d?.[k] === 'string' ? (d[k] as string) : null);
@@ -106,6 +112,9 @@ function court(t: string): string {
   }
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** Ce qu'on entend quand une troupe s'élance : une bête ne tire pas l'épée. */
+const ELANS: Partial<Record<ReturnType<typeof morphologie>['allure'], SonCombat>> = { colosse: 'lancer', serpent: 'spectre', rapace: 'ailes', aile: 'ailes' };
 
 /** Ce qui se dresse là se voit du champ, à sa vraie place : ni sur les cases, ni dans notre dos. */
 function surPlace(x: number, z: number): boolean {
@@ -625,10 +634,12 @@ export class SceneCombat implements Tableau {
     const e = document.createElement('div');
     e.className = 'pile';
     for (const [k, v] of Object.entries(livreeDe(this.maisons[u.side]))) e.style.setProperty(k, v);
-    e.textContent = String(u.count);
+    const [effectif, etats] = [document.createElement('b'), document.createElement('i')];
+    effectif.textContent = String(u.count);
+    e.append(effectif, etats);
     this.etiquettes.append(e);
     const cap = u.side === 0 ? Math.PI / 2 : -Math.PI / 2;
-    const p: Pile = { uid: u.uid, camp: u.side, creature: u.creature, groupe, fig: null, hex: { ...u.at }, cap, capVoulu: cap, compte: u.count, etiquette: e, h: 0.6, morte: !u.alive };
+    const p: Pile = { uid: u.uid, camp: u.side, creature: u.creature, groupe, fig: null, hex: { ...u.at }, cap, capVoulu: cap, compte: u.count, etiquette: e, effectif, signes: etats, etats: '', traces: null, h: 0.6, morte: !u.alive };
     if (p.morte) {
       e.style.display = 'none';
       groupe.visible = false;
@@ -643,7 +654,19 @@ export class SceneCombat implements Tableau {
       f.orienter(cap);
       groupe.add(f.groupe);
     }
+    if (!p.morte) this.marquer(p, u);
     return p;
+  }
+
+  /** Ce qui dure se voit : les signes au-dessus du nombre, la trace sur le champ. */
+  private marquer(p: Pile, u: CombatUnit): void {
+    const l = etatsDe(u);
+    const clef = l.join();
+    if (clef === p.etats) return;
+    p.etats = clef;
+    p.signes.innerHTML = signes(l);
+    p.traces ??= new Traces(this.effets, this.particules, p.groupe, p.h);
+    p.traces.regler(l);
   }
 
   async synchroniser(c: CombatState, immediat = false): Promise<void> {
@@ -685,6 +708,7 @@ export class SceneCombat implements Tableau {
         else attente.push(this.tween(0.3, (k) => q.groupe.position.lerpVectors(de, vers, k)));
       }
       this.compter(p, u.count);
+      this.marquer(p, u);
       p.capVoulu = p.camp === 0 ? Math.PI / 2 : -Math.PI / 2;
     }
     await Promise.all(attente);
@@ -693,7 +717,7 @@ export class SceneCombat implements Tableau {
   private compter(p: Pile, n: number): void {
     if (p.compte === n) return;
     p.compte = n;
-    p.etiquette.textContent = String(Math.max(0, n));
+    p.effectif.textContent = String(Math.max(0, n));
     p.etiquette.classList.remove('frappe');
     void p.etiquette.offsetWidth;
     p.etiquette.classList.add('frappe');
@@ -702,6 +726,9 @@ export class SceneCombat implements Tableau {
   private enterrer(p: Pile): void {
     p.morte = true;
     p.etiquette.style.display = 'none';
+    p.traces?.regler([]);
+    p.etats = '';
+    p.signes.innerHTML = '';
     /* peint à terre, il y reste jusqu'à la fin de la bataille */
     if (p.fig) void p.fig.jouer('mort', undefined, this.vitesse).then(() => (p.groupe.visible = p.fig!.gisant));
     else p.groupe.visible = false;
@@ -836,7 +863,7 @@ export class SceneCombat implements Tableau {
     if (!cible) return;
     const soin = nombre(d, 'soin');
     this.bruit(soin ? 'soin' : 'faveur', 0.6, cible.groupe.position);
-    this.eclore(cible, soin ? ECOLES['sources']! : OR);
+    this.eclore(cible, soin ? EAU : OR);
     this.mention(cible, soin ? `+${soin} vie` : court(e.text), soin ? 'vert' : 'or');
     if (p?.fig) await p.fig.jouer('sort', undefined, this.vitesse);
     else await this.attendre(0.4);
@@ -939,8 +966,8 @@ export class SceneCombat implements Tableau {
       /* un mur qui tombe se regarde de plus haut : ses tours le cacheraient */
       const incl = this.portrait ? 0.66 : coup === 'breche' ? 0.64 : 0.36;
       this.foyer = { en: en.clone(), acteurs: new Set(acteurs), incl };
-      /* une brèche s'ouvre, se défait et fume : on lui laisse le temps */
-      this.cam.approcher(en.x, en.z, recul, incl, coup === 'breche' ? 1.5 : 0.8);
+      /* une brèche s'ouvre, se défait et fume, un grand sort retombe : on leur laisse le temps */
+      this.cam.approcher(en.x, en.z, recul, incl, coup === 'breche' ? 1.5 : coup === 'sort' || coup === 'legende' ? 1.35 : 1);
     });
     return true;
   }
@@ -992,7 +1019,7 @@ export class SceneCombat implements Tableau {
     /* la vouivre crache de sa place ; les autres vont au corps */
     const vers = de.clone().lerp(c.groupe.position, a.creature.startsWith('ermitage_t7') ? -0.12 : 0.34);
     const charge = /_t5|granit_t6/.test(a.creature);
-    this.bruit(charge ? 'galop' : a.creature.startsWith('ermitage_t7') ? 'clameur' : 'lame', 0.8, a.groupe.position);
+    this.bruit(charge ? 'galop' : ELANS[morphologie(a.creature).allure] ?? (/_t3/.test(a.creature) && a.creature.startsWith('ermitage') ? 'griffe' : 'lame'), 0.8, a.groupe.position);
     void this.tween(0.3, (k) => {
       a.groupe.position.lerpVectors(de, vers, k);
       if (charge) this.particules.emettre({ grain: 'poussiere', en: a.groupe.position.clone().add(new THREE.Vector3(0, 0.05, 0)), nombre: 2, couleur: 0xa89878, rayon: 0.12, vitesse: 0.4, duree: 0.9, taille: 0.26 });
@@ -1029,7 +1056,7 @@ export class SceneCombat implements Tableau {
       if (a.creature === 'granit_t7_up') await f.foudre(en.clone().add(new THREE.Vector3(-0.5, 3.4, -0.9)), c.groupe.position.clone().setY(this.y0 + 0.05), [0xffffff, 0x6fb0ff, 0x1c2230]);
     } else if (a.creature.startsWith('granit_t5')) f.fracasser(c.groupe.position.clone().setY(this.y0 + 0.1), 0.45, 'masse');
     else {
-      f.entailler(de, en, 0.58, a.creature.includes('t4') ? OR : a.creature.startsWith('ermitage_t5') ? ECOLES['sources']! : ACIER);
+      f.entailler(de, en, 0.58, a.creature.includes('t4') ? OR : a.creature.startsWith('ermitage_t5') ? EAU : ACIER);
       if (port === 'robe') this.bruit('masse', 0.6, c.groupe.position);
     }
     if (port !== 'colosse') await this.attendre(0.07);
@@ -1052,8 +1079,9 @@ export class SceneCombat implements Tableau {
     const gros = Math.min(1, degats / 160);
     this.bruit('impact', 1, c.groupe.position);
     void c.fig?.jouer('coup', undefined, this.vitesse);
-    c.fig?.eclat(0xffe6c0, 0.6);
-    this.effets.flash(p, 0.36 + gros * 0.42, ACIER, 0.15);
+    c.fig?.eclat(0xffe6c0, 0.34);
+    /* l'éclat jaillit là où le coup touche, du côté d'où il vient : au milieu du corps, il cacherait celui qu'on frappe */
+    this.effets.flash(p.clone().addScaledVector(sens, -0.17).add(new THREE.Vector3(0, c.h * 0.12, 0)), 0.19 + gros * 0.24, ACIER, 0.13);
     this.particules.emettre({ grain: 'etincelle', en: p, nombre: 14 + gros * 26, couleur: 0xc06a1c, couleur2: 0xb89a60, rayon: 0.16, vitesse: 1.9 + gros * 1.4, vers: sens.clone().multiplyScalar(1.1).setY(0.5), gravite: -4, duree: 0.5, taille: 0.07 });
     if (pertes > 0) {
       this.particules.emettre({ grain: 'debris', en: p, nombre: 10 + Math.min(34, pertes * 2), couleur: 0x8a1510, couleur2: 0x4a0d0a, rayon: 0.08, vitesse: 1.2, vers: sens.clone().multiplyScalar(0.9).setY(0.9), gravite: -5, duree: 0.7, taille: 0.036 });
@@ -1071,25 +1099,47 @@ export class SceneCombat implements Tableau {
 
   /* ───────────────── Sortilèges ───────────────── */
 
-  /** Un sort entier : le geste du héros, le trajet, puis chaque cible à son tour, en cascade. */
+  /** Un sort entier : le geste de qui le lance, le trajet, puis chaque cible à son tour, en cascade. */
   private async sortilege(l: readonly CombatLogEntry[], apres: CombatState, fin: boolean): Promise<void> {
     const tete = l[0]!;
     const id = texte(tete.detail, 'sort') ?? '';
+    /* une troupe jette parfois le sien : tout part alors de sa main à elle */
+    const troupe = this.piles.get(texte(tete.detail, 'lanceur') ?? '');
     const camp = nombre(tete.detail, 'camp') ?? this.piles.get(this.activeUid ?? '')?.camp ?? 0;
     const nom = /«\s*(.+?)\s*»/.exec(tete.text)?.[1] ?? '';
-    const c = ECOLES[texte(tete.detail, 'ecole') ?? ''] ?? SPECTRE;
+    const geste = GESTES[id] ?? GESTE_SIMPLE;
+    const c = geste.c;
     const f = this.effets;
-    const son = (s: SonCombat, v?: number): void => this.bruit(s, v);
-    const h = this.heros[camp];
-    const main = h ? h.groupe.position.clone().add(new THREE.Vector3(camp === 0 ? 0.25 : -0.25, 0.82, 0)) : new THREE.Vector3(CX + (camp === 0 ? -1 : 1) * PAS * 7.5, this.y0 + 2.6, CZ - RANG * 5);
+    const h = troupe ? null : this.heros[camp];
+    const premiere = this.piles.get(l.map((e) => texte(e.detail, 'cible')).find((u) => u !== null && this.piles.has(u)) ?? '');
+    const main = troupe
+      ? troupe.groupe.position.clone().add(new THREE.Vector3(camp === 0 ? 0.16 : -0.16, troupe.h * 0.78, 0.04))
+      : h
+        ? h.groupe.position.clone().add(new THREE.Vector3(camp === 0 ? 0.25 : -0.25, 0.82, 0))
+        : new THREE.Vector3(CX + (camp === 0 ? -1 : 1) * PAS * 7.5, this.y0 + 2.6, CZ - RANG * 5);
     if (nom) this.clamer(nom, c[1]);
-    void h?.jouer('sort', undefined, this.vitesse);
-    if (h) f.cercle(h.groupe.position, 0.6, c, 1.3);
+    if (troupe && premiere && premiere !== troupe) this.regarder(troupe, premiere.groupe.position);
+    void (troupe?.fig ?? h)?.jouer('sort', undefined, this.vitesse);
+    const pied = troupe?.groupe.position ?? h?.groupe.position;
+    if (pied) f.cercle(pied, 0.6, c, 1.3);
     f.eclairer(main, c[1], 5);
     this.particules.emettre({ grain: 'magie', en: main, nombre: 26, couleur: c[1], couleur2: c[0], rayon: 0.42, vitesse: 0.1, duree: 0.6, taille: 0.1 });
-    son(id.startsWith('sources') ? 'vague' : id.startsWith('racines') ? 'ronces' : id.startsWith('brumes') ? 'spectre' : 'flamme', 0.6);
+    this.bruit(geste.sons[0], 0.85, main);
     const { coup } = this.realisateur.juger(tete, this.combat, fin);
     await this.attendre(0.4);
+
+    const indemnes = l.flatMap((e) => (nombre(e.detail, 'resiste') ? (this.piles.get(texte(e.detail, 'cible') ?? '') ?? []) : []));
+    /** le sort arrive, et glisse sur elles */
+    const glisser = async (): Promise<void> => {
+      await Promise.all(indemnes.map(async (p, i) => {
+        await this.attendre(i * 0.1);
+        if (geste.file !== false) await f.filer(main, this.coeur(p), c);
+        f.bulle(p.groupe.position, p.h, OR, 0.9);
+        f.flash(this.coeur(p), 0.34, OR, 0.18);
+        this.mention(p, 'Résiste !', 'or');
+        this.bruit('givre', 0.6, p.groupe.position);
+      }));
+    };
 
     const blesses = l.filter((e) => (nombre(e.detail, 'degats') ?? 0) > 0).flatMap((e) => {
       const p = this.piles.get(texte(e.detail, 'cible') ?? '');
@@ -1097,7 +1147,7 @@ export class SceneCombat implements Tableau {
     });
     type Blesse = (typeof blesses)[number];
     const frapper = (b: Blesse, saut = 0.16): void => this.encaisser(b.p, null, b.degats, b.pertes, saut);
-    /* de proche en proche depuis le héros : l'œil suit la vague */
+    /* de proche en proche depuis la main : l'œil suit la vague */
     blesses.sort((a, b) => a.p.groupe.position.distanceToSquared(main) - b.p.groupe.position.distanceToSquared(main));
     const cascade = async (ecart: number, un: (b: Blesse) => Promise<void> | void): Promise<void> => {
       const tous = blesses.map(async (b, i) => {
@@ -1108,12 +1158,20 @@ export class SceneCombat implements Tableau {
     };
 
     if (blesses.length) {
+      const manques = glisser();
       /* la caméra va droit à la première touchée ; la barre rougie, elle, traverse tout le champ : on la regarde de loin */
       const { p } = blesses[0]!;
       const vol = 0.45 + p.groupe.position.distanceTo(main) * 0.105;
       const porte = id === 'braises_6' ? 0.7 : id === 'braises_8' ? 0.9 : id === 'braises_7' || id === 'racines_2' ? 0.3 : 0.34 + vol;
       if (id !== 'braises_4' && this.approcher(coup, p.groupe.position, porte, blesses.map((b) => b.p)) && porte === 0.3) await this.attendre(0.3);
-      if (id === 'braises_4') {
+      if (id === 'braises_1') await cascade(0.12, async (b) => {
+        /* une poignée d'étincelles, pas une boule : la forge jette ce qu'elle a sous la main */
+        const en = this.coeur(b.p);
+        await f.etinceler(main, en, FEU);
+        this.bruit(geste.sons[1], 0.8, en);
+        frapper(b);
+      });
+      else if (id === 'braises_4') {
         /* la barre entre par le bord du champ, sur la rangée visée : la main du héros l'allume là-bas */
         const row = blesses.at(-1)!.p.hex.row;
         const y = this.y0 + 0.62;
@@ -1131,7 +1189,7 @@ export class SceneCombat implements Tableau {
       });
       else if (id === 'braises_7') await cascade(0.13, (b) => {
         f.brasier(b.p.groupe.position, 0.3, 9, FEU, 1.3);
-        f.exploser(this.coeur(b.p), 0.42);
+        f.exploser(this.coeur(b.p), 0.42, FEU, 'flamme');
         frapper(b, 0.1);
       });
       else if (id === 'braises_8') await cascade(0.2, async (b) => {
@@ -1148,28 +1206,49 @@ export class SceneCombat implements Tableau {
       });
       else await cascade(0.12, async (b) => {
         const en = this.coeur(b.p);
-        await f.boule(main, en, id === 'braises_1' ? 0.13 : 0.2, c);
-        f.exploser(en, id === 'braises_1' ? 0.5 : 0.8, c);
+        await f.boule(main, en, 0.2, c);
+        f.exploser(en, 0.8, c);
         frapper(b);
       });
+      await manques;
       return this.attendre(0.7);
     }
 
+    /* un mur sort de terre case après case, du plus proche au plus lointain */
+    if (/^(braises_5|racines_6)$/.test(id)) {
+      const la = new Set(this.combat.obstacles.map((o) => hexKey(o.at)));
+      const cases = apres.obstacles.filter((o) => !la.has(hexKey(o.at))).map((o) => centreHex(o.at, this.y0)).sort((a, b) => a.distanceToSquared(main) - b.distanceToSquared(main));
+      const milieu = cases[Math.floor(cases.length / 2)];
+      if (milieu) await f.filer(main, milieu.clone().setY(this.y0 + 0.2), c);
+      this.bruit(geste.sons[1], 1, milieu);
+      await Promise.all(cases.map(async (p, i) => {
+        await this.attendre(i * 0.13);
+        if (id === 'braises_5') {
+          f.brasier(p, 0.26, 6, FEU, 1.2);
+          f.eclairer(p, FEU[1], 9, 3);
+        } else f.fracasser(p.clone().setY(this.y0 + 0.1), 0.42, 'masse');
+        this.cam.secouer(0.03);
+      }));
+      this.majMurs(apres);
+      return this.attendre(0.8);
+    }
+
     /* sans blessure : qui le sort a-t-il touché ? les lignes le disent, sinon l'effet posé sur la troupe */
+    const epargnees = new Set(indemnes.map((p) => p.uid));
     const nommes = l.flatMap((e) => ['cible', 'a', 'b'].map((k) => texte(e.detail, k))).filter((u): u is string => u !== null);
-    const touches = nommes.length ? [...new Set(nommes)] : apres.units.filter((u) => u.alive && u.effects.some((x) => x.source === nom)).map((u) => u.uid);
+    const touches = (nommes.length ? [...new Set(nommes)] : apres.units.filter((u) => u.alive && u.effects.some((x) => x.source === nom)).map((u) => u.uid)).filter((u) => !epargnees.has(u));
     const dit = new Map(l.flatMap((e) => {
       const u = texte(e.detail, 'cible');
       const soin = nombre(e.detail, 'soin');
       return u ? [[u, soin ? `+${soin} vie` : court(e.text)] as const] : [];
     }));
-    if (/^(braises_5|racines_6)$/.test(id)) {
-      son(id === 'braises_5' ? 'explosion' : 'fracas');
-      this.cam.secouer(0.05);
-      this.majMurs(apres);
-      return this.attendre(0.8);
-    }
-    const nefaste = id === 'braises_3' || id === 'brumes_1' || id === 'racines_5' || id === 'brumes_7';
+    const lieuDe = (uid: string): THREE.Vector3 | null => {
+      const u = apres.units.find((x) => x.uid === uid);
+      return this.piles.get(uid)?.groupe.position.clone() ?? (u ? centreHex(u.at, this.y0) : null);
+    };
+    const loin = (uid: string): number => lieuDe(uid)?.distanceToSquared(main) ?? 0;
+    touches.sort((a, b) => loin(a) - loin(b));
+    const lieux = touches.flatMap((u) => lieuDe(u) ?? []);
     /* la nuit tombe, l'orage monte de la main du héros, puis la foudre aveugle les rangs l'un après l'autre */
     const orage = id === 'brumes_7';
     if (orage) {
@@ -1177,12 +1256,13 @@ export class SceneCombat implements Tableau {
       await this.attendre(0.35);
       await f.foudre(main.clone().add(new THREE.Vector3(0, 3.4, -0.6)), main, c);
       await this.attendre(0.3);
-      const loin = (uid: string): number => this.piles.get(uid)?.groupe.position.distanceToSquared(main) ?? 0;
-      touches.sort((a, b) => loin(a) - loin(b));
     }
     const vues = touches.flatMap((u) => this.piles.get(u) ?? []);
     const coeur = vues.reduce((v, q) => v.addScaledVector(q.groupe.position, 1 / vues.length), new THREE.Vector3());
     if (vues.length) this.approcher(coup, coeur, orage ? 0.35 : 0.3 + coeur.distanceTo(main) * 0.07, vues);
+    const manques = glisser();
+    if (lieux.length) await geste.champ?.(f, lieux, main);
+    let entendu = false;
     const tous: Promise<void>[] = [];
     let i = 0;
     for (const uid of touches) {
@@ -1201,18 +1281,18 @@ export class SceneCombat implements Tableau {
       const rang = i++;
       tous.push((async () => {
         await this.attendre(rang * (orage ? 0.3 : 0.09));
-        /* les racines viennent du sol ; tout le reste part de la main du héros */
         const en = q.groupe.position;
         if (orage) {
           const pied = en.clone().setY(this.y0 + 0.05);
           await f.foudre(pied.clone().add(new THREE.Vector3(-0.7, 3.6, -1.1)), pied, c);
           void q.fig?.jouer('coup', undefined, this.vitesse);
-        } else if (id !== 'racines_5') await f.filer(main, this.coeur(q), c);
-        if (id.startsWith('sources')) f.source(en, q.h);
-        else if (id === 'racines_5') f.ronces(en, q.h * 0.6);
-        else if (nefaste) f.maudire(en, q.h, id === 'braises_3' ? [0xffc890, 0xb0785a, 0x3a3430] : c);
-        else f.benir(en, q.h, c);
-        q.fig?.eclat(c[1], 0.5);
+        } else if (geste.file !== false) await f.filer(main, this.coeur(q), c);
+        if (!entendu) {
+          entendu = true;
+          this.bruit(geste.sons[1], 1, en);
+        }
+        geste.sur?.(f, en, q.h);
+        q.fig?.eclat(c[1], 0.4);
         const m = dit.get(uid);
         if (m) this.mention(q, m, m.startsWith('+') ? 'vert' : 'bleu');
         else if (nom) this.mention(q, nom, 'bleu');
@@ -1225,8 +1305,7 @@ export class SceneCombat implements Tableau {
         });
       })());
     }
-    son(id.startsWith('sources') ? 'soin' : nefaste ? 'malefice' : 'faveur');
-    await Promise.all(tous);
+    await Promise.all([...tous, manques]);
     await this.attendre(0.85);
     f.nuit = 0;
   }
@@ -1541,6 +1620,7 @@ export class SceneCombat implements Tableau {
       const k = this.portrait ? loupe(morphologie(p.creature).hauteur) : 1;
       p.fig?.groupe.scale.setScalar(k);
       if (p.morte) continue;
+      p.traces?.animer(dt);
       const c = p.groupe.position;
       const vol = Math.max(0, c.y - this.y0);
       const joue = p.uid === this.activeUid;
