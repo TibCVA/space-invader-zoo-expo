@@ -251,7 +251,7 @@ export class Terrain {
       /* le pays change si lentement que le lire aux sommets suffit : rien de plus à payer par point d'image */
       sommetDecl: 'precision highp sampler2DArray; uniform sampler2DArray uPays; varying vec4 vPays[7];',
       sommet: /* glsl */ `{ vec2 u=(position.xz+(vec2(bruit(position.xz*.23),bruit(position.xz*.23+40.))-.5)*5.)/uCarteTaille; for(int i=0;i<7;i++){ vec4 p=textureLod(uPays,vec3(u,float(i)),0.); vPays[i]=vec4(p.rgb*p.rgb,p.a); } }`,
-      fragDecl: /* glsl */ `${leger ? '#define LEGER\n' : ''}varying vec4 vPays[7]; ${GLSL_SOLS}${GLSL_COUCHES} uniform sampler2D uPeinture,uMatieres,uForme,uRides,uPortee; uniform vec2 uFormeTaille; uniform float uPorteeForce,uGrille,uEchelle; uniform vec4 uSurvol,uAnneau; Sol sol; vec3 nMonde;`,
+      fragDecl: /* glsl */ `${leger ? '#define LEGER\n' : ''}varying vec4 vPays[7]; ${GLSL_SOLS}${GLSL_COUCHES} uniform sampler2D uPeinture,uMatieres,uForme,uRides,uPortee; uniform vec2 uFormeTaille; uniform float uPorteeForce,uGrille,uEchelle; uniform vec4 uSurvol,uAnneau; Sol sol; ${lave ? 'float mare; ' : ''}vec3 nMonde;`,
       fragCouleur: /* glsl */ `
         vec2 xz=vMonde.xz; gdx=dFdx(xz); gdy=dFdy(xz); mdx=dFdx(vMonde); mdy=dFdy(vMonde);
         vec4 mo=texture2D(uForme,(xz*${FIN.toFixed(1)}+.5)/uFormeTaille); vec2 mn=mo.rg*2.-1.; nMonde=vec3(mn.x,sqrt(max(.04,1.-dot(mn,mn))),mn.y);
@@ -308,7 +308,7 @@ export class Terrain {
             float ca=min(texture2D(uRides,xz*.42+uT*vec2(.021,.013)).a,texture2D(uRides,xz*.55+.4-uT*vec2(.017,.024)).a); sol.c*=1.+ca*1.7*(1.-uNuit*.8)*smoothstep(0.,.25,prof);
           #endif
         }
-        sol.c=mix(sol.c,vec3(.035,.06,.05),flaque*.9); sol.r=mix(sol.r,.06,flaque); sol.n*=1.-flaque;
+        ${lave ? 'mare=flaque; ' : ''}sol.c=mix(sol.c,vec3(${lave ? '.02,.075,.09' : '.035,.06,.05'}),flaque*.9); sol.r=mix(sol.r,.06,flaque); sol.n*=1.-flaque;
         sol.c*=mix(1.,.62,pe.a); sol.c*=.9+.2*grand;
         /* ombre de contact dans les creux */
         sol.c*=mix(vec3(.38,.40,.45),vec3(1.),mix(1.,mo.b,smoothstep(.62,.9,dEau)));
@@ -320,7 +320,9 @@ export class Terrain {
       /* sous la neige, on suit encore la route : les pas et les roues l'ont dégagée */
       fonte: 'max(pav,cheval)*.8',
       fragNormale: /* glsl */ `{ vec3 nn=normalize(nMonde+sol.n*.9); normal=normalize((viewMatrix*vec4(nn,0.)).xyz); }`,
-      fragEmission: /* glsl */ `
+      fragEmission: /* glsl */ `${lave ? `
+        /* sous terre une flaque n'a pas de ciel à refléter : ce qui y vit luit, au bord surtout */
+        if(mare>.01){ float vie=bruits(vMonde.xz*1.7+uT*vec2(.05,.03)); totalEmissiveRadiance+=vec3(.015,.075,.09)*(mare*(.12+.5*smoothstep(.5,.78,vie))+mare*(1.-mare)*2.6); }` : ''}
         if(uSurvol.z>0.){ vec2 c=abs(vMonde.xz-uSurvol.xy-.5); float d=max(c.x,c.y); float q=length(max(c-.34,0.))-.1; float li=smoothstep(.05,.0,abs(q))*step(d,.6); totalEmissiveRadiance+=mix(vec3(1.,.8,.35),vec3(1.,.25,.15),uSurvol.w)*li*uSurvol.z*.9; }
         if(uAnneau.w>.001){ vec2 q=vMonde.xz-uAnneau.xy; float d=length(q); float an=atan(q.y,q.x); float r=uAnneau.z*(1.+.05*sin(uT*3.)); float cr=smoothstep(.04,.012,abs(d-r)); float pt=smoothstep(.035,.012,abs(d-r*1.17))*step(.35,fract(an*2.546+uT*.35)); float in2=smoothstep(r,r*.55,d)*.0+smoothstep(r*.45,r,d)*step(d,r)*.22; totalEmissiveRadiance+=vec3(1.,.72,.25)*(cr*.85+pt*.6+in2*.5)*uAnneau.w; }
         if(uGrille>.001){ vec2 g=abs(fract(vMonde.xz-.5)-.5); float l=smoothstep(.03,.0,min(g.x,g.y)); totalEmissiveRadiance+=vec3(.5,.45,.3)*l*uGrille*.22; }`,
