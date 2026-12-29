@@ -211,6 +211,15 @@ def etoffe(rgb, al, fiche):
         elif quoi == 'cramoisi':
             # le rouge froid d'une cape, jamais le roux chaud d'une robe de bœuf ou d'un cuir
             w = lisse(0.55, 0.4, np.maximum(g, b) / (r + 1e-3)) * lisse(-0.03, 0.05, (b - g) / (r + 1e-3)) * lisse(0.05, 0.11, r - g)
+        elif quoi == 'cape':
+            # le rouge froid en donne le cœur ; de proche en proche, ses reflets chauds et ses plis noirs en sont aussi, jamais un alezan ni un cuir
+            R, G, B = (flou(c, 1.6) for c in (r, g, b))
+            coeur = (np.maximum(G, B) < 0.42 * R) & (B > G - 0.03 * R) & (R - G > 0.12)
+            tiede = lisse(0.62, 0.46, np.maximum(G, B) / (R + 1e-3)) * lisse(0.2, 0.12, (G - B) / (R + 1e-3)) * lisse(0.035, 0.07, R - G)
+            pans, n = nd.label(tiede > 0.3)
+            grands = np.bincount(pans[coeur], minlength=n + 1) > np.maximum(60, 0.06 * np.bincount(pans.ravel(), minlength=n + 1))
+            grands[0] = False
+            w = tiede * flou(grands[pans].astype(np.float32), 0.8)
         elif quoi == 'violet':
             w = lisse(0.04, 0.1, b - g) * lisse(0.03, 0.1, r - g) * lisse(1.55, 1.3, r / (b + 1e-3))
         elif quoi == 'sapin':

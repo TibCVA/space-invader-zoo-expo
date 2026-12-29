@@ -67,10 +67,11 @@ const SOMMET = /* glsl */ `vFlanc=aFlanc; vSorte=aSorte; vTeinte=aTeinte.rgb*aTe
 const FRAG_DECL = /* glsl */ `uniform sampler2D uRelief; uniform float uTon; uniform vec4 uEclat,uContour,uLivree; varying vec2 vFlanc; varying vec4 vSorte; varying vec3 vTeinte; float lumT(vec3 c){ return dot(c,vec3(.3,.59,.11)); }`;
 /** La peinture de face, la même pour l'autre flanc, la couleur voisine ailleurs ; puis la même livrée que les peintures, ses reflets adoucis : ici, c'est le soleil qui les pose. */
 const COULEUR = /* glsl */ `{ vec3 pd=vec3(vSorte.xy,0.); pd.z=max(1.-pd.x-pd.y,0.); pd.z*=pd.z; pd/=pd.x+pd.y+pd.z; vec3 rl=vec3(texture2D(uRelief,vMapUv).gb,0.)*pd.x+vec3(texture2D(uRelief,vFlanc).gb,0.)*pd.y+vec3(.5,smoothstep(.2,.55,vSorte.z),0.)*pd.z;
-  vec3 q=texture2D(map,vMapUv,-.4).rgb*pd.x+texture2D(map,vFlanc,-.4).rgb*pd.y+vTeinte*pd.z; float l=lumT(q);
-  float dore=smoothstep(.34,.12,rl.x)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,q.g/(q.r+.002)); q=mix(q,l*vec3(.62,.55,.46),dore*.72);
+  vec3 q=texture2D(map,vMapUv,-.4).rgb*pd.x+texture2D(map,vFlanc,-.4).rgb*pd.y+vTeinte*pd.z; float l=lumT(q); rl.y=max(smoothstep(.12,.6,rl.y),smoothstep(.6,.95,vSorte.z)*smoothstep(.05,.14,l));
+  float gr=q.g/(q.r+.002); float ors=smoothstep(.34,.5,gr)*smoothstep(.86,.7,gr)*smoothstep(.012,.05,q.r-q.b)*smoothstep(.45,.7,(q.r-q.b)/(q.r+.002))*smoothstep(.98,.6,vSorte.z);
+  float dore=smoothstep(.34,.12,rl.x)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,q.g/(q.r+.002)); q=mix(q,l*vec3(.62,.55,.46),dore*.72*(1.-rl.y));
   q*=mix(vec3(1.),vec3(.34,.74,1.05),smoothstep(.1,.35,q.b-q.r)); l=lumT(q); q=mix(vec3(l),q,.94)*(.88+.2*smoothstep(0.,.3,l));
-  float gr=q.g/(q.r+.002); float ors=smoothstep(.13,.3,gr)*smoothstep(1.02,.8,gr)*smoothstep(.012,.05,q.r-q.b)*smoothstep(.45,.7,(q.r-q.b)/(q.r+.002)); float et=rl.y*(1.-ors*.92*(1.-pd.z))*uLivree.a;
+  float et=rl.y*(1.-ors*.92*(1.-pd.z))*uLivree.a;
   float pli=dot(q,vec3(.55,.4,.05))/uTon; pli=pli/(1.+1.2*pli)*2.1; vec3 teint=uLivree.rgb*(.12+.72*pow(max(pli,0.),.8)); q=mix(q,teint,et); l=lumT(q); q*=1.04-.45*smoothstep(.18,.8,l);
   diffuseColor=vec4(mix(max(q,0.),uEclat.rgb,uEclat.a*.75),1.); }`;
 

@@ -174,20 +174,32 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     corps = lv[(lv[:, 1] > np.percentile(lv[:, 1], 25)) & (lv[:, 1] < np.percentile(lv[:, 1], 55))]; axe = (np.percentile(corps[:, 2], 4) + np.percentile(corps[:, 2], 96)) / 2
     mv = lv * [1, 1, -1] + [0, 0, 2 * axe]; mn = n * [1, 1, -1]; mp = toile(mv); mz = mn @ A.T; mfond = Zf[cadre(mp)] - mp[:, 2]
     miroir = np.clip((mz[:, 2] - .22) / .2, 0, 1) * np.clip((.11 - np.abs(mfond)) / .04, 0, 1)
-    # sauf le visage : il n'y en a qu'un. Autour de la tête du cavalier, ce qu'on ne voit pas n'est que chevelure ou capuche
+    # sauf le visage : il n'y en a qu'un. Autour de la tête du cavalier, ce qu'on ne voit pas de face ni de côté n'est que chevelure ou capuche ; sa nuque et son dos, eux, se devinent
     hx, hy = lv[:, 0], lv[:, 1]; x0, x1 = np.percentile(hx, [2, 98]); y0, y1 = hy.min(), np.percentile(hy, 99.5)
-    seul = np.clip(((hy - y0) / (y1 - y0) - .62) / .08, 0, 1) * np.clip((.15 - np.abs((hx - (x0 + x1) / 2) / (x1 - x0))) / .04, 0, 1)
+    tete = ((hy - y0) / (y1 - y0) > .68) & (np.abs(hx - (x0 + x1) / 2) < .17 * (x1 - x0))
+    seul = np.clip(((hy - y0) / (y1 - y0) - .62) / .08, 0, 1) * np.clip((.15 - np.abs((hx - (x0 + x1) / 2) / (x1 - x0))) / .04, 0, 1) * np.clip((n[:, 0] + .35) / .3, 0, 1)
     miroir *= 1 - seul; envers *= 1 - seul
+    # à côté du dessin, on ne trouverait que son liseré de lumière, étiré : mieux vaut deviner
+    uv1, dehors = ajuster(np.stack([p[:, 0] + .5, 1 - p[:, 1]], 1), masque); uv2, dehors2 = ajuster(np.stack([mp[:, 0] + .5, 1 - mp[:, 1]], 1), masque)
+    dedans, dedans2 = (np.clip((9 - d) / 5, 0, 1) for d in (dehors, dehors2)); vu *= dedans; mince *= dedans; envers *= dedans; miroir *= dedans2
     # l'autre flanc quand les deux se répondent ; sinon la peinture vue au travers, comme sur un calque
     sur = np.maximum(vu, mince); w2 = etaler(miroir * (1 - sur), lf, N, 2); w1 = np.minimum(etaler(np.maximum(sur, envers * (1 - miroir)), lf, N, 2), 1 - w2)
     fr = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - .12) / .4, 0, 1)); w1, w2 = fr(w1), fr(w2)
-    uv1, dehors = ajuster(np.stack([p[:, 0] + .5, 1 - p[:, 1]], 1), masque); uv2, _ = ajuster(np.stack([mp[:, 0] + .5, 1 - mp[:, 1]], 1), masque)
 
     # 3. le reste emprunte sa couleur à ses voisins bien vus
     rgb = deborder(im[..., :3].astype(float), nd.binary_erosion(im[..., 3] > 200, iterations=2)); rel = np.array(Image.open(pathlib.Path(peinture).parent / 'relief' / pathlib.Path(peinture).name).convert('RGBA').resize((W, H)))[..., 2].astype(float)
     doux = np.stack([nd.gaussian_filter(rgb[..., k], 3.5) for k in range(3)] + [nd.gaussian_filter(rel, 2)], -1); en = lambda uv: doux[np.clip((uv[:, 1] * H).astype(int), 0, H - 1), np.clip((uv[:, 0] * W).astype(int), 0, W - 1)]
     s = np.maximum(w1 + w2, 1e-6)[:, None]; c = (en(uv1) * w1[:, None] + en(uv2) * w2[:, None]) / s; bons = np.where(w1 + w2 > .6)[0]
-    d, i = cKDTree(np.column_stack([lv[bons], n[bons] * .05])).query(np.column_stack([lv, n * .05]), k=12, workers=4); w = 1 / (d + .006) ** 2; c = etaler((c[bons[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True), lf, N, 4)
+    d, i = cKDTree(np.column_stack([lv[bons], n[bons] * .05])).query(np.column_stack([lv, n * .05]), k=12, workers=4); w = 1 / (d + .006) ** 2; tissu = c[:, 3] > 110
+    # d'abord étoffe ou non, à la majorité, puis la couleur des seuls voisins de même nature : jamais de la peau mêlée à la cape
+    de = etaler((tissu[bons[i]] * w).sum(1) / w.sum(1), lf, N, 3) > .42
+    # un reflet pâle au milieu d'une cape en est encore : les petits trous se bouchent
+    ar = np.concatenate([lf[:, [0, 1]], lf[:, [1, 2]], lf[:, [2, 0]]]); ar = ar[~de[ar].any(1)]; ilot = connected_components(coo_matrix((np.ones(len(ar)), (ar[:, 0], ar[:, 1])), (N, N)), directed=False)[1]
+    gr = (c[bons[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True); moy = np.stack([np.bincount(ilot, gr[:, k], N) for k in range(3)] + [np.bincount(ilot, tete, N)], 1) / np.maximum(np.bincount(ilot, minlength=N), 1)[:, None]
+    chair = (moy[:, 3] > .5) & ((moy[:, 1] < .9 * moy[:, 0]) | (moy[:, 2] > .75 * moy[:, 0]))  # un visage, une guimpe : à la tête, seul un vrai reflet de l'étoffe compte
+    de |= (np.bincount(ilot, minlength=N) < N * .012)[ilot] & ~chair[ilot]
+    w = w * np.where(tissu[bons[i]] == de[:, None], 1, 1e-4)
+    c = (c[bons[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True); c[:, :3] = etaler(c[:, :3], lf, N, 1); c[:, 3] = etaler(np.where(de, 255., 0.), lf, N, 1)
 
     # 4. d'aplomb, les pieds au sol, tournant autour du milieu de ses appuis ; les pattes relevées sur la peinture trouvent leur place en profondeur
     k = q[3]; bas = np.percentile(lv[:, 1], .2); membres = []
