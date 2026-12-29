@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 IMG = pathlib.Path(__file__).resolve().parent.parent / "apps/client/public/img/batiments"
-APERCUS = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
+APERCUS = pathlib.Path(sys.argv[1]) if __name__ == "__main__" and len(sys.argv) > 1 else None
 
 
 def lire(nom):
@@ -168,8 +168,9 @@ def donjons():
     ecrire("donjon-chateau", detourer(d, [(170, 60), (390, 60), (382, 206), (352, 250), (318, 292), (290, 300), (196, 292), (168, 262)], (168, 62, 384, 300)))
 
 
-rempart()
-palissade()
-racines()
-bastions()
-donjons()
+if __name__ == "__main__":
+    rempart()
+    palissade()
+    racines()
+    bastions()
+    donjons()

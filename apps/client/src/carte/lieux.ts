@@ -1,5 +1,5 @@
 /** Ce que chaque lieu de la carte montre : modèle, taille, orientation, vie. */
-import type { MapObject } from '@auvergne/engine';
+import type { FactionId, MapObject } from '@auvergne/engine';
 import { bourg, cite } from './cites.js';
 import type { Porte } from './effets.js';
 
@@ -11,8 +11,8 @@ export interface Piece {
   x?: number;
   z?: number;
   r?: number;
-  /** aux couleurs de l'Ermitage : cuivre vert et mousse au lieu de l'ardoise et du granit */
-  vert?: boolean;
+  /** aux couleurs d'un clan : cuivre vert et mousse à l'Ermitage, cuivre rouge et pierre sombre chez les Fades */
+  habit?: FactionId;
 }
 export interface Lieu {
   pieces: Piece[];
@@ -87,7 +87,7 @@ const VIEUX_CHENE: Lieu = { pieces: [{ m: 'hetre-2', t: 2.3, h: true, z: -0.2 },
 
 /** Demeures extérieures : on reprend le bâtiment de recrutement de la créature. */
 function demeure(o: MapObject): Lieu {
-  const c = String(o.data['creature'] ?? 'granit_t1').match(/^(granit|ermitage)_t(\d)/);
+  const c = String(o.data['creature'] ?? 'granit_t1').match(/^(granit|ermitage|fades)_t(\d)/);
   return seul(c ? `${c[1]}-demeure-${c[2]}` : 'demeure', 1.6, 1.5, { drapeau: [-0.6, 0, 0.4], fumee: [0.2, 0.9, -0.1] });
 }
 
@@ -100,7 +100,7 @@ function repaire(nom: string): Lieu {
 }
 
 /** `bati` : ce que la cité a bâti ; sans lui (décor de siège), un bourg sans son mur. */
-export function lieu(o: MapObject, faction: 'granit' | 'ermitage', bati: readonly string[] = ['taverne', 'hotel_ville_1', 'hotel_ville_2']): Lieu {
+export function lieu(o: MapObject, faction: FactionId, bati: readonly string[] = ['taverne', 'hotel_ville_1', 'hotel_ville_2']): Lieu {
   switch (o.kind) {
     case 'ville':
       return cite(faction, bati);

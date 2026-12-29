@@ -19,6 +19,7 @@ export type ThemeKey =
   | 'aventure'
   | 'cite_granit'
   | 'cite_ermitage'
+  | 'cite_fades'
   | 'combat'
   | 'victoire'
   | 'defaite';
@@ -28,6 +29,7 @@ export const THEME_KEYS: readonly ThemeKey[] = Object.freeze([
   'aventure',
   'cite_granit',
   'cite_ermitage',
+  'cite_fades',
   'combat',
   'victoire',
   'defaite',
@@ -245,6 +247,39 @@ const CITE_ERMITAGE: ThemeDef = Object.freeze({
 });
 
 /**
+ * Cour des Fades — « Le bal sous la colline ». Dorien sur ré, une ronde lente :
+ * le psaltérion goutte à goutte, le chœur loin derrière, et un pas de danse
+ * qu'on entend à travers la roche.
+ */
+const CITE_FADES: ThemeDef = Object.freeze({
+  key: 'cite_fades',
+  label: 'Le bal sous la colline',
+  mode: 'dorien',
+  root: 50, // ré2
+  bpm: 76,
+  rhythm: 'ductia',
+  seed: 0x66616465,
+  loop: true,
+  mobility: 0.46,
+  ornamentation: 0.5,
+  bourdon: { degree: 0, level: 0.42, octave: 0 },
+  sections: Object.freeze([
+    section({ name: 'gouttes', bars: 6, melody: false, cadence: 'ouverte', shift: 0, level: 0.46 }),
+    section({ name: 'ronde', bars: 8, melody: true, cadence: 'plagale', shift: 0, level: 0.84 }),
+    section({ name: 'reflet', bars: 8, melody: true, cadence: 'ouverte', shift: 4, level: 0.7 }),
+    section({ name: 'chaussons', bars: 8, melody: true, cadence: 'plagale', shift: 0, level: 0.92 }),
+  ]),
+  layers: Object.freeze([
+    layer({ role: 'melodie', instrument: 'psalterion', octave: 2, gain: 0.64, pan: -0.16, wet: 0.82, brightness: 0.6, from: 'calme' }),
+    layer({ role: 'nappe', instrument: 'choeur', octave: 1, gain: 0.44, pan: 0.2, wet: 0.95, brightness: 0.24, from: 'calme', sparsity: 2 }),
+    layer({ role: 'harmonie', instrument: 'cordes', octave: 0, gain: 0.44, pan: 0.3, wet: 0.8, brightness: 0.24, from: 'calme', sparsity: 2 }),
+    layer({ role: 'ornement', instrument: 'flute', octave: 2, gain: 0.42, pan: 0.4, wet: 0.86, brightness: 0.4, from: 'tension', sparsity: 3 }),
+    layer({ role: 'ornement', instrument: 'cloche', octave: 3, gain: 0.26, pan: -0.5, wet: 0.95, brightness: 0.7, from: 'calme', sparsity: 9 }),
+    layer({ role: 'percussion', instrument: 'tambour', octave: -2, gain: 0.34, pan: 0, wet: 0.4, brightness: 0.3, from: 'combat' }),
+  ]),
+});
+
+/**
  * Combat — « La bataille des marches ». Dorien sur ré, saltarelle à 92 :
  * c'est un rythme de danse détourné en rythme de guerre, comme le faisaient
  * les tambours de bande. La montée en intensité ajoute le chœur et la vielle
@@ -342,6 +377,7 @@ export const THEMES: Readonly<Record<ThemeKey, ThemeDef>> = Object.freeze({
   aventure: AVENTURE,
   cite_granit: CITE_GRANIT,
   cite_ermitage: CITE_ERMITAGE,
+  cite_fades: CITE_FADES,
   combat: COMBAT,
   victoire: VICTOIRE,
   defaite: DEFAITE,

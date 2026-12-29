@@ -7,7 +7,8 @@ import fiches from '../rendu/batis.json';
 import { difference } from './chantier.js';
 import { aspectDe, bourg, cite, defenseDe } from './cites.js';
 
-const F = ['granit', 'ermitage'] as const;
+const F = ['granit', 'ermitage', 'fades'] as const;
+const PORTES = { granit: 'granit_porte_farges', ermitage: 'ermitage_mur_racines', fades: 'fades_porte_eau' } as const;
 const fiche = fiches as unknown as Record<string, { tri: number; boite: number[] }>;
 const depart = (f: string): string[] => ['taverne', `${f}_demeure_1`, `${f}_demeure_2`];
 const tout = (f: string): string[] => [...depart(f), ...DEFENSES, 'hotel_ville_1', 'hotel_ville_2', 'hotel_ville_3', `${f}_capitole`, `${f}_demeure_7`, 'guilde_1', 'guilde_5', 'marche'];
@@ -28,7 +29,7 @@ describe('les cités de la carte', () => {
   it('ont en bataille le mur qu’elles montrent sur la carte', () => {
     bootstrapEngine();
     for (const f of F)
-      for (const bati of [...DEFENSES.map((_, i) => DEFENSES.slice(0, i + 1)), ['palissade', 'rempart', f === 'granit' ? 'granit_porte_farges' : 'ermitage_mur_racines']]) {
+      for (const bati of [...DEFENSES.map((_, i) => DEFENSES.slice(0, i + 1)), ['palissade', 'rempart', PORTES[f]]]) {
         const c = { obstacles: [] } as unknown as CombatState;
         buildSiegeField(c, { ...townFortification({ built: bati } as unknown as Parameters<typeof townFortification>[0]), faction: f });
         expect(rangAssiege(c.obstacles), bati.join()).toBe(defenseDe(bati));

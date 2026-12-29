@@ -206,6 +206,8 @@ const POUVOIRS: Record<Pouvoir, string> = {
   mur_de_racines: 'Une seconde haie de ronces devant le mur : qui la traverse saigne deux fois',
   serment_des_comtes: '+1 au moral de tous vos héros, où qu’ils soient',
   coeur_des_bois_noirs: '+3 mana par jour à tous vos héros, où qu’ils soient',
+  porte_eau: 'Le ruisseau remplit un second bassin devant le mur : qui le traverse s’y arrête et y laisse des plumes',
+  palais_de_la_cascade: '+1 à la fortune de tous vos héros, où qu’ils soient',
   scriptorium: 'La guilde retrouve ses pages : les quatre écoles à chaque cercle',
 };
 

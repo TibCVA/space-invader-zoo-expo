@@ -584,7 +584,7 @@ function JetonCite({ g, t }: { g: GameState; t: TownState }): ReactElement {
   return (
     <div className="jh">
       <button type="button" className="portrait" style={style({ '--c': couleurDe(t.owner) })} aria-label={t.name} onClick={() => regie().allerEnCite(t.uid)} {...bulle(<><strong>{t.name}</strong><div className="petit">{t.builtThisTurn ? 'Un ouvrage a été bâti aujourd’hui.' : chantier ? 'On peut bâtir ici aujourd’hui.' : 'Rien d’abordable à bâtir pour l’instant.'}</div></>)}>
-        <img src={t.faction === 'granit' ? '/img/batiments/granit-capitole.webp' : '/img/batiments/ermitage-capitole.webp'} alt="" style={{ objectFit: 'contain' }} />
+        <img src={`/img/batiments/${t.faction}-capitole.webp`} alt="" style={{ objectFit: 'contain' }} />
         {chantier ? (
           <span className="niv" style={{ padding: '0 3px' }}>
             <Icon name="marteau" size={16} />

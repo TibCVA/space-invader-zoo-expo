@@ -11,7 +11,7 @@ import { useSession, useSessionDe } from '../online/session.js';
 import { navigate } from '../router.js';
 import { tempsEcoule } from '../screens/format.js';
 import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
-import { ChoixCousin, ChoixDepart, departLibre, heroDuPrenom, herosLibre, nomDepart } from './maison.js';
+import { ChoixCousin, ChoixDepart, clanLibre, departLibre, heroDuPrenom, herosLibre, nomDepart } from './maison.js';
 import { ChoixFormat, DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
 import { Arrivee, AutreAppareil, garderPrenom, Inviter, MotDuRetour, nomLibre, Prenom, prenomGarde, Tablee, useGeste } from './tablee.js';
@@ -132,8 +132,7 @@ export function EnLigne(): ReactElement {
 
 /** Le premier cousin libre du clan le moins fourni. */
 function parDefaut(salon: PartySalonPayload | null, pris: readonly string[]): { hero: HeroId; faction: FactionId } {
-  const n = (f: FactionId): number => salon?.joueurs.filter((j) => j.faction === f && j.kind !== 'libre').length ?? 0;
-  const faction: FactionId = n('granit') > n('ermitage') ? 'ermitage' : 'granit';
+  const faction = clanLibre(salon?.joueurs.flatMap((j) => (j.faction && j.kind !== 'libre' ? [j.faction] : [])) ?? []);
   return { faction, hero: herosLibre(faction, pris) };
 }
 type Slot = 'P1' | 'P2' | 'P3' | 'P4' | 'P5';

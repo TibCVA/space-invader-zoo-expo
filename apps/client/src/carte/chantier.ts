@@ -4,14 +4,18 @@
  * de terre dans la poussière, l'ancien s'y enfonce, puis tout se fond à nouveau.
  */
 import * as THREE from 'three';
+import type { FactionId } from '@auvergne/engine';
 import type { CleEffet } from '../landing/audio-bridge.js';
 import { ficheBatie, geometrieBatie, matiereBatie, type FicheBatie, type PorteBatie } from '../rendu/batisse.js';
 import type { Particules } from '../rendu/particules.js';
 import type { Effets } from './effets.js';
 import type { Piece } from './lieux.js';
 
-/** L'Ermitage couvre de cuivre vert ce que le Granit couvre d'ardoise : couche de matière, puis ce qui multiplie sa teinte (rangée en racine). */
-const VERT: Readonly<Record<number, readonly [number, number, number]>> = { 6: [0.52, 0.92, 0.72], 1: [0.97, 1, 0.88], 7: [0.86, 0.98, 0.72] };
+/** Chaque clan habille à ses couleurs ce que le Granit couvre d'ardoise : couche de matière, puis ce qui multiplie sa teinte (rangée en racine). */
+const HABITS: Readonly<Partial<Record<FactionId, Readonly<Record<number, readonly [number, number, number]>>>>> = {
+  ermitage: { 6: [0.52, 0.92, 0.72], 1: [0.97, 1, 0.88], 7: [0.86, 0.98, 0.72] },
+  fades: { 6: [1.28, 0.74, 0.46], 1: [0.72, 0.74, 0.9], 3: [0.86, 0.82, 0.96], 7: [0.9, 0.72, 0.86] },
+};
 
 type Sol = (x: number, z: number) => number;
 
@@ -54,8 +58,8 @@ export async function fondre(pieces: readonly Piece[], sol: Sol = () => 0, horsC
       nor[r] = u * c + w * d;
       nor[r + 1] = N[b + 1]!;
       nor[r + 2] = w * c - u * d;
-      const v = p.vert ? VERT[S[b]!] : undefined;
-      for (let e = 0; e < 3; e++) teinte[r + e] = v ? C[b + e]! * v[e]! : C[b + e]!;
+      const v = p.habit && HABITS[p.habit]?.[S[b]!];
+      for (let e = 0; e < 3; e++) teinte[r + e] = v ? Math.min(255, C[b + e]! * v[e]!) : C[b + e]!;
       sorte.set(S.subarray(b, b + 3), r);
       /* le balancement est en unités du modèle : il rapetisse avec lui */
       sorte[r + 3] = S[b + 3]! && Math.max(1, S[b + 3]! * k);

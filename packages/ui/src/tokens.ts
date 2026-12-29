@@ -88,7 +88,16 @@ export const ermitage = {
   light: '#CFC6B4',
 } as const;
 
-export type FactionKey = 'granit' | 'ermitage' | 'neutre';
+/** Cour des Fades. */
+export const fades = {
+  primary: '#4A2A63',
+  accent: '#7E9BB0',
+  copper: '#B8713F',
+  stone: '#26262E',
+  light: '#DCCFE0',
+} as const;
+
+export type FactionKey = 'granit' | 'ermitage' | 'fades' | 'neutre';
 
 /** Teintes par faction, utilisées par les portraits, les blasons et les cadres. */
 export const factionPalette: Readonly<Record<FactionKey, {
@@ -107,6 +116,13 @@ export const factionPalette: Readonly<Record<FactionKey, {
     stone: '#4A5450',
     light: ermitage.light,
     deep: '#132318',
+  },
+  fades: {
+    primary: fades.primary,
+    accent: fades.copper,
+    stone: fades.stone,
+    light: fades.light,
+    deep: '#1C1028',
   },
   neutre: {
     primary: '#5A4128',
@@ -411,6 +427,7 @@ export const tokens = {
   sun,
   granit,
   ermitage,
+  fades,
   factionPalette,
   banners,
   resourceColors,

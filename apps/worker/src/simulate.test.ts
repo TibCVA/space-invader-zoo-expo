@@ -6,7 +6,7 @@ import { DEFAULT_OPTIONS, buildSetup } from './simulate.js';
 
 /** Combien de fois chaque paire (départ, autre chose) revient, rapporté aux parties où ce départ joue. */
 function croiser(players: 2 | 3 | 4 | 5, profiles: BotProfileId[]): Map<string, Set<number>> {
-  const parties = players * combinaisonsDeDeparts(String(DEFAULT_OPTIONS.carte))[players].length * 2 * profiles.length;
+  const parties = players * combinaisonsDeDeparts(String(DEFAULT_OPTIONS.carte))[players].length * 3 * profiles.length;
   const comptes = new Map<string, number>();
   const joue = new Map<string, number>();
   for (let rotation = 0; rotation < parties; rotation++) {
@@ -32,19 +32,19 @@ describe('la rotation des parties', () => {
     it(`à ${String(players)} bannières, chaque départ voit autant chaque siège, chaque clan et chaque profil`, () => {
       const parts = croiser(players, ['prudent', 'equilibre', 'agressif', 'expert']);
       expect([...parts.get('siège')!]).toEqual([1 / players]);
-      expect([...parts.get('clan')!]).toEqual([1 / 2]);
+      expect([...parts.get('clan')!]).toEqual([1 / 3]);
       expect([...parts.get('profil')!]).toEqual([1 / 4]);
     });
   }
 
-  it('à profil unique, dix parties à cinq suffisent à tout croiser', () => {
+  it('à profil unique, quinze parties à cinq suffisent à tout croiser', () => {
     const parts = croiser(5, ['equilibre']);
     expect([...parts.get('siège')!]).toEqual([1 / 5]);
-    expect([...parts.get('clan')!]).toEqual([1 / 2]);
+    expect([...parts.get('clan')!]).toEqual([1 / 3]);
   });
 
   it('et chaque départ reçoit exactement les mêmes héros', () => {
-    const parties = Array.from({ length: 10 }, (_, rotation) => buildSetup({ ...DEFAULT_OPTIONS, players: 5, rotation }).players);
+    const parties = Array.from({ length: 15 }, (_, rotation) => buildSetup({ ...DEFAULT_OPTIONS, players: 5, rotation }).players);
     const listes = START_SETS[5][0]!.map((d) => parties.map((p) => p.find((x) => x.start === d)!.hero).sort());
     for (const l of listes) expect(l).toEqual(listes[0]);
     expect(new Set(listes[0]).size).toBeGreaterThanOrEqual(6);

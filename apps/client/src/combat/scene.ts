@@ -3,7 +3,7 @@ import { etatsDe, lieuDuCombat } from '../logique/combat.js';
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
 import { SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, etageDe, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, segmentHexes, segmentOf, unitDef, isExplored } from '@auvergne/engine';
-import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, GameState, HexCoord, PlayerId, WorldMap, MapObject } from '@auvergne/engine';
+import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, FactionId, GameState, HexCoord, MapObject, PlayerId, WorldMap } from '@auvergne/engine';
 import { clartesDeLave, laveDe, Nappe, SOUFFLES } from '../carte/antre.js';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
 import { mondeDeLEtage, partieDeLEtage, type Etage } from '../carte/etages.js';
@@ -125,6 +125,10 @@ function surPlace(x: number, z: number): boolean {
   const d = Math.hypot(x - CX, z - CZ);
   return d > RAYON_ARENE + 1.6 && d <= 19 && x >= 1 && z >= 1 && x <= COLS - 1 && z <= CZ + 3;
 }
+
+/** Ceux qui crachent de leur place, sans aller au corps, et ceux qui y vont de la griffe. */
+const CRACHEUR = /^(ermitage|fades)_t7/;
+const GRIFFES = /^(ermitage_t3|fades_t4)/;
 
 export class SceneCombat implements Tableau {
   readonly scene = new THREE.Scene();
@@ -364,7 +368,7 @@ export class SceneCombat implements Tableau {
 
   /* ───────────────── Décor ───────────────── */
 
-  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, connue: (o: MapObject) => boolean, siege: boolean, faction: 'granit' | 'ermitage', bati: readonly string[], lac: boolean): Promise<void> {
+  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, connue: (o: MapObject) => boolean, siege: boolean, faction: FactionId, bati: readonly string[], lac: boolean): Promise<void> {
     const x0 = Math.floor(ici.col + 0.5 - CX);
     const z0 = Math.floor(ici.row + 0.5 - CZ);
     const semer = async (toutes: readonly Piece[], x: number, z: number, k = 1): Promise<void> => {
@@ -412,7 +416,7 @@ export class SceneCombat implements Tableau {
     }
   }
 
-  private async dresserObstacles(c: CombatState, faction: 'granit' | 'ermitage'): Promise<void> {
+  private async dresserObstacles(c: CombatState, faction: FactionId): Promise<void> {
     this.assiege = Boolean(c.siege);
     this.place = new Place(faction, rangAssiege(c.obstacles), matiereFeuillage(this.feuilles, 0.04, this.moteur.qualite, true));
     const attente: Promise<void>[] = [];
@@ -1018,7 +1022,7 @@ export class SceneCombat implements Tableau {
     const { coup, qui } = this.realisateur.juger(e, this.combat, fin);
     const milieu = a.groupe.position.clone().lerp(c.groupe.position, tir ? 0.92 : 0.6);
     /* le temps que met chaque coup à porter : l'élan, puis ce qui jaillit de lui */
-    const porte = a.creature.startsWith('ermitage_t7') ? 0.87 : a.creature === 'granit_t7_up' ? 0.72 : 0.37;
+    const porte = CRACHEUR.test(a.creature) ? 0.87 : a.creature === 'granit_t7_up' ? 0.72 : 0.37;
     this.approcher(coup, milieu, tir ? 0.8 + a.groupe.position.distanceTo(c.groupe.position) * 0.095 : porte, [a, c], qui);
     if (tir) {
       const geste = a.fig?.jouer('tir', undefined, this.vitesse) ?? Promise.resolve();
@@ -1027,7 +1031,7 @@ export class SceneCombat implements Tableau {
       const carreau = a.creature.startsWith('granit');
       /* une grosse troupe tire dru : dix traits au plus, l'œil doit pouvoir les suivre */
       const n = Math.min(this.moteur.qualite.nom === 'eco' ? 6 : 10, 3 + Math.round(Math.log2(Math.max(1, a.compte))));
-      await this.effets.volee(this.main(a, c.groupe.position), c.groupe.position, c.h, n, { carreau, couleur: carreau ? 0xffd48a : 0x9be86a });
+      await this.effets.volee(this.main(a, c.groupe.position), c.groupe.position, c.h, n, { carreau, couleur: carreau ? 0xffd48a : a.creature.startsWith('fades') ? 0x8fd0ff : 0x9be86a });
       this.encaisser(c, a, degats, pertes);
       await geste;
       await this.attendre(0.3);
@@ -1036,9 +1040,9 @@ export class SceneCombat implements Tableau {
     }
     const de = a.groupe.position.clone();
     /* la vouivre crache de sa place ; les autres vont au corps */
-    const vers = de.clone().lerp(c.groupe.position, a.creature.startsWith('ermitage_t7') ? -0.12 : 0.34);
-    const charge = /_t5|granit_t6/.test(a.creature);
-    this.bruit(charge ? 'galop' : ELANS[morphologie(a.creature).allure] ?? (/_t3/.test(a.creature) && a.creature.startsWith('ermitage') ? 'griffe' : 'lame'), 0.8, a.groupe.position);
+    const vers = de.clone().lerp(c.groupe.position, CRACHEUR.test(a.creature) ? -0.12 : 0.34);
+    const charge = /_t5|(granit|fades)_t6/.test(a.creature);
+    this.bruit(charge ? 'galop' : ELANS[morphologie(a.creature).allure] ?? (/_t3/.test(a.creature) && a.creature.startsWith('ermitage') || a.creature.startsWith('fades_t4') ? 'griffe' : 'lame'), 0.8, a.groupe.position);
     void this.tween(0.3, (k) => {
       a.groupe.position.lerpVectors(de, vers, k);
       if (charge) this.particules.emettre({ grain: 'poussiere', en: a.groupe.position.clone().add(new THREE.Vector3(0, 0.05, 0)), nombre: 2, couleur: 0xa89878, rayon: 0.12, vitesse: 0.4, duree: 0.9, taille: 0.26 });
@@ -1061,21 +1065,21 @@ export class SceneCombat implements Tableau {
     const de = a.groupe.position.clone().setY(en.y);
     const f = this.effets;
     const port = morphologie(a.creature).allure;
-    if (a.creature.startsWith('ermitage_t7')) {
+    if (CRACHEUR.test(a.creature)) {
       await f.souffler(this.main(a, en), en, VENIN);
       f.exploser(en, 0.45, VENIN);
     } else if (port === 'colosse') f.fracasser(c.groupe.position.clone().setY(this.y0 + 0.1), 0.8);
     else if (port === 'cavalier') {
       f.transpercer(de, en, 1, ACIER);
       this.bruit('masse', 1, c.groupe.position);
-    } else if (port === 'aile' || port === 'rapace' || a.creature.startsWith('ermitage_t3')) {
+    } else if (port === 'aile' || port === 'rapace' || GRIFFES.test(a.creature)) {
       f.entailler(de, en, port === 'aile' ? 0.8 : 0.58, a.camp === 0 ? OR : [0xffffff, 0xff7a5a, 0], true);
       this.bruit('griffe', 1, c.groupe.position);
       /* le Griffon Couronné commande à l'orage de Pamole */
       if (a.creature === 'granit_t7_up') await f.foudre(en.clone().add(new THREE.Vector3(-0.5, 3.4, -0.9)), c.groupe.position.clone().setY(this.y0 + 0.05), [0xffffff, 0x6fb0ff, 0x1c2230]);
-    } else if (a.creature.startsWith('granit_t5')) f.fracasser(c.groupe.position.clone().setY(this.y0 + 0.1), 0.45, 'masse');
+    } else if (/^(granit_t5|fades_t2)/.test(a.creature)) f.fracasser(c.groupe.position.clone().setY(this.y0 + 0.1), 0.45, 'masse');
     else {
-      f.entailler(de, en, 0.58, a.creature.includes('t4') ? OR : a.creature.startsWith('ermitage_t5') ? EAU : ACIER);
+      f.entailler(de, en, 0.58, a.creature.includes('t4') ? OR : /^(ermitage|fades)_t5/.test(a.creature) ? EAU : ACIER);
       if (port === 'robe') this.bruit('masse', 0.6, c.groupe.position);
     }
     if (port !== 'colosse') await this.attendre(0.07);

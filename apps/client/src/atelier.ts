@@ -2,7 +2,11 @@
  * Banc photo (développement seulement, hors du jeu livré) : `tools/lieux3d/voir.mjs` y prend chaque lieu en volume
  * sous la vraie lumière du jeu, `tools/attitudes.mjs` y fait jouer chaque créature et chaque cavalier.
  */
+import type { FactionId } from '@auvergne/engine';
 import * as THREE from 'three';
+import { fondre, oublier } from './carte/chantier.js';
+import { cite } from './carte/cites.js';
+import { DEFENSES } from './cite/plan.js';
 import { Ambiance } from './rendu/ambiance.js';
 import { ficheBatie, reglerMatieres } from './rendu/batisse.js';
 import { attitudesDe, cavalier, morphologie } from './rendu/bestiaire.js';
@@ -213,4 +217,35 @@ async function cavaliers(noms: string[], teinte = '#b03324', site = 48): Promise
   }
   return t.toDataURL('image/jpeg', 0.92);
 }
-Object.assign(window, { detourer, planche, attitudes, cavaliers });
+/** Des cités entières, aux six étapes de leur vie, comme la carte les fond. */
+async function villes(clans: FactionId[], heures: number[] = [0.3]): Promise<string> {
+  const vies = [0, 1, 2, 3, 4, 5].map((n) => ['taverne', ...DEFENSES.slice(0, n), ...['hotel_ville_1', 'hotel_ville_2', 'hotel_ville_3'].slice(0, n), ...(n > 1 ? ['marche', 'guilde_2'] : [])]);
+  const t = document.createElement('canvas');
+  [t.width, t.height] = [COTE * vies.length, COTE * clans.length * heures.length];
+  const g = t.getContext('2d')!;
+  canevas.style.width = canevas.style.height = `${COTE}px`;
+  moteur.redimensionner();
+  let i = 0;
+  for (const f of clans)
+    for (const heure of heures) {
+      ambiance.heure = heure;
+      ambiance.appliquer(true);
+      for (const [j, vie] of vies.entries()) {
+        const l = cite(f, [...vie, ...(j > 3 ? [`${f}_demeure_7`] : []), ...(j > 4 ? [`${f}_capitole`] : [])]);
+        groupe.clear();
+        groupe.add(await fondre(l.pieces));
+        camera.position.set(0, 4.4, 4.4);
+        camera.lookAt(0, 0.55, 0);
+        ambiance.portee = 3;
+        ambiance.suivre(groupe.position);
+        camera.updateMatrixWorld();
+        for (let n = 0; n < 2; n++) moteur.image(0.01);
+        g.drawImage(canevas, j * COTE, i * COTE, COTE, COTE);
+        oublier(groupe);
+      }
+      i++;
+    }
+  return t.toDataURL('image/jpeg', 0.9);
+}
+
+Object.assign(window, { detourer, planche, attitudes, cavaliers, villes });

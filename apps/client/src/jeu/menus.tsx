@@ -15,7 +15,7 @@ import { carteNeuve, chargerEmplacement, derniereEnLigne, effacerLocal, estUnEss
 import { chargerPartie, demarrerPartie, getState, poserNotice } from '../state/store.js';
 import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '../ui/bases.js';
 import { MimiPreside } from './dames.js';
-import { autreFaction, ChoixCousin, ChoixDepart, herosLibre } from './maison.js';
+import { ChoixCousin, ChoixDepart, clanLibre, herosLibre } from './maison.js';
 import { regie } from './regie.js';
 
 export function Page({ titre, children, pied, retour }: { titre: string; children: ReactNode; pied?: ReactNode; retour?: () => void }): ReactElement {
@@ -218,13 +218,12 @@ function gouts(): Gouts {
 }
 type Capitaine = { hero: HeroId; faction: FactionId };
 
-/** Les rivaux : des cousins tirés au sort, un clan après l'autre en commençant par celui d'en face. */
+/** Les rivaux : des cousins tirés au sort, dans les clans les moins servis d'abord. */
 function tirerRivaux(n: number, amis: readonly Capitaine[], de: number): Capitaine[] {
   const out: Capitaine[] = [];
   for (let i = 0; i < n; i++) {
     const tous = [...amis, ...out];
-    const dans = (f: FactionId): number => tous.filter((c) => c.faction === f).length;
-    const faction: FactionId = dans('granit') > dans('ermitage') ? 'ermitage' : dans('ermitage') > dans('granit') ? 'granit' : (de + i) % 2 ? 'granit' : 'ermitage';
+    const faction = clanLibre(tous.map((c) => c.faction), de + i);
     out.push({ faction, hero: herosLibre(faction, tous.map((c) => c.hero), de + 5 * i) });
   }
   return out;
@@ -276,7 +275,7 @@ export function NouvellePartie(): ReactElement {
     if (parti) return;
     if (!dernier) {
       const la = [...elus, choix];
-      const f = autreFaction(choix.faction);
+      const f = clanLibre(la.map((e) => e.faction), de);
       setElus(la);
       setChoix({ faction: f, hero: herosLibre(f, la.map((e) => e.hero)) });
       document.querySelector('.page>.corps')?.scrollTo({ top: 0 });

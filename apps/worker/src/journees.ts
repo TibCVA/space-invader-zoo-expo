@@ -11,7 +11,7 @@
  * et ce qu'une bannière fait réellement de ses journées.
  */
 import { START_KEYS } from '@auvergne/map';
-import { heroesOf } from '@auvergne/content';
+import { FACTION_IDS, heroesOf } from '@auvergne/content';
 import { RESOURCE_VALUE, armyPower, createGame, isFootprintBlocked, isPassable, playerIncomeOf, stepCost, type ArmyStack, type FactionId, type GameEvent, type GameSetup, type GameState, type HeroInstance, type PlayerId, type ResourceKey, type StartKey, type WorldMap } from '@auvergne/engine';
 import { estimateBattle, finirLeTour, profileArmy, resetBotMemory, runBotTurn } from '@auvergne/bots';
 
@@ -69,7 +69,8 @@ const seul = args.includes('--departs');
 const [nb = seul ? '10' : '2', jours = seul ? '28' : '21'] = args.filter((a) => a !== '--departs');
 brancher(carte);
 
-const autre = (f: FactionId): FactionId => (f === 'granit' ? 'ermitage' : 'granit');
+/** Le clan du voisin : le suivant dans la liste. */
+const autre = (f: FactionId): FactionId => FACTION_IDS[(FACTION_IDS.indexOf(f) + 1) % FACTION_IDS.length]!;
 /** Chaque tour de P1, avant et après. `muet` : le voisin passe son tour, et personne ne le prendra. */
 function* tours(graine: number, faction: FactionId, heros: number, departs: readonly [StartKey, StartKey], muet: boolean): Generator<{ avant: GameState; apres: GameState; events: GameEvent[] }, void, void> {
   resetBotMemory();
@@ -103,7 +104,7 @@ function jourApresJour(): void {
   for (let graine = 1; graine <= Number(nb); graine++) {
     for (let k = 0; k < START_KEYS.length; k++) {
       const monde = carte.buildWorld(graine * 7919);
-      for (const { avant: g, events } of tours(graine * 7919, (k + graine) % 2 ? 'granit' : 'ermitage', k + graine, [START_KEYS[k]!, START_KEYS[(k + 2) % 5]!], false)) {
+      for (const { avant: g, events } of tours(graine * 7919, FACTION_IDS[(k + graine) % 3]!, k + graine, [START_KEYS[k]!, START_KEYS[(k + 2) % 5]!], false)) {
         const h = g.players.P1.heroes.map((u) => g.heroes[u]!).filter(Boolean).sort((a, b) => armyPower(b.army) - armyPower(a.army))[0];
         if (!h) continue;
         const un = offre(g, monde, h, h.movementMax);
@@ -135,7 +136,7 @@ function parDepart(): void {
     START_KEYS.forEach((depart, d) => {
       let visites = 0;
       let victoires = 0;
-      for (const { avant, apres: g, events } of tours(n * 7919, n % 2 ? 'granit' : 'ermitage', n >> 1, [depart, loin(depart)], true)) {
+      for (const { avant, apres: g, events } of tours(n * 7919, FACTION_IDS[n % 3]!, n >> 1, [depart, loin(depart)], true)) {
         visites += combien(events, 'ObjectVisited');
         victoires += gagnes(events);
         if (avant.turn % 7 !== 0) continue;

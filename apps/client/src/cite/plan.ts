@@ -1,5 +1,5 @@
 /**
- * Le plan des cités : deux bourgs peints, chacun en largeur et en hauteur, et la
+ * Le plan des cités : trois bourgs peints, chacun en largeur et en hauteur, et la
  * place de chaque ouvrage sur sa terrasse. Tout est en pixels de la peinture :
  * `x, y` = le pied du bâtiment, `w` = sa largeur.
  */
@@ -49,6 +49,10 @@ const feu = (x: number, y: number, w: number): Place => ({ x, y, w, fumee: true 
 const ici = (x: number, y: number, w: number): Place => ({ x, y, w });
 
 const mur = (des: number, ...pts: Courtine['pts']): Courtine => ({ pts, des });
+
+/** Une terrasse ronde : centre et rayons. */
+const rond = (cx: number, cy: number, rx: number, ry: number): [number, number][] =>
+  Array.from({ length: 24 }, (_, i) => [Math.round(cx + rx * Math.cos((i * Math.PI) / 12)), Math.round(cy + ry * Math.sin((i * Math.PI) / 12))]);
 
 const PLANS: Record<string, Plan> = {
   granit: {
@@ -346,6 +350,128 @@ const PLANS: Record<string, Plan> = {
     cheminees: [],
     vols: [{ x: 760, y: 420, z: 36, r: 2.6 }],
   },
+  /* la Cour des Fades : une grotte, dix-sept terrasses rondes, la cascade au fond et un ruisseau qui sort par la porte */
+  fades: {
+    l: 1920,
+    h: 1080,
+    repos: 0.03,
+    places: {
+      hotel: ici(1067, 327, 290),
+      guilde: ici(917, 215, 150),
+      fades_berceau: ici(1214, 247, 190),
+      demeure_3: ici(720, 266, 195),
+      demeure_6: ici(798, 363, 240),
+      capitaine: ici(1510, 365, 180),
+      taverne: feu(1352, 428, 205),
+      demeure_4: ici(435, 483, 250),
+      marche: ici(1004, 489, 245),
+      demeure_5: ici(794, 555, 280),
+      demeure_2: ici(492, 620, 300),
+      fades_lavoir: ici(1404, 617, 270),
+      fades_champignonniere: ici(849, 710, 290),
+      forge: feu(1370, 738, 195), ecuries: ici(1510, 738, 172),
+      halle_sel: ici(436, 818, 195), caravanserail: feu(610, 834, 200),
+      demeure_1: feu(820, 928, 315),
+      demeure_7: ici(1317, 885, 310),
+      fades_porte_eau: ici(1077, 977, 280),
+    },
+    sols: [
+      rond(942, 200, 105, 18), rond(727, 249, 98, 19), rond(1202, 229, 108, 20), rond(1067, 301, 125, 29), rond(800, 334, 136, 31), rond(1507, 338, 112, 29),
+      rond(1352, 397, 110, 32), rond(435, 444, 117, 41), rond(1004, 446, 153, 44), rond(794, 519, 138, 38), rond(494, 576, 152, 46), rond(1412, 567, 166, 52),
+      rond(847, 665, 156, 50), rond(1442, 703, 152, 52), rond(524, 780, 185, 68), rond(820, 870, 173, 62), rond(1317, 822, 155, 70), rond(1082, 945, 156, 70),
+    ],
+    murs: [
+      { dessin: 'palissade', p: ici(1077, 977, 270), des: 0, jusque: 1 },
+      { dessin: 'bastion-fades', p: ici(398, 910, 125), des: 1, jusque: 1, rang: 914 },
+      { dessin: 'bastion-fades', p: ici(798, 966, 135), des: 1, jusque: 1, rang: 968 },
+      { dessin: 'bastion-fades', p: ici(1374, 966, 135), des: 1, jusque: 1, rang: 968 },
+      { dessin: 'tours', p: ici(1077, 977, 270), des: 2 },
+      { dessin: 'bastion-fades', p: ici(400, 914, 165), des: 2, rang: 916 },
+      { dessin: 'bastion-fades', p: ici(622, 946, 165), des: 2, rang: 948 },
+      { dessin: 'bastion-fades', p: ici(800, 970, 170), des: 2, rang: 971 },
+      { dessin: 'bastion-fades', p: ici(1372, 970, 170), des: 2, rang: 971 },
+      { dessin: 'bastion-fades', p: ici(1534, 892, 160), des: 2, rang: 904 },
+      { dessin: 'donjon-citadelle', p: ici(1140, 880, 125), des: 3, jusque: 3, rang: 924 },
+      { dessin: 'bastion-fades', p: ici(308, 690, 125), des: 3, rang: 694 },
+      { dessin: 'bastion-fades', p: ici(648, 690, 125), des: 3, rang: 694 },
+      { dessin: 'donjon-chateau', p: ici(1136, 886, 190), des: 4, rang: 924 },
+      { dessin: 'bastion-fades', p: ici(616, 238, 90), des: 4, rang: 240 },
+      { dessin: 'bastion-fades', p: ici(1332, 262, 95), des: 4, rang: 264 },
+      { dessin: 'bastion-fades', p: ici(1628, 318, 105), des: 4, rang: 322 },
+    ],
+    courtines: [
+      mur(0, [0, 760, 64], [192, 852, 74], [398, 904, 78], [622, 938, 82], [798, 960, 84], [960, 900, 76]),
+      mur(0, [1194, 974, 82], [1374, 962, 82], [1534, 884, 76], [1728, 810, 70], [1920, 716, 62]),
+      mur(3, [308, 686, 52], [648, 686, 52]),
+      mur(4, [616, 236, 38], [832, 212, 36]),
+      mur(4, [1332, 258, 40], [1482, 300, 42], [1628, 314, 44]),
+    ],
+    garnison: { taille: 62, en: [[752, 1000], [812, 1008], [692, 992], [874, 1000], [632, 988], [934, 992], [572, 1000]] },
+    sentiers: [
+      { taille: 32, pts: [[954, 562], [1030, 574], [1117, 602], [1204, 606], [1258, 640]] },
+      { taille: 44, pts: [[388, 836], [522, 845], [662, 826]] },
+      { taille: 32, pts: [[882, 466], [992, 488], [1128, 466]] },
+      { taille: 36, pts: [[1312, 716], [1442, 752], [1572, 722]] },
+    ],
+    cheminees: [],
+    vols: [{ x: 492, y: 120, z: 60, r: 3 }],
+  },
+  'fades-portrait': {
+    l: 1024,
+    h: 1820,
+    places: {
+      hotel: ici(615, 504, 250),
+      guilde: ici(738, 396, 130),
+      demeure_3: ici(488, 430, 185),
+      demeure_6: ici(350, 547, 210),
+      demeure_4: ici(862, 599, 235),
+      fades_berceau: ici(483, 657, 235),
+      demeure_2: ici(212, 723, 235),
+      taverne: feu(664, 742, 145), marche: ici(808, 742, 150),
+      demeure_5: ici(360, 836, 265),
+      forge: feu(112, 918, 130), ecuries: ici(226, 920, 130),
+      fades_lavoir: ici(664, 965, 215), capitaine: ici(818, 958, 125),
+      halle_sel: ici(152, 1125, 165), caravanserail: feu(310, 1125, 165),
+      demeure_7: ici(780, 1160, 318),
+      demeure_1: feu(562, 1341, 218), fades_champignonniere: ici(740, 1337, 210),
+      fades_porte_eau: ici(520, 1482, 240),
+    },
+    sols: [
+      rond(716, 380, 90, 19), rond(492, 411, 105, 21), rond(615, 478, 117, 28), rond(352, 517, 125, 32), rond(862, 568, 124, 34), rond(483, 620, 128, 40),
+      rond(212, 688, 125, 38), rond(738, 710, 151, 40), rond(360, 794, 143, 45), rond(170, 875, 122, 52), rond(725, 908, 158, 62), rond(232, 1076, 168, 62),
+      rond(780, 1098, 184, 67), rond(640, 1278, 200, 74), rond(524, 1430, 136, 66),
+    ],
+    murs: [
+      { dessin: 'palissade', p: ici(520, 1482, 232), des: 0, jusque: 1 },
+      { dessin: 'bastion-fades', p: ici(214, 1412, 110), des: 1, jusque: 1, rang: 1415 },
+      { dessin: 'bastion-fades', p: ici(782, 1428, 110), des: 1, jusque: 1, rang: 1430 },
+      { dessin: 'tours', p: ici(520, 1482, 232), des: 2 },
+      { dessin: 'bastion-fades', p: ici(216, 1416, 145), des: 2, rang: 1418 },
+      { dessin: 'bastion-fades', p: ici(410, 1420, 140), des: 2, rang: 1422 },
+      { dessin: 'bastion-fades', p: ici(780, 1432, 145), des: 2, rang: 1434 },
+      { dessin: 'donjon-citadelle', p: ici(392, 1342, 105), des: 3, jusque: 3, rang: 1380 },
+      { dessin: 'bastion-fades', p: ici(60, 996, 100), des: 3, rang: 1000 },
+      { dessin: 'bastion-fades', p: ici(338, 992, 100), des: 3, rang: 998 },
+      { dessin: 'donjon-chateau', p: ici(388, 1348, 160), des: 4, rang: 1380 },
+      { dessin: 'bastion-fades', p: ici(822, 470, 85), des: 4, rang: 474 },
+      { dessin: 'bastion-fades', p: ici(330, 436, 80), des: 4, rang: 440 },
+    ],
+    courtines: [
+      mur(0, [0, 1348, 64], [214, 1406, 68], [414, 1412, 66]),
+      mur(0, [622, 1476, 70], [782, 1424, 68], [1024, 1334, 62]),
+      mur(3, [60, 992, 44], [338, 988, 44]),
+      mur(4, [822, 466, 36], [1024, 520, 38]),
+      mur(4, [212, 480, 34], [330, 432, 32], [420, 396, 30]),
+    ],
+    garnison: { taille: 58, en: [[470, 1510], [532, 1522], [408, 1500], [594, 1524], [346, 1490], [652, 1510], [440, 1540]] },
+    sentiers: [
+      { taille: 32, pts: [[300, 916], [370, 940], [450, 966], [548, 962]] },
+      { taille: 38, pts: [[120, 1128], [230, 1138], [340, 1126]] },
+      { taille: 30, pts: [[620, 740], [738, 750], [860, 738]] },
+    ],
+    cheminees: [],
+    vols: [{ x: 260, y: 260, z: 60, r: 2.4 }],
+  },
 };
 
 export function planDe(f: FactionId, portrait: boolean): Plan {
@@ -354,8 +480,8 @@ export function planDe(f: FactionId, portrait: boolean): Plan {
 
 export const DEFENSES = ['palissade', 'rempart', 'tours', 'citadelle', 'chateau'];
 
-/** Le dessin des courtines à ce niveau de défense : du bois, puis la pierre du Granit ou les racines de l'Ermitage. */
-export const panDe = (f: FactionId, niveau: number): string => (niveau < 1 ? 'enceinte-palissade' : f === 'ermitage' ? 'enceinte-racines' : 'enceinte-rempart');
+/** Le dessin des courtines à ce niveau de défense : du bois, puis la pierre du Granit, les racines de l'Ermitage ou le granite sombre des Fades. */
+export const panDe = (f: FactionId, niveau: number): string => (niveau < 1 ? 'enceinte-palissade' : f === 'fades' ? 'enceinte-fades' : f === 'ermitage' ? 'enceinte-racines' : 'enceinte-rempart');
 
 /** Emplacement d'un bâtiment (clef du plan) ; `null` pour les ouvrages de défense, qui font le tour. */
 export function placeDe(id: BuildingId): string | null {

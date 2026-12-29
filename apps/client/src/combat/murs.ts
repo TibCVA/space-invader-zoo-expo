@@ -1,7 +1,7 @@
 /** Palissades, remparts, tours et portes : bois et maçonnerie appareillés dans le shader, brèches comprises. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { CombatObstacle } from '@auvergne/engine';
+import type { CombatObstacle, FactionId } from '@auvergne/engine';
 import { coussin } from '../carte/foret.js';
 import { habiller } from '../rendu/communs.js';
 import { alea } from '../carte/relief.js';
@@ -180,16 +180,17 @@ export class Place {
   private readonly vert: boolean;
 
   constructor(
-    faction: 'granit' | 'ermitage',
+    faction: FactionId,
     readonly rang: number,
     private readonly feuillage: THREE.Material,
   ) {
     const vert = (this.vert = faction === 'ermitage');
-    this.pierre = matierePierre({ horsCarte: true, teinte: vert ? 0x7e8068 : 0x9b968c, mousse: vert ? 0.95 : 0.5 });
-    this.toit = matiereArdoise(rang < 2 && !vert ? 0x5d4c3a : vert ? 0x2b6b60 : 0x46505c);
+    const fade = faction === 'fades';
+    this.pierre = matierePierre({ horsCarte: true, teinte: vert ? 0x7e8068 : fade ? 0x716c78 : 0x9b968c, mousse: vert ? 0.95 : fade ? 0.7 : 0.5 });
+    this.toit = matiereArdoise(rang < 2 && !vert ? 0x5d4c3a : vert ? 0x2b6b60 : fade ? 0x8a4e30 : 0x46505c);
     this.pieu = matierePieu(vert ? 0xa08058 : 0x7a5a3c, 0.62);
     this.poutre = matierePieu(rang < 2 ? 0x8a6a48 : 0x6f5538);
-    this.etoffe = habiller(new THREE.MeshStandardMaterial({ color: vert ? 0x1f7f78 : 0x9c1f1a, roughness: 0.85, side: THREE.DoubleSide }), { neige: false, horsCarte: true });
+    this.etoffe = habiller(new THREE.MeshStandardMaterial({ color: vert ? 0x1f7f78 : fade ? 0x5a2f80 : 0x9c1f1a, roughness: 0.85, side: THREE.DoubleSide }), { neige: false, horsCarte: true });
   }
 
   private pose(g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {

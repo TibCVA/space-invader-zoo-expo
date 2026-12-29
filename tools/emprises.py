@@ -21,6 +21,8 @@ for f in sorted((RACINE / "public/img/batiments").glob("*.webp")):
     n = a.shape[0]
     # l'ombre bleutée peinte sous le dessin est effacée au rendu : elle ne compte pas
     ombre = (a[..., 2] - 1.25 * np.maximum(a[..., 0], a[..., 1]) > 0.03) & (np.arange(n)[:, None] / n > 0.55)
+    if f.stem.startswith("fades-"):  # dessins livrés sans ombre : ce bleu est de l'eau ou de l'améthyste
+        ombre[:] = False
     plein = (a[..., 3] > 0.5) & ~ombre
     q = 32
     blocs = plein.reshape(128, n // 128, 128, n // 128).mean((1, 3)) > 0.4

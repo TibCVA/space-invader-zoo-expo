@@ -44,7 +44,7 @@ export function imageDuLieu(o: MapObject): string {
     return `/img/carte/${r ? `ressource-${r}` : 'ressource'}.webp`;
   }
   if (o.kind === 'demeure') {
-    const c = /^(granit|ermitage)_t(\d)/.exec(String(o.data['creature'] ?? ''));
+    const c = /^(granit|ermitage|fades)_t(\d)/.exec(String(o.data['creature'] ?? ''));
     if (c) return `/img/batiments/${c[1]}-demeure-${c[2]}.webp`;
   }
   if (o.data['portail']) return `/img/carte/${o.uid.startsWith('P_') ? 'descente' : 'remontee'}.webp`;

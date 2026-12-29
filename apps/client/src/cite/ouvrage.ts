@@ -92,8 +92,10 @@ export interface Pose {
   pied: THREE.Vector2;
   rang: number;
   opacite?: number;
-  /** toits de cuivre verdi */
-  vert?: boolean;
+  /** couleur du cuivre dont le clan couvre les toits d'ardoise */
+  cuivre?: readonly [number, number, number];
+  /** ce que la peinture gagne en clarté : les ouvrages communs, peints pour le plein jour, s'éteindraient dans une grotte */
+  clair?: number;
 }
 
 export class Ouvrage {
@@ -117,26 +119,26 @@ export class Ouvrage {
     geo: THREE.BufferGeometry,
     map: THREE.Texture,
     relief: THREE.Texture | undefined,
-    { large, lumiere, pied, rang, opacite = 1, vert }: Pose,
+    { large, lumiere, pied, rang, opacite = 1, cuivre, clair = 1 }: Pose,
   ) {
     this.large = large;
     this.forme = silhouette(map);
-    this.u = { ...(lumiere as unknown as Record<string, THREE.IUniform>), map: { value: map }, uRelief: { value: relief ?? null }, uBosse: { value: relief ? 0.24 : 0 }, uPied: { value: pied }, uSurvol: { value: 0 }, uBati: { value: 1 }, uOpacite: { value: opacite }, uNuit: communs.uNuit, uEau: { value: 0 }, uBande: { value: 0 }, uToits: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector4(...((vert ? TOITS[dessin]?.[i] : undefined) ?? [0, 0, 0, 0]))) } };
+    this.u = { ...(lumiere as unknown as Record<string, THREE.IUniform>), map: { value: map }, uRelief: { value: relief ?? null }, uBosse: { value: relief ? 0.24 : 0 }, uPied: { value: pied }, uSurvol: { value: 0 }, uBati: { value: 1 }, uOpacite: { value: opacite }, uNuit: communs.uNuit, uEau: { value: 0 }, uBande: { value: 0 }, uToits: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector4(...((cuivre ? TOITS[dessin]?.[i] : undefined) ?? [0, 0, 0, 0]))) }, uCuivre: { value: new THREE.Vector3(...(cuivre ?? [1, 1, 1])) }, /* les dessins des Fades arrivent sans ombre peinte : leur eau et leurs violets restent */ uNet: { value: /fades/.test(dessin) ? 1 : 0 }, uClair: { value: clair } };
     const m = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: opacite >= 1,
       uniforms: this.u,
       vertexShader: /* glsl */ `varying vec2 vToile; varying float vFace; uniform sampler2D uRelief; uniform float uBosse; void main(){ vToile=uv; vFace=normal.x; vec2 r=texture2D(uRelief,uv).rg; vec3 p=position+vec3(0.,${Math.sin(PLONGEE).toFixed(4)},${Math.cos(PLONGEE).toFixed(4)})*(r.r-.5)*uBosse*smoothstep(0.,.5,r.g); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
-      fragmentShader: /* glsl */ `varying vec2 vToile; varying float vFace; uniform sampler2D map,uRelief; uniform vec2 uPied; uniform float uSurvol,uBati,uOpacite,uNuit,uEau,uBande; uniform vec4 uToits[3]; ${GLSL_CIEL}
+      fragmentShader: /* glsl */ `varying vec2 vToile; varying float vFace; uniform sampler2D map,uRelief; uniform vec2 uPied; uniform float uSurvol,uBati,uOpacite,uNuit,uEau,uBande,uNet,uClair; uniform vec3 uCuivre; uniform vec4 uToits[3]; ${GLSL_CIEL}
         void main(){ vec2 p=vToile; vec4 t=texture2D(map,p);
           /* bannières peintes : le rouge vif flotte */
           float dr=smoothstep(.12,.3,t.r-max(t.g,t.b)*1.7)*smoothstep(.45,.75,p.y); if(dr>.01) t=mix(t,texture2D(map,p+vec2(sin(uT*3.4+p.x*46.)*.0016,sin(uT*4.1+p.x*60.)*.0042)),dr);
           vec2 r=texture2D(uRelief,p).rg; float w=fwidth(t.a)*.7+.02; float a=smoothstep(.5-w,.5+w,t.a);
           float ras=1.-smoothstep(.03,.24,p.y); a*=mix(1.,smoothstep(.03,.34,r.g+(bruit(p*46.)-.5)*.16),ras*(1.-uBande)); a*=mix(1.,smoothstep(-.02,.03,p.y-bruit(vec2(p.x*31.+uPied.x*90.,p.y*9.))*.1),uBande);
           float front=uBati*1.12-.06; float g=p.y+(bruit(p*24.)-.5)*.09; bool bois=uBati<1.&&g>front;
-          vec3 c=t.rgb/max(t.a,.75); a*=1.-smoothstep(.012,.05,c.b-1.25*max(c.r,c.g))*smoothstep(.55,.4,p.y);
-          /* l'ardoise tourne au cuivre verdi */
-          for(int i=0;i<3;i++){ vec4 q=uToits[i]; if(q.z<=0.) break; float v=(1.-p.y-q.y)/(q.w-q.y); float k=smoothstep(-.03,.03,v)*smoothstep(1.,.92,v)*smoothstep(1.,.88,abs(p.x-q.x)/(q.z*(.16+.84*v))); float y=dot(c,vec3(.3,.59,.11)); c=mix(c,vec3(.45,1.2,1.05)*y*1.15,k*smoothstep(-.42,-.1,(c.b-c.r)/max(y,.06))); }
+          vec3 c=t.rgb/max(t.a,.75); a*=1.-smoothstep(.012,.05,c.b-1.25*max(c.r,c.g))*smoothstep(.55,.4,p.y)*(1.-uNet);
+          /* l'ardoise tourne au cuivre du clan */
+          for(int i=0;i<3;i++){ vec4 q=uToits[i]; if(q.z<=0.) break; float v=(1.-p.y-q.y)/(q.w-q.y); float k=smoothstep(-.03,.03,v)*smoothstep(1.,.92,v)*smoothstep(1.,.88,abs(p.x-q.x)/(q.z*(.16+.84*v))); float y=dot(c,vec3(.3,.59,.11)); c=mix(c,uCuivre*y*1.15,k*smoothstep(-.42,-.1,(c.b-c.r)/max(y,.06))); }
           /* le mur enjambe la rivière : des arches basses, l'eau sombre dessous */
           if(uEau>0.){ vec2 q=vec2((fract(p.x*2.)-.5)*1.5,p.y/.46); float d=length(q)-.62; if(d<0.){ gl_FragColor=vec4(vec3(.012,.02,.026),uBati*uOpacite*mix(.35,.86,smoothstep(.1,.42,p.y))); return; } c*=mix(.45,1.,smoothstep(0.,.1,d)); a=max(a,step(p.y,.2)*smoothstep(.3,.02,d)); }
           /* l'échafaudage se dresse d'abord, la pierre le rattrape */
@@ -145,7 +147,7 @@ export class Ouvrage {
           if(a<.02) discard; c*=mix(.5,1.,smoothstep(0.,.3,r.g)); 
           vec2 e=vec2(1./150.,0.); vec2 d=vec2(texture2D(uRelief,p+e.xy).r-texture2D(uRelief,p-e.xy).r,texture2D(uRelief,p+e.yx).r-texture2D(uRelief,p-e.yx).r); vec3 n=normalize(vec3(-clamp(d,-.2,.2)*3.4,1.));
           float jour=dot(n,uJour); float l=dot(c,vec3(.3,.59,.11));
-          vec3 o=mix(vec3(l),c,.94)*uTeinte*(.8+.42*jour);
+          vec3 o=mix(vec3(l),c,.94)*uTeinte*uClair*(.8+.42*jour);
           o*=1.+.24*vFace*uJour.x; o*=ombreNuage(uPied); o*=mix(.66,1.,smoothstep(0.,.2,p.y));
           float ch=smoothstep(.45,.8,c.r)*smoothstep(.3,.5,c.r-c.b)*smoothstep(.31,.43,1.-c.g/max(c.r,.01)); float ve=smoothstep(.12,.4,min(c.g,c.b)-c.r); float vac=.85+.3*bruit(vec2(uT*4.+p.x*9.,p.y*9.+uPied.x*50.));
           o+=c*vec3(1.,.72,.42)*ch*vac*(.08+uFeux*1.9)+c*ve*(.15+uFeux*1.1)*(.8+.3*sin(uT*1.7+p.y*14.));

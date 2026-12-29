@@ -1,7 +1,7 @@
 /** Le codex du Forez : tout ce qu'on peut croiser, recruter, porter ou subir. */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ANECDOTES, ANECDOTE_TREVE, ARTIFACT_LIST, BUILDING_LIST, COUSINS, CREATURE_LIST, DOYENNES, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
-import { REGLES_DU_JOUR, numberWord, prixDuChantier, regles as reglesDe, spellDef, type CreatureDef, type Regles } from '@auvergne/engine';
+import { REGLES_DU_JOUR, numberWord, prixDuChantier, regles as reglesDe, spellDef, type CreatureDef, type FactionId, type Regles } from '@auvergne/engine';
 import { effetTexte } from '../logique/effets.js';
 import { specialiteDe } from '../logique/specialites.js';
 import { RANGS } from '../screens/format.js';
@@ -35,7 +35,7 @@ interface Notice {
   corps: () => ReactNode;
 }
 const plat = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const maison = (f: string): string => (f === 'granit' || f === 'ermitage' ? FACTIONS[f].name : 'Sans maison');
+const maison = (f: string): string => (f in FACTIONS ? FACTIONS[f as FactionId].name : 'Sans maison');
 const clan = (c: CreatureDef): string => (c.unique ? 'Il n’y en a qu’un' : c.faction === 'neutre' ? 'Bête d’En-Bas' : maison(c.faction));
 const Peint = (p: { src: string; h?: number }): ReactElement => <img src={p.src} alt="" loading="lazy" style={{ height: p.h ?? 86, width: '100%', objectFit: 'contain', filter: 'drop-shadow(0 4px 8px #000)' }} />;
 

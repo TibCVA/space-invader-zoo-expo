@@ -287,6 +287,25 @@ f('bete_serpent', dessin='bete_serpent', membres=[(330, 760, 330, 915, 150, 0), 
 f('bete_silure', dessin='bete_silure', membres=[(390, 640, 293, 914, 90, 0), (690, 640, 792, 853, 80, .5)])
 f('bete_souffle', dessin='bete_souffle', membres=[(290, 650, 244, 820, 36, 0), (340, 680, 317, 806, 32, .5), (512, 760, 590, 905, 40, .85), (707, 780, 805, 915, 40, .35)])
 
+# — les Fades (vague 5) : l'améthyste de leurs étoffes prend la couleur de la maison —
+for _n, _m in {
+    't1': [(340, 720, 250, 910, 75, 0), (650, 730, 690, 900, 75, .5)],
+    't1_up': [(330, 740, 285, 915, 75, 0), (720, 740, 770, 900, 75, .5)],
+    't2': [(310, 680, 240, 915, 80, 0), (680, 660, 730, 850, 75, .5)],
+    't2_up': [(320, 690, 240, 915, 80, 0), (720, 680, 780, 860, 75, .5)],
+    't3': [(230, 800, 190, 915, 45, 0), (800, 790, 850, 910, 48, .5)],
+    't3_up': [(250, 810, 225, 915, 45, 0), (770, 800, 810, 910, 48, .5)],
+    't4': [(400, 560, 245, 915, 62, 0), (640, 560, 690, 890, 70, .5)],
+    't4_up': [(420, 580, 300, 915, 62, 0), (640, 590, 715, 885, 62, .5)],
+    't5': [(330, 560, 220, 900, 48, 0), (460, 570, 485, 880, 46, .5), (680, 560, 665, 920, 52, .85), (840, 530, 810, 720, 44, .35)],
+    't5_up': [(350, 600, 225, 890, 50, 0), (440, 600, 485, 865, 48, .5), (690, 560, 670, 920, 54, .85), (820, 580, 905, 890, 50, .35)],
+    't6': [(320, 690, 215, 905, 38, 0), (410, 700, 445, 880, 36, .5), (620, 620, 570, 920, 40, .85), (720, 620, 850, 900, 40, .35)],
+    't6_up': [(300, 740, 270, 900, 46, 0), (420, 780, 470, 875, 42, .5), (640, 660, 620, 918, 50, .85), (760, 670, 815, 895, 46, .35)],
+    't7': [(190, 690, 180, 850, 75, 0), (450, 740, 525, 915, 90, .5), (830, 770, 865, 865, 70, 0)],
+    't7_up': [(185, 690, 175, 825, 75, 0), (470, 720, 510, 910, 95, .5), (840, 770, 880, 855, 70, 0)],
+}.items():
+    f(f'fades_{_n}', dessin=f'fades_{_n}', membres=_m, violet=0.26, **({} if _n == 't7' else {'teint': [('violet', None)]}))
+
 
 def _vague5():
     """Leurs coups et leurs chutes, dès qu'ils sont livrés."""
@@ -296,10 +315,12 @@ def _vague5():
         if a in FIGURES and b in ('garde', 'frappe', 'chute'):
             de = FIGURES[a]
             nom = f'{a}_{b}'
-            f(nom, **{**dict(dessin=dessin, vague=5, comme=a, taille={'garde': 640, 'frappe': 512, 'chute': 448}[b], **{k: de[k] for k in ('lueur', 'miroir') if k in de}), **RETOUCHES.get(nom, {})})
+            f(nom, **{**dict(dessin=dessin, vague=5, comme=a, taille={'garde': 640, 'frappe': 512, 'chute': 448}[b], **{k: de[k] for k in ('lueur', 'miroir', 'teint', 'violet') if k in de}), **RETOUCHES.get(nom, {})})
+        elif a == 'cavalier':
+            f(f'heros_{b}', **{**dict(dessin=dessin, vague=5, teint=[('violet', None)], violet=0.26), **RETOUCHES.get(f'heros_{b}', {})})
 
 
-for _n in [n for n in FIGURES if n.startswith('bete_')]:
+for _n in [n for n in FIGURES if n.startswith(('bete_', 'fades_'))]:
     FIGURES[_n]['vague'] = 5
 
 ERMITAGE = ('anastasia', 'mathilde', 'agathe', 'roxane', 'jean', 'alice', 'ines', 'gustave', 'come', 'lise')

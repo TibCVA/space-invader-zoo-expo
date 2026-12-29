@@ -18,6 +18,13 @@ const B: Record<string, Morphologie> = {
   ermitage_t5: { allure: 'quadrupede', hauteur: 2 },
   ermitage_t6: { allure: 'colosse', hauteur: 2.25 },
   ermitage_t7: { allure: 'serpent', hauteur: 2.3 },
+  fades_t1: { allure: 'bipede', hauteur: 1.28 },
+  fades_t2: { allure: 'bipede', hauteur: 1.42 },
+  fades_t3: { allure: 'robe', hauteur: 1.42 },
+  fades_t4: { allure: 'bipede', hauteur: 1.58 },
+  fades_t5: { allure: 'quadrupede', hauteur: 1.85 },
+  fades_t6: { allure: 'cavalier', hauteur: 2.15 },
+  fades_t7: { allure: 'quadrupede', hauteur: 2.45 },
   bete_souffle: { allure: 'quadrupede', hauteur: 0.95 },
   bete_chien: { allure: 'quadrupede', hauteur: 1.3 },
   bete_mouton: { allure: 'quadrupede', hauteur: 1.35 },
@@ -62,10 +69,11 @@ export const MONTURES: Record<HeroId, number> = {
   jules: 0.98,
 };
 
+/** La figure prêtée à qui n'a pas la sienne, et sa hauteur sur la carte. */
+const PRETEE: Record<FactionId, readonly [string, number]> = { granit: ['granit_t6_up', 1.66], ermitage: ['heros_ermitage', 1.56], fades: ['fades_t6', 1.66] };
 /** La figure d'un héros monté : la sienne si elle est peinte, sinon celle de son clan. */
 export function cavalier(heros: HeroId, clan: FactionId, enBataille: boolean): { nom: string; morpho: Morphologie } {
   const nom = `heros_${heros}`;
-  const granit = clan === 'granit';
-  const hauteur = nom in ANATOMIES ? (enBataille ? 1.36 : 1.62) * (MONTURES[heros] ?? 1) : enBataille ? 1.36 : granit ? 1.66 : 1.56;
-  return { nom: nom in ANATOMIES ? nom : granit ? 'granit_t6_up' : 'heros_ermitage', morpho: { allure: 'cavalier', hauteur } };
+  const hauteur = nom in ANATOMIES ? (enBataille ? 1.36 : 1.62) * (MONTURES[heros] ?? 1) : enBataille ? 1.36 : PRETEE[clan][1];
+  return { nom: nom in ANATOMIES ? nom : PRETEE[clan][0], morpho: { allure: 'cavalier', hauteur } };
 }

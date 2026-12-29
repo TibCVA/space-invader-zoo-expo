@@ -155,7 +155,7 @@ export class Regie {
     if (derniereEnLigne() !== null || partieReprenable()) this.devancer();
     try {
       const { SceneCite, vitrine } = await import('../cite/scene.js');
-      const faction = new Date().getDate() % 2 ? 'granit' : 'ermitage';
+      const faction = (['granit', 'ermitage', 'fades'] as const)[new Date().getDate() % 3]!;
       const s = await SceneCite.creer(this.moteur, vitrine(faction), null, faction === 'granit' ? 0.8 : 0.74);
       if (this.etat.lire().lieu !== 'menu' || this.etat.lire().chargement) {
         s.liberer();
@@ -1420,7 +1420,7 @@ export class Regie {
     this.poser({ occupe: true });
     /* derrière les murs, la carte n'est plus dessinée : aucune marche ne doit y rester suspendue */
     this.carte?.acheverLesMarches();
-    demarrerTheme(t.faction === 'granit' ? 'cite_granit' : 'cite_ermitage');
+    demarrerTheme(`cite_${t.faction}`);
     /* venu par la carte, on fond sur la porte qui s'ouvre ; venu par l'interface, on y est tout de suite */
     const parLaPorte = this.parLaPorte === uid && this.etat.lire().lieu === 'carte' && document.documentElement.dataset['animations'] !== 'reduites';
     this.parLaPorte = null;

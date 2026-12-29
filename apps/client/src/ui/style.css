@@ -74,7 +74,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bor
 /* ── Vignettes : créatures, portraits, ressources ── */
 .crea{position:relative;display:block;padding:0;border-radius:8px;border:1px solid #8c6a30;overflow:hidden;background:radial-gradient(circle at 50% 30%,#50617a,#1a2433 78%);box-shadow:0 0 0 1px #05080c,inset 0 0 12px #000a;width:var(--t,64px);height:calc(var(--t,64px)*1.16);flex:none}
 .crea img{position:absolute;inset:4% 2% 0;width:96%;height:96%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 2px 3px #000a)}
-.crea.ermitage{background:radial-gradient(circle at 50% 30%,#4c6b4c,#142018 78%)}
+.crea.ermitage{background:radial-gradient(circle at 50% 30%,#4c6b4c,#142018 78%)}.crea.fades{background:radial-gradient(circle at 50% 30%,#6a4a86,#1c1228 78%)}
 .crea b{position:absolute;right:2px;bottom:1px;padding:0 5px;border-radius:6px;font:800 .92em/1.35 var(--texte);color:#fff6da;background:#0a0f17e0;border:1px solid #a57a33;font-variant-numeric:tabular-nums}
 .crea .up{position:absolute;left:3px;top:1px;color:#ffd879;font-size:13px;text-shadow:0 1px 2px #000}
 .crea.vide{background:repeating-linear-gradient(45deg,#111a26,#111a26 6px,#0d141e 6px,#0d141e 12px);border-style:dashed;border-color:#5e4520;opacity:.8}
@@ -341,19 +341,21 @@ a{color:#ffd879}
 .pensee{margin-top:20px;opacity:.75;max-width:430px}
 /* qui êtes-vous ? */
 .clans{border:0;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,372px) minmax(0,1fr);gap:20px;align-items:start}
-.clan.granit{grid-column:1;grid-row:2}.clan.ermitage{grid-column:3;grid-row:2}.elu{grid-column:2;grid-row:2}.clans>.preside{grid-column:1/-1;grid-row:1;justify-self:center;margin-bottom:-2px}
+.clan.granit{grid-column:1}.clan.ermitage{grid-column:3;grid-row:2}.elu{grid-column:2}.clans>.preside{grid-column:1/-1;grid-row:1;justify-self:center;margin-bottom:-2px}
 .clan>header{display:flex;gap:12px;align-items:center;min-height:92px;margin-bottom:10px}
 .clan>header img{width:92px;height:82px;object-fit:contain;flex:none;filter:drop-shadow(0 5px 10px #000)}
 .clan>header h3{color:#ffe3a0;font-size:1.14em}
 .cousins{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
 .cousin{position:relative;padding:0;border:2px solid #7a5c2b;border-radius:10px;overflow:hidden;background:#1a2433;cursor:pointer;aspect-ratio:.82;box-shadow:0 0 0 1px #05080c,0 4px 12px #000a;transition:transform .14s,box-shadow .2s,filter .2s;color:#ffe9bd;font:inherit}
-.clan.granit .cousin{border-color:#a8493a}.clan.ermitage .cousin{border-color:#3f8a5c}
+.clan.granit .cousin{border-color:#a8493a}.clan.ermitage .cousin{border-color:#3f8a5c}.clan.fades .cousin{border-color:#8558ad}
+/* la troisième maison se range sous la plus petite des deux autres */
+.clans{grid-template-rows:auto auto 1fr}.clan.granit,.elu{grid-row:2/4}.clan.fades{grid-column:3;grid-row:3}.clan.fades .cousin b{font-size:.8em;line-height:1.15}
 .cousin img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;display:block}
 .cousin b{position:absolute;left:0;right:0;bottom:0;padding:16px 4px 5px;font:700 .95em var(--titre);text-align:center;background:linear-gradient(0deg,#05080cf0,#05080c00);text-shadow:0 1px 3px #000}
 .cousin:hover{transform:translateY(-2px);filter:brightness(1.12)}
 .cousin[aria-checked=true]{border-color:#ffe09a;box-shadow:0 0 0 2px #ffce5e,0 0 26px #ffb83c;transform:scale(1.04);z-index:1}
 .cousin:disabled{filter:grayscale(1) brightness(.5);cursor:not-allowed;transform:none}
-.elu{overflow:hidden;padding:0;animation:monte .28s}
+.elu{overflow:hidden;padding:0;animation:monte .28s;position:sticky;top:0}
 .elu .effigie{width:100%;height:290px;object-fit:cover;object-position:50% 14%;display:block;-webkit-mask:linear-gradient(0deg,#0000,#000 26%);mask:linear-gradient(0deg,#0000,#000 26%)}
 .elu .mots{padding:0 18px 16px;margin-top:-54px;position:relative}
 .elu h2{color:#ffe7b0;font-size:2em;line-height:1;text-shadow:0 2px 8px #000}
@@ -496,7 +498,7 @@ a{color:#ffd879}
   .accueil{background:linear-gradient(0deg,#05080ce0 6%,#05080ca6 34%,#05080c00 62%)}
   .menu #siege{font-size:.95em;gap:8px;letter-spacing:0}.menu #siege small{margin-left:auto}
   .enseigne{align-self:end;padding:0;max-width:none;min-width:0;width:100%}.menu{width:100%}.pensee{display:none}.menu-bas{justify-content:space-between;flex-wrap:nowrap}.menu-bas .btn{padding:8px 3px;font-size:.78em;gap:4px;white-space:nowrap}.menu-bas svg,.menu-bas img{width:20px;height:20px}.menu .btn{white-space:nowrap;padding:12px 16px}
-  .clans{grid-template-columns:minmax(0,1fr);gap:11px}.page>.corps:has(.clans){padding:10px 12px}.clan.granit,.clan.ermitage,.elu{grid-column:1;grid-row:auto}.elu{order:-1}
+  .clans{grid-template-columns:minmax(0,1fr);gap:11px}.page>.corps:has(.clans){padding:10px 12px}.clan.granit,.clan.ermitage,.clan.fades,.elu{grid-column:1;grid-row:auto}.elu{order:-1;position:static}.clans{grid-template-rows:none}.clan.fades .cousins{grid-template-columns:repeat(4,minmax(0,1fr))}
   .elu{display:grid;grid-template-columns:128px minmax(0,1fr)}.elu .effigie{height:100%;min-height:168px;max-height:230px;-webkit-mask:linear-gradient(270deg,#0000,#000 26%);mask:linear-gradient(270deg,#0000,#000 26%)}
   .elu .mots{margin:0;padding:9px 12px 9px 6px}.elu .atout{margin-top:6px;padding-top:6px}.elu h2{font-size:1.5em}.elu .bio,.elu .suite{display:none}.elu .devise{margin:6px 0;font-size:1em;line-height:1.25}
   .clan>header{min-height:0;margin-bottom:8px}.clan>header img{width:44px;height:40px}.clan>header p.doux{display:none}

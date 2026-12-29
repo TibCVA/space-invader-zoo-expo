@@ -35,12 +35,15 @@ float ombreNuage(vec2 p){ float n=bruits(vec2(p.x*uAspect,p.y*1.8)*2.1+vec2(uT*.
 
 type Heure = 'aube' | 'midi' | 'crepuscule';
 /** Les deux peintures à mêler pour une heure donnée, et le mélange. */
-export function palette(h: number): { de: Heure; vers: Heure; k: number } {
+export function palette(h: number, f?: FactionId): { de: Heure; vers: Heure; k: number } {
   const pas = THREE.MathUtils.smoothstep;
+  if (f === 'fades') return { de: 'midi', vers: 'midi', k: 0 }; // sous terre, une seule peinture : la grotte n'a pas d'aube
   if (h < 0.24) return { de: 'aube', vers: 'midi', k: pas(h, 0.06, 0.24) };
   return { de: 'midi', vers: 'crepuscule', k: pas(h, 0.6, 0.8) };
 }
 
+/** Le jour tombe de la cascade, à gauche ; les lanternes ne s'éteignent jamais. */
+const GROTTE = { teinte: [0.8, 0.82, 0.92] as [number, number, number], jour: [-0.7, 0.5, 0.45] as [number, number, number], air: 0x4a6488, nuages: 0, feux: 0.62 };
 const TEINTES: Record<FactionId, Record<Heure, { teinte: [number, number, number]; jour: [number, number, number]; air: number; nuages: number; feux: number }>> = {
   granit: {
     aube: { teinte: [0.8, 0.86, 1.06], jour: [-0.8, 0.35, 0.5], air: 0x9db1cc, nuages: 0.12, feux: 0.25 },
@@ -52,10 +55,15 @@ const TEINTES: Record<FactionId, Record<Heure, { teinte: [number, number, number
     midi: { teinte: [0.94, 0.98, 0.94], jour: [-0.6, 0.65, 0.5], air: 0x9fb8b4, nuages: 0.3, feux: 0 },
     crepuscule: { teinte: [0.26, 0.32, 0.52], jour: [0.6, 0.7, 0.3], air: 0x2b4470, nuages: 0.08, feux: 1 },
   },
+  fades: {
+    aube: GROTTE,
+    midi: GROTTE,
+    crepuscule: GROTTE,
+  },
 };
 
 export function eclairer(l: Lumiere, f: FactionId, h: number): void {
-  const p = palette(h);
+  const p = palette(h, f);
   const [a, b] = [TEINTES[f][p.de], TEINTES[f][p.vers]];
   const nuit = THREE.MathUtils.smoothstep(h, 0.86, 1);
   const m = (x: number, y: number): number => x + (y - x) * p.k;
@@ -100,7 +108,7 @@ async function lireProfondeur(url: string): Promise<Releve> {
 /** Les toiles d'une cité à cette heure : un ciel, ou deux que l'on fond, puis ce qui leur donne du relief. */
 export function toilesDe(f: FactionId, portrait: boolean, heure: number): { ciels: string[]; masque: string; profondeur: string } {
   const s = portrait ? '-portrait' : '';
-  const p = palette(heure);
+  const p = palette(heure, f);
   const ciel = (h: Heure): string => `/img/cites/${f}-${h}${s}.webp`;
   return { ciels: p.k >= 1 ? [ciel(p.vers)] : p.k > 0 ? [ciel(p.de), ciel(p.vers)] : [ciel(p.de)], masque: `/img/cites/profondeur/${f}${s}-masque.webp`, profondeur: `/img/cites/profondeur/${f}${s}.webp` };
 }
@@ -237,14 +245,14 @@ export class Diorama {
   }
 
   static async creer(f: FactionId, portrait: boolean, heure: number, lumiere: Lumiere, o: { anisotropie: number; fin: boolean }): Promise<Diorama> {
-    const p = palette(heure);
+    const p = palette(heure, f);
     const lot = emprunter(f, portrait, heure, o.anisotropie);
     const { a, b, masque, relief } = await lot.toiles;
     const r = new Diorama(f, portrait, relief, lumiere, a, b ?? a, masque, b ? p.k : 0, o.fin);
     r.lot = lot;
     const u = r.rayons.material.uniforms;
     const matin = 1 - THREE.MathUtils.smoothstep(heure, 0.1, 0.45);
-    u['uForce']!.value = f === 'ermitage' ? 0.05 + matin * 0.12 - THREE.MathUtils.smoothstep(heure, 0.6, 0.75) * 0.05 : matin * 0.12;
+    u['uForce']!.value = f === 'fades' ? 0.045 : f === 'ermitage' ? 0.05 + matin * 0.12 - THREE.MathUtils.smoothstep(heure, 0.6, 0.75) * 0.05 : matin * 0.12;
     r.rayons.visible = u['uForce']!.value > 0.01;
     return r;
   }

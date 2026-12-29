@@ -43,6 +43,8 @@ describe.each([
   ['granit', true],
   ['ermitage', false],
   ['ermitage', true],
+  ['fades', false],
+  ['fades', true],
 ] as [FactionId, boolean][])('la cité de %s (en hauteur : %s)', (f, portrait) => {
   const plan = planDe(f, portrait);
 
@@ -117,7 +119,7 @@ describe.each([
           return (m.rang ?? m.p.y) > pied && Math.abs(x - m.p.x) < demi * m.p.w && y <= m.p.y && y >= m.p.y - haut * m.p.w;
         });
       for (const [clef, p] of Object.entries(plan.places)) {
-        if (/porte_farges|mur_racines/.test(clef)) continue; // la porte fait partie du mur
+        if (/porte_farges|mur_racines|porte_eau/.test(clef)) continue; // la porte fait partie du mur
         let vus = 0;
         for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) if (cache(p.x + ((i + 0.5) / 12 - 0.5) * 0.72 * p.w, p.y - ((j + 0.5) / 12) * 0.6 * p.w, p.y)) vus++;
         expect(vus / 144, `${DEFENSES[n]} devant ${clef}`).toBeLessThan(0.34);

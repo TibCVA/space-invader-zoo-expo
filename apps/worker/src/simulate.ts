@@ -22,7 +22,7 @@
  *     exécutions de la même graine produisent le même `hash` final.
  */
 import { combinaisonsDeDeparts, type StartKey } from '@auvergne/map';
-import { FACTIONS, HEROES } from '@auvergne/content';
+import { FACTION_IDS, FACTIONS, HEROES } from '@auvergne/content';
 import {
   applyCommand,
   armyPower,
@@ -145,12 +145,12 @@ export interface SeriesOutcome {
 
 /** Héros disponibles par faction, triés — le choix reste déterministe. */
 const HEROES_BY_FACTION: Readonly<Record<FactionId, HeroId[]>> = (() => {
-  const out: Record<string, HeroId[]> = { granit: [], ermitage: [] };
+  const out = Object.fromEntries(FACTION_IDS.map((f) => [f, [] as HeroId[]])) as Record<FactionId, HeroId[]>;
   for (const id of Object.keys(HEROES).sort()) {
     const faction = HEROES[id].faction;
-    if (faction === 'granit' || faction === 'ermitage') out[faction].push(id);
+    if (faction !== 'neutre') out[faction].push(id);
   }
-  return Object.freeze(out) as Readonly<Record<FactionId, HeroId[]>>;
+  return Object.freeze(out);
 })();
 
 const PLAYER_IDS: readonly PlayerId[] = ['P1', 'P2', 'P3', 'P4', 'P5'];
@@ -198,7 +198,7 @@ export const plafondDeTours = (monde: WorldMap, joueurs: number): number =>
  * La `rotation` est le numéro de la partie dans la série, et tout en découle comme les chiffres d'un compteur :
  * d'abord chaque départ passe par chaque siège, puis viennent les autres combinaisons de départs, puis les
  * clans s'échangent, puis les profils. Chaque roue attend que la précédente ait fini son tour ; sur
- * `sièges × combinaisons × 2 × profils` parties, chaque départ a vu chaque siège, chaque clan et chaque profil
+ * `sièges × combinaisons × 3 × profils` parties, chaque départ a vu chaque siège, chaque clan et chaque profil
  * le même nombre de fois (`simulate.test.ts`).
  *
  * Les roues tournaient auparavant ensemble, et restaient soudées : La Renaudie recevait l'expert vingt-cinq
@@ -215,10 +215,10 @@ export function buildSetup(options: GameOptions): GameSetup {
   const players: GameSetup['players'] = [];
   for (let seat = 0; seat < count; seat++) {
     const start = set[(seat + options.rotation) % count];
-    const faction: FactionId = (seat + cycle) % 2 === 0 ? 'granit' : 'ermitage';
-    const profile = profiles[(seat + Math.floor(cycle / 2)) % profiles.length];
+    const faction: FactionId = FACTION_IDS[(seat + cycle) % FACTION_IDS.length]!;
+    const profile = profiles[(seat + Math.floor(cycle / FACTION_IDS.length)) % profiles.length];
     const pool = HEROES_BY_FACTION[faction];
-    /* Dix héros par clan, cinq départs : suivre la rotation les souderait. Le siège et le tour les donnent les mêmes à tous. */
+    /* Huit ou dix héros par clan, cinq départs : suivre la rotation les souderait. Le siège et le tour les donnent les mêmes à tous. */
     const hero = pool[(seat * 2 + tour) % pool.length];
     players.push({
       id: PLAYER_IDS[seat],

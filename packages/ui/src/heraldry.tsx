@@ -138,6 +138,7 @@ export interface BlazonProps extends DrawingProps {
  * Blason de faction : écu, meuble, devise implicite.
  *  - Châtellenie de Granit : tour de granit sur champ de grenat, chef d'or ;
  *  - Ermitage des Bois Noirs : hulotte et futaie sur champ de sinople ;
+ *  - Cour des Fades : la lune, la cascade et leur reflet sur champ de pourpre ;
  *  - neutre : borne armoriée du Gardien des Bornes.
  */
 export function FactionBlazon({ faction, size = 96, title, className, style }: BlazonProps): ReactElement {
@@ -156,8 +157,8 @@ export function FactionBlazon({ faction, size = 96, title, className, style }: B
       <defs>
         <Materials
           id={id}
-          keys={['or', 'grenat', 'pierre', 'sapin', 'feuille', 'os', 'cuivre', 'bois', 'brume']}
-          radial={['grenat', 'sapin', 'or']}
+          keys={['or', 'grenat', 'pierre', 'sapin', 'feuille', 'os', 'cuivre', 'bois', 'brume', 'pourpre']}
+          radial={['grenat', 'sapin', 'or', 'pourpre']}
         />
         <LightFilter id={id} strength={1.4} />
         <GrainFilter id={id} seed={17} frequency={0.7} slope={0.18} />
@@ -168,7 +169,7 @@ export function FactionBlazon({ faction, size = 96, title, className, style }: B
       <g filter={`url(#${id}-lit)`}>
         <path
           d={shield}
-          fill={faction === 'ermitage' ? matR(id, 'sapin') : faction === 'granit' ? matR(id, 'grenat') : mat(id, 'bois')}
+          fill={faction === 'ermitage' ? matR(id, 'sapin') : faction === 'granit' ? matR(id, 'grenat') : faction === 'fades' ? matR(id, 'pourpre') : mat(id, 'bois')}
           stroke={pal.deep}
           strokeWidth="1.6"
           strokeLinejoin="round"
@@ -202,6 +203,18 @@ export function FactionBlazon({ faction, size = 96, title, className, style }: B
               <path d="M26 36 L28 40 L30 36 M31 37 L33 41 L35 37 M36 36 L38 40 L40 36" fill="none" stroke="#5A5140" strokeWidth="0.9" />
               <path d="M5 44 Q18 40 32 44 Q46 48 59 44" fill="none" stroke={mat(id, 'brume')} strokeWidth="3" strokeOpacity="0.5" strokeLinecap="round" />
               <path d="M5 51 Q18 47 32 51 Q46 55 59 51" fill="none" stroke={mat(id, 'brume')} strokeWidth="3.4" strokeOpacity="0.42" strokeLinecap="round" />
+            </>
+          ) : null}
+          {faction === 'fades' ? (
+            <>
+              <path d="M5 36 H59 V62 H5 Z" fill="#15131F" opacity="0.72" />
+              <path d="M37.6 9.6 A11.4 11.4 0 1 0 43.6 28.4 A9.4 9.4 0 1 1 37.6 9.6 Z" fill={mat(id, 'or')} stroke="#7A6116" strokeWidth="0.9" />
+              <path d="M37.6 62.4 A11.4 11.4 0 1 1 43.6 43.6 A9.4 9.4 0 1 0 37.6 62.4 Z" fill={mat(id, 'brume')} opacity="0.5" />
+              <path d="M12 33 L15.4 21 L18.8 33 Z M46.6 33 L50.4 18.6 L54.2 33 Z" fill={mat(id, 'pourpre')} stroke="#1C1028" strokeWidth="0.9" />
+              <path d="M15.4 21 L16.2 33 M50.4 18.6 L51.4 33" stroke="#DCCFE0" strokeOpacity="0.55" strokeWidth="0.9" />
+              <path d="M12 39 L15.4 51 L18.8 39 Z M46.6 39 L50.4 53.4 L54.2 39 Z" fill={mat(id, 'pourpre')} opacity="0.45" />
+              <path d="M5 34.4 Q13 32.4 21 34.4 T37 34.4 T53 34.4 T69 34.4 V38 Q61 36 53 38 T37 38 T21 38 T5 38 Z" fill={mat(id, 'brume')} stroke="#4B5E6D" strokeWidth="0.6" />
+              <path d="M22 42 H42 M18 46.4 H34 M27 51 H45" stroke={mat(id, 'brume')} strokeOpacity="0.42" strokeWidth="1.3" strokeLinecap="round" />
             </>
           ) : null}
           {faction === 'neutre' ? (

@@ -3751,6 +3751,132 @@
    "hauteur": 800,
    "octets": 118966,
    "sha256": "43a98688622a43e49f3c1e4ee0bd05a25a46a166b7eaff1fcd828d425c3813d3"
+  },
+  {
+   "clef": "creature_fades_t1",
+   "fichier": "creatures/fades_t1.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 97110,
+   "sha256": "b35dc80eeac7ae1ccbca6361bb4a8843c382bbc2435eee9199cf6c3a0cd3da36",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t1_up",
+   "fichier": "creatures/fades_t1_up.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 99852,
+   "sha256": "f263d53ad088dee61d496c4a1424baac5d67becc577aa8c22ffe6fe5ec5a5aed",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t2",
+   "fichier": "creatures/fades_t2.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 95840,
+   "sha256": "a489b2d82bef1581c23f70394230d6d3defc77ce027e764498a9bf2951d06988",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t2_up",
+   "fichier": "creatures/fades_t2_up.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 116952,
+   "sha256": "5941e1d180c7a072f7a069d83d4a0bc5cb730e59c080e97e2fed4b601663841e",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t3",
+   "fichier": "creatures/fades_t3.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 82996,
+   "sha256": "308537f4d4caa18b2a57230cfc0ce83b9b4d7bae3f3962b8116f781cda4a7b23",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t3_up",
+   "fichier": "creatures/fades_t3_up.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 78802,
+   "sha256": "e03aaf1ff0a5995eac161a8759094d3cd4bb8b48268595443cca7b800a751a24",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t4",
+   "fichier": "creatures/fades_t4.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 89144,
+   "sha256": "85cb9b672e0e187aa1189a886a86023f4266db48517dc7f827094fd927bef211",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t4_up",
+   "fichier": "creatures/fades_t4_up.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 92680,
+   "sha256": "19a5714bccc912f45f558d95188f3fdff72926af595d6f321b8c6715453d8fa6",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t5",
+   "fichier": "creatures/fades_t5.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 90782,
+   "sha256": "056061f3144e6dadd6494d7090c37e54d4685bf2191fe163f8f150f47c1c924a",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t5_up",
+   "fichier": "creatures/fades_t5_up.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 103896,
+   "sha256": "2275de9d793d5ad798afd2276a7efb15eef2d730ece5b6c02b007216420c40f3",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t6",
+   "fichier": "creatures/fades_t6.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 89910,
+   "sha256": "63cb6a4343b72fbe179e8cc80add79c016d27d84c0c314def1ca5641e04bda85",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t6_up",
+   "fichier": "creatures/fades_t6_up.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 108446,
+   "sha256": "f35780ea200af94347cde4efc8773ef2d6434db9c37ed895f118a09303218111",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t7",
+   "fichier": "creatures/fades_t7.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 78456,
+   "sha256": "07321c8cf44cb1940b8d5f63444c7ff54b465967a3f9fad2c88e6fffac159194",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_fades_t7_up",
+   "fichier": "creatures/fades_t7_up.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 98086,
+   "sha256": "63eee421b51094334b046e28650dab0fdad5ff34ac2b131fb2b8b65e7833b0c5",
+   "categorie": "creature"
   }
  ]
 }

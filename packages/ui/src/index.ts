@@ -21,6 +21,7 @@ export {
   sun,
   granit,
   ermitage,
+  fades,
   factionPalette,
   banners,
   resourceColors,

@@ -50,6 +50,9 @@ const V = THREE.Vector3;
 /** coups de masse par ouvrage */
 const COUPS = 6;
 
+/** Vert-de-gris à l'Ermitage, cuivre rouge chez les Fades ; le Granit garde son ardoise. */
+const CUIVRES: Partial<Record<FactionId, readonly [number, number, number]>> = { ermitage: [0.45, 1.2, 1.05], fades: [1.75, 0.86, 0.5] };
+
 export class SceneCite implements Tableau {
   readonly scene = new THREE.Scene();
   readonly cam = new CameraDiorama();
@@ -216,7 +219,7 @@ export class SceneCite implements Tableau {
     if (n < 0) return out;
     const id = DEFENSES[n]!;
     const racines = out.has('ermitage_mur_racines');
-    const porte = racines || out.has('granit_porte_farges');
+    const porte = racines || out.has('granit_porte_farges') || out.has('fades_porte_eau');
     plan.murs.forEach((m, i) => {
       if (n < m.des || n > (m.jusque ?? 9) || (porte && /^(tours|palissade)$/.test(m.dessin)) || (m.racines && !racines)) return;
       out.set(`mur-${i}`, { id, dessin: m.dessin, p: m.p, rang: m.rang });
@@ -241,7 +244,7 @@ export class SceneCite implements Tableau {
       return Courtine.tendre(id, dessin, angles, { ...commun, eau: pan.eau });
     }
     const { p: pos, z } = this.diorama.point(p.x, p.y, DEFENSES.includes(id) ? this.devant(p.x, p.y, p.w, this.etage(rang), rang, p.x - p.w * 0.3, p.x + p.w * 0.3) : this.etage(rang));
-    const o = await Ouvrage.dresser(id, dessin, { ...commun, large: p.w * carrure(id) * pixel(z, plan.h), vert: this.faction === 'ermitage' && DEFENSES.includes(id) });
+    const o = await Ouvrage.dresser(id, dessin, { ...commun, large: p.w * carrure(id) * pixel(z, plan.h), cuivre: DEFENSES.includes(id) ? CUIVRES[this.faction] : undefined, clair: this.faction === 'fades' && !dessin.startsWith('fades') ? 1.45 : 1 });
     o.groupe.position.copy(pos);
     return o;
   }
@@ -632,14 +635,16 @@ export class SceneCite implements Tableau {
         this.particules.emettre({ grain: 'fumee', en: p.addScaledVector(new V(0, 0.34, 0.94), 0.8), nombre: 1, couleur: 0x86847f, rayon: 0.04, vitesse: 0.05, vers: new V(u * 0.12, u * 0.45, 0), duree: 3.4, taille: u * 0.22 });
       }
     }
-    h.vie += dt * (this.faction === 'ermitage' ? 5 : 1.6);
+    h.vie += dt * (this.faction === 'granit' ? 1.6 : 5);
     while (h.vie > 1) {
       h.vie--;
       const [x, y] = [Math.random() * plan.l, (0.25 + Math.random() * 0.7) * plan.h];
       const { p, z } = this.diorama.point(x, y);
       const u = pixel(z, plan.h);
       const soir = this.lumiere.uFeux.value;
-      if (this.faction === 'ermitage' && Math.random() < 0.35 + soir * 0.6) this.particules.emettre({ grain: 'magie', en: p.addScaledVector(new V(0, 0.34, 0.94), 1), nombre: 1, couleur: 0x7f9440, couleur2: 0x9c8640, rayon: 0.2, vitesse: 0.16, vers: new V(0.1, 0.12, 0), duree: 3.6, taille: u * (5 + soir * 3) });
+      /* sous terre, des spores luisent et montent ; rien ne tombe d'un arbre */
+      if (this.faction === 'fades') this.particules.emettre({ grain: 'magie', en: p.addScaledVector(new V(0, 0.34, 0.94), 1), nombre: 1, couleur: Math.random() < 0.6 ? 0x9a6fd0 : 0x6fb4d8, couleur2: 0x3a2a60, rayon: 0.2, vitesse: 0.1, vers: new V(0.05, 0.16, 0), duree: 4.5, taille: u * 6 });
+      else if (this.faction === 'ermitage' && Math.random() < 0.35 + soir * 0.6) this.particules.emettre({ grain: 'magie', en: p.addScaledVector(new V(0, 0.34, 0.94), 1), nombre: 1, couleur: 0x7f9440, couleur2: 0x9c8640, rayon: 0.2, vitesse: 0.16, vers: new V(0.1, 0.12, 0), duree: 3.6, taille: u * (5 + soir * 3) });
       else this.particules.emettre({ grain: 'feuille', en: p.add(new V(0, u * 90, 0)), nombre: 1, couleur: this.faction === 'ermitage' ? 0x4d6a24 : 0x7a4a1c, couleur2: 0x9a6a22, rayon: 0.2, vitesse: 0.12, vers: new V(0.5, -0.42, 0), duree: 4, taille: u * 7 });
     }
   }
@@ -666,7 +671,7 @@ export class SceneCite implements Tableau {
 /** La cité de l'accueil : tout y est bâti, personne n'y est chez soi. */
 export function vitrine(faction: FactionId): TownState {
   const commun = ['hotel_ville_1', 'hotel_ville_2', 'hotel_ville_3', 'taverne', 'marche', 'halle_sel', 'caravanserail', 'capitaine', 'forge', 'ecuries', 'guilde_1', 'guilde_2', 'guilde_3', 'guilde_4', 'guilde_5', 'palissade', 'rempart', 'tours', 'citadelle', 'chateau'];
-  const propres = faction === 'granit' ? ['granit_atelier_fildor', 'granit_porte_farges', 'granit_capitole'] : ['ermitage_source', 'ermitage_scriptorium', 'ermitage_clairiere', 'ermitage_mur_racines', 'ermitage_capitole'];
+  const propres = faction === 'granit' ? ['granit_atelier_fildor', 'granit_porte_farges', 'granit_capitole'] : faction === 'fades' ? ['fades_lavoir', 'fades_champignonniere', 'fades_berceau', 'fades_porte_eau', 'fades_capitole'] : ['ermitage_source', 'ermitage_scriptorium', 'ermitage_clairiere', 'ermitage_mur_racines', 'ermitage_capitole'];
   return { uid: 'vitrine', name: '', faction, owner: 'P1', at: { col: 0, row: 0 }, built: [...commun, ...propres, ...[1, 2, 3, 4, 5, 6, 7].map((i) => `${faction}_demeure_${i}`)], builtThisTurn: false, available: {}, garrison: [], visitingHero: null, garrisonHero: null, spells: [], charter: null, isCapital: true, unrest: 0 };
 }
 

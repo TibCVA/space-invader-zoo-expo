@@ -1,4 +1,4 @@
-/** « Qui êtes-vous ? » : les deux clans face à face, et le cousin choisi au milieu. Le même écran sert partout. */
+/** « Qui êtes-vous ? » : les clans face à face, et le cousin choisi au milieu. Le même écran sert partout. */
 import { useState, type ReactElement } from 'react';
 import { CREATURES, estCousin, FACTIONS, HEROES, heroesOf, COUSINS } from '@auvergne/content';
 import type { FactionId, HeroId } from '@auvergne/engine';
@@ -14,10 +14,15 @@ export interface Maison {
   start: StartKey;
 }
 
-export const autreFaction = (f: FactionId): FactionId => (f === 'granit' ? 'ermitage' : 'granit');
+/** Le clan le moins servi à cette table ; entre clans à égalité, `de` tranche. */
+export function clanLibre(pris: readonly FactionId[], de = 0): FactionId {
+  const n = (f: FactionId): number => pris.filter((x) => x === f).length;
+  const l = FACE.filter((f) => n(f) === Math.min(...FACE.map(n)));
+  return l[de % l.length]!;
+}
 /** Un capitaine encore libre, un cousin de préférence ; `au` tire au sort parmi eux. */
 export function herosLibre(f: FactionId, pris: readonly string[], au?: number): HeroId {
-  const l = [...COUSINS.filter((c) => HEROES[c]?.faction === f), ...heroesOf(f).filter((h) => !estCousin(h.id)).map((h) => h.id)].filter((h) => !pris.includes(h));
+  const l = [...COUSINS.filter((c) => HEROES[c]?.faction === f), ...heroesOf(f).filter((h) => !estCousin(h.id) && (f !== 'fades' || h.faction === f)).map((h) => h.id)].filter((h) => !pris.includes(h));
   const cousins = l.filter(estCousin);
   const parmi = cousins.length ? cousins : l;
   return parmi[(au ?? 0) % Math.max(1, parmi.length)] ?? heroesOf(f)[0]!.id;
@@ -34,8 +39,9 @@ export const nomDepart = (k: string | null): string => (k && k in START_POSITION
 const CLANS: Record<FactionId, { devise: string; texte: string }> = {
   granit: { devise: 'Ce qui est droit reste droit.', texte: 'Murs épais, lignes serrées, griffons au plafond.' },
   ermitage: { devise: 'La forêt a tout son temps.', texte: 'Loups, brumes et archers qu’on ne voit pas.' },
+  fades: { devise: 'Vous avez frappé notre reflet.', texte: 'Des gens d’en dessous, qui creusent, étouffent et se dédoublent.' },
 };
-const FACE: readonly FactionId[] = ['granit', 'ermitage'];
+const FACE: readonly FactionId[] = ['granit', 'ermitage', 'fades'];
 
 export function ChoixCousin({ hero, faction, pris, choisir, valider, verrou }: { hero: HeroId; faction: FactionId; pris: readonly string[]; choisir: (h: HeroId, f: FactionId) => void; valider?: () => void; verrou?: boolean }): ReactElement {
   const [tous, setTous] = useState(() => !estCousin(hero));
@@ -55,7 +61,7 @@ export function ChoixCousin({ hero, faction, pris, choisir, valider, verrou }: {
             </div>
           </header>
           <div className="cousins" role="radiogroup" aria-label={FACTIONS[f].name}>
-            {[...COUSINS.filter((c) => HEROES[c]?.faction === f), ...(tous ? heroesOf(f).filter((h) => !estCousin(h.id)).map((h) => h.id) : [])].map((id) => {
+            {[...COUSINS.filter((c) => HEROES[c]?.faction === f), ...heroesOf(f).filter((h) => !estCousin(h.id) && (tous || h.faction === 'fades')).map((h) => h.id)].map((id) => {
               const h = HEROES[id]!;
               const occupe = pris.includes(id);
               const la = id === hero && (h.faction !== 'neutre' || f === faction);

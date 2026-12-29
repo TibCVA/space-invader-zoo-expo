@@ -142,6 +142,7 @@ export function UIGallery({ className }: UIGalleryProps = {}): ReactElement {
         <div className="hmm-galerie__rangee hmm-centre" style={{ marginTop: 20 }}>
           <FactionBlazon faction="granit" size={92} title="Blason de la Châtellenie de Granit" />
           <FactionBlazon faction="ermitage" size={92} title="Blason de l'Ermitage des Bois Noirs" />
+          <FactionBlazon faction="fades" size={92} title="Blason de la Cour des Fades" />
           <FactionBlazon faction="neutre" size={92} title="Borne du Gardien des Bornes" />
         </div>
       </header>

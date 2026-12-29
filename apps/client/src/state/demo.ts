@@ -27,6 +27,7 @@ import {
   MAP_ROWS,
 } from '@auvergne/engine';
 import type {
+  FactionId,
   ArmyStack,
   GameSetup,
   GameState,
@@ -318,7 +319,7 @@ const BATIS_HERMITAGE: string[] = [
 function cite(
   uid: string,
   name: string,
-  faction: 'granit' | 'ermitage',
+  faction: FactionId,
   owner: PlayerId | null,
   at: { col: number; row: number },
   built: string[],
@@ -349,7 +350,7 @@ function cite(
 function joueur(
   id: PlayerId,
   name: string,
-  faction: 'granit' | 'ermitage',
+  faction: FactionId,
   color: string,
   pattern: number,
   extra: Partial<PlayerState>,

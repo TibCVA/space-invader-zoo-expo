@@ -57,6 +57,10 @@ export function capacite(a: CreatureAbility): { nom: string; texte: string } {
       return { nom: 'Casse-muraille', texte: `+${pc(a.bp)} de dégâts contre les remparts.` };
     case 'terrain_bonus':
       return { nom: 'Chez soi', texte: `sur ${TERRAIN[a.terrain] ?? a.terrain}, ${[a.attackBp && `+${pc(a.attackBp)} d’attaque`, a.defenseBp && `+${pc(a.defenseBp)} de défense`].filter(Boolean).join(' et ')}.` };
+    case 'burrow':
+      return { nom: 'Galerie', texte: 'passe sous les troupes, les murs et les fossés, et ressort où bon lui semble.' };
+    case 'smother':
+      return { nom: 'Le cauchemar', texte: 'la troupe touchée ne riposte pas, et ne rejoue qu’en dernier.' };
     default:
       return { nom: 'Mystère', texte: 'personne n’a su l’expliquer.' };
   }

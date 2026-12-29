@@ -1,6 +1,6 @@
 """Profondeur des grands panoramas de cité (Depth Anything V2 Small, Apache-2.0, en local).
 
-    python panoramas.py apps/client/public/img/cites
+    python panoramas.py apps/client/public/img/cites [fades]
 
 Écrit `profondeur/<nom>.webp` : disparité normalisée sur 16 bits (rouge = poids fort,
 vert = poids faible serait fragile en WebP) — ici 8 bits adoucis suffisent, le maillage
@@ -18,7 +18,7 @@ proc = AutoImageProcessor.from_pretrained(NOM)
 mod = AutoModelForDepthEstimation.from_pretrained(NOM).eval()
 racine = sys.argv[1]
 os.makedirs(f'{racine}/profondeur', exist_ok=True)
-for f in sorted(glob.glob(f'{racine}/*-midi*.webp')):
+for f in sorted(glob.glob(f"{racine}/{sys.argv[2] if len(sys.argv) > 2 else '*'}-midi*.webp")):
     t0 = time.time()
     im = Image.open(f).convert('RGB')
     w, h = im.size

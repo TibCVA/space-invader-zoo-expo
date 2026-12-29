@@ -4,7 +4,7 @@
  * Le document fixe six seuils :
  *
  *  1. taux de victoire de chaque position en partie à cinq : 18 à 22 % ;
- *  2. taux de victoire des deux factions : 47 à 53 % ;
+ *  2. part des victoires de chaque faction : 28 à 39 % à trois ;
  *  3. aucun héros au-dessus de 55 % ;
  *  4. aucune construction d'ouverture dans plus de 70 % des parties gagnantes ;
  *  5. temps moyen d'accès à un premier sceau comparable à ±1 tour ;
@@ -231,7 +231,8 @@ export function analyse(games: readonly GameOutcome[], elapsedMs: number): Balan
   const startPlayed = total > 0 ? Math.round((total * players) / Math.max(1, byStart.size)) : 0;
   const startExpected = players > 0 ? 100 / players : 20;
   const startSlack = slack(startPlayed, startExpected);
-  const factionSlack = slack(decided, 50);
+  const partDeChacun = 100 / Math.max(1, byFaction.size);
+  const factionSlack = slack(decided, partDeChacun);
 
   const report: BalanceReport = {
     games: total,
@@ -247,16 +248,16 @@ export function analyse(games: readonly GameOutcome[], elapsedMs: number): Balan
       Math.round(startExpected) + Math.max(2, startSlack),
       8,
     ),
-    // La fourchette 47–53 % du document maître porte sur le **partage des
-    // victoires** entre les deux factions, pas sur la chance d'une bannière
+    // La fourchette (28 à 39 % à trois clans, docs/27) porte sur le **partage des
+    // victoires** entre les factions, pas sur la chance d'une bannière
     // prise isolément : à cinq, une bannière ne gagne qu'une fois sur cinq,
     // et comparer 20 % à 50 % n'aurait aucun sens. On rapporte donc, pour
     // chaque faction, la part des parties décidées qu'elle a remportées.
     byFaction: shareRows(
       byFaction,
       decided,
-      50 - Math.max(3, factionSlack),
-      50 + Math.max(3, factionSlack),
+      Math.round(partDeChacun) - Math.max(5, factionSlack),
+      Math.round(partDeChacun) + Math.max(5, factionSlack),
     ),
     bySeat: bucketRows(bySeat, 0, 100, 8),
     byProfile: bucketRows(byProfile, 0, 100, 8),
@@ -363,7 +364,7 @@ export function detectAnomalies(report: BalanceReport): Anomaly[] {
       subject: `Faction « ${row.label} »`,
       message:
         `${row.wins} victoires sur ${row.played} parties décidées (${row.ratePercent} %), ` +
-        'hors de la fourchette 47–53 % de partage entre les deux factions.',
+        'hors de la fourchette de partage entre les factions.',
     });
   }
 

@@ -33,6 +33,7 @@ export const PROGRAMMES: Readonly<Record<CleTheme, Programme>> = {
   aventure: { morceaux: ['chemins', 'barde', 'moissons'], pause: [25, 55] },
   cite_granit: { morceaux: ['festin'], pause: [12, 20] },
   cite_ermitage: { morceaux: ['ermitage'], pause: [12, 20] },
+  cite_fades: { morceaux: ['ermitage'], pause: [12, 20] },
   combat: { morceaux: ['bataille'], pause: [-2.6, -2.6] },
   siege: { morceaux: ['siege'], pause: [-1.8, -1.8] },
   victoire: { morceaux: ['victoire'] },
