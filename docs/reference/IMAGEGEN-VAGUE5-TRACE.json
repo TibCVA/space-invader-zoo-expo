@@ -1,6 +1,6 @@
 {
   "outil": "ImageGen",
-  "note": "Invites de docs/reference/vague5/consignes.json transmises telles quelles avec les modèles dans l’ordre indiqué. Export WebP opaque, qualité 92. Cadrage ajusté pour les créatures. Pour les cinq créatures générées pendant la déconnexion du terminal, ImageGen n’a pas fourni de nom de fichier exec. Les identifiants xmp:iid proviennent du champ instanceID du manifeste C2PA de chaque PNG original. Les quatre autres identifiants sont ceux des fichiers ImageGen.",
+  "note": "Essai accepté puis livraison 1. Invites de docs/reference/vague5/consignes.json et modèles joints dans l’ordre indiqué. WebP qualité 92, fonds opaques. Pour les créatures de l’essai initial, les identifiants xmp:iid proviennent du champ instanceID du manifeste C2PA des PNG originaux. L’ancien Drac est conservé dans essaiRemplace. Les nouvelles entrées portent les identifiants des générations ImageGen.",
   "entrees": [
     {
       "clef": "fades_t1",
@@ -25,19 +25,6 @@
       "essais": 1,
       "remarque": "Galipote orientée à droite, oreille entaillée, deux bras distincts et un seul sabot de bois au pied gauche.",
       "sha256": "1694a19421e016c9214b47f65d5fd0438d41d61b616ffd3af83d1cdba441a311"
-    },
-    {
-      "clef": "fades_t5",
-      "fichier": "docs/reference/vague5/fades_t5.webp",
-      "generationId": "xmp:iid:ab0bfec6-29af-4f35-bc28-a197b4b07c6b",
-      "essais": 3,
-      "generationIds": [
-        "xmp:iid:2138eaa5-9adf-4de5-8026-cf2a2ea452c3",
-        "xmp:iid:9b9b1241-3f44-4697-9810-1432efd045da",
-        "xmp:iid:ab0bfec6-29af-4f35-bc28-a197b4b07c6b"
-      ],
-      "remarque": "Troisième essai retenu sur trois. Corps et antérieur levé vers la droite. Sur les trois essais, le Drac tourne la tête en arrière comme l’indique l’invite. Le regard reste de biais vers le spectateur et la gauche au lieu de porter à droite.",
-      "sha256": "e3b21070e2dba990bfb5ae97ad25a7f7fa7f89ab2d48650e566d5392842e797f"
     },
     {
       "clef": "fades_t7",
@@ -78,6 +65,119 @@
       "essais": 1,
       "remarque": "Même cité recomposée en hauteur avec cite-fades.webp comme second modèle. Quatorze terrasses libres, cascade à gauche et bassin doré à droite. La rivière disparaît au premier plan.",
       "sha256": "41c93eab5584418c83e9bfb989a8f8ec653c505d9a2dc8d799a5953acd377d05"
+    },
+    {
+      "clef": "fades_t5",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t5.webp",
+      "generationId": "exec-c8635de1-9d6e-485d-961c-0cbb2fd74575",
+      "essais": 1,
+      "remarque": "Nouvelle version du Drac. Tête, regard et museau vers la droite, antérieur levé et quatre jambes distinctes.",
+      "sha256": "63b55255d182fa1579aed291d44d19a83c836dd048b9e37b8d6fd77b63fcbd1e"
+    },
+    {
+      "clef": "fades_t2",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t2.webp",
+      "generationId": "exec-e4ac2d28-0d7f-4364-b4e9-b607cf732be8",
+      "essais": 1,
+      "remarque": "Tsoutsu accroupi, tête à droite, paumes ouvertes et long bonnet améthyste. Expression narquoise.",
+      "sha256": "aea607c17461526e9cc11570e33811cc45026495dee9f9391982ae3bafc97e21"
+    },
+    {
+      "clef": "fades_t6",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t6.webp",
+      "generationId": "exec-63463a94-78b2-4c4e-ad01-991b6b12f712",
+      "essais": 1,
+      "remarque": "Cheval et cavalier de profil à droite. Le fouet entier forme deux boucles au-dessus du chapeau.",
+      "sha256": "3230cc91fe471f143e162e07b502ca25c7b2e18c5f5e66fe0a7311e45d3d4e27"
+    },
+    {
+      "clef": "fades_t1_up",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t1_up.webp",
+      "generationId": "exec-0f2bc1ec-a1c4-4a97-834f-2b2695630473",
+      "essais": 1,
+      "remarque": "Grand Darbon plus large, casque à bougie et gantelets à griffes en cuivre à la place de la pioche.",
+      "sha256": "413f39351e556ec02a34d624443b6eb39002b2c0f19da044559eac73a722a328"
+    },
+    {
+      "clef": "fades_t2_up",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t2_up.webp",
+      "generationId": "exec-017ff9b0-b291-49b7-a277-193ba5b3ee17",
+      "essais": 1,
+      "remarque": "Retsousu tourné à droite, les yeux ouverts. L’enclume sanglée et les bonnets superposés élargissent le haut de la silhouette.",
+      "sha256": "4cb96a043b538b129d43db6e3c73c68d0cf54520775afb615c203a30139a819f"
+    },
+    {
+      "clef": "fades_t3_up",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t3_up.webp",
+      "generationId": "exec-1c999430-9574-45d9-bd72-5454c677a373",
+      "essais": 1,
+      "remarque": "La Lavandière lève le battoir d’or à droite et porte le drap enroulé sur l’avant-bras gauche. Coiffe cerclée et bande améthyste au bas de la robe.",
+      "sha256": "d3955764762bf10e2be2e47d9fb15df20addf0031cf0fdef61d0d188eafd41be"
+    },
+    {
+      "clef": "fades_t4_up",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t4_up.webp",
+      "generationId": "exec-1ff723d3-e259-491f-8f8b-ddf07cd042f1",
+      "essais": 1,
+      "remarque": "Grande Galipote grise de profil vers la droite. Collier rompu, longs pans d’habit et deux sabots suspendus à la ceinture.",
+      "sha256": "3390f4c5c3816176c8228bdb951ad540a91892f27e1388552c1f8a7bbcfa1f08"
+    },
+    {
+      "clef": "fades_t5_up",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t5_up.webp",
+      "generationId": "exec-d0d1b27c-6f20-430c-b5bc-0c92cb4d24f2",
+      "essais": 1,
+      "remarque": "Drac blanc de profil à droite. Les quatre sabots de cuivre, les jambes couvertes d’écailles, les cornes et les clochettes distinguent la forme supérieure.",
+      "sha256": "877b2eba5b992a0ec501d92ea95e2c7e817fdaf53f38d87aba5022607edb44a4"
+    },
+    {
+      "clef": "fades_t6_up",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t6_up.webp",
+      "generationId": "exec-780a2270-b6cc-45f9-a810-5960c5dab907",
+      "essais": 1,
+      "remarque": "Grand Veneur et monture tournés à droite. Épée levée, grand cor et bois de cuivre sur le frontal du cheval.",
+      "sha256": "c61c200b20031ef16c49c0dba6c8f38937d1a17567ec56110ab8aedf4be2baf0"
+    },
+    {
+      "clef": "fades_t7_up",
+      "livraison": 1,
+      "lot": "fades",
+      "fichier": "docs/reference/vague5/fades_t7_up.webp",
+      "generationId": "exec-a6916352-d176-4ba2-8971-ed2f604c7696",
+      "essais": 1,
+      "remarque": "Grande Lébraude à droite, crête de cristaux sur le dos et la queue, gorge ambrée et gueule entrouverte.",
+      "sha256": "e1293958ae9cf37c0a88ad6770274c25d8a49896ee6844f0fd217be8734ec9d9"
     }
-  ]
+  ],
+  "essaiRemplace": {
+    "clef": "fades_t5",
+    "fichier": "docs/reference/vague5/fades_t5.webp",
+    "generationId": "xmp:iid:ab0bfec6-29af-4f35-bc28-a197b4b07c6b",
+    "essais": 3,
+    "generationIds": [
+      "xmp:iid:2138eaa5-9adf-4de5-8026-cf2a2ea452c3",
+      "xmp:iid:9b9b1241-3f44-4697-9810-1432efd045da",
+      "xmp:iid:ab0bfec6-29af-4f35-bc28-a197b4b07c6b"
+    ],
+    "remarque": "Troisième essai retenu sur trois. Corps et antérieur levé vers la droite. Sur les trois essais, le Drac tourne la tête en arrière comme l’indique l’invite. Le regard reste de biais vers le spectateur et la gauche au lieu de porter à droite.",
+    "sha256": "e3b21070e2dba990bfb5ae97ad25a7f7fa7f89ab2d48650e566d5392842e797f"
+  }
 }
