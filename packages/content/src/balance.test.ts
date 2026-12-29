@@ -280,7 +280,7 @@ describe('symétrie des deux factions', () => {
 
 describe('formule de puissance', () => {
   it('la puissance de chaque créature est exactement celle que la formule donne', () => {
-    for (const def of CREATURE_LIST) {
+    for (const def of CREATURE_LIST.filter((x) => !x.unique)) {
       expect(computePower(def), def.id).toBe(def.power);
     }
   });
@@ -296,8 +296,9 @@ describe('formule de puissance', () => {
   });
 
   it('elle reste dans l’échelle attendue par le noyau', () => {
-    const weakest = Math.min(...CREATURE_LIST.map((c) => c.power));
-    const strongest = Math.max(...CREATURE_LIST.map((c) => c.power));
+    const troupes = CREATURE_LIST.filter((c) => !c.unique).map((c) => c.power);
+    const weakest = Math.min(...troupes);
+    const strongest = Math.max(...troupes);
     expect(weakest).toBeGreaterThan(20);
     expect(weakest).toBeLessThan(80);
     expect(strongest).toBeGreaterThan(6000);

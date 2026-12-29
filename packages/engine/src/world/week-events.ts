@@ -346,7 +346,7 @@ export function renforcerLaGarde(state: GameState, obj: MapObject, semaine: numb
   for (let i = 0; i < obj.uid.length; i++) k = (k * 31 + obj.uid.charCodeAt(i)) % 1000003;
   for (const pile of obj.guard ?? []) {
     k += 7919;
-    if (pile.count > 0) pile.count += Math.trunc((pile.count * r.bp + (k % 10000)) / 10000);
+    if (pile.count > 0 && !content().CREATURES[pile.creature]?.unique) pile.count += Math.trunc((pile.count * r.bp + (k % 10000)) / 10000);
   }
 }
 
@@ -363,7 +363,7 @@ export function growNeutralGuards(state: GameState, bp: number): number {
     if (!obj.guard || obj.guard.length === 0) continue;
     if (obj.owner !== null) continue;
     for (const stack of obj.guard) {
-      if (stack.count <= 0) continue;
+      if (stack.count <= 0 || content().CREATURES[stack.creature]?.unique) continue;
       const extra = Math.trunc((stack.count * (bp - 10000)) / 10000);
       if (extra <= 0) continue;
       stack.count += extra;

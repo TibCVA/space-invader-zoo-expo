@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { REGIONS, type RegionId } from '@auvergne/engine';
+import { REGIONS as TOUTES, type RegionId } from '@auvergne/engine';
 import { FOREZ_ANCHORS } from './anchors.js';
 import { buildTerrain } from './build.js';
 import { CELLS, COLS, ROWS, idx } from './grid.js';
 import { REGION_LABELS, regionOf } from './regions.js';
 import { START_KEYS, START_POSITIONS } from './starts.js';
+
+/** Les cinq dernières sont sous terre : elles n'existent que sur la carte qui a un dessous. */
+const REGIONS = TOUTES.slice(0, 12);
 
 const field = buildTerrain();
 

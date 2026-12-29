@@ -1,7 +1,7 @@
 /** Le codex du Forez : tout ce qu'on peut croiser, recruter, porter ou subir. */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ANECDOTES, ANECDOTE_TREVE, ARTIFACT_LIST, BUILDING_LIST, COUSINS, CREATURE_LIST, DOYENNES, FACTIONS, HERO_LIST, SKILL_LIST, SPELL_LIST, SPELL_SCHOOL_LABELS } from '@auvergne/content';
-import { REGLES_DU_JOUR, numberWord, prixDuChantier, regles as reglesDe, spellDef, type Regles } from '@auvergne/engine';
+import { REGLES_DU_JOUR, numberWord, prixDuChantier, regles as reglesDe, spellDef, type CreatureDef, type Regles } from '@auvergne/engine';
 import { effetTexte } from '../logique/effets.js';
 import { specialiteDe } from '../logique/specialites.js';
 import { RANGS } from '../screens/format.js';
@@ -36,12 +36,13 @@ interface Notice {
 }
 const plat = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const maison = (f: string): string => (f === 'granit' || f === 'ermitage' ? FACTIONS[f].name : 'Sans maison');
+const clan = (c: CreatureDef): string => (c.unique ? 'Il n’y en a qu’un' : c.faction === 'neutre' ? 'Bête d’En-Bas' : maison(c.faction));
 const Peint = (p: { src: string; h?: number }): ReactElement => <img src={p.src} alt="" loading="lazy" style={{ height: p.h ?? 86, width: '100%', objectFit: 'contain', filter: 'drop-shadow(0 4px 8px #000)' }} />;
 
 function notices(r: Rayon): Notice[] {
   switch (r) {
     case 'creatures':
-      return [...CREATURE_LIST].sort((a, b) => a.faction.localeCompare(b.faction) || a.tier - b.tier || Number(a.upgraded) - Number(b.upgraded)).map((c) => ({ clef: c.id, nom: c.name, sous: `Rang ${c.tier} · ${maison(c.faction)}`, image: <Peint src={`/img/creatures/${c.id}.webp`} />, corps: () => <><Peint src={`/img/creatures/${c.id}.webp`} h={230} /><FicheCreature id={c.id} /><p className="conte">{c.lore}</p><Cout cout={c.cost} /></> }));
+      return [...CREATURE_LIST].sort((a, b) => a.faction.localeCompare(b.faction) || a.tier - b.tier || Number(a.upgraded) - Number(b.upgraded)).map((c) => ({ clef: c.id, nom: c.name, sous: `Rang ${c.tier} · ${clan(c)}`, image: <Peint src={`/img/creatures/${c.id}.webp`} />, corps: () => <><Peint src={`/img/creatures/${c.id}.webp`} h={230} /><FicheCreature id={c.id} /><p className="conte">{c.lore}</p><Cout cout={c.cost} /></> }));
     case 'heros':
       return [...Object.values(DOYENNES).map((d): Notice => ({ clef: d.id, nom: d.name, sous: d.title, image: <Peint src={imgDame(d.id)} h={110} />, corps: () => <><Peint src={imgDame(d.id)} h={270} /><p className="ton-or" style={{ textAlign: 'center' }}>{d.title}</p><p className="conte" style={{ textAlign: 'center' }}>«&nbsp;{d.devise}&nbsp;»</p><p>{d.bio}</p></> })), ...[...HERO_LIST].sort((a, b) => (COUSINS.indexOf(a.id) + 1 || 99) - (COUSINS.indexOf(b.id) + 1 || 99)).map((h) => ({ clef: h.id, nom: h.name, sous: h.title, image: <Peint src={`/img/portraits/${h.id}.webp`} h={110} />, corps: () => <><Peint src={`/img/portraits/${h.id}.webp`} h={270} /><p className="ton-or" style={{ textAlign: 'center' }}>{h.class}, {h.title}</p>{h.devise ? <p className="conte" style={{ textAlign: 'center' }}>«&nbsp;{h.devise}&nbsp;»</p> : null}<p>{h.bio}</p><p style={{ marginTop: 8 }}><b className="ton-or">{specialiteDe(h).nom}</b> : {specialiteDe(h).effet}.</p><div className="stats" style={{ marginTop: 10 }}><div>Vaillance <b>{h.start.vaillance}</b></div><div>Garde <b>{h.start.garde}</b></div><div>Mystique <b>{h.start.mystique}</b></div><div>Savoir <b>{h.start.savoir}</b></div></div></> }))];
     case 'batiments':

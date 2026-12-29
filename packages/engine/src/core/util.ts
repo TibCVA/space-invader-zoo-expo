@@ -14,11 +14,13 @@ import {
   TERRAINS,
   TERRAIN_COST,
   emptyResources,
+  type GameState,
   type MapCoord,
   type RegionId,
   type ResourceKey,
   type Resources,
   type Terrain,
+  type WeatherKind,
   type WorldMap,
 } from '../types.js';
 import { REGIONS } from '../types.js';
@@ -91,6 +93,22 @@ export function coordOfIndex(world: WorldMap, index: number): MapCoord {
 
 export function inBounds(world: WorldMap, col: number, row: number): boolean {
   return col >= 0 && row >= 0 && col < world.cols && row < world.rows;
+}
+
+/** L'étage d'une case : 1 dans le Pays d'En-Bas, 0 partout ailleurs. */
+export function etageDe(world: Pick<WorldMap, 'dessous'>, at: Pick<MapCoord, 'row'>): 0 | 1 {
+  return world.dessous !== undefined && at.row >= world.dessous ? 1 : 0;
+}
+
+/** Première et dernière ligne de l'étage où est cette case : on ne voit pas à travers le sol. */
+export function lignesDeLEtage(world: Pick<WorldMap, 'dessous' | 'rows'>, at: Pick<MapCoord, 'row'>): readonly [number, number] {
+  if (world.dessous === undefined) return [0, world.rows - 1];
+  return etageDe(world, at) ? [world.dessous, world.rows - 1] : [0, world.dessous - 1];
+}
+
+/** Le temps qu'il fait là : sous terre, il fait toujours le même. */
+export function cielSur(state: Pick<GameState, 'weather'>, world: Pick<WorldMap, 'dessous'>, at: Pick<MapCoord, 'row'>): WeatherKind {
+  return etageDe(world, at) ? 'eclaircie' : state.weather.current;
 }
 
 /** Distance de Tchebychev (nombre de pas en huit directions). */
@@ -325,6 +343,11 @@ export const REGION_LABELS: Record<RegionId, string> = {
   vollore_pamole: 'Vollore et Pamole',
   marche_renaudie: 'la Marche de La Renaudie',
   grande_chaussee: 'la Grande Chaussée des Marchands',
+  gour_des_fades: 'le Gour des Fades',
+  cavernes_vaure: 'les Cavernes de la Vaure',
+  filon_luisant: 'le Filon qui luit',
+  mer_sans_soleil: 'la Mer sans soleil',
+  cheminees: 'les Cheminées',
 };
 
 /** « 120 écus, 5 bois et 2 fer ». */

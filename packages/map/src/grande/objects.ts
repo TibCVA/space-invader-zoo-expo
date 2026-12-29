@@ -642,7 +642,7 @@ function troupeDe(rng: RngState, target: number, stacks: number, part: number, r
 }
 
 /** Une garde dont la force est écrite, de `min` à `max` : on compose, on pèse, on garde la première qui tombe dedans. */
-function gardeEntre(rng: RngState, min: number, max: number, maison: Faction, part = 6000): ArmyStack[] {
+export function gardeEntre(rng: RngState, min: number, max: number, maison: Faction, part = 6000): ArmyStack[] {
   let mieux: ArmyStack[] = [];
   let ecart = 0x7fffffff;
   for (let essai = 0; essai < 24 && ecart > 0; essai++) {

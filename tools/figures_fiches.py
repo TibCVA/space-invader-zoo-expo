@@ -276,5 +276,32 @@ def _vague4():
         f(nom, dessin=dessin, **{**o, **RETOUCHES.get(nom, {})})
 
 
+# — les bêtes d'En-Bas (vague 5) : pas de clan, donc rien à teindre —
+f('bete_belier', dessin='bete_belier', lueur='braise', membres=[(244, 585, 122, 845, 45, 0), (341, 610, 366, 832, 42, .5), (500, 634, 573, 917, 52, .85), (756, 700, 841, 880, 48, .35)])
+f('bete_cepe', dessin='bete_cepe', membres=[(330, 720, 195, 914, 95, 0), (620, 720, 683, 914, 100, .5)])
+f('bete_chien', dessin='bete_chien', membres=[(219, 520, 110, 880, 36, 0), (293, 540, 402, 843, 34, .5), (640, 540, 707, 910, 38, .85), (585, 530, 565, 731, 34, .35)])
+f('bete_contremaitre', dessin='bete_contremaitre', lueur='seve', membres=[(400, 580, 256, 905, 110, 0), (590, 580, 690, 868, 110, .5)])
+f('bete_ecrevisse', dessin='bete_ecrevisse', membres=[(280, 690, 171, 880, 55, 0), (230, 640, 98, 805, 45, .5), (520, 760, 540, 915, 90, .25), (770, 640, 812, 785, 50, .75)])
+f('bete_mouton', dessin='bete_mouton', membres=[(190, 690, 146, 855, 45, 0), (366, 700, 378, 843, 42, .5), (512, 720, 535, 930, 46, .85), (760, 700, 805, 892, 44, .35)])
+f('bete_serpent', dessin='bete_serpent', membres=[(330, 760, 330, 915, 150, 0), (720, 760, 720, 915, 160, 0)])
+f('bete_silure', dessin='bete_silure', membres=[(390, 640, 293, 914, 90, 0), (690, 640, 792, 853, 80, .5)])
+f('bete_souffle', dessin='bete_souffle', membres=[(290, 650, 244, 820, 36, 0), (340, 680, 317, 806, 32, .5), (512, 760, 590, 905, 40, .85), (707, 780, 805, 915, 40, .35)])
+
+
+def _vague5():
+    """Leurs coups et leurs chutes, dès qu'ils sont livrés."""
+    ici = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'reference', 'vague5')
+    for dessin in sorted(d[:-5] for d in (os.listdir(ici) if os.path.isdir(ici) else []) if d.endswith('.webp')):
+        a, _, b = dessin.partition('-')
+        if a in FIGURES and b in ('garde', 'frappe', 'chute'):
+            de = FIGURES[a]
+            nom = f'{a}_{b}'
+            f(nom, **{**dict(dessin=dessin, vague=5, comme=a, taille={'garde': 640, 'frappe': 512, 'chute': 448}[b], **{k: de[k] for k in ('lueur', 'miroir') if k in de}), **RETOUCHES.get(nom, {})})
+
+
+for _n in [n for n in FIGURES if n.startswith('bete_')]:
+    FIGURES[_n]['vague'] = 5
+
 ERMITAGE = ('anastasia', 'mathilde', 'agathe', 'roxane', 'jean', 'alice', 'ines', 'gustave', 'come', 'lise')
 _vague4()
+_vague5()

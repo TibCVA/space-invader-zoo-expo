@@ -18,6 +18,15 @@ const B: Record<string, Morphologie> = {
   ermitage_t5: { allure: 'quadrupede', hauteur: 2 },
   ermitage_t6: { allure: 'colosse', hauteur: 2.25 },
   ermitage_t7: { allure: 'serpent', hauteur: 2.3 },
+  bete_souffle: { allure: 'quadrupede', hauteur: 0.95 },
+  bete_chien: { allure: 'quadrupede', hauteur: 1.3 },
+  bete_mouton: { allure: 'quadrupede', hauteur: 1.35 },
+  bete_serpent: { allure: 'serpent', hauteur: 1.75, vol: 0 },
+  bete_ecrevisse: { allure: 'colosse', hauteur: 2.1 },
+  bete_cepe: { allure: 'colosse', hauteur: 2.5 },
+  bete_contremaitre: { allure: 'colosse', hauteur: 2.5 },
+  bete_silure: { allure: 'colosse', hauteur: 2.1 },
+  bete_belier: { allure: 'quadrupede', hauteur: 2.1 },
 };
 
 export function morphologie(id: string): Morphologie {

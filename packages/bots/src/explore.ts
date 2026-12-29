@@ -18,6 +18,7 @@ import {
   armySlotsFree,
   aguets,
   computePath,
+  etageDe,
   questSatisfied,
   MORCEAUX_REQUIS,
   estGrandeQuete,
@@ -45,7 +46,7 @@ import {
 } from '@auvergne/engine';
 
 import { armyPowerOf, considerEngagement, profileArmy, type ArmyProfile, type EngagementKind } from './army.js';
-import { CARTE_DE_REGLAGE, bp, cells, grandPays, sameCell, travelEstimate, type Perception } from './common.js';
+import { CARTE_DE_REGLAGE, bp, cells, grandPays, hautDuPays, sameCell, travelEstimate, type Perception } from './common.js';
 import { plancherDeGarnison } from './evaluate.js';
 import { meneLaCampagne } from './hero.js';
 import type { BotProfile, ObjectiveKind } from './profiles.js';
@@ -199,7 +200,7 @@ function valeurDuLieu(state: GameState, view: Perception, hero: HeroInstance, o:
       return sac(o, 'lecteurs')[moi] === true ? null : { gain: 900 + 300 * Math.min(MORCEAUX_REQUIS, morceauxLus(state, moi)), kind: 'savoir' };
     case 'monolithe':
       /* Une pierre inconnue mène quelque part ; une fois sa jumelle connue, elle n'est plus qu'un chemin. */
-      return une(1100);
+      return une(o.data.portail === true ? 5000 : 1100);
     case 'temple':
       return (hero.benedictions ?? []).some((b) => b.source === o.uid && b.jusquau >= state.turn) ? null : { gain: 180, kind: 'savoir' };
     default:
@@ -282,6 +283,9 @@ const CHEZ_LA_PROIE = 24;
 /** Jours pendant lesquels il ne revient pas à une mine qui a changé de main. */
 const REPIT = 7;
 
+/** L'armée avec laquelle on cherche fortune sous terre : ses premières gardes en valent la moitié. */
+const FORCE_D_EN_BAS = 20000;
+
 /** Temps perdu à chaque arrêt, en points de marche : évite de courir après trois sous. */
 const ARRET = 350;
 
@@ -293,7 +297,7 @@ function capitaineDe(state: GameState, town: TownState): HeroInstance | null {
 }
 
 /** Rayon d'action de la tête autour de sa capitale, à l'échelle du pays (0 = sans borne). */
-export const laisseSur = (world: Pick<WorldMap, 'rows'>, profile: BotProfile): number => Math.round((profile.explore.leash * world.rows) / CARTE_DE_REGLAGE.rows);
+export const laisseSur = (world: Pick<WorldMap, 'rows' | 'dessous'>, profile: BotProfile): number => Math.round((profile.explore.leash * hautDuPays(world)) / CARTE_DE_REGLAGE.rows);
 
 export function rankTargets(
   state: GameState,
@@ -350,7 +354,9 @@ export function rankTargets(
       engagement = 'garde';
     }
     const libre = t.kind === 'repli' || t.kind === 'cite' || t.kind === 'heros';
-    if (laisse > 0 && !libre && cells(t.at, foyer) > laisse) return;
+    /* sous terre, c'est la descente qui est loin ou près de chez soi ; celui qui est déjà en bas y reste tant qu'il y a de quoi */
+    const porte = etageDe(world, t.at) === etageDe(world, foyer) ? t.at : etageDe(world, hero.at) === etageDe(world, t.at) ? foyer : (pays.par(t.at.row * world.cols + t.at.col) ?? foyer);
+    if (laisse > 0 && !libre && cells(porte, foyer) > laisse) return;
 
     let gain = t.gain;
     let guard = gardeSupposee;
@@ -439,7 +445,9 @@ export function rankTargets(
     if (cout < 0 || cout > hero.movement + 2 * perDay) continue;
     const cases = aDecouvrir(world, fog, at, vue);
     if (cases < 5) continue;
-    noter({ kind: 'lisiere', at, object: null, town: null, enemyHero: null, gain: bp(Math.min(cases, 150) * (4 + Math.trunc(profile.explore.fogBonus / 40)), compte?.butinBp ?? 10000) }, null, 'garde');
+    /* sous terre on voit moins loin, mais chaque salle paie : qui a de quoi battre ses gardes a tout intérêt à pousser la porte */
+    const flair = etageDe(world, at) === 0 ? 1 : nous >= FORCE_D_EN_BAS ? 5 : 1;
+    noter({ kind: 'lisiere', at, object: null, town: null, enemyHero: null, gain: flair * bp(Math.min(cases, 150) * (4 + Math.trunc(profile.explore.fogBonus / 40)), compte?.butinBp ?? 10000) }, null, 'garde');
   }
 
   /* Rien à prendre ni à fouiller d'ici : il descend la route. */

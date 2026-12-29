@@ -107,6 +107,37 @@ export const CHAMPS: Readonly<Record<RegionId, Champ>> = {
     lointain: { haut: 5, aigu: 0.2, bois: 0.3, champs: 0.6 },
     obstacles: { rocher: ['tonneaux'], souche: ['buches', 'tonneaux'], ronce: ['ronces'], mur: ['charrette', 'borne'] },
   },
+  /* En-Bas : la paroi monte tout autour, et le lointain est encore de la roche */
+  gour_des_fades: {
+    flanc: 1.6, fond: -1, bois: 0.7, tapis: 0.6, clair: 1.02, amas: 0.8,
+    bords: [['signe-linge', 1.2], ['signe-lanterne', 0.6], ['signe-linge', 1.1]],
+    lointain: { haut: 12, aigu: 0.8, bois: 0.1, champs: 0 },
+    obstacles: { rocher: ['stalagmite'], souche: ['grand-cepe'], ronce: ['mousserons'], mur: ['bac'] },
+  },
+  cavernes_vaure: {
+    flanc: 1.4, fond: -0.9, bois: 1.3, tapis: 0.6, clair: 1.05, amas: 0.6,
+    bords: [['signe-cepes', 0.9], ['signe-lanterne', 0.6], ['signe-mousserons', 1]],
+    lointain: { haut: 11, aigu: 0.5, bois: 0.3, champs: 0 },
+    obstacles: { rocher: ['stalagmite', 'grand-cepe'], souche: ['grand-cepe'], ronce: ['mousserons'], mur: ['etai'] },
+  },
+  filon_luisant: {
+    flanc: 1.6, fond: -1, bois: 0.6, tapis: 0.6, clair: 1.12, amas: 1.2,
+    bords: [['signe-wagonnet', 1.2], ['signe-etai', 1.1], ['signe-filon', 0.9]],
+    lointain: { haut: 12, aigu: 1, bois: 0, champs: 0 },
+    obstacles: { rocher: ['minerai', 'wagonnet'], souche: ['etai'], ronce: ['mousserons'], mur: ['etai', 'wagonnet'] },
+  },
+  mer_sans_soleil: {
+    flanc: 1.1, fond: -0.4, bois: 0.6, tapis: 0.5, clair: 1.04, amas: 0.7,
+    bords: [['signe-barque', 1.3], ['signe-cristaux', 0.9], ['signe-lanterne', 0.6]],
+    lointain: { haut: 11, aigu: 0.7, bois: 0, champs: 0 },
+    obstacles: { rocher: ['cristaux', 'stalagmite'], souche: ['barque'], ronce: ['mousserons'], mur: ['stalagmite', 'barque'] },
+  },
+  cheminees: {
+    flanc: 1.7, fond: -1, bois: 0.7, tapis: 0.6, clair: 1.12, amas: 1.1,
+    bords: [['signe-fumerolle', 0.9], ['signe-fumerolle', 0.7], ['signe-lanterne', 0.6]],
+    lointain: { haut: 12, aigu: 0.9, bois: 0, champs: 0 },
+    obstacles: { rocher: ['orgues'], souche: ['orgues'], ronce: ['mousserons'], mur: ['orgues'] },
+  },
 };
 export const champDe = (r: number): Champ => CHAMPS[REGIONS[r] ?? 'hauts_arconsat'];
 

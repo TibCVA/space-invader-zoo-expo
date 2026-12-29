@@ -171,6 +171,9 @@ export interface Perception {
 /** La carte sur laquelle les réglages en cases ont été choisis : une autre taille les reçoit à proportion. */
 export const CARTE_DE_REGLAGE = { cols: 113, rows: 184 } as const;
 
+/** Hauteur du pays au grand jour : ce qu'il y a dessous ne l'agrandit pas. */
+export const hautDuPays = (world: Pick<WorldMap, 'rows' | 'dessous'>): number => (world.dessous === undefined ? world.rows : world.dessous);
+
 /** Le pays est-il plus grand que celui des réglages ? Tout ce qui dépend de cette réponse laisse l'ancienne carte telle quelle. */
 export const grandPays = (world: Pick<WorldMap, 'rows'>): boolean => world.rows > CARTE_DE_REGLAGE.rows;
 
@@ -348,8 +351,10 @@ function sampleFrontier(state: GameState, world: WorldMap, player: PlayerId): Ma
   const fog = p.fog;
   const out: MapCoord[] = [];
   const reach = FRONTIER_STRIDE;
-  for (let row = 1; row < world.rows - 1; row += FRONTIER_STRIDE) {
-    for (let col = 1; col < world.cols - 1; col += FRONTIER_STRIDE) {
+  /* sous terre, un boyau n'a qu'une case de large : on y regarde deux fois plus serré */
+  const pas = (row: number): number => (row >= hautDuPays(world) ? FRONTIER_STRIDE / 2 : FRONTIER_STRIDE);
+  for (let row = 1; row < world.rows - 1; row += pas(row)) {
+    for (let col = 1; col < world.cols - 1; col += pas(row)) {
       const i = row * world.cols + col;
       if (fog[i] === FOG_UNKNOWN) continue;
       if (!isPassable(world, col, row)) continue;

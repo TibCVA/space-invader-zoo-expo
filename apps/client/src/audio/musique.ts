@@ -53,6 +53,11 @@ const PREFERE: Readonly<Record<RegionId, Morceau>> = {
   vollore_pamole: 'moissons',
   marche_renaudie: 'barde',
   grande_chaussee: 'moissons',
+  gour_des_fades: 'ermitage',
+  cavernes_vaure: 'barde',
+  filon_luisant: 'chemins',
+  mer_sans_soleil: 'ermitage',
+  cheminees: 'chemins',
 };
 
 /** Porte les enregistrements (-18 LUFS) à hauteur des bruits du jeu. */

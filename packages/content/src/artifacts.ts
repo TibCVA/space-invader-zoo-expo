@@ -676,6 +676,189 @@ const RELIQUES: readonly Row[] = [
   },
 ];
 
+/* ── Pièces d'En-Bas ─────────────────────────────────────────────────────── */
+
+/**
+ * Ce qu'on ne trouve que sous la carte, dans le Pays d'En-Bas : cinq reliques, une au fond de chaque contrée, et huit
+ * pièces majeures semées dans les salles. Aucun tirage de la surface ne les connaît.
+ */
+export const PIECES_D_EN_BAS: readonly Row[] = [
+  {
+    id: 'battoir_dor',
+    name: 'Battoir d’or du Gour',
+    slot: 'mains',
+    rarity: 'relique',
+    image: 'gantelet_du_forgeron',
+    effects: [
+      { kind: 'first_strike_bp', bp: 12000 },
+      { kind: 'heal_bp', bp: 13000 },
+      { kind: 'mana_regen', value: 3 },
+    ],
+    primary: { vaillance: 3, mystique: 3 },
+    lore: 'Les Fades lavaient leur linge avec, la nuit, et personne n’a jamais retrouvé une tache. Il fait le même bruit sur un drap et sur une cuirasse.',
+  },
+  {
+    id: 'ruban_de_la_ronde',
+    name: 'Ruban de la Ronde',
+    slot: 'cou',
+    rarity: 'relique',
+    image: 'collier_des_serments',
+    effects: [
+      { kind: 'morale', value: 2 },
+      { kind: 'fortune', value: 2 },
+      { kind: 'xp_bp', bp: 11500 },
+    ],
+    primary: { mystique: 2, savoir: 3 },
+    lore: 'Celui qui le tient entre dans la danse. Celui qui le lâche met trois jours à rentrer chez lui, très content, sans ses chaussures.',
+  },
+  {
+    id: 'lampe_qui_luit',
+    name: 'Lampe qui luit',
+    slot: 'relique',
+    rarity: 'relique',
+    image: 'cassette_de_cervieres',
+    effects: [
+      { kind: 'vision', value: 4 },
+      { kind: 'spell_power_bp', bp: 12500 },
+      { kind: 'mana_max_bp', bp: 13000 },
+    ],
+    primary: { mystique: 4, savoir: 1 },
+    lore: 'Une lampe de mineur, sans huile ni mèche. Elle éclaire depuis 1955 et le contremaître a préféré la poser loin de son lit.',
+  },
+  {
+    id: 'ecaille_du_silure',
+    name: 'Écaille du Silure',
+    slot: 'torse',
+    rarity: 'relique',
+    image: 'manteau_de_la_dame_des_brumes',
+    effects: [
+      { kind: 'defense_bp', bp: 12500 },
+      { kind: 'resist_bp', bp: 2000 },
+      { kind: 'morale', value: 1 },
+    ],
+    primary: { vaillance: 2, garde: 5 },
+    lore: 'Un silure n’a pas d’écailles. Celui-là en avait une, large comme une porte, et il y tenait.',
+  },
+  {
+    id: 'braise_eternelle',
+    name: 'Braise du vieux volcan',
+    slot: 'relique',
+    rarity: 'relique',
+    image: 'escarboucle_de_vouivre',
+    effects: [
+      { kind: 'first_strike_bp', bp: 12500 },
+      { kind: 'siege_damage_bp', bp: 13000 },
+      { kind: 'morale', value: 1 },
+    ],
+    primary: { vaillance: 5, garde: 1 },
+    lore: 'Le volcan s’est éteint il y a trente mille ans. Il a gardé ça au chaud, au cas où.',
+  },
+  {
+    id: 'casque_de_mineur',
+    name: 'Casque de mineur',
+    slot: 'tete',
+    rarity: 'majeur',
+    image: 'heaume_du_banneret',
+    effects: [
+      { kind: 'vision', value: 3 },
+      { kind: 'defense_bp', bp: 10800 },
+    ],
+    primary: { garde: 2 },
+    lore: 'Bosselé du dehors, et un peu du dedans. On ne sait pas qui a gagné, mais le plafond n’a pas recommencé.',
+  },
+  {
+    id: 'bottes_de_passeur',
+    name: 'Bottes du Passeur',
+    slot: 'pieds',
+    rarity: 'majeur',
+    image: 'bottes_de_sept_layons',
+    effects: [
+      { kind: 'movement', value: 400 },
+      { kind: 'terrain_cost_bp', terrain: 'humide', bp: 7500 },
+    ],
+    primary: { garde: 1 },
+    lore: 'Elles montent jusqu’aux aisselles. On marche moins vite, mais on marche partout.',
+  },
+  {
+    id: 'collier_de_cepes',
+    name: 'Collier de cèpes secs',
+    slot: 'cou',
+    rarity: 'majeur',
+    image: 'collier_de_brume',
+    effects: [
+      { kind: 'heal_bp', bp: 12500 },
+      { kind: 'fortune', value: 1 },
+    ],
+    primary: { savoir: 2 },
+    lore: 'Il sent la forêt et donne faim à toute l’armée. Trois manquent : personne n’a avoué.',
+  },
+  {
+    id: 'gant_de_lavandiere',
+    name: 'Gants de lavandière',
+    slot: 'mains',
+    rarity: 'majeur',
+    image: 'gantelets_des_farges',
+    effects: [
+      { kind: 'spell_power_bp', bp: 11500 },
+      { kind: 'mana_regen', value: 2 },
+    ],
+    primary: { mystique: 2 },
+    lore: 'Toujours mouillés, jamais froids. Ne serrez pas la main de celle qui vous les réclame : elle tord.',
+  },
+  {
+    id: 'pioche_du_contremaitre',
+    name: 'Pioche du Contremaître',
+    slot: 'ceinture',
+    rarity: 'majeur',
+    image: 'ceinture_de_peage',
+    effects: [
+      { kind: 'siege_damage_bp', bp: 12500 },
+      { kind: 'first_strike_bp', bp: 10800 },
+    ],
+    primary: { vaillance: 2 },
+    lore: 'Elle n’a jamais servi. Son propriétaire montrait seulement où creuser, avec beaucoup d’autorité.',
+  },
+  {
+    id: 'anneau_du_geyser',
+    name: 'Anneau du geyser',
+    slot: 'anneau1',
+    rarity: 'majeur',
+    image: 'anneau_des_sources',
+    effects: [
+      { kind: 'mana_max_bp', bp: 12000 },
+      { kind: 'mana_regen', value: 2 },
+    ],
+    primary: { savoir: 2 },
+    lore: 'Il se tait vingt minutes, puis il jaillit. Prévoyez une serviette.',
+  },
+  {
+    id: 'banniere_sans_vent',
+    name: 'Bannière sans vent',
+    slot: 'banniere',
+    rarity: 'majeur',
+    image: 'etendard_du_serment',
+    effects: [
+      { kind: 'morale', value: 2 },
+      { kind: 'resist_bp', bp: 1200 },
+    ],
+    primary: { garde: 1, vaillance: 1 },
+    lore: 'Elle flotte toute seule, dans une grotte, sans un souffle. Tout le monde l’a vu, personne n’en parle.',
+  },
+  {
+    id: 'sifflet_du_dernier_train',
+    name: 'Sifflet du dernier train',
+    slot: 'relique',
+    rarity: 'majeur',
+    image: 'sifflet_de_la_halle',
+    effects: [
+      { kind: 'movement', value: 300 },
+      { kind: 'income_bp', bp: 11000 },
+    ],
+    primary: { savoir: 1 },
+    lore: 'Le tunnel n’a jamais été fini, le train n’est jamais passé. Le chef de gare siffle quand même, à l’heure.',
+  },
+];
+
 /* ── Ensembles ───────────────────────────────────────────────────────────── */
 
 export const ARTIFACT_SETS: readonly ArtifactSetDef[] = [
@@ -716,7 +899,7 @@ export const ARTIFACT_SETS: readonly ArtifactSetDef[] = [
 /* ── Assemblage ──────────────────────────────────────────────────────────── */
 
 function build(): ArtifactDef[] {
-  const rows: readonly Row[] = [...COMMUNS, ...RARES, ...MAJEURS, ...PRIX_D_AVENTURE, ...RELIQUES];
+  const rows: readonly Row[] = [...COMMUNS, ...RARES, ...MAJEURS, ...PRIX_D_AVENTURE, ...RELIQUES, ...PIECES_D_EN_BAS];
   return rows.map(({ image, ...row }) => ({ ...row, icon: `artefact_${image ?? row.id}` }));
 }
 

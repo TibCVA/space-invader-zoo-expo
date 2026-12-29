@@ -615,6 +615,84 @@ function makeUpgrade(faction: FactionId, row: CreatureRow, base: CreatureDef): C
   return def;
 }
 
+/* ── Bêtes d'En-Bas ──────────────────────────────────────────────────────── */
+
+type Bete = Omit<CreatureDef, 'faction' | 'upgraded' | 'power'>;
+
+/**
+ * Sans maître et sans forme supérieure : quatre qui vont en bande, et cinq monstres dont il n'existe qu'un exemplaire,
+ * un au fond de chaque contrée. Le Souffle, le chien muet, le mouton qui parle et le serpent gardien viennent des
+ * veillées d'Auvergne ; les cinq autres, de ce que le sous-sol du pays a de vrai.
+ */
+const BETES: readonly Bete[] = [
+  {
+    id: 'bete_souffle', tier: 3, name: 'Souffle', namePlural: 'Souffles',
+    hp: 24, attack: 11, defense: 7, dmgMin: 5, dmgMax: 9, speed: 7, initiative: 12, growth: 6, size: 1,
+    cost: { ecus: 420 },
+    abilities: [{ kind: 'breath_line', length: 2 }, { kind: 'poison', bp: 800, turns: 2 }],
+    lore: 'Une petite bête de puits, à peine plus grosse qu’un chat. Si elle vous voit la première, vous êtes mort. Si c’est vous, c’est elle. Tout le monde essaie donc de ne regarder personne.',
+  },
+  {
+    id: 'bete_chien', tier: 4, name: 'Chien muet', namePlural: 'Chiens muets',
+    hp: 36, attack: 14, defense: 9, dmgMin: 7, dmgMax: 11, speed: 10, initiative: 13, growth: 5, size: 1,
+    cost: { ecus: 640 },
+    abilities: [{ kind: 'no_retaliation' }, { kind: 'stealth' }],
+    lore: 'La meute de la chasse maudite court toutes les nuits et n’aboie jamais. Sa clochette n’a pas de battant. On s’aperçoit qu’elle est là en se retournant.',
+  },
+  {
+    id: 'bete_mouton', tier: 5, name: 'Mouton qui parle', namePlural: 'Moutons qui parlent',
+    hp: 85, attack: 16, defense: 17, dmgMin: 11, dmgMax: 17, speed: 6, initiative: 9, growth: 3, size: 2,
+    cost: { ecus: 1150 },
+    abilities: [{ kind: 'charge_bonus', perHex: 500, max: 3000 }, { kind: 'magic_resist', bp: 5000 }, { kind: 'regenerate' }],
+    lore: 'Il attend au bord du chemin, trop propre pour être honnête. Prenez-le sur vos épaules et il pèsera un peu plus à chaque pas, puis il dira merci. Il a une très belle voix.',
+  },
+  {
+    id: 'bete_serpent', tier: 6, name: 'Serpent gardien', namePlural: 'Serpents gardiens',
+    hp: 150, attack: 20, defense: 21, dmgMin: 20, dmgMax: 30, speed: 6, initiative: 10, growth: 2, size: 2,
+    cost: { ecus: 2100, essence: 1 },
+    abilities: [{ kind: 'zone_of_control' }, { kind: 'poison', bp: 1000, turns: 3 }, { kind: 'retaliations', count: 2 }],
+    lore: 'Il dort roulé autour d’un tas de pierres précieuses, et il les compte en dormant. Une fois par an, il va boire et laisse son rubis au bord de l’eau. Personne n’a jamais su quel jour.',
+  },
+  {
+    id: 'bete_ecrevisse', tier: 7, name: 'Grande Écrevisse', namePlural: 'Grandes Écrevisses', unique: 'La Grande Écrevisse',
+    hp: 1200, attack: 30, defense: 40, dmgMin: 100, dmgMax: 140, speed: 5, initiative: 8, growth: 1, size: 2,
+    cost: { ecus: 30000 },
+    abilities: [{ kind: 'pierce_defense', bp: 3000 }, { kind: 'sweep', bp: 5000 }, { kind: 'retaliations', count: 3 }],
+    lore: 'Elle était déjà là quand on a creusé le premier lavoir. Sa carapace a l’épaisseur d’une porte d’église. On sert encore, dans certaines auberges, le beurre qu’il faudrait.',
+  },
+  {
+    id: 'bete_cepe', tier: 7, name: 'Vieux Cèpe', namePlural: 'Vieux Cèpes', unique: 'Le Vieux Cèpe',
+    hp: 1700, attack: 30, defense: 30, dmgMin: 100, dmgMax: 145, speed: 4, initiative: 7, growth: 1, size: 2,
+    cost: { ecus: 30000 },
+    abilities: [{ kind: 'knockback', minHexes: 0 }, { kind: 'slow_on_hit', bp: 2500 }, { kind: 'heal_aura', amount: 40 }, { kind: 'retaliations', count: 2 }],
+    lore: 'Le plus vieux champignon du pays, et le plus susceptible. Il a vu passer neuf générations de cueilleurs avec des couteaux. Il a retenu les visages.',
+  },
+  {
+    id: 'bete_contremaitre', tier: 7, name: 'Contremaître', namePlural: 'Contremaîtres', unique: 'Le Contremaître',
+    hp: 1300, attack: 36, defense: 34, dmgMin: 105, dmgMax: 155, speed: 5, initiative: 9, growth: 1, size: 2,
+    cost: { ecus: 34000 },
+    abilities: [{ kind: 'boulder', uses: 3, damage: 220 }, { kind: 'pierce_defense', bp: 2500 }, { kind: 'magic_resist', bp: 2500 }, { kind: 'retaliations', count: 2 }],
+    lore: 'La mine a fermé, l’équipe est rentrée, et lui n’a pas eu la consigne. Il pointe tous les matins. Il a remarqué que vous êtes en retard.',
+  },
+  {
+    id: 'bete_silure', tier: 7, name: 'Grand Silure', namePlural: 'Grands Silures', unique: 'Le Grand Silure',
+    hp: 1700, attack: 36, defense: 34, dmgMin: 115, dmgMax: 170, speed: 5, initiative: 9, growth: 1, size: 2,
+    cost: { ecus: 40000 },
+    abilities: [{ kind: 'no_retaliation' }, { kind: 'sweep', bp: 4000 }, { kind: 'magic_resist', bp: 2500 }, { kind: 'retaliations', count: 2 }],
+    lore: 'Il porte sur le dos une barque, un filet et l’ancre du bac. Le passeur préfère qu’on n’en parle pas. Il ne mord que ce qui flotte, ce qui nage et ce qui marche.',
+  },
+  {
+    id: 'bete_belier', tier: 7, name: 'Bélier des Cheminées', namePlural: 'Béliers des Cheminées', unique: 'Le Bélier des Cheminées',
+    hp: 1300, attack: 40, defense: 30, dmgMin: 115, dmgMax: 170, speed: 8, initiative: 11, growth: 1, size: 2,
+    cost: { ecus: 34000 },
+    abilities: [{ kind: 'charge_bonus', perHex: 600, max: 4800 }, { kind: 'knockback', minHexes: 2 }, { kind: 'breath_line', length: 2 }, { kind: 'retaliations', count: 2 }],
+    lore: 'Sa toison est en orgues de basalte et personne n’a encore trouvé la tondeuse. Quand il éternue, la plaine du Forez gagne un piton.',
+  },
+];
+
+/** Une bête seule ne perd rien de sa force tant qu’elle est debout, là où une compagnie fond à chaque coup : à chiffres égaux, elle vaut davantage. */
+const SEUL_CONTRE_TOUS = 145;
+
 function buildAll(): CreatureDef[] {
   const out: CreatureDef[] = [];
   const table: [FactionId, readonly CreatureRow[]][] = [
@@ -628,6 +706,7 @@ function buildAll(): CreatureDef[] {
       out.push(makeUpgrade(faction, row, base));
     }
   }
+  for (const b of BETES) out.push({ ...b, faction: 'neutre', upgraded: false, power: b.unique ? Math.trunc((computePower(b) * SEUL_CONTRE_TOUS) / 100) : computePower(b) });
   return out;
 }
 

@@ -32,6 +32,7 @@ import {
   chebyshev,
   clampInt,
   content,
+  etageDe,
   isExplored,
   isPassable,
   revealFog,
@@ -391,6 +392,10 @@ function applyTeleport(
   }
   if (!isPassable(world, target.col, target.row)) {
     return [notice(hero.owner, `${def.name} — on ne peut pas prendre pied sur cette case.`, 'warn')];
+  }
+
+  if (etageDe(world, target) !== etageDe(world, hero.at)) {
+    return [notice(hero.owner, `${def.name} — la formule ne traverse pas la roche. Pour changer d’étage, il faut une descente.`, 'warn')];
   }
 
   // Cercle des bornes : d'une pierre découverte à une autre, sans limite de portée.

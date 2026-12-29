@@ -508,6 +508,12 @@ export const REGION_COLOURS: Readonly<Record<RegionId, RegionColour>> = Object.f
     brightness: 0.1,
     wet: -0.06,
   }),
+  /** Sous terre : le même pays, retourné comme un gant. Tout résonne et rien ne presse. */
+  gour_des_fades: colour({ label: 'lavoirs du Gour', rootOffset: -3, mode: 'dorien', bpmDelta: -4, rhythm: 'ductia', feature: 'psalterion', brightness: 0.05, wet: 0.3 }),
+  cavernes_vaure: colour({ label: 'cavernes de la Vaure', rootOffset: -2, mode: 'mixolydien', bpmDelta: 2, rhythm: 'bourree', feature: 'vielle', brightness: -0.05, wet: 0.24 }),
+  filon_luisant: colour({ label: 'filon luisant', rootOffset: -5, mode: 'phrygien', bpmDelta: -2, rhythm: 'procession', feature: 'cloche', brightness: -0.12, wet: 0.26 }),
+  mer_sans_soleil: colour({ label: 'mer sans soleil', rootOffset: -5, mode: 'eolien', bpmDelta: -10, rhythm: 'libre', feature: 'choeur', brightness: -0.16, wet: 0.3 }),
+  cheminees: colour({ label: 'cheminées', rootOffset: -4, mode: 'phrygien', bpmDelta: 6, rhythm: 'estampie', feature: 'cloche', brightness: 0.08, wet: 0.2 }),
 });
 
 export function regionColour(region: RegionId | undefined): RegionColour | null {

@@ -36,6 +36,11 @@ export const MONUMENTS: Readonly<Record<RegionId, Modele>> = {
   vollore_pamole: { nom: 'monument-carriere', assises: CARRE, echelle: 0.35, haut: 2.8 },
   marche_renaudie: { nom: 'monument-menhirs', assises: CARRE, echelle: 0.36, haut: 2.2 },
   grande_chaussee: { nom: 'monument-porte', assises: CARRE, echelle: 0.34, haut: 3.2 },
+  gour_des_fades: { nom: 'monument-lavoir', assises: CARRE, echelle: 0.36, haut: 2.2 },
+  cavernes_vaure: { nom: 'monument-cepe', assises: CARRE, echelle: 0.36, haut: 3.2 },
+  filon_luisant: { nom: 'monument-chevalement', assises: CARRE, echelle: 0.34, haut: 3.4 },
+  mer_sans_soleil: { nom: 'monument-geyser', assises: CARRE, echelle: 0.34, haut: 3 },
+  cheminees: { nom: 'monument-orgues', assises: CARRE, echelle: 0.36, haut: 3 },
 };
 
 export interface Place {

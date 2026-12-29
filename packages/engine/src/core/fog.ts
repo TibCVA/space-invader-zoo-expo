@@ -22,7 +22,7 @@ import {
   RIDGE_VISION_MALUS_MAX,
   TOWN_VISION,
 } from './constants.js';
-import { terrainAtIndex } from './util.js';
+import { etageDe, lignesDeLEtage, terrainAtIndex } from './util.js';
 
 /** Hauteur occultante d'une case, en mètres au-dessus du sol. */
 function canopyAt(world: WorldMap, index: number): number {
@@ -99,9 +99,12 @@ export function hasLineOfSight(
 }
 
 /** Tout près (sept dixièmes de la portée), rien n'arrête le regard ; au-delà, le relief compte. */
-function enVueProche(dc: number, dr: number, r2: number): boolean {
-  return (dc * dc + dr * dr) * 100 <= r2 * 49;
+function enVueProche(dc: number, dr: number, r2: number, pres: number): boolean {
+  return (dc * dc + dr * dr) * 100 <= r2 * pres;
 }
+
+/** Sous terre, les parois arrêtent le regard bien plus tôt : on découvre une salle en y entrant, pas à travers le mur. */
+const presDe = (world: WorldMap, at: MapCoord): number => (etageDe(world, at) ? 9 : 49);
 
 /** Division entière arrondie au plus proche, sans virgule flottante résiduelle. */
 function intDiv(a: number, b: number): number {
@@ -132,8 +135,10 @@ export function revealFog(
 
   const minCol = Math.max(0, at.col - effective);
   const maxCol = Math.min(world.cols - 1, at.col + effective);
-  const minRow = Math.max(0, at.row - effective);
-  const maxRow = Math.min(world.rows - 1, at.row + effective);
+  const [haut, bas] = lignesDeLEtage(world, at);
+  const minRow = Math.max(haut, at.row - effective);
+  const maxRow = Math.min(bas, at.row + effective);
+  const pres = presDe(world, at);
 
   for (let row = minRow; row <= maxRow; row++) {
     const dr = row - at.row;
@@ -142,7 +147,7 @@ export function revealFog(
       if (dc * dc + dr * dr > r2) continue;
       const index = row * world.cols + col;
       if (fog[index] === FOG_VISIBLE) continue;
-      if (!enVueProche(dc, dr, r2) && !hasLineOfSight(world, at.col, at.row, eyeH, col, row)) continue;
+      if (!enVueProche(dc, dr, r2, pres) && !hasLineOfSight(world, at.col, at.row, eyeH, col, row)) continue;
       fog[index] = FOG_VISIBLE;
       changed.push(index);
     }
@@ -172,11 +177,13 @@ export function revealFog(
 export function aDecouvrir(world: WorldMap, fog: ArrayLike<number>, at: MapCoord, radius: number): number {
   const portee = Math.max(1, radius + reliefVisionBonus(world, at));
   const eyeH = (world.elevation[at.row * world.cols + at.col] | 0) + EYE_HEIGHT;
+  const [haut, bas] = lignesDeLEtage(world, at);
+  const pres = presDe(world, at);
   let n = 0;
-  for (let row = Math.max(0, at.row - portee); row <= Math.min(world.rows - 1, at.row + portee); row++) {
+  for (let row = Math.max(haut, at.row - portee); row <= Math.min(bas, at.row + portee); row++) {
     for (let col = Math.max(0, at.col - portee); col <= Math.min(world.cols - 1, at.col + portee); col++) {
       if ((col - at.col) ** 2 + (row - at.row) ** 2 > portee * portee || fog[row * world.cols + col] !== FOG_UNKNOWN) continue;
-      if (enVueProche(col - at.col, row - at.row, portee * portee) || hasLineOfSight(world, at.col, at.row, eyeH, col, row)) n++;
+      if (enVueProche(col - at.col, row - at.row, portee * portee, pres) || hasLineOfSight(world, at.col, at.row, eyeH, col, row)) n++;
     }
   }
   return n;

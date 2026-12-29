@@ -2,11 +2,11 @@
  * Les pierres levées, vues par l'ordinateur : un pas ici, et l'on est là-bas.
  *
  * `champDeMarche` mesure à pied. Ici on y ajoute ce qu'on gagne à toucher une pierre dont on connaît déjà la jumelle :
- * le coût pour y aller, puis la marche de l'autre côté. Une pierre jamais touchée garde son secret, comme pour un joueur.
+ * le coût pour y aller, puis la marche de l'autre côté. Les descentes du souterrain en sont, et relient les deux étages. Une pierre jamais touchée garde son secret, comme pour un joueur.
  */
 import { aguets, champDeMarche, type GameState, type HeroInstance, type MapCoord, type WorldMap } from '@auvergne/engine';
 
-/** On ne traverse pas le pays pour prendre un raccourci : deux journées et demie de marche au plus. */
+/** On ne traverse pas le pays pour prendre un raccourci : deux journées et demie de marche au plus. Une descente n'en est pas un : c'est la seule porte. */
 const DETOUR_MAX = 25;
 
 export interface ChampDuPays {
@@ -29,7 +29,7 @@ export function champDuPays(state: GameState, world: WorldMap, hero: HeroInstanc
   const pierres = Object.values(state.objects)
     .filter((o) => o.kind === 'monolithe' && !o.guard?.length && !guettees.has(case_(o.entrance)) && o.visitedBy?.includes(hero.owner))
     .map((o) => ({ o, jumelle: state.objects[String(o.data.jumeau ?? '')], c: pied[case_(o.entrance)]! }))
-    .filter((p) => p.jumelle && p.c >= 0 && p.c <= portee && case_(p.o.entrance) !== ici)
+    .filter((p) => p.jumelle && p.c >= 0 && (p.c <= portee || p.o.data.portail === true) && case_(p.o.entrance) !== ici)
     .sort((a, b) => a.c - b.c || (a.o.uid < b.o.uid ? -1 : 1));
   if (!pierres.length) return { cout: pied, par: () => null };
 

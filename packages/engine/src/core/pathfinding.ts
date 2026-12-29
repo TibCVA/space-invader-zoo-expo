@@ -31,7 +31,7 @@ import {
   type WorldMap,
 } from '../types.js';
 import { DIAGONAL_DEN, DIAGONAL_NUM, MIN_TERRAIN_COST } from './constants.js';
-import { DIRECTIONS, sameCoord } from './util.js';
+import { DIRECTIONS, etageDe, sameCoord } from './util.js';
 import { aguets } from './aguets.js';
 import { objectAtCell, stepCost } from './movement.js';
 import { worldModule } from './registry.js';
@@ -543,6 +543,8 @@ export function computePath(
 ): { path: MapCoord[]; costs: number[] } | null {
   if (to.col < 0 || to.row < 0 || to.col >= world.cols || to.row >= world.rows) return null;
   if (sameCoord(hero.at, to)) return { path: [], costs: [] };
+  /* d'un étage à l'autre, on passe par une descente : inutile de chercher à pied */
+  if (etageDe(world, hero.at) !== etageDe(world, to)) return null;
 
   const cache = cacheOf(state, world);
   if (cache.revision !== pathRevision) {

@@ -40,6 +40,7 @@ import {
   regionAt,
   sameCoord,
   terrainAt,
+  cielSur,
 } from './util.js';
 
 /* ── Coût de terrain ────────────────────────────────────────────────────── */
@@ -103,7 +104,7 @@ export function stepCost(
 ): number {
   const base = terrainCost(world, from, to, mods);
   if (base >= Number.MAX_SAFE_INTEGER) return base;
-  const weather = state.weather.current;
+  const weather = cielSur(state, world, to);
   const w = weatherMods(weather);
   let cost = applyBp(base, w.moveBp);
   const penalty = WEATHER_TERRAIN_PENALTY[weather];
@@ -308,6 +309,7 @@ function ouvrir(
     defender,
     terrain: terrainAt(world, hero.at.col, hero.at.row),
     region: regionAt(world, hero.at.col, hero.at.row),
+    ciel: cielSur(state, world, hero.at),
     siege,
   });
   state.combat = combat;

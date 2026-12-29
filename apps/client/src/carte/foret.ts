@@ -108,7 +108,7 @@ export function matiereFeuillage(t: THREE.Texture, vent: number, q: Qualite, hor
     fragCouleur: /* glsl */ `{ float g=dot(diffuseColor.rgb,vec3(.3,.59,.11)); float vif=smoothstep(.12,.5,max(diffuseColor.r,diffuseColor.b*1.2)); diffuseColor.rgb=mix(diffuseColor.rgb,g*vec3(.62,.72,.86)*mix(1.,.55,vif),uNuit*(.3+.55*vif)); }`,
     /* la lumière traverse les feuilles à contre-jour ; les deux faces s'éclairent pareil */
     fragNormale: /* glsl */ `normal*=faceDirection;`,
-    fragEmission: /* glsl */ `{ vec3 v=normalize(vMonde-cameraPosition); float tr=pow(max(dot(v,uSoleilDir),0.),3.)*.5+.05; totalEmissiveRadiance+=diffuseColor.rgb*uSoleilCol*tr*.16; }`,
+    fragEmission: /* glsl */ `{ vec3 v=normalize(vMonde-cameraPosition); float tr=pow(max(dot(v,uSoleilDir),0.),3.)*.5+.05; totalEmissiveRadiance+=diffuseColor.rgb*uSoleilCol*tr*.16; totalEmissiveRadiance+=min(diffuseColor.rgb,vec3(1.6))*smoothstep(6.,10.,max(vColor.r,max(vColor.g,vColor.b)))*.6; }`,
   });
 }
 
@@ -127,10 +127,18 @@ const ESSENCES = {
   /** les fûts gris que l'eau ou la foudre a tués */
   chandelle: { faire: essences.boisMort, graines: [0, 3], taille: 1.5 },
   mort: { faire: essences.boisMort, graines: [0, 1, 2], taille: 0.75 },
+  /** sous terre */
+  champignon: { faire: essences.champignon, graines: [1, 4, 7], taille: 1.3 },
+  mousseron: { faire: essences.champignon, graines: [2, 5], taille: 0.46 },
+  cristal: { faire: essences.cristal, graines: [1, 3, 6], taille: 1 },
+  eclat: { faire: essences.cristal, graines: [2, 4], taille: 0.42 },
+  stalagmite: { faire: essences.stalagmite, graines: [1, 2, 5], taille: 1.35 },
+  orgue: { faire: essences.orgues, graines: [1, 3], taille: 1.15 },
 } as const;
 export type Espece = keyof typeof ESSENCES;
 /** Au loin, trois silhouettes suffisent ; la teinte et la carrure font le reste. */
-const DE_LOIN: Partial<Record<Espece, readonly [Espece, number, number, number, number?]>> = { sapin: ['sapin', 1, 1, 1], hetre: ['hetre', 1, 1, 1], bouleau: ['hetre', 1.35, 1.2, 1.4], buisson: ['hetre', 0.85, 0.85, 0.95], chene: ['chene', 1, 1, 1], pin: ['chene', 0.78, 0.96, 1.35], peuplier: ['chene', 1, 1, 1, 0.34], genevrier: ['sapin', 1.1, 1.1, 1.1, 0.8], genet: ['hetre', 3.4, 1.8, 0.6], rosier: ['hetre', 2.8, 0.95, 2.4], chandelle: ['chandelle', 1, 1, 1] };
+const DE_LOIN: Partial<Record<Espece, readonly [Espece, number, number, number, number?]>> = { sapin: ['sapin', 1, 1, 1], hetre: ['hetre', 1, 1, 1], bouleau: ['hetre', 1.35, 1.2, 1.4], buisson: ['hetre', 0.85, 0.85, 0.95], chene: ['chene', 1, 1, 1], pin: ['chene', 0.78, 0.96, 1.35], peuplier: ['chene', 1, 1, 1, 0.34], genevrier: ['sapin', 1.1, 1.1, 1.1, 0.8], genet: ['hetre', 3.4, 1.8, 0.6], rosier: ['hetre', 2.8, 0.95, 2.4], chandelle: ['chandelle', 1, 1, 1], champignon: ['champignon', 1, 1, 1], cristal: ['cristal', 1, 1, 1], stalagmite: ['stalagmite', 1, 1, 1], orgue: ['orgue', 1, 1, 1] };
+const AU_LOIN = [...new Set(Object.values(DE_LOIN).map(([e]) => e))];
 
 /** Les plantes basses : case de l'atlas, largeur, hauteur. */
 const PLANTES: readonly (readonly [number, number, number])[] = [
@@ -331,7 +339,7 @@ export class Vegetation {
       rangs[1].push(moyen);
       rangs[0].push(this.fin ? lot(l, this.geometrie(esp, Number(v), 0), moyen) : moyen);
     }
-    for (const esp of ['sapin', 'hetre', 'chene', 'chandelle'] as const) {
+    for (const esp of AU_LOIN) {
       const siens = [...listes].flatMap(([clef, l]) => {
         const [vers, vr, vg, vb, large = 1] = DE_LOIN[clef.split(' ')[0] as Espece] ?? [];
         return vers === esp ? l.map((a) => ({ m: large === 1 ? a.m : a.m.clone().scale(new THREE.Vector3(large, 1, large)), c: a.c.clone().setRGB(a.c.r * vr!, a.c.g * vg!, a.c.b * vb!, THREE.LinearSRGBColorSpace) })) : [];
@@ -359,7 +367,7 @@ export class Vegetation {
         const f = n === 'prairie' || n === 'lande' ? 1 : n === 'pente' ? 0.7 : n === 'humide' ? 0.8 : n === 'foret' ? 0.45 : n === 'chemin' || n === 'route' ? 0.55 : 0.25;
         const lieu = this.libres.has(r * this.monde.cols + c);
         const oree = n !== 'foret' && this.bois(c, r) > 0;
-        const nb = Math.round(enNappes ? Math.min(16, 5 + this.q.herbe * 0.36) * (lieu ? 0.35 : 1) : this.q.herbe * f * 0.8);
+        const nb = Math.round(enNappes ? Math.min(16, 5 + this.q.herbe * 0.36) * (lieu ? 0.35 : 1) : this.q.herbe * f * 0.8 * (this.pays.en(c + 0.5, r + 0.5).flore.gazon ?? 1));
         for (let k = 0; k < nb; k++) {
           const g0 = enNappes ? 700 : 200;
           const x = c + alea(c, r, g0 + k);

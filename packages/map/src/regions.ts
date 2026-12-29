@@ -247,6 +247,11 @@ export const REGION_LABELS: Readonly<Record<RegionId, string>> = {
   vollore_pamole: 'Vollore et Pamole',
   marche_renaudie: 'La Marche de La Renaudie',
   grande_chaussee: 'La Grande Chaussée des Marchands',
+  gour_des_fades: 'Le Gour des Fades',
+  cavernes_vaure: 'Les Cavernes de la Vaure',
+  filon_luisant: 'Le Filon qui luit',
+  mer_sans_soleil: 'La Mer sans soleil',
+  cheminees: 'Les Cheminées',
 };
 
 /** Région d'une case. */

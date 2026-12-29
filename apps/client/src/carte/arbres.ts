@@ -83,6 +83,46 @@ class Plant {
     this.feuilles.push([s[0]!, s[1]!, s[2]!, s[2]!, s[1]!, s[3]!]);
   }
 
+  /** Un corps tourné autour d'un axe un peu penché : chapeaux, pieds, pierres qui montent. `profil` : [rayon, hauteur, clarté]. */
+  tour(pied: V3, penche: readonly [number, number], profil: readonly (readonly [number, number, number])[], cotes: number, ecorce: number, teinte: (k: number, angle: number) => V3): void {
+    let avant = -1;
+    profil.forEach(([r, y, clair], i) => {
+      const [a, b] = [profil[Math.max(0, i - 1)]!, profil[Math.min(profil.length - 1, i + 1)]!];
+      const [nr, ny] = [b[1] - a[1], a[0] - b[0]];
+      const debut = this.pos.length / 3;
+      for (let k = 0; k <= cotes; k++) {
+        const ang = (k / cotes) * Math.PI * 2;
+        const [c, s] = [Math.cos(ang), Math.sin(ang)];
+        const t = teinte(i, k % cotes);
+        this.sommet([pied[0] + penche[0] * y + c * r, pied[1] + y, pied[2] + penche[1] * y + s * r], [c * nr, ny, s * nr], ecorce * 256 + 5 + (k / cotes) * 246, 1018 - (i / (profil.length - 1)) * 244, [t[0] * clair, t[1] * clair, t[2] * clair]);
+      }
+      if (avant >= 0) for (let k = 0; k < cotes; k++) this.bois.push(avant + k, debut + k, avant + k + 1, debut + k, debut + k + 1, avant + k + 1);
+      avant = debut;
+    });
+  }
+
+  /** Un prisme à pans francs, en pointe ou coupé net : cristaux et colonnes de basalte. */
+  prisme(pied: V3, axe: V3, haut: number, rayon: number, pans: number, epaule: number, tourne: number, teinte: (pan: number, y: number) => V3): void {
+    const d = new THREE.Vector3(...axe).normalize();
+    const u = new THREE.Vector3(0.13, 0, 0.99).cross(d).normalize();
+    const w = d.clone().cross(u);
+    const en = (a: number, r: number, h: number): V3 => {
+      const [c, s] = [Math.cos(a) * r, Math.sin(a) * r];
+      return [pied[0] + d.x * h + u.x * c + w.x * s, pied[1] + d.y * h + u.y * c + w.y * s, pied[2] + d.z * h + u.z * c + w.z * s];
+    };
+    for (let k = 0; k < pans; k++) {
+      const [a, b] = [tourne + (k / pans) * Math.PI * 2, tourne + ((k + 1) / pans) * Math.PI * 2];
+      const m = (a + b) / 2;
+      const n: V3 = [u.x * Math.cos(m) + w.x * Math.sin(m), u.y * Math.cos(m) + w.y * Math.sin(m), u.z * Math.cos(m) + w.z * Math.sin(m)];
+      const v = (p: V3, nn: V3, x: number, y: number): number => this.sommet(p, nn, 5 + ((k + x) / pans) * 246, 1018 - y * 240, teinte(k, y));
+      const h = haut * epaule;
+      const q = [v(en(a, rayon * 0.9, 0), n, 0, 0), v(en(b, rayon * 0.9, 0), n, 1, 0), v(en(a, rayon, h), n, 0, epaule), v(en(b, rayon, h), n, 1, epaule)] as const;
+      this.bois.push(q[0], q[2], q[1], q[1], q[2], q[3]);
+      const bout: V3 = epaule < 1 ? [n[0] + d.x * 0.6, n[1] + d.y * 0.6, n[2] + d.z * 0.6] : [d.x, d.y, d.z];
+      this.bois.push(v(en(a, rayon, h), bout, 0, epaule), v(en(0, 0, haut), bout, 0.5, 1), v(en(b, rayon, h), bout, 1, epaule));
+    }
+  }
+
   /** Une branche de sapin vue de dessus, pliée en `plis` morceaux. */
   branche(bande: readonly { p: V3; n: V3; dx: number; dz: number; v: number; o: number }[]): void {
     const f: number[] = [];
@@ -356,6 +396,95 @@ export function boisMort(graine: number, d: Detail): THREE.BufferGeometry {
   } else {
     g.tube([[-0.42, 0.05, 0.02], [-0.41, 0.055, 0.02], [0, 0.06, -0.02], [0.44, 0.045, 0.05], [0.445, 0.045, 0.05]], [0.004, 0.075, 0.065, 0.045, 0.003], cotes, RUDE, plein, 0.85);
     if (d < 2) g.tube([[0.12, 0.08, 0], [0.2, 0.2, -0.06], [0.24, 0.27, -0.12]], [0.022, 0.014, 0.002], 3, RUDE, plein, 0.3);
+  }
+  return g.finir(1);
+}
+
+/* ── Ce qui pousse sans soleil ─────────────────────────────────────────── */
+
+/** Un champignon haut comme un arbre : le pied ventru, le chapeau, et dessous les lamelles qui éclairent. */
+export function champignon(graine: number, d: Detail): THREE.BufferGeometry {
+  const g = new Plant();
+  const cotes = [13, 9, 6][d]!;
+  const pousse = (pied: V3, haut: number, r: number, k: number): void => {
+    const penche: [number, number] = [(alea(graine, k, 1) - 0.5) * 0.24, (alea(graine, k, 2) - 0.5) * 0.24];
+    const plat = 0.24 + alea(graine, k, 3) * 0.2;
+    const y0 = haut * (1 - plat);
+    const pale = (): V3 => [2.7, 2.9, 3];
+    g.tour(pied, penche, [[r * 0.4, -0.03, 0.55], [r * 0.42, haut * 0.1, 0.8], [r * 0.24, haut * 0.42, 1], [r * 0.2, y0 * 1.02, 0.8]], Math.max(5, cotes - 3), LISSE, pale);
+    /* les lamelles : plus claires que tout ce qui les entoure */
+    g.tour(pied, penche, [[r * 0.2, y0 * 1.02, 1], [r * 0.94, y0 * 0.95, 1]], cotes, LISSE, () => [9, 9, 9]);
+    const peau = (i: number, a: number): V3 => {
+      const tache = i > 1 && i < 5 && alea(graine * 7 + k, a * 3 + i, 5) < 0.2 ? 1.9 : 1;
+      const v = (0.92 + alea(graine + k, a, 6) * 0.16) * tache;
+      return [v * 1.5, v * 1.5, v * 1.5];
+    };
+    g.tour(pied, penche, [[r * 0.94, y0 * 0.95, 0.7], [r, y0 + haut * plat * 0.16, 0.85], [r * 0.93, y0 + haut * plat * 0.45, 1], [r * 0.7, y0 + haut * plat * 0.75, 1.1], [r * 0.36, y0 + haut * plat * 0.94, 1.18], [0.002, haut, 1.2]], cotes, LISSE, peau);
+  };
+  pousse([0, 0, 0], 1, 0.36 + alea(graine, 8) * 0.12, 0);
+  const petits = d === 2 ? 1 : 2 + (graine % 2);
+  for (let i = 0; i < petits; i++) {
+    const a = alea(graine, i, 11) * 6.28 + i * 2.2;
+    const r = 0.3 + alea(graine, i, 12) * 0.14;
+    const h = 0.3 + alea(graine, i, 13) * 0.28;
+    pousse([Math.cos(a) * r, 0, Math.sin(a) * r], h, h * 0.42, i + 1);
+  }
+  return g.finir(1);
+}
+
+/** Une gerbe de cristaux ; le cœur luit plus que les bords. */
+export function cristal(graine: number, d: Detail): THREE.BufferGeometry {
+  const g = new Plant();
+  const n = [8, 6, 4][d]!;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + alea(graine, i, 1);
+    const ecart = i ? 0.26 + alea(graine, i, 2) * 0.5 : 0.06;
+    const h = i ? 0.4 + alea(graine, i, 3) * 0.42 : 1;
+    const v = 0.8 + alea(graine, i, 4) * 0.5;
+    g.prisme([Math.cos(a) * ecart * 0.24, -0.04, Math.sin(a) * ecart * 0.24], [Math.cos(a) * ecart, 1, Math.sin(a) * ecart], h, h * (0.12 + alea(graine, i, 5) * 0.06), 6, 0.68, a, (pan, y) => {
+      const o = v * (0.62 + 0.75 * y) * (pan % 2 ? 1.2 : 0.86);
+      return [o, o, o];
+    });
+  }
+  return g.finir(1);
+}
+
+/** Des pierres qui montent goutte à goutte. */
+export function stalagmite(graine: number, d: Detail): THREE.BufferGeometry {
+  const g = new Plant();
+  const n = d === 2 ? 2 : 3 + (graine % 2);
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.3 + alea(graine, i, 1) * 1.4;
+    const ecart = i ? 0.2 + alea(graine, i, 2) * 0.16 : 0;
+    const h = i ? 0.3 + alea(graine, i, 3) * 0.38 : 1;
+    const r = 0.1 + h * 0.13;
+    const profil: [number, number, number][] = [[r * 1.15, -0.05, 0.6]];
+    const plis = [5, 3, 2][d]!;
+    for (let k = 1; k <= plis; k++) {
+      const t = k / (plis + 1);
+      const l = r * Math.pow(1 - t, 0.8);
+      profil.push([l * (1.04 + alea(graine + i, k, 4) * 0.22), h * (t - 0.05), 0.8 + t * 0.4], [l * 0.84, h * t, 1 + t * 0.3]);
+    }
+    profil.push([0.004, h, 1.5]);
+    g.tour([Math.cos(a) * ecart, 0, Math.sin(a) * ecart], [(alea(graine, i, 5) - 0.5) * 0.12, (alea(graine, i, 6) - 0.5) * 0.12], profil, [9, 7, 5][d]!, LISSE, () => [1, 1, 1]);
+  }
+  return g.finir(1);
+}
+
+/** Des orgues de basalte : des colonnes serrées, coupées net, à toutes les hauteurs. */
+export function orgues(graine: number, d: Detail): THREE.BufferGeometry {
+  const g = new Plant();
+  const r = 0.115;
+  let k = 0;
+  for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [-1, 1], [0, -1], [1, -1], [1, 1], [-2, 0], [-1, -1], [2, 0]] as const) {
+    if (k >= [11, 9, 5][d]!) break;
+    const h = Math.max(0.16, 1 - Math.hypot(i, j) * 0.27 - alea(graine, k, 1) * 0.36);
+    const v = 0.8 + alea(graine, k, 2) * 0.4;
+    g.prisme([(i + (j % 2 ? 0.5 : 0)) * r * 1.76, -0.04, j * r * 1.52], [0, 1, 0], h, r, 6, 0.999, Math.PI / 6, (pan, y) => {
+      const o = v * (y > 0.99 ? 1.7 : (0.6 + 0.4 * y) * (pan % 2 ? 1.08 : 0.92));
+      return [o, o, o];
+    });
+    k++;
   }
   return g.finir(1);
 }

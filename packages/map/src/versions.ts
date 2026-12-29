@@ -19,6 +19,7 @@ export const CARTES: readonly Carte[] = [
   { version: '4.0.0-forez', bati: () => import('./index.js') },
   { version: '5.0.0-forez', bati: () => import('./grande/index.js') },
   { version: '6.0.0-soiree', bati: () => import('./soiree/index.js') },
+  { version: '7.0.0-dessous', bati: () => import('./dessous/index.js') },
 ];
 
 /** La carte des parties neuves. */

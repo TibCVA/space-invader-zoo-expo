@@ -22,6 +22,7 @@ import type {
   SkillEffect,
   Terrain,
   TownUid,
+  WeatherKind,
 } from '../types.js';
 import type { PlaceForte } from '../core/registry.js';
 import { HEX_COLS, HEX_ROWS } from '../types.js';
@@ -76,6 +77,8 @@ export interface StartCombatParams {
   defender: CombatDefenderSetup;
   terrain: Terrain;
   region: RegionId;
+  /** le temps qu'il fait là où l'on se bat ; absent : celui du pays */
+  ciel?: WeatherKind;
   siege: boolean;
 }
 
@@ -140,6 +143,11 @@ const REGION_OBSTACLES: Record<RegionId, CombatObstacle['kind'][]> = {
   /* La chaussée des marchands : ce qu'on y trouve est ce qu'on y a laissé
      tomber — un muret de bord de route, une souche, des ronces. */
   grande_chaussee: ['ronce', 'mur', 'souche'],
+  gour_des_fades: ['rocher', 'mur', 'souche'],
+  cavernes_vaure: ['souche', 'souche', 'rocher', 'ronce'],
+  filon_luisant: ['rocher', 'rocher', 'mur'],
+  mer_sans_soleil: ['rocher', 'souche', 'mur'],
+  cheminees: ['rocher', 'braise', 'rocher'],
 };
 
 /*
@@ -319,7 +327,7 @@ export function startCombat(state: GameState, params: StartCombatParams): Combat
     obstacles: [],
     terrain: params.terrain,
     region: params.region,
-    weather: state.weather.current,
+    weather: params.ciel ?? state.weather.current,
     siege: params.siege,
     round: 0,
     order: [],

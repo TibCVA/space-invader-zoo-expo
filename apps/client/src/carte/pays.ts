@@ -59,8 +59,9 @@ interface Flore {
   readonly bois_mort: number;
   readonly sousBois: readonly Semence<Herbe>[];
   readonly herbes: readonly Semence<Herbe>[];
-  /** les petites fleurs du gazon */
+  /** les petites fleurs du gazon, et ce qu'il y a de gazon (1 : partout) */
   readonly fleurettes: number;
+  readonly gazon?: number;
 }
 
 /** Un petit rien (`signe-…`), où il se pose, et combien par case. */
@@ -246,6 +247,78 @@ export const PAYS: Readonly<Record<RegionId, Identite>> = {
     },
     signes: [['lieue', 'voie', 0.05], ['charrette', 'voie', 0.025]],
     lumiere: { soleil: [1.06, 1, 0.9], ciel: [1, 1, 0.98], ambiante: 1.04, expo: 1.04, sature: 0.95, ombres: [1, 0.99, 1], lumieres: [1.05, 1.01, 0.92] },
+  },
+
+  /* ── En-Bas ── */
+  /* le lavoir des Fades : calcaire blanc, mousse d'eau, linge qui sèche on ne sait comment */
+  gour_des_fades: {
+    sol: { gras: 0x4c7f76, regain: 0x7ea898, sec: 0xbccab8, lande: 0x6c9088, fleur: 0x9cbcac, tapis: 0.35, champs: 0, mares: 0.85, pierraille: 0.3, roche: [1.3, 1.36, 1.26], humus: [0.85, 1.55, 1.5], couvert: 0.6 },
+    flore: {
+      bois: 0.62, haut: 0.95, bosquets: 0.75, fourres: 0.8, bois_mort: 0, fleurettes: 0.5, gazon: 0.55,
+      foret: [['champignon', 4, [[0.6, 1.35, 1.6], [0.9, 1.9, 1.9]]], ['stalagmite', 2, ton(4.2, 4.1, 3.7, 0.15)]],
+      pres: [['stalagmite', 3, ton(4.2, 4.1, 3.7, 0.15)], ['champignon', 1, [[0.6, 1.35, 1.6], [0.9, 1.9, 1.9]]]],
+      buissons: [['mousseron', 3, [[0.7, 1.5, 1.8], [1.4, 1.9, 2.1]]], ['stalagmite', 0.6, ton(4.2, 4.1, 3.7, 0.15)]],
+      sousBois: [['fougere', 0.5, ton(0.8, 1.5, 1.35, 0.4)]],
+      herbes: [['fougere', 0.22, ton(0.8, 1.5, 1.35, 0.4)], ['linaigrette', 0.12, ton(2.3, 2.5, 2.6, 0)]],
+    },
+    signes: [['linge', 'pre', 0.03], ['lanterne', 'voie', 0.07], ['mousserons', 'bois', 0.05]],
+    lumiere: { soleil: [0.9, 1.04, 1.06], ciel: [0.8, 1.08, 1.14], ambiante: 1.08, expo: 1.04, sature: 0.96, ombres: [0.9, 1.03, 1.1], lumieres: [0.99, 1.03, 1.02] },
+  },
+  /* la Vaure : des champignons comme des arbres, un tapis d'humus, et quelqu'un qui a laissé les lanternes allumées */
+  cavernes_vaure: {
+    sol: { gras: 0x6a5c3c, regain: 0x8a7348, sec: 0xa58a5e, lande: 0x624a4a, fleur: 0x86606a, tapis: 0.5, champs: 0, mares: 0.15, pierraille: 0.1, roche: [1.12, 0.96, 0.82], humus: [1.7, 1.15, 1], couvert: 1 },
+    flore: {
+      bois: 0.8, haut: 1.25, bosquets: 1.1, fourres: 1.2, bois_mort: 0.8, fleurettes: 0.3, gazon: 0.5,
+      foret: [['champignon', 4, [[2.1, 0.85, 0.4], [2.9, 1.5, 0.55]]], ['champignon', 2.4, [[1.25, 0.7, 1.9], [1.8, 1, 2.5]]], ['champignon', 1, [[0.6, 1.3, 1.7], [0.8, 1.6, 2]]]],
+      pres: [['champignon', 3, [[2.1, 0.85, 0.4], [2.9, 1.5, 0.55]]], ['stalagmite', 1, ton(3, 2.5, 2.1, 0.2)]],
+      buissons: [['mousseron', 2, [[2.6, 1.2, 0.5], [3, 1.9, 0.7]]], ['mousseron', 1.4, [[1.4, 0.8, 2.1], [1.9, 1.1, 2.6]]]],
+      sousBois: [['fougere', 0.7, ton(1.3, 1.25, 0.6, 0.4)]],
+      herbes: [['fougere', 0.35, ton(1.3, 1.25, 0.6, 0.4)], ['bruyere', 0.12, SEC]],
+    },
+    signes: [['cepes', 'pre', 0.05], ['mousserons', 'bois', 0.08], ['lanterne', 'voie', 0.1]],
+    lumiere: { soleil: [1.08, 0.98, 0.86], ciel: [1.06, 0.94, 1.06], ambiante: 1.05, expo: 1.04, sature: 1, ombres: [1.04, 0.95, 1.06], lumieres: [1.05, 1, 0.92] },
+  },
+  /* le filon : schiste noir, minerai qui luit, rails qui ne mènent plus nulle part */
+  filon_luisant: {
+    sol: { gras: 0x565a52, regain: 0x6c7060, sec: 0x8c8e80, lande: 0x5c6068, fleur: 0x737a72, tapis: 0.5, champs: 0, mares: 0, pierraille: 0.95, roche: [0.78, 0.82, 0.86], humus: [1, 1.05, 0.95], couvert: 0.7 },
+    flore: {
+      bois: 0.55, haut: 1, bosquets: 0.8, fourres: 0.8, bois_mort: 0.5, fleurettes: 0, gazon: 0.12,
+      foret: [['cristal', 3, [[5.4, 9, 1.2], [8.2, 10.6, 2]]], ['stalagmite', 2, ton(1.7, 1.8, 1.9, 0.2)]],
+      pres: [['stalagmite', 2.4, ton(1.7, 1.8, 1.9, 0.2)], ['cristal', 1.2, [[5.4, 9, 1.2], [8.2, 10.6, 2]]]],
+      buissons: [['eclat', 1, [[5.4, 9, 1.2], [8.2, 10.6, 2]]]],
+      sousBois: [['fougere', 0.12, ton(1, 1.1, 0.7)]],
+      herbes: [['fougere', 0.04, ton(1, 1.1, 0.7)]],
+    },
+    signes: [['wagonnet', 'voie', 0.045], ['etai', 'voie', 0.07], ['filon', 'pre', 0.03]],
+    lumiere: { soleil: [1, 1.04, 0.86], ciel: [0.95, 1.05, 0.94], ambiante: 1.12, expo: 1.08, sature: 0.9, ombres: [0.96, 1.02, 0.98], lumieres: [1.02, 1.05, 0.9] },
+  },
+  /* la mer : sable gris, eau tiède qui éclaire par en dessous, cristaux bleus */
+  mer_sans_soleil: {
+    sol: { gras: 0x5a7078, regain: 0x7d929a, sec: 0xb0b8b4, lande: 0x6a7c8c, fleur: 0x8fa2b0, tapis: 0.4, champs: 0, mares: 0.55, pierraille: 0.4, roche: [0.92, 1.04, 1.2], humus: [0.9, 1.2, 1.4], couvert: 0.5 },
+    flore: {
+      bois: 0.55, haut: 1, bosquets: 0.8, fourres: 0.7, bois_mort: 0.6, fleurettes: 0, gazon: 0.2,
+      foret: [['cristal', 3, [[1.6, 5.2, 9.6], [2.6, 7.6, 11]]], ['stalagmite', 2, ton(2.7, 3, 3.4, 0.15)]],
+      pres: [['stalagmite', 3, ton(2.7, 3, 3.4, 0.15)], ['cristal', 1, [[1.6, 5.2, 9.6], [2.6, 7.6, 11]]]],
+      buissons: [['eclat', 1.4, [[1.6, 5.2, 9.6], [2.6, 7.6, 11]]], ['mousseron', 1, [[0.6, 1.2, 2], [0.9, 1.6, 2.4]]]],
+      sousBois: [['jonc', 0.2, ton(0.9, 1.3, 1.5)]],
+      herbes: [['jonc', 0.12, ton(0.9, 1.3, 1.5)]],
+    },
+    signes: [['barque', 'pre', 0.02], ['cristaux', 'pre', 0.03], ['lanterne', 'voie', 0.07]],
+    lumiere: { soleil: [0.88, 0.99, 1.12], ciel: [0.8, 0.98, 1.24], ambiante: 1.1, expo: 1.05, sature: 0.92, ombres: [0.9, 0.98, 1.14], lumieres: [0.98, 1.01, 1.05] },
+  },
+  /* les cheminées : basalte en orgues, cendre, lave ; il fait bon, un peu trop */
+  cheminees: {
+    sol: { gras: 0x52484a, regain: 0x6a5a56, sec: 0x8c766a, lande: 0x5e4240, fleur: 0x8a5a48, tapis: 0.55, champs: 0, mares: 0, pierraille: 0.8, roche: [0.8, 0.7, 0.7], humus: [1.1, 0.85, 0.8], couvert: 0.7 },
+    flore: {
+      bois: 0.55, haut: 1, bosquets: 0.95, fourres: 0.6, bois_mort: 0.3, fleurettes: 0, gazon: 0.06,
+      foret: [['orgue', 4, ton(1.8, 1.65, 1.7, 0.2)], ['cristal', 1, [[9.4, 3, 0.7], [11, 5, 1.2]]]],
+      pres: [['orgue', 3, ton(1.8, 1.65, 1.7, 0.2)], ['stalagmite', 1, ton(1.6, 1.35, 1.3, 0.2)]],
+      buissons: [['eclat', 1, [[9.4, 3, 0.7], [11, 5, 1.2]]], ['orgue', 1, ton(1.8, 1.65, 1.7, 0.2)]],
+      sousBois: [['bruyere', 0.06, ton(1.6, 0.7, 0.5)]],
+      herbes: [['bruyere', 0.05, ton(1.6, 0.7, 0.5)]],
+    },
+    signes: [['fumerolle', 'pre', 0.05], ['lanterne', 'voie', 0.05]],
+    lumiere: { soleil: [1.14, 0.94, 0.78], ciel: [1.12, 0.92, 0.88], ambiante: 1.1, expo: 1.06, sature: 0.98, ombres: [1.06, 0.95, 0.94], lumieres: [1.08, 0.99, 0.88] },
   },
 };
 const LISTE: readonly Identite[] = REGIONS.map((r) => PAYS[r]);

@@ -48,6 +48,7 @@ import {
   ARTIFACT_SETS,
   artifactsOfRarity,
   artifactsOfSet,
+  PIECES_D_EN_BAS,
 } from './artifacts.js';
 import {
   BUILDINGS,
@@ -110,6 +111,7 @@ export {
   SKILL_LIST,
   SKILL_IDS,
   ARTIFACT_LIST,
+  PIECES_D_EN_BAS,
   ARTIFACT_SETS,
   BUILDING_LIST,
   WEEK_EVENT_WEIGHT_TOTAL,
@@ -291,8 +293,9 @@ export function validateContent(): string[] {
   }
 
   /* — Effectifs attendus — */
-  if (CREATURE_LIST.length !== 28) {
-    push(`Il faut exactement 28 créatures, ${CREATURE_LIST.length} déclarées.`);
+  const troupes = CREATURE_LIST.filter((c) => c.faction !== 'neutre').length;
+  if (troupes !== 28) {
+    push(`Il faut exactement 28 créatures de clan, ${troupes} déclarées.`);
   }
   if (HERO_LIST.length !== 21) {
     push(`Il faut exactement 21 héros, ${HERO_LIST.length} déclarés.`);

@@ -110,6 +110,12 @@ export const REGIONS = [
   'vollore_pamole',
   'marche_renaudie',
   'grande_chaussee',
+  /* Le Pays d'En-Bas : les cinq contrées sous la carte à deux étages. */
+  'gour_des_fades',
+  'cavernes_vaure',
+  'filon_luisant',
+  'mer_sans_soleil',
+  'cheminees',
 ] as const;
 export type RegionId = (typeof REGIONS)[number];
 
@@ -153,6 +159,8 @@ export interface WorldMap {
   version?: string;
   /** côté d'une case sur le terrain, en mètres ; absent : 108,5 (carte de 113 × 184) */
   metresParCase?: number;
+  /** première ligne du Pays d'En-Bas, sous le vide qui le sépare du pays ; absent : une carte d'un seul étage */
+  dessous?: number;
   cols: number;
   rows: number;
   /** index dans TERRAINS */
@@ -302,7 +310,10 @@ export interface MapObject {
 
 export interface CreatureDef {
   id: CreatureId;
-  faction: FactionId;
+  /** `neutre` : une bête sauvage, qui n'obéit à aucun clan */
+  faction: FactionId | 'neutre';
+  /** il n'y en a qu'un au monde : son nom, article compris ; il ne se rallie pas et ne se multiplie pas */
+  unique?: string;
   tier: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   upgraded: boolean;
   upgradeOf?: CreatureId;

@@ -30,8 +30,10 @@ describe('validateContent', () => {
 });
 
 describe('effectifs imposés par docs/02-API.md', () => {
-  it('28 créatures, 14 par faction', () => {
-    expect(CREATURE_LIST).toHaveLength(28);
+  it('28 créatures, 14 par faction, et les neuf bêtes d’En-Bas', () => {
+    expect(CREATURE_LIST).toHaveLength(37);
+    expect(CREATURE_LIST.filter((c) => c.faction === 'neutre')).toHaveLength(9);
+    expect(CREATURE_LIST.filter((c) => c.unique)).toHaveLength(5);
     expect(CREATURE_LIST.filter((c) => c.faction === 'granit')).toHaveLength(14);
     expect(CREATURE_LIST.filter((c) => c.faction === 'ermitage')).toHaveLength(14);
   });
@@ -43,7 +45,8 @@ describe('effectifs imposés par docs/02-API.md', () => {
         expected.push(`${faction}_t${tier}`, `${faction}_t${tier}_up`);
       }
     }
-    expect(Object.keys(content.CREATURES).sort()).toEqual(expected.sort());
+    expect(Object.values(content.CREATURES).filter((c) => c.faction !== 'neutre').map((c) => c.id).sort()).toEqual(expected.sort());
+    for (const c of CREATURE_LIST) if (c.faction === 'neutre') expect(c.id).toMatch(/^bete_[a-z]+$/);
   });
 
   it('21 héros, dont Jules neutre', () => {

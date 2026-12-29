@@ -10,7 +10,8 @@ Repart des tableaux de 1024 points (docs/reference/creatures/renders) et rend, p
                                bleu = étoffe à teindre ou lueur propre, alpha = 1 dans la silhouette puis
                                de moins en moins en s'éloignant d'elle : le trait de contour se lit dedans ;
   src/rendu/anatomie.ts        les pieds, les hanches, l'encombrement : l'ombre, la marche, la visée.
-Les dessins de la vague 4 (docs/reference/vague4, fond magenta) donnent <créature>_garde, _frappe, _chute et heros_<nom>.
+Les dessins de la vague 4 (docs/reference/vague4, fond magenta) donnent <créature>_garde, _frappe, _chute et heros_<nom> ;
+ceux de la vague 5 (docs/reference/vague5), les bêtes d'En-Bas.
 Les contours des membres pris dans la poussière viennent de outils-3d/contours.py (docs/reference/creatures/contours),
 les profondeurs de outils-3d/profondeurs.py (…/profondeurs). Ici, rien que PIL, numpy et scipy : tout se rejoue.
 """
@@ -229,6 +230,12 @@ def lueur(rgb, al, quoi):
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     if quoi == 'bleu':
         w = lisse(0.42, 0.8, b) * lisse(0.03, 0.14, b - r)
+    elif quoi == 'braise':
+        # les fentes rougeoient, la corne et la laine non
+        w = lisse(0.5, 0.8, r) * lisse(0.3, 0.55, r - b) * lisse(0.12, 0.3, r - g)
+    elif quoi == 'seve':
+        # la lumière du minerai tire sur le vert ; la mousse, plus sombre, n'éclaire pas
+        w = lisse(0.55, 0.85, g) * lisse(0.18, 0.4, g - b)
     else:
         w = lisse(0.55, 0.85, r) * lisse(0.28, 0.5, r - b) * lisse(0.45, 0.6, g)
     return flou(w, 0.8) * al
@@ -332,7 +339,7 @@ def deteindre(f, al, sur, brut, violet=False):
 
 def detourer(nom, fiche):
     """Un dessin de la vague 4 : le magenta du fond part, ce qu'il a déteint sur le bord aussi."""
-    a = lire(f"{RACINE}/docs/reference/vague4/{fiche['dessin']}.webp")
+    a = lire(f"{RACINE}/docs/reference/vague{fiche.get('vague', 4)}/{fiche['dessin']}.webp")
     if 'tourne' in fiche:
         # un corps vu de trop haut se couche ; la toile s'agrandit d'autant, `echelle` en tient compte
         i = Image.fromarray((a[..., :3] * 255).astype(np.uint8)).rotate(-fiche['tourne'], Image.Resampling.BICUBIC, expand=True, fillcolor=tuple(int(v * 255) for v in a[4, 4, :3]))
@@ -480,7 +487,7 @@ def consigner(parts):
     # le poids des deux premières se compte à part : elles ne viennent qu'en bataille, ou avec leur héros
     for k, fiche in FIGURES.items():
         if (e := par.get(f'creatures/{k}.webp')):
-            e['categorie'] = 'attitude' if 'comme' in fiche else 'cavalier' if 'dessin' in fiche else 'creature'
+            e['categorie'] = 'attitude' if 'comme' in fiche else 'cavalier' if k.startswith('heros_') and 'dessin' in fiche else 'creature'
     open(m, 'w', encoding='utf-8').write(json.dumps(man, ensure_ascii=False, indent=1) + '\n')
 
 

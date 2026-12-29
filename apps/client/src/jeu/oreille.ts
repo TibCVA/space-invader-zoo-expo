@@ -24,6 +24,12 @@ const ACCENTS: Readonly<Record<RegionId, readonly [readonly Passage[], readonly 
   vollore_pamole: [['troupeau', 'corbeau'], ['chouette']],
   marche_renaudie: [['estive', 'alouette'], ['loup']],
   grande_chaussee: [['alouette', 'cloches'], ['chouette']],
+  /* sous terre, ni jour ni nuit : ce qui goutte, ce qui grince, et l'atelier de quelqu'un */
+  gour_des_fades: [['cloches'], ['cloches']],
+  cavernes_vaure: [['grincement'], ['grincement', 'hibou']],
+  filon_luisant: [['forge', 'grincement'], ['forge', 'grincement']],
+  mer_sans_soleil: [['cloches', 'grincement'], ['cloches', 'grincement']],
+  cheminees: [['forge'], ['forge']],
 };
 
 /** Ce qu'un lieu tout proche fait entendre, le jour. */

@@ -12,7 +12,7 @@ describe('gardiens', () => {
 
   it('le barème du semeur parle la même unité que les armées', () => {
     for (let rang = 1; rang <= 7; rang++) {
-      const p = CREATURE_LIST.filter((c) => c.tier === rang && !c.id.endsWith('_up')).map((c) => c.power);
+      const p = CREATURE_LIST.filter((c) => c.tier === rang && c.faction !== 'neutre' && !c.id.endsWith('_up')).map((c) => c.power);
       const moyenne = p.reduce((a, b) => a + b, 0) / p.length;
       expect(Math.abs(TIER_POWER[rang]! - moyenne) / moyenne, `rang ${rang}`).toBeLessThan(0.08);
     }

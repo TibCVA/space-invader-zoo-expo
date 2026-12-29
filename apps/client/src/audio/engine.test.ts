@@ -19,6 +19,7 @@
 // @ts-expect-error `node:fs` n'est pas dans les types du client : ce test tourne sous Node.
 import { readdirSync, statSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REGIONS } from '@auvergne/engine';
 
 /* ------------------------------------------------------------------ */
 /* Imitation de WebAudio                                               */
@@ -896,7 +897,7 @@ describe('compositeur', () => {
     expectClean();
   });
 
-  it('applique la couleur de chacune des douze régions', async () => {
+  it('applique la couleur de chacune des régions, celles d’En-Bas comprises', async () => {
     const { createAudioGraph, DEFAULT_VOLUMES } = await import('./context.js');
     const { Composer } = await import('./composer.js');
     const { REGION_COLOURS } = await import('./themes.js');
@@ -904,7 +905,7 @@ describe('compositeur', () => {
     if (!graph) return;
     const composer = new Composer(graph);
     const regions = Object.keys(REGION_COLOURS) as (keyof typeof REGION_COLOURS)[];
-    expect(regions).toHaveLength(12);
+    expect(regions).toHaveLength(REGIONS.length);
     composer.play('aventure', regions[0], 300);
     for (const region of regions) {
       composer.setRegion(region);

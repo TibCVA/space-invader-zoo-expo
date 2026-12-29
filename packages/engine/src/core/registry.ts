@@ -247,6 +247,8 @@ export interface CombatModulePack {
       };
       terrain: Terrain;
       region: RegionId;
+      /** le temps qu'il fait là où l'on se bat ; absent : celui du pays */
+      ciel?: WeatherKind;
       siege: boolean;
     },
   ): CombatState;

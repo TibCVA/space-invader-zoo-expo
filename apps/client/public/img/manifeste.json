@@ -3652,6 +3652,87 @@
    "hauteur": 720,
    "octets": 116206,
    "sha256": "d987f233d6ced6905403cde95d1cd8e218a4eaedd2cd161e809131eab962b84c"
+  },
+  {
+   "clef": "creature_bete_belier",
+   "fichier": "creatures/bete_belier.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 92106,
+   "sha256": "8002ae3f6ee19cfa0235d31537efa6b839a29e0ce0e8dc6f991d1503ec23f1ad",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_bete_cepe",
+   "fichier": "creatures/bete_cepe.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 107850,
+   "sha256": "dca026c5f5706ca14a2cef8c1f424e3d8fb00721ec49a42b8116b7aac93eb49b",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_bete_chien",
+   "fichier": "creatures/bete_chien.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 57930,
+   "sha256": "4479c7d3532d1bed41cb8676320dec687020f2ce281e79ca7c42e60b29401cc5",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_bete_contremaitre",
+   "fichier": "creatures/bete_contremaitre.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 117720,
+   "sha256": "a88d0725545fea2be2353914f85873f3e629982b8466261f5c85300bb65967e0",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_bete_ecrevisse",
+   "fichier": "creatures/bete_ecrevisse.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 114566,
+   "sha256": "6349f3b3bf147f49f925cce203b2c90e35e8744c54f996cea38e14c0d99cc702",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_bete_mouton",
+   "fichier": "creatures/bete_mouton.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 90270,
+   "sha256": "11624d14f054e9259723a62490693b2921e712ff1849e4908be19da5de7760d3",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_bete_serpent",
+   "fichier": "creatures/bete_serpent.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 99492,
+   "sha256": "4f4292802d56378537a18f6ac554c0ed3d89ac07e6a469a24d0866bf2b85947f",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_bete_silure",
+   "fichier": "creatures/bete_silure.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 95752,
+   "sha256": "b3946dade910906ad7934e536d1a9b74c3f9d7332a93d2dbdeb82f857a8be1ed",
+   "categorie": "creature"
+  },
+  {
+   "clef": "creature_bete_souffle",
+   "fichier": "creatures/bete_souffle.webp",
+   "largeur": 640,
+   "hauteur": 640,
+   "octets": 50922,
+   "sha256": "f1721d7bca4f7a3196f3ded6578a3d5c1fdd51c91d250869cd576fd88934e100",
+   "categorie": "creature"
   }
  ]
 }

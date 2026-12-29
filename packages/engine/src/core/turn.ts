@@ -34,7 +34,7 @@ import { entrerEnCite, ouvrirLaGuilde, rendreLesChambres } from './cites.js';
 import { preparerLesAssauts } from './assauts.js';
 import { recomputeVisibility, revealFog } from './fog.js';
 import { weekEventGrowthBp } from './fallback-world.js';
-import { applyBp, chebyshev, isPassable, mergeDelta, RESOURCE_LABELS } from './util.js';
+import { applyBp, chebyshev, etageDe, isPassable, mergeDelta, RESOURCE_LABELS } from './util.js';
 import { RESOURCE_KEYS } from '../types.js';
 
 /* ── Journal ────────────────────────────────────────────────────────────── */
@@ -292,15 +292,19 @@ function regarnirLePays(state: GameState, world: WorldMap, semaine: number): Gam
     o.spent = false;
     delete o.visitedBy;
   };
-  const vides = Object.values(state.objects).filter((o) => o.spent);
-  const revenus = [
-    ...vides.filter((o) => o.kind === 'ressource' && Number(o.data.amount ?? 0) > 0 && discret(o)).sort(parSort).slice(0, REGARNIR.tas),
-    ...vides.filter((o) => o.kind === 'caravane' && discret(o)).sort(parSort).slice(0, REGARNIR.caravanes),
-  ];
+  /* chaque étage a son compte : ce qui repousse en bas n'est pas pris au pays */
+  const revenus = ([0, 1] as const).flatMap((etage) => {
+    const vides = Object.values(state.objects).filter((o) => o.spent && etageDe(world, o.entrance) === etage);
+    const part = etage ? 2 : 1;
+    return [
+      ...vides.filter((o) => o.kind === 'ressource' && Number(o.data.amount ?? 0) > 0 && discret(o)).sort(parSort).slice(0, REGARNIR.tas / part),
+      ...vides.filter((o) => o.kind === 'caravane' && discret(o)).sort(parSort).slice(0, REGARNIR.caravanes / part),
+    ];
+  });
   revenus.forEach(revenir);
 
   const etal = Object.values(content().ARTIFACTS).filter((a) => a.rarity === 'commun' || a.rarity === 'rare').sort((a, b) => (a.id < b.id ? -1 : 1));
-  const colporteurs = vides.filter((o) => o.kind === 'marche_noir');
+  const colporteurs = Object.values(state.objects).filter((o) => o.spent && o.kind === 'marche_noir');
   if (etal.length)
     for (const o of colporteurs) {
       const a = etal[sortDuLundi(state, semaine, `${o.uid}|bât`) % etal.length];

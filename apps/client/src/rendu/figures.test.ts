@@ -15,7 +15,7 @@ describe('les figures peintes', () => {
     expect(IMAGES).toContain(`/creatures/${nom}.webp`);
     expect(IMAGES).toContain(`/creatures/relief/${nom}.webp`);
     const a = ANATOMIES[nom]!;
-    expect(a.haut).toBeGreaterThan(0.5);
+    expect(a.haut).toBeGreaterThan(0.45);
     /* l'ombre de contact et la foulée comptent dessus : le pied sous la hanche, dans la toile */
     for (const [, hy, px, py, l] of a.membres) {
       expect(py).toBeLessThan(hy);

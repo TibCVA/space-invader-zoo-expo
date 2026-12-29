@@ -51,6 +51,7 @@ import {
   armySlotsFree,
   invalidateWorldCache,
   isExplored,
+  etageDe,
   estGrandeCarte,
   soireeDe,
   recruitCost,
@@ -1811,6 +1812,12 @@ function visitMonolithe(
       notice(hero.owner, `${objectName(obj, 'La pierre levée')} est muette : sa jumelle est perdue.`, 'warn'),
     ];
   }
+  const descente = jumeau.data.portail === true;
+  /* deux héros ne tiennent pas sur le même barreau : celui d'en face doit d'abord s'écarter */
+  const occupant = descente ? Object.values(state.heroes).find((h) => h.uid !== hero.uid && h.downUntilTurn <= state.turn && sameCoord(h.at, jumeau.entrance)) : undefined;
+  if (occupant) {
+    return [notice(hero.owner, `${heroName(occupant)} attend de l’autre côté, en plein sur l’échelle. ${occupant.owner === hero.owner ? 'Faites-lui faire un pas de côté.' : 'On ne passera pas à deux : revenez demain.'}`, 'warn')];
+  }
   hero.at = { col: jumeau.entrance.col, row: jumeau.entrance.row };
   hero.path = null;
   quitterCite(state, hero);
@@ -1822,8 +1829,12 @@ function visitMonolithe(
   return [
     notice(
       hero.owner,
-      `${heroName(hero)} pose la main sur ${objectName(obj, 'la pierre levée')} — un froid de gouffre, un pas, ` +
-        `et le pays a changé autour de la jumelle.`,
+      descente
+        ? etageDe(world, hero.at)
+          ? `${heroName(hero)} descend par ${objectName(obj, 'le trou')}. Il fait noir, il fait doux, et quelque chose remue. Bienvenue au Pays d’En-Bas.`
+          : `${heroName(hero)} remonte par ${objectName(obj, 'l’échelle')}. Le jour fait mal aux yeux, mais on est content de le revoir.`
+        : `${heroName(hero)} pose la main sur ${objectName(obj, 'la pierre levée')} — un froid de gouffre, un pas, ` +
+          `et le pays a changé autour de la jumelle.`,
       'info',
     ),
     ...(surpris ? [notice(hero.owner, `De l’autre côté, ${surpris} regardaient dans l’autre sens. On ne garde pas une pierre d’où sortent les gens : ils plient bagage.`, 'info')] : []),
