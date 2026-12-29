@@ -128,6 +128,9 @@ function surPlace(x: number, z: number): boolean {
 
 /** Ceux qui crachent de leur place, sans aller au corps, et ceux qui y vont de la griffe. */
 const CRACHEUR = /^(ermitage|fades)_t7/;
+/** Le verre du reflet qui se brise ; le mauvais sommeil des tsoutsus. */
+const MIROIR = [0xf0ecff, 0x8f9cff, 0x2a2448] as const;
+const SOMMEIL = [0xe2d0ff, 0x8a5ac8, 0x2c1c40] as const;
 const GRIFFES = /^(ermitage_t3|fades_t4)/;
 
 export class SceneCombat implements Tableau {
@@ -884,12 +887,39 @@ export class SceneCombat implements Tableau {
     }
     const cible = c ?? p;
     if (!cible) return;
+    if (nombre(d, 'reflet')) return this.dedoubler(cible);
+    if (nombre(d, 'etouffe')) {
+      this.effets.maudire(cible.groupe.position, cible.h, SOMMEIL);
+      this.bruit('malefice', 0.6, cible.groupe.position);
+      this.mention(cible, 'Plus d’air !', 'gris');
+      return this.attendre(0.4);
+    }
     const soin = nombre(d, 'soin');
     this.bruit(soin ? 'soin' : 'faveur', 0.6, cible.groupe.position);
     this.eclore(cible, soin ? EAU : OR);
     this.mention(cible, soin ? `+${soin} vie` : court(e.text), soin ? 'vert' : 'or');
     if (p?.fig) await p.fig.jouer('sort', undefined, this.vitesse);
     else await this.attendre(0.4);
+  }
+
+  /** Le coup n'a trouvé qu'un reflet : il se brise, et la troupe reparaît juste à côté. */
+  private async dedoubler(p: Pile): Promise<void> {
+    const en = this.coeur(p);
+    this.effets.onde(p.groupe.position.clone().add(new THREE.Vector3(0, 0.06, 0)), 0.9, MIROIR, 0.7);
+    this.effets.eclairer(p.groupe.position, MIROIR[1], 4);
+    this.particules.emettre({ grain: 'magie', en, nombre: 26, couleur: MIROIR[1], couleur2: MIROIR[0], rayon: 0.26, vitesse: 0.7, duree: 0.8, taille: 0.075, etale: 0.5 });
+    this.bruit('spectre', 0.6, p.groupe.position);
+    this.mention(p, 'Un reflet !', 'bleu');
+    const de = p.groupe.position.clone();
+    const cote = p.camp === 0 ? -0.3 : 0.3;
+    /* le reflet s'efface, puis la troupe se montre un pas en retrait et reprend sa place */
+    await this.tween(0.2, (k) => p.fig?.paraitre(1 - 0.92 * k));
+    await this.tween(0.42, (k) => {
+      p.fig?.paraitre(0.08 + 0.92 * k);
+      p.groupe.position.set(de.x + cote * (1 - k), de.y, de.z);
+    });
+    p.fig?.paraitre(1);
+    p.groupe.position.copy(de);
   }
 
   /** Toutes les cases que désigne la cible d'un tir : un pan de mur tombe d'un seul tenant. */
@@ -941,6 +971,8 @@ export class SceneCombat implements Tableau {
     const lourd = port === 'colosse';
     if (vol) this.bruit('ailes', 1, p.groupe.position);
     let der = -1;
+    /* le darbon passe dessous : il plonge, la terre se soulève sur son passage, il ressort */
+    const sape = !vol && n > 1 && Boolean(unitDef(u).abilities.some((a) => a.kind === 'burrow'));
     const duree = dureeTroupe(vol ? Math.max(1, l.length - 1) : n, vol);
     p.fig?.galoper((n * PAS) / duree);
     await this.tween(duree, (x) => {
@@ -949,11 +981,17 @@ export class SceneCombat implements Tableau {
       const t = courbe.getTangent(k);
       if (t.lengthSq() > 0) p.capVoulu = Math.atan2(t.x, t.z);
       if (vol) q.y += Math.sin(k * Math.PI) * Math.min(port === 'serpent' ? 0.35 : 0.6, 0.2 + n * 0.08);
+      if (sape) p.fig?.groupe.position.setY(-p.h * 1.1 * Math.min(1, Math.min(x, 1 - x) * 6));
       p.groupe.position.copy(q);
-      const pas = Math.floor(k * n * 1.6);
+      const pas = Math.floor(k * n * (sape ? 5 : 1.6));
       if (pas !== der) {
         der = pas;
-        if (!vol) {
+        if (sape) {
+          const sol = new THREE.Vector3(q.x, this.y0 + 0.04, q.z);
+          if (pas % 3 === 0) this.bruit('masse', 0.35, sol);
+          this.particules.emettre({ grain: 'debris', en: sol, nombre: 7, couleur: 0x5a4430, couleur2: 0x8a6c4a, rayon: 0.16, vitesse: 0.9, vers: new THREE.Vector3(0, 1.4, 0), gravite: -6, duree: 0.6, taille: 0.07 });
+          this.particules.emettre({ grain: 'poussiere', en: sol, nombre: 4, couleur: 0x7d6750, rayon: 0.2, vitesse: 0.25, duree: 1.3, taille: 0.3 });
+        } else if (!vol) {
           this.bruit(sabots ? 'galop' : lourd ? 'masse' : 'pas', lourd ? 0.45 : 0.7, p.groupe.position);
           if (lourd) this.cam.secouer(0.014);
           this.particules.emettre({ grain: 'poussiere', en: q.clone().add(new THREE.Vector3(0, 0.03, 0)), nombre: 4, couleur: 0xa89878, rayon: 0.1, vitesse: 0.2, gravite: 0.05, duree: 0.8, taille: 0.17 });
@@ -962,6 +1000,7 @@ export class SceneCombat implements Tableau {
     }, false);
     p.hex = { ...vers };
     if (p.fig) p.fig.marche = false;
+    if (sape) p.fig?.groupe.position.setY(0);
     if (vol) this.particules.emettre({ grain: 'poussiere', en: p.groupe.position.clone(), nombre: 12, couleur: 0xa89878, rayon: 0.15, vitesse: 0.5, duree: 0.8, taille: 0.22 });
   }
 

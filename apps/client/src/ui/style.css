@@ -441,7 +441,7 @@ a{color:#ffd879}
 .devis>img{width:124px;height:124px;margin:-22px -10px -14px;object-fit:contain;filter:drop-shadow(0 6px 10px #000)}
 .devis h3{color:#ffe3a0;font-size:1.1em}.devis p{margin:2px 0;line-height:1.3}
 .payer{display:grid;gap:8px;justify-items:center;min-width:150px}.payer .cout{justify-content:center}
-.reperes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.reperes{position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate}
 .repere{position:absolute;left:0;top:0;width:40px;height:38px;margin:-36px 0 0 -20px;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto;transform:scale(0);filter:drop-shadow(0 2px 2px #000a)}
 .repere svg{display:block;width:100%;height:100%;overflow:visible}.repere:hover{filter:drop-shadow(0 0 5px #ffd67a) brightness(1.15)}
 .repere.conseil{z-index:1;filter:drop-shadow(0 0 4px #ffe09a) drop-shadow(0 0 7px #ffb83c)}.repere.conseil::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid #ffe09a;animation:onde 1.7s ease-out infinite}

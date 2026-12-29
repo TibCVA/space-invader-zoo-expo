@@ -1,6 +1,6 @@
 {
  "version": "3.0.0-imagegen-2026-08-20",
- "budgetOctets": 16777216,
+ "budgetOctets": 18874368,
  "budgetPremierOctets": 12450000,
  "budgetBatailleOctets": 6000000,
  "noteInvite": "Le champ invite contient l’invite canonique de régénération, normalisée à partir de l’appel initial et conservant toutes ses contraintes matérielles. L’ordre et les espaces exacts de l’appel interactif initial ne sont pas exposés comme métadonnée par l’outil intégré.",
@@ -3877,6 +3877,85 @@
    "octets": 98086,
    "sha256": "63eee421b51094334b046e28650dab0fdad5ff34ac2b131fb2b8b65e7833b0c5",
    "categorie": "creature"
+  },
+  {
+   "clef": "portrait_liancade",
+   "fichier": "portraits/liancade.webp",
+   "categorie": "portrait",
+   "largeur": 512,
+   "hauteur": 640,
+   "octets": 55308,
+   "sha256": "08674ebf35207ed700050334fe4c6da6a4486c914b12e96969b92bc03a90a15e"
+  },
+  {
+   "clef": "portrait_morel",
+   "fichier": "portraits/morel.webp",
+   "categorie": "portrait",
+   "largeur": 512,
+   "hauteur": 640,
+   "octets": 75034,
+   "sha256": "c49cfc28bcf689d8147e7fe5f197eb5b492682778aeadf08da65b2efa7ea4976",
+   "invite": "Image 1 only gives the painting style, the framing and the light of the hero portraits: do not copy its face.\nPortrait of Morel of the Rocks, an old stonecutter fairy of the Forez: broad face like weathered granite, moss-green eyes, thick white moustache and beard in which small ferns grow, bald, one pointed ear chipped like a stone, leather apron over a dark tunic, a mason’s chisel behind the ear. Behind him: great boulders in a dim cave lit by a lantern.\nHead-and-shoulders portrait, 1024x1280, the face in the upper half, painted background. No text, no frame, no signature. Invented face, resembling no real person.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. New subject, but exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657."
+  },
+  {
+   "clef": "portrait_fadou",
+   "fichier": "portraits/fadou.webp",
+   "categorie": "portrait",
+   "largeur": 512,
+   "hauteur": 640,
+   "octets": 68882,
+   "sha256": "334bd9d10291c8976c6053e792466e326d79d9129b1a992f6d5e10a93c8db033",
+   "invite": "Image 1 only gives the painting style, the framing and the light of the hero portraits: do not copy its face.\nPortrait of Fadou, a grown fairy child once stolen and raised by miners: a young man of twenty-five, moon-pale skin with a miner’s soot on one cheek, very light almost white tousled hair, violet-grey eyes, slightly pointed ears half hidden under a workman’s leather cap, coarse miner’s jacket with one amethyst patch at the heart, wary half-smile. Behind him: a mine gallery whose end opens on a blue cavern.\nHead-and-shoulders portrait, 1024x1280, the face in the upper half, painted background. No text, no frame, no signature. Invented face, resembling no real person.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. New subject, but exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657."
+  },
+  {
+   "clef": "portrait_vaure",
+   "fichier": "portraits/vaure.webp",
+   "categorie": "portrait",
+   "largeur": 512,
+   "hauteur": 640,
+   "octets": 73224,
+   "sha256": "ed92f4bee81c5d5bd063f3f113792c586a3dcbbd91dd85978fab73e0f0082594",
+   "invite": "Image 1 only gives the painting style, the framing and the light of the hero portraits: do not copy its face.\nPortrait of the Lady of the Vaure, queen in exile of the Fades: a tall majestic ageless woman of about fifty, pearl-white skin, high forehead, long silver hair braided with tiny luminous mushrooms, a thin crown of red copper roots, high-collared gown of deep amethyst velvet, calm eyes that have not forgotten. Behind her: a cavern of giant pale mushrooms with violet light.\nHead-and-shoulders portrait, 1024x1280, the face in the upper half, painted background. No text, no frame, no signature. Invented face, resembling no real person.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. New subject, but exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657."
+  },
+  {
+   "clef": "portrait_grelotin",
+   "fichier": "portraits/grelotin.webp",
+   "categorie": "portrait",
+   "largeur": 512,
+   "hauteur": 640,
+   "octets": 80710,
+   "sha256": "e2e8cb2ceecdbe91491f728138760cbc716afdcfc1db9d5b27758b8c973bef00",
+   "invite": "Image 1 only gives the painting style, the framing and the light of the hero portraits: do not copy its face.\nPortrait of Grelotin, a goblin of the night roads of the Puy-de-Dôme: a tiny old fellow, face wrinkled like a winter apple, long nose, huge ears with copper rings, amused black eyes, pointed amethyst cap covered with little copper sleigh bells, patched brown jacket. Behind him: a moonlit sunken lane between hedges.\nHead-and-shoulders portrait, 1024x1280, the face in the upper half, painted background. No text, no frame, no signature. Invented face, resembling no real person.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. New subject, but exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657."
+  },
+  {
+   "clef": "portrait_brezonne",
+   "fichier": "portraits/brezonne.webp",
+   "categorie": "portrait",
+   "largeur": 512,
+   "hauteur": 640,
+   "octets": 57792,
+   "sha256": "9bb275443d39fe72d0b2ebbfbeeaeec59c923937c0655c5942e97b027b93766e",
+   "invite": "Image 1 only gives the painting style, the framing and the light of the hero portraits: do not copy its face.\nPortrait of Brézonne, a huntress who deserted the Cursed Hunt: a woman of forty, angular weather-beaten face, short black hair with one white lock, a thin scar through the left eyebrow, coat of faded brick scarlet with an amethyst sash across it, a copper horn stopped with wax hanging on her chest. Behind her: a bare high plateau of the Cantal at dusk.\nHead-and-shoulders portrait, 1024x1280, the face in the upper half, painted background. No text, no frame, no signature. Invented face, resembling no real person.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. New subject, but exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657."
+  },
+  {
+   "clef": "portrait_darbonne",
+   "fichier": "portraits/darbonne.webp",
+   "categorie": "portrait",
+   "largeur": 512,
+   "hauteur": 640,
+   "octets": 59562,
+   "sha256": "eb1ae650af417acfd4522482bb6846926c66c30b7b67ff8ff67e23dd8a522337",
+   "invite": "Image 1 only gives the painting style, the framing and the light of the hero portraits: do not copy its face.\nPortrait of Captain Darbonne, chief of the mole-folk diggers: a stout strong woman of forty-five, round flushed face, small short-sighted eyes behind thick round copper spectacles pushed up on a miner’s leather cap with a candle, brown plaits, collar of black velvet mole fur, amethyst scarf, earth under her nails, big frank laugh. Behind her: a freshly dug gallery with timber props.\nHead-and-shoulders portrait, 1024x1280, the face in the upper half, painted background. No text, no frame, no signature. Invented face, resembling no real person.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. New subject, but exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657."
+  },
+  {
+   "clef": "portrait_durolle",
+   "fichier": "portraits/durolle.webp",
+   "categorie": "portrait",
+   "largeur": 512,
+   "hauteur": 640,
+   "octets": 83858,
+   "sha256": "e3e730507d96828414165ca54951813c98958a7bce66dc4c3edfe2ba39fb41d4",
+   "invite": "Image 1 only gives the painting style, the framing and the light of the hero portraits: do not copy its face.\nPortrait of Durolle, daughter of the waterfall and cutler of Thiers: a woman of thirty, brown skin with a wet sheen, sharp grey-green eyes, long black hair always dripping, leather cutler’s apron over an amethyst blouse with rolled sleeves, a row of fine knives with copper handles across the chest, a thin confident smile. Behind her: a grindstone and the waterfall seen from behind.\nHead-and-shoulders portrait, 1024x1280, the face in the upper half, painted background. No text, no frame, no signature. Invented face, resembling no real person.\nOriginal medieval heroic-fantasy illustration of the Forez hills: hand-painted, deep pigments, rich painted matter, credible anatomy, tactile textures, crisp modern silhouette. New subject, but exactly the same brush, contrast, level of detail and light as the reference images. Not photorealistic, not cartoon, not anime, not smooth 3D. No reference to any franchise, studio, artist or real person.\nWarm key light #FFE9C2 from the upper left, cool blue-violet shadows #3A4657."
   }
  ]
 }

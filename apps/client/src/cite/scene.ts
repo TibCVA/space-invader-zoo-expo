@@ -145,7 +145,7 @@ export class SceneCite implements Tableau {
     this.ouvrages.clear();
     this.clefSoldats = '';
     this.sonder();
-    this.cam.regler(d.aspect, this.etages[Math.floor(this.etages.length / 2)]?.z ?? 28, portrait ? 0 : 0.062);
+    this.cam.regler(d.aspect, this.etages[Math.floor(this.etages.length / 2)]?.z ?? 28, portrait ? 0 : 0.062, this.diorama.plan.leve && !portrait ? 0.066 : 0);
     this.scene.add(d.groupe);
     await this.synchroniser(this.ville);
     void this.peupler();
@@ -153,7 +153,8 @@ export class SceneCite implements Tableau {
 
   /** Sur un téléphone couché, l'image est déjà rognée en haut : on n'y descend pas. */
   private get repos(): number {
-    return 0.5 - (this.camera.aspect < 1.95 ? (this.diorama.plan.repos ?? 0) : 0);
+    const { repos = 0, leve = 0 } = this.diorama.plan;
+    return 0.5 + (this.camera.aspect < 1.95 ? -repos : leve);
   }
 
   /** Arrivée : on s'approche un peu de la place. */
@@ -591,6 +592,8 @@ export class SceneCite implements Tableau {
         },
         () => void (this.bascule = null),
       );
+    /* le moteur ne donne ses proportions à la caméra qu'en montrant la scène ; l'entrée en a besoin avant */
+    this.camera.aspect = l / h;
     this.cam.cadre(l / h, h);
     this.cam.poser();
   }

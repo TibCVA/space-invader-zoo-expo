@@ -16,6 +16,9 @@ IMAGE_ROOT = ROOT / "apps" / "client" / "public" / "img"
 BATAILLE = {"attitude", "cavalier"}
 # la page d'accueil, les grands tableaux qui n'arrivent qu'avec leur scène, et ce que le jeu ne demande plus
 HORS_PARTIE = {"accueil", "tableau", "combat", "terrain"}
+# le troisième clan et les bêtes d'en bas : aucune partie ne les demande en s'ouvrant, chacune arrive quand on la croise
+CHEFS = ("liancade", "morel", "fadou", "vaure", "grelotin", "brezonne", "darbonne", "durolle")
+A_LA_RENCONTRE = ("creatures/fades_", "creatures/bete_", *(f"portraits/{c}." for c in CHEFS))
 
 
 def main() -> None:
@@ -35,7 +38,7 @@ def main() -> None:
             continue
         size = path.stat().st_size
         sorte = entry["categorie"]
-        part = "bataille" if sorte in BATAILLE else "autres" if sorte in HORS_PARTIE else "premier"
+        part = "bataille" if sorte in BATAILLE else "autres" if sorte in HORS_PARTIE or entry["fichier"].startswith(A_LA_RENCONTRE) else "premier"
         poids[part] += size
         if part == "bataille":
             poids[part] += (path.parent / "relief" / path.name).stat().st_size

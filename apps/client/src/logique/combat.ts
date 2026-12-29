@@ -106,6 +106,8 @@ const NOMS: Record<string, string> = {
   'sys:serment_de_pierre': 'Serment de Pierre',
   'sys:serment_immunite': 'Serment : immunité',
   'sys:venin': 'Venin',
+  'sys:reflet': 'Reflet : le premier coup reçu fait moitié moins mal',
+  'sys:etouffement': 'À bout de souffle : ni riposte, et joue après tout le monde',
   'sys:ralentissement': 'Ralentissement',
   'sys:camouflage': 'Camouflage',
   'sys:aveuglement': 'Aveuglement',
@@ -129,16 +131,18 @@ export function effetsVisibles(u: CombatUnit): { nom: string; tours: number }[] 
 }
 
 /** Ce qu'une troupe porte de durable et qui change le prochain coup : un signe près de son effectif, une trace sur le champ. */
-export type Etat = 'entrave' | 'aveugle' | 'venin' | 'ralenti' | 'affaibli' | 'protege' | 'renforce' | 'cache';
+export type Etat = 'entrave' | 'aveugle' | 'etouffe' | 'venin' | 'ralenti' | 'affaibli' | 'protege' | 'renforce' | 'cache' | 'reflet';
 export const ETATS: Readonly<Record<Etat, string>> = {
   entrave: 'Entravée',
   aveugle: 'Aveuglée',
+  etouffe: 'À bout de souffle',
   venin: 'Empoisonnée',
   ralenti: 'Ralentie',
   affaibli: 'Affaiblie',
   protege: 'Protégée',
   renforce: 'Renforcée',
   cache: 'À couvert',
+  reflet: 'Dédoublée',
 };
 /** Du plus grave au plus anodin. L'élan, les formations et le terrain n'en sont pas : tout le champ clignoterait. */
 export function etatsDe(u: CombatUnit): Etat[] {
@@ -147,6 +151,8 @@ export function etatsDe(u: CombatUnit): Etat[] {
     if (e.kind === 'root') vus.add('entrave');
     else if (e.kind === 'blind') vus.add('aveugle');
     else if (e.kind === 'shield') vus.add('protege');
+    else if (e.id === 'sys:etouffement') vus.add('etouffe');
+    else if (e.id === 'sys:reflet') vus.add('reflet');
     else if (e.id === 'sys:venin') vus.add('venin');
     else if (e.id === 'sys:camouflage') vus.add('cache');
     else if (e.id === 'sys:ralentissement') vus.add('ralenti');

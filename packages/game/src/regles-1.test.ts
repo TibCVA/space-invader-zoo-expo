@@ -33,8 +33,8 @@ function serie(n: number): string {
   const des = createRng(4200 + n);
   const tirer = (k: number): number => nextInt(des, 0, k - 1);
   const parmi = <T>(l: readonly T[]): T => l[tirer(l.length)]!;
-  /* le vivier est celui du jour où l'empreinte fut prise : ce qui est venu d'En-Bas n'y entre pas */
-  const betes = Object.keys(CREATURES).filter((id) => CREATURES[id]!.faction !== 'neutre').sort();
+  /* le vivier est celui du jour où l'empreinte fut prise : ni les gens d'En-Bas ni la Cour des Fades n'y entrent */
+  const betes = Object.keys(CREATURES).filter((id) => ['granit', 'ermitage'].includes(CREATURES[id]!.faction)).sort();
   const sorts = Object.values(SPELLS).filter((s) => s.scope !== 'aventure').map((s) => s.id).sort();
   const armee = (clan: string): (ArmyStack | null)[] =>
     Array.from({ length: 7 }, (_, i) => (tirer(5) === 0 ? null : { creature: tirer(9) === 0 ? parmi(betes) : `${clan}_t${String(i + 1)}${tirer(2) ? '_up' : ''}`, count: 1 + tirer(60 >> i) }));

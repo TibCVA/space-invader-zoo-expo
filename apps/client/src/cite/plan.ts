@@ -34,6 +34,8 @@ export interface Plan {
   courtines: Courtine[];
   /** de combien la vue descend au repos, en part de la hauteur : l'enceinte de devant sort de sous les tuiles du bas */
   repos?: number;
+  /** et de combien elle monte sur un téléphone couché, trop bas pour tout montrer : le palais d'abord */
+  leve?: number;
   garnison: { taille: number; en: [number, number][] };
   sentiers: { taille: number; pts: [number, number][] }[];
   cheminees: [number, number][];
@@ -355,6 +357,7 @@ const PLANS: Record<string, Plan> = {
     l: 1920,
     h: 1080,
     repos: 0.03,
+    leve: 0.155,
     places: {
       hotel: ici(1067, 327, 290),
       guilde: ici(917, 215, 150),

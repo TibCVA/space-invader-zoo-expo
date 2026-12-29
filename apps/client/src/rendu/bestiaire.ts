@@ -67,6 +67,14 @@ export const MONTURES: Record<HeroId, number> = {
   come: 1.15, // cheval maigre, girouette au bout d'une perche
   lise: 1.02, // cheval d'eau
   jules: 0.98,
+  liancade: 0.96, // louve rousse, tête basse
+  morel: 0.92, // blaireau
+  fadou: 0.92, // renard géant
+  vaure: 1.06, // grand bouc blanc, long sceptre
+  grelotin: 0.96, // lapin blanc en plein bond
+  brezonne: 1.05, // cheval de chasse, épieu
+  darbonne: 0.92, // taupe colossale
+  durolle: 0.92, // loutre géante
 };
 
 /** La figure prêtée à qui n'a pas la sienne, et sa hauteur sur la carte. */
