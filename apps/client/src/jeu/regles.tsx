@@ -1,4 +1,4 @@
-/** Les règles du jeu, racontées par Mimi : huit images qu'on fait glisser du doigt, une idée par image. */
+/** Les règles du jeu, racontées par Mimi : neuf images qu'on fait glisser du doigt, une idée par image. */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { REGLES_DU_JOUR, numberWord, regles as reglesDe, type Regles as ReglesDuMoteur } from '@auvergne/engine';
 import { navigate } from '../router.js';
@@ -32,8 +32,30 @@ const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
 export const partDesCites = (bp: number): string => (bp === 5000 ? 'la moitié des cités' : `${numberWord(bp / 1000)} cités sur dix`);
 
+const PAYS_D_EN_BAS: Planche = {
+  titre: 'Le Pays d’En-Bas',
+  idee: <>Sous le Forez, il y a <b>un autre pays</b>. Plus riche. Et nettement moins bien fréquenté.</>,
+  scene: (
+    <div className="r-lieux">
+      <Objet src={`${CARTE}descente.webp`} nom="Une descente" or="bien gardée" />
+      <Objet src={`${CREA}bete_silure.webp`} nom="Des bêtes" or="qu’on ne voit qu’en bas" />
+      <Objet src={`${CARTE}coffre.webp`} nom="Cinq grands trésors" or="un par contrée" />
+      <Objet src={`${CARTE}artefact.webp`} nom="Des artefacts" or="introuvables en haut" />
+      <Objet src={`${CARTE}mine.webp`} nom="Des mines" or="de matières rares" />
+      <Objet src={`${CARTE}remontee.webp`} nom="Une remontée" or="toujours ouverte" />
+    </div>
+  ),
+  points: [
+    ['chevron', <>Six <b>descentes</b> sur la carte, et chacune a ses gardiens. Montez une vraie armée d’abord, puis allez-y.</>],
+    ['pas', <>Les six passages <b>se rejoignent en bas</b> : on descend chez soi, on remonte chez le voisin.</>],
+    ['oeil', <>Les boutons <b>En-Bas</b> et <b>En-Haut</b> montrent l’autre pays sans bouger personne.</>],
+  ],
+  qui: 'lilette',
+  mot: 'Prends une lampe. Et si on te demande de danser, tu dis oui.',
+};
+
 /** Une partie garde ses règles toute sa vie : ces pages disent celles de la partie ouverte, sinon celles du jour. */
-const planches = (r: ReglesDuMoteur): readonly Planche[] => [
+const planches = (r: ReglesDuMoteur, enBas: boolean): readonly Planche[] => [
   {
     titre: 'Le but du jeu',
     idee: r.serment ? <>Prenez les cités des autres : qui tient <b>le pays</b> pendant {r.serment.jours} jours l’emporte.</> : <>Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres.</>,
@@ -131,6 +153,7 @@ const planches = (r: ReglesDuMoteur): readonly Planche[] => [
     qui: 'mimi',
     mot: 'Si tu passes par le Lac, tu t’arrêtes. Ce n’est pas une question.',
   },
+  ...(enBas ? [PAYS_D_EN_BAS] : []),
   {
     titre: 'Se battre',
     idee: <>Les gardiens protègent ce qui vaut cher. <b>Plus ils sont gros, plus c’est beau derrière.</b></>,
@@ -192,7 +215,10 @@ const planches = (r: ReglesDuMoteur): readonly Planche[] => [
 export function Regles(): ReactElement {
   const bande = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
-  const pages = useMemo(() => planches(reglesDe(getState().game ?? { regles: REGLES_DU_JOUR })), []);
+  const pages = useMemo(() => {
+    const { game, world } = getState();
+    return planches(reglesDe(game ?? { regles: REGLES_DU_JOUR }), !game || Boolean(world?.dessous));
+  }, []);
   const n = pages.length;
   const aller = (k: number): void => {
     const b = bande.current;

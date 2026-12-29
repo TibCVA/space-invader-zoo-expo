@@ -657,7 +657,7 @@ body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.treso
   .clans>.preside,.preside{gap:10px;padding:4px 16px 4px 4px;font-size:.9em}.preside .medaillon{width:58px!important;height:58px!important}.clans>.preside{grid-row:auto;order:-2;justify-self:stretch;max-width:none}
   .accueil>.preside{left:calc(12px + var(--hg));right:calc(12px + var(--hd));top:calc(12px + var(--ht));bottom:auto;max-width:none}
   .regle{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(150px,36%) auto;align-items:start;align-content:start;gap:12px;padding:12px 14px}.r-scene{height:100%;padding:10px}.r-idee{margin:8px 0 10px}.regle ul{gap:8px}.regle ul li{font-size:.95em}.r-dit{margin-top:10px}.r-dit .medaillon{width:48px;height:48px}
-  .r-but .fort{max-height:180px}.r-duo img{height:clamp(90px,17vh,150px)}.r-tour{gap:7px}.r-tour li{width:62px;height:82px;font-size:.78em;gap:5px}.r-tour svg{width:30px;height:30px}.r-semaine li{height:clamp(120px,24vh,190px);font-size:.84em}.r-lieux{gap:6px}.r-lieux img{height:clamp(46px,9vh,74px)}.r-lieux figcaption{font-size:.8em}.r-magie svg{width:38px;height:38px}
+  .r-but .fort{max-height:180px}.r-duo img{height:clamp(90px,17vh,150px)}.r-tour{gap:7px}.r-tour li{width:62px;height:82px;font-size:.78em;gap:5px}.r-tour svg{width:30px;height:30px}.r-semaine li{height:clamp(120px,24vh,190px);font-size:.84em}.r-lieux{gap:4px}.r-lieux img{height:clamp(42px,7.6vh,74px)}.r-lieux figcaption{font-size:.8em}.r-magie svg{width:38px;height:38px}
   .page>footer .r-points button{width:19px}
 }
 @media (max-height:480px) and (min-width:600px){

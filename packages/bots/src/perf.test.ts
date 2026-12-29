@@ -111,7 +111,7 @@ function quantile(values: readonly number[], q: number): number {
   return sorted[index];
 }
 
-describe.each([['4.0.0-forez', 3], ['5.0.0-forez', undefined]] as const)('budget de réflexion, carte %s', (carte, regles) => {
+describe.each([['4.0.0-forez', 3], ['5.0.0-forez', undefined], ['7.0.0-dessous', undefined]] as const)('budget de réflexion, carte %s', (carte, regles) => {
   it('tient les budgets de début et de fin de partie à cinq bannières', async () => {
     // Une partie « standard » dure douze semaines ; 5 × 7 × 11 = 385 tours
     // couvre largement la huitième semaine, où l'on mesure la fin de partie.

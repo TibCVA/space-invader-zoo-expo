@@ -23,7 +23,7 @@ export const CARTES: readonly Carte[] = [
 ];
 
 /** La carte des parties neuves. */
-export const CARTE_DU_JOUR = '5.0.0-forez';
+export const CARTE_DU_JOUR = '7.0.0-dessous';
 
 /** Le petit pays des parties d'une soirée : deux ou trois maisons, cinq semaines. */
 export const CARTE_DE_SOIREE = '6.0.0-soiree';
