@@ -165,6 +165,106 @@
       "essais": 1,
       "remarque": "Grande Lébraude à droite, crête de cristaux sur le dos et la queue, gorge ambrée et gueule entrouverte.",
       "sha256": "e1293958ae9cf37c0a88ad6770274c25d8a49896ee6844f0fd217be8734ec9d9"
+    },
+    {
+      "clef": "bete_souffle",
+      "livraison": 1,
+      "lot": "betes",
+      "fichier": "docs/reference/vague5/bete_souffle.webp",
+      "generationId": "exec-b9d2e666-2ba2-4150-8962-91b03472e196",
+      "essais": 1,
+      "remarque": "Souffle de profil bas, les quatre pattes visibles. Yeux et museau à droite, joues gonflées et collerette de branchies.",
+      "sha256": "938fc6f01c427bbe0424c7f785b5754dc75d89e5417bd3f3e071788690c42595"
+    },
+    {
+      "clef": "bete_chien",
+      "livraison": 1,
+      "lot": "betes",
+      "fichier": "docs/reference/vague5/bete_chien.webp",
+      "generationId": "exec-0e0b5d12-6b50-4630-8150-b4d192f86689",
+      "essais": 1,
+      "remarque": "Chien muet en arrêt, truffe levée vers la droite. Cloche sans battant, faible lueur entre les mâchoires fermées.",
+      "sha256": "0c0528688a47011b71fa9e721503f49899ba45f5a4531557ecb176f110882888"
+    },
+    {
+      "clef": "bete_serpent",
+      "livraison": 1,
+      "lot": "betes",
+      "fichier": "docs/reference/vague5/bete_serpent.webp",
+      "generationId": "exec-babd2aa5-992e-49e3-8f63-46207fca567a",
+      "essais": 1,
+      "remarque": "Serpent dressé sur trois anneaux, tête à droite. Un seul rubis au front et petites gemmes sur le cou.",
+      "sha256": "ed8f0d307816b6116cb5d6e559fae86a912d292931119c088d87714bf1d788bd"
+    },
+    {
+      "clef": "bete_mouton",
+      "livraison": 1,
+      "lot": "betes",
+      "fichier": "docs/reference/vague5/bete_mouton.webp",
+      "generationId": "exec-16f15136-762c-4caf-96db-e0cce7ed3ffd",
+      "essais": 3,
+      "generationIds": [
+        "exec-16f15136-762c-4caf-96db-e0cce7ed3ffd",
+        "exec-361c3411-5355-4dde-928d-cd626bcaf6f7",
+        "exec-f18c2cbe-3358-468e-9ecb-ff1ed0b52851"
+      ],
+      "remarque": "Premier essai retenu sur trois. Tête et corps vers la droite. L’œil garde un regard de biais vers le spectateur et la pupille est verticale. Sur les deux autres essais, le regard partait davantage à gauche.",
+      "sha256": "5063b984ebcd83f6c4fd8620dead83f6508a3ab85bcbf6651087b2167d08eb56"
+    },
+    {
+      "clef": "bete_ecrevisse",
+      "livraison": 1,
+      "lot": "betes",
+      "fichier": "docs/reference/vague5/bete_ecrevisse.webp",
+      "generationId": "exec-d21a335e-1c45-479d-a145-f5e68c11af5b",
+      "essais": 1,
+      "remarque": "Écrevisse tournée à droite, une pince nettement plus massive que l’autre. Les deux antennes restent dans le cadre.",
+      "sha256": "3de3fd78fcd3dc9bda9efcb30f021210d50d7a47c61e39a4d667b8684fb5a8de"
+    },
+    {
+      "clef": "bete_cepe",
+      "livraison": 1,
+      "lot": "betes",
+      "fichier": "docs/reference/vague5/bete_cepe.webp",
+      "generationId": "exec-a00cf923-53db-4988-a1d8-a78062d58274",
+      "essais": 1,
+      "remarque": "Vieux Cèpe renfrogné, visage de trois quarts vers la droite sous le chapeau. Deux mains saisissent la branche, deux jambes de racines séparées.",
+      "sha256": "0b10a0c41ae9fbf9f94e5b5e43a582162b80863d567428b9b0bfccd94fd31081"
+    },
+    {
+      "clef": "bete_contremaitre",
+      "livraison": 1,
+      "lot": "betes",
+      "fichier": "docs/reference/vague5/bete_contremaitre.webp",
+      "generationId": "exec-e725e121-b8bc-435f-b92c-8f097f856936",
+      "essais": 1,
+      "remarque": "Contremaître de trois quarts à droite, pioche entière en main droite, wagonnet à l’avant-bras gauche et rails sur le dos.",
+      "sha256": "bc6559c7d77d37330704770c05dddf8f7fee66b70c74efbdf7bfa7955811173d"
+    },
+    {
+      "clef": "bete_silure",
+      "livraison": 1,
+      "lot": "betes",
+      "fichier": "docs/reference/vague5/bete_silure.webp",
+      "generationId": "exec-a90f995a-4b65-49d2-b793-854349961cb7",
+      "essais": 3,
+      "generationIds": [
+        "exec-1dc1ac7e-6e84-4660-b5cd-8c940f31c82c",
+        "exec-62344162-d32e-42f5-be63-9e2c971c5602",
+        "exec-a90f995a-4b65-49d2-b793-854349961cb7"
+      ],
+      "remarque": "Troisième essai retenu sur trois. Deux nageoires d’appui, rames brisées dans le filet, ancre à la lèvre et tête à droite. Sept barbillons sont visibles au lieu de six.",
+      "sha256": "6354dbf342842b5b3efbd88867fd32f76fe80297775b84d430124a0dbd55f863"
+    },
+    {
+      "clef": "bete_belier",
+      "livraison": 1,
+      "lot": "betes",
+      "fichier": "docs/reference/vague5/bete_belier.webp",
+      "generationId": "exec-3dcee604-390b-4f17-96cf-0b44854a6d27",
+      "essais": 1,
+      "remarque": "Bélier en charge de trois quarts vers la droite, quatre sabots au sol, toison en colonnes de basalte et deux cornes spiralées.",
+      "sha256": "994594ae5879d9a3b39cbd3b19a0d2110825aff552ffa42dcc542aa532bc75a0"
     }
   ],
   "essaiRemplace": {
