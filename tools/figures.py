@@ -222,6 +222,15 @@ def etoffe(rgb, al, fiche):
             w = tiede * flou(grands[pans].astype(np.float32), 0.8)
         elif quoi == 'violet':
             w = lisse(0.04, 0.1, b - g) * lisse(0.03, 0.1, r - g) * lisse(1.55, 1.3, r / (b + 1e-3))
+        elif quoi == 'prune':
+            # une cape violette, de proche en proche comme la rouge : ses reflets roses et ses plis noirs en sont, jamais un crin ni un cuir
+            R, G, B = (flou(c, 1.6) for c in (r, g, b))
+            coeur = (B > 1.35 * G) & (R > 1.1 * G) & (B > 0.62 * R) & (B - G > 0.07)
+            tiede = lisse(1.02, 1.16, B / (G + 1e-3)) * lisse(1.0, 1.1, R / (G + 1e-3)) * lisse(0.42, 0.52, B / (R + 1e-3)) * lisse(0.012, 0.035, B - G)
+            pans, n = nd.label(tiede > 0.3)
+            grands = np.bincount(pans[coeur], minlength=n + 1) > np.maximum(60, 0.1 * np.bincount(pans.ravel(), minlength=n + 1))
+            grands[0] = False
+            w = tiede * flou(grands[pans].astype(np.float32), 0.8)
         elif quoi == 'sapin':
             # un vert franc, jamais le bleu-vert de l'eau
             w = lisse(1.0, 1.12, g / (r + 1e-3)) * lisse(1.12, 1.26, g / (b + 1e-3)) * lisse(0.02, 0.05, g - np.minimum(r, b))

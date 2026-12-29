@@ -55,7 +55,7 @@ def silhouette(p, R):
     return nd.binary_closing(np.pad(m, 3), iterations=2)[3:-3, 3:-3] | m
 
 
-def caler(v, f, masque):
+def caler(v, f, masque, sens=(-36, -24, -12, 0, 12, 24, 36), borne=None):
     """Le sens du regard, l'inclinaison et la taille qui font coïncider les deux silhouettes."""
     p = points(v, f, 60000); R = 128
     M = np.array(Image.fromarray(masque.astype(np.uint8) * 255).resize((R, R), Image.BOX)) > 110
@@ -72,9 +72,9 @@ def caler(v, f, masque):
 
     def cout(q):
         _, w = pose(q); w = w * q[3] + np.array([q[4], q[5], 0]); S = silhouette(w, R)
-        return 1 - (S & M).sum() / max(1, (S | M).sum()) + .3 * (np.minimum(D, 12) * (S ^ M)).sum() / M.sum() / 6 + .02 * (q[0] ** 2 + q[1] ** 2 + q[2] ** 2)
+        return 1 - (S & M).sum() / max(1, (S | M).sum()) + .3 * (np.minimum(D, 12) * (S ^ M)).sum() / M.sum() / 6 + .02 * ((q[0] if borne is None else 0) ** 2 + q[1] ** 2 + q[2] ** 2) + (0 if borne is None else 6 * max(0, q[0] - borne) ** 2)
 
-    essais = sorted((cout(q), q) for q in (initial(l, s) for l in np.radians([-36, -24, -12, 0, 12, 24, 36]) for s in np.radians([-6, 4, 14, 24])))
+    essais = sorted((cout(q), q) for q in (initial(l, s) for l in np.radians(sens) for s in np.radians([-6, 4, 14, 24])))
     mieux = None
     for _, q in essais[:4]:
         q = np.array(q); pas = np.array([.12, .1, .05, .04, .02, .02]); sx = np.vstack([q] + [q + pas * e for e in np.eye(6)])
@@ -144,9 +144,10 @@ def etaler(x, f, n, tours):
 def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     t0 = time.time(); z = np.load(forme); v = z['v'].astype(float); f = z['f'].astype(np.int64)
     v = np.stack([-v[:, 1], v[:, 2], -v[:, 0]], 1); v, f = composantes(v, f, .002)
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]]]); mx = np.bincount(connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(v), len(v))), directed=False)[1]); print(f'   ATTENTION : forme en morceaux ({1 - mx.max() / mx.sum():.1%} détachés), à recalculer' if mx.max() < .992 * mx.sum() else '', end='')
     im = np.array(Image.open(peinture).convert('RGBA')); H, W = im.shape[:2]; masque = nd.binary_opening(im[..., 3] > 128)
     q, note = caler(v, f, masque)
-    if note < .8:  # la forme sort parfois tournée d'un ou deux quarts de tour : on garde le sens qui ressemble
+    if note < .84:  # la forme sort parfois tournée d'un ou deux quarts de tour : on garde le sens qui ressemble
         for k in (1, 2, 3):
             w = v @ rot(np.pi / 2 * k, 0, 0).T; r, n2 = caler(w, f, masque)
             if n2 > note + .01: q, note, mieux = r, n2, w
@@ -155,6 +156,8 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     bas = v[v[:, 1] < np.percentile(v[:, 1], 45)]; e = bas[:, [0, 2]] - bas[:, [0, 2]].mean(0); a = np.linalg.eigh(e.T @ e)[1][:, 1]; biais = np.arctan2(a[1], a[0]) % np.pi
     biais = min((biais + np.pi * k for k in (-2, -1, 0, 1)), key=lambda b: abs(q[0] - b + np.radians(35)))
     if abs(biais) > np.radians(9): v = v @ rot(biais, 0, 0).T; q = np.array([q[0] - biais, *q[1:]])
+    # de trois quarts avant ou arrière, la silhouette est presque la même ; le peintre, lui, voit toujours venir son cavalier
+    if q[0] > np.radians(8): q, note = caler(v, f, masque, (-36, -28, -20, -12), np.radians(-14))
     print(f'{nom} : lacet {np.degrees(q[0]):.0f}°, site {np.degrees(q[1]):.0f}°, roulis {np.degrees(q[2]):.0f}°, taille {q[3]:.2f}, ressemblance {note:.3f}', flush=True)
     ev, ef = enveloppe(v, f); ev = lisser(ev, ef, 6); ev, ef = composantes(ev, ef, .003); hn = normales(ev, ef); n0 = len(ef)
     A = rot(*q[:3]); T = np.array([q[4], q[5], 0]); toile = lambda x: (x @ A.T) * q[3] + T; face = toile(ev)
@@ -192,7 +195,11 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     s = np.maximum(w1 + w2, 1e-6)[:, None]; c = (en(uv1) * w1[:, None] + en(uv2) * w2[:, None]) / s; bons = np.where(w1 + w2 > .6)[0]
     d, i = cKDTree(np.column_stack([lv[bons], n[bons] * .05])).query(np.column_stack([lv, n * .05]), k=12, workers=4); w = 1 / (d + .006) ** 2; tissu = c[:, 3] > 110
     # d'abord étoffe ou non, à la majorité, puis la couleur des seuls voisins de même nature : jamais de la peau mêlée à la cape
-    de = etaler((tissu[bons[i]] * w).sum(1) / w.sum(1), lf, N, 3) > .42
+    # (la voix des voisins dans l'espace, et celle du même tissu suivi de proche en proche : derrière un poing, la cape reste une cape)
+    ab = np.concatenate([lf[:, [0, 1]], lf[:, [1, 2]], lf[:, [2, 0]]]); G = coo_matrix((np.ones(2 * len(ab)), (np.r_[ab[:, 0], ab[:, 1]], np.r_[ab[:, 1], ab[:, 0]])), (N, N)).tocsr(); G.data[:] = 1; dg = np.maximum(np.asarray(G.sum(1)).ravel(), 1)
+    x = pr = (tissu[bons[i]] * w).sum(1) / w.sum(1)
+    for _ in range(80): x = G @ x / dg; x[bons] = tissu[bons]
+    de = etaler((pr + x) / 2, lf, N, 3) > .42
     # un reflet pâle au milieu d'une cape en est encore : les petits trous se bouchent
     ar = np.concatenate([lf[:, [0, 1]], lf[:, [1, 2]], lf[:, [2, 0]]]); ar = ar[~de[ar].any(1)]; ilot = connected_components(coo_matrix((np.ones(len(ar)), (ar[:, 0], ar[:, 1])), (N, N)), directed=False)[1]
     gr = (c[bons[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True); moy = np.stack([np.bincount(ilot, gr[:, k], N) for k in range(3)] + [np.bincount(ilot, tete, N)], 1) / np.maximum(np.bincount(ilot, minlength=N), 1)[:, None]

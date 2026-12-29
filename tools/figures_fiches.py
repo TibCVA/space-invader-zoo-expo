@@ -268,7 +268,7 @@ def _vague4():
     for dessin in sorted(d[:-5] for d in (os.listdir(ici) if os.path.isdir(ici) else []) if d.endswith('.webp')):
         a, _, b = dessin.partition('-')
         if a == 'cavalier':
-            nom, o = f'heros_{b}', dict(teint=[('violet' if b == 'jules' else 'vert' if b in ERMITAGE else 'cape', None)], **({'violet': 0.22} if b == 'jules' else {}))
+            nom, o = f'heros_{b}', dict(teint=[('prune' if b == 'jules' else 'vert' if b in ERMITAGE else 'cape', None)], **({'violet': 0.22} if b == 'jules' else {}))
         elif a in FIGURES and b in ('garde', 'frappe', 'chute'):
             de = FIGURES[a]
             o = dict(comme=a, taille={'garde': 640, 'frappe': 512, 'chute': 448}[b], **{k: de[k] for k in ('lueur', 'miroir') if k in de}, **({'teint': [(q, None) for q, _ in de['teint'][:1]]} if 'teint' in de else {}))
