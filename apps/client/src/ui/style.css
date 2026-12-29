@@ -288,6 +288,8 @@ a{color:#ffd879}
 .cmd{position:absolute;left:50%;bottom:calc(12px + var(--hb));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:9px 12px}
 .cmd .icone{width:62px;height:64px;grid-template-rows:1fr auto;padding:4px 1px 5px}.cmd .icone svg{width:32px;height:32px}
 .rangement .btn{white-space:nowrap;padding:0 34px;min-height:64px;animation:appel 1.8s ease-in-out infinite}
+.rangement .btn:disabled{animation:none}.releve{gap:14px;padding:10px 14px}
+.sa-defense{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:12px}.sa-defense>span{flex:1}
 @keyframes appel{50%{box-shadow:0 0 0 3px #ffd77a66,0 0 26px #ffb02e}}
 /* Mimi, pendant le siège d'ouverture : elle parle à la place de la consigne, et se tait quand il y a une cible à choisir */
 .combat:has(+.lecon)>.consigne:not(.geste){display:none}.combat:has(>.consigne.geste)+.lecon{display:none}

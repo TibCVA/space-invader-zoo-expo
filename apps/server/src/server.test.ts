@@ -288,18 +288,18 @@ describe('limitation de débit', () => {
     const frais = await startTestServer();
     try {
       const res = await frais.call({ method: 'GET', url: API.identity });
-      expect(res.headers['x-ratelimit-limit']).toBe('120');
-      expect(Number(res.headers['x-ratelimit-remaining'])).toBeLessThanOrEqual(120);
+      expect(res.headers['x-ratelimit-limit']).toBe('240');
+      expect(Number(res.headers['x-ratelimit-remaining'])).toBeLessThanOrEqual(240);
     } finally {
       await frais.stop();
     }
   });
 
-  it('refuse au-delà de 120 requêtes par minute, en français', async () => {
+  it('refuse au-delà de 240 requêtes par minute, en français', async () => {
     const frais = await startTestServer();
     try {
       let dernier = await frais.call({ method: 'GET', url: API.identity });
-      for (let i = 0; i < 130 && dernier.statusCode === 200; i++) {
+      for (let i = 0; i < 250 && dernier.statusCode === 200; i++) {
         dernier = await frais.call({ method: 'GET', url: API.identity });
       }
       expect(dernier.statusCode).toBe(429);

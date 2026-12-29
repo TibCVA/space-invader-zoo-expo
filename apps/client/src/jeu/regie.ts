@@ -14,10 +14,12 @@ import type { SceneCombat } from '../combat/scene.js';
 import { demarrerTheme, jouerEffet, taireTheme } from '../landing/audio-bridge.js';
 import { campDuJoueur, lieuDuCombat, type Camp } from '../logique/combat.js';
 import { casesAtteignables } from '../logique/portee.js';
+import { repondreAuxRemparts } from '../online/partie.js';
 import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
 import { derniereEnLigne, partieReprenable } from '../state/persistence.js';
+import { duel, enPersonne, noterMonOrdre } from '../state/duel.js';
 import { chargerPartie, passerLAppareil, confirmerChemin, consommerEvenements, dispatch, getState, poserNotice, previsualiserChemin, quitterPartie, resteUnHumain, selectionner, subscribe, viderSauvegarde, defenseurAttendu } from '../state/store.js';
 import type { DispatchResult } from '../state/types.js';
 import { couleurDe, imgHeros } from '../ui/bases.js';
@@ -41,6 +43,14 @@ export interface Bilan {
   evenements: GameEvent[];
   /** réglé d'un coup, mais pas encore accepté : la partie n'a pas bougé */
   propose: boolean;
+}
+
+/** Un coup de bataille à montrer : la partie d'où il part, le champ avant et après, et ce qu'il a déclenché. */
+interface Coup {
+  g: GameState;
+  avant: CombatState;
+  apres: CombatState;
+  evenements: readonly GameEvent[];
 }
 
 export interface EtatRegie {
@@ -101,6 +111,13 @@ export class Regie {
 
   constructor(readonly moteur: Moteur) {
     subscribe(() => void this.suivre());
+    /* le cousin d'en face vient de prendre le commandement : plus question de régler l'affaire d'un coup */
+    duel.ecouter(() => {
+      const { d } = duel.lire();
+      if (!d || !enPersonne(d) || !this.etat.lire().bilan?.propose) return;
+      this.refuser();
+      poserNotice(`${d.autre} prend sa défense en main : il va falloir se battre.`);
+    });
   }
 
   private poser(p: Partial<EtatRegie>): void {
@@ -427,14 +444,24 @@ export class Regie {
   private async recalerCombat(): Promise<void> {
     const { lieu, occupe, bilan, combat, prelude } = this.etat.lire();
     const vrai = getState().game?.combat ?? null;
-    if (prelude && empreinte(prelude) !== empreinte(vrai)) this.poser({ prelude: vrai });
+    if (prelude && empreinte(prelude) !== empreinte(vrai)) {
+      this.poser({ prelude: vrai });
+      if (vrai) return;
+      /* réglée sans nous, pendant qu'on lisait l'alerte */
+      if (this.enLigne && prelude.defender.player === getState().localPlayer) poserNotice('L’affaire est réglée : vos capitaines se sont battus sans vous. Le Journal raconte.');
+      return void this.suivre();
+    }
     /* le résultat proposé était celui d'une autre bataille */
     if (!this.enOrdre && bilan?.propose && empreinte(bilan.avant) !== empreinte(vrai)) {
       this.poser({ bilan: null });
       return void this.suivre();
     }
-    if (this.enOrdre || lieu !== 'combat' || occupe || bilan || empreinte(combat) === empreinte(vrai)) return;
-    if (vrai) await this.livrer();
+    if (this.enOrdre || this.defile || lieu !== 'combat' || occupe || bilan || empreinte(combat) === empreinte(vrai)) return;
+    /* chacun range de son côté : la scène suit, sans être redressée */
+    if (vrai?.placement && combat?.placement && this.combat && vrai.id === combat.id) {
+      this.poser({ combat: vrai });
+      await this.combat.synchroniser(vrai);
+    } else if (vrai) await this.livrer();
     else await this.fermerBilan();
   }
 
@@ -1008,11 +1035,13 @@ export class Regie {
 
   /* ───────────────── Combat ───────────────── */
 
-  /** Une bataille attend le joueur de cet écran. En ligne, c'est la maison qui a la main qui mène l'affrontement. */
+  /** Une bataille attend le joueur de cet écran. En ligne, celle qu'il mène, ou celle où un cousin vient le chercher. */
   private aMener(): CombatState | null {
     const { game: g, localPlayer: moi } = getState();
     if (!g?.combat || g.combat.finished || !moi || campDuJoueur(g.combat, moi) === null) return null;
-    return this.enLigne && g.activePlayer !== moi ? null : g.combat;
+    if (!this.enLigne || g.activePlayer === moi) return g.combat;
+    const { d } = duel.lire();
+    return d?.combat === g.combat.id && d.camp === 1 && d.etat !== 'cede' ? g.combat : null;
   }
 
   /** À plusieurs sur le même écran, l'attaqué n'est pas forcément celui qui tient l'appareil : on le lui fait passer. */
@@ -1043,7 +1072,8 @@ export class Regie {
   private champ: { clef: string; scene: Promise<SceneCombat>; pret?: boolean } | null = null;
   /** Monte la bataille et la répète hors de vue ; la même n'est montée qu'une fois. */
   private dresserLeChamp(g: GameState, world: WorldMap): Promise<SceneCombat> {
-    const clef = empreinte(g.combat);
+    /* tant qu'on range, le même champ sert : il suffira d'y remettre chacun à sa place */
+    const clef = g.combat?.placement ? g.combat.id : empreinte(g.combat);
     if (this.champ?.clef === clef) return this.champ.scene;
     this.oublierLeChamp();
     const heure = this.carte?.heureVoulue ?? 0.3;
@@ -1157,6 +1187,7 @@ export class Regie {
       clearTimeout(patience);
     }
     this.combat.vitesse = this.vitesse;
+    if (g.combat.placement) await this.combat.synchroniser(g.combat, true);
     this.combat.evenements.son = (s, volume, pan) => jouerEffet(s, { volume, pan });
     document.body.append(this.combat.etiquettes);
     /* venu de derrière des murs : la cité se referme, et l'adresse avec elle */
@@ -1173,7 +1204,7 @@ export class Regie {
     const s = getState();
     const g = s.game;
     const scene = this.combat;
-    if (!g?.combat || !scene || this.etat.lire().occupe) return false;
+    if (!g?.combat || !scene || this.defile || this.etat.lire().occupe) return false;
     const avant = g.combat;
     const copie = structuredClone(g);
     const essai = applyCombatAction(copie, a);
@@ -1184,6 +1215,7 @@ export class Regie {
     const apres = copie.combat;
     const r = this.ordonner({ type: 'CombatAction', action: a });
     if (!r.ok) return false;
+    noterMonOrdre(avant, a);
     /* ranger une troupe, montrer un mur : rien à raconter, la main reste au joueur */
     if (a.kind === 'place' || a.kind === 'aim') {
       this.poser({ combat: apres });
@@ -1191,18 +1223,95 @@ export class Regie {
       return true;
     }
     this.poser({ occupe: true });
-    const lignes: CombatLogEntry[] = apres.log.slice(avant.log.length);
-    await scene.jouer(lignes, avant, apres);
-    this.poser({ combat: apres });
-    if (apres.finished) {
-      const camp = campDuJoueur(avant, s.localPlayer!) ?? 0;
-      taireTheme(500);
-      await scene.victoire(apres.winner ?? 0);
-      this.conclure(g, avant, apres, camp, r.events);
-    }
+    await this.montrerLeCoup(scene, { g, avant, apres, evenements: r.events });
     this.poser({ occupe: false });
     void this.recalerCombat();
     return true;
+  }
+
+  /** Un coup de la mêlée, d'où qu'il vienne, et le mot de la fin si c'était le dernier. */
+  private async montrerLeCoup(scene: SceneCombat, { g, avant, apres, evenements }: Coup): Promise<void> {
+    const lignes: CombatLogEntry[] = apres.log.slice(avant.log.length);
+    await scene.jouer(lignes, avant, apres);
+    this.poser({ combat: apres });
+    if (!apres.finished) return;
+    const camp = campDuJoueur(avant, getState().localPlayer!) ?? 0;
+    taireTheme(500);
+    await scene.victoire(apres.winner ?? 0);
+    this.conclure(g, avant, apres, camp, evenements);
+  }
+
+  /* ───────────────── Face à un cousin ───────────────── */
+
+  /** Les coups joués sur l'autre écran, à montrer ici l'un après l'autre. */
+  private coups: Coup[] = [];
+  private defile = false;
+
+  /**
+   * L'autre a joué : on refait ses coups depuis l'état d'avant, et on les montre. Si l'on ne retombe pas sur l'état du
+   * serveur, on ne montre rien : `recalerCombat` dressera la bataille telle qu'elle est.
+   */
+  assister(base: GameState, actions: readonly CombatAction[], fin: GameState): void {
+    const { world } = getState();
+    if (!world || !base.combat || (this.etat.lire().lieu !== 'combat' && !this.ouvre)) return;
+    const suite: Coup[] = [];
+    let g = base;
+    for (const action of actions) {
+      const avant = g.combat;
+      const r = avant && applyCommand(g, { type: 'CombatAction', action }, world);
+      if (!r?.ok) return;
+      let apres = r.state.combat;
+      if (!apres) {
+        /* la partie a déjà refermé le combat : on refait le dernier coup pour en voir la fin */
+        const copie = structuredClone(g);
+        applyCombatAction(copie, action);
+        apres = copie.combat!;
+      }
+      suite.push({ g, avant: avant!, apres, evenements: r.events });
+      g = r.state;
+    }
+    if (empreinte(g.combat) !== empreinte(fin.combat)) return;
+    this.coups.push(...suite);
+    if (!this.defile) void this.defiler();
+  }
+
+  private async defiler(): Promise<void> {
+    this.defile = true;
+    /* mon propre coup se termine, ou le champ s'ouvre encore */
+    while (this.ouvre || (this.etat.lire().occupe && this.etat.lire().lieu === 'combat')) await pause(50);
+    const scene = this.combat;
+    if (scene) {
+      this.poser({ occupe: true });
+      for (let c = this.coups.shift(); c; c = this.coups.shift()) {
+        const vu = this.etat.lire();
+        if (vu.bilan || empreinte(vu.combat) !== empreinte(c.avant)) break;
+        if (c.avant.placement && c.apres.placement) {
+          this.poser({ combat: c.apres });
+          await scene.synchroniser(c.apres);
+        } else await this.montrerLeCoup(scene, c);
+        /* le champ s'est refermé sous nos pieds : la main n'est plus à nous */
+        if (this.combat !== scene) return;
+      }
+      this.poser({ occupe: false });
+    }
+    this.coups = [];
+    this.defile = false;
+    void this.recalerCombat();
+  }
+
+  /** On m'attaque en ligne, et j'y vais, ou j'y reviens : le serveur prévient l'autre, puis le champ s'ouvre. */
+  async defendre(): Promise<void> {
+    if (!(await repondreAuxRemparts('oui'))) return;
+    if (this.etat.lire().prelude) await this.livrer();
+  }
+
+  /** Mes capitaines s'en chargeront : je retourne à ma carte, même en pleine mêlée. */
+  ceder(): void {
+    const { d } = duel.lire();
+    if (d) duel.poser({ d: { ...d, etat: 'cede' } });
+    void repondreAuxRemparts('non');
+    if (this.etat.lire().lieu === 'combat') void this.fermerBilan();
+    else this.poser({ prelude: null });
   }
 
   private conclure(monde: GameState, avant: CombatState, fin: CombatState, camp: Camp, evenements: readonly GameEvent[], propose = false): void {
@@ -1251,6 +1360,8 @@ export class Regie {
   }
 
   private quitterCombat(): void {
+    this.coups = [];
+    this.defile = false;
     this.oublierLeChamp();
     this.fermerLeChamp();
   }

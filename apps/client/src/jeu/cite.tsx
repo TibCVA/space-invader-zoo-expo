@@ -524,7 +524,7 @@ function Taverne({ g, t, main, fermer }: { g: GameState; t: TownState; main: boo
         <div key={h!.uid} className="tuile revenant">
           <Portrait heros={h!.def} niveau={h!.level} taille={64} />
           <p>
-            <b className="ton-or">{HEROES[h!.def]?.name}</b> a été vaincu et rentre à pied. On l’attend au jour {h!.downUntilTurn}.
+            <b className="ton-or">{HEROES[h!.def]?.name}</b> a perdu la bataille et rentre à pied. On l’attend au jour {h!.downUntilTurn}.
           </p>
           <Bouton taille="mini" genre="or" inactif={!main ? true : g.players[t.owner!]!.resources.ecus < HERO_RECALL_COST ? 'Pas assez d’écus : il faudra l’attendre.' : false} onClick={() => { if (dispatch({ type: 'RecallHero', hero: h!.uid }).ok) fermer(); }}>
             Envoyer la calèche <Ressource clef="ecus" valeur={HERO_RECALL_COST} />

@@ -73,7 +73,7 @@ export function EnLigne(): ReactElement {
         </div>
       </Page>
     );
-  const l = [...(mes?.parties ?? [])].sort((a, b) => Number(b.monTour) - Number(a.monTour) || (a.majLe < b.majLe ? 1 : -1));
+  const l = [...(mes?.parties ?? [])].sort((a, b) => Number(b.monTour || b.attaque) - Number(a.monTour || a.attaque) || (a.majLe < b.majLe ? 1 : -1));
   return (
     <Page titre="Avec les cousins" retour={() => navigate({ name: 'accueil' })}>
       {erreur ? <p className="tuile ton-rouge" role="alert" style={{ padding: 12, marginBottom: 14 }}>{erreur}</p> : null}
@@ -83,13 +83,13 @@ export function EnLigne(): ReactElement {
           <h3>Vos parties en cours</h3>
           <div className="choix" style={{ '--m': '330px' } as never}>
             {l.map((p) => (
-              <button key={p.code} type="button" className={`tuile carton partie${p.monTour ? ' a-moi' : ''}`} onClick={() => navigate({ name: 'en-ligne-partie', code: p.code })}>
+              <button key={p.code} type="button" className={`tuile carton partie${p.monTour || p.attaque ? ' a-moi' : ''}`} onClick={() => navigate({ name: 'en-ligne-partie', code: p.code })}>
                 {p.avatar ? <img src={imgHeros(p.avatar)} alt="" style={{ borderColor: couleurDe(p.monSlot) }} /> : <Icon name="banniere" size={44} />}
                 <span>
                   <h3>{p.monNom || 'Place à prendre'}</h3>
                   <span className="petit doux">{p.code} · {p.joueurs} maisons</span>
                 </span>
-                <span className={`puce ${p.monTour ? 'bon' : ''}`}>{p.statut === 'salon' ? 'au salon' : p.statut === 'terminee' ? 'terminée' : p.monTour ? 'à vous !' : libelleAttente(p.attendu)}</span>
+                <span className={`puce ${p.monTour ? 'bon' : p.attaque ? 'grenat' : ''}`}>{p.statut === 'salon' ? 'au salon' : p.statut === 'terminee' ? 'terminée' : p.monTour ? 'à vous !' : p.attaque ? 'on vous attaque !' : libelleAttente(p.attendu)}</span>
               </button>
             ))}
           </div>
@@ -193,6 +193,7 @@ export function Salon({ code }: { code: string }): ReactElement {
     });
   };
   const aChoisir = Boolean(salon && enSalon && !moi && place);
+  const attaque = e.etat?.defense !== undefined && e.etat.defense.joueur === e.monSlot && e.etat.defense.etat !== 'cede';
   const debout = salon !== null && e.statut === 'en_cours' && !moi;
   /* les chaises vides reviennent à l'ordinateur : personne n'attend personne */
   const lever = (): void =>
@@ -212,10 +213,10 @@ export function Salon({ code }: { code: string }): ReactElement {
       {e.statut === 'en_cours' && moi ? (
         <div className="duo">
           <div className="tuile" style={{ padding: 24, textAlign: 'center', alignSelf: 'start' }}>
-            <Icon name={e.monTour ? 'epee' : 'sablier'} size={64} />
-            <h2 style={{ color: '#ffe3a0', margin: '8px 0' }}>{e.monTour ? 'À vous de jouer' : (e.attente ?? libelleAttente(null))}</h2>
-            <p className="doux" style={{ marginBottom: 16 }}>{e.monTour ? 'Prenez le temps qu’il faut. Personne ne voit votre carte.' : `Depuis ${tempsEcoule(e.majLe ?? '')}. Vous pouvez fermer cette page : tout est gardé, et le même lien vous ramène ici.`}</p>
-            {e.etat ? <Bouton id="entrer-partie" genre="or" taille="grand" icone="carte" inactif={travail} onClick={entrer}>{e.monTour ? 'Entrer dans la partie' : 'Regarder la carte'}</Bouton> : null}
+            <Icon name={attaque ? 'bouclier' : e.monTour ? 'epee' : 'sablier'} size={64} />
+            <h2 style={{ color: '#ffe3a0', margin: '8px 0' }}>{attaque ? 'On vous attaque !' : e.monTour ? 'À vous de jouer' : (e.attente ?? libelleAttente(null))}</h2>
+            <p className="doux" style={{ marginBottom: 16 }}>{attaque ? 'Courez aux remparts : vous mènerez vos troupes vous-même. Sinon, vos capitaines s’en chargent.' : e.monTour ? 'Prenez le temps qu’il faut. Personne ne voit votre carte.' : `Depuis ${tempsEcoule(e.majLe ?? '')}. Vous pouvez fermer cette page : tout est gardé, et le même lien vous ramène ici.`}</p>
+            {e.etat ? <Bouton id="entrer-partie" genre="or" taille="grand" icone="carte" inactif={travail} onClick={entrer}>{attaque ? 'Aux remparts !' : e.monTour ? 'Entrer dans la partie' : 'Regarder la carte'}</Bouton> : null}
             <div style={{ marginTop: 14 }}><Prevenir /></div>
           </div>
           <div>

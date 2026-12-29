@@ -16,7 +16,7 @@
  *    c'est ce qu'il est presque toujours, et ce que le moteur local peut supposer
  *    de mieux ;
  *  - le hasard à venir se cache aux bannières qui attendent, pas à celle qui
- *    joue : les coups d'une bataille, le butin et les choix de niveau
+ *    joue ou qui défend ses murs : les coups d'une bataille, le butin et les choix de niveau
  *    s'affichent avant la réponse, et seraient tous faux.
  */
 import { CREATURES } from '@auvergne/content';
@@ -50,8 +50,8 @@ const PALIERS = [1000, 500, 250, 100, 50, 20, 10, 5, 1];
 /** Qui tient une cité, un Sceau ou la Maison du Trésor se crie aux quatre portes. */
 const PUBLICS: readonly MapObject['kind'][] = ['ville', 'village', 'sceau', 'maison_tresor'];
 
-/** Masque sur place un état fraîchement relu du stockage. */
-export function masquerPour(state: GameState, moi: PlayerId, world: WorldMap): void {
+/** Masque sur place un état fraîchement relu du stockage. `auxRemparts` : on l'attaque, la bataille est aussi la sienne. */
+export function masquerPour(state: GameState, moi: PlayerId, world: WorldMap, auxRemparts = false): void {
   const { cols } = world;
   state.journal = journalServi(state.journal, moi);
   const rivaux = Object.values(state.players).filter((p) => p.id !== moi);
@@ -60,7 +60,7 @@ export function masquerPour(state: GameState, moi: PlayerId, world: WorldMap): v
   // Partie finie : plus rien à cacher, on montre les comptes.
   if (state.phase === 'termine') return;
 
-  if (state.activePlayer !== moi) {
+  if (state.activePlayer !== moi && !auxRemparts) {
     state.rng = { hi: 0, lo: 0, inchi: 0, inclo: 1 };
     // Une bataille servie à qui ne la mène pas lui proposerait de la livrer.
     if (state.combat !== null) {

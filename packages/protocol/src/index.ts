@@ -111,6 +111,8 @@ export type {
 
 export {
   CreatePartySchema,
+  DEFENSE,
+  DefendSchema,
   IdempotencyKeySchema,
   JoinPartySchema,
   MAX_PARTY_COMMANDS,
@@ -123,10 +125,12 @@ export {
   PARTY_CODE_PREFIXES,
   PARTY_TOKEN_CHARS,
   PLAYER_TOKEN_HEADER,
+  REMPARTS_HEADER,
   POLL_INTERVALS,
   PartyCodeSchema,
   PartyCommandSchema,
   PartyParamsSchema,
+  PartyPulseQuerySchema,
   PartySeatAiSchema,
   PartyStateQuerySchema,
   PartyTimestampSchema,
@@ -144,6 +148,9 @@ export {
 } from './parties.js';
 export type {
   CreatePartyRequest,
+  DefendRequest,
+  PartyCoup,
+  PartyDefense,
   JoinPartyRequest,
   ModifyPartyRequest,
   MyPartiesPayload,

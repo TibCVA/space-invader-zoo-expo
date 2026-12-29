@@ -58,14 +58,15 @@ export function bandeauCourant(): string | null {
 
 /**
  * Déclare l'état d'une partie. Au passage de `false` à `true`, la
- * notification part — si et seulement si elle a été autorisée.
+ * notification part — si et seulement si elle a été autorisée. `attaque` : on
+ * n'attend pas mon tour, mais ma défense.
  */
-export function marquerMonTour(code: string, monTour: boolean): void {
+export function marquerMonTour(code: string, monTour: boolean, attaque = false): void {
   const avant = enAttente.get(code) === true;
   enAttente.set(code, monTour);
   if (monTour && !avant && !dejaSonne.has(code)) {
     dejaSonne.add(code);
-    void notifierMonTour(code);
+    void notifierMonTour(code, attaque);
   }
   if (!monTour) dejaSonne.delete(code);
   recompter();
@@ -152,14 +153,14 @@ export async function demanderNotifications(): Promise<EtatAutorisation> {
  * dans tous les autres cas : ce n'est pas à une notification de faire échouer
  * un écran.
  */
-export async function notifierMonTour(code: string): Promise<boolean> {
+export async function notifierMonTour(code: string, attaque = false): Promise<boolean> {
   if (autorisationNotifications() !== 'granted') return false;
   if (document.visibilityState === 'visible' && document.hasFocus()) return false;
   try {
     const poste = await facteur();
     if (!poste) return false;
-    await poste.showNotification('À vous de jouer', {
-      body: `Partie ${code} : le comté retient son souffle.`,
+    await poste.showNotification(attaque ? 'Aux remparts !' : 'À vous de jouer', {
+      body: attaque ? `Partie ${code} : un cousin vous attaque. Venez défendre, ou vos capitaines le feront.` : `Partie ${code} : le comté retient son souffle.`,
       tag: `forez-${code}`,
       lang: 'fr',
       icon: '/img/teaser/partage.jpg',

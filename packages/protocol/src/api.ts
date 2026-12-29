@@ -63,8 +63,8 @@ export const MAX_THUMBNAIL_CHARS = 320_000;
 /** Nombre maximal de commandes conservées dans le journal d'une sauvegarde. */
 export const MAX_COMMANDS = 100_000;
 
-/** Limite de requêtes par identité et par minute. */
-export const RATE_LIMIT_PER_MINUTE = 120;
+/** Limite de requêtes par identité et par minute. Une bataille entre cousins en prend une centaine. */
+export const RATE_LIMIT_PER_MINUTE = 240;
 
 /** Fenêtre de la limitation, en millisecondes. */
 export const RATE_LIMIT_WINDOW_MS = 60_000;

@@ -12,13 +12,14 @@
  * demandée au serveur que si le jeu a changé de carte depuis le lancement.
  */
 
-import type { GameSetup, GameState, PlayerId, WorldMap } from '@auvergne/engine';
+import type { CombatAction, GameSetup, GameState, PlayerId, WorldMap } from '@auvergne/engine';
 import { CARTE_DE_SOIREE, CARTE_DU_JOUR, carteConnue, construireMonde } from '@auvergne/map/versions';
 import { GameSetupSchema, deserializeState, memeCarte } from '@auvergne/protocol';
 import type { PartyStatePayload } from '@auvergne/protocol';
 import { adopterEtatDuServeur, brancherRelaisDeCommandes, chargerPartie, dispatch, getState, poserNotice } from '../state/store.js';
 import { magasin } from '../ui/magasin.js';
-import { ErreurPartie, ErreurReseau, lireMonde } from './api.js';
+import { duel } from '../state/duel.js';
+import { defendre, ErreurPartie, ErreurReseau, lireMonde } from './api.js';
 import { brancherRelais, envoisEnVol, noterSeq, ordresOublies, transmettre, type EchoRelais } from './relais.js';
 import { obtenirSession, relacherSession, retenirSession } from './session.js';
 
@@ -165,6 +166,7 @@ export async function installerPartieEnLigne(charge: PartyStatePayload): Promise
   if (!memeCarte(state, world)) throw new ErreurPartie(EXPLICATION, VERSIONS, 409);
   const code = charge.code;
   seqAffichee = charge.seq;
+  noterLeDuel(charge);
   brancherRelais({ code, seq: charge.seq, monSlot: charge.monSlot }, (echo) => surEcho(code, echo));
   chargerPartie({ state, world, setup, localPlayer: charge.monSlot as PlayerId, enLigne: code });
   chroniquer(charge, state, true);
@@ -176,11 +178,50 @@ export async function installerPartieEnLigne(charge: PartyStatePayload): Promise
 function adopter(charge: PartyStatePayload): void {
   if (getState().enLigne !== charge.code || charge.seq < seqAffichee || envoisEnVol() > 0) return;
   const state = lireEtatRecu(charge);
-  const laMainRevient = getState().game?.activePlayer !== charge.monSlot;
+  const { game } = getState();
+  const laMainRevient = game?.activePlayer !== charge.monSlot;
+  const vus = (charge.coups ?? []).filter((c) => c.seq > seqAffichee && c.joueur !== charge.monSlot).map((c) => c.action as CombatAction);
   seqAffichee = charge.seq;
   noterSeq(charge.seq);
+  /* avant l'état : la scène montre ce qui y a mené */
+  if (game && vus.length) spectacle?.(game, vus, state);
+  noterLeDuel(charge);
   adopterEtatDuServeur(state, lireSetup(charge));
   chroniquer(charge, state, laMainRevient);
+}
+
+/* ───────────────────── Un cousin en attaque un autre ─────────────────────── */
+
+/** Rejoue à l'écran les ordres de l'autre : l'état d'où ils partent, les ordres, et l'état où ils mènent. */
+type Spectacle = (base: GameState, coups: readonly CombatAction[], fin: GameState) => void;
+let spectacle: Spectacle | null = null;
+export function brancherSpectacle(s: Spectacle | null): void {
+  spectacle = s;
+}
+
+function noterLeDuel(charge: PartyStatePayload): void {
+  const { defense: x, monSlot, joueurs, activePlayer } = charge;
+  if (!x) return duel.lire().d ? duel.poser({ d: null }) : undefined;
+  const camp = x.joueur === monSlot ? 1 : 0;
+  const autre = joueurs.find((j) => j.slot === (camp === 1 ? activePlayer : x.joueur))?.nom ?? 'Votre cousin';
+  duel.poser({ d: { combat: x.combat, camp, etat: x.etat, autre, present: x.present, depuis: Date.now() - x.attenteMs } });
+}
+
+/** Ma réponse à l'appel. L'état rendu rejoint l'écran par la session, comme toute nouvelle. */
+export async function repondreAuxRemparts(reponse: 'oui' | 'pret' | 'non'): Promise<boolean> {
+  const { enLigne: code } = getState();
+  const { d } = duel.lire();
+  if (code === null || d === null) return false;
+  try {
+    /* la troupe que je viens de poser arrive d'abord : « prêt » fige les rangs */
+    for (let k = 0; k < 100 && envoisEnVol() > 0; k++) await new Promise((r) => setTimeout(r, 60));
+    obtenirSession(code).adopterEtat(await defendre(code, { combat: d.combat, reponse, depuis: Math.max(0, seqAffichee) }));
+    return true;
+  } catch (e) {
+    poserNotice(dire(e));
+    void obtenirSession(code).rafraichir(true);
+    return false;
+  }
 }
 
 /**

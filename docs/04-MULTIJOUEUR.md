@@ -45,6 +45,7 @@
 - Onglet actif, c'est mon tour : aucune interrogation (rien ne peut changer).
 - Onglet en arrière-plan : toutes les **60 s**.
 - Après 10 minutes sans interaction : toutes les **5 min**, jusqu'à un geste.
+- Une bataille entre deux cousins présents : toutes les **1,5 s**, des deux côtés (`docs/26-AUX-REMPARTS.md`).
 
 L'interrogation ne renvoie que `{ seq, activePlayer, updatedAt }` — quelques
 dizaines d'octets. L'état complet n'est retéléchargé que si `seq` a changé.
@@ -85,6 +86,7 @@ Toutes les réponses d'erreur gardent le format français `{ erreur, code }`.
 | `GET /api/parties/:code/etat?depuis=:seq` | État complet si `seq` a changé, sinon `304`. |
 | `GET /api/parties/:code/pouls` | `{ seq, activePlayer, updatedAt }`. Réponse minimale d'interrogation. |
 | `POST /api/parties/:code/commande` | Envoie une `Command`. En-tête `X-Jeton-Joueur`. Corps : `{ commande, cleIdempotence, seqAttendu }`. |
+| `POST /api/parties/:code/defendre` | On m'attaque : je prends le commandement, je suis en place, ou je laisse faire. |
 | `POST /api/parties/:code/abandonner` | Quitter la partie ; la bannière passe à l'IA. |
 | `GET /api/parties/mes-parties` | Les parties où mon navigateur possède un jeton. |
 
@@ -92,7 +94,8 @@ Toutes les réponses d'erreur gardent le format français `{ erreur, code }`.
 
 - Le jeton doit correspondre à une bannière de cette partie.
 - La commande n'est acceptée que si l'expéditeur est `activePlayer`
-  (exception : `Surrender`, toujours autorisée).
+  (exceptions : `Surrender`, toujours autorisée ; et les ordres de bataille de
+  celui qu'on attaque, pour ses propres troupes).
 - `cleIdempotence` : rejouer la même commande après une reconnexion mobile
   renvoie le résultat déjà calculé, sans double application.
 - `seqAttendu` : si le client est en retard, réponse `409` avec l'état à jour.

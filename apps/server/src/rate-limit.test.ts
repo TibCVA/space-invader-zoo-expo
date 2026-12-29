@@ -95,7 +95,7 @@ describe('RateLimiter', () => {
     expect(limiter.hit('a').allowed).toBe(true);
   });
 
-  it('applique 120 requêtes par minute par défaut', () => {
+  it('applique 240 requêtes par minute par défaut', () => {
     const h = horloge();
     const limiter = new RateLimiter(undefined, undefined, h.now);
     for (let i = 0; i < RATE_LIMIT_PER_MINUTE; i++) {
@@ -103,7 +103,7 @@ describe('RateLimiter', () => {
     }
     const refus = limiter.hit('a');
     expect(refus.allowed).toBe(false);
-    expect(refus.limit).toBe(120);
+    expect(refus.limit).toBe(240);
     expect(refus.retryAfter).toBeLessThanOrEqual(RATE_LIMIT_WINDOW_MS / 1000);
   });
 });

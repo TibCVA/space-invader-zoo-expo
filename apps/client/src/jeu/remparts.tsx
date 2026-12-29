@@ -1,10 +1,15 @@
 /** Un rival attaque pendant son tour : la cloche sonne, et le joueur choisit entre se battre et laisser faire. */
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { deVille, HEROES } from '@auvergne/content';
 import { heroOfSide, type Assaut, type CombatState, type GameState, type PlayerId } from '@auvergne/engine';
+import { lienDePartage } from '../online/api.js';
+import { duel, enPersonne, patience, type Duel } from '../state/duel.js';
+import { useApp } from '../state/store.js';
 import { Bouton, bulle, Creature, Fenetre, FicheCreature, Icon } from '../ui/bases.js';
+import { utiliser } from '../ui/magasin.js';
 import { nomNu } from './nouvelles.js';
 import { regie } from './regie.js';
+import { WhatsApp } from './tablee.js';
 
 const nomDe = (g: GameState, c: CombatState, camp: 0 | 1): string => HEROES[heroOfSide(g, c, camp)?.def ?? '']?.name ?? nomNu(g, camp === 0 ? c.attacker.player : c.defender.player);
 
@@ -22,7 +27,19 @@ function situation(g: GameState, c: CombatState): string {
   return `Les portes sont fermées, l’huile chauffe. ${nomDe(g, c, 1)} vous garde une place au créneau.`;
 }
 
+/** Un cousin m'attaque depuis son écran : ce que je peux y faire depuis le mien. */
+function faceACousin(c: CombatState, d: Duel): string {
+  if (enPersonne(d)) return `Vos troupes vous attendent, et ${d.autre} aussi.`;
+  return c.placement ? `${d.autre} vous attend sur le champ. Vous mènerez vos troupes d’ici, coup par coup.` : 'La bataille a commencé, et vos capitaines tiennent bon. Ils vous rendront le commandement dès que vous arriverez.';
+}
+
 export function AuxRemparts({ g, c, children }: { g: GameState; c: CombatState; children: ReactNode }): ReactElement {
+  const d = utiliser(duel, (x) => x.d);
+  const [court, courir] = useState(false);
+  const defendre = (): void => {
+    courir(true);
+    void regie().defendre().finally(() => courir(false));
+  };
   return (
     <Fenetre
       titre={titreDeLAlerte(g, c)}
@@ -30,21 +47,57 @@ export function AuxRemparts({ g, c, children }: { g: GameState; c: CombatState; 
       large={760}
       pied={
         <>
-          <Bouton icone="vitesse" onClick={() => regie().deleguer()} id="laisser-faire" aide="Vos capitaines se battent sans vous. On vous montre ce que cela donnerait avant de décider.">
+          <Bouton icone="vitesse" inactif={court} onClick={() => (d ? regie().ceder() : regie().deleguer())} id="laisser-faire" aide={d ? 'Vos capitaines se battent sans vous, et vous retournez à votre carte.' : 'Vos capitaines se battent sans vous. On vous montre ce que cela donnerait avant de décider.'}>
             Laisser faire les capitaines
           </Bouton>
-          <Bouton genre="or" icone="epee" onClick={() => void regie().livrer()} id="livrer">
-            Défendre
+          <Bouton genre="or" icone="epee" inactif={court} onClick={() => (d ? defendre() : void regie().livrer())} id="livrer">
+            {court ? 'On court…' : 'Défendre'}
           </Bouton>
         </>
       }
     >
       <div className="alerte-remparts">
         <img src="/img/tableaux/attaque.webp" alt="" />
-        <p className="conte">{situation(g, c)}</p>
+        <p className="conte">{situation(g, c)}{d ? <><br /><b className="ton-or">{faceACousin(c, d)}</b></> : null}</p>
       </div>
       {children}
     </Fenetre>
+  );
+}
+
+/* ───────────────── Du côté de l'attaquant ───────────────── */
+
+/** Les secondes qu'on laisse encore à l'attaqué, et qui s'égrènent ; 0, on n'attend plus personne. */
+export function useReste(d: Duel | null): number {
+  const [, tic] = useState(0);
+  const reste = d ? patience(d) : 0;
+  useEffect(() => {
+    if (reste <= 0) return;
+    const t = setTimeout(() => tic((n) => n + 1), Math.min(1000, reste));
+    return () => clearTimeout(t);
+  });
+  return Math.ceil(reste / 1000);
+}
+
+/** Avant l'assaut : l'attaqué viendra-t-il se battre lui-même ? */
+export function SaDefense({ d, reste }: { d: Duel; reste: number }): ReactElement {
+  const code = useApp((s) => s.enLigne);
+  const absent = d.etat === 'appel' && !d.present;
+  const mot = enPersonne(d)
+    ? `${d.autre} défend en personne. Pas de raccourci : il va falloir se battre.`
+    : d.etat === 'cede'
+      ? `${d.autre} laisse faire ses capitaines.`
+      : absent
+        ? `${d.autre} n’est pas devant son écran : ses capitaines défendront. Vous préférez un vrai duel ? Appelez, et attendez ici.`
+        : reste > 0
+          ? `${d.autre} est devant son écran. On lui laisse ${reste} s pour gagner les remparts.`
+          : `${d.autre} n’a pas répondu : ses capitaines défendront.`;
+  return (
+    <div id="sa-defense" className="tuile sa-defense" role="status">
+      <Icon name={enPersonne(d) ? 'bouclier' : 'cloche'} size={26} />
+      <span className="petit">{mot}</span>
+      {absent && code ? <WhatsApp mini id="appeler" texte={`${d.autre}, je t’attaque dans le Forez ! Viens défendre toi-même, sinon tes capitaines s’en chargent.\n${lienDePartage(code)}`}>L’appeler</WhatsApp> : null}
+    </div>
   );
 }
 

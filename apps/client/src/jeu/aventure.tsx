@@ -600,9 +600,9 @@ function BarreVaincu({ g, h, aMoi }: { g: GameState; h: HeroInstance; aMoi: bool
     <div className="tuile barre-heros vaincu" id="barre-vaincu" role="status" ref={mesurerBarre}>
       <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} />
       <div className="recit">
-        <h3>{nom} a été vaincu</h3>
+        <h3>{nom} a perdu la bataille</h3>
         <p className="petit">
-          Il rentre à pied, vexé mais entier. De retour à la cité <b className="ton-or">{jours > 1 ? `dans ${jours} jours` : 'demain matin'}</b> avec une petite escorte.
+          Retour à pied, sans une égratignure, sauf à l’orgueil. À la cité <b className="ton-or">{jours > 1 ? `dans ${jours} jours` : 'demain matin'}</b> avec une petite escorte.
         </p>
       </div>
       <div className="issues">

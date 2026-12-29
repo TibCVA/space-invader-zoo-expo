@@ -3,7 +3,8 @@
 La défense jouée vaut pour toutes les parties, même commencées avant la V3 ; les raids sont une règle (règles 2).
 
 Quand l'ordinateur attaque un joueur qui est devant l'écran, son tour s'arrête et le joueur choisit : « Défendre », ou
-« Laisser faire les capitaines ». En ligne, personne n'attend personne : le serveur appelle `jouerTour` sans options.
+« Laisser faire les capitaines ». En ligne, un cousin attaqué défend aussi en personne (voir plus bas) ; en revanche,
+quand c'est l'ordinateur qui attaque, le serveur appelle `jouerTour` sans options et les capitaines défendent.
 
 ## Où c'est
 
@@ -34,3 +35,20 @@ npx tsx src/soirees.ts 72 --joueur                            # les victoires pa
 
 À tenir : premier rival en vue avant le quatorzième jour en médiane, une mine reprise moins d'une fois par semaine, aucune
 partie bloquée, aucun siège abîmé par une sauvegarde.
+
+## En ligne, un cousin en attaque un autre
+
+Ce n'est pas une règle : cela vaut pour toutes les parties, même commencées. Le moteur n'a pas changé.
+
+- **Qui tient les remparts** : `StoredParty.defense` (`apps/server/src/defense.ts`), posé dès qu'une bataille s'ouvre entre
+  deux cousins. `appel` : pas encore de réponse, les capitaines défendent. `range`, puis `tient` : l'attaqué commande.
+  `cede` : il laisse faire, et l'on cesse de lui montrer la bataille.
+- **Les ordres** : l'attaqué envoie les siens par la route habituelle, `/commande`, bien que ce ne soit pas son tour. Chacun
+  ne touche qu'à ses troupes (`refuserTriche`). Ranger ne périme l'écran de personne.
+- **Personne n'attend pour toujours** : `DEFENSE` (`packages/protocol/src/parties.ts`) donne 30 s pour répondre à l'appel,
+  60 s pour ranger, 75 s par coup. Passé ce délai, le navigateur de l'attaquant joue le capitaine d'en face, et le serveur
+  vérifie que c'est bien le coup du moteur. L'attaqué peut reprendre la main à tout moment. Aucune minuterie au serveur.
+- **Voir les coups de l'autre** : la réponse de `/etat` et de `/commande` porte `coups`, les ordres pas encore vus. La régie
+  (`assister`) les rejoue un par un ; si elle ne retombe pas sur l'état du serveur, elle redresse la bataille telle qu'elle est.
+- **Une page ouverte avant la mise à jour** n'envoie pas `x-forez-remparts` : elle n'attendrait pas l'attaqué, donc on ne
+  l'appelle pas. Tout se passe comme avant.

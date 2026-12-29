@@ -12,6 +12,7 @@
  * | Onglet actif, c'est mon tour                 | aucune interrogation |
  * | Onglet en arrière-plan                       | `arrierePlan` (60 s) |
  * | Dix minutes sans le moindre geste            | `assoupi` (5 min)    |
+ * | Une bataille entre cousins, les deux présents | `bataille` (1,5 s)  |
  *
  * Et une règle d'économie : on interroge `/pouls`, qui pèse quelques dizaines
  * d'octets, et on ne retélécharge `/etat` **que** si `seq` a changé.
@@ -36,6 +37,8 @@ export interface ConditionsPoll {
   monTour: boolean;
   /** millisecondes écoulées depuis le dernier geste */
   inactiviteMs: number;
+  /** une bataille m'oppose à un cousin : `a-deux` s'il est là, `ouverte` s'il peut encore arriver */
+  bataille?: 'a-deux' | 'ouverte' | null;
 }
 
 /**
@@ -47,7 +50,8 @@ export interface ConditionsPoll {
  * le rythme le plus économe qui doit gagner.
  */
 export function rythmePoll(conditions: ConditionsPoll): number | null {
-  if (conditions.monTour) return null;
+  if (conditions.bataille === 'a-deux' && conditions.visible) return POLL_INTERVALS.bataille;
+  if (conditions.monTour && !conditions.bataille) return null;
   if (conditions.inactiviteMs >= POLL_INTERVALS.inactiviteMs) return POLL_INTERVALS.assoupi;
   if (!conditions.visible) return POLL_INTERVALS.arrierePlan;
   return POLL_INTERVALS.actif;
@@ -236,7 +240,9 @@ export class SessionPartie {
   rythmeCourant(): number | null {
     const { etat, monTour, horsLigne } = this.instantane;
     if (etat?.statut === 'terminee') return null;
+    const d = etat?.defense;
     return rythmePoll({
+      bataille: !d || d.etat === 'cede' ? null : d.etat !== 'appel' || d.present ? 'a-deux' : 'ouverte',
       visible: this.estVisible(),
       /* sans réponse, on ne sait plus à qui est le tour : on continue de demander */
       monTour: monTour && !horsLigne,
@@ -286,14 +292,15 @@ export class SessionPartie {
 
   /** `/pouls` : quelques dizaines d'octets, et `/etat` seulement si `seq` bouge. */
   private async battre(): Promise<void> {
-    const battement = await pouls(this.code);
+    const battement = await pouls(this.code, this.estVisible());
     /* qui regardait la table sans y être assis connaît le numéro, pas la partie */
     const manque = this.instantane.etat === null && this.instantane.monSlot !== null && this.instantane.statut !== 'salon';
     if (battement.seq === this.instantane.seq && !manque) {
       if (this.instantane.majLe !== battement.updatedAt) this.poser({ majLe: battement.updatedAt });
       return;
     }
-    await this.chargerSalon();
+    /* en pleine bataille, l'état suffit, et il est attendu */
+    if (!this.instantane.etat?.defense) await this.chargerSalon();
     await this.chargerEtat(false);
   }
 
@@ -352,7 +359,8 @@ export class SessionPartie {
       codeErreur: null,
       horsLigne: false,
     });
-    marquerMonTour(this.code, etat.monTour && etat.statut === 'en_cours');
+    const attaque = etat.defense?.joueur === etat.monSlot && etat.defense?.etat === 'appel';
+    marquerMonTour(this.code, (etat.monTour || attaque) && etat.statut === 'en_cours', attaque);
     this.reprogrammer();
   }
 

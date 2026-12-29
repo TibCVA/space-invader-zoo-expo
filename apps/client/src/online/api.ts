@@ -29,6 +29,7 @@
 import {
   PARTIES_API,
   PLAYER_TOKEN_HEADER,
+  REMPARTS_HEADER,
   PartyCodeSchema,
   partyLink,
   type CreatePartyRequest,
@@ -43,6 +44,7 @@ import {
   type PartySalonPayload,
   type PartySeatAiRequest,
   type TakeSeatRequest,
+  type DefendRequest,
   type PartyStatePayload,
   deserializeWorld,
 } from '@auvergne/protocol';
@@ -245,6 +247,7 @@ async function appel<T>(url: string, options: Options = {}): Promise<T> {
   if (options.corps !== undefined) entetes['content-type'] = 'application/json';
   const secret = options.code === undefined ? null : jetonDe(options.code);
   if (secret !== null) entetes[PLAYER_TOKEN_HEADER] = secret;
+  entetes[REMPARTS_HEADER] = '1';
 
   const garde = new AbortController();
   const lacher = (): void => garde.abort();
@@ -403,11 +406,18 @@ export async function lancer(code: string, signal?: AbortSignal): Promise<PartyS
 
 /**
  * Le pouls : `{ seq, activePlayer, updatedAt }`, quelques dizaines d'octets.
- * C'est la seule requête émise tant que rien ne change.
+ * C'est la seule requête émise tant que rien ne change. `ici` : la page est
+ * sous les yeux du joueur, et un cousin qui l'attaque peut l'attendre.
  */
-export async function pouls(code: string, signal?: AbortSignal): Promise<PartyPulsePayload> {
+export async function pouls(code: string, ici = false): Promise<PartyPulsePayload> {
   const clef = normaliserCode(code);
-  return await appel<PartyPulsePayload>(PARTIES_API.pouls(clef), { code: clef, signal });
+  return await appel<PartyPulsePayload>(`${PARTIES_API.pouls(clef)}${ici ? '?ici=1' : ''}`, { code: clef });
+}
+
+/** On m'attaque : je prends le commandement, je suis prêt·e, ou je laisse faire mes capitaines. */
+export async function defendre(code: string, corps: DefendRequest): Promise<PartyStatePayload> {
+  const clef = normaliserCode(code);
+  return await appel<PartyStatePayload>(PARTIES_API.defendre(clef), { methode: 'POST', corps, code: clef });
 }
 
 /**

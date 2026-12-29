@@ -45,6 +45,7 @@ import type { Veille } from '@auvergne/bots';
 import { loadSettings } from '../landing/settings.js';
 import { quiBarre } from '../logique/passage.js';
 import { jouerTourIa } from './ia.js';
+import { duel, enPersonne } from './duel.js';
 import { Autosave, SLOT_AUTO, decrireEmplacement, garderLeMonde, retenirEnLigne, serialiser } from './persistence.js';
 import type { AppState, DispatchResult, PanelKind, PathPreview, Selection } from './types.js';
 
@@ -162,6 +163,7 @@ export function chargerPartie(chargement: ChargementPartie): void {
   const { state, world, setup, enLigne = null, slot, commands, demo = false } = chargement;
   if (!memeCarte(state, world)) throw new Error('Cette partie ne va pas avec sa carte : elle ne peut pas être ouverte.');
   if (!demo) retenirEnLigne(enLigne);
+  if (enLigne === null) duel.poser({ d: null });
   if (!demo && enLigne === null) garderLeMonde(setup, world);
   /* une bataille attend quelqu'un aux remparts : c'est à lui que l'écran revient */
   const localPlayer =
@@ -238,6 +240,7 @@ export function passerLAppareil(joueur: PlayerId): void {
 export function quitterPartie(): void {
   autosave.annuler();
   autosave.setSilencieux(false);
+  duel.poser({ d: null });
   etat = { ...ETAT_INITIAL, save: etat.save, revision: etat.revision + 1 };
   notifier();
 }
@@ -283,10 +286,14 @@ export function defenseurAttendu(game: GameState, setup: GameSetup | null): Play
   return d && estConfieeAlIa(setup, game.activePlayer) && !estConfieeAlIa(setup, d) ? d : null;
 }
 
-/** On se défend pendant le tour de l'ordinateur : ces ordres-là sont les siens, bien que la main soit ailleurs. */
+/** On se défend pendant le tour d'un autre : ces ordres-là sont les siens, bien que la main soit ailleurs. */
 function seDefend(command: Command): boolean {
   const { game, setup, localPlayer, enLigne } = etat;
-  return enLigne === null && game !== null && (command.type === 'CombatAction' || command.type === 'AutoResolveCombat') && defenseurAttendu(game, setup) === localPlayer;
+  if (enLigne !== null) {
+    const { d } = duel.lire();
+    return command.type === 'CombatAction' && d?.camp === 1 && d.combat === game?.combat?.id && enPersonne(d);
+  }
+  return game !== null && (command.type === 'CombatAction' || command.type === 'AutoResolveCombat') && defenseurAttendu(game, setup) === localPlayer;
 }
 
 /**

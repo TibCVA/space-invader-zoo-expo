@@ -353,12 +353,20 @@ describe('ce que chacun sait des autres', () => {
     expect(scoreOf(vue, 'P1')).toBe(scoreOf(vrai, 'P1'));
   });
 
-  it('ne sert la bataille qu’à celui qui la mène', async () => {
+  it('ne sert la bataille qu’à ceux qui la mènent', async () => {
     const p = await partieLancee(built);
     await bataille(p, buildWorld(TEST_SEED));
     expect((await vuePar(p.thibaut, p.code)).combat).not.toBeNull();
-    const vue = await vuePar(p.agathe, p.code);
-    expect([vue.phase, vue.combat]).toEqual(['aventure', null]);
+    expect((await vuePar(p.agathe, p.code)).combat).not.toBeNull();
+    /* sa page date d'avant la défense jouée, ou elle laisse faire ses capitaines : elle n'en voit rien */
+    p.agathe.pageAncienne = true;
+    let vue = await vuePar(p.agathe, p.code);
+    expect([vue.phase, vue.combat, vue.rng.hi]).toEqual(['aventure', null, 0]);
+    p.agathe.pageAncienne = false;
+    const { seq, defense } = (await built.ctx.storage.getParty(p.code))!;
+    expect((await p.agathe.appel('POST', PARTIES_API.defendre(p.code), { combat: defense!.combat, reponse: 'non', depuis: seq })).statusCode).toBe(200);
+    vue = await vuePar(p.agathe, p.code);
+    expect([vue.phase, vue.combat, vue.rng.hi]).toEqual(['aventure', null, 0]);
   });
 
   it.each(['confier', 'passer'] as const)('règle la bataille d’un cousin parti au milieu (%s)', async (geste) => {

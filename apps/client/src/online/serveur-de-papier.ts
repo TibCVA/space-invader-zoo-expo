@@ -112,7 +112,7 @@ export function serveurDePapier(setup: GameSetup, world: WorldMap): ServeurDePap
   };
 
   function repondre(url: string, init: RequestInit): Response {
-    if (url.endsWith('/pouls')) return json({ seq, activePlayer: s.jeu().activePlayer, updatedAt: VUE });
+    if (url.includes('/pouls')) return json({ seq, activePlayer: s.jeu().activePlayer, updatedAt: VUE });
     if (url.endsWith('/monde')) return s.monde ? new Response(serializeWorld(s.monde)) : json({ erreur: 'Rien ici.', code: 'introuvable' }, 404);
     if (url.includes('/etat')) return url.endsWith(`depuis=${seq}`) ? new Response(null, { status: 304 }) : json(s.etat(moi));
     if (url.endsWith('/commande')) {

@@ -22,6 +22,12 @@ describe('rythmePoll', () => {
     ).toBeNull();
   });
 
+  it('se presse quand deux cousins se battent, même à mon tour, et guette celui qui peut encore arriver', () => {
+    expect(rythmePoll({ visible: true, monTour: true, inactiviteMs: 0, bataille: 'a-deux' })).toBe(POLL_INTERVALS.bataille);
+    expect(rythmePoll({ visible: true, monTour: true, inactiviteMs: 0, bataille: 'ouverte' })).toBe(POLL_INTERVALS.actif);
+    expect(rythmePoll({ visible: false, monTour: false, inactiviteMs: 0, bataille: 'a-deux' })).toBe(POLL_INTERVALS.arrierePlan);
+  });
+
   it('interroge toutes les cinq secondes, onglet actif, quand ce n’est pas mon tour', () => {
     expect(rythmePoll({ visible: true, monTour: false, inactiviteMs: 0 })).toBe(POLL_INTERVALS.actif);
   });

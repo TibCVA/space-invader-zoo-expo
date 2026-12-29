@@ -37,6 +37,7 @@ export type {
   PartyStatus,
   PartyStore,
   SeatKind,
+  StoredDefense,
   StoredParty,
   StoredPartyCommand,
   StoredPartySnapshot,

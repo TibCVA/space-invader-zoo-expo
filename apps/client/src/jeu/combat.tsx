@@ -13,6 +13,8 @@ import { effetsSort } from '../logique/effets.js';
 import { difficulteDe, LIBELLES_DIFFICULTE, TONS_DIFFICULTE } from '../screens/estimation.js';
 import { nombre, pluriel } from '../screens/format.js';
 import { navigate, route } from '../router.js';
+import { repondreAuxRemparts } from '../online/partie.js';
+import { duel, enPersonne, patience } from '../state/duel.js';
 import { getState, poserNotice, useApp } from '../state/store.js';
 import { Bouton, bulle, couleurDe, Cout, Creature, Fanion, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, Portrait, sonner, style } from '../ui/bases.js';
 import { livreeDe } from '../ui/blason.js';
@@ -20,7 +22,7 @@ import { utiliser } from '../ui/magasin.js';
 import { ConseilDeBataille } from './guide.js';
 import { nomNu } from './nouvelles.js';
 import { regie, type Bilan } from './regie.js';
-import { AuxRemparts } from './remparts.js';
+import { AuxRemparts, SaDefense, useReste } from './remparts.js';
 
 type Mode = { m: 'normal' } | { m: 'sort'; sort: SpellDef } | { m: 'capacite' } | { m: 'pointer' };
 interface Visee {
@@ -63,11 +65,22 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   /** la troupe dont on a déjà lancé le sort : il lui reste son tour */
   const [enchantee, enchanter] = useState<string | null>(null);
 
+  /* en ligne, un cousin peut mener le camp d'en face ; et l'attaqué ne mène que le sien, s'il a pris le commandement */
+  const d = utiliser(duel, (x) => (x.d?.combat === c.id ? x.d : null));
+  const enGarde = useApp((s) => s.enLigne !== null) && camp === 1;
+  const tenu = enPersonne(d);
+  const commande = !enGarde || tenu;
+
   const u = activeUnit(c);
   const machine = moteurJoue(c, camp);
   /* avant le premier coup, chacun range ses troupes : aucune n'a encore la main */
-  const range = c.placement !== undefined && camp !== null && !fini && !auto && !occupe;
-  const aMoi = !occupe && !fini && !machine && !auto && !range && u !== null && u.side === camp;
+  const range = c.placement !== undefined && camp !== null && !fini && !occupe && (enGarde ? d?.etat === 'range' : !auto);
+  const aMoi = !occupe && !fini && !machine && !auto && !c.placement && commande && u !== null && u.side === camp;
+  /* l'attaquant laisse au cousin d'en face le temps de ranger, puis de jouer */
+  const lui = !enGarde && d && (c.placement ? d.etat === 'range' : machine && d.etat === 'tient') ? d : null;
+  const reste = useReste(lui);
+  /* et moi qui défends, je vois filer le mien */
+  const monReste = useReste(enGarde && (range || aMoi) ? d : null);
   const portee = useMemo(() => (u && aMoi ? new Map(reachableHexes(c, u).map((h) => [hexKey(h), h])) : new Map<number, HexCoord>()), [c, u, aMoi]);
   /** ce que la pile en jeu peut frapper, et comment */
   const cibles = useMemo(() => {
@@ -104,18 +117,25 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     void regie().agir(a);
   }, []);
 
+  /** Le signal du départ, ou « mes troupes sont en place » quand c'est à l'autre de le donner. */
+  const lancer = (): void => {
+    if (enGarde) void repondreAuxRemparts('pret');
+    else if (lui && patience(lui) > 0) poserNotice(`${lui.autre} range encore ses troupes.`);
+    else agir({ kind: 'start' });
+  };
+
   /* l'adversaire, ou le mode automatique */
   useEffect(() => {
-    if (occupe || fini || (!machine && !auto)) return;
+    if (occupe || fini || (!machine && !auto) || (enGarde && (machine || !commande || c.placement))) return;
     const t = setTimeout(() => {
       const jeu = getState().game;
       const a = jeu && actionDuMoteur(jeu);
       const pile = u?.uid;
       /* Un ordre refusé (flottement, cible perdue) ne doit jamais figer la bataille : la pile se garde. */
       if (a) void regie().agir(a).then((ok) => (ok || !pile ? undefined : regie().agir({ kind: 'defend', unit: pile })));
-    }, auto && !machine ? 260 : (REFLEXION * 1000) / regie().vitesse);
+    }, Math.max(lui ? patience(lui) : 0, auto && !machine ? 260 : (REFLEXION * 1000) / regie().vitesse));
     return () => clearTimeout(t);
-  }, [c, u, occupe, fini, machine, auto]);
+  }, [c, u, occupe, fini, machine, auto, enGarde, commande, lui]);
 
   /* couleurs du sol */
   useEffect(() => {
@@ -150,7 +170,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       return portee.has(k) ? 'portee' : 'rien';
     });
     const sv = visee?.u ?? (vers ? (occ.get(hexKey(vers))?.uid ?? null) : null);
-    s.designer(fini ? null : range ? (tenue?.u ?? null) : (u?.uid ?? null), sv, sv ? findUnit(c, sv)?.side !== camp : false);
+    s.designer(fini ? null : c.placement ? (tenue?.u ?? null) : (u?.uid ?? null), sv, sv ? findUnit(c, sv)?.side !== camp : false);
   }, [c, u, portee, cibles, visee, vers, mode, visables, peril, camp, fini, occupe, range, tenue, zone, mire]);
 
   /* ranger ses troupes : la scène les fait suivre la main */
@@ -181,8 +201,8 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   }, [range, c, camp, agir]);
 
   /* gestes */
-  const etat = useRef({ c, u, aMoi, mode, cibles, portee, visee, camp, visables, range, tenue });
-  etat.current = { c, u, aMoi, mode, cibles, portee, visee, camp, visables, range, tenue };
+  const etat = useRef({ c, u, aMoi, mode, cibles, portee, visee, camp, visables, range, tenue, lancer });
+  etat.current = { c, u, aMoi, mode, cibles, portee, visee, camp, visables, range, tenue, lancer };
   useEffect(() => {
     const s = regie().combat;
     if (!s) return;
@@ -303,7 +323,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         setMode({ m: 'normal' });
         viser(null);
         tenir(null);
-      } else if (avant && x === 'enter') agir({ kind: 'start' });
+      } else if (avant && x === 'enter') etat.current.lancer();
       else if (x === 'v') setDanger((v) => !v);
       else if (x === 'a') setAuto((v) => !v);
       else if (ok && q && (x === 'd' || x === ' ')) {
@@ -331,7 +351,9 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   if (!fini && !occupe) {
     if (mode.m === 'pointer') consigne = `Touchez l’ouvrage à abattre. Les servants visent ${mire ? nomDOuvrage(mire) : 'ce qu’ils peuvent'}.`;
     else if (range) consigne = tenue ? 'Et maintenant, sa case. Une autre troupe ? Elles échangent leurs places.' : doigt ? 'Rangez vos troupes : glissez-les du doigt, ou touchez la troupe, puis la case.' : 'Rangez vos troupes : glissez-les, ou cliquez la troupe, puis la case.';
-    else if (machine) consigne = 'L’adversaire réfléchit…';
+    else if (enGarde && !commande) consigne = null;
+    else if (enGarde && c.placement) consigne = `Vos troupes sont en place. ${d?.autre ?? 'L’assaillant'} va donner le signal…`;
+    else if (machine) consigne = lui ? `${lui.autre} réfléchit…${reste > 0 && reste <= 30 ? ` Dans ${reste} s, ses capitaines s’en chargent.` : ''}` : `${enGarde && d ? d.autre : 'L’adversaire'} réfléchit…`;
     else if (auto) consigne = 'Le capitaine s’en charge. Touchez « Auto » pour reprendre la main.';
     else if (mode.m === 'sort') consigne = mode.sort.target === 'hex' ? `${mode.sort.name} : choisissez une case.` : mode.sort.target === 'line' ? `${mode.sort.name} : choisissez où finit la ligne.` : `${mode.sort.name} : choisissez une troupe en surbrillance.`;
     else if (mode.m === 'capacite') consigne = 'Choisissez une troupe ennemie ou un pan de mur.';
@@ -339,9 +361,14 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     else if (u && c.round === 1 && c.log.length < 4) consigne = Math.min(innerWidth, innerHeight) < 600 ? 'Case verte : marcher. Ennemi rouge : frapper.' : `${unitLabel(u)} : une case verte pour marcher, un ennemi en rouge pour frapper.`;
   }
 
+  if (monReste > 0 && monReste <= 25) consigne = `${range ? 'Le signal part' : 'Vos capitaines décident'} dans ${monReste} s.`;
+
+  const ceder = <Icone nom="banniere" id="ceder" titre="Laisser faire les capitaines" mot="Capitaines" aide="Ils mènent vos troupes à votre place, et vous retournez à votre carte." inactif={occupe} onClick={() => regie().ceder()} />;
+  const finir = (aide: string): ReactElement => <Icone nom="vitesse" titre="Finir vite" mot="Finir" aide={tenu && d ? `${d.autre} défend en personne : pas de raccourci.` : aide} inactif={occupe || tenu} onClick={() => regie().deleguer()} />;
+
   return (
     <div className="hud combat">
-      <Ordre c={c} actif={range ? null : (u?.uid ?? null)} survoler={(x) => setVers(x ? (findUnit(c, x)?.at ?? null) : null)} montrer={setFiche} />
+      <Ordre c={c} actif={c.placement ? null : (u?.uid ?? null)} survoler={(x) => setVers(x ? (findUnit(c, x)?.at ?? null) : null)} montrer={setFiche} />
       <div className="outils outils-c">
         <Icone nom="pas" titre={rapide ? 'Allure rapide' : 'Allure posée'} mot={rapide ? 'Rapide' : 'Posé'} aide="Change la vitesse des animations de combat." presse={rapide} onClick={() => { const v = rapide ? 1 : 2; regie().vitesse = v; choisirAllure(v); if (regie().combat) regie().combat!.vitesse = v; setRapide(!rapide); }} />
         <Icone nom="oeil" titre="Zone de danger" mot="Danger" touche="V" aide="Montre toutes les cases que l’ennemi peut frapper à son prochain tour." presse={danger} onClick={() => setDanger(!danger)} />
@@ -355,12 +382,19 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       {consigne && !(doigt && ap) ? <div className={mode.m === 'normal' && !tenue ? 'consigne' : 'consigne geste'}>{consigne}</div> : null}
       {range ? (
         <div className="tuile cmd rangement" role="toolbar" aria-label="Avant la bataille">
-          <Icone nom="engrenage" titre="Combat automatique" mot="Auto" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." onClick={() => setAuto(true)} />
-          <Bouton id="au-combat" genre="or" taille="grand" icone="epee" onClick={() => agir({ kind: 'start' })}>
-            Au combat&nbsp;!
+          {enGarde ? ceder : <Icone nom="engrenage" titre="Combat automatique" mot="Auto" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." onClick={() => setAuto(true)} />}
+          <Bouton id={enGarde ? 'en-place' : 'au-combat'} genre="or" taille="grand" icone={enGarde ? 'bouclier' : 'epee'} inactif={reste > 0} onClick={lancer}>
+            {enGarde ? <>En place&nbsp;!</> : reste > 0 ? `${lui?.autre} se range… ${reste} s` : <>Au combat&nbsp;!</>}
           </Bouton>
-          <Icone nom="vitesse" titre="Finir vite" mot="Finir" aide="Règle tout le combat d’un seul coup." inactif={occupe} onClick={() => regie().deleguer()} />
+          {enGarde ? null : finir('Règle tout le combat d’un seul coup.')}
         </div>
+      ) : enGarde && !commande ? (
+        fini ? null : (
+          <div className="tuile cmd releve" role="status">
+            <span className="petit">Vos capitaines ont pris le relais.</span>
+            <Bouton id="reprendre-commandement" genre="or" icone="epee" onClick={() => void regie().defendre()}>Reprendre le commandement</Bouton>
+          </div>
+        )
       ) : !fini && camp !== null ? (
         <div className="tuile cmd" role="toolbar" aria-label="Ordres">
           <span className={`sortilege${pret ? ' pret' : ''}`}>
@@ -372,7 +406,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
           <Icone nom="sablier" titre="Attendre" mot="Attendre" touche="P" aide="La troupe rejouera à la fin du round." inactif={!aMoi || !u || u.hasWaited} onClick={() => u && agir({ kind: 'wait', unit: u.uid })} />
           <Icone nom="bouclier" titre="Se défendre" mot="Défendre" touche="D" aide="La troupe tient sa place et encaisse mieux jusqu’à son prochain tour." inactif={!aMoi} onClick={() => u && agir({ kind: 'defend', unit: u.uid })} />
           <Icone nom="engrenage" titre="Combat automatique" mot="Auto" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." presse={auto} onClick={() => setAuto(!auto)} />
-          <Icone nom="vitesse" titre="Finir vite" mot="Finir" aide="Règle le reste du combat d’un seul coup." inactif={occupe} onClick={() => regie().deleguer()} />
+          {enGarde ? ceder : finir('Règle le reste du combat d’un seul coup.')}
         </div>
       ) : null}
       {ap && visee && !occupe ? <Cadran a={ap} x={visee.x} y={visee.y} doigt={doigt} /> : null}
@@ -629,21 +663,25 @@ export function Prelude(): ReactElement | null {
   const c = utiliser(regie().etat, (e) => e.prelude);
   const g = useApp((s) => s.game);
   const moi = useApp((s) => s.localPlayer);
+  const d = utiliser(duel, (x) => (x.d?.combat === c?.id ? x.d : null));
+  const reste = useReste(d?.camp === 0 && d.etat === 'appel' ? d : null);
   if (!c || !g || !moi) return null;
   const camp = campDuJoueur(c, moi) ?? 0;
   const force = (k: Camp): number => armyPower(c.units.filter((u) => u.side === k && u.alive).map((u) => ({ creature: u.creature, count: u.count })));
-  const d = difficulteDe(force(camp === 0 ? 1 : 0), force(camp));
+  const dur = difficulteDe(force(camp === 0 ? 1 : 0), force(camp));
   const forces = (
     <div className="face-a-face">
       <Camp1 g={g} c={c} camp={0} />
       <div className="contre">
         contre
-        <span className={`puce ${TONS_DIFFICULTE[d]}`}>{LIBELLES_DIFFICULTE[d]}</span>
+        <span className={`puce ${TONS_DIFFICULTE[dur]}`}>{LIBELLES_DIFFICULTE[dur]}</span>
       </div>
       <Camp1 g={g} c={c} camp={1} />
     </div>
   );
   if (camp === 1) return <AuxRemparts g={g} c={c}>{forces}</AuxRemparts>;
+  /* un cousin tient la place : on lui laisse le temps d'arriver, et s'il est là il n'y a pas de raccourci */
+  const attend = d?.etat === 'appel' && reste > 0;
   return (
     <Fenetre
       titre={c.siege ? 'À l’assaut des murs' : 'On se retrousse les manches'}
@@ -651,15 +689,16 @@ export function Prelude(): ReactElement | null {
       large={720}
       pied={
         <>
-          <Bouton icone="vitesse" onClick={() => regie().deleguer()} aide="Le combat est joué d’un coup, avec les mêmes règles.">
+          <Bouton icone="vitesse" inactif={attend || enPersonne(d)} onClick={() => regie().deleguer()} aide="Le combat est joué d’un coup, avec les mêmes règles.">
             Résolution rapide
           </Bouton>
-          <Bouton genre="or" icone="epee" onClick={() => void regie().livrer()} id="livrer">
+          <Bouton genre="or" icone="epee" inactif={attend} onClick={() => void regie().livrer()} id="livrer">
             Livrer bataille
           </Bouton>
         </>
       }
     >
+      {d ? <SaDefense d={d} reste={reste} /> : null}
       {forces}
       <ConseilDeBataille />
     </Fenetre>

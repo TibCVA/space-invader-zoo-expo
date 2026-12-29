@@ -38,6 +38,9 @@ import {
 /** En-tête portant le jeton secret d'un joueur. */
 export const PLAYER_TOKEN_HEADER = 'x-jeton-joueur';
 
+/** Posé par les pages qui savent se battre à deux : une page ouverte avant cela n'attendrait pas le défenseur. */
+export const REMPARTS_HEADER = 'x-forez-remparts';
+
 /** Alphabet du suffixe d'un code de partie : ni `O`, ni `0`, ni `I`, ni `1`. */
 export const PARTY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -81,6 +84,23 @@ export const POLL_INTERVALS = {
   assoupi: 120_000,
   /** Délai au bout duquel on considère le joueur assoupi. */
   inactiviteMs: 600_000,
+  /** Une bataille entre deux cousins : chacun attend le coup de l'autre. */
+  bataille: 1_500,
+} as const;
+
+/**
+ * Un cousin attaqué commande ses troupes lui-même, s'il est là. Ces délais disent quand l'attaquant peut se passer de
+ * lui : ses capitaines prennent alors le relais, et il peut leur reprendre le commandement quand il veut.
+ */
+export const DEFENSE = {
+  /** On le croit devant l'écran s'il a donné signe de vie depuis moins longtemps que cela. */
+  presentMs: 15_000,
+  /** Présent, il a ce temps pour répondre à l'appel. */
+  appelMs: 30_000,
+  /** Il a répondu : le temps de ranger ses troupes. */
+  rangementMs: 60_000,
+  /** Le temps de jouer une troupe. */
+  coupMs: 75_000,
 } as const;
 
 /* ── Routes ─────────────────────────────────────────────────────────────── */
@@ -117,6 +137,8 @@ export const PARTIES_API = {
   confier: (code: string): string => `/api/parties/${encodeURIComponent(code)}/confier`,
   /** `POST` : reprendre sa propre bannière, confiée pendant une absence. */
   reprendre: (code: string): string => `/api/parties/${encodeURIComponent(code)}/reprendre`,
+  /** `POST` : on m'attaque, et je réponds à l'appel. */
+  defendre: (code: string): string => `/api/parties/${encodeURIComponent(code)}/defendre`,
   /** `POST` : partie finie, remettre la table pour les mêmes. Le second à le demander rejoint celle du premier. */
   revanche: (code: string): string => `/api/parties/${encodeURIComponent(code)}/revanche`,
 } as const;
@@ -244,6 +266,13 @@ export type PartyCommandRequest = z.infer<typeof PartyCommandSchema>;
 export const PartySeatSchema = z.object({ slot: PlayerIdSchema }).strict();
 export type PartySeatRequest = z.infer<typeof PartySeatSchema>;
 
+/**
+ * `POST …/defendre`. « pret » : mes troupes sont rangées, que l'assaut commence. `depuis` : la séquence affichée ici, pour
+ * recevoir les ordres donnés entre-temps.
+ */
+export const DefendSchema = z.object({ combat: z.string().min(1).max(80), reponse: z.enum(['oui', 'pret', 'non']), depuis: SeqSchema }).strict();
+export type DefendRequest = z.infer<typeof DefendSchema>;
+
 /** `POST …/prendre`. Le nom ne sert que pour une place tenue par l'ordinateur. */
 export const TakeSeatSchema = z.object({ slot: PlayerIdSchema, nom: SeatNameSchema.optional() }).strict();
 export type TakeSeatRequest = z.infer<typeof TakeSeatSchema>;
@@ -262,6 +291,9 @@ export const PartyStateQuerySchema = z
     depuis: z.string().regex(/^\d{1,9}$/, 'Paramètre « depuis » invalide.').optional(),
   })
   .strict();
+
+/** `GET /api/parties/:code/pouls?ici=1` : la page est sous les yeux du joueur. */
+export const PartyPulseQuerySchema = z.object({ ici: z.literal('1').optional() }).strict();
 
 /* ── Réponses ───────────────────────────────────────────────────────────── */
 
@@ -360,6 +392,27 @@ export interface PartyPulsePayload {
   majLe?: string;
 }
 
+/**
+ * La bataille en cours oppose deux cousins. `appel` : le défenseur n'a pas répondu, ses capitaines tiennent la place.
+ * `range` puis `tient` : il commande en personne. `cede` : il a choisi de laisser faire.
+ */
+export interface PartyDefense {
+  combat: string;
+  joueur: string;
+  etat: 'appel' | 'range' | 'tient' | 'cede';
+  /** Il a donné signe de vie il y a quelques secondes. */
+  present: boolean;
+  /** Depuis combien de temps on attend, en millisecondes : l'horloge du serveur fait foi. */
+  attenteMs: number;
+}
+
+/** Un ordre de bataille donné sur un autre écran : on le rejoue pour le montrer. */
+export interface PartyCoup {
+  seq: number;
+  joueur: string;
+  action: unknown;
+}
+
 /** Corps de `GET /api/parties/:code/etat`. */
 export interface PartyStatePayload {
   code: string;
@@ -389,6 +442,10 @@ export interface PartyStatePayload {
   gagnant: string | null;
   /** Ce qu'on a fait de ma bannière depuis ma dernière visite, à lire puis à fermer (`…/vu`). */
   avis?: PartySeatNotice[];
+  /** Présent tant qu'une bataille oppose deux cousins, pour ces deux-là seulement. */
+  defense?: PartyDefense;
+  /** Les ordres de cette bataille que je n'ai pas encore vus, du plus ancien au plus récent. */
+  coups?: PartyCoup[];
 }
 
 /** Corps de `POST /api/parties/:code/commande`, en cas de succès. */
@@ -417,6 +474,8 @@ export interface MyPartyEntry {
   activePlayer: string | null;
   /** Vrai si c'est mon tour : le bandeau d'accueil s'allume. */
   monTour: boolean;
+  /** On m'attaque, et l'on attend ma réponse aux remparts. */
+  attaque?: boolean;
   /** Nom de la bannière qu'on attend, pour « En attente de Jean ». */
   attendu: string | null;
   seq: number;

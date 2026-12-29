@@ -27,7 +27,7 @@
  * qui le crée. Les projections publiques (`salonPublic`) l'omettent.
  */
 import type { Command, FactionId, GameSetup, PlayerId, StartKey } from '@auvergne/engine';
-import type { PartySeatNotice } from '@auvergne/protocol';
+import type { PartyDefense, PartySeatNotice } from '@auvergne/protocol';
 import type { SaveVersions } from './index.js';
 
 /** Statut d'une partie en ligne. */
@@ -126,6 +126,23 @@ export interface StoredParty {
   gagnant: PlayerId | null;
   /** Code de la table où se joue la revanche, une fois demandée. */
   revanche?: string;
+  /** La dernière bataille entre deux cousins. */
+  defense?: StoredDefense;
+}
+
+/** Qui tient les remparts quand un cousin en attaque un autre (`defense.ts`). */
+export interface StoredDefense {
+  combat: string;
+  attaquant: PlayerId;
+  joueur: PlayerId;
+  etat: PartyDefense['etat'];
+  /** Dernier ordre reçu, ou réponse à l'appel : les délais se comptent de là. */
+  depuis: string;
+  /** `seq` de la dernière réponse du défenseur : l'attaquant peut avoir joué sans la connaître. */
+  reponse: number;
+  /** `seq` de l'ouverture, et de la fin une fois la bataille réglée. */
+  debut: number;
+  fin?: number;
 }
 
 /** Ce que demande le pouls, la route la plus appelée du service. */

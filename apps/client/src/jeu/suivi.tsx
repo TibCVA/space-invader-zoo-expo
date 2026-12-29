@@ -1,7 +1,7 @@
 /** En ligne : garder le pouls de la partie ouverte, et dire ce qui cloche entre elle et le serveur. */
 import { useEffect, type ReactElement } from 'react';
 import { reprendreMain } from '../online/api.js';
-import { dire, rupture, suivrePartie } from '../online/partie.js';
+import { brancherSpectacle, dire, rupture, suivrePartie } from '../online/partie.js';
 import { panne } from '../online/relais.js';
 import { obtenirSession, useSession } from '../online/session.js';
 import { navigate } from '../router.js';
@@ -13,7 +13,15 @@ import { regie } from './regie.js';
 
 export function SuiviEnLigne(): ReactElement | null {
   const code = useApp((s) => s.enLigne);
-  useEffect(() => (code ? suivrePartie(code) : undefined), [code]);
+  useEffect(() => {
+    if (!code) return;
+    brancherSpectacle((base, coups, fin) => regie().assister(base, coups, fin));
+    const cesser = suivrePartie(code);
+    return () => {
+      cesser();
+      brancherSpectacle(null);
+    };
+  }, [code]);
   return code ? <Bandeau code={code} /> : null;
 }
 

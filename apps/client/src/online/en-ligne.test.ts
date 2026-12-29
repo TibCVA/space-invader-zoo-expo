@@ -112,7 +112,7 @@ describe('la main revient toute seule', () => {
       await passer(1_500);
       session.signalerGeste();
     }
-    expect(s.requetes.filter((r) => r.endsWith('/pouls')).length).toBeGreaterThanOrEqual(3);
+    expect(s.requetes.filter((r) => r.includes('/pouls')).length).toBeGreaterThanOrEqual(3);
   });
 
   it('une page oubliée ralentit sans s’éteindre, et un geste la réveille', async () => {

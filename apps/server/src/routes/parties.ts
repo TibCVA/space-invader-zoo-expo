@@ -34,6 +34,8 @@
  *     neuf (« C'est moi, Jean »), et assoit un nouveau venu à la place d'une
  *     bannière de l'ordinateur, partie commencée ou non. On joue en famille :
  *     rien n'est secret entre qui possède le lien, tout est dit à tous.
+ * 10. **Un cousin attaqué se défend lui-même**, s'il est là (`defense.ts`) :
+ *     c'est la seule fois où l'on donne des ordres hors de son tour.
  *
  * Concurrence : une partie est un agrégat, lu-modifié-écrit d'un bloc. Deux
  * requêtes simultanées sur le même code sont sérialisées par `verrou()`, une
@@ -47,6 +49,7 @@ import { gunzipSync } from 'node:zlib';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   CreatePartySchema,
+  DefendSchema,
   GameSetupSchema,
   JoinPartySchema,
   MAX_PARTY_COMMANDS,
@@ -58,6 +61,8 @@ import {
   PLAYER_TOKEN_HEADER,
   PartyCommandSchema,
   PartyParamsSchema,
+  PartyPulseQuerySchema,
+  REMPARTS_HEADER,
   PartySeatSchema,
   PartySeatAiSchema,
   PartyStateQuerySchema,
@@ -106,6 +111,7 @@ import { CARTE_DE_SOIREE, carteConnue } from '@auvergne/map/versions';
 import { finirLeTour, jouerTour } from '@auvergne/bots';
 import type { ServerContext } from '../context.js';
 import { journalServi } from '../chronique.js';
+import { attaquantDepasse, coupsDepuis, defenseEnCours, defensePublique, jugerLOrdre, noterPresence, repondre, sansTour, sonnerLaCloche, tientLesRemparts, voitLaBataille } from '../defense.js';
 import { masquerPour } from '../equite.js';
 import { HttpError, fail } from '../errors.js';
 import { mondesDe } from '../monde.js';
@@ -260,6 +266,8 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       if (seat === null) continue;
       if (party.statut === 'en_cours' && !carteConnue(party.versions.carte) && (await ctx.storage.getWorld(party.code).catch(panne)) === null) continue; // sa carte n'existe plus : elle ne s'ouvrirait pas
       const monTour = party.statut === 'en_cours' && party.activePlayer === seat.slot;
+      const defense = party.statut === 'en_cours' ? defenseEnCours(party) : null;
+      const attaque = defense?.joueur === seat.slot && defense.etat === 'appel';
       const actif =
         party.activePlayer === null
           ? null
@@ -273,6 +281,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
         avatar: seat.avatar,
         activePlayer: party.activePlayer,
         monTour,
+        ...(attaque ? { attaque } : {}),
         attendu: monTour ? null : actif,
         seq: party.seq,
         joueurs: party.joueurs.filter((s) => s.kind !== 'libre').length,
@@ -281,7 +290,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       });
     }
 
-    const compte = entrees.filter((e) => e.monTour).length;
+    const compte = entrees.filter((e) => e.monTour || e.attaque).length;
     return { parties: entrees, monTour: compte, bandeau: bandeauMonTour(compte) };
   };
   app.get(PARTIES_API.mesParties, async (request, reply) => reply.header('cache-control', 'no-store').send(await mesParties(request, {})));
@@ -305,6 +314,9 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
 
   // Quelques dizaines d'octets : c'est la route la plus appelée du service.
   app.get(`${PARTIES_API.racine}/:code/pouls`, async (request, reply) => {
+    const query = parseOrMessages(PartyPulseQuerySchema, request.query ?? {});
+    if (!query.ok) fail('requete_invalide', query.messages[0]);
+    if (query.value.ici) noterPresence(codeDe(request), jetonDe(request) ?? request.identity);
     const pouls = await ctx.storage.getPulse(codeDe(request)).catch((err: unknown) => {
       request.log.error({ raison: describe(err) }, 'lecture du pouls impossible');
       throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
@@ -503,7 +515,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       return reply.code(304).header('cache-control', 'no-store').send();
     }
 
-    return reply.header('cache-control', 'no-store').send(etatPublic(party, seat.slot, world));
+    return reply.header('cache-control', 'no-store').send(etatPublic(party, seat.slot, world, depuis, aJour(request)));
   });
 
   /* ── Le monde figé ────────────────────────────────────────────────────── */
@@ -549,7 +561,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
         if (deja.joueur !== seat.slot) fail('jeton_invalide', MESSAGES_PARTIE.cleAutreJoueur);
         return {
           statut: 200,
-          corps: reponseCommande(p, seat.slot, world, true, deja.journal, deja.toursIa),
+          corps: reponseCommande(p, seat.slot, world, true, deja.journal, deja.toursIa, seqAttendu, aJour(request)),
         };
       }
 
@@ -567,12 +579,12 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
               seq: p.seq,
               seqAttendu,
             }),
-            etat: etatPublic(p, seat.slot, world),
+            etat: etatPublic(p, seat.slot, world, seqAttendu, aJour(request)),
           },
         };
       }
 
-      /* 3. Autorisation : seule la bannière active agit.
+      /* 3. Autorisation : seule la bannière active agit, et celle qu'elle attaque pour ses propres troupes.
 
             `docs/04-MULTIJOUEUR.md` §4 excepte `Surrender`, « toujours
             autorisée ». Cette exception n'est **pas** implémentable telle
@@ -583,7 +595,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
             capituler Thibaut. Quitter hors de son tour se fait par
             `POST …/abandonner`, qui confie la bannière à l'IA sans toucher à
             l'état du joueur actif. */
-      if (p.activePlayer !== seat.slot) {
+      if (p.activePlayer !== seat.slot && !(commande.type === 'CombatAction' && tientLesRemparts(p, seat.slot))) {
         const attendu = p.joueurs.find((s) => s.slot === p.activePlayer)?.nom ?? null;
         const conseil = estConfiee(seat)
           ? " L'ordinateur tient votre bannière : reprenez-la d'abord."
@@ -598,6 +610,8 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       /* 4. Le moteur juge. Ses caches de trajets sont communs à toutes les
             parties de ce serveur : on les vide avant chaque coup. */
       const avant = deserializeState(p.etat);
+      const refus = jugerLOrdre(p, avant, commande, seat.slot, seqAttendu);
+      if (refus !== null) fail('commande_refusee', refus);
       refuserTriche(avant, commande, seat.slot);
       const avantJournal = avant.journal.length;
       invalidateWorldCache(world);
@@ -610,8 +624,13 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       const lignes = state.journal.slice(avantJournal);
 
       /* 5. Les IA enchaînent, dans la même opération. */
+      p.seqJeu ??= p.seq;
       p.seq += 1;
-      p.seqJeu = p.seq;
+      // Chacun range ses troupes en même temps que l'autre : cela ne périme l'écran de personne.
+      if (!sansTour(commande)) {
+        p.seqJeu = p.seq;
+        if (p.defense) p.defense.depuis = new Date().toISOString();
+      }
       const tours = deroulerIa(p, state, world);
       state = tours.state;
       // L'ordinateur raconte ses chantiers et ses levées : à lui seul.
@@ -636,15 +655,37 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       seat.dernierVuLe = trace.appliqueLe;
       p.majLe = trace.appliqueLe;
       enregistrerEtat(p, state, commande.type === 'EndTurn' || tours.joues.length > 0);
+      if (!aJour(request)) attaquantDepasse(p);
       await ecrire(ctx, p, request);
 
       return {
         statut: 200,
-        corps: reponseCommande(p, seat.slot, world, false, journal, tours.joues),
+        corps: reponseCommande(p, seat.slot, world, false, journal, tours.joues, seqAttendu, aJour(request)),
       };
     });
 
     return reply.code(sortie.statut).header('cache-control', 'no-store').send(sortie.corps);
+  });
+
+  /* ── On m'attaque : répondre à l'appel ────────────────────────────────── */
+
+  app.post(`${PARTIES_API.racine}/:code/defendre`, async (request, reply) => {
+    const body = parseOrMessages(DefendSchema, request.body);
+    if (!body.ok) fail('requete_invalide', body.messages[0], { champs: body.champs });
+    const etat = await verrou(codeDe(request), async () => {
+      const p = await charger(ctx, request);
+      const seat = maBanniere(p, request);
+      if (p.etat === null) fail('partie_non_lancee', MESSAGES_PARTIE.nonLancee);
+      p.seqJeu ??= p.seq;
+      p.seq += 1;
+      const quand = new Date().toISOString();
+      const refus = repondre(p, deserializeState(p.etat), seat.slot, body.value, quand);
+      if (refus !== null) fail('commande_refusee', refus);
+      seat.dernierVuLe = quand;
+      await ecrire(ctx, p, request);
+      return etatPublic(p, seat.slot, await mondes.de(p), body.value.depuis, true);
+    });
+    return reply.header('cache-control', 'no-store').send(etat);
   });
 
   /* ── Abandonner ───────────────────────────────────────────────────────── */
@@ -1376,6 +1417,7 @@ function siCartePerdue(err: unknown): null {
  * commandes.
  */
 function enregistrerEtat(party: StoredParty, state: GameState, finDeTour: boolean): void {
+  sonnerLaCloche(party, state, new Date().toISOString());
   const serialise = serializeState(state);
   party.etat = serialise;
   party.hash = state.hash;
@@ -1455,14 +1497,19 @@ function salonPublic(
   };
 }
 
+/** Une page ouverte avant la défense jouée ne sait pas montrer une bataille qu'elle ne mène pas : elle proposerait de la livrer. */
+const aJour = (request: FastifyRequest): boolean => request.headers[REMPARTS_HEADER] !== undefined;
+
 /**
  * L'état, vu par une bannière : `equite.ts` en retire ce qu'elle n'a pas à
  * savoir. L'empreinte renvoyée reste celle de l'état autoritaire : le client ne
  * doit pas la recalculer sur ce qu'il reçoit.
  */
-function etatPublic(party: StoredParty, moi: PlayerId, world: WorldMap): PartyStatePayload {
+function etatPublic(party: StoredParty, moi: PlayerId, world: WorldMap, depuis: number, pageAJour: boolean): PartyStatePayload {
   const state = deserializeState(party.etat ?? '{}');
-  masquerPour(state, moi, world);
+  masquerPour(state, moi, world, pageAJour && voitLaBataille(party, moi));
+  const defense = defensePublique(party, moi);
+  const coups = depuis < 0 ? [] : coupsDepuis(party, moi, depuis);
 
   const mien = party.joueurs.find((s) => s.slot === moi) ?? null;
   return {
@@ -1481,6 +1528,8 @@ function etatPublic(party: StoredParty, moi: PlayerId, world: WorldMap): PartySt
     majLe: party.majLe,
     gagnant: party.gagnant,
     ...(mien?.avis?.length ? { avis: mien.avis } : {}),
+    ...(defense ? { defense } : {}),
+    ...(coups.length ? { coups } : {}),
   };
 }
 
@@ -1491,6 +1540,8 @@ function reponseCommande(
   rejeu: boolean,
   journal: string[],
   toursIa: PlayerId[],
+  depuis: number,
+  pageAJour: boolean,
 ): PartyCommandPayload {
   return {
     ok: true,
@@ -1500,6 +1551,6 @@ function reponseCommande(
     monTour: party.statut === 'en_cours' && party.activePlayer === moi,
     journal,
     toursIa,
-    etat: etatPublic(party, moi, world),
+    etat: etatPublic(party, moi, world, depuis, pageAJour),
   };
 }

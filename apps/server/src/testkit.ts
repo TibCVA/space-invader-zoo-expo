@@ -23,6 +23,7 @@ import { MAP_VERSION, buildWorld } from '@auvergne/map';
 import {
   PARTIES_API,
   PLAYER_TOKEN_HEADER,
+  REMPARTS_HEADER,
   serializeState,
   type PartyCommandPayload,
   type PartyCreatedPayload,
@@ -198,6 +199,8 @@ export function setCookies(response: LightMyRequestResponse): string[] {
 export class Cousin {
   cookie: string | null = null;
   jeton: string | null = null;
+  /** une page ouverte avant que l'on sache se battre à deux */
+  pageAncienne = false;
   private cle = 0;
 
   constructor(
@@ -214,6 +217,7 @@ export class Cousin {
     const headers: Record<string, string> = { ...entetes };
     if (this.cookie !== null) headers.cookie = this.cookie;
     if (this.jeton !== null) headers[PLAYER_TOKEN_HEADER] = this.jeton;
+    if (!this.pageAncienne) headers[REMPARTS_HEADER] = '1';
     const r = await this.built.app.inject({ method, url, headers, ...(payload ? { payload } : {}) });
     for (const brut of setCookies(r)) {
       const paire = brut.split(';')[0];

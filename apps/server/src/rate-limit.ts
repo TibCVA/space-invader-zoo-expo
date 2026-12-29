@@ -1,7 +1,7 @@
 /**
  * Limitation de débit par identité, en mémoire.
  *
- * 120 requêtes par minute et par identité anonyme. La fenêtre est **glissante
+ * 240 requêtes par minute et par identité anonyme. La fenêtre est **glissante
  * pondérée** : on garde deux compteurs (fenêtre courante et précédente) et on
  * interpole. C'est aussi juste qu'une fenêtre glissante exacte pour un coût
  * constant en mémoire — deux entiers par identité — et sans le pic de trafic
