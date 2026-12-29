@@ -259,8 +259,12 @@ for _n in ('auguste', 'loic'):
     r(f'heros_{_n}', teint=[('rouge', None)])
 # son cheval est fait d'eau : seul le vert franc de la cape et du tapis se teint
 r('heros_lise', teint=[('sapin', None)])
-# son bœuf est roux et touche sa cape : on s'en tient au rouge le plus froid
-r('heros_josephine', teint=[('cramoisi', None)])
+# son bœuf est roux et touche sa cape : le manteau et le tapis sont pris dans leurs contours, ailleurs on s'en tient au rouge le plus froid
+r('heros_josephine', teint=[
+    ('cape', [(60, 130), (470, 130), (640, 170), (604, 300), (586, 352), (560, 372), (530, 350), (440, 290), (350, 470), (300, 468), (224, 468), (160, 508), (118, 548), (60, 560)]),
+    ('cape', [(292, 488), (322, 490), (340, 565), (425, 560), (412, 676), (330, 664), (246, 622)]),
+    ('cape', [(566, 418), (584, 430), (578, 480), (594, 566), (514, 552), (512, 508), (545, 450)]),
+    ('cramoisi', None)])
 
 
 def _vague4():
