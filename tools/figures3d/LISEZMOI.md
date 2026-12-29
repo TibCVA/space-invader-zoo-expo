@@ -27,7 +27,8 @@ Regarder toujours la planche deux fois, en rouge puis avec `TEINTE='#2f62b8'` : 
 - **L'autre flanc** reprend la peinture en miroir, de part et d'autre de l'échine.
 - **Le reste** (dessus, poitrail) prend la couleur des points voisins, sans détail : c'est peu de surface.
 - **Le visage** n'existe qu'une fois : autour de la tête, on ne reprend jamais la peinture en miroir.
-- **Une tête peinte vers nous sur un volume qui regarde devant** montrerait un visage vide de face : la table `TETES` de `relever.py` dit où elle est peinte, de combien la tourner, sa taille et la couleur des cheveux (Lise).
+- **Une tête peinte vers nous sur un volume qui regarde devant** montrerait un visage vide de face : la table `TETES` de `relever.py` dit où elle est peinte, de combien la tourner, sa taille et la couleur des cheveux (Lise, la Dame de la Vaure).
+- **Une silhouette un peu différente** (lanterne plus haute, museau plus long) : pour les héros de la table `SOUPLES`, la peinture glisse doucement jusqu'à épouser le volume. La ligne « assoupli » dit le recouvrement avant et après.
 - **L'étoffe** se décide point par point, à la majorité : la couleur devinée d'une cape ne vient que de la cape, jamais de la main qui la touche. Les reflets pâles au milieu d'une cape en font partie.
 - **Vers la gauche**, le jeu retourne le modèle comme dans un miroir (`Cavalier.orienter`) : on voit toujours le flanc que le peintre a peint.
 

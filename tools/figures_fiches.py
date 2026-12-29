@@ -339,8 +339,16 @@ for _n, (_f, _c) in {
 
 
 # la patte rose de la taupe et la barbe du bouc prennent des reflets violets : hors de l'étoffe
-r('heros_darbonne', teint=[('prune', [(0, 0), (1024, 0), (1024, 560), (620, 1000), (0, 1024)])])
-r('heros_vaure', teint=[('prune', [(0, 0), (700, 0), (700, 760), (0, 1024)])])
+# sous la lumière violette d'en bas, un cristal, une mèche, une patte ou un mors tirent aussi sur le prune : l'étoffe se cherche dans ses contours
+for _n, _ou in {
+    'vaure': [(60, 280), (330, 225), (480, 200), (520, 200), (530, 240), (575, 300), (590, 400), (640, 420), (640, 640), (480, 700), (280, 690), (150, 720), (60, 720)],
+    'liancade': [(80, 330), (250, 250), (400, 185), (470, 195), (540, 180), (615, 210), (615, 300), (600, 620), (430, 690), (260, 660), (230, 520), (140, 600), (80, 600)],
+    'grelotin': [(0, 0), (1024, 0), (1024, 740), (0, 740)],
+    'brezonne': [(0, 170), (700, 170), (700, 700), (0, 700)],
+    'darbonne': [(0, 185), (700, 185), (700, 560), (440, 830), (0, 830)],
+    'durolle': [(0, 195), (760, 195), (760, 800), (0, 800)],
+}.items():
+    r(f'heros_{_n}', teint=[('prune', _ou)])
 
 
 def _vague5():

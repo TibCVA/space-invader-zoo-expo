@@ -141,8 +141,38 @@ def etaler(x, f, n, tours):
     return x
 
 
+def poser(v, f, masque):
+    """La forme dans le sens de la marche, et le regard du peintre."""
+    q, note = caler(v, f, masque)
+    mieux = v
+    if note < .84:  # la forme sort parfois tournée d'un ou deux quarts de tour : on garde le sens qui ressemble
+        for k in (1, 2, 3):
+            w = v @ rot(np.pi / 2 * k, 0, 0).T; r, n2 = caler(w, f, masque)
+            if n2 > note + .01: q, note, mieux = r, n2, w
+        v = mieux
+    # l'échine dans l'axe de la marche : la forme sort parfois de biais ; de ses deux bouts, l'avant est celui que le peintre voit venir à droite
+    bas = v[v[:, 1] < np.percentile(v[:, 1], 45)]; e = bas[:, [0, 2]] - bas[:, [0, 2]].mean(0); a = np.linalg.eigh(e.T @ e)[1][:, 1]; biais = np.arctan2(a[1], a[0]) % np.pi
+    biais = min((biais + np.pi * k for k in (-2, -1, 0, 1)), key=lambda b: abs(q[0] - b + np.radians(35)))
+    if abs(biais) > np.radians(9): v = v @ rot(biais, 0, 0).T; q = np.array([q[0] - biais, *q[1:]])
+    # de trois quarts avant ou arrière, la silhouette est presque la même ; le peintre, lui, voit toujours venir son cavalier
+    if q[0] > np.radians(8): q, note = caler(v, f, masque, (-36, -28, -20, -12), np.radians(-14))
+    return v, q, note
+
+
+def assouplir(M, masque, tours=240):
+    """Le glissement, doux et borné, qui mène chaque point de la silhouette du volume à la même place sur la peinture : une lanterne plus haute, un museau plus long."""
+    R = len(M); m = np.asarray(Image.fromarray(masque).resize((R, R))); sd = lambda x: np.clip(nd.distance_transform_edt(x) - nd.distance_transform_edt(~x), -18, 18); a, b = nd.gaussian_filter(sd(M), 1), nd.gaussian_filter(sd(m), 1)
+    gy, gx = np.gradient(b); Y, X = np.mgrid[:R, :R].astype(float); D = np.zeros((2, R, R)); en = lambda x: nd.map_coordinates(x, (Y + D[0], X + D[1]), order=1, mode='nearest')
+    for i in range(tours):
+        e = en(b) - a; g = np.stack([en(gy), en(gx)]); D -= nd.gaussian_filter(e * g / ((g ** 2).sum(0) + .04 * e ** 2 + .3), (0, 3, 3)); large = 14 - 8 * i / tours; D = np.clip(nd.gaussian_filter(D, (0, large / 4, large / 4)), -.09 * R, .09 * R)
+    j = lambda x, y: (x & y).sum() / (x | y).sum(); print(f'   assoupli : {j(M, m):.3f} -> {j(M, en(m.astype(float)) > .5):.3f}, au plus {np.abs(D).max() / R:.3f}', flush=True)
+    return lambda p: np.column_stack([p[:, 0] + nd.map_coordinates(D[1], ((1 - p[:, 1]) * R - .5, (p[:, 0] + .5) * R - .5), order=1, mode='nearest') / R, p[:, 1] - nd.map_coordinates(D[0], ((1 - p[:, 1]) * R - .5, (p[:, 0] + .5) * R - .5), order=1, mode='nearest') / R, p[:, 2]])
+
+
+# les héros dont la peinture s'étire pour épouser la silhouette de leur volume
+SOUPLES = {'heros_vaure', 'heros_liancade', 'heros_fadou', 'heros_grelotin', 'heros_brezonne', 'heros_darbonne', 'heros_durolle'}
 # une tête que la forme tourne ou grossit autrement que la peinture : où elle est peinte (part de la toile), de combien de degrés la reprendre, sa taille peinte pour 1 de volume, et où prendre la couleur des cheveux
-TETES = {'heros_lise': (.556, .145, -20, .82, .548, .098)}
+TETES = {'heros_lise': (.556, .145, -20, .82, .548, .098), 'heros_vaure': (.465, .155, -30, .92, .41, .11)}
 
 
 def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
@@ -150,18 +180,7 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     v = np.stack([-v[:, 1], v[:, 2], -v[:, 0]], 1); v, f = composantes(v, f, .002)
     e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]]]); mx = np.bincount(connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(v), len(v))), directed=False)[1]); print(f'   ATTENTION : forme en morceaux ({1 - mx.max() / mx.sum():.1%} détachés), à regarder de près\n' if mx.max() < .992 * mx.sum() else '', end='')
     im = np.array(Image.open(peinture).convert('RGBA')); H, W = im.shape[:2]; masque = nd.binary_opening(im[..., 3] > 128)
-    q, note = caler(v, f, masque)
-    if note < .84:  # la forme sort parfois tournée d'un ou deux quarts de tour : on garde le sens qui ressemble
-        for k in (1, 2, 3):
-            w = v @ rot(np.pi / 2 * k, 0, 0).T; r, n2 = caler(w, f, masque)
-            if n2 > note + .01: q, note, mieux = r, n2, w
-        v = locals().get('mieux', v)
-    # l'échine dans l'axe de la marche : la forme sort parfois de biais ; de ses deux bouts, l'avant est celui que le peintre voit venir à droite
-    bas = v[v[:, 1] < np.percentile(v[:, 1], 45)]; e = bas[:, [0, 2]] - bas[:, [0, 2]].mean(0); a = np.linalg.eigh(e.T @ e)[1][:, 1]; biais = np.arctan2(a[1], a[0]) % np.pi
-    biais = min((biais + np.pi * k for k in (-2, -1, 0, 1)), key=lambda b: abs(q[0] - b + np.radians(35)))
-    if abs(biais) > np.radians(9): v = v @ rot(biais, 0, 0).T; q = np.array([q[0] - biais, *q[1:]])
-    # de trois quarts avant ou arrière, la silhouette est presque la même ; le peintre, lui, voit toujours venir son cavalier
-    if q[0] > np.radians(8): q, note = caler(v, f, masque, (-36, -28, -20, -12), np.radians(-14))
+    v, q, note = poser(v, f, masque)
     print(f'{nom} : lacet {np.degrees(q[0]):.0f}°, site {np.degrees(q[1]):.0f}°, roulis {np.degrees(q[2]):.0f}°, taille {q[3]:.2f}, ressemblance {note:.3f}', flush=True)
     ev, ef = enveloppe(v, f); ev = lisser(ev, ef, 6); ev, ef = composantes(ev, ef, .003); hn = normales(ev, ef); n0 = len(ef)
     A = rot(*q[:3]); T = np.array([q[4], q[5], 0]); toile = lambda x: (x @ A.T) * q[3] + T; face = toile(ev)
@@ -194,6 +213,7 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     miroir *= 1 - seul; envers *= 1 - seul
     if nom in TETES: miroir *= 1 - part; envers *= 1 - part; mince *= 1 - part
     # à côté du dessin, on ne trouverait que son liseré de lumière, étiré : mieux vaut deviner
+    if nom in SOUPLES: glisse = assouplir(tracer(face, ef, 256)[1] >= 0, masque); p, mp = glisse(p), glisse(mp)
     uv1, dehors = ajuster(np.stack([p[:, 0] + .5, 1 - p[:, 1]], 1), masque); uv2, dehors2 = ajuster(np.stack([mp[:, 0] + .5, 1 - mp[:, 1]], 1), masque)
     dedans, dedans2 = (np.clip((9 - d) / 5, 0, 1) for d in (dehors, dehors2)); vu *= dedans; mince *= dedans; envers *= dedans; miroir *= dedans2
     # l'autre flanc quand les deux se répondent ; sinon la peinture vue au travers, comme sur un calque
@@ -218,7 +238,9 @@ def releve(nom, forme, peinture, sortie, tri=12000, vue=None):
     ar = np.concatenate([lf[:, [0, 1]], lf[:, [1, 2]], lf[:, [2, 0]]]); ar = ar[~de[ar].any(1)]; ilot = connected_components(coo_matrix((np.ones(len(ar)), (ar[:, 0], ar[:, 1])), (N, N)), directed=False)[1]
     gr = (c[bons[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True); moy = np.stack([np.bincount(ilot, gr[:, k], N) for k in range(3)] + [np.bincount(ilot, tete, N)], 1) / np.maximum(np.bincount(ilot, minlength=N), 1)[:, None]
     chair = (moy[:, 3] > .5) & ((moy[:, 1] < .9 * moy[:, 0]) | (moy[:, 2] > .75 * moy[:, 0]))  # un visage, une guimpe : à la tête, seul un vrai reflet de l'étoffe compte
-    de |= (np.bincount(ilot, minlength=N) < N * .012)[ilot] & ~chair[ilot]
+    # un reflet est entouré d'étoffe ; un bâton, une lame ne la touchent que d'un bout
+    bout = np.concatenate([lf[:, [0, 1]], lf[:, [1, 2]], lf[:, [2, 0]]]); bout = np.r_[bout, bout[:, ::-1]]; bout = bout[~de[bout[:, 0]]]; cerne = np.bincount(ilot[bout[:, 0]], de[bout[:, 1]], N) / np.maximum(np.bincount(ilot[bout[:, 0]], minlength=N), 1)
+    de |= (np.bincount(ilot, minlength=N) < N * .012)[ilot] & ~chair[ilot] & (cerne > .12)[ilot]
     w = w * np.where(tissu[bons[i]] == de[:, None], 1, 1e-4)
     c = (c[bons[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True); c[:, :3] = etaler(c[:, :3], lf, N, 1); c[:, 3] = etaler(np.where(de, 255., 0.), lf, N, 1)
 
