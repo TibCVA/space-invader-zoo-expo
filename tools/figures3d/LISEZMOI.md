@@ -14,7 +14,9 @@ Chaque héros est une peinture. Ici, on lui donne un corps : une forme en volume
 3. `python tools/figures3d/relever.py heros_paul paul.vox.npz apps/client/public/img/creatures/heros_paul.webp apps/client/public/modeles/heros_paul.bin --vue apercu.png`
 4. `node tools/figures3d/voir.mjs sortie.jpg heros_paul` (il faut `npx vite --port 5174` dans `apps/client`).
 
-La ligne « ressemblance » dit à quel point les deux silhouettes se recouvrent : au-dessus de 0,8, le visage tombe sur le visage.
+La ligne « ressemblance » dit à quel point les deux silhouettes se recouvrent : au-dessus de 0,8, le visage tombe sur le visage. La forme brute sort parfois tournée d'un quart de tour, ou de biais : `relever.py` essaie les quatre sens, puis remet l'échine dans l'axe de la marche.
+
+Regarder toujours la planche deux fois, en rouge puis avec `TEINTE='#2f62b8'` : une cape mal repérée ne se voit qu'aux couleurs d'un autre joueur.
 
 ## Comment la peinture couvre tout
 
@@ -22,5 +24,8 @@ La ligne « ressemblance » dit à quel point les deux silhouettes se recouvrent
 - **Ce qui est mince** (cape, patte, lame) a l'envers de la même couleur que l'endroit.
 - **L'autre flanc** reprend la peinture en miroir, de part et d'autre de l'échine.
 - **Le reste** (dessus, poitrail) prend la couleur des points voisins, sans détail : c'est peu de surface.
+- **Le visage** n'existe qu'une fois : autour de la tête, on ne reprend jamais la peinture en miroir.
+- **L'étoffe** se décide point par point, à la majorité : la couleur devinée d'une cape ne vient que de la cape, jamais de la main qui la touche. Les reflets pâles au milieu d'une cape en font partie.
+- **Vers la gauche**, le jeu retourne le modèle comme dans un miroir (`Cavalier.orienter`) : on voit toujours le flanc que le peintre a peint.
 
 Une peinture nouvelle demande donc un héros vu de trois quarts, entier, sans rien qui cache sa monture.
