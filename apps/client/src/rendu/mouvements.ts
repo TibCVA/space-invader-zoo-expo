@@ -66,18 +66,23 @@ const leve = (haut: number, de = 0.2, a = 0.4, re = 0.62, fin = 0.9): Portee => 
 export const COUPS = {
   /** la fourche, la pique, l'épieu, tenus à deux mains : on recule, puis tout le corps pousse derrière la pointe */
   estoc: {
-    'bassin.x': coup(-0.05, 0.13), 'bassin.y': coup(-0.02, -0.035), 'bassin.t': coup(-0.12, 0.16), 'torse.p': coup(-0.13, 0.2), 'torse.t': coup(-0.24, 0.34), 'cou.t': coup(0.2, -0.32), 'cou.p': coup(0.06, -0.12),
+    'bassin.x': coup(-0.05, 0.13), 'bassin.y': coup(-0.02, -0.035), 'bassin.t': coup(-0.12, 0.06), 'torse.p': coup(-0.13, 0.2), 'torse.t': coup(-0.24, 0.14), 'cou.t': coup(0.2, -0.2), 'cou.p': coup(0.06, -0.12),
     'arme.x': coup(-0.09, 0.17), 'arme.t': coup(0.1, -0.3), 'arme.a': vise(-0.12, 0.06, 0.24, 0.4, 0.54, 0.95, 0.7), '>pied_g.x': pas(0.11), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.5),
   },
   /** le pic, la masse, le battoir : levé loin derrière la tête, abattu */
   taille: {
-    'bassin.x': coup(-0.05, 0.11), 'bassin.y': coup(0.02, -0.06), 'torse.p': coup(-0.24, 0.42), 'torse.t': coup(-0.22, 0.26), 'cou.p': coup(0.12, -0.2),
+    'bassin.x': coup(-0.05, 0.11), 'bassin.y': coup(0.02, -0.06), 'torse.p': coup(-0.24, 0.42), 'torse.t': coup(-0.22, 0.1), 'cou.p': coup(0.12, -0.2),
     'arme.a': vise(-2, 0.28), 'arme.y': coup(0.13, -0.02), 'arme.x': [[0, 0], [0.1, 0.1], [0.24, 0.1], [0.4, 0.14], [0.54, 0.12], [0.95, 0]], '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.45),
   },
   /** à une main : le bras de l'arme passe par-dessus l'épaule */
   masse: {
-    'bassin.x': coup(-0.05, 0.12), 'bassin.y': coup(0.01, -0.045), 'torse.p': coup(-0.18, 0.34), 'torse.t': coup(-0.3, 0.4), 'cou.t': coup(0.2, -0.3), 'cou.p': coup(0.08, -0.16),
+    'bassin.x': coup(-0.05, 0.12), 'bassin.y': coup(0.01, -0.045), 'torse.p': coup(-0.18, 0.34), 'torse.t': coup(-0.3, 0.08), 'cou.t': coup(0.2, -0.16), 'cou.p': coup(0.08, -0.16),
     'bras_d.a': vise(-2.5, 0.35), 'avant_d.a': vise(-1.9, 0.15, 0.28, 0.41), 'main_d.a': vise(-2.7, 0.45, 0.29, 0.42), 'bras_g.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
+  },
+  /** la pioche tenue debout : elle part en arrière, puis tombe de tout son poids */
+  pioche: {
+    'bassin.x': coup(-0.05, 0.13), 'bassin.y': coup(0.015, -0.05), 'torse.p': coup(-0.24, 0.36), 'torse.t': coup(-0.2, 0.05), 'cou.t': coup(0.16, -0.12), 'cou.p': coup(0.1, -0.16),
+    'bras_d.p': coup(-0.55, -1), 'avant_d.p': coup(-0.5, 0.05), 'main_d.p': coup(-0.35, 2), 'bras_g.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
   },
   masse_g: {
     'bassin.x': coup(-0.05, 0.12), 'bassin.y': coup(0.01, -0.045), 'torse.p': coup(-0.2, 0.36), 'torse.t': coup(0.28, -0.22), 'cou.t': coup(-0.2, 0.18), 'cou.p': coup(0.08, -0.16),
@@ -85,9 +90,20 @@ export const COUPS = {
   },
   /** deux mains griffues, l'une après l'autre */
   griffes: {
-    'bassin.x': coup(-0.07, 0.17), 'bassin.y': coup(-0.06, 0.01), 'torse.p': coup(-0.12, 0.42), 'torse.t': [[0, 0], [0.22, -0.4], [0.4, 0.5], [0.56, -0.25], [0.95, 0]], 'cou.p': coup(0.1, -0.25), 'cou.t': [[0, 0], [0.22, 0.28], [0.4, -0.35], [0.56, 0.18], [0.95, 0]],
-    'bras_d.a': vise(-2.6, 0.5, 0.24, 0.4), 'avant_d.a': vise(-1.4, 0.35, 0.25, 0.41), 'main_d.a': vise(-0.9, 0.8, 0.26, 0.43), 'bras_g.a': vise(-1.3, 0.45, 0.4, 0.55, 0.66), 'avant_g.a': vise(-1, 0.3, 0.41, 0.56, 0.66), 'main_g.a': vise(-0.5, 0.8, 0.42, 0.58, 0.66), 'machoire.p': coup(0.3, 0.1),
+    'bassin.x': coup(-0.07, 0.17), 'bassin.y': coup(-0.06, 0.01), 'torse.p': coup(-0.12, 0.42), 'torse.t': [[0, 0], [0.22, -0.4], [0.4, 0.08], [0.56, -0.25], [0.95, 0]], 'cou.p': coup(0.1, -0.25), 'cou.t': [[0, 0], [0.22, 0.28], [0.4, -0.2], [0.56, 0.18], [0.95, 0]],
+    'bras_d.a': vise(-2, 0.35, 0.23, 0.42), 'avant_d.a': vise(-0.8, 0.2, 0.24, 0.43), 'main_d.a': vise(-0.9, 0.8, 0.26, 0.43), 'bras_g.a': vise(-0.7, 0.2, 0.4, 0.58, 0.69), 'avant_g.a': vise(-0.6, 0.15, 0.41, 0.59, 0.69), 'main_g.a': vise(-0.5, 0.8, 0.42, 0.58, 0.66), 'machoire.p': coup(0.3, 0.1),
     '>pied_g.x': pas(0.14), '>pied_g.y': leve(0.08), '>pied_d.q': coup(0, 0.55),
+  },
+  /** court sur pattes : il se ramasse, puis tout son poids part devant, les griffes avec */
+  pataud: {
+    'bassin.x': coup(-0.08, 0.2), 'bassin.y': [[0, 0], [0.2, -0.06], [0.32, 0.05], [0.42, -0.03], [0.95, 0]], 'torse.p': coup(0.14, -0.1), 'torse.t': coup(-0.26, 0.2), 'cou.p': coup(-0.1, 0.12), 'cou.t': coup(0.2, -0.16), 'machoire.p': coup(0.2, 0),
+    'bras_d.p': coup(0.3, -0.6), 'avant_d.p': coup(0.12, -0.35), 'main_d.p': coup(0.2, -0.2), 'bras_g.p': coup(0.2, -0.35, 0.28, 0.44), 'avant_g.p': coup(0.1, -0.2, 0.28, 0.44),
+    '>pied_g.x': pas(0.12), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.4),
+  },
+  /** le ventre d'abord : il se cambre, et rentre dans l'autre */
+  panse: {
+    'bassin.x': coup(-0.09, 0.24), 'bassin.y': [[0, 0], [0.2, -0.07], [0.32, 0.07], [0.42, -0.02], [0.95, 0]], 'bassin.p': coup(0.08, -0.14), 'torse.p': coup(0.16, -0.18), 'torse.t': coup(-0.2, 0.12), 'cou.p': coup(-0.12, 0.2), 'cou.t': coup(0.16, -0.1),
+    'bras_d.p': coup(0.12, -0.12), 'avant_d.p': coup(0.08, -0.1), 'bras_g.p': coup(0.15, -0.2), 'avant_g.p': coup(0.08, -0.12), '>pied_g.x': pas(0.12), '>pied_g.y': leve(0.07), '>pied_d.q': coup(0, 0.4),
   },
   /** un poing de pierre, lourd à lever */
   poing: {
@@ -122,7 +138,7 @@ export const COUPS = {
   },
   /** un cavalier qui frappe de haut : le sabre, le fouet */
   sabre: {
-    'bassin.x': coup(-0.04, 0.13), 'bassin.p': [[0, 0], [0.22, -0.2], [0.42, 0.06], [0.95, 0]], 'bassin.y': [[0, 0], [0.22, 0.03], [0.42, -0.015], [0.95, 0]], 'tronc.p': coup(-0.2, 0.36), 'tronc.t': coup(-0.3, 0.34), 'chef.p': coup(0.1, -0.2), 'haut_d.a': vise(-2.3, 0.4, 0.25, 0.41), 'poing_d.a': vise(-2.4, 0.55, 0.26, 0.42),
+    'bassin.x': coup(-0.04, 0.13), 'bassin.p': [[0, 0], [0.22, -0.2], [0.42, 0.06], [0.95, 0]], 'bassin.y': [[0, 0], [0.22, 0.03], [0.42, -0.015], [0.95, 0]], 'tronc.p': coup(-0.16, 0.26), 'tronc.t': coup(-0.2, 0.24), 'chef.p': coup(0.08, -0.14), 'haut_d.a': vise(-2.3, -1, 0.25, 0.41), 'poing_d.a': vise(-2.4, 0.1, 0.26, 0.42),
     '>pied_ad.x': pas(0.13, 0.12, 0.4), '>pied_ad.y': [[0.1, 0], [0.24, 0.15], [0.4, 0], [0.62, 0], [0.76, 0.03], [0.9, 0]], '>pied_ag.x': pas(0.15, 0.14, 0.42), '>pied_ag.y': [[0.12, 0], [0.27, 0.17], [0.42, 0], [0.66, 0], [0.8, 0.03], [0.92, 0]], '>pied_rd.q': coup(0, 0.4), '>pied_rg.q': coup(0, 0.4),
   },
   /** le griffon : les ailes se lèvent, il se dresse, bec et serres retombent */
@@ -155,7 +171,7 @@ export const COUPS = {
   },
   /** la lavandière : le linge tournoie et claque */
   linge: {
-    'bassin.x': coup(-0.05, 0.11), 'bassin.y': coup(0.01, -0.04), 'torse.p': coup(-0.18, 0.34), 'torse.t': coup(-0.35, 0.42), 'cou.t': coup(0.25, -0.3), 'cou.p': coup(0.08, -0.16),
+    'bassin.x': coup(-0.05, 0.11), 'bassin.y': coup(0.01, -0.04), 'torse.p': coup(-0.18, 0.34), 'torse.t': coup(-0.35, 0.12), 'cou.t': coup(0.25, -0.18), 'cou.p': coup(0.08, -0.16),
     'arme.a': vise(-1.2, 0.35), 'arme.y': coup(0.08, -0.02), 'arme.x': [[0, 0], [0.1, 0.1], [0.24, 0.12], [0.4, 0.16], [0.54, 0.14], [0.95, 0]], '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.4),
   },
 } satisfies Record<string, Partition>;

@@ -128,7 +128,7 @@ const PLONGE = 0.3;
 const MINCE = 0.36;
 const [PENCHE_VERS, PENCHE_LOIN] = [-0.62, 0.72];
 /** Pour frapper, il se tourne vraiment vers sa cible, champ en large ou en long : son arme doit la toucher. */
-const [FRANC, FRANC_DRESSE] = [1.05, 1.25];
+const [FRANC, FRANC_DRESSE] = [0.8, 1.15];
 /** celui dont le visage nous regarde ne s'en détourne pas plus */
 const DE_FACE = 0.12;
 const { clamp, smoothstep } = THREE.MathUtils;
