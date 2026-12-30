@@ -86,7 +86,7 @@ export const COUPS = {
   /** deux mains griffues, l'une après l'autre */
   griffes: {
     'bassin.x': coup(-0.07, 0.17), 'bassin.y': coup(-0.06, 0.01), 'torse.p': coup(-0.12, 0.42), 'torse.t': [[0, 0], [0.22, -0.4], [0.4, 0.5], [0.56, -0.25], [0.95, 0]], 'cou.p': coup(0.1, -0.25), 'cou.t': [[0, 0], [0.22, 0.28], [0.4, -0.35], [0.56, 0.18], [0.95, 0]],
-    'bras_d.a': vise(-2.6, 0.5, 0.24, 0.4), 'avant_d.a': vise(-1.4, 0.35, 0.25, 0.41), 'main_d.a': vise(-0.9, 0.8, 0.26, 0.43), 'bras_g.a': vise(-2.1, 0.45, 0.4, 0.55, 0.66), 'avant_g.a': vise(-1.2, 0.3, 0.41, 0.56, 0.66), 'main_g.a': vise(-0.8, 0.8, 0.42, 0.58, 0.66), 'machoire.p': coup(0.3, 0.1),
+    'bras_d.a': vise(-2.6, 0.5, 0.24, 0.4), 'avant_d.a': vise(-1.4, 0.35, 0.25, 0.41), 'main_d.a': vise(-0.9, 0.8, 0.26, 0.43), 'bras_g.a': vise(-1.3, 0.45, 0.4, 0.55, 0.66), 'avant_g.a': vise(-1, 0.3, 0.41, 0.56, 0.66), 'main_g.a': vise(-0.5, 0.8, 0.42, 0.58, 0.66), 'machoire.p': coup(0.3, 0.1),
     '>pied_g.x': pas(0.14), '>pied_g.y': leve(0.08), '>pied_d.q': coup(0, 0.55),
   },
   /** un poing de pierre, lourd à lever */
