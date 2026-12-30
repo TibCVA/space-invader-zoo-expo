@@ -306,7 +306,8 @@ export class Creature implements Troupe {
     const { s, c } = this;
     mouvoir(c, this.car, { t: 0, marche: 0, phase: 0, geste: 'assaut', k: DUREES.assaut[1] });
     s.poser(0);
-    const bouts = this.f.os.map((_, i) => s.bout(i, [0, 0, 0])[0]);
+    /* une aile ou un ruban qui passe devant ne frappe personne */
+    const bouts = this.f.os.map(([nom], i) => (/^(aile|ruban|antenne|queue|cape)/.test(nom) ? 0 : s.bout(i, [0, 0, 0])[0]));
     this.bouger(0);
     return (this.porte = Math.max(...bouts) * this.hauteur);
   }
