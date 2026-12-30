@@ -26,10 +26,12 @@ Le nom d'un os décide de sa vie. Finissant par `!` dans la fiche, il est raide 
 
 - **Vue comme le peintre l'a vue, la créature est son dessin.** Chaque point du volume sait où il est sur la peinture.
 - **La dentelle** : de petits carreaux ajoutent ce qu'aucun volume ne rend (cordes, barbes, flammes, effilochures) et portent le trait d'encre du tour. Ils suivent les mêmes os.
+- **Les voiles** : une aile est trop mince pour un volume. Elle est découpée dans la peinture et tendue sur une surface courbe qui suit la forme calculée. `voiles=(…)`, dans la fiche, dit quels os en portent ; par défaut les deux ailes, `voiles=[]` pour aucune.
+- **Une peau trop tendue se rompt** : entre deux membres qui s'écartent, elle disparaît au lieu de filer comme une toile d'araignée.
 - **L'autre côté** prend la couleur des points voisins du même membre, jamais celle d'à côté.
 - **Vers la gauche**, le jeu retourne la créature comme dans un miroir : on voit toujours le flanc que le peintre a peint.
 - **Petite à l'écran, ou dans son ombre**, elle se contente d'un quart de ses faces.
 
 ## Ce qu'il faut regarder
 
-L'aperçu de `monter.py` colorie chaque morceau selon l'os qui le tient : une main de la couleur de la hanche, et le geste déchirera l'image. Regarder ensuite la marche, l'élan et la chute dans `voir.mjs`, puis une fois avec `--teinte '#2f62b8'`.
+L'aperçu de `monter.py` colorie chaque morceau selon l'os qui le tient : une main de la couleur de la hanche, et le geste déchirera l'image. Une voile n'y compte pas comme recouvrement : le chiffre d'un ailé est donc plus bas. Regarder ensuite la marche, l'élan et la chute dans `voir.mjs`, puis une fois avec `--teinte '#2f62b8'`.
