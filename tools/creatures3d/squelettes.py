@@ -85,7 +85,7 @@ FICHES = {
         'epaule_g': [.73, .64, .06], 'coude_g': [.755, .72, .04], 'poignet_g': [.845, .86, .03], 'doigts_g': [.89, .93, .035],
         'aile_d1': [.57, .43, .05], 'aile_d2': [.47, .32, .14], 'aile_d3': [.28, .30, .17], 'aile_d4': [.08, .25, .15],
         'aile_g1': [.80, .38, .05], 'aile_g2': [.875, .29, .07], 'aile_g3': [.80, .17, .06], 'aile_g4': [.64, .36, .05], 'aile_g5': [.88, .42, .05], 'aile_g6': [.88, .66, .05],
-    }, {'aile_d': ['torse', 'aile_d1', 'aile_d2', 'aile_d3', 'aile_d4'], 'aile_g': ['torse', 'aile_g1', 'aile_g2'], 'aile_g2!': ['aile_g', ['aile_g2', 'aile_g3'], ['aile_g2', 'aile_g4'], ['aile_g5', 'aile_g6']]}, cap=30, leve=.12),
+    }, {'aile_d': ['torse', 'aile_d1', 'aile_d2', 'aile_d3', 'aile_d4'], 'aile_g': ['torse', 'aile_g1', 'aile_g2'], 'aile_g2!': ['aile_g', ['aile_g2', 'aile_g3'], ['aile_g2', 'aile_g4'], ['aile_g5', 'aile_g6']]}, cap=30, leve=.12, voiles=('aile_d', 'aile_g', 'queue')),
     'ermitage_t6': bipede({
         'bassin': [.444, .49, .10], 'taille': [.44, .43, .085], 'cou': [.44, .20, .14], 'tete': [.43, .13, .08], 'crane': [.434, .075, .04],
         'epaule_d': [.276, .194, .08], 'coude_d': [.24, .30, .065], 'main_d': [.155, .36, .075], 'doigts_d': [.143, .45, .065],

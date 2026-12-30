@@ -71,23 +71,25 @@ export function lireForme(b: ArrayBuffer): Forme {
 }
 
 /** `aOs` arrive en flottants : quatre numéros d'os, quatre parts. */
-const DECL = /* glsl */ `attribute vec4 aSorte,aTeinte,aOs,aPoids; varying vec4 vSorte; varying vec3 vTeinte; uniform vec4 uOs[${OS_MAX * 3}]; uniform vec3 uRecul;
+const DECL = /* glsl */ `attribute vec4 aSorte,aTeinte,aOs,aPoids; varying vec4 vSorte; varying vec3 vTeinte,vPris,vPose; uniform vec4 uOs[${OS_MAX * 3}]; uniform vec3 uRecul,uMince;
 mat3x4 membre(){ ivec4 k=ivec4(aOs+.5)*3; mat3x4 m=mat3x4(0.);
   m+=mat3x4(uOs[k.x],uOs[k.x+1],uOs[k.x+2])*aPoids.x; if(aPoids.y>0.) m+=mat3x4(uOs[k.y],uOs[k.y+1],uOs[k.y+2])*aPoids.y; if(aPoids.z>0.) m+=mat3x4(uOs[k.z],uOs[k.z+1],uOs[k.z+2])*aPoids.z; if(aPoids.w>0.) m+=mat3x4(uOs[k.w],uOs[k.w+1],uOs[k.w+2])*aPoids.w; return m; }`;
 const SOMMET = /* glsl */ `vSorte=aSorte; vTeinte=aTeinte.rgb*aTeinte.rgb;
-{ mat3x4 mo=membre(); transformed=vec4(position,1.)*mo; float yo=max(transformed.y,0.); transformed.y-=dot(transformed.xz,uRecul.xy)*uRecul.z*smoothstep(0.,.45,yo); transformed.xz+=uRecul.xy*yo;
+{ mat3x4 mo=membre(); transformed=vec4(position,1.)*mo; transformed.xz-=uMince.xy*dot(transformed.xz,uMince.xy)*uMince.z; float yo=max(transformed.y,0.); transformed.y-=dot(transformed.xz,uRecul.xy)*uRecul.z*smoothstep(0.,.45,yo); transformed.xz+=uRecul.xy*yo; vPris=position; vPose=transformed;
   #ifndef SANS_NORMALE
     transformedNormal=vec4(normal,0.)*mo; transformedNormal=normalMatrix*transformedNormal; vNormal=normalize(transformedNormal);
   #endif
 }`;
 
-const FRAG_DECL = /* glsl */ `uniform sampler2D uRelief; uniform float uTon,uPixel,uPropre,uPresence; uniform vec4 uEclat,uContour,uLivree,uPeint; varying vec4 vSorte; varying vec3 vTeinte; float lumT(vec3 c){ return dot(c,vec3(.3,.59,.11)); } vec3 part=vec3(1.,0.,0.); vec4 rlf;`;
+const FRAG_DECL = /* glsl */ `uniform sampler2D uRelief; uniform float uTon,uPixel,uPropre,uPresence; uniform vec4 uEclat,uContour,uLivree,uPeint; varying vec4 vSorte; varying vec3 vTeinte,vPris,vPose; float lumT(vec3 c){ return dot(c,vec3(.3,.59,.11)); } vec3 part=vec3(1.,0.,0.); vec4 rlf;`;
 /**
  * La peinture là où le peintre voyait, la couleur devinée ailleurs ; puis la même livrée et les mêmes réglages que les héros
- * en volume (`cavalier.ts`). Sur la dentelle, la peinture découpe : au-delà d'elle, le trait d'encre, puis le halo.
+ * en volume (`cavalier.ts`). Une peau tendue entre deux membres qui s'écartent se rompt. Sur la dentelle, la peinture découpe : au-delà d'elle, le trait d'encre, puis le halo.
  */
-const COULEUR = /* glsl */ `{ float peint=vSorte.x; bool bord=vSorte.z>.5; rlf=texture2D(uRelief,vMapUv); vec4 net=texture2D(map,vMapUv,-.5);
-  vec3 q=mix(vTeinte,net.rgb,peint); float l=lumT(q); float etf=mix(smoothstep(.2,.55,vSorte.y),max(smoothstep(.12,.6,rlf.b),smoothstep(.6,.95,vSorte.y)*smoothstep(.05,.14,l)),peint);
+const COULEUR = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),by=dFdy(vPose); float ra=dot(ax,ax),rb=dot(ax,ay),rc=dot(ay,ay),de=max(ra*rc-rb*rb,1e-20); float pa=dot(bx,bx),pb=dot(bx,by),pc=dot(by,by); float tr=(rc*pa+ra*pc-2.*rb*pb)/de*.5; float et2=tr+sqrt(max(0.,tr*tr-(pa*pc-pb*pb)/de)); if(et2>(vSorte.z>.95?4.4:vSorte.z>.5?20.:6.8)) discard;
+  float peint=vSorte.x; bool bord=vSorte.z>.5; rlf=texture2D(uRelief,vMapUv); vec4 net=texture2D(map,vMapUv,-.5);
+  /* ce que le peintre ne montre pas garde le grain de ce qu'il a peint devant */
+  float grain=clamp((lumT(net.rgb)+.02)/(lumT(texture2D(map,vMapUv,4.).rgb)+.02),.45,1.7); vec3 q=mix(vTeinte*mix(1.,grain,.75*step(.5,net.a)),net.rgb,peint); float l=lumT(q); float etf=mix(smoothstep(.2,.55,vSorte.y),max(smoothstep(.12,.6,rlf.b),smoothstep(.6,.95,vSorte.y)*smoothstep(.05,.14,l)),peint);
   diffuseColor=vec4(q,net.a);
   if(bord){ ${CONTOUR} } else diffuseColor.a=1.;
   float ga=q.g/(q.r+.002); float dore=mix(1.,smoothstep(.34,.12,rlf.g),peint)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,ga)*peint; q=mix(q,l*vec3(.62,.55,.46),dore*.72*(1.-etf));
@@ -105,6 +107,8 @@ const LEGER = 230;
 const RECUL = 0.36;
 /** Et de combien ce qui vient vers nous remonte, pieds au sol : le même mouvement, dans l'autre sens. */
 const PLONGE = 0.3;
+/** Le peintre serre ce qui vient vers nous : la profondeur se tasse d'autant, sinon une jambe tendue s'étire vue de haut. */
+const MINCE = 0.36;
 const [PENCHE_VERS, PENCHE_LOIN] = [-0.62, 0.72];
 const { clamp } = THREE.MathUtils;
 const [RAYON, INVERSE, POINT] = [new THREE.Ray(), new THREE.Matrix4(), new THREE.Vector3()];
@@ -139,7 +143,7 @@ export class Creature implements Troupe {
   private readonly c: Corps;
   private readonly graine = Math.random() * 40;
   private readonly pochoir: Uint8Array | null;
-  private readonly u: Record<Uniforme, THREE.IUniform<number>> & Record<'uEclat' | 'uContour' | 'uLivree' | 'uPeint', THREE.IUniform<THREE.Vector4>> & { uOs: THREE.IUniform<Float32Array>; uRecul: THREE.IUniform<THREE.Vector3>; uRelief: THREE.IUniform<THREE.Texture | null>; uPixel: typeof PIXEL };
+  private readonly u: Record<Uniforme, THREE.IUniform<number>> & Record<'uEclat' | 'uContour' | 'uLivree' | 'uPeint', THREE.IUniform<THREE.Vector4>> & { uOs: THREE.IUniform<Float32Array>; uRecul: THREE.IUniform<THREE.Vector3>; uMince: THREE.IUniform<THREE.Vector3>; uRelief: THREE.IUniform<THREE.Texture | null>; uPixel: typeof PIXEL };
   private allant = 0;
   private phase = 0;
   private vitesse = 9;
@@ -169,6 +173,7 @@ export class Creature implements Troupe {
       uLivree: { value: new THREE.Vector4(1, 1, 1, 0) },
       uPeint: { value: new THREE.Vector4(1, 1, 1, 0) },
       uRecul: { value: new THREE.Vector3(0, -RECUL, 1) },
+      uMince: { value: new THREE.Vector3(0, 1, 0) },
       uRelief: { value: m.relief ?? null },
     };
     this.phase = this.graine;
@@ -256,6 +261,7 @@ export class Creature implements Troupe {
     this.corps.scale.set(this.hauteur * this.cote, this.hauteur, this.hauteur);
     const recul = (this.gisant ? 0 : 1) * (RECUL + Math.tan(vue.dresse));
     this.u.uRecul.value.set(Math.sin(this.tour) * recul, -Math.cos(this.tour) * recul, PLONGE / Math.max(0.1, recul));
+    this.u.uMince.value.set(-Math.sin(this.tour), Math.cos(this.tour), this.gisant ? 0 : MINCE);
   }
 
   galoper(v: number): void {
@@ -311,7 +317,7 @@ export class Creature implements Troupe {
     const { s, c } = this;
     if (this.terrain) this.bouger(0);
     const [co, si] = [Math.cos(this.tour), Math.sin(this.tour)];
-    const poser = (x: number, y: number, z: number, l: number, force: number): readonly [number, number, number, number] => [(x * co + z * si) * this.cote * h, (z * co - x * si) * h, l * h * 2.3, force * clamp(1 - Math.max(0, y) * 5, 0, 1)];
+    const poser = (x: number, y: number, z: number, l: number, force: number): readonly [number, number, number, number] => [(x * co + z * si) * this.cote * h, (z * co - x * si) * h * (1 - this.u.uMince.value.z), l * h * 2.3, force * clamp(1 - Math.max(0, y) * 5, 0, 1)];
     if (this.gisant || !c.pieds.length) {
       const i = s.rang.get('bassin') ?? 0;
       const j = s.rang.get('cou') ?? i;
@@ -415,7 +421,7 @@ export class Creature implements Troupe {
     const [ca, sa] = [Math.cos(vue.azimut), Math.sin(vue.azimut)];
     const [co, si] = [Math.cos(this.tour), Math.sin(this.tour)];
     const sous = (x: number, z: number): number => {
-      const [lx, lz] = [(x * co + z * si) * this.cote * h, (z * co - x * si) * h];
+      const [lx, lz] = [(x * co + z * si) * this.cote * h, (z * co - x * si) * h * (1 - MINCE)];
       return clamp((terrain(SOL.x + lx * ca + lz * sa, SOL.z - lx * sa + lz * ca) - SOL.y) / h, -0.2, 0.25);
     };
     const pieds = c.pieds.map((p) => ({ p, m: s.membres.get(p.nom)! }));

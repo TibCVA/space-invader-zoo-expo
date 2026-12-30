@@ -27,6 +27,15 @@ def peinture(nom):
     im = np.array(Image.open(TOILES / f'{nom}.webp').convert('RGBA')); return im, nd.binary_opening(im[..., 3] > 128)
 
 
+def relief(Z, couvert, H):
+    """La profondeur d'une articulation : celle de la peau peinte là, ou de la plus proche, moins son rayon."""
+    i = nd.distance_transform_edt(~couvert, return_distances=False, return_indices=True)
+    def prof(u, w, r):
+        y, x = int(np.clip(w * H, 0, H - 1)), int(np.clip(u * H, 0, H - 1)); k = 4; m = couvert[max(0, y - k):y + k + 1, max(0, x - k):x + k + 1]; z = Z[max(0, y - k):y + k + 1, max(0, x - k):x + k + 1][m]
+        return (np.median(z) if len(z) else Z[i[0][y, x], i[1][y, x]]) - r
+    return prof
+
+
 def coque(nom, forme, ou):
     t0 = time.time(); z = np.load(forme); v = z['v'].astype(float); f = z['f'].astype(np.int64)
     v = np.stack([-v[:, 1], v[:, 2], -v[:, 0]], 1); v, f = composantes(v, f, .0015); _, masque = peinture(nom)
@@ -63,11 +72,17 @@ def os_de(fiche, prof):
     return os
 
 
+def rapports(p, os, plan=False):
+    """La distance de chaque point à chaque os, rapportée à sa grosseur : 1 à la surface. `plan` : sur la toile, sans la profondeur."""
+    k = 2 if plan else 3; R = np.full((len(p), len(os)), 1e9)
+    for i, o in enumerate(os):
+        for a, b, ra, rb in o['seg']: d, t = segment(p[:, :k], a[:k], b[:k]); R[:, i] = np.minimum(R[:, i], d / (ra * (1 - t) + rb * t))
+    return R
+
+
 def poids(p, os, raides, f=None, n=0):
     """À quel os tient chaque point : le plus proche, rapporté à sa grosseur ; seuls ses voisins d'articulation partagent."""
-    N = len(os); R = np.full((len(p), N), 1e9)
-    for i, o in enumerate(os):
-        for a, b, ra, rb in o['seg']: d, t = segment(p, a, b); R[:, i] = np.minimum(R[:, i], d / (ra * (1 - t) + rb * t))
+    N = len(os); R = rapports(p, os)
     chef = R.argmin(1); lie = np.eye(N, dtype=bool)
     for i, o in enumerate(os):
         if o['p'] >= 0 and o['nom'] not in raides and os[o['p']]['nom'] not in raides: lie[i, o['p']] = lie[o['p'], i] = True
@@ -77,14 +92,36 @@ def poids(p, os, raides, f=None, n=0):
     return w, chef
 
 
-def dentelle(im, masque, couvert, Z, C=52):
+def nappes(t, f, os, Zf, Tf, voiles, H):
+    """Une aile est trop mince pour rester entière dans la forme : elle devient une voile, tendue sur la peinture.
+    Sa profondeur est une surface courbe et lisse, réglée sur ce que la forme en a gardé. Rend les faces du corps seul, et la voile."""
+    cotes = sorted({next(v for v in voiles if o['nom'].startswith(v)) for o in os if o['nom'].startswith(tuple(voiles))}); de = np.array([next((cotes.index(v) for v in cotes if o['nom'].startswith(v)), -1) for o in os])
+    def a_qui(R):
+        # ce qui est dans l'épaisseur du corps est au corps, si près que soit l'aile
+        q = de[R.argmin(1)]; q[(R[:, de < 0].min(1) < 1.05) & (q >= 0)] = -1; return q
+    qui = a_qui(rapports(t, os)); corps = f[(qui[f] < 0).sum(1) >= 2]; ici = np.where(Tf >= 0, np.median(qui[f[np.maximum(Tf, 0)]], axis=2), -1)
+    Y, X = np.mgrid[0:H, 0:H]; x, y = (X / H - .5).ravel(), (1 - Y / H).ravel(); base = lambda x, y: np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], 1)
+    # hors de ce que la forme couvre, un point de la peinture est à l'os le plus proche
+    n = 160; gy, gx = np.mgrid[0:n, 0:n]; g = np.stack([gx.ravel() / n - .5, 1 - gy.ravel() / n], 1)
+    pres = de[rapports(g, os, True).argmin(1)].reshape(n, n)[(Y * n) // H, (X * n) // H]; Z = np.full((H, H), -9.)
+    for k in range(len(cotes)):
+        m = (ici == k).ravel()
+        if m.sum() < 400: continue
+        j = np.where(m)[0]; j = j[:: max(1, len(j) // 20000)]; B, z = base(x[j], y[j]), Zf.ravel()[j]; w = np.ones(len(j))
+        for _ in range(12): c = np.linalg.lstsq(B * w[:, None], z * w, rcond=None)[0]; e = np.abs(B @ c - z); w = 1 / np.sqrt(np.maximum(e, .01))
+        lo, hi = np.percentile(z, [4, 96]); o = ((ici == k) | ((ici < 0) & (pres == k))).ravel(); Z.ravel()[o] = np.clip(base(x[o], y[o]) @ c, lo, hi)
+    return corps, Z
+
+
+def dentelle(im, masque, couvert, Z, voile=None, C=52):
     """Les petits carreaux derrière le volume : le tour de la figure, et tout ce que la forme n'a pas."""
     H = len(masque); a = im[..., 3] > 40; loin = nd.distance_transform_edt(~a) / H; besoin = (loin < BANDE) & ~nd.binary_erosion(couvert, iterations=2)
     c = H / C; g = np.zeros((C, C), bool)
     for y in range(C):
         for x in range(C): g[y, x] = besoin[int(y * c):int((y + 1) * c), int(x * c):int((x + 1) * c)].any()
     # la profondeur du bord le plus proche, prolongée sans à-coups
-    i = nd.distance_transform_edt(~couvert, return_distances=False, return_indices=True); P = nd.gaussian_filter(Z[i[0], i[1]], 7)
+    su = couvert if voile is None else couvert | (voile > -5); Z = Z if voile is None else np.where(couvert, Z, voile)
+    i = nd.distance_transform_edt(~su, return_distances=False, return_indices=True); P = nd.gaussian_filter(Z[i[0], i[1]], 7)
     num = -np.ones((C + 1, C + 1), int); pts, tri = [], []
     def coin(y, x):
         if num[y, x] < 0:
@@ -112,6 +149,11 @@ def monter(nom, ou, tri=9000, vue=None):
     # ce que la forme a inventé à côté de la peinture (une dent de fourche de plus) s'en va
     loin = nd.distance_transform_edt(~masque)[np.clip(((1 - t[:, 1]) * H).astype(int), 0, H - 1), np.clip(((t[:, 0] + .5) * H).astype(int), 0, H - 1)] > .008 * H
     ef = ef[~loin[ef].any(1)]; k = np.unique(ef); n = np.full(len(t), -1); n[k] = np.arange(len(k)); t, ef = composantes(t[k], n[ef], .003)
+    # les ailes à part
+    voiles = fiche.get('voiles', ('aile_d', 'aile_g')); voile = None
+    if any(k.startswith(tuple(voiles)) for k in fiche['os']) and voiles:
+        Zf, Tf = tracer(t, ef, H); sur = Zf.copy(); os0 = os_de(fiche, relief(np.where(Tf >= 0, sur, -9.), Tf >= 0, H))
+        corps, voile = nappes(t, ef, os0, Zf, Tf, voiles, H); k = np.unique(corps); n = np.full(len(t), -1); n[k] = np.arange(len(k)); t, ef = composantes(t[k], n[corps], .01)
     # d'aplomb : on défait le regard plongeant du peintre, seul son trois-quarts reste
     vers = lambda p: (p - T) @ A @ L.T
     g = vers(t)
@@ -126,11 +168,7 @@ def monter(nom, ou, tri=9000, vue=None):
     cy, cx = np.clip(((1 - face[:, 1]) * H).astype(int), 0, H - 1), np.clip(((face[:, 0] + .5) * H).astype(int), 0, H - 1); fond = nd.maximum_filter(Zf, 3)[cy, cx] - face[:, 2]
     vu = np.clip((nf[:, 2] - .2) / .22, 0, 1) * np.clip((.05 - fond) / .02, 0, 1); envers = np.clip((-nf[:, 2] - .2) / .22, 0, 1) * np.clip((.3 - fond) / .05, 0, 1)
     # 3. les os : la profondeur d'une articulation est celle de la peau peinte là, moins son rayon
-    def prof(u, w, r):
-        y, x = int(np.clip(w * H, 0, H - 1)), int(np.clip(u * H, 0, H - 1)); k = 4
-        z = Zl[max(0, y - k):y + k + 1, max(0, x - k):x + k + 1]; z = z[z > -5]
-        if not len(z): i = nd.distance_transform_edt(~couvert_l, return_distances=False, return_indices=True); return Zl[i[0][y, x], i[1][y, x]] - r
-        return np.median(z) - r
+    ou = couvert_l if voile is None else couvert_l | (voile > -5); prof = relief(Zl if voile is None else np.where(couvert_l, Zl, voile), ou, H)
     os = os_de(fiche, prof); raides = set(fiche.get('raides', []))
     W, chef = poids(face, os, raides, lf, 3)
     nomme = {o['nom']: i for i, o in enumerate(os)}
@@ -140,7 +178,9 @@ def monter(nom, ou, tri=9000, vue=None):
             A, B = (np.array([fiche['points'][k][0] - .5, 1 - fiche['points'][k][1]]) for k in (pa, pb)); d, t = segment(p[:, :2], A, B); o = (d < .016) & (t > .02) & (t < .98); W[o] = 0; W[o, nomme[a]] = 1 - t[o]; W[o, nomme[b]] = t[o]
         return W
     # 4. la dentelle
-    dv, df = dentelle(im, masque, couvert_l, Zl)
+    dv, df = dentelle(im, masque, couvert_l, Zl, voile); px = (np.clip(((1 - dv[:, 1]) * H).astype(int), 0, H - 1), np.clip(((dv[:, 0] + .5) * H).astype(int), 0, H - 1))
+    # une voile se laisse tendre bien plus que la peau : le jeu la reconnaît à cette marque
+    sorte = np.ones(len(dv)) if voile is None else np.where((voile > -5)[px] | (voile > -5)[np.maximum(px[0] - 8, 0), px[1]] | (voile > -5)[np.minimum(px[0] + 8, H - 1), px[1]], .78, 1)
     bord = np.where((vu > .2) | (fond < .06))[0]; d, i = cKDTree(face[bord][:, :2]).query(dv[:, :2], k=5, workers=4); w = 1 / (d + .004) ** 2; w /= w.sum(1, keepdims=True); Wd = (W[bord[i]] * w[..., None]).sum(1); Ws, _ = poids(dv, os, raides); loin = np.clip((d[:, :1] - .02) / .03, 0, 1); Wd = cordes(dv, Wd * (1 - loin) + Ws * loin)
     # 5. les couleurs devinées : celles des voisins bien vus
     rgb = deborder(im[..., :3].astype(float), nd.binary_erosion(im[..., 3] > 200, iterations=2)); rel = np.array(Image.open(TOILES / 'relief' / f'{nom}.webp').convert('RGBA').resize((H, H)))[..., 2].astype(float)
@@ -152,8 +192,8 @@ def monter(nom, ou, tri=9000, vue=None):
     d, i = cKDTree(np.column_stack([face[bons], nf[bons] * .04, bw * .12])).query(np.column_stack([face, nf * .04, W * .12]), k=24, workers=4); w = 1 / (d + .015) ** 2; w /= w.sum(1, keepdims=True); c = (c[bons[i]] * w[..., None]).sum(1); c = etaler(c, lf, len(lv), 2)
     # 6. tout ensemble, les pieds au sol, autour du milieu des appuis
     dg = vers(dv); dn = np.tile([0, .25, .97], (len(dv), 1)); N = len(lv)
-    V = np.vstack([lv, dg]); nn = np.vstack([n, dn]); F = np.vstack([lf, df + N]); UV = np.vstack([face[:, :2], dv[:, :2]]); WW = np.vstack([W, Wd]); w1 = np.r_[w1, np.ones(len(dv))]; carte = np.r_[np.zeros(N), np.ones(len(dv))]
-    c = np.vstack([c, doux[np.clip(((1 - dv[:, 1]) * H).astype(int), 0, H - 1), np.clip(((dv[:, 0] + .5) * H).astype(int), 0, H - 1)]])
+    V = np.vstack([lv, dg]); nn = np.vstack([n, dn]); F = np.vstack([lf, df + N]); UV = np.vstack([face[:, :2], dv[:, :2]]); WW = np.vstack([W, Wd]); w1 = np.r_[w1, np.ones(len(dv))]; carte = np.r_[np.zeros(N), sorte]
+    c = np.vstack([c, doux[px]])
     for o in os: o['a'], o['b'] = vers(o['a'][None])[0], vers(o['b'][None])[0]
     pieds = [o for o in os if o['nom'].startswith('pied')]; sol = np.percentile(lv[:, 1], .25)
     bas = {o['nom']: np.percentile(lv[chef == os.index(o), 1], 3) if (chef == os.index(o)).sum() > 8 else o['b'][1] for o in pieds}

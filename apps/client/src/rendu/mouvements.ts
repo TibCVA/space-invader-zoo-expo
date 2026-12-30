@@ -75,7 +75,7 @@ export const COUPS = {
     'bras_d.a': vise(-2.5, 0.35), 'avant_d.a': vise(-1.9, 0.15, 0.28, 0.41), 'main_d.a': vise(-2.7, 0.45, 0.29, 0.42), 'bras_g.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
   },
   masse_g: {
-    'bassin.x': coup(-0.05, 0.12), 'bassin.y': coup(0.01, -0.045), 'torse.p': coup(-0.2, 0.36), 'torse.t': coup(0.3, -0.36), 'cou.t': coup(-0.2, 0.28), 'cou.p': coup(0.08, -0.16),
+    'bassin.x': coup(-0.05, 0.12), 'bassin.y': coup(0.01, -0.045), 'torse.p': coup(-0.2, 0.36), 'torse.t': coup(0.28, -0.22), 'cou.t': coup(-0.2, 0.18), 'cou.p': coup(0.08, -0.16),
     'bras_g.a': vise(-2.4, 0.35), 'avant_g.a': vise(-1.8, 0.15, 0.28, 0.41), 'main_g.a': vise(-2.5, 0.5, 0.29, 0.42), 'bras_d.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
   },
   /** deux mains griffues, l'une après l'autre */
@@ -86,7 +86,7 @@ export const COUPS = {
   },
   /** un poing de pierre, lourd à lever */
   poing: {
-    'bassin.x': coup(-0.05, 0.08, 0.27), 'bassin.y': coup(0.015, -0.05, 0.27), 'bassin.t': coup(0.12, -0.16, 0.27), 'torse.p': coup(-0.22, 0.36, 0.27), 'torse.t': coup(0.3, -0.4, 0.27), 'torse.r': coup(0.08, -0.05, 0.27), 'cou.t': coup(-0.2, 0.3, 0.27),
+    'bassin.x': coup(-0.05, 0.08, 0.27), 'bassin.y': coup(0.015, -0.05, 0.27), 'bassin.t': coup(0.1, -0.04, 0.27), 'torse.p': coup(-0.22, 0.32, 0.27), 'torse.t': coup(0.26, -0.18, 0.27), 'torse.r': coup(0.08, -0.05, 0.27), 'cou.t': coup(-0.2, 0.3, 0.27),
     'bras_g.a': vise(-1.9, 0.6, 0.29, 0.41), 'avant_g.a': vise(-2.3, 0.75, 0.29, 0.41), 'bras_d.p': coup(-0.35, 0.5, 0.27), '>pied_g.x': pas(0.08), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.25),
   },
   /** la pierre levée à bout de bras, abattue */
@@ -380,11 +380,12 @@ export function mouvoir(c: Corps, car: Caractere, e: Instant): void {
     const m = e.marche * vie;
     if (car.pas === 'vol') {
       /* les pattes traînent, le corps s'allonge */
-      s.plier('bassin', 0.16 * m);
+      s.plier('bassin', 0.1 * m);
+      s.glisser('bassin', 0, (car.plane ? 0.05 : 0.2) * m);
       s.plier('cou', -0.12 * m);
       for (const p of c.pieds) {
         const b = s.membres.get(p.nom)!;
-        b.force = 1 - m * 0.92;
+        b.force = 1 - m;
         s.viser(p.nom, -0.16 * m, 0.05 * m);
         b.pique = 0.7 * m;
       }
