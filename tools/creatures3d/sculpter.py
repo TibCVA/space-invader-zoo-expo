@@ -4,12 +4,16 @@ usage : sculpter.py NOM coques/        puis monter.py monter NOM coques/
 
 Chaque trait suit le corps sur la peinture : [u, v, rayon, z], z vers le spectateur. Le long d'un trait la matière est
 continue ; d'un trait à l'autre elle ne se fond qu'à peine, et le pli entre deux anneaux reste net.
+
+Une bête à quatre pattes se déduit de sa fiche (`BETES`) : l'échine court dans un plan qui s'approche de nous d'un côté
+(`pente`), les pattes droites sont `large` devant ce plan, les gauches autant derrière. On n'ajoute que le reste, à la main.
 """
 import pathlib, sys
 import numpy as np
 from skimage.measure import marching_cubes
 ICI = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(ICI.parent / 'figures3d'))
 from relever import lisser, rot  # noqa: E402
+from squelettes import FICHES  # noqa: E402
 
 TRAITS = {
     'ermitage_t7': dict(site=.15, borne=.09, traits=[
@@ -51,6 +55,33 @@ TRAITS = {
 }
 
 
+BETES = {
+    'bete_mouton': dict(pente=.5, large=.11, plus=['cornes'], lames=[], traits=[[(.735, .165, .080, .14), (.785, .20, .064, .18), (.825, .235, .042, .205), (.825, .27, .026, .20)]], z={'museau': -.02, 'oreille_g1': -.13, 'oreille_g2': -.17, 'front2': -.05}),
+    'bete_souffle': dict(pente=.45, large=.07, plus=[], lames=[], traits=[[(.595, .69, .075, .04), (.70, .70, .098, .08), (.80, .70, .080, .11), (.88, .72, .045, .13)]]),
+    'fades_t5_up': dict(pente=.35, large=.065, plus=['cornes', 'criniere', 'criniere_b'], lames=[], traits=[]),
+    'ermitage_t5_up': dict(pente=.4, large=.06, plus=['bois'], lames=[], traits=[]),
+    'ermitage_t3_up': dict(pente=.5, large=.075, plus=[], lames=[], traits=[]),
+}
+
+
+def bete(nom):
+    """Les traits d'une bête, tirés de sa fiche : chaque chaîne d'os est un membre, à sa place dans l'épaisseur."""
+    b, f = BETES[nom], FICHES[nom]; P = f['points']; milieu = (P['croupe'][0] + P['garrot'][0]) / 2; T = []
+    def en(n, cote=0): u, v, r = P[n][:3]; return u, v, r, b['pente'] * (u - milieu) + cote * b['large'] + b.get('z', {}).get(n, 0)
+    tete = [n for n in ('tete', 'museau') if n in P]; T.append([en(n) for n in ['croupe', 'dos', 'garrot', *sorted(k for k in P if k[:3] == 'cou' and k[3:].isdigit() or k == 'cou'), *tete]])
+    if 'machoire' in P: T.append([en('machoire'), en('menton')])
+    q = sorted((k for k in P if k.startswith('queue')), key=lambda k: int(k[5:]))
+    if q: T.append([en('croupe')[:2] + (en(q[0])[2], en('croupe')[3])] * (abs(P['croupe'][0] - P[q[0]][0]) > .04) + [en(k) for k in q])
+    for c, m in (('d', 1), ('g', -1)):
+        for l in (('hanche', 'genou', 'jarret', 'cheville', 'griffes'), ('epaule', 'coude', 'poignet', 'doigts')):
+            if f'{l[0]}_{c}' in P: T.append([en(f'{n}_{c}', m) for n in l])
+    for n in b['plus']:
+        o = next(v for k, v in f['os'].items() if k.rstrip('!') == n)[1:]; T += [[en(a), en(c)] for a, c in o] if isinstance(o[0], (tuple, list)) else [[en(k) for k in o]]
+    pieds = np.array([(P[k][1] + P[k][2], en(k, 1 if k.endswith('d') else -1)[3]) for k in P if k[:6] in ('griffe', 'doigts') and k not in b.get('leve', ())])
+    site = b.get('site', float(np.clip(np.arctan(np.polyfit(pieds[:, 1], pieds[:, 0], 1)[0]), 0, .4)) if len(pieds) > 2 else .1)
+    return dict(site=site, borne=b.get('borne', .05), traits=T + b['traits'], lames=b['lames'])
+
+
 def suivre(trait, pas=.004):
     """Le trait en une courbe douce (Catmull-Rom), un point tous les `pas`."""
     P = np.array(trait, float); P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); L = []
@@ -61,7 +92,7 @@ def suivre(trait, pas=.004):
 
 
 def sculpter(nom, ou, R=300):
-    f = TRAITS[nom]; T = [suivre(t) for t in f['traits']] + [suivre(t) for t in f['lames']]; tous = np.vstack(T)
+    f = TRAITS[nom] if nom in TRAITS else bete(nom); T = [suivre(t) for t in f['traits']] + [suivre(t) for t in f['lames']]; tous = np.vstack(T)
     bas, haut = (tous[:, :3] - tous[:, 3:]).min(0) - .03, (tous[:, :3] + tous[:, 3:]).max(0) + .03; e = (haut - bas).max() / R; n = np.ceil((haut - bas) / e).astype(int) + 1
     D = np.full(n, .05, np.float32)
     for q in T:
@@ -74,7 +105,7 @@ def sculpter(nom, ou, R=300):
     v, t, _, _ = marching_cubes(D, 0); v = v * e + bas; t = t[:, ::-1]; o = v.mean(0)
     if np.einsum('ij,ij->i', np.cross(v[t[:, 0]] - o, v[t[:, 1]] - o), v[t[:, 2]] - o).sum() < 0: t = t[:, ::-1]
     v = lisser(v, t, 4); q = np.array([0, f['site'], 0, 1, 0, .5]); v = (v - np.array([0, .5, 0])) @ rot(*q[:3])
-    np.savez_compressed(f'{ou}/{nom}.npz', v=v.astype(np.float32), f=t.astype(np.int32), q=q, note=1., borne=f.get('borne', .025)); print(f'{nom} : sculpté, {len(t)} faces')
+    np.savez_compressed(f'{ou}/{nom}.npz', v=v.astype(np.float32), f=t.astype(np.int32), q=q, note=1., borne=f.get('borne', .025)); print(f'{nom} : sculpté, site {np.degrees(f["site"]):.0f}, {len(t)} faces')
 
 
 if __name__ == '__main__': sculpter(sys.argv[1], sys.argv[2])
