@@ -30,6 +30,7 @@ export function jouerPartition(s: Squelette, p: Partition, k: number, force = 1,
   const [arme, tronc] = [s.rang.get('arme'), s.rang.get('torse') ?? s.rang.get('tronc')];
   /* une arme portée d'une seule main la suit : elle n'a pas de chemin à elle */
   const suit = arme !== undefined && s.parent[arme] !== tronc && s.parent[arme] !== s.rang.get('tronc');
+  const robe = s.a('jupe_av');
   for (const clef in p) {
     const point = clef.length - 2;
     const [nom, quoi] = [clef.slice(0, point), clef[point + 1]];
@@ -39,7 +40,8 @@ export function jouerPartition(s: Squelette, p: Partition, k: number, force = 1,
       s.pointer(nom, lire(p[clef]!, k), lire(p[clef]!, k, 2) * force * tenu);
       continue;
     }
-    const v = lire(p[clef]!, k) * force * tenu;
+    /* sous une robe, le pas est court : la bottine ne quitte pas l'ourlet */
+    const v = lire(p[clef]!, k) * force * tenu * (robe && /^>|^bassin$/.test(nom) ? 0.4 : 1);
     if (!v) continue;
     if (nom[0] === '>') {
       const m = nom.slice(1);
@@ -77,7 +79,7 @@ export const COUPS = {
   /** à une main : le bras de l'arme passe par-dessus l'épaule */
   masse: {
     'bassin.x': coup(-0.05, 0.12), 'bassin.y': coup(0.01, -0.045), 'torse.p': coup(-0.18, 0.34), 'torse.t': coup(-0.3, 0.08), 'cou.t': coup(0.2, -0.16), 'cou.p': coup(0.08, -0.16),
-    'bras_d.a': vise(-2.5, 0.35), 'avant_d.a': vise(-1.9, 0.15, 0.28, 0.41), 'main_d.a': vise(-2.7, 0.45, 0.29, 0.42), 'bras_g.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
+    'bras_d.a': vise(-2.5, 0.35), 'avant_d.a': vise(-1.9, 0.15, 0.28, 0.41), 'main_d.a': vise(-2.5, 0.4, 0.28, 0.43), 'bras_g.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
   },
   /** la pioche tenue debout : elle part en arrière, puis tombe de tout son poids */
   pioche: {
@@ -171,8 +173,8 @@ export const COUPS = {
   },
   /** la lavandière : le linge tournoie et claque */
   linge: {
-    'bassin.x': coup(-0.05, 0.11), 'bassin.y': coup(0.01, -0.04), 'torse.p': coup(-0.18, 0.34), 'torse.t': coup(-0.35, 0.12), 'cou.t': coup(0.25, -0.18), 'cou.p': coup(0.08, -0.16),
-    'arme.a': vise(-1.2, 0.35), 'arme.y': coup(0.08, -0.02), 'arme.x': [[0, 0], [0.1, 0.1], [0.24, 0.12], [0.4, 0.16], [0.54, 0.14], [0.95, 0]], '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.4),
+    'bassin.x': coup(-0.08, 0.2), 'bassin.y': coup(0.01, -0.06), 'torse.p': coup(-0.16, 0.3), 'torse.t': coup(-0.34, 0.2), 'cou.t': coup(0.26, -0.18), 'cou.p': coup(0.08, -0.16),
+    'arme.a': vise(0.7, 0.02), 'arme.y': coup(0.02, -0.05), 'arme.x': coup(-0.03, 0.2), 'linge.p': coup(0.5, -1.5, 0.22, 0.36), 'linge2.p': coup(0.3, -0.7, 0.24, 0.4), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.4),
   },
 } satisfies Record<string, Partition>;
 export type Coup = keyof typeof COUPS;
