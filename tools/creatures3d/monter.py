@@ -113,7 +113,6 @@ def draper(p, W, chef, os, fiche):
     for n in ('jupe_ar', 'jupe', 'jupe_av'): l = [J[f'{n}{k}'][0] for k in (3, 2, 1)]; X.append(np.interp(y, [a[1] for a in l], [a[0] for a in l]))
     a, b = lisse((q[:, 0] - X[0]) / np.maximum(X[1] - X[0], .03)), lisse((q[:, 0] - X[1]) / np.maximum(X[2] - X[1], .03))
     for n, part in (('jupe_ar', 1 - a), ('jupe', a * (1 - b)), ('jupe_av', a * b)): v = lisse((J[f'{n}2'][0][1] + .06 - y) / .12); pans[:, rang[n]] = part * (1 - v); pans[:, rang[f'{n}2']] = part * v
-    # au plus quatre os par point : le plus faible s'efface
     W = np.where(corps[:, None], reste * (1 - h[:, None]) + pans * h[:, None], W); chef = np.where(corps & (h > .5), rang['jupe'], chef); return W, chef
 
 

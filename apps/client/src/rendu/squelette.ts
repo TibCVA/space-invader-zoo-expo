@@ -157,6 +157,8 @@ export class Squelette {
   /** de combien le corps s'est déplacé depuis la dernière image, dans le repère du modèle */
   readonly elan: V3 = [0, 0, 0];
   vent = 0;
+  /** 1 debout, 0 à terre : une étoffe ne pend plus d'un corps couché */
+  droit = 1;
   private temps = 0;
 
   constructor(os: readonly Os[], cap: number, souple: (nom: string) => readonly [raideur: number, poids: number, pend?: number] | null) {
@@ -384,9 +386,11 @@ export class Squelette {
     const { q, p, elan } = this;
     const [i3, i4] = [s.os * 3, s.os * 4];
     tourner(q, i4, s.axe[0], s.axe[1], s.axe[2], T1);
+    for (let k = 0; k < 3; k++) T3[k] = T1[k]!;
     /* une étoffe pend : le corps se penche, elle garde sa pente */
-    if (s.pend > 0) {
-      for (let k = 0; k < 3; k++) T1[k] = T1[k]! + (s.axe[k]! - T1[k]!) * s.pend;
+    const pend = s.pend * this.droit;
+    if (pend > 0) {
+      for (let k = 0; k < 3; k++) T1[k] = T1[k]! + (s.axe[k]! - T1[k]!) * pend;
       norme(T1);
     }
     const d = min(dt, 1 / 24);
@@ -417,7 +421,7 @@ export class Squelette {
       norme(T2);
     }
     for (let k = 0; k < 3; k++) s.ici[k] = p[i3 + k]! + T2[k]! * s.long;
-    vers(T1, T2, Q1);
+    vers(T3, T2, Q1);
     multiplier(Q1, 0, q, i4, QT, 0);
     q.set(QT, i4);
   }

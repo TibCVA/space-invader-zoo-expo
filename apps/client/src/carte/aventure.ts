@@ -832,7 +832,7 @@ export class SceneAventure implements Tableau {
     this.effets.puis(1, () => {
       for (const j of this.jetons.values()) if (!j.enMarche && j.at && sameCoord(j.at, p.objet.entrance)) j.pos.copy(this.point(j.at));
     });
-    this.departs.add({ o: p.objet, groupe: p.groupe, t: 0, duree: p.figurine ? 1.8 : p.objet.kind === 'coffre' || p.objet.kind === 'artefact' ? 1.15 : 0.55, y: p.groupe.position.y });
+    this.departs.add({ o: p.objet, groupe: p.groupe, t: 0, duree: p.figurine ? (p.figurine.peinte ? 1.8 : 2.2) : p.objet.kind === 'coffre' || p.objet.kind === 'artefact' ? 1.15 : 0.55, y: p.groupe.position.y });
   }
 
   private animerDeparts(dt: number): void {

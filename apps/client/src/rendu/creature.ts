@@ -138,12 +138,23 @@ const SOL = new THREE.Vector3();
 const SOUPLES: readonly (readonly [RegExp, readonly [raideur: number, poids: number, pend?: number]])[] = [
   [/^queue/, [16, 0.15]],
   [/^(cape|voile|fanion|linge)/, [8, 0.4, 0.75]],
-  [/^(pan|basque|jupe)/, [12, 0.5, 0.5]],
+  [/^(pan|basque)/, [12, 0.5, 0.5]],
+  /* une robe suit déjà les jambes : elle n'a pas de pente à elle */
+  [/^jupe/, [12, 0.5]],
   [/^(manche|meche|criniere|barbe)/, [12, 0.6, 0.3]],
   [/^(corde|ruban|antenne|flamme|fouet)/, [9, 0.3]],
   [/^(lanterne|cloche|pendant|sac)/, [8, 0.6, 0.85]],
 ];
 const souple = (nom: string): readonly [number, number, number?] | null => SOUPLES.find(([r]) => r.test(nom))?.[1] ?? null;
+
+/** Une aile, un ruban ou une lanterne qui passe devant ne frappe personne. */
+const SANS_COUP = /^(aile|ruban|antenne|queue|cape|jupe|pan|pendant|basque|flamme|lanterne|manche|meche|barbe|cuisse|jambe|pied)/;
+/** L'azimut du bout qui frappe : le plus avancé, vu à mi-chemin entre le profil et le cap du corps. */
+export function viser(bouts: readonly (readonly [number, number, number])[], cap: number): number {
+  const mi = (cap * Math.PI) / 360;
+  const loin = bouts.reduce((a, b) => (b[0] * Math.cos(mi) + b[2] * Math.sin(mi) > a[0] * Math.cos(mi) + a[2] * Math.sin(mi) ? b : a), [0, 0, 0] as const);
+  return clamp(Math.atan2(loin[2], Math.max(0.05, loin[0])), -0.3, 1);
+}
 
 type Uniforme = 'uTon' | 'uPropre' | 'uPresence';
 export class Creature implements Troupe {
@@ -255,6 +266,8 @@ export class Creature implements Troupe {
   /** Une peinture de plus ne lui apprendrait rien : ses poses, c'est son squelette. */
   readonly peinte = false;
   private bouts: (readonly [number, number, number])[] = [];
+  /** vers où part son coup dans le dessin : droit devant pour une hampe, en biais vers nous pour une gueule */
+  private vise = 0;
   apprendre(): void {
     /* rien à retenir */
   }
@@ -282,7 +295,7 @@ export class Creature implements Troupe {
     const axe = ((this.f.cap * Math.PI) / 180) * 0.7 * this.allant;
     const but = clamp(-Math.atan2(c, Math.abs(s) + 0.15) * (0.45 + 0.4 * this.allant) + axe, PENCHE_VERS, PENCHE_LOIN);
     const bout = vue.dresse > 0 ? FRANC_DRESSE : FRANC;
-    return but + (clamp(-Math.atan2(c, Math.abs(s)), -bout, bout) - but) * franc;
+    return but + (clamp(this.vise - Math.atan2(c, Math.abs(s)), -bout, bout) - but) * franc;
   }
 
   /** Le corps suit son cap autant que le dessin le permet ; vers la gauche, il se retourne comme dans un miroir. */
@@ -337,16 +350,20 @@ export class Creature implements Troupe {
     return devant(this.c) * this.hauteur * this.groupe.scale.x;
   }
 
+  /** Où sont les bouts de son corps quand son coup touche, et lequel frappe : celui qui va le plus loin vers l'avant. */
+  private mesurer(): void {
+    if (this.bouts.length) return;
+    const { s, c, f } = this;
+    mouvoir(c, this.car, { t: 0, marche: 0, phase: 0, geste: 'assaut', k: DUREES.assaut[1] });
+    s.poser(0);
+    this.bouts = f.os.flatMap(([nom], i) => (SANS_COUP.test(nom) ? [] : [s.bout(i, [0, 0, 0])]));
+    this.vise = viser(this.bouts, f.cap);
+    this.bouger(0);
+  }
+
   /** Jusqu'où porte son coup de ce côté-là : la pointe de son arme, son poing ou sa gueule, à l'instant où il touche. */
   portee(vers: THREE.Vector3): number {
-    const { s, c } = this;
-    if (!this.bouts.length) {
-      mouvoir(c, this.car, { t: 0, marche: 0, phase: 0, geste: 'assaut', k: DUREES.assaut[1] });
-      s.poser(0);
-      /* une aile ou un ruban qui passe devant ne frappe personne */
-      this.bouts = this.f.os.flatMap(([nom], i) => (/^(aile|ruban|antenne|queue|cape)/.test(nom) ? [] : [s.bout(i, [0, 0, 0])]));
-      this.bouger(0);
-    }
+    this.mesurer();
     const cap = Math.atan2(vers.x, vers.z) - vue.azimut;
     const [sx, sz] = [Math.sin(cap), Math.cos(cap)];
     const cote = Math.abs(sx) > 0.2 ? Math.sign(sx) : this.cote;
@@ -404,6 +421,7 @@ export class Creature implements Troupe {
     const [duree, impact] = DUREES[g];
     if (this.gisant && g !== 'releve') return Promise.resolve(surImpact?.());
     return new Promise((fin) => {
+      if (g === 'assaut') this.mesurer();
       this.geste?.surImpact?.();
       this.geste?.fin();
       this.geste = { g, t: 0, duree: duree / vitesse, impact, surImpact: surImpact ?? null, fin };
@@ -443,7 +461,7 @@ export class Creature implements Troupe {
     this.la.copy(SOL);
     this.vu = true;
 
-    u.uGit.value.set(this.gisant && !this.terrain ? 1 : 0, SOL.y);
+    u.uGit.value.set(this.gisant && this.repos > 0.5 && !this.terrain ? 1 : 0, SOL.y);
 
     const g = this.geste;
     const n = Math.floor((communs.uT.value + this.graine) / MANIE);
@@ -515,6 +533,7 @@ export class Creature implements Troupe {
     if (this.gisant && !g && dt > 0) return;
     mouvoir(c, this.car, { t: communs.uT.value + this.graine, marche: this.allant, phase: this.phase, loisir: this.loisir, geste, k: this.repos > 0 ? this.repos : Math.min(1, g?.t ?? 0) });
     if (this.repos === 0) this.fouler();
+    s.droit = 1 - smoothstep(this.repos, 0.05, 0.4);
     s.poser(dt);
     if (this.repos > 0.1) {
       s.coucher(clamp((this.repos - 0.12) / 0.4, 0, 1) ** 2, c.nature === 'reptile' && !c.pattes.length);

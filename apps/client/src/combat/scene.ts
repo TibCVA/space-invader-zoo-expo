@@ -21,7 +21,7 @@ import { attitudesDe, cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, vue } from '../rendu/communs.js';
 import { Feux } from '../rendu/feux.js';
 import { Cavalier } from '../rendu/cavalier.js';
-import { Creature } from '../rendu/creature.js';
+import { Creature, FICHES } from '../rendu/creature.js';
 import { PIXEL, type Attitude, type Personnage, type Troupe } from '../rendu/figurine.js';
 import { exemplaire, Garderobe } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
@@ -279,7 +279,8 @@ export class SceneCombat implements Tableau {
     /* une cité a déjà ses abords : le pays n'y ajoute ni lac, ni carrière, ni sapinière */
     const site = siteDe(monde, ici, c.terrain, c.siege ? undefined : c.region);
     const petit = decouper(monde, ici, c.terrain, c.region, site);
-    const relief = construireRelief(petit, [{ col: CX, row: CZ, r: RAYON_ARENE }]);
+    /* plat jusque sous les corps tombés dans les coins du champ */
+    const relief = construireRelief(petit, [{ col: CX, row: CZ, r: RAYON_ARENE + 1.1 }]);
     const [sols, feuilles] = await Promise.all([chargerSols(moteur.qualite), chargerFeuillage(moteur.qualite)]);
     const libres = new Set<number>();
     for (let r = 0; r < ROWS; r++)
@@ -712,7 +713,7 @@ export class SceneCombat implements Tableau {
         const p = this.piles.get(u.uid);
         if (p && !p.morte) this.enterrer(p);
         /* bataille reprise en route : qui est déjà tombé gît là où il était */
-        else if (!p && immediat && this.poses(u.creature).includes('chute')) attente.push(this.creerPile(u));
+        else if (!p && immediat && (FICHES[u.creature] || this.poses(u.creature).includes('chute'))) attente.push(this.creerPile(u));
         continue;
       }
       vus.add(u.uid);

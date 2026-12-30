@@ -74,6 +74,23 @@ describe('le squelette des créatures', () => {
     expect(moyen).toBeCloseTo(-v, 1);
   });
 
+  it('le corps se penche, la cape garde presque sa pente ; à terre, elle suit le corps', () => {
+    const [cape, torse] = [BONHOMME.findIndex((o) => o[0] === 'cape'), 1];
+    const s = new Squelette(BONHOMME, 0, (n) => (n === 'cape' ? [7, 0.5, 0.75] : null));
+    const pente = (i: number): number => 2 * Math.asin(Math.min(1, Math.hypot(s.q[i * 4]!, s.q[i * 4 + 1]!, s.q[i * 4 + 2]!)));
+    const pencher = (droit: number): [number, number] => {
+      s.zero();
+      s.droit = droit;
+      s.plier('torse', 0.5);
+      s.poser(0);
+      return [pente(torse), pente(cape)];
+    };
+    const [corpsPenche, tissu] = pencher(1);
+    expect(corpsPenche).toBeCloseTo(0.5, 2);
+    expect(tissu).toBeLessThan(0.2);
+    expect(pencher(0)[1]).toBeCloseTo(0.5, 2);
+  });
+
   it('la main ne lâche pas sa hampe pendant le coup', () => {
     const b = corps(BONHOMME, 'granit_t1', { pied_d: 0, pied_g: 0 });
     const [m, a] = [b.s.rang.get('main_d')!, b.s.rang.get('arme')!];
