@@ -37,3 +37,9 @@ Le nom d'un os décide de sa vie. Finissant par `!` dans la fiche, il est raide 
 ## Ce qu'il faut regarder
 
 L'aperçu de `monter.py` colorie chaque morceau selon l'os qui le tient : une main de la couleur de la hanche, et le geste déchirera l'image. Une voile n'y compte pas comme recouvrement : le chiffre d'un ailé est donc plus bas. Regarder ensuite la marche, l'élan et la chute dans `voir.mjs`, puis une fois avec `--teinte '#2f62b8'`.
+
+## Quand la forme devinée se trompe
+
+Un long corps lové (la vouivre) s'emmêle : la forme brute perd le cou et mélange les anneaux. `sculpter.py NOM coques/`
+remplace alors `monter.py coque` : on suit le corps sur la peinture, trait par trait (`[u, v, rayon, z]`), et on remonte
+comme d'habitude avec `monter.py monter`. Une dizaine de secondes, et la créature est exactement son dessin.
