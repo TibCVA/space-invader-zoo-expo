@@ -129,6 +129,8 @@ const MINCE = 0.36;
 const [PENCHE_VERS, PENCHE_LOIN] = [-0.62, 0.72];
 /** Pour frapper, il se tourne vraiment vers sa cible, champ en large ou en long : son arme doit la toucher. */
 const [FRANC, FRANC_DRESSE] = [1.05, 1.25];
+/** celui dont le visage nous regarde ne s'en détourne pas plus */
+const DE_FACE = 0.12;
 const { clamp, smoothstep } = THREE.MathUtils;
 const [RAYON, INVERSE, POINT] = [new THREE.Ray(), new THREE.Matrix4(), new THREE.Vector3()];
 const TEINTE = new THREE.Color();
@@ -292,10 +294,11 @@ export class Creature implements Troupe {
   /** De combien il se tourne pour ce cap ; `franc` : la part où il fait face pour de bon, le temps de frapper. */
   private pivot(s: number, c: number, franc: number): number {
     /* en marche, il se met dans l'axe de son chemin ; à l'arrêt, il reprend la pose du peintre */
-    const axe = ((this.f.cap * Math.PI) / 180) * 0.7 * this.allant;
-    const but = clamp(-Math.atan2(c, Math.abs(s) + 0.15) * (0.45 + 0.4 * this.allant) + axe, PENCHE_VERS, PENCHE_LOIN);
+    const { face } = this.car;
+    const axe = face ? 0 : ((this.f.cap * Math.PI) / 180) * 0.7 * this.allant;
+    const but = clamp(-Math.atan2(c, Math.abs(s) + 0.15) * (0.45 + 0.4 * this.allant) + axe, PENCHE_VERS, face ? DE_FACE : PENCHE_LOIN);
     const bout = vue.dresse > 0 ? FRANC_DRESSE : FRANC;
-    return but + (clamp(this.vise - Math.atan2(c, Math.abs(s)), -bout, bout) - but) * franc;
+    return but + (clamp(this.vise - Math.atan2(c, Math.abs(s)), -bout, face ? DE_FACE : bout) - but) * franc;
   }
 
   /** Le corps suit son cap autant que le dessin le permet ; vers la gauche, il se retourne comme dans un miroir. */

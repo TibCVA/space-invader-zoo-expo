@@ -54,7 +54,7 @@ const C: Record<string, Caractere> = {
   granit_t6: { coup: 'charge', pas: 'galop' },
   granit_t7: { coup: 'griffon', pas: 'vol', poids: 1.2 },
   ermitage_t1: { coup: 'estoc', pas: 'marche' },
-  ermitage_t2: { coup: 'serres', pas: 'vol', plane: true },
+  ermitage_t2: { coup: 'serres', pas: 'vol', plane: true, face: true },
   ermitage_t3: { coup: 'morsure', pas: 'galop' },
   ermitage_t4: { coup: 'masse_g', tir: 'arc', pas: 'marche' },
   ermitage_t5: { coup: 'cornes', pas: 'galop' },

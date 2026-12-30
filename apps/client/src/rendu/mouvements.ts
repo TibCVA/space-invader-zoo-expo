@@ -134,7 +134,7 @@ export const COUPS = {
   /** le grand duc : serres en avant */
   serres: {
     'bassin.x': coup(-0.08, 0.2), 'bassin.y': [[0, 0], [0.24, 0.14], [0.42, 0.02], [0.95, 0]], 'bassin.p': [[0, 0], [0.24, -0.35], [0.42, -0.5], [0.6, -0.15], [0.95, 0]], 'tete.p': coup(0.3, 0.45), 'cuisse_d.p': coup(0.2, -0.75), 'cuisse_g.p': coup(0.2, -0.65), 'jambe_d.p': coup(0.3, -0.3), 'jambe_g.p': coup(0.3, -0.3),
-    'aile_d.p': [[0, 0], [0.24, 0.5], [0.4, -0.5], [0.58, 0.3], [0.95, 0]], 'aile_d.r': [[0, 0], [0.24, -0.4], [0.4, 0.5], [0.58, -0.2], [0.95, 0]], 'aile_g.p': [[0, 0], [0.24, 0.3], [0.4, -0.4], [0.58, 0.2], [0.95, 0]], 'aile_g.r': [[0, 0], [0.24, 0.4], [0.4, -0.5], [0.58, 0.2], [0.95, 0]],
+    'aile_d.p': [[0, 0], [0.24, 0.5], [0.4, -0.5], [0.58, 0.3], [0.95, 0]], 'aile_d.r': [[0, 0], [0.24, -0.4], [0.4, 0.5], [0.58, -0.2], [0.95, 0]], 'aile_g.p': [[0, 0], [0.24, 0.12], [0.4, -0.3], [0.58, 0.1], [0.95, 0]], 'aile_g.r': [[0, 0], [0.24, 0.15], [0.4, -0.35], [0.58, 0.1], [0.95, 0]],
   },
   /** le serpent se ramasse, puis se détend d'un trait */
   venin: {
@@ -230,6 +230,8 @@ export interface Caractere {
   readonly poids?: number;
   /** ses ailes battent dès le repos : il ne se pose jamais */
   readonly plane?: boolean;
+  /** son visage nous regarde : il ne s'en détourne guère */
+  readonly face?: boolean;
 }
 
 export interface Instant {

@@ -237,7 +237,7 @@ def monter(nom, ou, tri=9000, vue=None):
     # une voile se laisse tendre bien plus que la peau : le jeu la reconnaît à cette marque
     sorte = np.ones(len(dv)) if voile is None else np.where((voile > -5)[px] | (voile > -5)[np.maximum(px[0] - 8, 0), px[1]] | (voile > -5)[np.minimum(px[0] + 8, H - 1), px[1]], .78, 1)
     bord = np.where((vu > .2) | (fond < .06))[0]; d, i = cKDTree(face[bord][:, :2]).query(dv[:, :2], k=5, workers=4); w = 1 / (d + .004) ** 2; w /= w.sum(1, keepdims=True); Wd = (W[bord[i]] * w[..., None]).sum(1); 
-    pans = [k for k in voiles if k.startswith('cape')] if voile is not None else []; tissu = np.zeros(len(dv), bool); seuls = None
+    pans = [k for k in voiles if k.startswith('cape') and any(o['nom'].startswith(k) for o in os)] if voile is not None else []; tissu = np.zeros(len(dv), bool); seuls = None
     if pans:
         a_elle = np.array([o['nom'].startswith(tuple(pans)) for o in os]); tissu = ((voile > -5) & ~couvert_l)[px]; seuls = np.where(tissu[:, None], a_elle[None], True)
         R = rapports(dv, os, True); tissu &= R[:, a_elle].min(1) < R[:, ~a_elle].min(1) * 1.6; seuls = np.where(tissu[:, None], a_elle[None], True); sorte[tissu] = 1
