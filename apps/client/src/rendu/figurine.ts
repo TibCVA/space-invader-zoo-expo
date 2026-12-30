@@ -258,6 +258,8 @@ export interface Personnage {
   contour(couleur: THREE.ColorRepresentation, epais: number, force?: number): void;
   livree(couleur: THREE.ColorRepresentation): void;
   pieds(site: number): readonly (readonly [number, number, number, number])[];
+  /** de combien son corps est tourné, s'il a une forme : son ombre le suit */
+  readonly tournure?: number;
   jouer(g: Geste, surImpact?: () => void, vitesse?: number): Promise<void>;
   animer(dt: number): void;
   liberer(): void;
@@ -272,6 +274,8 @@ export interface Troupe extends Personnage {
   readonly devant: number;
   /** jusqu'où porte son coup, si son corps a une forme */
   readonly allonge?: number;
+  /** la hauteur du sol autour de lui, pour que chaque pied s'y pose */
+  terrain?: ((x: number, z: number) => number) | null;
   /** son corps restera à terre ; il y est */
   readonly tombera: boolean;
   gisant: boolean;

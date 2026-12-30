@@ -130,6 +130,9 @@ export class Creature implements Troupe {
   gisant = false;
   marche = false;
   pente = 0;
+  terrain: ((x: number, z: number) => number) | null = null;
+  /** de combien le sol monte ou descend sous chacun de ses pieds */
+  private readonly sols: number[] = [];
   private readonly corps = new THREE.Group();
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private readonly s: Squelette;
@@ -233,6 +236,10 @@ export class Creature implements Troupe {
     this.cote = aDroite ? 1 : -1;
   }
 
+  get tournure(): number {
+    return this.tour;
+  }
+
   get sens(): number {
     return this.cote;
   }
@@ -302,6 +309,7 @@ export class Creature implements Troupe {
   pieds(): readonly (readonly [number, number, number, number])[] {
     const h = this.hauteur;
     const { s, c } = this;
+    if (this.terrain) this.bouger(0);
     const [co, si] = [Math.cos(this.tour), Math.sin(this.tour)];
     const poser = (x: number, y: number, z: number, l: number, force: number): readonly [number, number, number, number] => [(x * co + z * si) * this.cote * h, (z * co - x * si) * h, l * h * 2.3, force * clamp(1 - Math.max(0, y) * 5, 0, 1)];
     if (this.gisant || !c.pieds.length) {
@@ -309,11 +317,13 @@ export class Creature implements Troupe {
       const j = s.rang.get('cou') ?? i;
       return [i, j].map((k) => poser(s.p[k * 3]!, 0, s.p[k * 3 + 2]!, 0.17, 0.8));
     }
-    return c.pieds.map((p) => {
+    const { x: rx, y: rz } = this.u.uRecul.value;
+    return c.pieds.map((p, k) => {
       const m = s.membres.get(p.nom)!;
       const b = s.bout(m.pied, [0, 0, 0]);
       const i = m.pied * 3;
-      return poser((s.p[i]! + b[0]) / 2, b[1] - s.gros[m.pied]!, (s.p[i + 2]! + b[2]) / 2, s.gros[m.pied]! * 1.25, 1);
+      const sol = this.sols[k] ?? 0;
+      return poser((s.p[i]! + b[0]) / 2 + rx * Math.max(0, sol), b[1] - s.gros[m.pied]! - sol, (s.p[i + 2]! + b[2]) / 2 + rz * Math.max(0, sol), s.gros[m.pied]! * 1.25, 1);
     });
   }
 
@@ -354,7 +364,7 @@ export class Creature implements Troupe {
 
   animer(dt: number): void {
     const { u, groupe } = this;
-    groupe.rotation.set(0, vue.azimut, groupe.rotation.z + (this.pente * this.cote - groupe.rotation.z) * Math.min(1, dt * 8), 'YXZ');
+    groupe.rotation.set(0, vue.azimut, groupe.rotation.z + ((this.terrain && this.c.pieds.length ? 0 : this.pente * this.cote) - groupe.rotation.z) * Math.min(1, dt * 8), 'YXZ');
     this.allant += ((this.marche ? 1 : 0) - this.allant) * Math.min(1, dt * 8);
     if (this.allant < 0.002) this.allant = 0;
     else this.phase += dt * this.vitesse;
@@ -397,6 +407,44 @@ export class Creature implements Troupe {
     g.fin();
   }
 
+  /** Sur une pente, chaque pied cherche le sol là où il se pose ; le corps s'abaisse vers le plus bas, une bête s'y couche. */
+  private fouler(): void {
+    const { terrain, s, c, hauteur: h } = this;
+    if (!terrain || !c.pieds.length) return;
+    this.groupe.getWorldPosition(SOL);
+    const [ca, sa] = [Math.cos(vue.azimut), Math.sin(vue.azimut)];
+    const [co, si] = [Math.cos(this.tour), Math.sin(this.tour)];
+    const sous = (x: number, z: number): number => {
+      const [lx, lz] = [(x * co + z * si) * this.cote * h, (z * co - x * si) * h];
+      return clamp((terrain(SOL.x + lx * ca + lz * sa, SOL.z - lx * sa + lz * ca) - SOL.y) / h, -0.2, 0.25);
+    };
+    const pieds = c.pieds.map((p) => ({ p, m: s.membres.get(p.nom)! }));
+    /* plus la pente est raide, plus il resserre ses appuis */
+    const raide = Math.max(...pieds.map(({ m }) => Math.abs(sous(m.but[0], m.but[2]))));
+    const serre = clamp(1.2 - 3 * raide, 0.45, 1);
+    let bas = 0.2;
+    /* devant, derrière : hauteur du sol et place le long du corps */
+    const bouts = [[0, 0, 0], [0, 0, 0]] as [[number, number, number], [number, number, number]];
+    for (const [k, { p, m }] of pieds.entries()) {
+      m.but[0] *= serre;
+      m.but[2] *= serre;
+      const dy = sous(m.but[0], m.but[2]);
+      this.sols[k] = dy;
+      s.viser(p.nom, 0, dy);
+      /* ce qui s'élève se penche en arrière : un pied posé plus haut doit y échapper */
+      m.but[0] -= this.u.uRecul.value.x * Math.max(0, dy);
+      m.but[2] -= this.u.uRecul.value.y * Math.max(0, dy);
+      bas = Math.min(bas, dy);
+      const b = bouts[p.arriere ? 1 : 0];
+      b[0] += dy;
+      b[1] += p.avance;
+      b[2]++;
+    }
+    s.glisser('bassin', 0, bas * 0.8);
+    const [av, ar] = bouts;
+    if (c.nature === 'pattes' && av[2] && ar[2]) s.plier('bassin', -0.7 * Math.atan2(av[0] / av[2] - ar[0] / ar[2], Math.max(0.2, av[1] / av[2] - ar[1] / ar[2])));
+  }
+
   private bouger(dt: number): void {
     const { s, c } = this;
     const g = this.geste;
@@ -404,6 +452,7 @@ export class Creature implements Troupe {
     /* à terre, plus rien ne bouge : inutile de recalculer */
     if (this.gisant && !g && dt > 0) return;
     mouvoir(c, this.car, { t: communs.uT.value + this.graine, marche: this.allant, phase: this.phase, geste, k: this.repos > 0 ? this.repos : Math.min(1, g?.t ?? 0) });
+    if (this.repos === 0) this.fouler();
     s.poser(dt);
     if (this.repos > 0.1) {
       s.coucher(clamp((this.repos - 0.12) / 0.4, 0, 1) ** 2, c.nature === 'reptile' && !c.pattes.length);

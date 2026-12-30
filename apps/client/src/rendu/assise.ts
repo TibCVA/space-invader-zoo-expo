@@ -69,7 +69,7 @@ export class Assise {
   poser(f: Personnage, groupe: THREE.Object3D, azimut: number, site: number): void {
     const p = f.groupe.position;
     const [x0, z0] = [groupe.position.x + p.x, groupe.position.z + p.z];
-    const sens = f.sens * 100 + azimut + Math.round(site * 20) * 10;
+    const sens = f.sens * 100 + azimut + Math.round(site * 20) * 10 + Math.round((f.tournure ?? 0) * 25) * 1e4;
     if (sens === this.sens && (x0 - this.ou.x) ** 2 + (z0 - this.ou.z) ** 2 < 1e-6) return;
     this.sens = sens;
     this.ou.set(x0, 0, z0);

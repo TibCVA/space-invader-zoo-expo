@@ -757,6 +757,7 @@ export class SceneAventure implements Tableau {
             return;
           }
           f.orienter(tour * 1.2);
+          f.terrain = (x, z) => this.relief.hauteur(x, z);
           pose.figurine = f;
           if (!seul) {
             /* il se tient devant ce qu'il garde, un peu de côté : on voit les deux */
