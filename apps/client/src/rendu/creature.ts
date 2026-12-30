@@ -82,6 +82,8 @@ const SOMMET = /* glsl */ `vSorte=aSorte; vTeinte=aTeinte.rgb*aTeinte.rgb;
 }`;
 
 const FRAG_DECL = /* glsl */ `uniform sampler2D uRelief; uniform float uTon,uPixel,uPropre,uPresence; uniform vec4 uEclat,uContour,uLivree,uPeint; varying vec4 vSorte; varying vec3 vTeinte,vPris,vPose; float lumT(vec3 c){ return dot(c,vec3(.3,.59,.11)); } vec3 part=vec3(1.,0.,0.); vec4 rlf;`;
+/** Le trait d'encre d'un volume : ses bords se superposent, il se pose donc deux fois plus fin que sur une peinture. */
+const TRAIT = CONTOUR.replace('.7*uPixel', '.45*uPixel').replace('))*.8;', '))*.5;');
 /**
  * La peinture là où le peintre voyait, la couleur devinée ailleurs ; puis la même livrée et les mêmes réglages que les héros
  * en volume (`cavalier.ts`). Une peau tendue entre deux membres qui s'écartent se rompt. Sur la dentelle, la peinture découpe : au-delà d'elle, le trait d'encre, puis le halo.
@@ -93,14 +95,16 @@ const COULEUR = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),
   /* ce que le peintre ne montre pas garde le grain de ce qu'il a peint devant */
   float grain=clamp((lumT(net.rgb)+.02)/(lumT(texture2D(map,vMapUv,4.).rgb)+.02),.45,1.7); vec3 q=mix(devine*mix(1.,grain,.75*step(.5,net.a)),net.rgb,peint); float l=lumT(q); float etf=mix(smoothstep(.2,.55,vSorte.y),max(smoothstep(.12,.6,rlf.b),smoothstep(.6,.95,vSorte.y)*smoothstep(.05,.14,l)),peint);
   diffuseColor=vec4(q,net.a);
-  if(bord){ ${CONTOUR} } else diffuseColor.a=1.;
+  if(bord){ ${TRAIT} } else diffuseColor.a=1.;
   float ga=q.g/(q.r+.002); float dore=mix(1.,smoothstep(.34,.12,rlf.g),peint)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,ga)*peint; q=mix(q,l*vec3(.62,.55,.46),dore*.72*(1.-etf));
   q*=mix(vec3(1.),vec3(.34,.74,1.05),smoothstep(.1,.35,q.b-q.r)); l=lumT(q); q=mix(vec3(l),q,.94)*(.88+.2*smoothstep(0.,.3,l));
   if(uLivree.a>.001){ float ors=smoothstep(.13,.3,ga)*smoothstep(1.02,.8,ga)*smoothstep(.012,.05,q.r-q.b); float et=etf*(1.-ors*.92)*uLivree.a; float pli=dot(q,vec3(.55,.4,.05))/uTon; vec3 teint=uLivree.rgb*(.1+.92*pow(pli,.85))+vec3(.09)*max(0.,pli-1.35); q=mix(q,teint,et); }
   q*=1.-.3*smoothstep(.45,1.,lumT(q)); diffuseColor.rgb=mix(max(q,0.),uEclat.rgb,uEclat.a*.75); diffuseColor.a*=uPresence; if(diffuseColor.a<.04) discard; }`;
 /** Le grain de la peinture accroche la lumière : écailles, mailles, plis fins. */
 const NORMALE = /* glsl */ `{ vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv); float h=lumT(texture2D(map,vMapUv).rgb); vec2 dh=vec2(lumT(texture2D(map,vMapUv+ux).rgb)-h,lumT(texture2D(map,vMapUv+uy).rgb)-h)*vSorte.x*.02/max(length(ux)+length(uy),1e-5)*.012;
-  vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 a=cross(py,normal),b=cross(normal,px); float d=dot(px,a); vec3 g=sign(d)*(dh.x*a+dh.y*b); vec3 nn=abs(d)*normal-g*clamp(length(px)*40.,0.,1.); if(dot(nn,nn)>1e-12) normal=normalize(nn); if(!(dot(normal,normal)>.1)) normal=vec3(0.,0.,1.); }`;
+  vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 a=cross(py,normal),b=cross(normal,px); float d=dot(px,a); vec3 g=sign(d)*(dh.x*a+dh.y*b); vec3 nn=abs(d)*normal-g*clamp(length(px)*40.,0.,1.); if(dot(nn,nn)>1e-12) normal=normalize(nn); if(!(dot(normal,normal)>.1)) normal=vec3(0.,0.,1.);
+  /* la peinture porte déjà ses ombres : là où elle se voit, la lumière la prend de face ; un bord découpé, vu de profil, virait au noir */
+  if(vSorte.z>.5) normal=vec3(normal.xy*.5,abs(normal.z)); normal=normalize(normal+vec3(0.,.12,.55)*(vSorte.z>.5?1.6:clamp(vSorte.x,0.,1.))); }`;
 
 const FACE = Math.PI / 2;
 /** En points d'écran, la taille de toile sous laquelle la version légère suffit. */
@@ -172,7 +176,7 @@ export class Creature implements Troupe {
       uPresence: { value: 1 },
       uPixel: PIXEL,
       uEclat: { value: new THREE.Vector4(1, 1, 1, 0) },
-      uContour: { value: new THREE.Vector4() },
+      uContour: { value: new THREE.Vector4(0, 0, 0, 0) },
       uLivree: { value: new THREE.Vector4(1, 1, 1, 0) },
       uPeint: { value: new THREE.Vector4(1, 1, 1, 0) },
       uRecul: { value: new THREE.Vector3(0, -RECUL, 1) },
@@ -184,6 +188,7 @@ export class Creature implements Troupe {
     const mat = habiller(new THREE.MeshStandardMaterial({ map: m.matiere.map, roughness: 0.8, side: THREE.DoubleSide, alphaToCoverage: true }), {
       horsCarte,
       neige: false,
+      ombre: 0.45,
       uniforms,
       sommetDecl: DECL,
       sommet: SOMMET,

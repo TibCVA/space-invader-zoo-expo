@@ -134,6 +134,8 @@ export interface Habit {
   fonte?: string;
   /** effondre les sommets situés sous la brume (arbres, herbes) */
   masquer?: boolean;
+  /** force de l'ombre du soleil, de 0 à 1 (1 par défaut) : un corps peint ne se noircit pas lui-même */
+  ombre?: number;
   uniforms?: Record<string, THREE.IUniform>;
   /** morceaux GLSL supplémentaires */
   sommetDecl?: string;
@@ -198,7 +200,7 @@ export function habiller<M extends THREE.MeshStandardMaterial | THREE.MeshPhysic
             { float lu=texture2D(emissiveMap,vEmissiveMapUv).r; float vac=.86+.14*sin(uT*7.+vMonde.x*5.)*sin(uT*3.1+vMonde.z*7.); totalEmissiveRadiance=vec3(1.,.52,.17)*lu*${h.lueur.toFixed(2)}*(.35+uNuit*2.2)*vac; }
           #endif` : '#include <emissivemap_fragment>'}\n totalEmissiveRadiance+=diffuseColor.rgb*lueurs(vMonde,inverseTransformDirection(normal,viewMatrix));\n${h.fragEmission ?? ''}`,
         )
-        .replace('#include <lights_fragment_begin>', SOLEIL_VOILE)
+        .replace('#include <lights_fragment_begin>', h.ombre === undefined ? SOLEIL_VOILE : SOLEIL_VOILE.replace(/getShadow\( directionalShadowMap[^;]*vDirectionalShadowCoord\[ i \] \)/, `mix(1.,$&,${h.ombre.toFixed(2)})`))
         .replace('#include <opaque_fragment>', `outgoingLight=couvrir(outgoingLight,vMonde,distance(vMonde,cameraPosition));\n${h.fragFin ?? ''}\n#include <opaque_fragment>`);
   };
   return m;
