@@ -88,7 +88,7 @@ const TRAIT = CONTOUR.replace('.7*uPixel', '.45*uPixel').replace('))*.8;', '))*.
  * La peinture là où le peintre voyait, la couleur devinée ailleurs ; puis la même livrée et les mêmes réglages que les héros
  * en volume (`cavalier.ts`). Une peau tendue entre deux membres qui s'écartent se rompt. Sur la dentelle, la peinture découpe : au-delà d'elle, le trait d'encre, puis le halo.
  */
-const COULEUR = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),by=dFdy(vPose); float ra=dot(ax,ax),rb=dot(ax,ay),rc=dot(ay,ay),de=max(ra*rc-rb*rb,1e-20); float pa=dot(bx,bx),pb=dot(bx,by),pc=dot(by,by); float tr=(rc*pa+ra*pc-2.*rb*pb)/de*.5; float et2=tr+sqrt(max(0.,tr*tr-(pa*pc-pb*pb)/de)); if(et2>(vSorte.z>.95?4.4:vSorte.z>.5?20.:5.2)) discard;
+const COULEUR = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),by=dFdy(vPose); float ra=dot(ax,ax),rb=dot(ax,ay),rc=dot(ay,ay),de=max(ra*rc-rb*rb,1e-20); float pa=dot(bx,bx),pb=dot(bx,by),pc=dot(by,by); float tr=(rc*pa+ra*pc-2.*rb*pb)/de*.5; float et2=tr+sqrt(max(0.,tr*tr-(pa*pc-pb*pb)/de)); if(et2>(vSorte.z>.95?4.4:vSorte.z>.5?9.:5.2)) discard;
   float peint=clamp(vSorte.x,0.,1.); vec3 devine=clamp(vTeinte,0.,1.); bool bord=vSorte.z>.5; rlf=texture2D(uRelief,vMapUv); vec4 net=texture2D(map,vMapUv,-.5);
   /* une déchirure montre la doublure : la couleur de l'étoffe, à l'ombre */
   if(!gl_FrontFacing&&!bord) peint=0.;
