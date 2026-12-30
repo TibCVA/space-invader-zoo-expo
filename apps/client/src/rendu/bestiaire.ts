@@ -62,7 +62,7 @@ const C: Record<string, Caractere> = {
   ermitage_t6_up: { coup: 'roc', tir: 'jet', pas: 'marche', poids: 1.9 },
   ermitage_t7: { coup: 'venin', pas: 'vol', poids: 1.4 },
   ermitage_t7_up: { coup: 'souffle', pas: 'vol', poids: 1.5 },
-  fades_t1: { coup: 'taille', pas: 'marche', poids: 1.1 },
+  fades_t1: { coup: 'taille', pas: 'marche', poids: 1.1, face: true },
   fades_t1_up: { coup: 'griffes', pas: 'marche', poids: 1.2 },
   fades_t2: { coup: 'griffes', pas: 'marche', poids: 1.3 },
   fades_t3: { coup: 'linge', pas: 'marche' },
