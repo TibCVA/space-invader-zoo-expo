@@ -557,7 +557,7 @@ def dome(o, L, p, k, mat, teinte, cercle, tc, bandes):
 def coffre():
     c = Ouvrage('coffre-couvercle', 20)
     dome(c, 2.5, 1.6, 0.78, 'planche', 0xD88A48, 'fer', 0xA2AAB8, (-1.15, -0.45, 0.45, 1.15))
-    feuilles_mortes(c, [(-0.8, 0.68, 0.7, 5, 30), (-0.2, 0.7, 0.9, 12, 80), (-0.95, 0.52, 1.3, 45, 5), (0.7, 0.68, 0.6, -10, 140), (0.1, 0.5, 0.2, -40, 10)], 0.6)
+    feuilles_mortes(c, [(-0.8, 0.6, 1.15, 28, 30), (-0.95, 0.46, 1.38, 45, 5), (0.75, 0.58, 1.2, 32, 140)], 0.5)
     c.finir(mousse=0, crasse=0, portee=1.0, budget=900)
     o = Ouvrage('coffre', 20)
     caisson(o, 2.5, 1.05, 1.6, 'planche', 0xD88A48, 'fer', 0xA2AAB8)

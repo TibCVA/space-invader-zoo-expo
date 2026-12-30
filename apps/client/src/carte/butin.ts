@@ -11,8 +11,8 @@ export const cadre = { value: new THREE.Vector3(1280, 720, 1) };
 
 const FIN = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 const TRAITS = [
-  { couleur: 0xfff0c2, epais: 1.5 },
-  { couleur: 0x1c0f06, epais: 2.5 },
+  { couleur: 0xfff0c2, epais: 1.4 },
+  { couleur: 0x2a180b, epais: 2.3 },
 ] as const;
 
 const traits = new WeakMap<THREE.BufferGeometry, THREE.ShaderMaterial[]>();
@@ -111,6 +111,8 @@ export class Butin {
       for (const trait of traitsDe(m.geometry as THREE.BufferGeometry)) {
         const t = new THREE.Mesh(m.geometry as THREE.BufferGeometry, trait);
         t.userData['trait'] = true;
+        /* à la même profondeur, le dernier dessiné l'emporte : le sombre d'abord, le clair par-dessus */
+        t.renderOrder = trait.uniforms['uTrait']!.value === TRAITS[0].epais ? 1 : 0;
         t.raycast = () => undefined;
         m.add(t);
       }
