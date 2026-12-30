@@ -122,10 +122,11 @@ def draper(p, W, chef, os, fiche):
     W = np.where(corps[:, None], reste * (1 - h[:, None]) + pans * h[:, None], W); chef = np.where(corps & (h > .5), rang['jupe'], chef); return W, chef
 
 
-def nappes(t, f, os, Zf, Tf, voiles, H):
+def nappes(t, f, os, Zf, Tf, voiles, H, chair=()):
     """Une aile est trop mince pour rester entière dans la forme : elle devient une voile, tendue sur la peinture.
+    `chair` : le bras d'une aile, qui garde son épaisseur.
     Sa profondeur est une surface courbe et lisse, réglée sur ce que la forme en a gardé. Rend les faces du corps seul, et la voile."""
-    cotes = sorted({next(v for v in voiles if o['nom'].startswith(v)) for o in os if o['nom'].startswith(tuple(voiles))}); de = np.array([next((cotes.index(v) for v in cotes if o['nom'].startswith(v)), -1) for o in os])
+    cotes = sorted({next(v for v in voiles if o['nom'].startswith(v)) for o in os if o['nom'].startswith(tuple(voiles))}); de = np.array([next((cotes.index(v) for v in cotes if o['nom'].startswith(v)), -1) if o['nom'] not in chair else -1 for o in os])
     def a_qui(R):
         # ce qui est dans l'épaisseur du corps est au corps, si près que soit l'aile
         q = de[R.argmin(1)]; q[(R[:, de < 0].min(1) < 1.05) & (q >= 0)] = -1; return q
@@ -214,7 +215,7 @@ def monter(nom, ou, tri=9000, vue=None):
     voiles = fiche.get('voiles', ('aile_d', 'aile_g', 'cape')); voile = None
     if any(k.startswith(tuple(voiles)) for k in fiche['os']) and voiles:
         Zf, Tf = tracer(t, ef, H); sur = Zf.copy(); os0 = os_de(fiche, relief(np.where(Tf >= 0, sur, -9.), Tf >= 0, H))
-        corps, voile = nappes(t, ef, os0, Zf, Tf, voiles, H); k = np.unique(corps); n = np.full(len(t), -1); n[k] = np.arange(len(k)); t, ef = composantes(t[k], n[corps], .01)
+        corps, voile = nappes(t, ef, os0, Zf, Tf, voiles, H, fiche.get('chair', ())); k = np.unique(corps); n = np.full(len(t), -1); n[k] = np.arange(len(k)); t, ef = composantes(t[k], n[corps], .01)
     # d'aplomb : on défait le regard plongeant du peintre, seul son trois-quarts reste
     vers = lambda p: (p - T) @ A @ L.T
     g = vers(t)
