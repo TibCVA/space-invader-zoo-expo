@@ -66,6 +66,12 @@ def os_de(fiche, prof):
     for n, (parent, *pts) in fiche['os'].items():
         if n.endswith('!'): seg = [bout(a, b) for a, b in pts]; os.append(dict(nom=n[:-1], parent=parent, seg=seg, a=seg[0][0], b=seg[-1][1])); continue
         for i, (a, b) in enumerate(zip(pts[:-1], pts[1:])): os.append(dict(nom=n if i == 0 else f'{n}{i + 1}', parent=(parent if i == 0 else (n if i == 1 else f'{n}{i}')), seg=[bout(a, b)], a=J[a][0], b=J[b][0]))
+    # un os vient toujours après celui qui le porte
+    rangs, reste = [], os
+    while reste:
+        faits = {o['nom'] for o in rangs}; pris = [o for o in reste if o['parent'] is None or o['parent'] in faits]; assert pris, [(o['nom'], o['parent']) for o in reste]
+        rangs += pris[:1]; reste = [o for o in reste if o is not pris[0]]
+    os = rangs
     noms = [o['nom'] for o in os]
     for o in os:
         assert o['parent'] is None or o['parent'] in noms, (o['nom'], o['parent']); o['p'] = -1 if o['parent'] is None else noms.index(o['parent'])

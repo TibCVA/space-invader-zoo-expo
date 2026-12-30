@@ -147,11 +147,11 @@ export const COUPS = {
   },
   /** la pince de l'écrevisse */
   pince: {
-    'bassin.x': coup(-0.07, 0.15), 'bassin.p': coup(-0.12, 0.08), 'pince_d.t': coup(-0.35, 0.3), 'pince_d.p': coup(-0.5, 0.15), 'pince_d2.p': coup(-0.4, 0.2), 'doigt_d.p': [[0, 0], [0.3, -0.5], [0.42, 0.18], [0.6, 0.1], [0.95, 0]], 'pince_g.p': coup(-0.4, 0.3), 'tete.p': coup(-0.1, 0.1),
+    'bassin.x': coup(-0.07, 0.15), 'bassin.p': coup(-0.12, 0.08), 'pince_d.t': coup(-0.35, 0.3), 'pince_d.p': coup(-0.5, -0.06), 'pince_d2.p': coup(-0.4, -0.04), 'doigt_d.p': [[0, 0], [0.3, -0.5], [0.42, 0.18], [0.6, 0.1], [0.95, 0]], 'pince_g.p': coup(-0.4, 0.3), 'tete.p': coup(-0.1, 0.1),
   },
   /** le silure : tout le corps se jette, la gueule s'ouvre et claque */
   gueule: {
-    'bassin.x': coup(-0.06, 0.16), 'bassin.p': [[0, 0], [0.24, -0.22], [0.42, 0.12], [0.95, 0]], 'torse.p': coup(-0.12, 0.1), 'tete.p': coup(-0.2, 0.16), 'machoire.p': [[0, 0], [0.28, 0.5], [0.42, -0.1], [0.95, 0]], 'queue.p': coup(-0.2, 0.4), 'queue2.p': coup(-0.2, 0.4), 'bras_d.p': coup(0.3, -0.5), 'bras_g.p': coup(0.3, -0.5),
+    'bassin.x': coup(-0.06, 0.16), 'bassin.p': [[0, 0], [0.24, -0.22], [0.42, 0.12], [0.95, 0]], 'torse.p': coup(-0.12, 0.1), 'tete.p': coup(-0.2, 0.16), 'machoire.p': [[0, 0], [0.28, 0.5], [0.42, -0.1], [0.95, 0]], 'queue.p': coup(0.12, -0.16), 'queue2.p': coup(0.14, -0.2), 'bras_d.p': coup(0.15, -0.2), 'bras_g.p': coup(0.15, -0.2),
   },
   /** la lavandière : le linge tournoie et claque */
   linge: {

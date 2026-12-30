@@ -144,7 +144,8 @@ const SOUPLES: readonly (readonly [RegExp, readonly [raideur: number, poids: num
   /* une robe suit déjà les jambes : elle n'a pas de pente à elle */
   [/^jupe/, [12, 0.5]],
   [/^(manche|meche|criniere|barbe)/, [12, 0.6, 0.3]],
-  [/^(corde|ruban|antenne|flamme|fouet)/, [9, 0.3]],
+  [/^antenne/, [34, 0]],
+  [/^(corde|ruban|flamme|fouet)/, [9, 0.3]],
   [/^(lanterne|cloche|pendant|sac)/, [8, 0.6, 0.85]],
 ];
 const souple = (nom: string): readonly [number, number, number?] | null => SOUPLES.find(([r]) => r.test(nom))?.[1] ?? null;
