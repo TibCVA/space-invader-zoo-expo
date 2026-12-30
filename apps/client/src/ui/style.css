@@ -516,6 +516,7 @@ a{color:#ffd879}
   .pays>.consigne{right:72px}
   .consigne{bottom:auto;top:calc(68px + var(--ht));left:62px;right:8px;transform:none;padding:5px 12px;border-radius:12px;font-size:.88em;white-space:normal}
   .combat>.consigne{top:auto;bottom:calc(86px + var(--hb));left:8px}.visee.bande{left:8px;top:auto;bottom:calc(86px + var(--hb))}.visee.bande.haut{bottom:auto;top:calc(66px + var(--ht))}
+  .aide-troupes{gap:5px}.aide-troupes .btn{padding:6px 8px;font-size:.7em;letter-spacing:.02em}
   .cite-bas{flex-direction:column;align-items:stretch;gap:7px}.cite-bas #quitter-cite{flex:1}.garnisons{--t:calc((100vw - 92px)/8)}.garnisons .ligne>*{--t:calc((100vw - 92px)/8)!important}
   .cite-nom{top:calc(60px + var(--ht));left:0;right:0;text-align:center}.cite-nom>div{justify-content:center}
   .lots{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.lot{grid-template-rows:52px auto;padding:3px 2px 6px}.lot img{width:70px;height:70px;margin-top:-14px}.lot b{font-size:.66em;letter-spacing:-.02em;hyphens:auto;overflow-wrap:anywhere}.lot .cout,.lot .refus,.lot>.petit{display:none}.crans{top:3px;right:3px;gap:2px}.crans i{width:5px;height:5px}
@@ -585,7 +586,7 @@ a{color:#ffd879}
 
 /* une question posée passe avant un conseil : au téléphone, ils se partagent le même coin */
 body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.tresor) .presentations,body:has(.voile) .presentations,body:has(.fiche) .guide,body:has(.troupe) .guide,body:has(.tresor) .guide,body:has(.voile) .guide,body:has(.fin .tuile) .guide{display:none}
-.aide-troupes{display:flex;gap:8px;align-items:center;min-height:36px}.aide-troupes .btn{white-space:nowrap}.garnisons-corps{position:relative}
+.aide-troupes{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;min-height:36px}.crea.arrivee{animation:arriver .36s cubic-bezier(.2,1.4,.4,1)}@keyframes arriver{from{opacity:.2;transform:translateY(-14px) scale(1.12);filter:brightness(1.8)}}.aide-troupes .btn{white-space:nowrap}.garnisons-corps{position:relative}
 .aide-troupes.volante{position:absolute;left:0;bottom:calc(100% + 16px);padding:7px 12px;width:max-content;max-width:min(92vw,520px)}
 .abri{position:absolute;left:-5px;top:-5px;padding:2px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9b0,#d9a94c);border:1px solid #fff0c4;line-height:0;pointer-events:none}
 .retour{position:absolute;left:0;right:0;top:50%;translate:0 -70%;text-align:center;font:800 .82em/1.5 var(--texte);color:#ffd9c9;background:#5a1a14e6;border-block:1px solid #d98062;pointer-events:none}

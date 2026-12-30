@@ -41,7 +41,9 @@ import {
   commandeDequipement,
   delogePar,
   echangeDePiles,
+  passerEnFace,
   mainSurLeHeros,
+  type RangeeDArmee,
   herosAPortee,
   rangeesDArmee,
   bornerEmport,
@@ -811,5 +813,29 @@ describe('le livre de sorts d’aventure', () => {
     expect(offre.payable).toBe(false);
     const res = applyCommand(jeu, commandeDeSort(heros, offre, null), world);
     expect(res.ok).toBe(false);
+  });
+});
+
+describe('une troupe change de camp d’un seul clic', () => {
+  const sept = (l: (ArmyStack | null)[]): (ArmyStack | null)[] => Array.from({ length: 7 }, (_, i) => l[i] ?? null);
+  const rangees = (garnison: (ArmyStack | null)[], heros: (ArmyStack | null)[]): RangeeDArmee[] => [
+    { ref: { kind: 'garrison', uid: 't' }, titre: 'Garnison', piles: sept(garnison) },
+    { ref: { kind: 'hero', uid: 'h' }, titre: 'Héros', piles: sept(heros) },
+  ];
+  const p = (creature: string, count: number): ArmyStack => ({ creature, count });
+
+  it('rejoint ses semblables, sinon prend la première place libre', () => {
+    const r = rangees([p('granit_t1', 5), p('granit_t2', 3)], [null, p('granit_t1', 9)]);
+    expect(passerEnFace(r, 0, 1, 0)).toMatchObject({ quoi: 'commande', geste: 'fusionne', place: 1, commande: { type: 'SwapArmy', slotA: 0, slotB: 1 } });
+    expect(passerEnFace(r, 0, 1, 1)).toMatchObject({ quoi: 'commande', geste: 'deplace', place: 0 });
+    expect(passerEnFace(r, 0, 1, 4)).toEqual({ quoi: 'annule' });
+  });
+
+  it('dit pourquoi elle ne passe pas : plus de place, ou dernière troupe du héros', () => {
+    const plein = Array.from({ length: 7 }, (_, i) => p(`granit_t${i + 1}`, 1));
+    expect(passerEnFace(rangees([p('ermitage_t1', 5)], plein), 0, 1, 0).quoi).toBe('refus');
+    const seule = passerEnFace(rangees([], [p('granit_t1', 9)]), 1, 0, 0);
+    expect(seule.quoi === 'refus' && seule.raison).toMatch(/ne marche pas seul/);
+    expect(passerEnFace(rangees([], [p('granit_t1', 9), p('granit_t2', 1)]), 1, 0, 0).quoi).toBe('commande');
   });
 });

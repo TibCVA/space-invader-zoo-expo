@@ -1,8 +1,11 @@
-/** Déplacer, fusionner, échanger ou diviser des troupes : un clic pour prendre, un clic pour poser. */
+/**
+ * Les troupes de deux armées face à face : un clic, et la troupe change de camp. « Ranger » donne
+ * l'autre geste, le seul quand il n'y a qu'une armée : un clic pour prendre, un clic pour poser, et diviser.
+ */
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { CREATURES, HEROES } from '@auvergne/content';
 import type { ArmyStack, GameState } from '@auvergne/engine';
-import { bornerEmport, echangeDePiles, toutConfier, type PileDesignee, type RangeeDArmee } from '../screens/heros-actions.js';
+import { bornerEmport, echangeDePiles, passerEnFace, toutConfier, type PileDesignee, type RangeeDArmee } from '../screens/heros-actions.js';
 import { dispatch, poserNotice } from '../state/store.js';
 import { Bouton, Creature, Curseur, Fenetre, FicheCreature, Icon, sonner } from '../ui/bases.js';
 
@@ -12,6 +15,10 @@ export function Troupes({ g, rangees, tetes, verrou }: { g: GameState; rangees: 
   const [pris, prendre] = useState<PileDesignee | null>(null);
   const [division, diviser] = useState<{ de: PileDesignee; vers: PileDesignee; pile: ArmyStack } | null>(null);
   const [mode, setMode] = useState<'deplacer' | 'diviser'>('deplacer');
+  const [rangement, ranger] = useState(false);
+  const [arrivee, arriver] = useState<{ uid: string; slot: number; n: number } | null>(null);
+  const deux = rangees.length === 2 && !verrou;
+  const direct = deux && !rangement;
   const pileDe = (p: PileDesignee): ArmyStack | null => rangees.find((r) => r.ref.uid === p.ref.uid && r.ref.kind === p.ref.kind)?.piles[p.slot] ?? null;
 
   const poser = (de: PileDesignee, vers: PileDesignee, n?: number): void => {
@@ -24,8 +31,17 @@ export function Troupes({ g, rangees, tetes, verrou }: { g: GameState; rangees: 
       if (dispatch(e.commande).ok) sonner('recrutement');
     }
   };
-  const cliquer = (p: PileDesignee): void => {
+  const passer = (de: number, slot: number): void => {
+    const e = passerEnFace(rangees, de, 1 - de, slot);
+    if (e.quoi === 'refus') poserNotice(e.raison);
+    else if (e.quoi === 'commande' && dispatch(e.commande).ok) {
+      sonner('recrutement');
+      arriver((x) => ({ uid: rangees[1 - de]!.ref.uid, slot: e.place ?? 0, n: (x?.n ?? 0) + 1 }));
+    }
+  };
+  const cliquer = (p: PileDesignee, rangee: number): void => {
     if (verrou) return;
+    if (direct) return passer(rangee, p.slot);
     const pile = pileDe(p);
     if (!pris) {
       if (pile) {
@@ -40,7 +56,6 @@ export function Troupes({ g, rangees, tetes, verrou }: { g: GameState; rangees: 
     else poser(pris, p);
   };
   const source = pris ? pileDe(pris) : null;
-  const deux = rangees.length === 2 && !verrou;
   const nomDe = (i: number): string => {
     const r = rangees[i]!.ref;
     return r.kind === 'hero' ? (HEROES[g.heroes[r.uid]?.def ?? '']?.name ?? 'ce héros') : 'la garnison';
@@ -59,18 +74,36 @@ export function Troupes({ g, rangees, tetes, verrou }: { g: GameState; rangees: 
           <div className="armee">
             {Array.from({ length: 7 }, (_, k) => {
               const p = { ref: r.ref, slot: k };
-              return <Creature key={k} pile={r.piles[k] ?? null} choisi={meme(pris, p)} onClick={() => cliquer(p)} aide={r.piles[k] ? <FicheCreature id={r.piles[k]!.creature} compte={r.piles[k]!.count} /> : pris ? 'Poser ici' : `${r.titre} : place libre`} />;
+              const pile = r.piles[k] ?? null;
+              const neuve = arrivee && arrivee.slot === k && arrivee.uid === r.ref.uid ? arrivee.n : 0;
+              return (
+                <Creature
+                  key={`${k}.${neuve}`}
+                  pile={pile}
+                  choisi={meme(pris, p)}
+                  classe={neuve ? 'arrivee' : ''}
+                  onClick={() => cliquer(p, i)}
+                  aide={pile ? <><FicheCreature id={pile.creature} compte={pile.count} />{direct ? <div className="petit ton-or">Un clic : elle passe à {nomDe(1 - i)}.</div> : null}</> : pris ? 'Poser ici' : `${r.titre} : place libre`}
+                />
+              );
             })}
           </div>
         </div>
       ))}
       {deux && !source ? (
         <div className="aide-troupes">
-          {[[0, 1], [1, 0]].map(([de, vers]) => (
-            <Bouton key={de} taille="mini" inactif={toutConfier(rangees, de!, vers!).length ? false : 'Rien à faire passer.'} onClick={() => confier(de!, vers!)}>
-              Tout à {nomDe(vers!)}
-            </Bouton>
-          ))}
+          {direct ? (
+            [[0, 1], [1, 0]].map(([de, vers]) => (
+              <Bouton key={de} taille="mini" inactif={toutConfier(rangees, de!, vers!).length ? false : 'Rien à faire passer.'} onClick={() => confier(de!, vers!)}>
+                Tout à {nomDe(vers!)}
+              </Bouton>
+            ))
+          ) : (
+            <span className="petit">Touchez une troupe, puis sa nouvelle place.</span>
+          )}
+          <Bouton taille="mini" genre={rangement ? 'or' : ''} aide="Changer l’ordre des troupes, en échanger deux, ou en diviser une." onClick={() => ranger(!rangement)}>
+            {rangement ? 'C’est rangé' : 'Ranger'}
+          </Bouton>
         </div>
       ) : null}
       {source ? (

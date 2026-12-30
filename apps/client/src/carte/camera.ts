@@ -95,6 +95,14 @@ export class CameraStrategie {
     });
   }
 
+  /** Ce point est-il déjà sous nos yeux, ou en passe de l'être ? De très haut, on ne le voit pas. */
+  tient(x: number, z: number): boolean {
+    const { x0, x1, z0, z1 } = this.bornes;
+    const vise = this.vol?.vers ?? this.cible;
+    const ecart = Math.hypot(THREE.MathUtils.clamp(vise.x, x0, x1) - THREE.MathUtils.clamp(x, x0, x1), THREE.MathUtils.clamp(vise.z, z0, z1) - THREE.MathUtils.clamp(z, z0, z1));
+    return ecart < 1.8 && (this.vol?.r1 ?? this.recul) < 30;
+  }
+
   private borner(): void {
     const b = this.bornes;
     this.voulu.x = THREE.MathUtils.clamp(this.voulu.x, b.x0, b.x1);

@@ -593,6 +593,24 @@ export function commandeDeSort(
   };
 }
 
+/** Où une troupe irait se ranger dans l'armée d'en face : avec ses semblables, sinon à la première place libre ; -1 quand il n'y en a plus. */
+function placeEnFace(piles: readonly (ArmyStack | null)[], creature: ArmyStack['creature']): number {
+  const jumelle = piles.findIndex((p) => p?.creature === creature);
+  return jumelle >= 0 ? jumelle : Array.from({ length: 7 }, (_, i) => piles[i] ?? null).indexOf(null);
+}
+
+/** Faire passer une troupe entière d'une rangée à l'autre, d'un seul geste. */
+export function passerEnFace(rangees: readonly RangeeDArmee[], de: number, vers: number, slot: number): Echange & { readonly place?: number } {
+  const [a, b] = [rangees[de], rangees[vers]];
+  const pile = a?.piles[slot];
+  if (!a || !b || !pile) return { quoi: 'annule' };
+  const place = placeEnFace(b.piles, pile.creature);
+  if (place < 0) return { quoi: 'refus', raison: 'Plus une place en face : sept troupes, pas une de plus. « Ranger » permet d’en échanger deux.' };
+  const e = echangeDePiles(rangees, { ref: a.ref, slot }, { ref: b.ref, slot: place });
+  if (e.quoi === 'commande' && e.videLeHeros) return { quoi: 'refus', raison: 'Un héros ne marche pas seul : laissez-lui au moins une troupe.' };
+  return { ...e, place };
+}
+
 /** Tout faire passer d'une rangée à l'autre : on fond ce qui se ressemble, on remplit les places vides, et un héros garde toujours une troupe. */
 export function toutConfier(rangees: readonly RangeeDArmee[], de: number, vers: number): Command[] {
   const l = rangees.map((r) => ({ ...r, piles: [...r.piles] }));
@@ -602,8 +620,7 @@ export function toutConfier(rangees: readonly RangeeDArmee[], de: number, vers: 
   for (let k = 0; k < 7; k += 1) {
     const pile = a.piles[k];
     if (!pile) continue;
-    const jumelle = b.piles.findIndex((p) => p?.creature === pile.creature);
-    const place = jumelle >= 0 ? jumelle : Array.from({ length: 7 }, (_, i) => b.piles[i] ?? null).indexOf(null);
+    const place = placeEnFace(b.piles, pile.creature);
     if (place < 0) continue;
     const e = echangeDePiles(l, { ref: a.ref, slot: k }, { ref: b.ref, slot: place });
     if (e.quoi !== 'commande' || e.videLeHeros) continue;

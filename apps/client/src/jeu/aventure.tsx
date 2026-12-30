@@ -190,7 +190,7 @@ export function EcranAventure(): ReactElement | null {
           <div className="tuile rang" aria-label="Vos héros">
             {joueur.heroes.map((u) => {
               const x = g.heroes[u];
-              return x ? <Jeton key={u} h={x} g={g} actif={u === (mien ?? tombe)?.uid} /> : null;
+              return x ? <Jeton key={u} h={x} g={g} actif={u === (mien ?? tombe)?.uid} fiche={() => setVolet('heros')} /> : null;
             })}
           </div>
           <div className="tuile rang" aria-label="Vos cités">
@@ -238,6 +238,15 @@ function choisirHeros(u: HeroUid): void {
   selectionner({ kind: 'heros', uid: u });
   regie().carte?.choisir(u, true);
   regie().parler(u, 'salut');
+}
+
+/** Son portrait : la caméra revient d'abord sur lui ; quand elle y est déjà, on ouvre sa fiche. */
+function toucherPortrait(h: HeroInstance, actif: boolean, fiche: () => void): void {
+  if (!actif) return choisirHeros(h.uid);
+  const c = regie().carte;
+  if (!c || c.tient(h.at)) return fiche();
+  sonner('clic');
+  regie().regarder(h.at, c.recul > 26 ? 15 : undefined);
 }
 
 function partir(): void {
@@ -545,7 +554,7 @@ function BoutonTroupe({ h }: { h: HeroInstance }): ReactElement {
 
 /* ───────────────── Jetons de droite ───────────────── */
 
-function Jeton({ h, g, actif }: { h: HeroInstance; g: GameState; actif: boolean }): ReactElement {
+function Jeton({ h, g, actif, fiche }: { h: HeroInstance; g: GameState; actif: boolean; fiche: () => void }): ReactElement {
   const d = HEROES[h.def];
   const s = heroStats(g, h);
   const retour = h.downUntilTurn > g.turn ? h.downUntilTurn : 0;
@@ -556,7 +565,7 @@ function Jeton({ h, g, actif }: { h: HeroInstance; g: GameState; actif: boolean 
         niveau={h.level}
         couleur={couleurDe(h.owner)}
         taille={undefined}
-        onClick={() => (retour ? selectionner({ kind: 'heros', uid: h.uid }) : actif ? regie().regarder(h.at) : choisirHeros(h.uid))}
+        onClick={() => (retour ? selectionner({ kind: 'heros', uid: h.uid }) : toucherPortrait(h, actif, fiche))}
         aide={
           <>
             <strong>{d?.name}</strong>
@@ -638,7 +647,7 @@ function BarreHeros({ g, h, aMoi, chemin, ouvrir, telephone }: { g: GameState; h
   return (
     <div className="tuile barre-heros" id="barre-heros" ref={mesurerBarre}>
       {parole?.heros === h.uid ? <p key={parole.clef} className="parole" role="status">{parole.texte}</p> : null}
-      <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} onClick={() => ouvrir('heros')} aide="Ouvrir la fiche du héros (I)" />
+      <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} onClick={() => toucherPortrait(h, true, () => ouvrir('heros'))} aide={<><strong>{d?.name}</strong><div className="petit">Un clic : la carte revient sur lui. Un second : sa fiche (I).</div></>} />
       <div className="qui">
         <h3>{d?.name}</h3>
         <div className="petit doux un-ligne">{d?.title}</div>

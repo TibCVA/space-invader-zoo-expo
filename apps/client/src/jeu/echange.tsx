@@ -51,7 +51,7 @@ function Rencontre({ g, a, b }: { g: GameState; a: HeroInstance; b: HeroInstance
   return (
     <Fenetre titre={`${nom(a)} et ${nom(b)}`} large={760} onFermer={fermer} pied={<Bouton id="fin-echange" genre="or" onClick={fermer}>Chacun sa route</Bouton>}>
       <div className="echange">
-        <p className="conte petit">{b.inTown ? `${nom(b)} a déjà pris la chambre, et il n’y en a qu’une. Alors on s’arrange sur le pas de la porte.` : 'On se retrouve au bord du chemin. On compare les bottes, puis les troupes.'}</p>
+        <p className="conte petit">{b.inTown ? `${nom(b)} a déjà pris la chambre, et il n’y en a qu’une. Alors on s’arrange sur le pas de la porte.` : 'On se retrouve au bord du chemin. On compare les bottes, puis les troupes.'} Touchez une troupe : elle change de camp.</p>
         <Troupes
           g={g}
           rangees={[a, b].map((h) => ({ ref: { kind: 'hero', uid: h.uid }, titre: `Troupe de ${nom(h)}`, piles: h.army }))}

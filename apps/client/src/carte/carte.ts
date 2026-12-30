@@ -161,6 +161,11 @@ export class Carte {
     if (!this.sousLesYeux(at) && !(await this.aller(etageDe(this.monde, at), at).catch(() => false))) return;
     await this.ici.cam.voler(x, z - ligneDe(this.monde, this.etage), recul, duree);
   }
+  /** La caméra est-elle déjà sur cette case, ou en chemin vers elle ? */
+  tient(at: MapCoord): boolean {
+    const c = this.local(at);
+    return this.sousLesYeux(at) && this.ici.cam.tient(c.col + 0.5, c.row + 0.5);
+  }
   interrompre(): void {
     this.ici.cam.interrompre();
   }
