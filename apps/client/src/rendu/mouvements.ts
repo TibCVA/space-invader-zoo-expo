@@ -9,28 +9,33 @@ const { sin, cos, PI, abs, max, min, floor, hypot } = Math;
 const doux = (t: number): number => t * t * (3 - 2 * t);
 const entre = (x: number, a: number, b: number): number => doux(min(1, max(0, (x - a) / (b - a))));
 
-/** Des instants (0 à 1) et leurs valeurs. */
-type Portee = readonly (readonly [number, number])[];
+/** Des instants (0 à 1) et leurs valeurs ; pour une direction, combien on y tient. */
+type Portee = readonly (readonly [instant: number, valeur: number, poids?: number])[];
 /**
- * `os.p` penche vers l'avant, `os.t` tourne vers sa gauche, `os.r` roule sur sa droite, `os.v` vrille ;
+ * `os.a` le pointe : 0 droit devant, un quart de tour vers le sol, moins un quart vers le ciel ; `os.p` penche vers l'avant, `os.t` tourne vers sa gauche, `os.r` roule sur sa droite, `os.v` vrille ;
  * `os.x` avance, `os.y` monte, `os.z` va vers sa droite ; `>membre.x|y|z` déplace le but d'un pied ou d'une main, `>membre.q` pique la pointe du pied.
  */
 export type Partition = Readonly<Record<string, Portee>>;
 
-export function lire(p: Portee, k: number): number {
+export function lire(p: Portee, k: number, quoi: 1 | 2 = 1): number {
   let i = 0;
   while (i < p.length && p[i]![0] <= k) i++;
-  if (!i) return p[0]![1];
+  if (!i) return p[0]![quoi] ?? 0;
   const [a, b] = [p[i - 1]!, p[i]];
-  return b ? a[1] + (b[1] - a[1]) * doux((k - a[0]) / (b[0] - a[0])) : a[1];
+  const x = a[quoi] ?? 0;
+  return b ? x + ((b[quoi] ?? 0) - x) * doux((k - a[0]) / (b[0] - a[0])) : x;
 }
 
 export function jouerPartition(s: Squelette, p: Partition, k: number, force = 1): void {
   for (const clef in p) {
-    const v = lire(p[clef]!, k) * force;
-    if (!v) continue;
     const point = clef.length - 2;
     const [nom, quoi] = [clef.slice(0, point), clef[point + 1]];
+    if (quoi === 'a') {
+      s.pointer(nom, lire(p[clef]!, k), lire(p[clef]!, k, 2) * force);
+      continue;
+    }
+    const v = lire(p[clef]!, k) * force;
+    if (!v) continue;
     if (nom[0] === '>') {
       const m = nom.slice(1);
       if (quoi === 'q') {
@@ -47,6 +52,8 @@ export function jouerPartition(s: Squelette, p: Partition, k: number, force = 1)
 
 /** Un élan pris jusqu'à `e`, porté au contact `c`, tenu un instant, puis rendu. */
 const coup = (elan: number, frappe: number, e = 0.24, c = 0.4, tenu = 0.54, fin = 0.95): Portee => [[0, 0], [e, elan], [c, frappe], [tenu, frappe * 0.92], [fin, 0]];
+/** Un bras ou une arme qui vise : l'élan, la frappe, le retour à sa place. */
+const vise = (elan: number, frappe: number, e = 0.27, c = 0.41, tenu = 0.56, fin = 0.95, poids = 1): Portee => [[0, elan, 0], [e, elan, poids], [c, frappe, poids], [tenu, frappe, poids * 0.95], [fin, frappe, 0]];
 const pas = (loin: number, de = 0.2, a = 0.4, re = 0.62, fin = 0.9): Portee => [[de, 0], [a, loin], [re, loin], [fin, 0]];
 const leve = (haut: number, de = 0.2, a = 0.4, re = 0.62, fin = 0.9): Portee => [[de, 0], [(de + a) / 2, haut], [a, 0], [re, 0], [(re + fin) / 2, haut * 0.6], [fin, 0]];
 
@@ -55,37 +62,37 @@ export const COUPS = {
   /** la fourche, la pique, l'épieu, tenus à deux mains : on recule, puis tout le corps pousse derrière la pointe */
   estoc: {
     'bassin.x': coup(-0.05, 0.13), 'bassin.y': coup(-0.02, -0.035), 'bassin.t': coup(-0.12, 0.16), 'torse.p': coup(-0.13, 0.2), 'torse.t': coup(-0.24, 0.34), 'cou.t': coup(0.2, -0.32), 'cou.p': coup(0.06, -0.12),
-    'arme.x': coup(-0.09, 0.17), 'arme.t': coup(0.1, -0.3), 'arme.p': coup(-0.05, 0.06), '>pied_g.x': pas(0.11), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.5),
+    'arme.x': coup(-0.09, 0.17), 'arme.t': coup(0.1, -0.3), 'arme.a': vise(-0.12, 0.06, 0.24, 0.4, 0.54, 0.95, 0.7), '>pied_g.x': pas(0.11), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.5),
   },
   /** le pic, la masse, le battoir : levé loin derrière la tête, abattu */
   taille: {
     'bassin.x': coup(-0.05, 0.11), 'bassin.y': coup(0.02, -0.06), 'torse.p': coup(-0.24, 0.42), 'torse.t': coup(-0.22, 0.26), 'cou.p': coup(0.12, -0.2),
-    'arme.p': coup(-1.15, 0.75, 0.27, 0.41), 'arme.y': coup(0.13, -0.05), 'arme.x': coup(-0.05, 0.1), 'bras_d.p': coup(0.0, 0), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.45),
+    'arme.a': vise(-2, 0.28), 'arme.y': coup(0.13, -0.02), 'arme.x': coup(-0.05, 0.1), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.45),
   },
   /** à une main : le bras de l'arme passe par-dessus l'épaule */
   masse: {
     'bassin.x': coup(-0.05, 0.12), 'bassin.y': coup(0.01, -0.045), 'torse.p': coup(-0.18, 0.34), 'torse.t': coup(-0.3, 0.4), 'cou.t': coup(0.2, -0.3), 'cou.p': coup(0.08, -0.16),
-    'bras_d.p': coup(0.9, -0.75, 0.27, 0.41), 'avant_d.p': coup(0.7, -0.45, 0.27, 0.41), 'main_d.p': coup(0.4, -0.5, 0.29, 0.43), 'bras_g.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
+    'bras_d.a': vise(-2.5, 0.35), 'avant_d.a': vise(-1.9, 0.15, 0.28, 0.41), 'main_d.a': vise(-2.7, 0.45, 0.29, 0.42), 'bras_g.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
   },
   masse_g: {
     'bassin.x': coup(-0.05, 0.12), 'bassin.y': coup(0.01, -0.045), 'torse.p': coup(-0.2, 0.36), 'torse.t': coup(0.3, -0.36), 'cou.t': coup(-0.2, 0.28), 'cou.p': coup(0.08, -0.16),
-    'bras_g.p': coup(0.9, -0.7, 0.27, 0.41), 'avant_g.p': coup(0.6, -0.4, 0.27, 0.41), 'main_g.p': coup(0.4, -0.5, 0.29, 0.43), 'bras_d.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
+    'bras_g.a': vise(-2.4, 0.35), 'avant_g.a': vise(-1.8, 0.15, 0.28, 0.41), 'main_g.a': vise(-2.5, 0.5, 0.29, 0.42), 'bras_d.p': coup(-0.3, 0.35), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.45),
   },
   /** deux mains griffues, l'une après l'autre */
   griffes: {
     'bassin.x': coup(-0.07, 0.17), 'bassin.y': coup(-0.06, 0.01), 'torse.p': coup(-0.12, 0.42), 'torse.t': [[0, 0], [0.22, -0.4], [0.4, 0.5], [0.56, -0.25], [0.95, 0]], 'cou.p': coup(0.1, -0.25), 'cou.t': [[0, 0], [0.22, 0.28], [0.4, -0.35], [0.56, 0.18], [0.95, 0]],
-    'bras_d.p': coup(0.7, -1.25), 'avant_d.p': coup(-0.5, 0.35), 'bras_g.p': [[0, 0], [0.4, 0.5], [0.56, -1.1], [0.95, 0]], 'avant_g.p': [[0, 0], [0.4, -0.4], [0.56, 0.3], [0.95, 0]], 'machoire.p': coup(0.3, 0.1),
+    'bras_d.a': vise(-2.6, 0.5, 0.24, 0.4), 'avant_d.a': vise(-1.4, 0.35, 0.25, 0.41), 'main_d.a': vise(-0.9, 0.8, 0.26, 0.43), 'bras_g.a': vise(-2.1, 0.45, 0.4, 0.55, 0.66), 'avant_g.a': vise(-1.2, 0.3, 0.41, 0.56, 0.66), 'main_g.a': vise(-0.8, 0.8, 0.42, 0.58, 0.66), 'machoire.p': coup(0.3, 0.1),
     '>pied_g.x': pas(0.14), '>pied_g.y': leve(0.08), '>pied_d.q': coup(0, 0.55),
   },
   /** un poing de pierre, lourd à lever */
   poing: {
     'bassin.x': coup(-0.05, 0.08, 0.27), 'bassin.y': coup(0.015, -0.05, 0.27), 'bassin.t': coup(0.12, -0.16, 0.27), 'torse.p': coup(-0.22, 0.36, 0.27), 'torse.t': coup(0.3, -0.4, 0.27), 'torse.r': coup(0.08, -0.05, 0.27), 'cou.t': coup(-0.2, 0.3, 0.27),
-    'bras_g.p': coup(-1.7, -0.45, 0.29, 0.41), 'avant_g.p': coup(-0.5, 0.35, 0.29, 0.41), 'bras_d.p': coup(-0.35, 0.5, 0.27), '>pied_g.x': pas(0.08), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.25),
+    'bras_g.a': vise(-1.9, 0.6, 0.29, 0.41), 'avant_g.a': vise(-2.3, 0.75, 0.29, 0.41), 'bras_d.p': coup(-0.35, 0.5, 0.27), '>pied_g.x': pas(0.08), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.25),
   },
   /** la pierre levée à bout de bras, abattue */
   roc: {
     'bassin.x': coup(-0.05, 0.08, 0.27), 'bassin.y': coup(0.02, -0.06, 0.27), 'torse.p': coup(-0.26, 0.46, 0.27), 'torse.t': coup(0.18, -0.34, 0.27), 'cou.p': coup(0.1, -0.2, 0.27),
-    'bras_g.p': coup(0.5, -1.3, 0.28, 0.41), 'avant_g.p': coup(0.35, -0.7, 0.28, 0.41), 'bras_d.p': coup(-0.3, 0.4, 0.27), '>pied_g.x': pas(0.08), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.25),
+    'bras_g.a': vise(-1.9, 0.45, 0.28, 0.41), 'avant_g.a': vise(-2.2, 0.6, 0.28, 0.41), 'bras_d.p': coup(-0.3, 0.4, 0.27), '>pied_g.x': pas(0.08), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.25),
   },
   /** ramassé, un bond, les crocs */
   morsure: {
@@ -110,7 +117,7 @@ export const COUPS = {
   },
   /** un cavalier qui frappe de haut : le sabre, le fouet */
   sabre: {
-    'bassin.x': coup(-0.04, 0.13), 'bassin.p': [[0, 0], [0.22, -0.2], [0.42, 0.06], [0.95, 0]], 'bassin.y': [[0, 0], [0.22, 0.03], [0.42, -0.015], [0.95, 0]], 'tronc.p': coup(-0.2, 0.36), 'tronc.t': coup(-0.3, 0.34), 'chef.p': coup(0.1, -0.2), 'haut_d.p': coup(0.5, -1.3), 'poing_d.p': coup(0.4, -0.55, 0.26, 0.42), 'arme.p': coup(-0.3, 0.6, 0.26, 0.42),
+    'bassin.x': coup(-0.04, 0.13), 'bassin.p': [[0, 0], [0.22, -0.2], [0.42, 0.06], [0.95, 0]], 'bassin.y': [[0, 0], [0.22, 0.03], [0.42, -0.015], [0.95, 0]], 'tronc.p': coup(-0.2, 0.36), 'tronc.t': coup(-0.3, 0.34), 'chef.p': coup(0.1, -0.2), 'haut_d.a': vise(-2.3, 0.4, 0.25, 0.41), 'poing_d.a': vise(-2.4, 0.55, 0.26, 0.42),
     '>pied_ad.x': pas(0.13, 0.12, 0.4), '>pied_ad.y': [[0.1, 0], [0.24, 0.15], [0.4, 0], [0.62, 0], [0.76, 0.03], [0.9, 0]], '>pied_ag.x': pas(0.15, 0.14, 0.42), '>pied_ag.y': [[0.12, 0], [0.27, 0.17], [0.42, 0], [0.66, 0], [0.8, 0.03], [0.92, 0]], '>pied_rd.q': coup(0, 0.4), '>pied_rg.q': coup(0, 0.4),
   },
   /** le griffon : les ailes se lèvent, il se dresse, bec et serres retombent */
@@ -144,7 +151,7 @@ export const COUPS = {
   /** la lavandière : le linge tournoie et claque */
   linge: {
     'bassin.x': coup(-0.05, 0.11), 'bassin.y': coup(0.01, -0.04), 'torse.p': coup(-0.18, 0.34), 'torse.t': coup(-0.35, 0.42), 'cou.t': coup(0.25, -0.3), 'cou.p': coup(0.08, -0.16),
-    'arme.p': coup(-0.8, 1.2, 0.27, 0.41), 'arme.y': coup(0.05, -0.06), 'arme.x': coup(-0.05, 0.12), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.4),
+    'arme.a': vise(-2, 0.35), 'arme.y': coup(0.08, -0.02), 'arme.x': coup(-0.05, 0.12), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.4),
   },
 } satisfies Record<string, Partition>;
 export type Coup = keyof typeof COUPS;
@@ -161,7 +168,7 @@ const TIRS = {
   /** la main lance : l'aiguillée, la pierre, la gaude */
   jet: {
     'torse.p': [[0, 0], [0.3, -0.16], [0.5, 0.24], [0.64, 0.2], [1, 0]], 'torse.t': [[0, 0], [0.3, 0.3], [0.5, -0.32], [0.64, -0.26], [1, 0]], 'cou.t': [[0, 0], [0.3, -0.2], [0.5, 0.22], [1, 0]], 'bassin.x': [[0, 0], [0.3, -0.04], [0.5, 0.06], [1, 0]],
-    'bras_g.p': [[0, 0], [0.3, 0.8], [0.5, -0.55], [0.66, -0.3], [1, 0]], 'avant_g.p': [[0, 0], [0.3, -0.7], [0.5, 0.2], [1, 0]], 'bras_d.p': [[0, 0], [0.3, -0.3], [0.5, 0.35], [1, 0]], '>pied_g.x': pas(0.06, 0.26, 0.46), '>pied_g.y': leve(0.04, 0.26, 0.46),
+    'bras_g.a': vise(-2.6, -0.1, 0.3, 0.5, 0.64, 1), 'avant_g.a': vise(-1.9, 0.05, 0.3, 0.51, 0.66, 1), 'main_g.a': vise(-2.4, 0.1, 0.32, 0.52, 0.66, 1), 'bras_d.p': [[0, 0], [0.3, -0.3], [0.5, 0.35], [1, 0]], '>pied_g.x': pas(0.06, 0.26, 0.46), '>pied_g.y': leve(0.04, 0.26, 0.46),
   },
 } satisfies Record<string, Partition>;
 export type Tir = keyof typeof TIRS;
@@ -309,7 +316,7 @@ export function relever(s: Squelette, c: Caractere, sol: Readonly<Record<string,
     pieds.push({ nom, phase: rythme[nom] ?? 0, avance: d[0] * s.avant[0] + d[1] * s.avant[2], haut, terre: pose ? m.repos[1] - haut : s.gros[i]! * 0.5, long: long * cos(juste), repli: juste - pente, replicanon: m.pied === m.bout ? 0 : 1.6 - s.pente(m.bout), arriere, canon: devant ? min(1, (long / patte) * 2.2) : 0 });
   }
   const nature = quatre ? 'pattes' : s.a('bras_d') ? 'bras' : s.a('cuisse_d') ? 'pattes' : 'reptile';
-  return { s, nature, pieds, pattes: [...s.rang.keys()].filter((n) => /^patte_[a-z]$/.test(n)), patte, foulee: patte * (c.pas === 'galop' ? 1.25 : c.pas === 'marche' ? 0.8 : 0.95), monte: max(-0.08, monte), deuxMains: portee, gisant: nature === 'bras' ? { roule: -0.35, penche: -1.5 } : { roule: -1.45, penche: 0 } };
+  return { s, nature, pieds, pattes: [...s.rang.keys()].filter((n) => /^patte_[a-z]$/.test(n)), patte, foulee: patte * (c.pas === 'galop' ? 1.25 : c.pas === 'marche' ? 0.8 : 0.95), monte: max(-0.08, monte), deuxMains: portee, gisant: nature === 'bras' ? { roule: -0.35, penche: -1.5 } : nature === 'pattes' ? { roule: -1.45, penche: 0 } : { roule: -0.3, penche: 0 } };
 }
 
 /** La part du pas où le pied porte. */

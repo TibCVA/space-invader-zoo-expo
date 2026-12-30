@@ -117,7 +117,12 @@ interface Souple {
 
 const [T1, T2, T3]: [V3, V3, V3] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 const Q1: Quat = [0, 0, 0, 1];
-const QT = new Float32Array(4);
+const [QT, QU, QP] = [new Float32Array(4), new Float32Array(4), new Float32Array(4)];
+
+/** Ce qu'une main peut tenir. */
+const OUTILS = /^(arme|battoir|sceptre|roc|aiguille|arc)$/;
+/** Ce qui ne se couche pas de lui-même quand le corps tombe : c'est rivé à autre chose. */
+const RIVES = /^(machoire|crete|cornes|bois|chandelle|enclume|bourg|bolets|hotte|carquois|ecu|etrier|benne|doigt|nageoire|bec)/;
 
 export class Squelette {
   readonly n: number;
@@ -137,6 +142,8 @@ export class Squelette {
   readonly sortie: Float32Array;
   readonly membres = new Map<string, Membre>();
   private readonly souples: (Souple | null)[];
+  /** les armes : leur pointe ne s'enfonce pas dans le sol */
+  private readonly armes: Uint8Array;
   readonly avant: V3;
   readonly droite: V3;
   /** de combien le corps s'est déplacé depuis la dernière image, dans le repère du modèle */
@@ -160,6 +167,7 @@ export class Squelette {
     this.fixe = new Uint8Array(n);
     this.sortie = new Float32Array(n * 12);
     os.forEach((o, i) => this.rang.set(o[0], i));
+    this.armes = Uint8Array.from(os, (o) => (OUTILS.test(o[0]) ? 1 : 0));
     this.souples = os.map((o, i) => {
       const s = souple(o[0]);
       if (!s) return null;
@@ -225,6 +233,39 @@ export class Squelette {
     this.ajouter(i, v[0], v[1], v[2], angle);
   }
 
+  /**
+   * Pointe un os dans une direction, quelle que soit la pose de départ : 0 droit devant, un quart de tour vers le sol,
+   * moins un quart vers le ciel. Une main pointe ce qu'elle tient. `force` : quelle part du chemin.
+   */
+  pointer(nom: string, angle: number, force: number): void {
+    const i = this.rang.get(nom);
+    if (i === undefined || force <= 0) return;
+    const { local, parent, tete, fin, avant: a, droite: d } = this;
+    let j = i;
+    for (let n = i + 1; n < this.n; n++) if (this.armes[n] && parent[n] === i) j = n;
+    QP.set([0, 0, 0, 1]);
+    for (let o = parent[i]!; o >= 0; o = parent[o]!) {
+      multiplier(local, o * 4, QP, 0, QT, 0);
+      QP.set(QT);
+    }
+    multiplier(QP, 0, local, i * 4, QU, 0);
+    norme(tourner(QU, 0, fin[j * 3]! - tete[j * 3]!, fin[j * 3 + 1]! - tete[j * 3 + 1]!, fin[j * 3 + 2]! - tete[j * 3 + 2]!, T1));
+    const cote = (T1[0] * d[0] + T1[2] * d[2]) * 0.55;
+    const plat = sqrt(1 - cote * cote);
+    T2[0] = plat * cos(angle) * a[0] + cote * d[0];
+    T2[1] = -plat * sin(angle);
+    T2[2] = plat * cos(angle) * a[2] + cote * d[2];
+    vers(T1, T2, Q1);
+    const f = min(1, force);
+    const l = 1 / hypot(Q1[0] * f, Q1[1] * f, Q1[2] * f, 1 - f + Q1[3] * f);
+    for (let k = 0; k < 4; k++) Q1[k] = (k === 3 ? 1 - f + Q1[3] * f : Q1[k]! * f) * l;
+    /* la même rotation, vue du parent */
+    multiplier(Q1, 0, QU, 0, QT, 0);
+    for (let k = 0; k < 3; k++) QP[k]! *= -1;
+    multiplier(QP, 0, QT, 0, QU, 0);
+    local.set(QU, i * 4);
+  }
+
   private ajouter(i: number, x: number, y: number, z: number, angle: number): void {
     const s = sin(angle / 2);
     Q1[0] = x * s;
@@ -264,12 +305,66 @@ export class Squelette {
       } else {
         const [o3, o4] = [o * 3, o * 4];
         tourner(q, o4, tete[i3]! - tete[o3]! + glisse[i3]!, tete[i3 + 1]! - tete[o3 + 1]! + glisse[i3 + 1]!, tete[i3 + 2]! - tete[o3 + 2]! + glisse[i3 + 2]!, T1);
-        for (let k = 0; k < 3; k++) p[i3 + k] = p[o3 + k]! + T1[k]!;
+        if (fixe[i] !== 2) for (let k = 0; k < 3; k++) p[i3 + k] = p[o3 + k]! + T1[k]!;
         if (!fixe[i]) multiplier(q, o4, local, i4, q, i4);
       }
+      if (this.armes[i]) this.retenir(i);
       const s = dt >= 0 ? this.souples[i] : null;
       if (s) this.trainer(s, dt);
     }
+  }
+
+  /** Une arme qui viserait sous terre se relève jusqu'au ras du sol. */
+  private retenir(i: number): void {
+    const { q, p, fin, tete, gros } = this;
+    tourner(q, i * 4, fin[i * 3]! - tete[i * 3]!, fin[i * 3 + 1]! - tete[i * 3 + 1]!, fin[i * 3 + 2]! - tete[i * 3 + 2]!, T1);
+    if (p[i * 3 + 1]! + T1[1] >= gros[i]!) return;
+    this.incliner(i, (gros[i]! - p[i * 3 + 1]!) / max(1e-6, hypot(...T1)), 1);
+  }
+
+  /** Tourne un os (sa direction est dans T1) pour que sa montée devienne `but`, d'une part `k` du chemin. La rotation reste dans Q1. */
+  private incliner(i: number, but: number, k: number): void {
+    norme(T1);
+    const y = T1[1] + (min(0.95, max(-0.95, but)) - T1[1]) * k;
+    const h = hypot(T1[0], T1[2]);
+    const m = sqrt(1 - y * y);
+    T2[0] = h > 0.02 ? (T1[0] / h) * m : this.avant[0] * m;
+    T2[1] = y;
+    T2[2] = h > 0.02 ? (T1[2] / h) * m : this.avant[2] * m;
+    vers(T1, T2, Q1);
+    multiplier(Q1, 0, this.q, i * 4, QT, 0);
+    this.q.set(QT, i * 4);
+  }
+
+  /** Le corps lâche : chaque os, du bassin jusqu'au bout des doigts, se couche sur le sol. `k` : quelle part du chemin. */
+  coucher(k: number, rampe = false): void {
+    if (k <= 0) return;
+    const { q, p, parent, tete, fin, gros } = this;
+    const avant = Float32Array.from(p);
+    const D = new Float32Array(this.n * 4);
+    const b = this.rang.get('bassin') ?? 0;
+    for (const [nom, i] of this.rang) {
+      const [i3, i4, o] = [i * 3, i * 4, parent[i]!];
+      if (o < 0) {
+        D[i4 + 3] = 1;
+        if (!rampe) p[i3 + 1]! += (gros[b]! - avant[b * 3 + 1]!) * k;
+      } else {
+        D.copyWithin(i4, o * 4, o * 4 + 4);
+        tourner(D, o * 4, avant[i3]! - avant[o * 3]!, avant[i3 + 1]! - avant[o * 3 + 1]!, avant[i3 + 2]! - avant[o * 3 + 2]!, T1);
+        for (let c = 0; c < 3; c++) p[i3 + c] = p[o * 3 + c]! + T1[c]!;
+        /* ce qu'il tenait roule à terre ; une épaule, une hanche ne restent pas en l'air */
+        const haut = this.armes[i] ? gros[i]! : gros[b]! * 1.3;
+        if (!RIVES.test(nom) && !rampe) p[i3 + 1]! += (min(haut, max(gros[i]! * 0.8, p[i3 + 1]!)) - p[i3 + 1]!) * k;
+      }
+      multiplier(D, i4, q, i4, QT, 0);
+      q.set(QT, i4);
+      if (RIVES.test(nom) || (rampe && o < 0)) continue;
+      tourner(q, i4, fin[i3]! - tete[i3]!, fin[i3 + 1]! - tete[i3 + 1]!, fin[i3 + 2]! - tete[i3 + 2]!, T1);
+      this.incliner(i, (gros[i]! - p[i3 + 1]!) / max(1e-6, hypot(...T1)), k);
+      multiplier(Q1, 0, D, i4, QT, 0);
+      D.set(QT, i4);
+    }
+    this.ecrire();
   }
 
   /** Le bout d'un os souple : son élan, ce qui le rappelle à sa place, son poids, le vent. */
@@ -306,6 +401,23 @@ export class Squelette {
     vers(T1, T2, Q1);
     multiplier(Q1, 0, q, i4, QT, 0);
     q.set(QT, i4);
+  }
+
+  /** Une hampe n'est jamais plus loin que les bras qui la tiennent : elle revient à leur portée. */
+  private retirer(): void {
+    const { q, p, tete, fixe } = this;
+    for (let tour = 0; tour < 3; tour++)
+      for (const m of this.membres.values()) {
+        if (m.tient < 0) continue;
+        const [t, h] = [m.tient * 3, m.haut * 3];
+        tourner(q, m.tient * 4, m.but[0] - tete[t]!, m.but[1] - tete[t + 1]!, m.but[2] - tete[t + 2]!, T3);
+        for (let k = 0; k < 3; k++) T3[k]! += p[t + k]! - p[h + k]!;
+        const trop = hypot(...T3) - (m.la + m.lb) * 0.985;
+        if (trop <= 0) continue;
+        norme(T3);
+        for (let k = 0; k < 3; k++) p[t + k]! -= T3[k]! * trop;
+        fixe[m.tient] = 2;
+      }
   }
 
   private tendre(m: Membre): void {
@@ -378,6 +490,7 @@ export class Squelette {
     this.temps += dt;
     this.fixe.fill(0);
     this.descendre(-1);
+    this.retirer();
     for (const m of this.membres.values()) if (m.tient < 0) this.tendre(m);
     for (const m of this.membres.values()) if (m.tient >= 0) this.tendre(m);
     this.descendre(max(0, dt));

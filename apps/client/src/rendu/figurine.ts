@@ -270,6 +270,8 @@ export interface Troupe extends Personnage {
   readonly rayon: number;
   readonly cime: number;
   readonly devant: number;
+  /** jusqu'où porte son coup, si son corps a une forme */
+  readonly allonge?: number;
   /** son corps restera à terre ; il y est */
   readonly tombera: boolean;
   gisant: boolean;

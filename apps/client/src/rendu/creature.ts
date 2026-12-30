@@ -71,11 +71,11 @@ export function lireForme(b: ArrayBuffer): Forme {
 }
 
 /** `aOs` arrive en flottants : quatre numéros d'os, quatre parts. */
-const DECL = /* glsl */ `attribute vec4 aSorte,aTeinte,aOs,aPoids; varying vec4 vSorte; varying vec3 vTeinte; uniform vec4 uOs[${OS_MAX * 3}]; uniform vec2 uRecul;
+const DECL = /* glsl */ `attribute vec4 aSorte,aTeinte,aOs,aPoids; varying vec4 vSorte; varying vec3 vTeinte; uniform vec4 uOs[${OS_MAX * 3}]; uniform vec3 uRecul;
 mat3x4 membre(){ ivec4 k=ivec4(aOs+.5)*3; mat3x4 m=mat3x4(0.);
   m+=mat3x4(uOs[k.x],uOs[k.x+1],uOs[k.x+2])*aPoids.x; if(aPoids.y>0.) m+=mat3x4(uOs[k.y],uOs[k.y+1],uOs[k.y+2])*aPoids.y; if(aPoids.z>0.) m+=mat3x4(uOs[k.z],uOs[k.z+1],uOs[k.z+2])*aPoids.z; if(aPoids.w>0.) m+=mat3x4(uOs[k.w],uOs[k.w+1],uOs[k.w+2])*aPoids.w; return m; }`;
 const SOMMET = /* glsl */ `vSorte=aSorte; vTeinte=aTeinte.rgb*aTeinte.rgb;
-{ mat3x4 mo=membre(); transformed=vec4(position,1.)*mo; transformed.xz+=uRecul*max(transformed.y,0.);
+{ mat3x4 mo=membre(); transformed=vec4(position,1.)*mo; float yo=max(transformed.y,0.); transformed.y-=dot(transformed.xz,uRecul.xy)*uRecul.z*smoothstep(0.,.45,yo); transformed.xz+=uRecul.xy*yo;
   #ifndef SANS_NORMALE
     transformedNormal=vec4(normal,0.)*mo; transformedNormal=normalMatrix*transformedNormal; vNormal=normalize(transformedNormal);
   #endif
@@ -103,8 +103,10 @@ const FACE = Math.PI / 2;
 const LEGER = 230;
 /** De combien une créature se penche en arrière, pieds en place : vue de haut, on la lit comme sur sa peinture. */
 const RECUL = 0.36;
+/** Et de combien ce qui vient vers nous remonte, pieds au sol : le même mouvement, dans l'autre sens. */
+const PLONGE = 0.3;
 const [PENCHE_VERS, PENCHE_LOIN] = [-0.62, 0.72];
-const { clamp, lerp } = THREE.MathUtils;
+const { clamp } = THREE.MathUtils;
 const [RAYON, INVERSE, POINT] = [new THREE.Ray(), new THREE.Matrix4(), new THREE.Vector3()];
 const TEINTE = new THREE.Color();
 const SOL = new THREE.Vector3();
@@ -134,7 +136,7 @@ export class Creature implements Troupe {
   private readonly c: Corps;
   private readonly graine = Math.random() * 40;
   private readonly pochoir: Uint8Array | null;
-  private readonly u: Record<Uniforme, THREE.IUniform<number>> & Record<'uEclat' | 'uContour' | 'uLivree' | 'uPeint', THREE.IUniform<THREE.Vector4>> & { uOs: THREE.IUniform<Float32Array>; uRecul: THREE.IUniform<THREE.Vector2>; uRelief: THREE.IUniform<THREE.Texture | null>; uPixel: typeof PIXEL };
+  private readonly u: Record<Uniforme, THREE.IUniform<number>> & Record<'uEclat' | 'uContour' | 'uLivree' | 'uPeint', THREE.IUniform<THREE.Vector4>> & { uOs: THREE.IUniform<Float32Array>; uRecul: THREE.IUniform<THREE.Vector3>; uRelief: THREE.IUniform<THREE.Texture | null>; uPixel: typeof PIXEL };
   private allant = 0;
   private phase = 0;
   private vitesse = 9;
@@ -163,7 +165,7 @@ export class Creature implements Troupe {
       uContour: { value: new THREE.Vector4() },
       uLivree: { value: new THREE.Vector4(1, 1, 1, 0) },
       uPeint: { value: new THREE.Vector4(1, 1, 1, 0) },
-      uRecul: { value: new THREE.Vector2(0, -RECUL) },
+      uRecul: { value: new THREE.Vector3(0, -RECUL, 1) },
       uRelief: { value: m.relief ?? null },
     };
     this.phase = this.graine;
@@ -217,6 +219,7 @@ export class Creature implements Troupe {
 
   /** Une peinture de plus ne lui apprendrait rien : ses poses, c'est son squelette. */
   readonly peinte = false;
+  private porte = 0;
   apprendre(): void {
     /* rien à retenir */
   }
@@ -245,7 +248,7 @@ export class Creature implements Troupe {
     this.mesh.rotation.y = this.tour;
     this.corps.scale.set(this.hauteur * this.cote, this.hauteur, this.hauteur);
     const recul = (this.gisant ? 0 : 1) * (RECUL + Math.tan(vue.dresse));
-    this.u.uRecul.value.set(Math.sin(this.tour) * recul, -Math.cos(this.tour) * recul);
+    this.u.uRecul.value.set(Math.sin(this.tour) * recul, -Math.cos(this.tour) * recul, PLONGE / Math.max(0.1, recul));
   }
 
   galoper(v: number): void {
@@ -282,6 +285,17 @@ export class Creature implements Troupe {
 
   get devant(): number {
     return devant(this.c) * this.hauteur;
+  }
+
+  /** Jusqu'où porte son coup : la pointe de son arme, son poing ou sa gueule, à l'instant où il touche. */
+  get allonge(): number {
+    if (this.porte) return this.porte;
+    const { s, c } = this;
+    mouvoir(c, this.car, { t: 0, marche: 0, phase: 0, geste: 'assaut', k: DUREES.assaut[1] });
+    s.poser(0);
+    const bouts = this.f.os.map((_, i) => s.bout(i, [0, 0, 0])[0]);
+    this.bouger(0);
+    return (this.porte = Math.max(...bouts) * this.hauteur);
   }
 
   /** Ses appuis au sol tels qu'ils sont à cet instant : un pied levé n'y pèse plus. */
@@ -392,8 +406,8 @@ export class Creature implements Troupe {
     mouvoir(c, this.car, { t: communs.uT.value + this.graine, marche: this.allant, phase: this.phase, geste, k: this.repos > 0 ? this.repos : Math.min(1, g?.t ?? 0) });
     s.poser(dt);
     if (this.repos > 0.1) {
-      const bas = s.plancher(/^(arme|aile|queue)/);
-      s.hausser(-bas * lerp(0, 1, clamp((this.repos - 0.1) / 0.3, 0, 1)));
+      s.coucher(clamp((this.repos - 0.12) / 0.4, 0, 1) ** 2, c.nature === 'reptile' && !c.pattes.length);
+      s.hausser(Math.max(0, -s.plancher()));
     }
     this.u.uOs.value.set(s.sortie);
   }

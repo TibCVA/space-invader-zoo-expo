@@ -36,7 +36,9 @@ def coque(nom, forme, ou):
         if mieux is None or note > mieux[1] + .012: mieux = (q, note, w)
         if k == 0 and note > .86: break
     q, note, v = mieux
-    ev, ef = enveloppe(v, f, R=320); ev = lisser(ev, ef, 5); ev, ef = composantes(ev, ef, .003)
+    ev, ef = enveloppe(v, f, R=320); ev = lisser(ev, ef, 5)
+    # la coque déborde d'un demi-carreau tout autour : une dent de fourche en sortirait deux fois trop grosse
+    ev -= normales(ev, ef) * .7 * (v.max(0) - v.min(0)).max() / 319; ev, ef = composantes(ev, ef, .003)
     pathlib.Path(ou).mkdir(exist_ok=True, parents=True); np.savez_compressed(f'{ou}/{nom}.npz', v=ev.astype(np.float32), f=ef.astype(np.int32), q=q, note=note)
     print(f'{nom} : lacet {np.degrees(q[0]):.0f}, site {np.degrees(q[1]):.0f}, roulis {np.degrees(q[2]):.0f}, ressemblance {note:.3f}, {len(ef)} faces, {time.time() - t0:.0f} s', flush=True)
 
@@ -107,6 +109,9 @@ def monter(nom, ou, tri=9000, vue=None):
     # 1. sur la toile, puis étirée jusqu'au contour peint
     t = (ev @ A.T) * q[3] + T; plein = lambda p, f, R: tracer(p, f, R)[1] >= 0
     glisse = assouplir(plein(t, ef, 320), masque, 300); t2 = glisse(t); t = t2
+    # ce que la forme a inventé à côté de la peinture (une dent de fourche de plus) s'en va
+    loin = nd.distance_transform_edt(~masque)[np.clip(((1 - t[:, 1]) * H).astype(int), 0, H - 1), np.clip(((t[:, 0] + .5) * H).astype(int), 0, H - 1)] > .008 * H
+    ef = ef[~loin[ef].any(1)]; k = np.unique(ef); n = np.full(len(t), -1); n[k] = np.arange(len(k)); t, ef = composantes(t[k], n[ef], .003)
     # d'aplomb : on défait le regard plongeant du peintre, seul son trois-quarts reste
     vers = lambda p: (p - T) @ A @ L.T
     g = vers(t)
@@ -119,7 +124,7 @@ def monter(nom, ou, tri=9000, vue=None):
     Zf, Tf = tracer(t, ef, H); couvert = Tf >= 0; Zf = np.where(couvert, Zf, -9.)
     Zl, Tl = tracer(face, lf, H); couvert_l = Tl >= 0; iou = (couvert_l & masque).sum() / (couvert_l | masque).sum()
     cy, cx = np.clip(((1 - face[:, 1]) * H).astype(int), 0, H - 1), np.clip(((face[:, 0] + .5) * H).astype(int), 0, H - 1); fond = nd.maximum_filter(Zf, 3)[cy, cx] - face[:, 2]
-    vu = np.clip((nf[:, 2] - .12) / .2, 0, 1) * np.clip((.05 - fond) / .02, 0, 1); envers = np.clip((-nf[:, 2] - .12) / .2, 0, 1) * np.clip((.3 - fond) / .05, 0, 1)
+    vu = np.clip((nf[:, 2] - .2) / .22, 0, 1) * np.clip((.05 - fond) / .02, 0, 1); envers = np.clip((-nf[:, 2] - .2) / .22, 0, 1) * np.clip((.3 - fond) / .05, 0, 1)
     # 3. les os : la profondeur d'une articulation est celle de la peau peinte là, moins son rayon
     def prof(u, w, r):
         y, x = int(np.clip(w * H, 0, H - 1)), int(np.clip(u * H, 0, H - 1)); k = 4
@@ -142,8 +147,9 @@ def monter(nom, ou, tri=9000, vue=None):
     doux = np.stack([nd.gaussian_filter(rgb[..., k], 3) for k in range(3)] + [nd.gaussian_filter(rel, 2)], -1); c = doux[cy, cx]; prf = nd.distance_transform_edt(masque)[cy, cx]
     tetes = np.isin(chef, [i for i, o in enumerate(os) if o['nom'] in fiche.get('visage', [])]); envers = envers * ~tetes
     w1 = etaler(np.maximum(vu, envers), lf, len(lv), 1); w1 = (lambda t: t * t * (3 - 2 * t))(np.clip((w1 - .1) / .5, 0, 1))
-    bons = np.where((vu > .6) & (prf > 3))[0]; bw = W[bons]
-    d, i = cKDTree(np.column_stack([face[bons], nf[bons] * .04, bw * .12])).query(np.column_stack([face, nf * .04, W * .12]), k=24, workers=4); w = np.clip(prf[bons[i]] / 12, .1, 1) / (d + .006) ** 2; w /= w.sum(1, keepdims=True); c = (c[bons[i]] * w[..., None]).sum(1); c = etaler(c, lf, len(lv), 2)
+    # le liseré d'or du bord n'est pas la couleur de l'étoffe : on la prend plus avant, là où la figure est assez large
+    large = nd.maximum_filter(nd.distance_transform_edt(masque), 41)[cy, cx]; bons = np.where((vu > .6) & (prf > np.clip(large * .45, 3, 14)))[0]; bw = W[bons]
+    d, i = cKDTree(np.column_stack([face[bons], nf[bons] * .04, bw * .12])).query(np.column_stack([face, nf * .04, W * .12]), k=24, workers=4); w = 1 / (d + .015) ** 2; w /= w.sum(1, keepdims=True); c = (c[bons[i]] * w[..., None]).sum(1); c = etaler(c, lf, len(lv), 2)
     # 6. tout ensemble, les pieds au sol, autour du milieu des appuis
     dg = vers(dv); dn = np.tile([0, .25, .97], (len(dv), 1)); N = len(lv)
     V = np.vstack([lv, dg]); nn = np.vstack([n, dn]); F = np.vstack([lf, df + N]); UV = np.vstack([face[:, :2], dv[:, :2]]); WW = np.vstack([W, Wd]); w1 = np.r_[w1, np.ones(len(dv))]; carte = np.r_[np.zeros(N), np.ones(len(dv))]

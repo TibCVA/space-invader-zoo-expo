@@ -1080,7 +1080,10 @@ export class SceneCombat implements Tableau {
     }
     const de = a.groupe.position.clone();
     /* la vouivre crache de sa place ; les autres vont au corps */
-    const vers = de.clone().lerp(c.groupe.position, CRACHEUR.test(a.creature) ? -0.12 : 0.34);
+    /* en volume, on sait où porte l'arme : il s'arrête là où sa pointe entre dans le corps d'en face, sans s'y confondre */
+    const loin = de.distanceTo(c.groupe.position);
+    const allonge = a.fig?.allonge;
+    const vers = de.clone().lerp(c.groupe.position, CRACHEUR.test(a.creature) ? -0.12 : allonge ? THREE.MathUtils.clamp(1 - Math.max(allonge * 0.94, c.h * 0.36) / loin, -0.3, 0.4) : 0.34);
     const charge = /_t5|(granit|fades)_t6/.test(a.creature);
     this.bruit(charge ? 'galop' : ELANS[morphologie(a.creature).allure] ?? (/_t3/.test(a.creature) && a.creature.startsWith('ermitage') || a.creature.startsWith('fades_t4') ? 'griffe' : 'lame'), 0.8, a.groupe.position);
     void this.tween(0.3, (k) => {
