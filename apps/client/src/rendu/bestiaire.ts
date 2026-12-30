@@ -2,6 +2,7 @@
 import type { FactionId, HeroId } from '@auvergne/engine';
 import { ANATOMIES } from './anatomie.js';
 import type { Attitude, Morphologie } from './figurine.js';
+import type { Caractere } from './mouvements.js';
 
 const B: Record<string, Morphologie> = {
   granit_t1: { allure: 'bipede', hauteur: 1.35 },
@@ -40,6 +41,47 @@ export function morphologie(id: string): Morphologie {
   const base = B[id.replace(/_up$/, '')] ?? { allure: 'bipede', hauteur: 1.4 };
   return id.endsWith('_up') ? { ...base, hauteur: base.hauteur * 1.07, ...(id === 'ermitage_t7_up' ? { allure: 'aile', vol: 0.35 } : {}), ...(id === 'granit_t2_up' ? { allure: 'robe' } : {}) } : base;
 }
+
+/** Comment chacune se bat et se déplace, une fois en volume. `poids` : plus il est grand, plus le corps est lent à se balancer. */
+const C: Record<string, Caractere> = {
+  granit_t1: { coup: 'estoc', pas: 'marche' },
+  granit_t2: { coup: 'estoc', pas: 'marche' },
+  granit_t2_up: { coup: 'masse_g', pas: 'marche', poids: 1.2 },
+  granit_t3: { coup: 'estoc', tir: 'arbalete', pas: 'marche' },
+  granit_t4: { coup: 'masse_g', tir: 'jet', pas: 'marche' },
+  granit_t5: { coup: 'cornes', pas: 'trot', poids: 1.35 },
+  granit_t5_up: { coup: 'cornes', pas: 'trot', poids: 1.6 },
+  granit_t6: { coup: 'charge', pas: 'galop' },
+  granit_t7: { coup: 'griffon', pas: 'vol', poids: 1.2 },
+  ermitage_t1: { coup: 'estoc', pas: 'marche' },
+  ermitage_t2: { coup: 'serres', pas: 'vol', plane: true },
+  ermitage_t3: { coup: 'morsure', pas: 'galop' },
+  ermitage_t4: { coup: 'masse_g', tir: 'arc', pas: 'marche' },
+  ermitage_t5: { coup: 'cornes', pas: 'galop' },
+  ermitage_t6: { coup: 'poing', tir: 'jet', pas: 'marche', poids: 1.9 },
+  ermitage_t6_up: { coup: 'roc', tir: 'jet', pas: 'marche', poids: 1.9 },
+  ermitage_t7: { coup: 'venin', pas: 'rampe', poids: 1.4 },
+  ermitage_t7_up: { coup: 'souffle', pas: 'vol', poids: 1.5 },
+  fades_t1: { coup: 'taille', pas: 'marche', poids: 1.1 },
+  fades_t1_up: { coup: 'griffes', pas: 'marche', poids: 1.2 },
+  fades_t2: { coup: 'griffes', pas: 'marche', poids: 1.3 },
+  fades_t3: { coup: 'linge', pas: 'marche' },
+  fades_t3_up: { coup: 'masse', pas: 'marche' },
+  fades_t4: { coup: 'griffes', pas: 'marche' },
+  fades_t5: { coup: 'ruade', pas: 'galop' },
+  fades_t6: { coup: 'sabre', pas: 'galop' },
+  fades_t7: { coup: 'gueule', pas: 'trot', poids: 1.7 },
+  bete_souffle: { coup: 'morsure', pas: 'trot', poids: 0.8 },
+  bete_chien: { coup: 'morsure', pas: 'galop' },
+  bete_mouton: { coup: 'cornes', pas: 'trot' },
+  bete_serpent: { coup: 'venin', pas: 'rampe', poids: 1.2 },
+  bete_ecrevisse: { coup: 'pince', pas: 'trot', poids: 1.4 },
+  bete_cepe: { coup: 'taille', pas: 'marche', poids: 1.7 },
+  bete_contremaitre: { coup: 'masse', pas: 'marche', poids: 1.9 },
+  bete_silure: { coup: 'gueule', pas: 'trot', poids: 1.6 },
+  bete_belier: { coup: 'cornes', pas: 'trot', poids: 1.5 },
+};
+export const caractere = (id: string): Caractere => C[id] ?? C[id.replace(/_up$/, '')] ?? { coup: 'masse', pas: 'marche' };
 
 /** Les attitudes peintes d'une créature : on lit la liste des mesures, on ne demande jamais un dessin qui n'existe pas. */
 export const attitudesDe = (id: string): Attitude[] => (['garde', 'frappe', 'chute'] as const).filter((a) => `${id}_${a}` in ANATOMIES);

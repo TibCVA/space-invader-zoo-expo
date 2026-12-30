@@ -5,7 +5,8 @@ import type { CleEffet } from '../landing/audio-bridge.js';
 import { Ambiance } from '../rendu/ambiance.js';
 import { morphologie } from '../rendu/bestiaire.js';
 import { communs } from '../rendu/communs.js';
-import { Figurine } from '../rendu/figurine.js';
+import { Creature } from '../rendu/creature.js';
+import type { Troupe } from '../rendu/figurine.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
 import type { PostTraitement } from '../rendu/post.js';
@@ -26,7 +27,7 @@ export interface EvenementsCite {
 }
 
 interface Passant {
-  f: Figurine;
+  f: Troupe;
   ombre: THREE.Mesh;
   pts: THREE.Vector3[];
   long: number[];
@@ -77,7 +78,7 @@ export class SceneCite implements Tableau {
   private readonly ouvrages = new Map<string, Ouvrage>();
   /** profondeur de chaque pied, rendue croissante du bas vers le haut de l'image */
   private etages: { y: number; z: number }[] = [];
-  private soldats: { f: Figurine; ombre: THREE.Mesh }[] = [];
+  private soldats: { f: Troupe; ombre: THREE.Mesh }[] = [];
   private clefSoldats = '';
   private passants: Passant[] = [];
   private fantomes: Ouvrage[] = [];
@@ -332,7 +333,7 @@ export class SceneCite implements Tableau {
         const [x, y] = en[i]!;
         const { p, z } = d.point(x, y);
         const m = morphologie(nom);
-        const f = await Figurine.creer(nom, { ...m, hauteur: taille * pixel(z, d.plan.h) * Math.min(1.5, Math.max(0.85, m.hauteur)) }, true).catch(() => null);
+        const f = await Creature.creer(nom, { ...m, hauteur: taille * pixel(z, d.plan.h) * Math.min(1.5, Math.max(0.85, m.hauteur)) }, true).catch(() => null);
         if (!f) return;
         if (this.libere || this.clefSoldats !== clef || this.diorama !== d) return f.liberer();
         f.livree(this.couleur);
@@ -369,12 +370,12 @@ export class SceneCite implements Tableau {
         const long = [0];
         for (let k = 1; k < pts.length; k++) long.push(long[k - 1]! + pts[k]!.distanceTo(pts[k - 1]!));
         const h = s.taille * pixel(d.point(s.pts[0]![0], s.pts[0]![1]).z, d.plan.h);
-        const f = await Figurine.creer(nom, { ...morphologie(nom), hauteur: h }, true).catch(() => null);
+        const f = await Creature.creer(nom, { ...morphologie(nom), hauteur: h }, true).catch(() => null);
         if (!f) return;
         if (this.libere || this.diorama !== d) return f.liberer();
         f.livree(this.couleur);
         f.peindre(this.lumiere.uTeinte.value);
-        f.allonger(7);
+        f.galoper(h * 0.42);
         const ombre = this.pastille(h * 0.9);
         f.groupe.add(ombre);
         this.scene.add(f.groupe);

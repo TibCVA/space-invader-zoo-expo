@@ -140,16 +140,20 @@ export async function batisse(nom: string, horsCarte = false, saillant = false):
 const cache = new Map<string, Promise<THREE.BufferGeometry>>();
 
 /** Les colonnes d'un modèle rangé par `ranger` (tools/lieux3d/atelier.py, tools/figures3d/relever.py), à lire dans l'ordre. */
-export function colonnes(b: ArrayBuffer): {
+export function colonnes(b: ArrayBuffer, deux = false): {
   readonly ns: number;
+  /** combien d'index pour la forme entière, et pour sa version légère rangée à la suite */
+  readonly plein: number;
+  readonly leger: number;
   readonly q: number;
   colonne(n: number, poser: (i: number, v: number) => void): void;
   petite(vers: Int8Array | Uint8Array, pas: number, k: number): void;
   index(): THREE.BufferAttribute;
 } {
   const tete = new DataView(b);
-  const [ns, ni, q] = [tete.getUint32(0, true), tete.getUint32(4, true), tete.getFloat32(8, true)];
-  const o = new Uint8Array(b, 12);
+  const [ns, plein, leger, q] = [tete.getUint32(0, true), tete.getUint32(4, true), deux ? tete.getUint32(8, true) : 0, tete.getFloat32(deux ? 12 : 8, true)];
+  const ni = plein + leger;
+  const o = new Uint8Array(b, deux ? 16 : 12);
   let p = 0;
   /* des écarts sur trois octets, signe replié */
   const colonne = (n: number, poser: (i: number, v: number) => void): void => {
@@ -171,7 +175,7 @@ export function colonnes(b: ArrayBuffer): {
     colonne(ni, (i, v) => (t[i] = v));
     return new THREE.BufferAttribute(t, 1);
   };
-  return { ns, q, colonne, petite, index };
+  return { ns, plein, leger, q, colonne, petite, index };
 }
 
 function lireModele(b: ArrayBuffer): THREE.BufferGeometry {

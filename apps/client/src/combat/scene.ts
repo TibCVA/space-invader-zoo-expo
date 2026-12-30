@@ -21,7 +21,8 @@ import { attitudesDe, cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, vue } from '../rendu/communs.js';
 import { Feux } from '../rendu/feux.js';
 import { Cavalier } from '../rendu/cavalier.js';
-import { Figurine, PIXEL, type Attitude, type Personnage } from '../rendu/figurine.js';
+import { Creature } from '../rendu/creature.js';
+import { PIXEL, type Attitude, type Personnage, type Troupe } from '../rendu/figurine.js';
 import { exemplaire, Garderobe } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules } from '../rendu/particules.js';
@@ -65,7 +66,7 @@ interface Pile {
   camp: 0 | 1;
   creature: string;
   groupe: THREE.Group;
-  fig: Figurine | null;
+  fig: Troupe | null;
   hex: HexCoord;
   cap: number;
   capVoulu: number;
@@ -336,7 +337,7 @@ export class SceneCombat implements Tableau {
   private vetir(l: readonly Pile[]): void {
     for (const quoi of ['garde', 'frappe', 'chute'] as const)
       for (const p of l) {
-        if (!this.poses(p.creature).includes(quoi)) continue;
+        if (!p.fig?.peinte || !this.poses(p.creature).includes(quoi)) continue;
         void this.garderobe.prendre(`${p.creature}_${quoi}`).then((m) => {
           if (!m || !p.fig) return;
           p.fig.apprendre(quoi, m);
@@ -672,7 +673,7 @@ export class SceneCombat implements Tableau {
     }
     this.piles.set(u.uid, p);
     const m = morphologie(u.creature);
-    const f = await Figurine.creer(u.creature, { ...m, hauteur: gabarit(m.hauteur) }, true).catch(() => null);
+    const f = await Creature.creer(u.creature, { ...m, hauteur: gabarit(m.hauteur) }, true).catch(() => null);
     if (f && !this.libere && this.piles.get(u.uid) === p) {
       p.fig = f;
       p.h = f.cime;

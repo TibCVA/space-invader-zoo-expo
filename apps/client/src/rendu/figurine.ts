@@ -157,7 +157,7 @@ export const PIXEL = { value: 1 };
  * un trait d'encre fin, puis au besoin un halo de couleur qui s'éteint en douceur. `part` : ce qui revient à la peinture, à
  * l'encre et au halo. Chacun se fond dans le suivant et dans le décor, d'où un bord lisse sans rien demander à l'anticrénelage.
  */
-const CONTOUR = /* glsl */ `{ float loin=.044/max(length(dFdx(vMapUv)),length(dFdy(vMapUv))); float d=(1.-texture2D(uRelief,vMapUv).a)*loin; float peau=smoothstep(.14,.8,diffuseColor.a);
+export const CONTOUR = /* glsl */ `{ float loin=.044/max(length(dFdx(vMapUv)),length(dFdy(vMapUv))); float d=(1.-texture2D(uRelief,vMapUv).a)*loin; float peau=smoothstep(.14,.8,diffuseColor.a);
   float e=min(.7*uPixel,loin*.3); float encre=(1.-smoothstep(e-.6,e+.6,d))*.8; float h=clamp((d-e)/max(min(uContour.a*uPixel,loin*.96-e),.01),0.,1.); float halo=uContour.a>0.?(1.-h)*(1.-h)*(1.+2.*h)*.9:0.;
   part=vec3(peau,(1.-peau)*encre,(1.-peau)*(1.-encre)*halo); diffuseColor.a=part.x+part.y+part.z; part/=max(diffuseColor.a,1e-3); }`;
 
@@ -175,7 +175,7 @@ const LIVREE = /* glsl */ `if(uLivree.a>.001){ vec3 q=diffuseColor.rgb; float gr
   float pli=dot(q,vec3(.55,.4,.05))/uTon; vec3 teint=uLivree.rgb*(.1+.92*pow(pli,.85))+vec3(.09)*max(0.,pli-1.35); diffuseColor.rgb=mix(q,teint,et); } diffuseColor.rgb*=1.-.3*smoothstep(.45,1.,lumT(diffuseColor.rgb));`;
 
 export type Geste = 'assaut' | 'tir' | 'coup' | 'mort' | 'sort' | 'joie' | 'releve';
-const DUREES: Record<Geste, readonly [duree: number, impact: number]> = { assaut: [0.72, 0.42], tir: [0.85, 0.5], coup: [0.45, 0], mort: [1.5, 0.2], sort: [1, 0.5], joie: [1.2, 0.5], releve: [0.9, 0.5] };
+export const DUREES: Record<Geste, readonly [duree: number, impact: number]> = { assaut: [0.72, 0.42], tir: [0.85, 0.5], coup: [0.45, 0], mort: [1.5, 0.2], sort: [1, 0.5], joie: [1.2, 0.5], releve: [0.9, 0.5] };
 /** La toile penche : son bas avance vers le spectateur, sa hauteur s'en trouve un peu réduite. */
 const [CP, SP] = [Math.cos(PENTE), Math.sin(PENTE)];
 /** La marge sous les pieds, sur chaque toile (tools/figures.py). */
@@ -191,9 +191,9 @@ const TEINTE = new THREE.Color();
 const [RAYON, INVERSE, POINT] = [new THREE.Ray(), new THREE.Matrix4(), new THREE.Vector3()];
 
 /** Le contour de chaque dessin en petit, pour savoir si le doigt est dessus. */
-const POCHOIR = 48;
+export const POCHOIR = 48;
 const pochoirs = new Map<string, Uint8Array | null>();
-function pochoirDe(nom: string, image: unknown): Uint8Array | null {
+export function pochoirDe(nom: string, image: unknown): Uint8Array | null {
   let p = pochoirs.get(nom);
   if (p === undefined) {
     const c = document.createElement('canvas');
@@ -263,10 +263,30 @@ export interface Personnage {
   liberer(): void;
 }
 
+/** Ce que la bataille, la carte et la cité demandent à une troupe, peinte ou en volume. */
+export interface Troupe extends Personnage {
+  /** faite de dessins : ses attitudes peintes lui servent */
+  readonly peinte: boolean;
+  readonly rayon: number;
+  readonly cime: number;
+  readonly devant: number;
+  /** son corps restera à terre ; il y est */
+  readonly tombera: boolean;
+  gisant: boolean;
+  apprendre(quoi: Attitude, m: Modele): void;
+  gesir(): void;
+  paraitre(k: number): void;
+  regarder(aDroite: boolean): void;
+  touche(rayon: THREE.Ray): number | null;
+  eclat(couleur: THREE.ColorRepresentation, force: number): void;
+  peindre(teinte: THREE.Color): void;
+}
+
 /** La toile d'une créature, telle qu'une figurine la demande. */
 export const peinture = (nom: string, horsCarte = false): Promise<Modele> => charger(nom, { neige: false, horsCarte });
 
-export class Figurine implements Personnage {
+export class Figurine implements Troupe {
+  readonly peinte = true;
   readonly groupe = new THREE.Group();
   /** porte la taille et le sens de toutes les toiles */
   private readonly corps = new THREE.Group();

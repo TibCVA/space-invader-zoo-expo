@@ -27,7 +27,8 @@ import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
 import { Assise } from '../rendu/assise.js';
 import { enEtoffe, geoGonfanon, teindre } from '../rendu/etoffes.js';
 import { Cavalier } from '../rendu/cavalier.js';
-import { Figurine, PIXEL, type Personnage } from '../rendu/figurine.js';
+import { Creature } from '../rendu/creature.js';
+import { PIXEL, type Personnage, type Troupe } from '../rendu/figurine.js';
 import { exemplaire } from '../rendu/modeles.js';
 import type { Moteur, Tableau } from '../rendu/moteur.js';
 import { Particules, type Emission } from '../rendu/particules.js';
@@ -66,7 +67,7 @@ interface Pose {
   objet: MapObject;
   lieu: Lieu;
   groupe: THREE.Group;
-  figurine: Figurine | null;
+  figurine: Troupe | null;
   assise?: Assise;
   /** ce qui se ramasse porte un trait clair et son cercle au sol */
   butin?: Butin;
@@ -169,7 +170,7 @@ export class SceneAventure implements Tableau {
   private readonly chantiers: Chantiers;
   /** ce que les héros emportent, et ce qui tombe : plus un lieu, mais encore un spectacle */
   private readonly departs = new Set<Depart>();
-  private readonly mourants = new Set<Figurine>();
+  private readonly mourants = new Set<Troupe>();
   private readonly hissages = new Set<Pose>();
 
   private tournee = 0;
@@ -748,7 +749,7 @@ export class SceneAventure implements Tableau {
     if (garde) {
       const mo = morphologie(garde);
       const seul = o.kind === 'garde';
-      void Figurine.creer(garde, { ...mo, hauteur: (0.62 + mo.hauteur * 0.3) * (seul ? 1 : 0.8) })
+      void Creature.creer(garde, { ...mo, hauteur: (0.62 + mo.hauteur * 0.3) * (seul ? 1 : 0.8) })
         .then((f) => {
           /* battue avant d'être dessinée, la garde ne revient pas */
           if (this.poses.get(o.uid) !== pose || pose.clef !== clef) {
@@ -790,7 +791,7 @@ export class SceneAventure implements Tableau {
   }
 
   /** Un garde tombe : il faut l'animer jusqu'au bout de sa chute. */
-  private abattre(f: Figurine): void {
+  private abattre(f: Troupe): void {
     this.mourants.add(f);
     this.seuils.abattre(f.groupe.getWorldPosition(new THREE.Vector3()));
     void f.jouer('mort').then(() => {

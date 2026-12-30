@@ -12,6 +12,7 @@ import { ficheBatie, reglerMatieres } from './rendu/batisse.js';
 import { attitudesDe, cavalier, morphologie } from './rendu/bestiaire.js';
 import { Cavalier } from './rendu/cavalier.js';
 import { communs, habiller } from './rendu/communs.js';
+import { Creature } from './rendu/creature.js';
 import { Figurine, type Geste } from './rendu/figurine.js';
 import { dessin, exemplaire, Garderobe } from './rendu/modeles.js';
 import { Moteur, type Tableau } from './rendu/moteur.js';
@@ -248,4 +249,46 @@ async function villes(clans: FactionId[], heures: number[] = [0.3]): Promise<str
   return t.toDataURL('image/jpeg', 0.9);
 }
 
-Object.assign(window, { detourer, planche, attitudes, cavaliers, villes });
+/** Une créature en volume : sa peinture d'abord, puis la même vue, et ce qu'on demande (un cap en degrés, un geste, un instant). */
+type Vue = readonly [titre: string, cap: number, geste: Geste | 'marche' | null, instant: number, dresse?: number];
+const VUES: readonly Vue[] = [['repos', 90, null, 0.6], ['vers nous', 40, null, 0.6], ['au loin', 135, null, 0.6], ['à gauche', -90, null, 0.6], ['marche', 90, 'marche', 0.62], ['élan', 90, 'assaut', 0.19], ['contact', 90, 'assaut', 0.3], ['à terre', 90, 'mort', 2]];
+async function creatures(noms: string[], vues: readonly Vue[] = VUES, site = 34, cote = COTE, teinte?: string): Promise<string> {
+  const t = document.createElement('canvas');
+  [t.width, t.height] = [cote * (vues.length + 1), cote * noms.length];
+  const g = t.getContext('2d')!;
+  g.font = '15px sans-serif';
+  g.fillStyle = '#fff';
+  canevas.style.width = canevas.style.height = `${cote}px`;
+  moteur.redimensionner();
+  ambiance.heure = 0.3;
+  ambiance.appliquer(true);
+  for (const [i, nom] of noms.entries()) {
+    const morpho = morphologie(nom);
+    for (const [j, [titre, cap, geste, instant]] of [['peinture', 90, null, 0.6] as Vue, ...vues].entries()) {
+      const f = await (j ? Creature : Figurine).creer(nom, morpho, true);
+      if (teinte) f.livree(teinte);
+      f.orienter((cap * Math.PI) / 180);
+      groupe.clear();
+      groupe.add(f.groupe);
+      communs.uT.value = 3;
+      for (let s = 0; s < 0.5; s += 1 / 60) f.animer(1 / 60);
+      f.marche = geste === 'marche';
+      if (f.marche) f.galoper(2.4);
+      if (geste && geste !== 'marche') void f.jouer(geste);
+      for (let s = 0; s < instant; s += 1 / 60) f.animer(1 / 60);
+      const h = morpho.hauteur;
+      const a = (site * Math.PI) / 180;
+      camera.position.set(0, h * 0.45 + Math.sin(a) * h * 2.5, Math.cos(a) * h * 2.5);
+      camera.lookAt(0, h * 0.42, 0);
+      ambiance.portee = h * 2;
+      ambiance.suivre(groupe.position);
+      camera.updateMatrixWorld();
+      for (let n = 0; n < 2; n++) moteur.image(0.0001);
+      g.drawImage(canevas, j * cote, i * cote, cote, cote);
+      g.fillText(`${j ? '' : `${nom} : `}${titre}`, j * cote + 8, i * cote + 20);
+      f.liberer();
+    }
+  }
+  return t.toDataURL('image/jpeg', 0.93);
+}
+Object.assign(window, { detourer, planche, attitudes, cavaliers, creatures, villes });
