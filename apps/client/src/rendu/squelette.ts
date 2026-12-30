@@ -113,6 +113,8 @@ interface Souple {
   readonly avant: V3;
   readonly raideur: number;
   readonly poids: number;
+  /** la part de sa pente qu'il garde quand le corps se penche */
+  readonly pend: number;
 }
 
 const [T1, T2, T3]: [V3, V3, V3] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
@@ -151,7 +153,7 @@ export class Squelette {
   vent = 0;
   private temps = 0;
 
-  constructor(os: readonly Os[], cap: number, souple: (nom: string) => readonly [raideur: number, poids: number] | null) {
+  constructor(os: readonly Os[], cap: number, souple: (nom: string) => readonly [raideur: number, poids: number, pend?: number] | null) {
     const n = (this.n = os.length);
     const c = (cap * Math.PI) / 180;
     this.avant = [cos(c), 0, sin(c)];
@@ -173,7 +175,7 @@ export class Squelette {
       if (!s) return null;
       const axe: V3 = [o[5] - o[2], o[6] - o[3], o[7] - o[4]];
       const long = max(0.01, hypot(...axe));
-      return { os: i, axe: norme(axe), long, ici: [o[5], o[6], o[7]], avant: [o[5], o[6], o[7]], raideur: s[0], poids: s[1] };
+      return { os: i, axe: norme(axe), long, ici: [o[5], o[6], o[7]], avant: [o[5], o[6], o[7]], raideur: s[0], poids: s[1], pend: s[2] ?? 0 };
     });
     this.zero();
   }
@@ -372,6 +374,11 @@ export class Squelette {
     const { q, p, elan } = this;
     const [i3, i4] = [s.os * 3, s.os * 4];
     tourner(q, i4, s.axe[0], s.axe[1], s.axe[2], T1);
+    /* une étoffe pend : le corps se penche, elle garde sa pente */
+    if (s.pend > 0) {
+      for (let k = 0; k < 3; k++) T1[k] = T1[k]! + (s.axe[k]! - T1[k]!) * s.pend;
+      norme(T1);
+    }
     const d = min(dt, 1 / 24);
     if (d > 0) {
       const garde = exp(-5.5 * d);
@@ -390,11 +397,13 @@ export class Squelette {
     T2[1] = s.ici[1] - p[i3 + 1]!;
     T2[2] = s.ici[2] - p[i3 + 2]!;
     norme(T2);
-    /* jamais plus d'un quart de tour hors de sa place */
+    /* jamais trop loin de sa place : une étoffe se retrousserait, un pompon passerait par-dessus la tête */
     const angle = T2[0] * T1[0] + T2[1] * T1[1] + T2[2] * T1[2];
-    if (angle < 0.35) {
-      const m = 0.8;
-      for (let k = 0; k < 3; k++) T2[k] = T2[k]! * (1 - m) + T1[k]! * m;
+    const borne = s.pend > 0.6 ? 0.88 : 0.72;
+    if (angle < borne) {
+      const cote = sqrt(max(1e-6, 1 - angle * angle));
+      const m = sqrt(1 - borne * borne) / cote;
+      for (let k = 0; k < 3; k++) T2[k] = T1[k]! * borne + (T2[k]! - T1[k]! * angle) * m;
       norme(T2);
     }
     for (let k = 0; k < 3; k++) s.ici[k] = p[i3 + k]! + T2[k]! * s.long;

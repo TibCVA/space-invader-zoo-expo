@@ -26,7 +26,8 @@ Le nom d'un os décide de sa vie. Finissant par `!` dans la fiche, il est raide 
 
 - **Vue comme le peintre l'a vue, la créature est son dessin.** Chaque point du volume sait où il est sur la peinture.
 - **La dentelle** : de petits carreaux ajoutent ce qu'aucun volume ne rend (cordes, barbes, flammes, effilochures) et portent le trait d'encre du tour. Ils suivent les mêmes os.
-- **Les voiles** : une aile est trop mince pour un volume. Elle est découpée dans la peinture et tendue sur une surface courbe qui suit la forme calculée. `voiles=(…)`, dans la fiche, dit quels os en portent ; par défaut les deux ailes, `voiles=[]` pour aucune.
+- **Les voiles** : une aile est trop mince pour un volume. Elle est découpée dans la peinture et tendue sur une surface courbe qui suit la forme calculée. `voiles=(…)`, dans la fiche, dit quels os en portent ; par défaut les deux ailes et les capes, `voiles=[]` pour aucune. Une cape garde son volume là où le corps la cache.
+- **Un corps creux est rempli**, et une hampe pliée en profondeur est remise droite : `coque` et `monter` le font seuls.
 - **Une peau trop tendue se rompt** : entre deux membres qui s'écartent, elle disparaît au lieu de filer comme une toile d'araignée.
 - **L'autre côté** prend la couleur des points voisins du même membre, jamais celle d'à côté.
 - **Vers la gauche**, le jeu retourne la créature comme dans un miroir : on voit toujours le flanc que le peintre a peint.

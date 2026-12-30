@@ -89,12 +89,27 @@ def composantes(v, f, garde):
     q = np.bincount(l[f[:, 0]], minlength=n); f = f[(q >= max(60, garde * len(f)))[l[f[:, 0]]]]; u, i = np.unique(f, return_inverse=True); return v[u], i.reshape(-1, 3)
 
 
-def enveloppe(v, f, R=288, sig=.7, niv=.34):
+def dedans(g, part=.88):
+    """Le vide enfermé, même si la peau est trouée : de là, presque toutes les directions butent sur la forme."""
+    m = [n // 2 for n in g.shape]; g = g[:m[0] * 2, :m[1] * 2, :m[2] * 2].reshape(m[0], 2, m[1], 2, m[2], 2).any((1, 3, 5)); vus = np.zeros(g.shape, np.uint8); tous = 0
+    for d in np.ndindex(3, 3, 3):
+        d = np.array(d) - 1
+        if not d.any(): continue
+        # l'axe de marche passe devant ; chaque tranche regarde la précédente, décalée d'autant
+        a = int(np.argmax(np.abs(d))); G = np.moveaxis(g, a, 0); V = np.moveaxis(vus, a, 0); G, V = (G, V) if d[a] > 0 else (G[::-1], V[::-1]); dy, dx = np.delete(d, a); vu = np.zeros(G.shape[1:], bool); tous += 1
+        for k in range(len(G)): vu = np.roll(vu, (dy, dx), (0, 1)) | G[k]; V[k] += vu
+    return (vus >= part * tous) & ~g
+
+
+def enveloppe(v, f, R=288, sig=.7, niv=.34, remplir=False):
     """La forme brute est faite de feuilles ouvertes ; en voici la coque, fermée et pleine."""
     P = 6; p = points(v, f, 3_000_000); b0 = v.min(0); e = (v.max(0) - b0).max(); g = np.zeros((R + 2 * P,) * 3, bool)
     i = np.floor((p - b0) / e * (R - 1)).astype(int) + P; g[i[:, 0], i[:, 1], i[:, 2]] = True
     r = max(2, R // 64); loin = nd.distance_transform_edt(~g); lb = nd.label(loin > r)[0]; ext = lb == lb[0, 0, 0]
     ext = (nd.distance_transform_edt(~ext) <= r + .9) & ~g
+    if remplir:
+        c = dedans(g).repeat(2, 0).repeat(2, 1).repeat(2, 2); q = np.zeros_like(g); q[tuple(slice(0, n) for n in c.shape)] = c
+        ext &= ~nd.binary_dilation(q & ~g, iterations=3, mask=~g); lb = nd.label(ext)[0]; ext = lb == lb[0, 0, 0]
     s = nd.gaussian_filter((~ext).astype(np.float32), sig); q, t, _, _ = marching_cubes(s, niv)
     q = (q - P + .5) / (R - 1) * e + b0; t = t[:, ::-1]
     if np.einsum('ij,ij->i', np.cross(q[t[:, 0]] - q.mean(0), q[t[:, 1]] - q.mean(0)), q[t[:, 2]] - q.mean(0)).sum() < 0: t = t[:, ::-1]

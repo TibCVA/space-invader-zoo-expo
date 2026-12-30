@@ -26,15 +26,16 @@ export function lire(p: Portee, k: number, quoi: 1 | 2 = 1): number {
   return b ? x + ((b[quoi] ?? 0) - x) * doux((k - a[0]) / (b[0] - a[0])) : x;
 }
 
-export function jouerPartition(s: Squelette, p: Partition, k: number, force = 1): void {
+export function jouerPartition(s: Squelette, p: Partition, k: number, force = 1, libre?: Corps['libre']): void {
   for (const clef in p) {
     const point = clef.length - 2;
     const [nom, quoi] = [clef.slice(0, point), clef[point + 1]];
+    const tenu = libre && /^(bras|avant|main)_[dg]$/.test(nom) ? libre[nom.slice(-1) as 'd' | 'g'] : 1;
     if (quoi === 'a') {
-      s.pointer(nom, lire(p[clef]!, k), lire(p[clef]!, k, 2) * force);
+      s.pointer(nom, lire(p[clef]!, k), lire(p[clef]!, k, 2) * force * tenu);
       continue;
     }
-    const v = lire(p[clef]!, k) * force;
+    const v = lire(p[clef]!, k) * force * tenu;
     if (!v) continue;
     if (nom[0] === '>') {
       const m = nom.slice(1);
@@ -266,6 +267,8 @@ export interface Corps {
   /** de combien il se redresse pour marcher, quand la peinture le montre fendu ou ramassé */
   readonly monte: number;
   readonly deuxMains: boolean;
+  /** un bras peint contre le ventre y tient par la peau : il bouge moins que celui qui est au large */
+  readonly libre: { readonly d: number; readonly g: number };
   readonly gisant: { readonly roule: number; readonly penche: number };
 }
 
@@ -316,7 +319,15 @@ export function relever(s: Squelette, c: Caractere, sol: Readonly<Record<string,
     pieds.push({ nom, phase: rythme[nom] ?? 0, avance: d[0] * s.avant[0] + d[1] * s.avant[2], haut, terre: pose ? m.repos[1] - haut : s.gros[i]! * 0.5, long: long * cos(juste), repli: juste - pente, replicanon: m.pied === m.bout ? 0 : 1.6 - s.pente(m.bout), arriere, canon: devant ? min(1, (long / patte) * 2.2) : 0 });
   }
   const nature = quatre ? 'pattes' : s.a('bras_d') ? 'bras' : s.a('cuisse_d') ? 'pattes' : 'reptile';
-  return { s, nature, pieds, pattes: [...s.rang.keys()].filter((n) => /^patte_[a-z]$/.test(n)), patte, foulee: patte * (c.pas === 'galop' ? 1.25 : c.pas === 'marche' ? 0.8 : 0.95), monte: max(-0.08, monte), deuxMains: portee, gisant: nature === 'bras' ? { roule: -0.35, penche: -1.5 } : nature === 'pattes' ? { roule: -1.45, penche: 0 } : { roule: -0.3, penche: 0 } };
+  const large = (f: 'd' | 'g'): number => {
+    const [main, b, t] = [s.rang.get(`main_${f}`), s.rang.get('bassin'), s.rang.get('torse')];
+    if (main === undefined || b === undefined || t === undefined) return 1;
+    const [ax, ay, bx, by] = [s.tete[b * 3]!, s.tete[b * 3 + 1]!, s.fin[t * 3]!, s.fin[t * 3 + 1]!];
+    const [x, y] = [s.tete[main * 3]!, s.tete[main * 3 + 1]!];
+    const k = min(1, max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / max(1e-6, (bx - ax) ** 2 + (by - ay) ** 2)));
+    return 0.25 + 0.75 * entre(hypot(x - ax - k * (bx - ax), y - ay - k * (by - ay)) / max(s.gros[b]!, s.gros[t]!), 1.3, 2);
+  };
+  return { s, nature, libre: { d: large('d'), g: large('g') }, pieds, pattes: [...s.rang.keys()].filter((n) => /^patte_[a-z]$/.test(n)), patte, foulee: patte * (c.pas === 'galop' ? 1.25 : c.pas === 'marche' ? 0.8 : 0.95), monte: max(-0.08, monte), deuxMains: portee, gisant: nature === 'bras' ? { roule: -0.35, penche: -1.5 } : nature === 'pattes' ? { roule: -1.45, penche: 0 } : { roule: -0.3, penche: 0 } };
 }
 
 /** La part du pas où le pied porte. */
@@ -438,10 +449,10 @@ export function mouvoir(c: Corps, car: Caractere, e: Instant): void {
           s.plier('arme', 0, sin(w) * 0.12 * m);
           s.glisser('arme', 0, abs(cos(w)) * 0.012 * m);
         } else {
-          s.plier('bras_d', -sin(w) * 0.5 * m);
-          s.plier('avant_d', -(0.18 + 0.12 * sin(w)) * m);
-          s.plier('bras_g', sin(w) * 0.5 * m);
-          s.plier('avant_g', -(0.18 - 0.12 * sin(w)) * m);
+          s.plier('bras_d', -sin(w) * 0.5 * m * c.libre.d);
+          s.plier('avant_d', -(0.18 + 0.12 * sin(w)) * m * c.libre.d);
+          s.plier('bras_g', sin(w) * 0.5 * m * c.libre.g);
+          s.plier('avant_g', -(0.18 - 0.12 * sin(w)) * m * c.libre.g);
         }
       }
     }
@@ -450,11 +461,11 @@ export function mouvoir(c: Corps, car: Caractere, e: Instant): void {
   /* ── le geste ── */
   /* au corps à corps, l'archer lâche sa corde et frappe de son bois */
   if (car.tir === 'arc' && (e.geste === 'assaut' || e.geste === 'joie')) for (const f of 'dg') s.membres.get(`main_${f}`)!.force = 1 - min(1, sin(e.k * PI) * 2.2);
-  if (e.geste === 'assaut') jouerPartition(s, COUPS[car.coup], e.k);
+  if (e.geste === 'assaut') jouerPartition(s, COUPS[car.coup], e.k, 1, car.coup === 'griffes' ? c.libre : undefined);
   else if (e.geste === 'tir') jouerPartition(s, car.tir ? TIRS[car.tir] : COUPS[car.coup], e.k);
   else if (e.geste === 'sort') jouerPartition(s, SORT, e.k);
-  else if (e.geste === 'coup') jouerPartition(s, RECU, e.k, 1 / lent);
-  else if (e.geste === 'joie') jouerPartition(s, JOIES[c.nature], e.k);
+  else if (e.geste === 'coup') jouerPartition(s, RECU, e.k, 1 / lent, c.libre);
+  else if (e.geste === 'joie') jouerPartition(s, JOIES[c.nature], e.k, 1, c.libre);
   else if (mort) tomber(c, mort);
 }
 

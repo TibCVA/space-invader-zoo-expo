@@ -77,7 +77,7 @@ mat3x4 membre(){ ivec4 k=ivec4(aOs+.5)*3; mat3x4 m=mat3x4(0.);
 const SOMMET = /* glsl */ `vSorte=aSorte; vTeinte=aTeinte.rgb*aTeinte.rgb;
 { mat3x4 mo=membre(); transformed=vec4(position,1.)*mo; transformed.xz-=uMince.xy*dot(transformed.xz,uMince.xy)*uMince.z; float yo=max(transformed.y,0.); transformed.y-=dot(transformed.xz,uRecul.xy)*uRecul.z*smoothstep(0.,.45,yo); transformed.xz+=uRecul.xy*yo; vPris=position; vPose=transformed;
   #ifndef SANS_NORMALE
-    transformedNormal=vec4(normal,0.)*mo; transformedNormal=normalMatrix*transformedNormal; vNormal=normalize(transformedNormal);
+    transformedNormal=vec4(normal,0.)*mo; transformedNormal=normalMatrix*transformedNormal; vNormal=transformedNormal/max(length(transformedNormal),1e-4);
   #endif
 }`;
 
@@ -86,10 +86,12 @@ const FRAG_DECL = /* glsl */ `uniform sampler2D uRelief; uniform float uTon,uPix
  * La peinture là où le peintre voyait, la couleur devinée ailleurs ; puis la même livrée et les mêmes réglages que les héros
  * en volume (`cavalier.ts`). Une peau tendue entre deux membres qui s'écartent se rompt. Sur la dentelle, la peinture découpe : au-delà d'elle, le trait d'encre, puis le halo.
  */
-const COULEUR = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),by=dFdy(vPose); float ra=dot(ax,ax),rb=dot(ax,ay),rc=dot(ay,ay),de=max(ra*rc-rb*rb,1e-20); float pa=dot(bx,bx),pb=dot(bx,by),pc=dot(by,by); float tr=(rc*pa+ra*pc-2.*rb*pb)/de*.5; float et2=tr+sqrt(max(0.,tr*tr-(pa*pc-pb*pb)/de)); if(et2>(vSorte.z>.95?4.4:vSorte.z>.5?20.:6.8)) discard;
-  float peint=vSorte.x; bool bord=vSorte.z>.5; rlf=texture2D(uRelief,vMapUv); vec4 net=texture2D(map,vMapUv,-.5);
+const COULEUR = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),by=dFdy(vPose); float ra=dot(ax,ax),rb=dot(ax,ay),rc=dot(ay,ay),de=max(ra*rc-rb*rb,1e-20); float pa=dot(bx,bx),pb=dot(bx,by),pc=dot(by,by); float tr=(rc*pa+ra*pc-2.*rb*pb)/de*.5; float et2=tr+sqrt(max(0.,tr*tr-(pa*pc-pb*pb)/de)); if(et2>(vSorte.z>.95?4.4:vSorte.z>.5?20.:5.2)) discard;
+  float peint=clamp(vSorte.x,0.,1.); vec3 devine=clamp(vTeinte,0.,1.); bool bord=vSorte.z>.5; rlf=texture2D(uRelief,vMapUv); vec4 net=texture2D(map,vMapUv,-.5);
+  /* une déchirure montre la doublure : la couleur de l'étoffe, à l'ombre */
+  if(!gl_FrontFacing&&!bord) peint=0.;
   /* ce que le peintre ne montre pas garde le grain de ce qu'il a peint devant */
-  float grain=clamp((lumT(net.rgb)+.02)/(lumT(texture2D(map,vMapUv,4.).rgb)+.02),.45,1.7); vec3 q=mix(vTeinte*mix(1.,grain,.75*step(.5,net.a)),net.rgb,peint); float l=lumT(q); float etf=mix(smoothstep(.2,.55,vSorte.y),max(smoothstep(.12,.6,rlf.b),smoothstep(.6,.95,vSorte.y)*smoothstep(.05,.14,l)),peint);
+  float grain=clamp((lumT(net.rgb)+.02)/(lumT(texture2D(map,vMapUv,4.).rgb)+.02),.45,1.7); vec3 q=mix(devine*mix(1.,grain,.75*step(.5,net.a)),net.rgb,peint); float l=lumT(q); float etf=mix(smoothstep(.2,.55,vSorte.y),max(smoothstep(.12,.6,rlf.b),smoothstep(.6,.95,vSorte.y)*smoothstep(.05,.14,l)),peint);
   diffuseColor=vec4(q,net.a);
   if(bord){ ${CONTOUR} } else diffuseColor.a=1.;
   float ga=q.g/(q.r+.002); float dore=mix(1.,smoothstep(.34,.12,rlf.g),peint)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,ga)*peint; q=mix(q,l*vec3(.62,.55,.46),dore*.72*(1.-etf));
@@ -98,7 +100,7 @@ const COULEUR = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),
   q*=1.-.3*smoothstep(.45,1.,lumT(q)); diffuseColor.rgb=mix(max(q,0.),uEclat.rgb,uEclat.a*.75); diffuseColor.a*=uPresence; if(diffuseColor.a<.04) discard; }`;
 /** Le grain de la peinture accroche la lumière : écailles, mailles, plis fins. */
 const NORMALE = /* glsl */ `{ vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv); float h=lumT(texture2D(map,vMapUv).rgb); vec2 dh=vec2(lumT(texture2D(map,vMapUv+ux).rgb)-h,lumT(texture2D(map,vMapUv+uy).rgb)-h)*vSorte.x*.02/max(length(ux)+length(uy),1e-5)*.012;
-  vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 a=cross(py,normal),b=cross(normal,px); float d=dot(px,a); vec3 g=sign(d)*(dh.x*a+dh.y*b); vec3 nn=abs(d)*normal-g*clamp(length(px)*40.,0.,1.); if(dot(nn,nn)>1e-12) normal=normalize(nn); }`;
+  vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 a=cross(py,normal),b=cross(normal,px); float d=dot(px,a); vec3 g=sign(d)*(dh.x*a+dh.y*b); vec3 nn=abs(d)*normal-g*clamp(length(px)*40.,0.,1.); if(dot(nn,nn)>1e-12) normal=normalize(nn); if(!(dot(normal,normal)>.1)) normal=vec3(0.,0.,1.); }`;
 
 const FACE = Math.PI / 2;
 /** En points d'écran, la taille de toile sous laquelle la version légère suffit. */
@@ -116,14 +118,15 @@ const TEINTE = new THREE.Color();
 const SOL = new THREE.Vector3();
 
 /** Ce qui traîne derrière un corps, et combien ça résiste : [rappel, poids]. */
-const SOUPLES: readonly (readonly [RegExp, readonly [number, number]])[] = [
+const SOUPLES: readonly (readonly [RegExp, readonly [raideur: number, poids: number, pend?: number]])[] = [
   [/^queue/, [16, 0.15]],
-  [/^(cape|voile|fanion|linge)/, [7, 0.5]],
-  [/^(pan|basque|jupe|manche|meche|criniere|barbe)/, [12, 0.6]],
+  [/^(cape|voile|fanion|linge)/, [8, 0.4, 0.75]],
+  [/^(pan|basque|jupe)/, [12, 0.5, 0.5]],
+  [/^(manche|meche|criniere|barbe)/, [12, 0.6, 0.3]],
   [/^(corde|ruban|antenne|flamme|fouet)/, [9, 0.3]],
-  [/^(lanterne|cloche|pendant|sac)/, [8, 1.1]],
+  [/^(lanterne|cloche|pendant|sac)/, [8, 0.6, 0.85]],
 ];
-const souple = (nom: string): readonly [number, number] | null => SOUPLES.find(([r]) => r.test(nom))?.[1] ?? null;
+const souple = (nom: string): readonly [number, number, number?] | null => SOUPLES.find(([r]) => r.test(nom))?.[1] ?? null;
 
 type Uniforme = 'uTon' | 'uPropre' | 'uPresence';
 export class Creature implements Troupe {
@@ -187,8 +190,9 @@ export class Creature implements Troupe {
       fragDecl: FRAG_DECL,
       fragCouleur: COULEUR,
       fragNormale: NORMALE,
-      fragEmission: /* glsl */ `{ vec3 v=normalize(vViewPosition); float fr=pow(1.-clamp(dot(normal,v),0.,1.),2.5); vec3 so=(viewMatrix*vec4(uSoleilDir,0.)).xyz; totalEmissiveRadiance+=diffuseColor.rgb*(${CLARTE}+uSoleilCol*fr*max(0.,dot(normal,normalize(so*vec3(1.,1.,.3))))*.35)+uEclat.rgb*uEclat.a*.5; totalEmissiveRadiance+=diffuseColor.rgb*rlf.b*vSorte.x*uPropre*(.35+uNuit*1.5)*(.88+.12*sin(uT*3.1+vMapUv.y*9.)); }`,
-      fragFin: /* glsl */ `outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a); outgoingLight=outgoingLight*part.x+vec3(.016,.012,.012)*part.y+uContour.rgb*part.z;`,
+      fragEmission: /* glsl */ `{ vec3 v=normalize(vViewPosition); float fr=pow(1.-clamp(dot(normal,v),0.,1.),2.5); vec3 so=(viewMatrix*vec4(uSoleilDir,0.)).xyz; totalEmissiveRadiance+=diffuseColor.rgb*(${CLARTE}+uSoleilCol*fr*max(0.,dot(normal,normalize(so*vec3(1.,1.,.3))))*.35)+uEclat.rgb*uEclat.a*.5; if(!gl_FrontFacing&&vSorte.z<.5) totalEmissiveRadiance+=diffuseColor.rgb*.24; totalEmissiveRadiance+=diffuseColor.rgb*rlf.b*vSorte.x*uPropre*(.35+uNuit*1.5)*(.88+.12*sin(uT*3.1+vMapUv.y*9.)); }`,
+      fragFin: /* glsl */ `outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a); /* une facette étirée renvoyait parfois un éclat sans mesure, que le halo grossissait */
+ outgoingLight=clamp(outgoingLight,vec3(0.),vec3(1.15)+uEclat.rgb*uEclat.a*2.); outgoingLight=outgoingLight*part.x+vec3(.016,.012,.012)*part.y+uContour.rgb*part.z;`,
     });
     this.mesh = new THREE.Mesh(forme.g, mat);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
