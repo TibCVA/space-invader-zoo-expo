@@ -16,7 +16,7 @@ Chaque lieu de la carte est un petit programme Python qui assemble des pièces (
 | `voir.mjs` | photographie des modèles sous la vraie lumière du jeu, à côté de la peinture d'origine |
 
 ```bash
-python tools/lieux3d/exemples.py auberge            # Python avec numpy et bpy (mathutils)
+python tools/lieux3d/exemples.py auberge            # Python avec numpy et embreex
 npx vite --port 5174                                # dans apps/client
 node tools/lieux3d/voir.mjs sortie.jpg auberge source      # vue de jeu, deux vues de près, la nuit
 node tools/lieux3d/voir.mjs sortie.jpg --detail auberge    # six angles
@@ -32,6 +32,7 @@ node tools/lieux3d/voir.mjs sortie.jpg --villes fades granit      # une cité en
 - **La façade regarde +z**, l'ouvrage est centré sur l'origine, et l'empreinte reste à peu près carrée : la carte met tout à l'échelle de la plus grande dimension au sol.
 - **La nuit** : au moins une fenêtre ou une lanterne qui luit dans les lieux habités.
 - **Couleurs du pays** : granit gris-blond, ardoise et lauze grises au Granit (bannières rouges `0xA52330`, or), bardeaux verts moussus et eaux turquoise à l'Ermitage, tuile rouge en accent seulement.
+- **Ce qu'on visite est ciselé** : les noms rangés dans `CISELES` (`atelier.py`) reçoivent ardoises, tuiles et bardeaux posés un à un, pierres en saillie, rondeurs lissées, roches taillées à pans francs et arêtes usées, sans une ligne de plus dans la recette ; leur budget est multiplié par quatre. Le décor, les cités et les monuments gardent la facture simple.
 - **Budget** : 7 000 triangles pour un lieu, 14 000 pour une capitale, 2 000 pour un objet ramassé ou un rocher. `biseau=0` sur les petites pièces en économise les trois quarts.
 
 ## Les cités

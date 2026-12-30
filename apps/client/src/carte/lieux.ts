@@ -99,8 +99,31 @@ function repaire(nom: string): Lieu {
   return seul('banque', 1.45, 1.4);
 }
 
+/** Ce qu'on visite prime sur le décor : de combien chaque lieu dépasse sa taille d'atelier. Les troupes gardent la leur. */
+const AMPLEUR: Partial<Record<MapObject['kind'], number>> = {
+  ressource: 1.14, coffre: 1.18, artefact: 1.2, caravane: 1.3,
+  mine: 1.24, demeure: 1.14, banque: 1.2, auberge: 1.26, moulin: 1.18, temple: 1.2, ecole: 1.3, belvedere: 1.15, maison_tresor: 1.08,
+  garde_frontiere: 1.32, tente_clef: 1.3, sanctuaire: 1.28, borne: 1.25, source: 1.3, fontaine: 1.35, cartographe: 1.3, marche_noir: 1.28, obelisque: 1.25, quete: 1.18, sceau: 1.15,
+};
+function agrandir(l: Lieu, k: number): Lieu {
+  const trois = ([x, y, z]: readonly [number, number, number]): [number, number, number] => [x * k, y * k, z * k];
+  return {
+    ...l,
+    pieces: l.pieces.map((p) => ({ ...p, t: p.t * k, ...(p.x === undefined ? {} : { x: p.x * k }), ...(p.z === undefined ? {} : { z: p.z * k }) })),
+    haut: l.haut * k,
+    ...(l.drapeau && { drapeau: trois(l.drapeau) }),
+    ...(l.fumee && { fumee: trois(l.fumee) }),
+  };
+}
+
 /** `bati` : ce que la cité a bâti ; sans lui (décor de siège), un bourg sans son mur. */
 export function lieu(o: MapObject, faction: FactionId, bati: readonly string[] = ['taverne', 'hotel_ville_1', 'hotel_ville_2']): Lieu {
+  const l = plan(o, faction, bati);
+  const k = o.kind === 'monolithe' && !o.data['portail'] ? 1.2 : AMPLEUR[o.kind];
+  return k ? agrandir(l, k) : l;
+}
+
+function plan(o: MapObject, faction: FactionId, bati: readonly string[]): Lieu {
   switch (o.kind) {
     case 'ville':
       return cite(faction, bati);

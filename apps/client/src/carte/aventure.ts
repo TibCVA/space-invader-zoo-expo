@@ -10,7 +10,7 @@ import { Effets } from './effets.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
 import { lieu, type Lieu } from './lieux.js';
 import { hauteurPassage } from './ponts.js';
-import { construireRelief, TUILE, type Relief } from './relief.js';
+import { construireRelief, TUILE, type Relief, type Socle } from './relief.js';
 import { PASSAGE, RAMASSES, Seuils } from './seuils.js';
 import type { CleEffet } from '../landing/audio-bridge.js';
 import { allure, dureeMarche } from '../logique/rythme.js';
@@ -330,11 +330,11 @@ export class SceneAventure implements Tableau {
   }
 
   static async creer(moteur: Moteur, monde: WorldMap, avance: (k: number) => void = () => undefined): Promise<SceneAventure> {
-    const socles = monde.objects.flatMap((o) => {
+    const socles = monde.objects.flatMap((o): Socle[] => {
       const c = SceneAventure.centre(o);
       if (o.kind === 'ville') return [{ col: c.x, row: c.z, r: 1.9 }];
-      if (o.kind === 'village' || o.kind === 'maison_tresor') return [{ col: c.x, row: c.z, r: 1.35 }];
-      return o.kind === 'ressource' || o.kind === 'garde' ? [] : [{ col: c.x, row: c.z, r: 0.6 }];
+      if (o.kind === 'village' || o.kind === 'maison_tresor') return [{ col: c.x, row: c.z, r: 1.35, ...(o.kind === 'village' ? {} : { aire: 1.7 }) }];
+      return o.kind === 'ressource' || o.kind === 'garde' ? [] : [{ col: c.x, row: c.z, r: 0.7, ...(MENUS.has(o.kind) ? {} : { aire: envergure(lieu(o, 'granit')) * 0.62 + 0.3 }) }];
     });
     const libres = new Set<number>();
     for (const o of monde.objects) {
@@ -350,6 +350,21 @@ export class SceneAventure implements Tableau {
             if (c >= 0 && l >= 0 && c < monde.cols && l < monde.rows) libres.add(l * monde.cols + c);
           }
     }
+    /* ni hautes herbes ni buissons au pied d'un lieu ou d'un butin, moins encore du côté d'où on le regarde */
+    const pieds = new Map<number, { x: number; z: number }>();
+    for (const o of monde.objects)
+      if (o.kind !== 'obstacle') {
+        const c = SceneAventure.centre(o);
+        pieds.set(Math.floor(c.z) * monde.cols + Math.floor(c.x), c);
+      }
+    const auPied = (x: number, z: number): boolean => {
+      for (let r = Math.floor(z) - 1; r <= Math.floor(z) + 1; r++)
+        for (let c = Math.floor(x) - 1; c <= Math.floor(x) + 1; c++) {
+          const p = pieds.get(r * monde.cols + c);
+          if (p && Math.hypot((x - p.x) / 0.8, (z - p.z - 0.2) / 0.95) < 1) return true;
+        }
+      return false;
+    };
     const places = placesDe(monde);
     for (const p of places) {
       socles.push({ col: p.col + p.large / 2, row: p.row + p.profond / 2, r: Math.max(p.large, p.profond) / 2 });
@@ -365,7 +380,7 @@ export class SceneAventure implements Tableau {
     ]);
     avance(0.6);
     const pays = new Pays(monde);
-    const foret = new Vegetation(monde, relief, moteur.qualite, feuilles, libres, undefined, pays);
+    const foret = new Vegetation(monde, relief, moteur.qualite, feuilles, libres, auPied, pays);
     avance(0.75);
     const s = new SceneAventure(moteur, monde, relief, new Terrain(relief, sols, pays, monde.dessous === 0 ? laveDe(monde) : undefined), foret, pays, new Monuments(places, relief), new Signes(monde, relief, pays, libres));
     await s.poserDrapeaux();
@@ -717,7 +732,7 @@ export class SceneAventure implements Tableau {
     const tour = (((Number(o.uid.replace(/\D/g, '')) || 0) * 37) % 100) / 100 - 0.5;
     if (cite) this.batir(pose, null);
     for (const p of cite ? [] : l.pieces)
-      void exemplaire(p.m, p.t, { parHauteur: p.h, habit: { lueur: 2.2 } })
+      void exemplaire(p.m, p.t, { parHauteur: p.h, saillant: true, habit: { lueur: 2.2 } })
         .then((m) => {
           if (this.poses.get(o.uid) !== pose) return;
           m.position.set(p.x ?? 0, 0, p.z ?? 0);

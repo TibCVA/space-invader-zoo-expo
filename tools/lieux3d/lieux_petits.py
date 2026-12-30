@@ -7,7 +7,7 @@ import sys
 
 import numpy as np
 
-from atelier import MATIERES, OR, BVHTree, Ouvrage as Etabli, Vector, hexa, unit
+from atelier import MATIERES, OR, Ouvrage as Etabli, Rayons, hexa, lisser, unit
 
 ROUILLE, MOUSSE, SAPIN = 0xCC7A2C, 0x98AC34, 0x7C983A
 PIERRE, FONCE, BOIS, CUIR = 0xB9B6AE, 0x8F929A, 0xC08A4C, 0x7A4526
@@ -30,6 +30,8 @@ class Ouvrage(Etabli):
         return super().ajouter(pos, nor, uv, idx, matiere, teinte, eclat, *a, **k)
 
     def tube(self, points, rayon, matiere, teinte=0xFFFFFF, n=8, **k):
+        if self.fin:
+            points, rayon, n = lisser(points, rayon, n)
         q = np.array(points, float)
         r = np.full(len(q), rayon, float) if isinstance(rayon, (int, float)) else np.array(rayon, float)
         t = unit(np.gradient(q, axis=0))
@@ -193,7 +195,7 @@ def onde(x0, y0, x1, y1, ampl, ondes=2.0, n=16):
 def projeter(o, lignes, lot=-1, axe=(0, 0, 1), saillie=0.0):
     """Pose des lignes (x, y) sur une pierre déjà là : la face (axe z) ou le dessus (axe y). Points rendus dans le repère du monde."""
     x = o.lots[lot]
-    arbre = BVHTree.FromPolygons([Vector(v) for v in x['p']], [tuple(map(int, t)) for t in x['i']], all_triangles=True)
+    sonde = Rayons(x['p'], x['i'])
     m = o.pile[-1]
     d = m[:3, :3] @ np.array(axe, float)
     d = d / np.linalg.norm(d)
@@ -202,9 +204,9 @@ def projeter(o, lignes, lot=-1, axe=(0, 0, 1), saillie=0.0):
         pts = []
         for a, b in l:
             q = m @ np.array([a, b, 0, 1] if axe[2] else [a, 0, b, 1], float)
-            h = arbre.ray_cast(Vector(q[:3] + d * 20), Vector(-d))
-            if h[0] is not None:
-                pts.append(np.array(h[0]) + d * saillie)
+            h = sonde.point(q[:3] + d * 20, -d)
+            if h is not None:
+                pts.append(h + d * saillie)
         out.append(pts)
     return out
 
@@ -252,7 +254,14 @@ def menhir(o, l, h, p, graine, teinte=PIERRE, at=(0, 0, 0), tour=0, detail=2, fa
 def buche(o, l, r, at, tour=0, teinte=0xFFFFFF, fendue=False):
     """Une bûche le long de x, ronde ou fendue en quartier."""
     if not fendue:
-        return o.grume(l, r, at, tour, teinte, 8)
+        o.grume(l, r, at, tour, teinte, 8)
+        # un nœud de branche, une fente de séchage sur la tranche
+        with o.repere(at, tour):
+            a = 1.1 + 2.1 * math.modf(abs(at[2]) * 3.7 + at[1] * 1.9)[0]
+            o.tube([(l * 0.18, cos(a) * r * 0.85, sin(a) * r * 0.85), (l * 0.2, cos(a) * r * 1.2, sin(a) * r * 1.2), (l * 0.23, cos(a) * r * 1.42, sin(a) * r * 1.42)], [r * 0.34, r * 0.27, r * 0.2], 'ecorce', teinte, 6)
+            for s in (-1, 1):
+                o.pave(0.015, r * 0.72, r * 0.07, 'uni', 0x4A2C14, (s * (l / 2 + 0.012), 0, 0), (math.degrees(a) * s, 0, 0), biseau=0)
+        return o
     with o.repere(at, tour):
         c = [(-r, -r * 0.35), (r, -r * 0.35), (r * 0.75, r * 0.45), (0, r * 0.95), (-r * 0.75, r * 0.45)]
         o.prisme(c, l, 'ecorce', 0xD8A878, tour=90)
@@ -263,15 +272,26 @@ def buche(o, l, r, at, tour=0, teinte=0xFFFFFF, fendue=False):
 
 def lingot(o, at, tour=0, l=1.3, teinte=0x8E9AB4, eclat=0.0):
     o.pave(l, l * 0.29, l * 0.44, 'fer', teinte, at, tour, 0.05, eclat, 0.72)
+    # le creux du poinçon, et la marque de la forge en relief
+    with o.repere(at, tour):
+        o.pave(l * 0.4, 0.02, l * 0.17, 'fer', hexa(teinte) * 0.55, (0, l * 0.285, 0), biseau=0.01)
+        for x in (-0.1, 0.0, 0.1):
+            o.pave(l * 0.05, 0.035, l * 0.1, 'fer', hexa(teinte) * 1.25, (l * x, l * 0.288, 0), 45 if x == 0 else 0, biseau=0.01)
     return o
+
+
+def rivet(o, at, tour=0, r=0.045, matiere='fer', teinte=0xC8D0DC):
+    return o.tournage([(r, 0), (r * 0.86, r * 0.42), (r * 0.45, r * 0.7), (0, r * 0.78)], matiere, teinte, 4, at, tour, vif=60)
 
 
 def piece_or(o, at, r=0.3, tour=0, teinte=OR, frappe=False):
     e = r * 0.13
-    o.tournage([(0, -e), (r * 0.9, -e), (r, 0), (r * 0.9, e), (0, e)], 'or', teinte, 9, at, tour, vif=20)
+    o.tournage([(r, -e * 0.6), (r * 0.98, e * 1.1), (r * 0.85, e * 1.1), (r * 0.79, e * 0.5), (0, e * 0.5)], 'or', teinte, 8 if r < 0.35 else 14, at, tour, vif=10)
     if frappe:
+        # la tour du comté, frappée au milieu du grènetis
         with o.repere(at, tour):
-            o.tournage([(0.0, e * 1.9), (r * 0.5, e * 1.9), (r * 0.62, e)][::-1], 'or', hexa(teinte) * 1.25, 5)
+            c = [(-0.3, -0.42), (0.3, -0.42), (0.22, -0.3), (0.22, 0.12), (0.34, 0.2), (0.34, 0.42), (0.2, 0.42), (0.2, 0.3), (0.07, 0.3), (0.07, 0.42), (-0.07, 0.42), (-0.07, 0.3), (-0.2, 0.3), (-0.2, 0.42), (-0.34, 0.42), (-0.34, 0.2), (-0.22, 0.12), (-0.22, -0.3)]
+            o.prisme([(x * r * 1.25, y * r * 1.25) for x, y in c], e * 1.1, 'or', hexa(teinte) * 1.3, (0, e * 0.7, 0), (-90, 0, 0))
     return o
 
 
@@ -492,6 +512,21 @@ def caisson(o, L, h, p, mat, teinte, cercle, tc, ouvert=True):
         for x in (-1, 1):
             o.pave(0.2, h, 0.2, cercle, tc, (x * (L / 2 - 0.05), 0, s * (p / 2 - 0.05)), biseau=0.03)
         o.pave(0.16, h, 0.07, cercle, tc, (s * L * 0.24, 0, p / 2), biseau=0)
+        # des planches, pas un bloc ; des rivets partout où le fer tient le bois
+        if mat == 'planche':
+            for y in (0.36, 0.64):
+                o.pave(L - 0.2, 0.022, 0.02, 'uni', 0x3A2010, (0, h * y, s * p / 2), biseau=0)
+                o.pave(0.02, 0.022, p - 0.2, 'uni', 0x3A2010, (s * L / 2, h * y, 0), biseau=0)
+        clou = hexa(tc) * 1.3
+        for y in (0.085, h - 0.08):
+            for x in (-0.38, -0.12, 0.12, 0.38):
+                rivet(o, (L * x, y, s * (p / 2 + 0.035)), (90 * s, 0, 0), 0.042, cercle, clou)
+            for z in (-0.25, 0.25):
+                rivet(o, (s * (L / 2 + 0.035), y, p * z), (0, 0, -90 * s), 0.042, cercle, clou)
+        for y in (0.32, 0.5, 0.68):
+            for x in (-1, 1):
+                rivet(o, (x * (L / 2 - 0.05), h * y, s * (p / 2 + 0.045)), (90 * s, 0, 0), 0.042, cercle, clou)
+            rivet(o, (s * L * 0.24, h * y, p / 2 + 0.03), (90, 0, 0), 0.042, cercle, clou)
         o.tube([(s * (L / 2 + 0.05 + 0.1 * sin(a)), h * 0.64 - h * 0.26 * sin(a), 0.2 * cos(a)) for a in np.linspace(0, pi, 7)], 0.045, cercle, tc, 5)
     return o
 
@@ -505,6 +540,12 @@ def dome(o, L, p, k, mat, teinte, cercle, tc, bandes):
         o.prisme([(R * 0.97 * cos(a), R * 0.97 * k * sin(a)) for a in np.linspace(0, pi, 9)], 0.1, mat, teinte, (s * (L / 2 - 0.07), 0, R), 90)
     for x in bandes:
         o.nappe(f(R + 0.06, 0.2, x), cercle, tc, 1, 7, 0.07, 0.2, p * 1.5)
+        for v in (0.12, 0.27, 0.42, 0.58, 0.73, 0.88):
+            a = pi * v
+            rivet(o, (x, (R + 0.06) * k * sin(a), R - (R + 0.06) * cos(a)), (math.degrees(math.atan2(-cos(a) * k, sin(a))), 0, 0), 0.045, cercle, hexa(tc) * 1.3)
+    if mat == 'planche':
+        for v in (0.18, 0.34, 0.5, 0.66, 0.82):
+            o.tube([(sx * (L / 2 - 0.1), (R + 0.002) * k * sin(pi * v), R - (R + 0.002) * cos(pi * v)) for sx in (-1, 0, 1)], 0.016, 'uni', 0x3A2010, 4)
     o.pave(L + 0.06, 0.13, 0.09, cercle, tc, (0, 0, p), biseau=0.02)
     for s in (-1, 1):
         o.pave(0.09, 0.13, p, cercle, tc, (s * L / 2, 0, R), biseau=0.02)
@@ -521,6 +562,13 @@ def coffre():
     o = Ouvrage('coffre', 20)
     caisson(o, 2.5, 1.05, 1.6, 'planche', 0xD88A48, 'fer', 0xA2AAB8)
     o.pave(0.5, 0.42, 0.1, 'fer', 0xA4ACBE, (0, 0.45, 0.83), biseau=0.04)
+    for x in (-0.18, 0.18):
+        for y in (0.53, 0.79):
+            rivet(o, (x, y, 0.88), (90, 0, 0), 0.04, 'or', OR)
+    # le cadenas pend, ouvert
+    o.tube([(-0.1, 0.42, 0.93), (-0.1, 0.55, 0.94), (0, 0.61, 0.94), (0.1, 0.55, 0.94), (0.1, 0.46, 0.94)], 0.026, 'fer', 0xD0D6E0, 6)
+    o.pave(0.3, 0.25, 0.12, 'or', 0xD89A34, (0, 0.2, 0.93), biseau=0.03)
+    o.pave(0.05, 0.1, 0.02, 'uni', 0x15120F, (0, 0.26, 0.995), biseau=0)
     # l'or attend dedans
     o.nappe(lambda u, v: ((u - 0.5) * 2.24, 0.74 + 0.2 * sin(pi * u) * sin(pi * v), (v - 0.5) * 1.34), 'or', 0xE09A20, 6, 4, 0, 1, 1, 0.3)
     for i in range(9):
@@ -546,6 +594,12 @@ def artefact():
         caisson(o, 1.7, 0.85, 1.1, 'uni', 0xA81E2A, 'or', 0xE8A935, False)
         with o.repere((0, 0.85, -0.55)):
             dome(o, 1.7, 1.1, 0.85, 'uni', 0xC22430, 'or', 0xF2B43C, (-0.72, 0, 0.72))
+        # des rinceaux d'or sur la laque, des cabochons sur les coins
+        for sx in (-1, 1):
+            v = [(0.42 + 0.17 * (1 - 0.72 * t) * cos(t * 7.5), 0.42 + 0.17 * (1 - 0.72 * t) * sin(t * 7.5), 0.565) for t in np.linspace(0, 1, 12)]
+            o.tube([(sx * x, y, z) for x, y, z in [(0.23, 0.2, 0.565), (0.4, 0.17, 0.565)] + v], [0.02] * 2 + [0.024 - 0.012 * t for t in np.linspace(0, 1, 12)], 'or', 0xFFCB58, 5)
+            for y, t in ((0.14, 0xF24A5A), (0.72, 0x4FD08A)):
+                o.roche(0.13, 0.13, 0.09, 3, 1, t, (sx * 0.8, y - 0.02, 0.64), 0, 30, 'uni', 0, 0.5, eclat=0.45)
         # une pierre bleue veille sur la serrure
         o.roche(0.22, 0.22, 0.14, 2, 1, 0x35C4F0, (0, 0.5, 0.6), 0, 30, 'uni', 0, 0.3, eclat=0.9)
     for x, z, t in ((-1.15, 0.75, MOUSSE), (1.2, 0.65, ROUILLE), (0.95, -0.7, MOUSSE)):
@@ -615,12 +669,12 @@ def sceau():
     o = Ouvrage('sceau', 25)
     menhir(o, 1.9, 5.0, 1.35, 23, 0xBAB9B4, (0, 0, 0), (0, 8, 1), 3, 9)
     # le parchemin ceint la pierre, le cachet de cire la tient close
-    m = o.lots[-1]
-    arbre = BVHTree.FromPolygons([Vector(v) for v in m['p']], [tuple(map(int, t)) for t in m['i']], all_triangles=True)
+    sonde = Rayons(o.lots[-1]['p'], o.lots[-1]['i'])
+
     def tour_de(y, a):
-        d = Vector((sin(a), 0, cos(a)))
-        h = arbre.ray_cast(Vector((0, y, 0)) + d * 10, -d)[0]
-        return np.array(h if h is not None else d) + np.array(d) * 0.05
+        d = np.array([sin(a), 0, cos(a)])
+        h = sonde.point(np.array([0, y, 0]) + d * 10, -d)
+        return (d if h is None else h) + d * 0.05
     for y0, l in ((3.1, 0.3), (2.72, 0.24)):
         o.nappe(lambda u, v: tuple(tour_de(y0 - v * l + 0.12 * sin(u * 2 * pi), u * 2 * pi)), 'uni', PARCHEMIN, 22, 1, 0.04, 6, l)
     z = tour_de(2.85, 0)[2] + 0.1
@@ -1328,21 +1382,20 @@ def aiguille_4():
     # le grand sarment de pierre, vrillé, qui finit en griffe
     v = [(-0.35, -0.3, 0), (-0.3, 0.8, 0), (-0.2, 1.8, 0), (-0.05, 2.8, 0), (0.05, 3.7, 0), (0.1, 4.6, 0), (0.12, 5.4, 0), (0.2, 6.1, 0), (0.42, 6.75, 0), (0.78, 7.25, 0), (1.2, 7.5, 0), (1.5, 7.52, 0)]
     torsade(o, v, [1.55, 1.35, 1.2, 1.05, 0.9, 0.78, 0.66, 0.54, 0.42, 0.3, 0.17, 0.03], 'roche', 0xCCC8BC, 15, 3, 0.27, 1.25, 0.3, 4)
-    m = o.lots[-1]
+    sonde = Rayons(o.lots[-1]['p'], o.lots[-1]['i'])
     # l'ergot
     torsade(o, [(0.3, 4.1, 0.1), (0.85, 4.55, 0.15), (1.35, 4.75, 0.15), (1.8, 4.55, 0.15)], [0.55, 0.38, 0.22, 0.03], 'roche', 0xC2BEB2, 8, 2, 0.1, 0.4, 0.35, 5)
     for i, (l, h, p, x, z, t) in enumerate(((1.8, 3.4, 1.6, 1.1, -0.3, -5), (1.7, 2.6, 1.5, -1.45, 0.0, 8), (1.6, 1.5, 1.3, -1.75, 0.85, 4), (1.6, 1.7, 1.3, 1.65, 0.75, -6), (1.4, 1.0, 1.1, 0.0, 1.45, 0))):
         o.roche(l, h, p, i + 140, 2, hexa(0xB6B4AC) * (0.9 + 0.07 * (i % 3)), (x, 0, z), (0, 30 * i, t), 10, enfonce=0.18, doux=0.25)
     # la veine d'or qui monte en spirale
-    arbre = BVHTree.FromPolygons([Vector(x) for x in m['p']], [tuple(map(int, t)) for t in m['i']], all_triangles=True)
     pts = []
     for t in np.linspace(0, 1, 46):
         y, a = 1.2 + 5.3 * t, 0.6 + t * 11
         c = np.array([np.interp(y, [q[1] for q in v], [q[0] for q in v]), y, 0])
         d = np.array([sin(a), 0, cos(a)])
-        q = arbre.ray_cast(Vector(c + d * 5), Vector(-d))[0]
+        q = sonde.point(c + d * 5, -d)
         if q is not None:
-            pts.append(np.array(q) + d * 0.02)
+            pts.append(q + d * 0.02)
     o.tube(pts, [0.065 * (0.5 + 0.5 * sin(pi * k / (len(pts) - 1))) + 0.02 for k in range(len(pts))], 'or', 0xFFC040, 5, eclat=0.75)
     cailloux(o, 2.4, 1.75, 10, 0.75, graine=71)
     sapin(o, (-2.2, 1.0, 0.1), 2.0)

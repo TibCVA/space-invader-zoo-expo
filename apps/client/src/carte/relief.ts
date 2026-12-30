@@ -56,7 +56,7 @@ export interface Relief {
   readonly voisinage: Float32Array;
   readonly ponts: Pont[];
   /** terrains aplanis sous les cités et les lieux : rien ne s'y sème */
-  readonly socles: readonly { col: number; row: number; r: number }[];
+  readonly socles: readonly Socle[];
   hauteur(x: number, z: number): number;
   normale(x: number, z: number): [number, number, number];
   peint(x: number, z: number, canal: 0 | 1 | 2 | 3): number;
@@ -272,7 +272,15 @@ function pontsDePierre(cols: number, rows: number, pont: (i: number) => boolean,
   return choisis;
 }
 
-export function construireRelief(monde: WorldMap, socles: readonly { col: number; row: number; r: number }[] = [], clairieres: ReadonlySet<number> = new Set()): Relief {
+/** Un terre-plein sous un lieu ; `aire` : jusqu'où la terre y est battue, qu'on le voie sur le pré comme dans le bois. */
+export interface Socle {
+  readonly col: number;
+  readonly row: number;
+  readonly r: number;
+  readonly aire?: number;
+}
+
+export function construireRelief(monde: WorldMap, socles: readonly Socle[] = [], clairieres: ReadonlySet<number> = new Set()): Relief {
   const { cols, rows, terrain, elevation, flags } = monde;
   const n = cols * rows;
   const est = (t: Terrain) => (i: number) => terrain[i] === IDX[t];
@@ -448,6 +456,15 @@ export function construireRelief(monde: WorldMap, socles: readonly { col: number
       /* le grain ne se calcule qu'à l'orée : ailleurs il ne change rien */
       peinture[i * 4 + 3] = bois <= 0.075 ? 0 : bois >= 0.925 ? 255 : 255 * pas(0.25, 0.75, bois + (bruit2(x * 0.16, y * 0.16) - 0.5) * 0.35);
     }
+  for (const { col, row, aire } of socles) {
+    if (!aire) continue;
+    for (let y = Math.max(0, Math.floor((row - aire) * PEINTURE)); y <= Math.min(ph - 1, Math.ceil((row + aire) * PEINTURE)); y++)
+      for (let x = Math.max(0, Math.floor((col - aire) * PEINTURE)); x <= Math.min(pw - 1, Math.ceil((col + aire) * PEINTURE)); x++) {
+        const d = Math.hypot(x / PEINTURE - col, y / PEINTURE - row) / aire + (bruit2(x * 0.3, y * 0.3) - 0.5) * 0.5;
+        const g = (y * pw + x) * 4 + 1;
+        peinture[g] = Math.max(peinture[g]!, 255 * (1 - pas(0.5, 0.95, d)));
+      }
+  }
   const mc = cols * 2;
   const mr = rows * 2;
   const matieres = new Uint8Array(mc * mr * 4);

@@ -141,10 +141,10 @@ export async function modelesPrets(ms: number): Promise<void> {
 }
 
 /** Un exemplaire à l'échelle voulue (`envergure` = plus grande dimension au sol, ou hauteur si `parHauteur`). */
-export async function exemplaire(nom: string, envergure: number, o: { parHauteur?: boolean; habit?: Habit } = {}): Promise<THREE.Mesh> {
+export async function exemplaire(nom: string, envergure: number, o: { parHauteur?: boolean; saillant?: boolean; habit?: Habit } = {}): Promise<THREE.Mesh> {
   const fiche = ficheBatie(nom);
   if (fiche) {
-    const mesh = await batisse(nom, o.habit?.horsCarte);
+    const mesh = await batisse(nom, o.habit?.horsCarte, o.saillant);
     const [x0, , z0, x1, y1, z1] = fiche.boite as [number, number, number, number, number, number];
     mesh.scale.setScalar(envergure / (o.parHauteur ? y1 : Math.max(x1 - x0, z1 - z0)));
     return mesh;

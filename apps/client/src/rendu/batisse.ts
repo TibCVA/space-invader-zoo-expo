@@ -70,24 +70,26 @@ const SOMMET = /* glsl */ `${ENFOUIR}
   vToile=aToile/2048.; vTeinte=aTeinte.rgb*aTeinte.rgb*4.; vSorte=vec4(floor(aSorte.x+.5),aSorte.yzw/255.);
   if(aSorte.w>0.){ vec3 wo=(modelMatrix*vec4(position,1.)).xyz; float ph=wo.x*2.1+wo.z*1.7+wo.y*1.3; float raf=.4+bruit(wo.xz*.3-vec2(uT*.6*uVent,uT*.2)); transformed+=vec3(sin(uT*2.3+ph)*.6+sin(uT*4.9+ph*1.7)*.25,0.,.5+sin(uT*3.1+ph)*.6)*aSorte.w/255.*uVent*raf*uSouplesse; }`;
 /* relief posé sans tangentes : la dérivée de la toile à l'écran donne le sens du grain */
-const FRAG_DECL = /* glsl */ `precision highp sampler2DArray; uniform sampler2DArray uMatC,uMatR; varying vec2 vToile; varying vec3 vTeinte; flat in vec4 vSorte; vec4 gRel;`;
+const FRAG_DECL = /* glsl */ `precision highp sampler2DArray; uniform sampler2DArray uMatC,uMatR; varying vec2 vToile; varying vec3 vTeinte; flat in vec4 vSorte; vec4 gRel; uniform float uSaillant;`;
 const FRAG_COULEUR = /* glsl */ `if(vSorte.x==16.){ /* l'eau vive : deux nappes de filets qui glissent, et l'écume */
     vec3 nm=normalize(cross(dFdx(vMonde),dFdy(vMonde))); if(abs(nm.y)>.85){ /* à plat : des rides qui se croisent */ float a=bruit(vToile*4.+vec2(uT*.35,uT*.2)),b=bruit(vToile*6.5-vec2(uT*.3,-uT*.25)); float cr=smoothstep(.16,.0,abs(a-b)); gRel=vec4(.5+(a-.5)*.3,.5+(b-.5)*.3,.08,1.); diffuseColor=vec4(vTeinte*(.5+.5*a)+vec3(.5,.75,.75)*cr*.28,1.); }
     else { float l1=bruit(vec2(vToile.x*7.,vToile.y*1.6-uT*1.7)),l2=bruit(vec2(vToile.x*15.+4.,vToile.y*3.2-uT*2.6)); float ec=smoothstep(.55,.85,l1*.6+l2*.5); gRel=vec4(.5+(l1-.5)*.35,.5+(l2-.5)*.35,.12,1.); diffuseColor=vec4(mix(vTeinte*(.55+.7*l1),vec3(.86,.95,1.),ec*.7),1.); } }
-  else { vec4 q=texture(uMatC,vec3(vToile,vSorte.x)); gRel=texture(uMatR,vec3(vToile,vSorte.x)); if(vSorte.x==13.&&q.a<.42) discard; diffuseColor=vec4(q.rgb*vTeinte,1.); if(vSorte.x==15.&&vSorte.y>0.) diffuseColor.rgb*=.55; }`;
+  else { vec4 q=texture(uMatC,vec3(vToile,vSorte.x)); gRel=texture(uMatR,vec3(vToile,vSorte.x)); if(vSorte.x==13.&&q.a<.42) discard; diffuseColor=vec4(q.rgb*vTeinte,1.); if(vSorte.x==15.&&vSorte.y>0.) diffuseColor.rgb*=.55; }
+  /* ce qu'on visite : des sombres qui se lisent, des couleurs franches */
+  if(uSaillant>0.){ vec3 c=diffuseColor.rgb; float g=dot(c,vec3(.3,.59,.11)); diffuseColor.rgb=max(mix(vec3(g),c,1.16),0.)*(1.06+.62*exp(-g*6.)); }`;
 const FRAG_NORMALE = /* glsl */ `if(vSorte.x!=13.){ vec3 p1=dFdx(-vViewPosition),p2=dFdy(-vViewPosition); vec2 u1=dFdx(vToile),u2=dFdy(vToile); vec3 q2=cross(p2,normal),q1=cross(normal,p1); vec3 T=q2*u1.x+q1*u2.x,B=-(q2*u1.y+q1*u2.y); float l=max(dot(T,T),dot(B,B)); if(l>1e-20){ vec2 nn=(gRel.rg-.5)*2.4; float s=inversesqrt(l); normal=normalize(T*s*nn.x+B*s*nn.y+normal); } }`;
 
 const uSouplesse = { value: 0.12 };
 type Matieres = { m: THREE.MeshStandardMaterial; ombre: THREE.MeshDepthMaterial };
-const matieres = new Map<boolean, Promise<Matieres>>();
+const matieres = new Map<string, Promise<Matieres>>();
 const toiles = new Map<string, Promise<[THREE.DataArrayTexture, THREE.DataArrayTexture]>>();
 
-/** La matière commune à tous les lieux ; `horsCarte` ignore le brouillard des terres inconnues. */
-export function matiereBatie(horsCarte = false): Promise<Matieres> {
-  return retenir(matieres, horsCarte, async () => {
+/** La matière commune à tous les lieux ; `horsCarte` ignore le brouillard des terres inconnues, `saillant` détache du décor ce qu'on visite. */
+export function matiereBatie(horsCarte = false, saillant = false): Promise<Matieres> {
+  return retenir(matieres, `${horsCarte} ${saillant}`, async () => {
     const s = fines ? 'fine' : 'simple';
     const [c, r] = await retenir(toiles, s, () => Promise.all([couches(`/modeles/matieres-${s}.webp`, true), couches(`/modeles/reliefs-${s}.webp`, false)]));
-    const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse, uPercee };
+    const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse, uPercee, uSaillant: { value: saillant ? 1 : 0 } };
     const m = habiller(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }), {
       neige: false,
       horsCarte,
@@ -98,9 +100,12 @@ export function matiereBatie(horsCarte = false): Promise<Matieres> {
       fragCouleur: FRAG_COULEUR,
       fragNormale: FRAG_NORMALE,
       fragRugosite: 'roughnessFactor=clamp(mix(gRel.b,.34,vSorte.z),.2,1.);',
-      fragMetal: 'metalnessFactor=vSorte.z*.85;',
+      fragMetal: 'metalnessFactor=vSorte.z*mix(.85,.45,uSaillant);',
       /* vitraux : une lueur au crépuscule, un vrai feu la nuit ; ailleurs, ce qui luit porte sa propre couleur, jour et nuit */
-      fragEmission: 'if(vSorte.y>0.){ float vac=.9+.1*sin(uT*6.+vMonde.x*5.)*sin(uT*2.7+vMonde.z*7.); totalEmissiveRadiance+=(vSorte.x==15.?texture(uMatC,vec3(vToile,vSorte.x)).rgb*vec3(1.,.5,.17)*(.12+uNuit*2.3):diffuseColor.rgb*(.35+uNuit*1.5))*vSorte.y*vac; }',
+      fragEmission: `if(uSaillant>0.){ /* un filet de ciel sur les bords tournés vers le haut : la silhouette se découpe sur n'importe quel sol */
+        float bord=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.); float ciel=.35+.65*clamp(inverseTransformDirection(normal,viewMatrix).y,0.,1.);
+        totalEmissiveRadiance+=(diffuseColor.rgb*.55+.05)*vec3(1.,.95,.84)*bord*ciel*mix(.85,.35,uNuit); }
+      if(vSorte.y>0.){ float vac=.9+.1*sin(uT*6.+vMonde.x*5.)*sin(uT*2.7+vMonde.z*7.); totalEmissiveRadiance+=(vSorte.x==15.?texture(uMatC,vec3(vToile,vSorte.x)).rgb*vec3(1.,.5,.17)*(.12+uNuit*2.3):diffuseColor.rgb*(.35+uNuit*1.5))*vSorte.y*vac; }`,
     });
     /* les feuilles et les bannières portent leur vraie ombre */
     const ombre = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
@@ -115,16 +120,16 @@ export function matiereBatie(horsCarte = false): Promise<Matieres> {
 }
 
 /** Un lieu prêt à poser, à l'échelle 1 (mètres de l'atelier), avec ses pièces articulées. */
-export async function batisse(nom: string, horsCarte = false): Promise<THREE.Mesh> {
+export async function batisse(nom: string, horsCarte = false, saillant = false): Promise<THREE.Mesh> {
   const fiche = FICHES[nom]!;
-  const [g, { m, ombre }] = await Promise.all([geometrieBatie(nom), matiereBatie(horsCarte)]);
+  const [g, { m, ombre }] = await Promise.all([geometrieBatie(nom), matiereBatie(horsCarte, saillant)]);
   const mesh = new THREE.Mesh(g, m);
   mesh.customDepthMaterial = ombre;
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.name = nom;
   mesh.userData['bati'] = fiche;
   for (const [piece, x, y, z, axe, vitesse] of fiche.mobiles ?? []) {
-    const q = await batisse(piece, horsCarte);
+    const q = await batisse(piece, horsCarte, saillant);
     q.position.set(x, y, z);
     if (vitesse) q.userData['tourne'] = { axe, vitesse: vitesse * Math.PI * 2 };
     mesh.add(q);

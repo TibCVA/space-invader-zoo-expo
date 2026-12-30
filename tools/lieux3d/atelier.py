@@ -17,11 +17,9 @@ import zlib
 from contextlib import contextmanager
 from pathlib import Path
 
-import bpy  # noqa: F401  (charge mathutils)
 import numpy as np
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
-from mathutils.geometry import tessellate_polygon
+from embreex.mesh_construction import TriangleMesh
+from embreex.rtcore_scene import EmbreeScene
 
 RACINE = Path(__file__).resolve().parents[2]
 SORTIE = RACINE / 'apps/client/public/modeles'
@@ -43,6 +41,15 @@ MATIERES = {
 GAINS = {'taille': 2.0, 'appareil': 1.7, 'galet': 1.5, 'moellon': 1.7, 'brique': 1.5, 'enduit': 1.6, 'tuile': 1.35, 'ardoise': 1.9, 'chaume': 1.1, 'bardeau': 1.6, 'roche': 1.9, 'ecorce': 1.9, 'planche': 1.5, 'bois': 1.4, 'bois_sombre': 1.9}
 KIT_COUCHES = {'RockTrim': 0, 'UnevenBrick': 1, 'Brick': 2, 'RedBrick': 2, 'Plaster': 3, 'WoodTrim': 4, 'WoodTrim_Wear': 4, 'RoundTiles': 5, 'MetalOrnaments': 8, 'Vine': 13, 'WindowGlass': 15}
 OR = 0xF2B43C
+
+# Ce qu'on touche sur la carte se regarde de près : ces modèles-là sont ciselés (voir `Ouvrage.fin`).
+CISELES = frozenset(('ressource coffre coffre-couvercle artefact borne obelisque monolithe sanctuaire fontaine temple quete sceau belvedere cartographe ecole marche-noir '
+                     'maison-tresor demeure mine banque garde-frontiere tente-clef caravane auberge source tour-3 halle-sel ferme-1 ferme-3 moulin-0 moulin-0-roue ermitage-source '
+                     'granit-atelier-fildor chapelle-1 descente remontee rocher-0 rocher-1 rocher-2 rocher-3 rocher-4 aiguille-2 aiguille-4 croix-0 croix-1 croix-2 croix-3 souche-0 souche-1 souche-3 ' + ' '.join(f'ressource-{r}' for r in 'bois ecus essence fer filDor granit sel'.split())
+                     + ' ' + ' '.join(f'{c}-demeure-{i}' for c in ('granit', 'ermitage') for i in range(1, 8))).split())
+# une ardoise, une tuile, un bardeau posé à la main : sa texture, sa couleur moyenne sur la planche du toit, sa largeur, sa hauteur, son épaisseur
+ECAILLES = {'ardoise': ('roche', (0.078, 0.099, 0.140), 0.34, 0.36, 0.05), 'bardeau': ('planche', (0.259, 0.215, 0.147), 0.26, 0.44, 0.05), 'tuile': ('enduit', (0.307, 0.09, 0.043), 0.3, 0.42, 0.06)}
+MOYENNES = {'roche': (0.224, 0.214, 0.208), 'planche': (0.305, 0.163, 0.074), 'enduit': (0.426, 0.344, 0.211)}
 
 
 def hexa(c):
@@ -75,8 +82,45 @@ def unit(v):
 
 
 def trianguler(c):
+    """Un contour simple, découpé oreille par oreille."""
+    c = np.asarray(c, float)
     sens = lambda a, b, d: (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])
-    return [tuple(q) if sens(*c[list(q)]) > 0 else tuple(q)[::-1] for q in tessellate_polygon([[Vector((x, y, 0)) for x, y in c]])]
+    reste = list(range(len(c)))
+    if sum(c[i - 1][0] * c[i][1] - c[i][0] * c[i - 1][1] for i in reste) < 0:
+        reste.reverse()
+    T = []
+    while len(reste) > 3:
+        # l'oreille la moins pointue d'abord : des triangles pleins, sans aiguilles
+        meilleure = None
+        for k in range(len(reste)):
+            a, b, d = reste[k - 1], reste[k], reste[(k + 1) % len(reste)]
+            aire = sens(c[a], c[b], c[d])
+            if aire <= 1e-12 or any(sens(c[a], c[b], c[q]) >= 0 and sens(c[b], c[d], c[q]) >= 0 and sens(c[d], c[a], c[q]) >= 0 for q in reste if q not in (a, b, d)):
+                continue
+            forme = aire / (((c[d] - c[a]) ** 2).sum() + 1e-9)
+            if meilleure is None or forme > meilleure[0]:
+                meilleure = (forme, k)
+        k = meilleure[1] if meilleure else 0
+        T.append((reste[k - 1], reste[k], reste[(k + 1) % len(reste)]))
+        reste.pop(k)
+    return [*T, tuple(reste)]
+
+
+class Rayons:
+    """Un maillage que l'on sonde en lançant des rayons."""
+
+    def __init__(self, P, I):
+        self.scene = EmbreeScene()
+        TriangleMesh(self.scene, np.asarray(P, np.float32)[np.asarray(I, np.int32)])
+
+    def toucher(self, O, D):
+        """La distance parcourue depuis chaque origine, énorme si rien n'arrête le rayon."""
+        return self.scene.run(np.atleast_2d(np.asarray(O, np.float32)), np.atleast_2d(np.asarray(D, np.float32)), query='DISTANCE')
+
+    def point(self, o, d):
+        """Le point touché par un seul rayon, ou rien."""
+        h = float(self.toucher(o, d)[0])
+        return np.asarray(o, float) + np.asarray(d, float) * h if h < 1e6 else None
 
 
 class Ouvrage:
@@ -86,6 +130,8 @@ class Ouvrage:
         self.pile = [np.eye(4)]
         self.hasard = np.random.default_rng(graine)
         self.portes, self.fumees, self.foyers, self.mobiles = [], [], [], []
+        # ciselé : rondeurs lisses, arêtes usées qui prennent la lumière, toits couverts pièce à pièce, pierres en saillie
+        self.fin = nom in CISELES
 
     # ── repères ──────────────────────────────────────────────────────────────
 
@@ -96,7 +142,7 @@ class Ouvrage:
         yield self
         self.pile.pop()
 
-    def ajouter(self, pos, nor, uv, idx, matiere, teinte=0xFFFFFF, eclat=0.0, at=(0, 0, 0), tour=0, ech=1, souple=0.0, couche=None, metal=None):
+    def ajouter(self, pos, nor, uv, idx, matiere, teinte=0xFFFFFF, eclat=0.0, at=(0, 0, 0), tour=0, ech=1, souple=0.0, couche=None, metal=None, usure=None):
         m = self.pile[-1] @ matrice(at, tour, ech)
         pos = np.asarray(pos, float)
         p = pos @ m[:3, :3].T + m[:3, 3]
@@ -109,6 +155,8 @@ class Ouvrage:
         k = len(p)
         col = np.broadcast_to(hexa(teinte), (k, 3)).copy() if not (isinstance(teinte, np.ndarray) and teinte.ndim == 2) else teinte.copy()
         col *= GAINS.get(matiere, 1.0) if couche is None else {0: 1.6, 1: 1.7, 2: 1.4, 3: 1.6, 4: 1.5, 5: 1.35}.get(couche, 1.0)
+        if usure is not None:
+            col = col * np.asarray(usure, np.float32)[:, None]
         s = souple if isinstance(souple, np.ndarray) else np.full(k, float(souple))
         self.lots.append(dict(p=p, n=n, uv=np.asarray(uv, float), i=idx, c=np.full(k, c[0] if couche is None else couche), t=col, e=np.full(k, float(eclat)), m=np.full(k, float(c[3] if metal is None else metal)), s=s))
         return self
@@ -165,7 +213,42 @@ class Ouvrage:
             tri(*g)
         P[:, 1] += h / 2
         P[:, [0, 2]] *= (1 + (evase - 1) * P[:, 1:2] / h)
-        return self.ajouter(P, N, U, I, matiere, teinte, eclat, at, tour, **k)
+        if self.fin and b > 0:
+            # l'arête a ses propres sommets, plus clairs : elle s'use et accroche la lumière
+            J = np.array(I[12:]).reshape(-1)
+            k['usure'] = np.concatenate([np.ones(24), np.full(len(J), 1.0 + USURES.get(matiere, 0.32))])
+            P, N, U = np.concatenate([P, P[J]]), np.concatenate([N, N[J]]), np.concatenate([U, np.array(U)[J]])
+            I = np.concatenate([np.array(I[:12]), 24 + np.arange(len(J)).reshape(-1, 3)])
+        self.ajouter(P, N, U, I, matiere, teinte, eclat, at, tour, **k)
+        if self.fin and matiere in ('moellon', 'appareil', 'brique') and h > 0.7 and max(l, p) > 0.9:
+            self.saillies(l, h, p, matiere, teinte, at, tour, evase)
+        return self
+
+    def saillies(self, l, h, p, matiere, teinte, at, tour, evase=1.0):
+        """Des pierres qui dépassent du mur, au hasard : la lumière rasante les trouve."""
+        g = np.random.default_rng(int(abs(l * 97 + h * 31 + p * 13 + at[0] * 7 + at[2] * 5) * 10))
+        with self.repere(at, tour):
+            for (lon, prof, cap) in ((l, p, 0), (l, p, 180), (p, l, 90), (p, l, -90)):
+                if lon < 0.7:
+                    continue
+                with self.repere((0, 0, 0), cap):
+                    for _ in range(min(26, round(lon * h * 1.5))):
+                        a, c = g.uniform(0.2, 0.42), g.uniform(0.13, 0.24)
+                        x, y = g.uniform(-lon / 2 + a / 2, lon / 2 - a / 2), g.uniform(0.02, h - c - 0.04)
+                        k = 1 + (evase - 1) * y / h
+                        self.moellon(a, c, g.uniform(0.045, 0.09), hexa(teinte) * [1.15, 1.0, 0.84] * g.uniform(0.82, 1.2), (x * k, y, prof / 2 * k - 0.01), g.uniform(-4, 4))
+
+    def moellon(self, l, h, e, teinte, at, roulis=0.0):
+        """Une pierre de parement bombée, 10 triangles : le mur est derrière elle."""
+        g = self.hasard
+        x, y, q = l / 2, h / 2, min(l, h) * 0.2
+        A = np.array([(-x, -y, 0), (x, -y, 0), (x, y, 0), (-x, y, 0)]) + np.column_stack([g.uniform(-0.12, 0.12, (4, 2)) * [l, h], np.zeros(4)])
+        B = A * (1 - q / max(x, y), 1 - q / max(x, y), 0) + (0, 0, e)
+        P = np.concatenate([A, B]) + (0, y, 0)
+        N = np.concatenate([unit(A * (1, 1, 0)) * 0.9 + (0, 0, 0.45), unit(A * (1, 1, 0)) * 0.35 + (0, 0, 1)])
+        I = [(4, 5, 6), (4, 6, 7)] + [t for i in range(4) for t in ((i, (i + 1) % 4, 4 + (i + 1) % 4), (i, 4 + (i + 1) % 4, 4 + i))]
+        u = P[:, :2] / 3.0 + g.uniform(0, 1, 2)
+        return self.ajouter(P, unit(N), u, I, 'roche', teinte, at=at, tour=(0, 0, roulis), usure=[0.8] * 4 + [1.12] * 4)
 
     @staticmethod
     def _uv(a, b, la, lb, pas, bande, sens=None):
@@ -182,13 +265,17 @@ class Ouvrage:
         """Une pièce tournée autour de y : `profil` = [(rayon, hauteur), …] de bas en haut. Tours, cônes, dômes, tonneaux, colonnes.
         `vif` : angle au-delà duquel l'arête reste nette."""
         pr = np.array(profil, float)
+        us = np.ones(len(pr))
+        if self.fin and vif > 12 and n > 5:
+            n = min(max(n, 40), round(n * 1.9))
+            pr, us = arrondir(pr, vif, USURES.get(matiere, 0.32))
         seg = unit(np.diff(pr, axis=0))
         ns = np.stack([seg[:, 1], -seg[:, 0]], 1)
         _, pas, bande, _ = MATIERES[matiere]
         rmax = pr[:, 0].max()
         rep = repete or (max(1, round(2 * math.pi * rmax / pas)))
         lon = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pr, axis=0), axis=1))])
-        P, N, U, I = [], [], [], []
+        P, N, U, I, W = [], [], [], [], []
         for s in range(len(seg)):
             na = ns[s] if s == 0 or math.degrees(math.acos(np.clip(ns[s] @ ns[s - 1], -1, 1))) > vif else ns[s] + ns[s - 1]
             nb = ns[s] if s == len(seg) - 1 or math.degrees(math.acos(np.clip(ns[s] @ ns[s + 1], -1, 1))) > vif else ns[s] + ns[s + 1]
@@ -199,6 +286,7 @@ class Ouvrage:
                 for (r, y), nn, L in ((pr[s], na, lon[s]), (pr[s + 1], nb, lon[s + 1])):
                     P.append((r * c, y, r * z))
                     N.append((nn[0] * c, nn[1], nn[0] * z))
+                    W.append(us[s] if L == lon[s] else us[s + 1])
                     v = -L / pas if bande is None else bande[0] + (bande[1] - bande[0]) * (L / max(lon[-1], 1e-6))
                     U.append((rep * j / n, v))
             for j in range(n):
@@ -206,7 +294,7 @@ class Ouvrage:
                 I += [(a, a + 2, a + 3), (a, a + 3, a + 1)]
         P, I = np.array(P), np.array(I)
         aire = np.linalg.norm(np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]), axis=1)
-        return self.ajouter(P, N, U, I[aire > 1e-7], matiere, teinte, at=at, tour=tour, **k)
+        return self.ajouter(P, N, U, I[aire > 1e-7], matiere, teinte, at=at, tour=tour, usure=W, **k)
 
     def cylindre(self, r, h, matiere, teinte=0xFFFFFF, r2=None, n=16, at=(0, 0, 0), tour=0, **k):
         r2 = r if r2 is None else r2
@@ -215,6 +303,8 @@ class Ouvrage:
     def nappe(self, f, matiere, teinte=0xFFFFFF, nu=8, nv=6, ep=0.0, lu=1.0, lv=1.0, eclat=0.0, souple=None, at=(0, 0, 0), tour=0, **k):
         """Une surface libre f(u, v) → (x, y, z), u et v de 0 à 1, v descendant la pente ; `ep` lui donne une épaisseur vers l'intérieur.
         `lu`, `lv` : dimensions en mètres, pour la texture. Toits qui ploient, tentes, bannières."""
+        if self.fin:
+            nu, nv = affiner(f, nu, nv)
         g = np.array([[f(i / nu, j / nv) for i in range(nu + 1)] for j in range(nv + 1)], float)
         du, dv = np.gradient(g, axis=1), np.gradient(g, axis=0)
         N = unit(np.cross(dv, du))
@@ -282,6 +372,8 @@ class Ouvrage:
 
     def tube(self, points, rayon, matiere, teinte=0xFFFFFF, n=8, at=(0, 0, 0), tour=0, **k):
         """Un tuyau le long d'une ligne ; `rayon` constant ou liste. Troncs, branches, cordes, câbles."""
+        if self.fin:
+            points, rayon, n = lisser(points, rayon, n)
         q = np.array(points, float)
         r = np.full(len(q), rayon, float) if isinstance(rayon, (int, float)) else np.array(rayon, float)
         t = unit(np.gradient(q, axis=0))
@@ -322,29 +414,53 @@ class Ouvrage:
         """Un bloc de granit : une bille taillée par des plans au hasard, posée et un peu enfoncée. detail 2 = 320 triangles, 3 = 1280.
         `facettes` : 9 taille des blocs francs, 16 des rochers, 30 des galets ; `doux` arrondit la lumière."""
         g = np.random.default_rng(graine)
+        if self.fin and max(l, h, p) > 0.42 and detail < 4:
+            detail += 1
         P, I = icosphere(detail)
         d = unit(g.normal(size=(facettes, 3)))
         r = g.uniform(0.55, 0.95, facettes)
         c = np.maximum(P @ d.T, 1e-3)
         ray = np.minimum((r / c).min(1), 1.0)
+        plans = None
+        if self.fin and matiere == 'roche' and detail > 1:
+            # chaque pan de la taille garde sa propre normale : arêtes franches, et trois fois moins de sommets
+            m = unit(P[I].mean(1))
+            q = r / np.maximum(m @ d.T, 1e-3)
+            plans = np.where((q.min(1) < 1)[:, None], d[q.argmin(1)], unit(np.round(m * 1.6)))
         ray *= 1 + 0.03 * np.sin(P @ d[:3].T * 7).sum(1) / 3
+        if self.fin and matiere == 'roche':
+            ray *= 1 + 0.018 * np.sin(P @ d[3:7].T * 19 + g.uniform(0, 6, 4)).sum(1) / 2
         P = P * ray[:, None]
         P = P - [0, P[:, 1].min(), 0]
+        if plans is not None:
+            plans = unit(plans * np.ptp(P, axis=0) / [l, h * (1 + enfonce), p])
+            doux = min(doux + 0.12, 1)
         P = P / np.ptp(P, axis=0) * [l, h * (1 + enfonce), p]
         P[:, 1] -= h * enfonce
         P[:, [0, 2]] -= (P[:, [0, 2]].max(0) + P[:, [0, 2]].min(0)) / 2
-        return self.brut(P, I, matiere, teinte, at, tour, doux=doux, **k)
+        return self.brut(P, I, matiere, teinte, at, tour, doux=doux, plans=plans, **k)
 
-    def brut(self, P, I, matiere, teinte=0xFFFFFF, at=(0, 0, 0), tour=0, doux=0.5, **k):
-        """Un maillage quelconque : normales mi-vives mi-douces, texture projetée sur les trois axes."""
+    def brut(self, P, I, matiere, teinte=0xFFFFFF, at=(0, 0, 0), tour=0, doux=0.5, plans=None, **k):
+        """Un maillage quelconque : normales mi-vives mi-douces, texture projetée sur les trois axes. `plans` : la normale du pan de chaque triangle."""
         P, I = np.asarray(P, float), np.asarray(I)
+        if self.fin and plans is None and matiere == 'roche' and len(I) < 420 and np.ptp(P, axis=0).max() > 0.9:
+            P, I, plans = eroder(P, I)
         f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
         nv = np.zeros_like(P)
         for j in range(3):
             np.add.at(nv, I[:, j], f)
         nv, f = unit(nv), unit(f)
+        if self.fin and k.get('usure') is None:
+            # une bosse s'éclaire, un creux s'assombrit
+            som, voi = np.zeros(len(P)), np.zeros(len(P))
+            for a, b in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2)):
+                c = np.einsum('ij,ij->i', nv[I[:, a]], unit(P[I[:, a]] - P[I[:, b]]))
+                np.add.at(som, I[:, a], c)
+                np.add.at(voi, I[:, a], 1)
+            c = som / np.maximum(voi, 1)
+            k['usure'] = np.clip(1 + (c - np.median(c)) * 3.2, 0.72, 1.55)[I].reshape(-1)
         Q = P[I].reshape(-1, 3)
-        F = np.repeat(f, 3, 0)
+        F = np.repeat(f if plans is None else plans, 3, 0)
         N = unit(nv[I].reshape(-1, 3) * doux + F * (1 - doux))
         ax = np.argmax(np.abs(F), 1)
         pas = MATIERES[matiere][1]
@@ -501,12 +617,61 @@ class Ouvrage:
                     z = v * D
                     y = h - z * pente + retrousse * max(0, v - 0.72) ** 2 * 12 * D * 0.35
                     return (x if s > 0 else -x, y - creux * (1 - (2 * u - 1) ** 2) + ep, z * s)
-                self.nappe(f, matiere, teinte, nu, nv, ep, L, long)
+                if self.fin and matiere in ECAILLES:
+                    self.nappe(f, matiere, hexa(teinte) * 0.6, nu, nv, ep, L, long)
+                    self.couvrir(f, matiere, teinte, L, long, s)
+                else:
+                    self.nappe(f, matiere, teinte, nu, nv, ep, L, long)
             n = max(3, round(L / 0.42))
             for i in range(n):
                 u = (i + 0.5) / n
                 self.pave(L / n * 1.08, 0.15, 0.32, faitage, teinte_faitage, ((u - 0.5) * L, h + ep - 0.06 - creux * (1 - (2 * u - 1) ** 2) + (0.012 if i % 2 else 0), 0), biseau=0.05)
         return self
+
+    def couvrir(self, f, matiere, teinte, L, long, cote=1, rangs=None, reste=lambda v: 1.0):
+        """Pose les ardoises une à une sur la nappe f(u, v), du bas vers le faîte ; aucune n'est tout à fait à sa place. 8 triangles l'une."""
+        etoffe, moyenne, l, h, e = ECAILLES[matiere]
+        ton = hexa(teinte) * np.array(moyenne) / MOYENNES[etoffe] * GAINS[matiere] / GAINS[etoffe]
+        g, pas = self.hasard, MATIERES[etoffe][1]
+        n = rangs or max(3, round(long / h))
+        P, N, U, I, T, W = [], [], [], [], [], []
+        V = lambda u, v: np.array(f(min(1, max(0, u)), min(1, max(0, v))), float)
+        for j in range(n):
+            v0, v1 = max(0.0, (j - 0.12) / n), (j + 1.06) / n
+            m = max(3, round(L * reste((j + 0.5) / n) / l))
+            for i in range(-1 if j % 2 else 0, m):
+                a, b = (i + (0.5 if j % 2 else 0)) / m, (i + 1 + (0.5 if j % 2 else 0)) / m
+                a, b = max(a, 0) + 0.02 / m * g.uniform(0.4, 2), min(b, 1) - 0.02 / m * g.uniform(0.4, 2)
+                if b - a < 0.25 / m:
+                    continue
+                bas = v1 + g.uniform(-0.09, 0.09) / n
+                A, B, C, D = V(a, v0), V(b, v0), V(b, min(bas, 1.0)), V(a, min(bas, 1.0))
+                nn = np.cross(D - A, B - A)
+                nn = unit(nn)
+                if nn[1] < 0:
+                    nn = -nn
+                sort = (C + D - A - B) / 2 * max(0.0, bas - 1.0) / max(bas - v0, 1e-6)
+                C, D = C + sort, D + sort
+                h1, r = e * g.uniform(0.8, 1.5), g.uniform(-0.25, 0.25) * e
+                A, B, C, D = A + nn * 0.004, B + nn * 0.004, C + nn * (h1 + r), D + nn * (h1 - r)
+                bas_n = unit((C + D - A - B) * [1, 1, 1])
+                fl = unit(B - A)
+                c = ton * g.uniform(0.74, 1.28) * (g.uniform(0.94, 1.06, 3))
+                x0, y0 = g.uniform(0, 4, 2)
+                lu, lv = np.linalg.norm(B - A) / pas, np.linalg.norm(D - A) / pas
+                o = len(P)
+                P += [A, B, C, D, D, C, C - nn * h1 * 1.1, D - nn * h1 * 1.1, A, D, D - nn * h1, A - nn * 0.03, B, C, C - nn * h1, B - nn * 0.03]
+                N += [nn] * 4 + [unit(bas_n + nn * 0.4)] * 4 + [-fl] * 4 + [fl] * 4
+                U += [(x0, y0), (x0 + lu, y0), (x0 + lu, y0 + lv), (x0, y0 + lv)] + [(x0, y0), (x0 + lu, y0), (x0 + lu, y0 + 0.02), (x0, y0 + 0.02)] * 3
+                W += [0.72, 0.72, 1.12, 1.12] + [1.5, 1.5, 0.9, 0.9] + [0.8] * 8
+                T += [c] * 16
+                sens = np.cross(B - A, C - A) @ nn > 0
+                for q in range(4):
+                    k0 = o + q * 4
+                    t = [(k0, k0 + 1, k0 + 2), (k0, k0 + 2, k0 + 3)]
+                    G = np.cross(np.array(P[k0 + 1]) - P[k0], np.array(P[k0 + 2]) - P[k0]) @ N[k0] > 0
+                    I += t if G else [x[::-1] for x in t]
+        return self.ajouter(P, N, U, I, etoffe, np.array(T, np.float32), usure=W)
 
     def auvent(self, l, p, at, tour=0, teintes=(0xB03A2E, 0xE9DCC0), bandes=6, chute=0.45, poteaux=0.0):
         """Une toile rayée tendue devant un mur (at = milieu du bord haut, contre le mur), qui bat au vent. `poteaux` : leur hauteur, 0 sans."""
@@ -606,6 +771,16 @@ class Ouvrage:
     def poivriere(self, r, h, at, matiere='ardoise', teinte=0xFFFFFF, n=18, epi=True, cotes=None):
         """Un toit en cône, évasé au bas, avec son épi. `cotes=4` en fait un pavillon carré."""
         k = cotes or n
+        if self.fin and matiere in ECAILLES and cotes != 4:
+            pr = np.array([(r * 1.02, -0.01), (r * 0.8, h * 0.13), (r * 0.42, h * 0.52), (r * 0.03, h)])
+            lon = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pr, axis=0), axis=1))])
+            def f(u, v):
+                x = (1 - v) * lon[-1]
+                q, y = np.interp(x, lon, pr[:, 0]), np.interp(x, lon, pr[:, 1])
+                return (q * math.sin(2 * math.pi * u), y, q * math.cos(2 * math.pi * u))
+            with self.repere(at):
+                self.couvrir(f, matiere, teinte, 2 * math.pi * r, lon[-1], reste=lambda v: max(0.16, f(0, v)[2] / r))
+            teinte = hexa(teinte) * 0.6
         self.tournage([(r * 0.9, -0.02), (r, 0), (r * 0.8, h * 0.13), (r * 0.42, h * 0.52), (r * 0.03, h)], matiere, teinte, k, at, 45 if cotes == 4 else 0, vif=60 if not cotes else 5, repete=max(3, round(2 * math.pi * r / 2.6)))
         if epi:
             x, y, z = at
@@ -673,6 +848,8 @@ class Ouvrage:
     # ── finition ─────────────────────────────────────────────────────────────
 
     def finir(self, mousse=0.35, crasse=0.35, ao=1.0, rayons=40, decoupe=1.5, portee=2.2, budget=None):
+        if self.fin:
+            rayons, decoupe, budget = 144, min(decoupe, 1.5) * 0.52, budget and budget * 4
         lot = lambda k: np.concatenate([x[k] for x in self.lots])
         base = np.cumsum([0] + [len(x['p']) for x in self.lots])
         P, N, U, C, T, E, M, S = (lot(k) for k in ('p', 'n', 'uv', 'c', 't', 'e', 'm', 's'))
@@ -742,6 +919,86 @@ def icosphere(n):
     return np.array(P), np.array(I)
 
 
+# ce que gagne une arête usée : le métal poli brille, la pierre blanchit, le bois s'éclaircit
+USURES = {'or': 0.55, 'fer': 0.75, 'uni': 0.22, 'etoffe': 0.15, 'roche': 0.3, 'taille': 0.34, 'verre': 0.0, 'eau': 0.0, 'chaume': 0.2}
+
+
+def arrondir(pr, vif, usure):
+    """Double chaque arête vive d'un profil d'un petit congé, plus clair : la rondeur se lit même de loin."""
+    P, W = [pr[0]], [1.0]
+    for i in range(1, len(pr) - 1):
+        a, b = pr[i - 1] - pr[i], pr[i + 1] - pr[i]
+        la, lb = np.linalg.norm(a), np.linalg.norm(b)
+        angle = 180 - math.degrees(math.acos(np.clip(a @ b / max(la * lb, 1e-9), -1, 1)))
+        c = min(0.035, la * 0.22, lb * 0.22)
+        if angle < max(vif, 30) or c < 0.004 or pr[i][0] < 1e-6:
+            P.append(pr[i])
+            W.append(1.0)
+            continue
+        dehors = a[0] * b[1] - a[1] * b[0] < 0
+        w = 1 + usure if dehors else 0.82
+        for q in (pr[i] + a / la * c, pr[i] + b / lb * c):
+            P.append(q)
+            W.append(w)
+    return np.array(P + [pr[-1]]), np.array(W + [1.0])
+
+
+def eroder(P, I):
+    """Un caillou de quelques pans devient une vraie pierre : chaque triangle en fait quatre ou seize, un peu bosselés, sans perdre ses arêtes."""
+    plans = unit(np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]))
+    taille = np.ptp(P, axis=0).max()
+    fois = 2 if taille > 2.6 else 1
+    for _ in range(fois):
+        P, vu, J = list(P), {}, []
+        def mil(a, b):
+            k = (min(a, b), max(a, b))
+            if k not in vu:
+                vu[k] = len(P)
+                P.append((P[a] + P[b]) / 2)
+            return vu[k]
+        for a, b, c in I:
+            x, y, z = mil(a, b), mil(b, c), mil(c, a)
+            J += [(a, x, z), (x, b, y), (z, y, c), (x, y, z)]
+        P, I, plans = np.array(P), np.array(J), np.repeat(plans, 4, 0)
+    q = P / taille
+    onde = lambda k, d: np.column_stack([np.sin(q @ np.roll([k, k * 0.7, -k * 1.3], j) + j * 2 + d) * np.sin(q @ np.roll([-k * 0.6, k * 1.1, k], j) + d) for j in range(3)])
+    return P + (onde(11, 0.4) * 0.016 + onde(27, 1.7) * 0.008) * taille, I, plans
+
+
+def affiner(f, nu, nv):
+    """Deux fois plus de mailles là où la nappe tourne ; une nappe posée sur des points comptés garde les siens."""
+    p = lambda u, v: np.array(f(u, v), float)
+    def courbe(g, n):
+        ecart = 0.0
+        for q in (0.12, 0.5, 0.88):
+            for j in range(n):
+                a, m, b = g(j / n, q), g((j + 0.5) / n, q), g((j + 1) / n, q)
+                if n > 1 and np.linalg.norm(b - a) > 1e-6 and min(np.linalg.norm(m - a), np.linalg.norm(m - b)) < 1e-9:
+                    return 0.0  # des paliers : entre deux points, rien
+                ecart = max(ecart, np.linalg.norm(m - (a + b) / 2))
+        return ecart
+    return nu * (2 if courbe(p, nu) > 0.006 else 1), nv * (2 if courbe(lambda v, u: p(u, v), nv) > 0.006 else 1)
+
+
+def lisser(points, rayon, n):
+    """Une ligne brisée devient une courbe qui passe par les mêmes points, et le tuyau gagne des pans."""
+    q = np.array(points, float)
+    r = np.full(len(q), rayon, float) if isinstance(rayon, (int, float)) else np.array(rayon, float)
+    n = n if n < 4 else min(max(n, 16), round(n * 1.7))
+    if len(q) < 3:
+        return q, r, n
+    d = unit(np.diff(q, axis=0))
+    if (np.einsum('ij,ij->i', d[1:], d[:-1]) > 0.995).all():
+        return q, r, n
+    Q, R = [], []
+    for i in range(len(q) - 1):
+        a, b, c, e = q[max(i - 1, 0)], q[i], q[i + 1], q[min(i + 2, len(q) - 1)]
+        for t in (0.0, 0.5):
+            Q.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t ** 3))
+            R.append(r[i] + (r[i + 1] - r[i]) * t)
+    return np.array(Q + [q[-1]]), np.array(R + [r[-1]]), n
+
+
 def decouper(A, I, long):
     """Coupe les arêtes trop longues : l'ombre des creux se pose sur les sommets, il en faut assez."""
     if not long:
@@ -781,30 +1038,23 @@ def decouper(A, I, long):
 
 
 def occlusion(P, N, I, rayons, portee):
+    """L'ombre des creux, à chaque sommet : la part du ciel que cachent l'ouvrage et le sol."""
     q = float(np.abs(P[:, [0, 2]]).max()) * 3
-    sol = [Vector(v) for v in ((-q, 0, -q), (-q, 0, q), (q, 0, q), (q, 0, -q))]
     n = len(P)
-    arbre = BVHTree.FromPolygons([Vector(v) for v in P] + sol, [tuple(map(int, t)) for t in I] + [(n, n + 1, n + 2), (n, n + 2, n + 3)], all_triangles=True)
-    g = np.random.default_rng(3)
+    sonde = Rayons(np.concatenate([P, [(-q, 0, -q), (-q, 0, q), (q, 0, q), (q, 0, -q)]]), np.concatenate([I, [(n, n + 1, n + 2), (n, n + 2, n + 3)]]))
     k = (np.arange(rayons) + 0.5) / rayons
     a = np.arange(rayons) * 2.39996
     loc = np.column_stack([np.cos(a) * np.sqrt(k), np.sin(a) * np.sqrt(k), np.sqrt(1 - k)])
     # un sommet partagé par la même position et la même normale n'est calculé qu'une fois
-    cle = np.round(np.column_stack([P * 200, N * 8])).astype(np.int64)
-    _, un, inv = np.unique(cle, axis=0, return_index=True, return_inverse=True)
-    r = np.empty(len(un))
-    for j, i in enumerate(un):
-        nn = N[i]
-        t = unit(np.cross(nn, [0, 1, 0] if abs(nn[1]) < 0.9 else [1, 0, 0]))
-        D = loc[:, :1] * t + loc[:, 1:2] * np.cross(nn, t) + loc[:, 2:] * nn
-        o = Vector(P[i] + nn * 0.02)
-        s = 0.0
-        for d in D:
-            h = arbre.ray_cast(o, Vector(d), portee)[3]
-            if h is not None:
-                s += 1 - (h / portee) ** 0.8 * 0.75
-        r[j] = 1 - s / rayons
-    return np.clip(r[inv.reshape(-1)], 0.0, 1) ** 0.8 * 0.85 + 0.15
+    _, un, inv = np.unique(np.round(np.column_stack([P * 200, N * 8])).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    nn = N[un]
+    t = unit(np.cross(nn, np.where(np.abs(nn[:, 1:2]) < 0.9, [[0.0, 1, 0]], [[1.0, 0, 0]])))
+    b = np.cross(nn, t)
+    s = np.zeros(len(un))
+    for x, y, z in loc:
+        h = sonde.toucher(P[un] + nn * 0.02, t * x + b * y + nn * z)
+        s += np.where(h < portee, 1 - (np.clip(h, 0, portee) / portee) ** 0.8 * 0.75, 0)
+    return np.clip(1 - s[inv.reshape(-1)] / rayons, 0.0, 1) ** 0.8 * 0.85 + 0.15
 
 
 def souder(som, I):
