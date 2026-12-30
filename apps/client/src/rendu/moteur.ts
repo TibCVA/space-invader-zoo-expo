@@ -1,6 +1,6 @@
 /** Le moteur : un seul canevas, une scène active à la fois, une cadence tenue. */
 import * as THREE from 'three';
-import { communs } from './communs.js';
+import { communs, vue } from './communs.js';
 import { Finesse } from './finesse.js';
 import { lisserOmbres } from './ombres.js';
 import { PostTraitement, type Etalonnage } from './post.js';
@@ -56,6 +56,7 @@ export class Moteur {
     this.rendu.toneMapping = THREE.NoToneMapping;
     this.rendu.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.rendu.info.autoReset = false;
+    vue.fondue = this.qualite.msaa > 0;
     this.post = new PostTraitement(this.rendu, this.qualite);
     const { ombres, lumieres } = this.post.etalonnage;
     this.teintes = { ombres, lumieres };
@@ -276,6 +277,7 @@ export class Moteur {
     this.finesse = new Finesse();
     const { etalonnage } = this.post;
     this.post.liberer();
+    vue.fondue = this.qualite.msaa > 0;
     this.post = new PostTraitement(this.rendu, this.qualite);
     Object.assign(this.post.etalonnage, etalonnage);
     this.redimensionner();

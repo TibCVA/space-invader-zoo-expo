@@ -11,8 +11,8 @@ import { caractere } from './bestiaire.js';
 import { communs, habiller, retenir, vue } from './communs.js';
 import fiches from './creatures.json';
 import { CLARTE, CONTOUR, DUREES, Figurine, peinture, PIXEL, pochoirDe, POCHOIR, type Geste, type Morphologie, type Troupe } from './figurine.js';
-import type { Modele } from './modeles.js';
-import { cadence, devant, mouvoir, relever, type Caractere, type Corps } from './mouvements.js';
+import { guetter, type Modele } from './modeles.js';
+import { cadence, devant, MANIE, mouvoir, relever, type Caractere, type Corps } from './mouvements.js';
 import { Squelette, type Os } from './squelette.js';
 
 export interface Fiche {
@@ -37,6 +37,7 @@ interface Forme {
   readonly leger: number;
 }
 const formes = new Map<string, Promise<Forme>>();
+guetter(formes);
 function forme(nom: string, v: string): Promise<Forme> {
   return retenir(formes, nom, async () => {
     const rep = await fetch(`/modeles/${nom}.bin?v=${v}`);
@@ -44,6 +45,9 @@ function forme(nom: string, v: string): Promise<Forme> {
     return lireForme(await new Response(rep.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   });
 }
+
+/** Va chercher une forme avant qu'on en ait besoin. */
+export const devancerForme = (nom: string): Promise<unknown> => Promise.resolve(FICHES[nom] && forme(nom, FICHES[nom].v));
 
 /** Le chemin inverse de `ecrire` dans `tools/creatures3d/monter.py`. */
 export function lireForme(b: ArrayBuffer): Forme {
@@ -71,7 +75,7 @@ export function lireForme(b: ArrayBuffer): Forme {
 }
 
 /** `aOs` arrive en flottants : quatre numéros d'os, quatre parts. */
-const DECL = /* glsl */ `attribute vec4 aSorte,aTeinte,aOs,aPoids; varying vec4 vSorte; varying vec3 vTeinte,vPris,vPose; uniform vec4 uOs[${OS_MAX * 3}]; uniform vec3 uRecul,uMince;
+const DECL = /* glsl */ `attribute vec4 aSorte,aTeinte,aOs,aPoids; varying vec4 vSorte; varying vec3 vTeinte,vPris,vPose; uniform vec4 uOs[${OS_MAX * 3}]; uniform vec3 uRecul,uMince; uniform vec2 uGit;
 mat3x4 membre(){ ivec4 k=ivec4(aOs+.5)*3; mat3x4 m=mat3x4(0.);
   m+=mat3x4(uOs[k.x],uOs[k.x+1],uOs[k.x+2])*aPoids.x; if(aPoids.y>0.) m+=mat3x4(uOs[k.y],uOs[k.y+1],uOs[k.y+2])*aPoids.y; if(aPoids.z>0.) m+=mat3x4(uOs[k.z],uOs[k.z+1],uOs[k.z+2])*aPoids.z; if(aPoids.w>0.) m+=mat3x4(uOs[k.w],uOs[k.w+1],uOs[k.w+2])*aPoids.w; return m; }`;
 const SOMMET = /* glsl */ `vSorte=aSorte; vTeinte=aTeinte.rgb*aTeinte.rgb;
@@ -84,11 +88,18 @@ const SOMMET = /* glsl */ `vSorte=aSorte; vTeinte=aTeinte.rgb*aTeinte.rgb;
 const FRAG_DECL = /* glsl */ `uniform sampler2D uRelief; uniform float uTon,uPixel,uPropre,uPresence; uniform vec4 uEclat,uContour,uLivree,uPeint; varying vec4 vSorte; varying vec3 vTeinte,vPris,vPose; float lumT(vec3 c){ return dot(c,vec3(.3,.59,.11)); } vec3 part=vec3(1.,0.,0.); vec4 rlf;`;
 /** Le trait d'encre d'un volume : ses bords se superposent, il se pose donc deux fois plus fin que sur une peinture. */
 const TRAIT = CONTOUR.replace('.7*uPixel', '.45*uPixel').replace('))*.8;', '))*.5;');
+/** Une peau tendue entre deux membres qui s'écartent se rompt : sur le corps comme dans son ombre. */
+const RUPTURE = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),by=dFdy(vPose); float ra=dot(ax,ax),rb=dot(ax,ay),rc=dot(ay,ay),de=max(ra*rc-rb*rb,1e-20); float pa=dot(bx,bx),pb=dot(bx,by),pc=dot(by,by); float tr=(rc*pa+ra*pc-2.*rb*pb)/de*.5; float et2=tr+sqrt(max(0.,tr*tr-(pa*pc-pb*pb)/de)); if(et2>(vSorte.z>.95?4.4:vSorte.z>.5?9.:5.2)) discard; }`;
+/** Ce qui est à demi transparent : fondu par l'image, ou, sans échantillons, tramé comme une gravure. */
+const FONDU = 'diffuseColor.a*=uPresence; if(diffuseColor.a<.04) discard;';
+const TRAME = 'vec2 g2=floor(gl_FragCoord.xy*.5),g1=floor(gl_FragCoord.xy); if(diffuseColor.a<.5||uPresence<fract(g2.x*.5+g2.y*g2.y*.75)*.25+fract(g1.x*.5+g1.y*g1.y*.75)+.03) discard;';
+/** Un corps à terre se lit comme posé sur le sol : les cases, les socles et les vivants passent devant lui. */
+const AU_SOL = /* glsl */ `if(uGit.x>.5){ vec3 pw=(modelMatrix*vec4(transformed,1.)).xyz,av=pw-cameraPosition; float e=uGit.y+.001+.004*clamp((pw.y-uGit.y)*1.4,0.,1.); if(av.y<-.05){ vec4 cl=projectionMatrix*viewMatrix*vec4(cameraPosition+av*clamp((e-cameraPosition.y)/av.y,.5,4.),1.); gl_Position.z=cl.z/cl.w*gl_Position.w; } }`;
 /**
  * La peinture là où le peintre voyait, la couleur devinée ailleurs ; puis la même livrée et les mêmes réglages que les héros
- * en volume (`cavalier.ts`). Une peau tendue entre deux membres qui s'écartent se rompt. Sur la dentelle, la peinture découpe : au-delà d'elle, le trait d'encre, puis le halo.
+ * en volume (`cavalier.ts`). Sur la dentelle, la peinture découpe : au-delà d'elle, le trait d'encre, puis le halo.
  */
-const COULEUR = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),by=dFdy(vPose); float ra=dot(ax,ax),rb=dot(ax,ay),rc=dot(ay,ay),de=max(ra*rc-rb*rb,1e-20); float pa=dot(bx,bx),pb=dot(bx,by),pc=dot(by,by); float tr=(rc*pa+ra*pc-2.*rb*pb)/de*.5; float et2=tr+sqrt(max(0.,tr*tr-(pa*pc-pb*pb)/de)); if(et2>(vSorte.z>.95?4.4:vSorte.z>.5?9.:5.2)) discard;
+const COULEUR = /* glsl */ `${RUPTURE} {
   float peint=clamp(vSorte.x,0.,1.); vec3 devine=clamp(vTeinte,0.,1.); bool bord=vSorte.z>.5; rlf=texture2D(uRelief,vMapUv); vec4 net=texture2D(map,vMapUv,-.5);
   /* une déchirure montre la doublure : la couleur de l'étoffe, à l'ombre */
   if(!gl_FrontFacing&&!bord) peint=0.;
@@ -99,7 +110,7 @@ const COULEUR = /* glsl */ `{ vec3 ax=dFdx(vPris),ay=dFdy(vPris),bx=dFdx(vPose),
   float ga=q.g/(q.r+.002); float dore=mix(1.,smoothstep(.34,.12,rlf.g),peint)*smoothstep(.03,.16,q.r-q.b)*smoothstep(.04,.16,l)*smoothstep(.2,.4,ga)*peint; q=mix(q,l*vec3(.62,.55,.46),dore*.72*(1.-etf));
   q*=mix(vec3(1.),vec3(.34,.74,1.05),smoothstep(.1,.35,q.b-q.r)); l=lumT(q); q=mix(vec3(l),q,.94)*(.88+.2*smoothstep(0.,.3,l));
   if(uLivree.a>.001){ float ors=smoothstep(.13,.3,ga)*smoothstep(1.02,.8,ga)*smoothstep(.012,.05,q.r-q.b); float et=etf*(1.-ors*.92)*uLivree.a; float pli=dot(q,vec3(.55,.4,.05))/uTon; vec3 teint=uLivree.rgb*(.1+.92*pow(pli,.85))+vec3(.09)*max(0.,pli-1.35); q=mix(q,teint,et); }
-  q*=1.-.3*smoothstep(.45,1.,lumT(q)); diffuseColor.rgb=mix(max(q,0.),uEclat.rgb,uEclat.a*.75); diffuseColor.a*=uPresence; if(diffuseColor.a<.04) discard; }`;
+  q*=1.-.3*smoothstep(.45,1.,lumT(q)); diffuseColor.rgb=mix(max(q,0.),uEclat.rgb,uEclat.a*.75); ${FONDU} }`;
 /** Le grain de la peinture accroche la lumière : écailles, mailles, plis fins. */
 const NORMALE = /* glsl */ `{ vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv); float h=lumT(texture2D(map,vMapUv).rgb); vec2 dh=vec2(lumT(texture2D(map,vMapUv+ux).rgb)-h,lumT(texture2D(map,vMapUv+uy).rgb)-h)*vSorte.x*.02/max(length(ux)+length(uy),1e-5)*.012;
   vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 a=cross(py,normal),b=cross(normal,px); float d=dot(px,a); vec3 g=sign(d)*(dh.x*a+dh.y*b); vec3 nn=abs(d)*normal-g*clamp(length(px)*40.,0.,1.); if(dot(nn,nn)>1e-12) normal=normalize(nn); if(!(dot(normal,normal)>.1)) normal=vec3(0.,0.,1.);
@@ -116,7 +127,9 @@ const PLONGE = 0.3;
 /** Le peintre serre ce qui vient vers nous : la profondeur se tasse d'autant, sinon une jambe tendue s'étire vue de haut. */
 const MINCE = 0.36;
 const [PENCHE_VERS, PENCHE_LOIN] = [-0.62, 0.72];
-const { clamp } = THREE.MathUtils;
+/** Pour frapper, il se tourne vraiment vers sa cible, champ en large ou en long : son arme doit la toucher. */
+const [FRANC, FRANC_DRESSE] = [1.05, 1.25];
+const { clamp, smoothstep } = THREE.MathUtils;
 const [RAYON, INVERSE, POINT] = [new THREE.Ray(), new THREE.Matrix4(), new THREE.Vector3()];
 const TEINTE = new THREE.Color();
 const SOL = new THREE.Vector3();
@@ -150,7 +163,7 @@ export class Creature implements Troupe {
   private readonly c: Corps;
   private readonly graine = Math.random() * 40;
   private readonly pochoir: Uint8Array | null;
-  private readonly u: Record<Uniforme, THREE.IUniform<number>> & Record<'uEclat' | 'uContour' | 'uLivree' | 'uPeint', THREE.IUniform<THREE.Vector4>> & { uOs: THREE.IUniform<Float32Array>; uRecul: THREE.IUniform<THREE.Vector3>; uMince: THREE.IUniform<THREE.Vector3>; uRelief: THREE.IUniform<THREE.Texture | null>; uPixel: typeof PIXEL };
+  private readonly u: Record<Uniforme, THREE.IUniform<number>> & Record<'uEclat' | 'uContour' | 'uLivree' | 'uPeint', THREE.IUniform<THREE.Vector4>> & { uOs: THREE.IUniform<Float32Array>; uRecul: THREE.IUniform<THREE.Vector3>; uMince: THREE.IUniform<THREE.Vector3>; uGit: THREE.IUniform<THREE.Vector2>; uRelief: THREE.IUniform<THREE.Texture | null>; uPixel: typeof PIXEL };
   private allant = 0;
   private phase = 0;
   private vitesse = 9;
@@ -160,6 +173,9 @@ export class Creature implements Troupe {
   private readonly la = new THREE.Vector3();
   private vu = false;
   private repos = 0;
+  /** de quoi s'ennuyer : 0 dès qu'il agit ; une manie interrompue ne reprend pas au milieu */
+  private loisir = 1;
+  private saute = -1;
   private geste: { g: Geste; t: number; duree: number; impact: number; surImpact: (() => void) | null; fin: () => void } | null = null;
 
   constructor(nom: string, private readonly f: Fiche, private readonly forme: Forme, m: Modele, morpho: Morphologie, horsCarte: boolean, private readonly car: Caractere) {
@@ -181,19 +197,21 @@ export class Creature implements Troupe {
       uPeint: { value: new THREE.Vector4(1, 1, 1, 0) },
       uRecul: { value: new THREE.Vector3(0, -RECUL, 1) },
       uMince: { value: new THREE.Vector3(0, 1, 0) },
+      uGit: { value: new THREE.Vector2() },
       uRelief: { value: m.relief ?? null },
     };
     this.phase = this.graine;
     const uniforms = this.u as unknown as Record<string, THREE.IUniform>;
-    const mat = habiller(new THREE.MeshStandardMaterial({ map: m.matiere.map, roughness: 0.8, side: THREE.DoubleSide, alphaToCoverage: true }), {
+    const mat = habiller(new THREE.MeshStandardMaterial({ map: m.matiere.map, roughness: 0.8, side: THREE.DoubleSide, alphaToCoverage: vue.fondue }), {
       horsCarte,
       neige: false,
       ombre: 0.45,
       uniforms,
       sommetDecl: DECL,
       sommet: SOMMET,
+      sommetFin: AU_SOL,
       fragDecl: FRAG_DECL,
-      fragCouleur: COULEUR,
+      fragCouleur: vue.fondue ? COULEUR : COULEUR.replace(FONDU, TRAME),
       fragNormale: NORMALE,
       fragEmission: /* glsl */ `{ vec3 v=normalize(vViewPosition); float fr=pow(1.-clamp(dot(normal,v),0.,1.),2.5); vec3 so=(viewMatrix*vec4(uSoleilDir,0.)).xyz; totalEmissiveRadiance+=diffuseColor.rgb*(${CLARTE}+uSoleilCol*fr*max(0.,dot(normal,normalize(so*vec3(1.,1.,.3))))*.35)+uEclat.rgb*uEclat.a*.5; if(!gl_FrontFacing&&vSorte.z<.5) totalEmissiveRadiance+=diffuseColor.rgb*.24; totalEmissiveRadiance+=diffuseColor.rgb*rlf.b*vSorte.x*uPropre*(.35+uNuit*1.5)*(.88+.12*sin(uT*3.1+vMapUv.y*9.)); }`,
       fragFin: /* glsl */ `outgoingLight=mix(outgoingLight,diffuseColor.rgb*uPeint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+uEclat.rgb*uEclat.a*.5,uPeint.a); /* une facette étirée renvoyait parfois un éclat sans mesure, que le halo grossissait */
@@ -207,7 +225,7 @@ export class Creature implements Troupe {
     ombre.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms, { uT: communs.uT });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n#define SANS_NORMALE\nuniform float uT;\n${DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${SOMMET}`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSorte;').replace('#include <map_fragment>', '#include <map_fragment>\nif(vSorte.z>.5&&diffuseColor.a<.5) discard;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSorte; varying vec3 vPris,vPose;').replace('#include <map_fragment>', `#include <map_fragment>\n${RUPTURE} if(vSorte.z>.5&&diffuseColor.a<.5) discard;`);
     };
     this.mesh.customDepthMaterial = ombre;
     const { plein, leger, g } = forme;
@@ -236,7 +254,7 @@ export class Creature implements Troupe {
 
   /** Une peinture de plus ne lui apprendrait rien : ses poses, c'est son squelette. */
   readonly peinte = false;
-  private porte = 0;
+  private bouts: (readonly [number, number, number])[] = [];
   apprendre(): void {
     /* rien à retenir */
   }
@@ -258,19 +276,29 @@ export class Creature implements Troupe {
     return this.cote;
   }
 
+  /** De combien il se tourne pour ce cap ; `franc` : la part où il fait face pour de bon, le temps de frapper. */
+  private pivot(s: number, c: number, franc: number): number {
+    /* en marche, il se met dans l'axe de son chemin ; à l'arrêt, il reprend la pose du peintre */
+    const axe = ((this.f.cap * Math.PI) / 180) * 0.7 * this.allant;
+    const but = clamp(-Math.atan2(c, Math.abs(s) + 0.15) * (0.45 + 0.4 * this.allant) + axe, PENCHE_VERS, PENCHE_LOIN);
+    const bout = vue.dresse > 0 ? FRANC_DRESSE : FRANC;
+    return but + (clamp(-Math.atan2(c, Math.abs(s)), -bout, bout) - but) * franc;
+  }
+
   /** Le corps suit son cap autant que le dessin le permet ; vers la gauche, il se retourne comme dans un miroir. */
   private tourner(part: number): void {
     const [s, c] = [Math.sin(this.lacet), Math.cos(this.lacet)];
     if (Math.abs(s) > 0.2) this.cote = Math.sign(s);
-    /* en marche, il se met dans l'axe de son chemin ; à l'arrêt, il reprend la pose du peintre */
-    const axe = ((this.f.cap * Math.PI) / 180) * 0.7 * this.allant;
-    const but = clamp(-Math.atan2(c, Math.abs(s) + 0.15) * (0.45 + 0.4 * this.allant) + axe, PENCHE_VERS, PENCHE_LOIN);
+    const g = this.geste;
+    const but = this.pivot(s, c, g?.g === 'assaut' ? smoothstep(Math.min(g.t / 0.2, (1 - g.t) / 0.3), 0, 1) : 0);
     this.tour += (but - this.tour) * part;
     this.mesh.rotation.y = this.tour;
     this.corps.scale.set(this.hauteur * this.cote, this.hauteur, this.hauteur);
-    const recul = (this.gisant ? 0 : 1) * (RECUL + Math.tan(vue.dresse));
-    this.u.uRecul.value.set(Math.sin(this.tour) * recul, -Math.cos(this.tour) * recul, PLONGE / Math.max(0.1, recul));
-    this.u.uMince.value.set(-Math.sin(this.tour), Math.cos(this.tour), this.gisant ? 0 : MINCE);
+    /* couché, il n'est plus penché ni tassé : cela s'efface à mesure qu'il tombe */
+    const debout = 1 - smoothstep(this.repos, 0.12, 0.52);
+    const recul = debout * (RECUL + Math.tan(vue.dresse));
+    this.u.uRecul.value.set(Math.sin(this.tour) * recul, -Math.cos(this.tour) * recul, (PLONGE * debout) / Math.max(0.1, recul));
+    this.u.uMince.value.set(-Math.sin(this.tour), Math.cos(this.tour), MINCE * debout);
   }
 
   galoper(v: number): void {
@@ -306,19 +334,31 @@ export class Creature implements Troupe {
   }
 
   get devant(): number {
-    return devant(this.c) * this.hauteur;
+    return devant(this.c) * this.hauteur * this.groupe.scale.x;
   }
 
-  /** Jusqu'où porte son coup : la pointe de son arme, son poing ou sa gueule, à l'instant où il touche. */
-  get allonge(): number {
-    if (this.porte) return this.porte;
+  /** Jusqu'où porte son coup de ce côté-là : la pointe de son arme, son poing ou sa gueule, à l'instant où il touche. */
+  portee(vers: THREE.Vector3): number {
     const { s, c } = this;
-    mouvoir(c, this.car, { t: 0, marche: 0, phase: 0, geste: 'assaut', k: DUREES.assaut[1] });
-    s.poser(0);
-    /* une aile ou un ruban qui passe devant ne frappe personne */
-    const bouts = this.f.os.map(([nom], i) => (/^(aile|ruban|antenne|queue|cape)/.test(nom) ? 0 : s.bout(i, [0, 0, 0])[0]));
-    this.bouger(0);
-    return (this.porte = Math.max(...bouts) * this.hauteur);
+    if (!this.bouts.length) {
+      mouvoir(c, this.car, { t: 0, marche: 0, phase: 0, geste: 'assaut', k: DUREES.assaut[1] });
+      s.poser(0);
+      /* une aile ou un ruban qui passe devant ne frappe personne */
+      this.bouts = this.f.os.flatMap(([nom], i) => (/^(aile|ruban|antenne|queue|cape)/.test(nom) ? [] : [s.bout(i, [0, 0, 0])]));
+      this.bouger(0);
+    }
+    const cap = Math.atan2(vers.x, vers.z) - vue.azimut;
+    const [sx, sz] = [Math.sin(cap), Math.cos(cap)];
+    const cote = Math.abs(sx) > 0.2 ? Math.sign(sx) : this.cote;
+    const tour = this.pivot(sx, sz, 1);
+    const [co, si, h] = [Math.cos(tour), Math.sin(tour), this.hauteur * this.groupe.scale.x];
+    let loin = 0;
+    for (const b of this.bouts) {
+      const [x, z] = [(b[0] * co + b[2] * si) * cote * h, (b[2] * co - b[0] * si) * (1 - MINCE) * h];
+      /* ce qui passe à côté de la cible ne la touche pas */
+      if (Math.abs(x * sz - z * sx) < h * 0.32) loin = Math.max(loin, x * sx + z * sz);
+    }
+    return loin;
   }
 
   /** Ses appuis au sol tels qu'ils sont à cet instant : un pied levé n'y pèse plus. */
@@ -355,7 +395,7 @@ export class Creature implements Troupe {
     const t = -r.origin.dot(n) / r.direction.dot(n);
     if (!pochoir || !(t > 0)) return null;
     const p = r.at(t, POINT);
-    const [x, y] = [Math.floor(((p.x - rx * p.y) * co - (p.z - rz * p.y) * si + this.f.toile[0]) * POCHOIR), Math.floor((1 - p.y - this.f.toile[1]) * POCHOIR)];
+    const [x, y] = [Math.floor(((p.x - rx * p.y) * co + (p.z - rz * p.y) * si + this.f.toile[0]) * POCHOIR), Math.floor((1 - p.y - this.f.toile[1]) * POCHOIR)];
     if (x < 0 || y < 0 || x >= POCHOIR || y >= POCHOIR || !pochoir[y * POCHOIR + x]) return null;
     return p.applyMatrix4(mesh.matrixWorld).distanceTo(rayon.origin);
   }
@@ -374,6 +414,7 @@ export class Creature implements Troupe {
   gesir(): void {
     this.gisant = true;
     this.repos = 1;
+    this.u.uEclat.value.set(0.05, 0.04, 0.03, 0.5);
     this.tourner(1);
     this.bouger(0);
   }
@@ -402,7 +443,12 @@ export class Creature implements Troupe {
     this.la.copy(SOL);
     this.vu = true;
 
+    u.uGit.value.set(this.gisant && !this.terrain ? 1 : 0, SOL.y);
+
     const g = this.geste;
+    const n = Math.floor((communs.uT.value + this.graine) / MANIE);
+    if (g || this.marche) this.saute = n;
+    this.loisir += clamp((g || this.marche || this.saute === n ? 0 : 1) - this.loisir, -dt / 0.18, dt / 0.18);
     if (g) {
       g.t += dt / g.duree;
       if (g.g === 'mort' || g.g === 'releve') this.repos = g.g === 'mort' ? Math.min(1, g.t) : Math.max(0, 1 - g.t);
@@ -467,7 +513,7 @@ export class Creature implements Troupe {
     const geste = this.repos > 0 ? 'mort' : g && g.g !== 'releve' && g.g !== 'mort' ? g.g : null;
     /* à terre, plus rien ne bouge : inutile de recalculer */
     if (this.gisant && !g && dt > 0) return;
-    mouvoir(c, this.car, { t: communs.uT.value + this.graine, marche: this.allant, phase: this.phase, geste, k: this.repos > 0 ? this.repos : Math.min(1, g?.t ?? 0) });
+    mouvoir(c, this.car, { t: communs.uT.value + this.graine, marche: this.allant, phase: this.phase, loisir: this.loisir, geste, k: this.repos > 0 ? this.repos : Math.min(1, g?.t ?? 0) });
     if (this.repos === 0) this.fouler();
     s.poser(dt);
     if (this.repos > 0.1) {

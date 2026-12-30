@@ -171,6 +171,8 @@ export class SceneAventure implements Tableau {
   /** ce que les héros emportent, et ce qui tombe : plus un lieu, mais encore un spectacle */
   private readonly departs = new Set<Depart>();
   private readonly mourants = new Set<Troupe>();
+  /** ceux qui s'effacent une fois à terre, et ce qu'on en voit encore */
+  private readonly effaces = new Map<Troupe, number>();
   private readonly hissages = new Set<Pose>();
 
   private tournee = 0;
@@ -797,8 +799,8 @@ export class SceneAventure implements Tableau {
     this.seuils.abattre(f.groupe.getWorldPosition(new THREE.Vector3()));
     void f.jouer('mort').then(() => {
       this.mourants.delete(f);
-      f.liberer();
-      f.groupe.removeFromParent();
+      /* une peinture s'est déjà défaite en tombant ; un corps en volume s'efface */
+      this.effaces.set(f, f.peinte ? 0 : 1);
     });
   }
 
@@ -1473,6 +1475,16 @@ export class SceneAventure implements Tableau {
       p.assise.poser(p.figurine, p.groupe, vue.azimut, site);
     }
     for (const f of this.mourants) f.animer(vif);
+    for (const [f, reste] of this.effaces) {
+      const k = reste - vif / 0.55;
+      if (k > 0) {
+        this.effaces.set(f, k);
+        f.paraitre(k);
+        continue;
+      }
+      this.effaces.delete(f);
+      f.liberer();
+    }
     if (temps > this.prochaineFumee) {
       this.prochaineFumee = temps + 0.16;
       for (const p of this.poses.values()) {
@@ -1531,7 +1543,7 @@ export class SceneAventure implements Tableau {
       p.guet?.liberer();
     }
     oublier(this.scene);
-    for (const f of this.mourants) f.liberer();
+    for (const f of [...this.mourants, ...this.effaces.keys()]) f.liberer();
     this.effets.liberer();
     for (const j of this.jetons.values()) {
       j.fig?.liberer();

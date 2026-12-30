@@ -67,6 +67,8 @@ export const vue = {
   azimut: 0,
   /** redressement supplémentaire quand on regarde de haut */
   dresse: 0,
+  /** l'image a plusieurs échantillons par point : ce qui est à demi transparent s'y fond tout seul */
+  fondue: true,
 };
 
 /** Le héros choisi (x, z, 1) : ce qui pousse autour de lui s'efface pour qu'on le voie. */

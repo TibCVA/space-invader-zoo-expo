@@ -102,6 +102,10 @@ export interface Membre {
   readonly b: V3;
   readonly n: V3;
   readonly pli: V3;
+  /** au repos, du haut au bout */
+  readonly ligne: V3;
+  /** une main sur sa corde garde l'aplomb du torse */
+  readonly fige: boolean;
 }
 
 /** Un os qui traîne : son bout a du poids et du retard. */
@@ -144,6 +148,8 @@ export class Squelette {
   readonly sortie: Float32Array;
   readonly membres = new Map<string, Membre>();
   private readonly souples: (Souple | null)[];
+  /** les pans d'une robe, et la jambe que chacun accompagne */
+  private readonly pans: (readonly [pan: number, jambe: number])[];
   /** les armes : leur pointe ne s'enfonce pas dans le sol */
   private readonly armes: Uint8Array;
   readonly avant: V3;
@@ -177,6 +183,10 @@ export class Squelette {
       const long = max(0.01, hypot(...axe));
       return { os: i, axe: norme(axe), long, ici: [o[5], o[6], o[7]], avant: [o[5], o[6], o[7]], raideur: s[0], poids: s[1], pend: s[2] ?? 0 };
     });
+    this.pans = (['jupe_ar', 'jupe_av'] as const).flatMap((nom, k) => {
+      const [pan, jambe] = [this.rang.get(nom), this.rang.get(k ? 'cuisse_g' : 'cuisse_d')];
+      return pan === undefined || jambe === undefined || this.parent[pan] !== this.parent[jambe] ? [] : [[pan, jambe] as const];
+    });
     this.zero();
   }
 
@@ -185,7 +195,7 @@ export class Squelette {
   }
 
   /** Déclare un membre : du haut au bout, plié du côté où il l'est déjà, sinon du côté dit (1 vers l'avant, −1 vers l'arrière). */
-  membre(nom: string, haut: string, bas: string, bout: string, coude: 1 | -1, o: { tient?: string; pied?: string } = {}): void {
+  membre(nom: string, haut: string, bas: string, bout: string, coude: 1 | -1, o: { tient?: string; pied?: string; fige?: boolean } = {}): void {
     const [h, b, e] = [haut, bas, bout].map((x) => this.rang.get(x) ?? -1) as [number, number, number];
     if (min(h, b, e) < 0) return;
     const pied = o.pied ? (this.rang.get(o.pied) ?? -1) : -1;
@@ -201,7 +211,7 @@ export class Squelette {
     const n = norme(croix(l, pli));
     /* le pli, remis d'équerre avec la ligne du membre */
     pli = norme(croix(n, l));
-    this.membres.set(nom, { haut: h, bas: b, bout: e, pied, tient: o.tient ? (this.rang.get(o.tient) ?? -1) : -1, repos: pied >= 0 ? [this.fin[pied * 3]!, this.fin[pied * 3 + 1]!, this.fin[pied * 3 + 2]!] : P, but: [0, 0, 0], force: 1, pique: 0, canon: 0, la, lb, a: norme(a), b: norme([P[0] - G[0], P[1] - G[1], P[2] - G[2]]), n, pli });
+    this.membres.set(nom, { haut: h, bas: b, bout: e, pied, tient: o.tient ? (this.rang.get(o.tient) ?? -1) : -1, repos: pied >= 0 ? [this.fin[pied * 3]!, this.fin[pied * 3 + 1]!, this.fin[pied * 3 + 2]!] : P, but: [0, 0, 0], force: 1, pique: 0, canon: 0, la, lb, a: norme(a), b: norme([P[0] - G[0], P[1] - G[1], P[2] - G[2]]), n, pli, ligne: l, fige: o.fige ?? false });
     this.reposer(this.membres.get(nom)!);
   }
 
@@ -459,6 +469,13 @@ export class Squelette {
     const o = parent[h]!;
     if (o >= 0) tourner(q, o * 4, m.pli[0], m.pli[1], m.pli[2], T2);
     else for (let k = 0; k < 3; k++) T2[k] = m.pli[k]!;
+    /* un bras garde son coude du même côté de sa ligne, où qu'aille la main : il ne bascule pas d'une image à l'autre */
+    if (m.pied < 0) {
+      if (o >= 0) tourner(q, o * 4, m.ligne[0], m.ligne[1], m.ligne[2], T1);
+      else for (let k = 0; k < 3; k++) T1[k] = m.ligne[k]!;
+      vers(T1, u, Q1);
+      tourner(Q1, 0, T2[0], T2[1], T2[2], T2);
+    }
     const s = T2[0] * u[0] + T2[1] * u[1] + T2[2] * u[2];
     const w = norme([T2[0] - s * u[0], T2[1] - s * u[1], T2[2] - s * u[2]]);
     const n = norme(croix(u, w));
@@ -475,7 +492,24 @@ export class Squelette {
     if (m.tient >= 0) {
       q.copyWithin(e * 4, m.tient * 4, m.tient * 4 + 4);
       fixe[e] = 1;
+    } else if (m.fige && o >= 0 && m.force > 0.999) {
+      /* la main sur la corde ne vrille pas avec son bras : la flèche qu'elle tient resterait en travers */
+      q.copyWithin(e * 4, o * 4, o * 4 + 4);
+      fixe[e] = 1;
     }
+  }
+
+  /** Un pan de robe fait la moitié du chemin de la jambe qui est dessous : le tissu ne se croise ni ne se tend. */
+  private accompagner(pan: number, jambe: number): void {
+    const { q, local, parent } = this;
+    const [o, j] = [parent[pan]! * 4, jambe * 4];
+    for (let k = 0; k < 4; k++) Q1[k] = k < 3 ? -q[o + k]! : q[o + 3]!;
+    multiplier(Q1, 0, q, j, QT, 0);
+    const f = QT[3]! < 0 ? -1 : 1;
+    const l = 1 / hypot(QT[0]!, QT[1]!, QT[2]!, QT[3]! * f + 1);
+    for (let k = 0; k < 4; k++) Q1[k] = (QT[k]! * f + (k < 3 ? 0 : 1)) * l;
+    multiplier(Q1, 0, local, pan * 4, QT, 0);
+    local.set(QT, pan * 4);
   }
 
   /** Met un os d'aplomb avec le sol, piqué vers l'avant d'un certain angle ; d'autant moins que le corps l'emporte. */
@@ -502,6 +536,7 @@ export class Squelette {
     this.retirer();
     for (const m of this.membres.values()) if (m.tient < 0) this.tendre(m);
     for (const m of this.membres.values()) if (m.tient >= 0) this.tendre(m);
+    for (const [pan, jambe] of this.pans) this.accompagner(pan, jambe);
     this.descendre(max(0, dt));
     this.elan.fill(0);
     this.ecrire();

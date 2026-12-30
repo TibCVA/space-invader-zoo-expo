@@ -5,6 +5,7 @@ import { crc32, gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { caractere } from './bestiaire.js';
 import fiches from './creatures.json';
+import { DUREES } from './figurine.js';
 import { cadence, mouvoir, relever, type Instant } from './mouvements.js';
 import { Squelette, type Os } from './squelette.js';
 
@@ -113,6 +114,20 @@ describe.runIf(TOUTES.length > 0)('chaque créature en volume', () => {
     for (let p = 0; p < 6.3; p += 0.7) jouer(x, { marche: 1, phase: p });
     expect(x.s.sortie.every(Number.isFinite)).toBe(true);
     f.os.forEach((_, i) => expect(long(x.s, i)).toBeCloseTo(repos[i]!, 3));
+    /* ni un bras ni une arme ne bascule d'une image à l'autre */
+    const armes = [...x.s.rang].filter(([n]) => /^(bras|avant|main|arme|fleche|haut|poing|serre)/.test(n));
+    for (const geste of ['assaut', 'tir', 'sort', 'coup', 'joie'] as const) {
+      const n = Math.round(DUREES[geste][0] * 60);
+      let avant: Float32Array | null = null;
+      for (let k = 0; k <= n; k++) {
+        jouer(x, { t: 3 + k / 60, geste, k: k / n });
+        for (const [os, i] of avant ? armes : []) {
+          const pareil = [0, 1, 2, 3].reduce((m, j) => m + avant![i * 4 + j]! * x.s.q[i * 4 + j]!, 0);
+          expect((2 * Math.acos(Math.min(1, Math.abs(pareil))) * 180) / Math.PI, `${geste} : ${os} bascule`).toBeLessThan(75);
+        }
+        avant = Float32Array.from(x.s.q);
+      }
+    }
     for (const geste of ['assaut', 'tir', 'sort', 'coup', 'joie'] as const) {
       const [debut, fin] = [0, 1].map((k) => {
         jouer(x, { geste, k }, 0);

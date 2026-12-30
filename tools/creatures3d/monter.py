@@ -99,6 +99,24 @@ def poids(p, os, raides, f=None, n=0, seuls=None):
     return w, chef
 
 
+def draper(p, W, chef, os, fiche):
+    """Une robe est d'un seul tissu : elle tient à la taille, et passe sans couture du pan arrière au pan avant. Seules les bottes tiennent aux jambes."""
+    if 'botte_d' not in fiche['points']: return W, chef
+    J = {n: (np.array([a[0] - .5, 1 - a[1]]), a[2]) for n, a in fiche['points'].items()}; rang = {o['nom']: i for i, o in enumerate(os)}; q = p[:, :2]; y = q[:, 1]; lisse = lambda t: (lambda t: t * t * (3 - 2 * t))(np.clip(t, 0, 1))
+    W, chef = W.copy(), chef.copy(); jambes = [rang[f'{a}_{c}'] for a in ('cuisse', 'jambe', 'pied') for c in 'dg']; tissu = [i for n, i in rang.items() if n.startswith('jupe')]
+    corps = np.isin(chef, jambes + tissu + [rang['bassin']])
+    for c in 'dg':
+        l = [J[f'{a}_{c}'] for a in ('botte', 'cheville', 'orteil')]; R = np.min([(lambda d, t: d / (ra * (1 - t) + rb * t))(*segment(q, a, b)) for (a, ra), (b, rb) in zip(l[:-1], l[1:])], 0); b = corps & (R < 1.5) & (y < l[0][0][1] + .01)
+        D = rapports(p[b], [os[rang[f'jambe_{c}']], os[rang[f'pied_{c}']]]); w = np.exp(-3.2 * (D - D.min(1, keepdims=True)) / np.maximum(.35, D.min(1, keepdims=True))); W[b] = 0; W[np.ix_(b, [rang[f'jambe_{c}'], rang[f'pied_{c}']])] = w / w.sum(1, keepdims=True); chef[b] = rang[f'pied_{c}']; corps &= ~b
+    haut = J['taille'][0][1]; h = lisse((haut - .02 - y) / .13) * corps
+    reste = W.copy(); reste[:, rang['bassin']] += reste[:, jambes + tissu].sum(1); reste[:, jambes + tissu] = 0; pans = np.zeros_like(W); X = []
+    for n in ('jupe_ar', 'jupe', 'jupe_av'): l = [J[f'{n}{k}'][0] for k in (3, 2, 1)]; X.append(np.interp(y, [a[1] for a in l], [a[0] for a in l]))
+    a, b = lisse((q[:, 0] - X[0]) / np.maximum(X[1] - X[0], .03)), lisse((q[:, 0] - X[1]) / np.maximum(X[2] - X[1], .03))
+    for n, part in (('jupe_ar', 1 - a), ('jupe', a * (1 - b)), ('jupe_av', a * b)): v = lisse((J[f'{n}2'][0][1] + .06 - y) / .12); pans[:, rang[n]] = part * (1 - v); pans[:, rang[f'{n}2']] = part * v
+    # au plus quatre os par point : le plus faible s'efface
+    W = np.where(corps[:, None], reste * (1 - h[:, None]) + pans * h[:, None], W); chef = np.where(corps & (h > .5), rang['jupe'], chef); return W, chef
+
+
 def nappes(t, f, os, Zf, Tf, voiles, H):
     """Une aile est trop mince pour rester entière dans la forme : elle devient une voile, tendue sur la peinture.
     Sa profondeur est une surface courbe et lisse, réglée sur ce que la forme en a gardé. Rend les faces du corps seul, et la voile."""
@@ -208,7 +226,7 @@ def monter(nom, ou, tri=9000, vue=None):
     # 3. les os : la profondeur d'une articulation est celle de la peau peinte là, moins son rayon
     ou = couvert_l if voile is None else couvert_l | (voile > -5); prof = relief(Zl if voile is None else np.where(couvert_l, Zl, voile), ou, H)
     os = os_de(fiche, prof); raides = set(fiche.get('raides', []))
-    W, chef = poids(face, os, raides, lf, 3)
+    W, chef = draper(face, *poids(face, os, raides, lf, 3), os, fiche)
     nomme = {o['nom']: i for i, o in enumerate(os)}
     def cordes(p, W):
         # une corde tendue entre deux os : chaque point tient à l'un et à l'autre selon sa place
@@ -224,7 +242,7 @@ def monter(nom, ou, tri=9000, vue=None):
     if pans:
         a_elle = np.array([o['nom'].startswith(tuple(pans)) for o in os]); tissu = ((voile > -5) & ~couvert_l)[px]; seuls = np.where(tissu[:, None], a_elle[None], True)
         R = rapports(dv, os, True); tissu &= R[:, a_elle].min(1) < R[:, ~a_elle].min(1) * 1.6; seuls = np.where(tissu[:, None], a_elle[None], True); sorte[tissu] = 1
-    Ws, _ = poids(dv, os, raides, seuls=seuls); loin = np.maximum(np.clip((d[:, :1] - .02) / .03, 0, 1), tissu[:, None]); Wd = cordes(dv, Wd * (1 - loin) + Ws * loin)
+    Ws, _ = draper(dv, *poids(dv, os, raides, seuls=seuls), os, fiche); loin = np.maximum(np.clip((d[:, :1] - .02) / .03, 0, 1), tissu[:, None]); Wd = cordes(dv, Wd * (1 - loin) + Ws * loin)
     # 5. les couleurs devinées : celles des voisins bien vus
     rgb = deborder(im[..., :3].astype(float), nd.binary_erosion(im[..., 3] > 200, iterations=2)); rel = np.array(Image.open(TOILES / 'relief' / f'{nom}.webp').convert('RGBA').resize((H, H)))[..., 2].astype(float)
     doux = np.stack([nd.gaussian_filter(rgb[..., k], 3) for k in range(3)] + [nd.gaussian_filter(rel, 2)], -1); c = doux[cy, cx]; prf = nd.distance_transform_edt(masque)[cy, cx]

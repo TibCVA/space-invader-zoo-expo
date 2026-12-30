@@ -10,6 +10,7 @@ import './aventure.js';
 import { HERO_LIST } from '@auvergne/content';
 import type { FactionId } from '@auvergne/engine';
 import { cavalier } from '../rendu/bestiaire.js';
+import { devancerForme } from '../rendu/creature.js';
 import { geometrieBatie, matiereBatie, NOMS_BATIS } from '../rendu/batisse.js';
 import { peinture } from '../rendu/figurine.js';
 import type { Qualite } from '../rendu/qualite.js';
@@ -26,7 +27,7 @@ export async function devancerLaCarte(q: Qualite): Promise<void> {
   /* ce qui retient le rideau, puis les lieux, puis leurs gardes */
   await Promise.allSettled([chargerSols(q), chargerFeuillage(q)]);
   await Promise.allSettled([matiereBatie(), ...NOMS_BATIS.filter((n) => !RARES.test(n)).map(geometrieBatie)]);
-  await Promise.allSettled([...BETES, ...new Set(COMMUNS)].map((n) => peinture(n)));
+  await Promise.allSettled([...[...BETES, ...new Set(COMMUNS)].map((n) => peinture(n)), ...BETES.map(devancerForme)]);
 }
 
 /** La carte est là, le joueur l'explore : on approche sa cité et le premier champ de bataille. */

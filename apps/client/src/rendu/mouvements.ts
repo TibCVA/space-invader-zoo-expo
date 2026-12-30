@@ -27,9 +27,13 @@ export function lire(p: Portee, k: number, quoi: 1 | 2 = 1): number {
 }
 
 export function jouerPartition(s: Squelette, p: Partition, k: number, force = 1, libre?: Corps['libre']): void {
+  const [arme, tronc] = [s.rang.get('arme'), s.rang.get('torse') ?? s.rang.get('tronc')];
+  /* une arme portée d'une seule main la suit : elle n'a pas de chemin à elle */
+  const suit = arme !== undefined && s.parent[arme] !== tronc && s.parent[arme] !== s.rang.get('tronc');
   for (const clef in p) {
     const point = clef.length - 2;
     const [nom, quoi] = [clef.slice(0, point), clef[point + 1]];
+    if (suit && nom === 'arme' && /[xyz]/.test(quoi!)) continue;
     const tenu = libre && /^(bras|avant|main)_[dg]$/.test(nom) ? libre[nom.slice(-1) as 'd' | 'g'] : 1;
     if (quoi === 'a') {
       s.pointer(nom, lire(p[clef]!, k), lire(p[clef]!, k, 2) * force * tenu);
@@ -68,7 +72,7 @@ export const COUPS = {
   /** le pic, la masse, le battoir : levé loin derrière la tête, abattu */
   taille: {
     'bassin.x': coup(-0.05, 0.11), 'bassin.y': coup(0.02, -0.06), 'torse.p': coup(-0.24, 0.42), 'torse.t': coup(-0.22, 0.26), 'cou.p': coup(0.12, -0.2),
-    'arme.a': vise(-2, 0.28), 'arme.y': coup(0.13, -0.02), 'arme.x': coup(-0.05, 0.1), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.45),
+    'arme.a': vise(-2, 0.28), 'arme.y': coup(0.13, -0.02), 'arme.x': [[0, 0], [0.1, 0.1], [0.24, 0.1], [0.4, 0.14], [0.54, 0.12], [0.95, 0]], '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.06), '>pied_d.q': coup(0, 0.45),
   },
   /** à une main : le bras de l'arme passe par-dessus l'épaule */
   masse: {
@@ -138,7 +142,7 @@ export const COUPS = {
   },
   /** la vouivre : elle se dresse, gorge pleine, et souffle */
   souffle: {
-    'bassin.p': coup(-0.16, 0.08, 0.3, 0.44, 0.7), 'bassin.x': coup(-0.05, 0.05, 0.3, 0.44, 0.7), 'cou.p': coup(-0.3, 0.26, 0.3, 0.44, 0.7), 'cou2.p': coup(-0.2, 0.2, 0.3, 0.44, 0.7), 'tete.p': coup(0.3, -0.3, 0.3, 0.44, 0.7), 'machoire.p': coup(0.1, 0.5, 0.3, 0.42, 0.72), 'tete.t': [[0.44, 0], [0.54, 0.16], [0.66, -0.16], [0.8, 0]],
+    'bassin.p': coup(-0.16, 0.08, 0.3, 0.44, 0.7), 'bassin.x': coup(-0.05, 0.05, 0.3, 0.44, 0.7), 'cou.p': coup(-0.3, 0.26, 0.3, 0.44, 0.7), 'cou2.p': coup(-0.2, 0.2, 0.3, 0.44, 0.7), 'tete.p': coup(0.3, -0.3, 0.3, 0.44, 0.7), 'machoire.p': coup(0.1, 0.5, 0.3, 0.42, 0.84), 'tete.t': [[0.44, 0], [0.54, 0.16], [0.66, -0.16], [0.8, 0]],
     'aile_d.p': coup(0.35, -0.3, 0.3, 0.46, 0.7), 'aile_d.r': coup(-0.35, 0.3, 0.3, 0.46, 0.7), 'aile_g.r': coup(0.35, -0.3, 0.3, 0.46, 0.7),
   },
   /** la pince de l'écrevisse */
@@ -152,7 +156,7 @@ export const COUPS = {
   /** la lavandière : le linge tournoie et claque */
   linge: {
     'bassin.x': coup(-0.05, 0.11), 'bassin.y': coup(0.01, -0.04), 'torse.p': coup(-0.18, 0.34), 'torse.t': coup(-0.35, 0.42), 'cou.t': coup(0.25, -0.3), 'cou.p': coup(0.08, -0.16),
-    'arme.a': vise(-2, 0.35), 'arme.y': coup(0.08, -0.02), 'arme.x': coup(-0.05, 0.12), '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.4),
+    'arme.a': vise(-1.2, 0.35), 'arme.y': coup(0.08, -0.02), 'arme.x': [[0, 0], [0.1, 0.1], [0.24, 0.12], [0.4, 0.16], [0.54, 0.14], [0.95, 0]], '>pied_g.x': pas(0.1), '>pied_g.y': leve(0.05), '>pied_d.q': coup(0, 0.4),
   },
 } satisfies Record<string, Partition>;
 export type Coup = keyof typeof COUPS;
@@ -161,7 +165,7 @@ export type Coup = keyof typeof COUPS;
 const TIRS = {
   arc: {
     'torse.p': [[0, 0], [0.4, -0.05], [0.5, -0.06], [0.58, 0.02], [1, 0]], 'torse.t': [[0, 0], [0.4, -0.09], [0.5, -0.1], [0.6, 0.05], [1, 0]], 'cou.t': [[0, 0], [0.4, 0.08], [0.5, 0.08], [1, 0]], 'bassin.x': [[0, 0], [0.4, -0.02], [0.5, -0.02], [0.62, 0.015], [1, 0]],
-    '>main_d.x': [[0, 0], [0.42, -0.03], [0.5, -0.032], [0.54, -0.075], [0.66, -0.06], [1, 0]], '>main_d.y': [[0.5, 0], [0.56, 0.02], [1, 0]], '>main_g.x': [[0.5, 0], [0.54, 0.028], [0.7, 0.01], [1, 0]], '>main_g.y': [[0.5, 0], [0.56, -0.02], [0.75, -0.01], [1, 0]],
+    '>main_d.x': [[0, 0], [0.42, -0.03], [0.5, -0.032], [0.54, -0.04], [0.66, -0.032], [1, 0]], '>main_d.y': [[0.5, 0], [0.56, 0.02], [1, 0]], '>main_g.x': [[0.5, 0], [0.54, 0.028], [0.7, 0.01], [1, 0]], '>main_g.y': [[0.5, 0], [0.56, -0.02], [0.75, -0.01], [1, 0]],
   },
   arbalete: {
     'torse.p': [[0, 0], [0.35, 0.05], [0.5, 0.05], [0.56, -0.13], [0.75, -0.03], [1, 0]], 'bassin.x': [[0, 0], [0.4, 0.01], [0.5, 0.01], [0.56, -0.035], [1, 0]], 'cou.p': [[0, 0], [0.35, 0.05], [0.5, 0.05], [0.58, 0.08], [1, 0]], 'arme.x': [[0, 0], [0.5, 0.005], [0.55, -0.05], [0.75, -0.01], [1, 0]], 'arme.p': [[0, 0], [0.5, 0], [0.56, -0.16], [0.78, -0.03], [1, 0]],
@@ -191,7 +195,10 @@ const JOIES: Readonly<Record<'bras' | 'pattes' | 'reptile', Partition>> = {
     'bassin.p': [[0, 0], [0.3, -0.34], [0.62, -0.28], [0.8, 0.03], [1, 0]], 'bassin.y': [[0, 0], [0.1, -0.03], [0.3, 0.02], [0.8, -0.015], [1, 0]], 'cou.p': [[0, 0], [0.3, -0.25], [0.62, -0.3], [1, 0]], 'tete.p': [[0, 0], [0.3, -0.2], [0.62, -0.25], [1, 0]], 'machoire.p': [[0, 0], [0.3, 0.4], [0.62, 0.4], [0.8, 0]], 'tronc.p': [[0, 0], [0.3, 0.2], [1, 0]], 'haut_d.p': [[0, 0], [0.3, -0.6], [0.7, -0.5], [1, 0]],
     '>pied_ad.y': [[0.1, 0], [0.3, 0.24], [0.62, 0.2], [0.8, 0]], '>pied_ag.y': [[0.1, 0], [0.32, 0.2], [0.6, 0.23], [0.8, 0]], '>pied_ad.x': [[0.1, 0], [0.3, 0.03], [0.46, 0.09], [0.62, 0.03], [0.8, 0]], 'aile_d.p': [[0, 0], [0.3, 0.4], [0.45, -0.3], [0.6, 0.4], [0.8, -0.2], [1, 0]], 'aile_d.r': [[0, 0], [0.3, -0.4], [0.45, 0.3], [0.6, -0.4], [0.8, 0.2], [1, 0]], 'aile_g.r': [[0, 0], [0.3, 0.4], [0.45, -0.3], [0.6, 0.4], [0.8, -0.2], [1, 0]],
   },
-  reptile: { 'cou.p': [[0, 0], [0.3, -0.2], [0.7, -0.18], [1, 0]], 'cou2.p': [[0, 0], [0.3, -0.16], [0.7, -0.14], [1, 0]], 'tete.p': [[0, 0], [0.3, -0.2], [0.7, -0.25], [1, 0]], 'tete.t': [[0.2, 0], [0.4, 0.3], [0.6, -0.3], [0.85, 0]], 'machoire.p': [[0, 0], [0.3, 0.5], [0.7, 0.5], [0.9, 0]], 'aile_d.p': [[0, 0], [0.3, 0.35], [0.7, 0.3], [1, 0]], 'aile_g.r': [[0, 0], [0.3, 0.4], [0.7, 0.3], [1, 0]] },
+  reptile: { 'cou.p': [[0, 0], [0.3, -0.2], [0.7, -0.18], [1, 0]], 'cou2.p': [[0, 0], [0.3, -0.16], [0.7, -0.14], [1, 0]], 'tete.p': [[0, 0], [0.3, -0.2], [0.7, -0.25], [1, 0]], 'tete.t': [[0.2, 0], [0.4, 0.3], [0.6, -0.3], [0.85, 0]], 'machoire.p': [[0, 0], [0.3, 0.5], [0.7, 0.5], [0.9, 0]], 'aile_d.p': [[0, 0], [0.3, 0.35], [0.7, 0.3], [1, 0]], 'aile_g.r': [[0, 0], [0.3, 0.4], [0.7, 0.3], [1, 0]],
+    /* l'écrevisse se cabre et fait claquer ses pinces */
+    'torse.p': [[0, 0], [0.25, -0.13], [0.75, -0.11], [1, 0]], 'pince_d.p': [[0, 0], [0.25, -0.6], [0.5, -0.45], [0.75, -0.6], [1, 0]], 'pince_g.p': [[0, 0], [0.3, -0.6], [0.55, -0.4], [0.78, -0.6], [1, 0]], 'pince_d2.p': [[0, 0], [0.25, -0.25], [0.75, -0.2], [1, 0]], 'doigt_d.p': [[0, 0], [0.22, -0.45], [0.3, 0.1], [0.42, -0.45], [0.5, 0.1], [0.62, -0.45], [0.7, 0.1], [1, 0]],
+  },
 };
 
 /** Les manies : de temps en temps, chacun s'ennuie à sa façon. */
@@ -231,6 +238,8 @@ export interface Instant {
   /** de l'arrêt (0) à la pleine allure (1), et où en est la foulée, en radians */
   readonly marche: number;
   readonly phase: number;
+  /** le temps qu'il a pour ses manies : 0 dès qu'il marche ou agit, 1 au repos */
+  readonly loisir?: number;
   readonly geste: 'assaut' | 'tir' | 'sort' | 'coup' | 'joie' | 'mort' | null;
   /** où en est le geste, de 0 à 1 */
   readonly k: number;
@@ -291,7 +300,7 @@ export function relever(s: Squelette, c: Caractere, sol: Readonly<Record<string,
   const arme = s.rang.get('arme');
   const portee = arme !== undefined && s.parent[arme] === s.rang.get('torse');
   for (const f of 'dg') {
-    if (s.a(`main_${f}`) && (portee || c.tir === 'arc')) s.membre(`main_${f}`, `bras_${f}`, `avant_${f}`, `main_${f}`, -1, portee ? { tient: 'arme' } : {});
+    if (s.a(`main_${f}`) && (portee || c.tir === 'arc')) s.membre(`main_${f}`, `bras_${f}`, `avant_${f}`, `main_${f}`, -1, portee ? { tient: 'arme' } : { fige: f === 'd' });
     /* la lance d'un cavalier : la main qui la touche ne la quitte plus */
     const serre = s.rang.get(`serre_${f}`);
     if (serre === undefined || arme === undefined || s.parent[arme] !== s.rang.get('tronc')) continue;
@@ -327,7 +336,7 @@ export function relever(s: Squelette, c: Caractere, sol: Readonly<Record<string,
     const k = min(1, max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / max(1e-6, (bx - ax) ** 2 + (by - ay) ** 2)));
     return 0.25 + 0.75 * entre(hypot(x - ax - k * (bx - ax), y - ay - k * (by - ay)) / max(s.gros[b]!, s.gros[t]!), 1.3, 2);
   };
-  return { s, nature, libre: { d: large('d'), g: large('g') }, pieds, pattes: [...s.rang.keys()].filter((n) => /^patte_[a-z]$/.test(n)), patte, foulee: patte * (c.pas === 'galop' ? 1.25 : c.pas === 'marche' ? 0.8 : 0.95), monte: max(-0.08, monte), deuxMains: portee, gisant: nature === 'bras' ? { roule: -0.35, penche: -1.5 } : nature === 'pattes' ? { roule: -1.45, penche: 0 } : { roule: -0.3, penche: 0 } };
+  return { s, nature, libre: { d: large('d'), g: large('g') }, pieds, pattes: [...s.rang.keys()].filter((n) => /^patte_[a-z]$/.test(n)), patte, foulee: patte * (c.pas === 'galop' ? 1.25 : s.a('jupe_av') ? 0.6 : c.pas === 'marche' ? 0.8 : 0.95), monte: max(-0.08, monte), deuxMains: portee, gisant: nature === 'bras' ? { roule: -0.35, penche: -1.5 } : nature === 'pattes' ? { roule: -1.45, penche: 0 } : { roule: -0.3, penche: 0 } };
 }
 
 /** La part du pas où le pied porte. */
@@ -339,13 +348,17 @@ export function cadence(c: Corps, pas_: Allonge, v: number): number {
   return min(17, max(4.5, (2 * PI * PORTE[pas_] * v) / c.foulee));
 }
 
+/** Toutes les combien, en secondes, chacun cède à une manie. */
+export const MANIE = 9.5;
+
 /** Met le corps dans la pose de cet instant ; reste à appeler `s.poser(dt)`. */
 export function mouvoir(c: Corps, car: Caractere, e: Instant): void {
   const { s } = c;
   const lent = car.poids ?? 1;
   const mort = e.geste === 'mort' ? e.k : 0;
   const vie = 1 - mort;
-  const calme = (1 - e.marche) * vie * (e.geste && e.geste !== 'mort' ? 0.35 : 1);
+  const loisir = (e.loisir ?? (e.geste ? 0 : 1)) * (1 - e.marche) * vie;
+  const calme = (1 - e.marche) * vie * 0.35 + loisir * 0.65;
   const souffle = sin((e.t * 1.9) / lent);
   s.zero();
   s.vent = vie;
@@ -365,11 +378,10 @@ export function mouvoir(c: Corps, car: Caractere, e: Instant): void {
   for (let i = 1, nom = 'queue'; s.a(nom); nom = `queue${++i}`) s.plier(nom, sin(e.t * 1.1 - i * 0.7) * 0.03 * vie, sin((e.t * 1.7) / lent - i * 0.8) * 0.07 * vie * (1 + e.marche));
   if (c.nature === 'reptile') for (const [i, nom] of ['cou', 'cou2', 'cou3', 'tete'].entries()) s.plier(nom, sin(e.t * 1.2 - i * 0.9) * 0.045 * vie, sin(e.t * 0.9 - i * 0.8) * 0.06 * vie);
   s.plier('machoire', (0.03 + 0.03 * souffle) * vie);
-  /* une manie toutes les dix secondes environ */
-  const tour = e.t / 9.5;
+  const tour = e.t / MANIE;
   const [n, part] = [floor(tour), tour - floor(tour)];
   const manies = MANIES[c.nature];
-  if (calme > 0.5 && part > 0.62) jouerPartition(s, manies[abs(n * 7 + 3) % manies.length]!, (part - 0.62) / 0.38, calme);
+  if (loisir > 0 && part > 0.62) jouerPartition(s, manies[abs(n * 7 + 3) % manies.length]!, (part - 0.62) / 0.38, loisir);
 
   /* ── les ailes ── */
   if (s.a('aile_d')) {

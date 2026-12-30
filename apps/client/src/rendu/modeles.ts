@@ -131,12 +131,19 @@ export class Garderobe {
   }
 }
 
-/** Attend que les dessins demandés soient là, sans jamais retenir le joueur plus longtemps que `ms`. */
+/** Ce qu'il faut aussi attendre avant de lever le rideau : les formes des créatures s'y inscrivent. */
+const attendus: Map<string, Promise<unknown>>[] = [cache];
+export const guetter = (m: Map<string, Promise<unknown>>): void => void attendus.push(m);
+
+/** Attend que les dessins et les formes demandés soient là, sans jamais retenir le joueur plus longtemps que `ms`. */
 export async function modelesPrets(ms: number): Promise<void> {
   const fin = performance.now() + ms;
-  for (let vus = -1; cache.size !== vus && performance.now() < fin; ) {
-    vus = cache.size;
-    await Promise.race([Promise.allSettled(cache.values()), new Promise((r) => setTimeout(r, fin - performance.now()))]);
+  const combien = (): number => attendus.reduce((n, m) => n + m.size, 0);
+  for (let vus = -1; combien() !== vus && performance.now() < fin; ) {
+    vus = combien();
+    await Promise.race([Promise.allSettled(attendus.flatMap((m) => [...m.values()])), new Promise((r) => setTimeout(r, fin - performance.now()))]);
+    /* ce qui vient d'arriver se pose dans la scène avant qu'on la prépare */
+    await new Promise((r) => setTimeout(r));
   }
 }
 

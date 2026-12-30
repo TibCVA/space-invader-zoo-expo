@@ -680,6 +680,11 @@ export class SceneCombat implements Tableau {
       f.regarder(u.side === 0);
       f.orienter(cap);
       groupe.add(f.groupe);
+      /* en volume, un mort n'attend aucun dessin : il gît là où il est tombé */
+      if (p.morte && !f.peinte) {
+        f.gesir();
+        groupe.visible = true;
+      }
     }
     if (!p.morte) this.marquer(p, u);
     return p;
@@ -715,7 +720,7 @@ export class SceneCombat implements Tableau {
       if (p?.morte && p.fig?.gisant) {
         p.morte = false;
         p.etiquette.style.display = '';
-        attente.push(p.fig.jouer('releve', undefined, this.vitesse));
+        attente.push(p.fig.jouer('releve'));
       } else if (p?.morte) {
         this.piles.delete(u.uid);
         p.etiquette.remove();
@@ -757,7 +762,7 @@ export class SceneCombat implements Tableau {
     p.etats = '';
     p.signes.innerHTML = '';
     /* peint à terre, il y reste jusqu'à la fin de la bataille */
-    if (p.fig) void p.fig.jouer('mort', undefined, this.vitesse).then(() => (p.groupe.visible = p.fig!.gisant));
+    if (p.fig) void p.fig.jouer('mort').then(() => (p.groupe.visible = p.fig!.gisant));
     else p.groupe.visible = false;
   }
 
@@ -861,7 +866,7 @@ export class SceneCombat implements Tableau {
       if (p && p !== blesse) {
         /* le colosse arrache un bloc et le lance */
         this.regarder(p, en);
-        void p.fig?.jouer('tir', undefined, this.vitesse);
+        void p.fig?.jouer('tir');
         await this.effets.rocher(this.main(p, en), en, 0.15);
       } else if (/venin/i.test(e.text)) {
         this.effets.maudire(blesse.groupe.position, blesse.h, VENIN);
@@ -883,7 +888,7 @@ export class SceneCombat implements Tableau {
       if (!o || !/lance/.test(e.text)) return this.cogner(p);
       const en = centreHex(o.at, this.y0 + 0.4);
       this.regarder(p, en);
-      void p.fig?.jouer('tir', undefined, this.vitesse);
+      void p.fig?.jouer('tir');
       return this.effets.rocher(this.main(p, en), en, 0.15);
     }
     const cible = c ?? p;
@@ -899,7 +904,7 @@ export class SceneCombat implements Tableau {
     this.bruit(soin ? 'soin' : 'faveur', 0.6, cible.groupe.position);
     this.eclore(cible, soin ? EAU : OR);
     this.mention(cible, soin ? `+${soin} vie` : court(e.text), soin ? 'vert' : 'or');
-    if (p?.fig) await p.fig.jouer('sort', undefined, this.vitesse);
+    if (p?.fig) await p.fig.jouer('sort');
     else await this.attendre(0.4);
   }
 
@@ -1014,7 +1019,7 @@ export class SceneCombat implements Tableau {
     await a.fig?.jouer('assaut', () => {
       const vers = new THREE.Vector3(Math.sin(a.capVoulu), 0, Math.cos(a.capVoulu));
       this.effets.fracasser(a.groupe.position.clone().addScaledVector(vers, PAS * 0.8).add(new THREE.Vector3(0, 0.4, 0)), 0.5, 'masse');
-    }, this.vitesse);
+    });
     await this.attendre(0.12);
   }
 
@@ -1065,7 +1070,7 @@ export class SceneCombat implements Tableau {
     const porte = CRACHEUR.test(a.creature) ? 0.87 : a.creature === 'granit_t7_up' ? 0.72 : 0.37;
     this.approcher(coup, milieu, tir ? 0.8 + a.groupe.position.distanceTo(c.groupe.position) * 0.095 : porte, [a, c], qui);
     if (tir) {
-      const geste = a.fig?.jouer('tir', undefined, this.vitesse) ?? Promise.resolve();
+      const geste = a.fig?.jouer('tir') ?? Promise.resolve();
       c.fig?.contour(0xff4a24, 3.5, 0.9);
       await this.attendre(0.12);
       const carreau = a.creature.startsWith('granit');
@@ -1082,8 +1087,8 @@ export class SceneCombat implements Tableau {
     /* la vouivre crache de sa place ; les autres vont au corps */
     /* en volume, on sait où porte l'arme : il s'arrête là où sa pointe touche le corps d'en face, sans s'y confondre */
     const loin = de.distanceTo(c.groupe.position);
-    const allonge = a.fig?.allonge;
-    const vers = de.clone().lerp(c.groupe.position, CRACHEUR.test(a.creature) ? -0.12 : allonge ? THREE.MathUtils.clamp(1 - Math.max(allonge * 0.94 + (c.fig?.devant ?? 0) * 0.45, c.h * 0.36) / loin, -0.3, 0.4) : 0.34);
+    const porteLa = a.fig?.portee?.(c.groupe.position.clone().sub(de));
+    const vers = de.clone().lerp(c.groupe.position, CRACHEUR.test(a.creature) ? -0.12 : porteLa ? THREE.MathUtils.clamp(1 - Math.max(porteLa * 0.94 + (c.fig?.devant ?? 0) * 0.45, c.h * (c.fig?.groupe.scale.x ?? 1) * 0.36) / loin, -0.3, 0.4) : 0.34);
     const charge = /_t5|(granit|fades)_t6/.test(a.creature);
     this.bruit(charge ? 'galop' : ELANS[morphologie(a.creature).allure] ?? (/_t3/.test(a.creature) && a.creature.startsWith('ermitage') || a.creature.startsWith('fades_t4') ? 'griffe' : 'lame'), 0.8, a.groupe.position);
     void this.tween(0.3, (k) => {
@@ -1092,7 +1097,7 @@ export class SceneCombat implements Tableau {
     });
     let touche: () => void = () => undefined;
     const contact = new Promise<void>((r) => (touche = r));
-    const geste = a.fig?.jouer('assaut', touche, this.vitesse) ?? (touche(), Promise.resolve());
+    const geste = a.fig?.jouer('assaut', touche) ?? (touche(), Promise.resolve());
     await contact;
     await this.porter(a, c);
     this.encaisser(c, a, degats, pertes);
@@ -1144,7 +1149,7 @@ export class SceneCombat implements Tableau {
     const sens = a ? c.groupe.position.clone().sub(a.groupe.position).setY(0).normalize() : new THREE.Vector3();
     const gros = Math.min(1, degats / 160);
     this.bruit('impact', 1, c.groupe.position);
-    void c.fig?.jouer('coup', undefined, this.vitesse);
+    void c.fig?.jouer('coup');
     c.fig?.eclat(0xffe6c0, 0.34);
     /* l'éclat jaillit là où le coup touche, du côté d'où il vient : au milieu du corps, il cacherait celui qu'on frappe */
     this.effets.flash(p.clone().addScaledVector(sens, -0.17).add(new THREE.Vector3(0, c.h * 0.12, 0)), 0.19 + gros * 0.24, ACIER, 0.13);
@@ -1185,7 +1190,7 @@ export class SceneCombat implements Tableau {
         : new THREE.Vector3(CX + (camp === 0 ? -1 : 1) * PAS * 7.5, this.y0 + 2.6, CZ - RANG * 5);
     if (nom) this.clamer(nom, c[1]);
     if (troupe && premiere && premiere !== troupe) this.regarder(troupe, premiere.groupe.position);
-    void (troupe?.fig ?? h)?.jouer('sort', undefined, this.vitesse);
+    void (troupe?.fig ?? h)?.jouer('sort');
     const pied = troupe?.groupe.position ?? h?.groupe.position;
     if (pied) f.cercle(pied, 0.6, c, 1.3);
     f.eclairer(main, c[1], 5);
@@ -1351,7 +1356,7 @@ export class SceneCombat implements Tableau {
         if (orage) {
           const pied = en.clone().setY(this.y0 + 0.05);
           await f.foudre(pied.clone().add(new THREE.Vector3(-0.7, 3.6, -1.1)), pied, c);
-          void q.fig?.jouer('coup', undefined, this.vitesse);
+          void q.fig?.jouer('coup');
         } else if (geste.file !== false) await f.filer(main, this.coeur(q), c);
         if (!entendu) {
           entendu = true;
@@ -1670,7 +1675,7 @@ export class SceneCombat implements Tableau {
     this.contacts.debut();
     this.socles.debut();
     for (const f of this.heros) {
-      f?.animer(dt);
+      f?.animer(dt * this.vitesse);
       if (f) this.asseoir(f, f.groupe.position, 1, 1);
     }
     for (const m of this.murs.values()) if (m.pied) this.contacts.poser(m.groupe.position.x, m.groupe.position.z, m.pied, 0.8);
