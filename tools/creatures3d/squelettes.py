@@ -240,11 +240,11 @@ FICHES = {
     }, None, {'boucles!': ['fouet4', ('ba1', 'ba2'), ('ba2', 'ba3'), ('ba3', 'ba4'), ('ba4', 'ba1'), ('bb1', 'bb2'), ('bb2', 'bb3'), ('bb3', 'bb4'), ('bb4', 'bb1')], 'arme!': ['poing_d', ('manche1', 'manche2')], 'fouet': ['arme', 'manche2', 'fouet2', 'fouet3', 'fouet4', 'fouet5', 'fouet6', 'fouet7'], 'etrier!': ['torse', ('cuisse_c1', 'cuisse_c2'), ('cuisse_c2', 'cuisse_c3')], 'cape': ['tronc', 'cape1', 'cape2', 'cape3'], 'voile': ['tronc', 'voile1', 'voile2', 'voile3'], 'sac': ['tronc', 'cor1', 'cor2'], 'criniere': ['cou2', 'crin1', 'crin2', 'crin3']}),
     'fades_t7': quadrupede({
         'croupe': [.21, .67, .085], 'dos': [.34, .66, .13], 'garrot': [.52, .64, .145], 'cou': [.66, .57, .12], 'tete': [.74, .495, .065], 'museau': [.92, .51, .035], 'machoire': [.7, .635, .09, -.01], 'menton': [.89, .612, .07, -.01],
-        'queue1': [.12, .65, .08], 'queue2': [.075, .59, .055], 'queue3': [.13, .51, .05], 'queue4': [.24, .485, .045], 'queue5': [.36, .49, .04], 'queue6': [.49, .46, .045],
+        'queue1': [.12, .65, .08], 'queue2': [.075, .59, .055], 'queue3': [.13, .51, .05], 'boucle1': [.24, .485, .045], 'boucle2': [.36, .49, .04], 'boucle3': [.49, .46, .045],
         'hanche_d': [.20, .67, .07], 'genou_d': [.155, .72, .06], 'jarret_d': [.125, .78, .045], 'cheville_d': [.13, .83, .04], 'griffes_d': [.14, .87, .045],
         'epaule_d': [.44, .68, .09], 'coude_d': [.40, .77, .06], 'poignet_d': [.455, .86, .05], 'doigts_d': [.51, .92, .05], 'epaule_g': [.8, .76, .06, .14], 'coude_g': [.81, .8, .05, .05], 'poignet_g': [.84, .845, .04], 'doigts_g': [.87, .88, .04],
-        'queue7': [.44, .41, .035], 'queue8': [.31, .41, .035], 'queue9': [.17, .45, .03],
-    }, cap=40),
+        'boucle4': [.44, .41, .035], 'boucle5': [.31, .41, .035], 'boucle6': [.17, .45, .03],
+    }, {'boucle!': ['queue2', ('queue3', 'boucle1'), ('boucle1', 'boucle2'), ('boucle2', 'boucle3'), ('boucle3', 'boucle4'), ('boucle4', 'boucle5'), ('boucle5', 'boucle6')]}, cap=40),
     'bete_belier': quadrupede({
         'croupe': [.19, .52, .13], 'dos': [.34, .50, .17], 'garrot': [.50, .47, .19], 'cou': [.6, .48, .12], 'tete': [.69, .49, .09], 'museau': [.76, .69, .05],
         'hanche_d': [.14, .62, .08], 'genou_d': [.12, .69, .06], 'jarret_d': [.10, .74, .04], 'cheville_d': [.10, .81, .04], 'griffes_d': [.10, .86, .04], 'hanche_g': [.3, .64, .06, .22], 'genou_g': [.29, .71, .045], 'jarret_g': [.26, .755, .035], 'cheville_g': [.32, .81, .03], 'griffes_g': [.35, .85, .03],

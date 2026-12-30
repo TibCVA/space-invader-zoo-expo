@@ -5,6 +5,7 @@ Chaque créature est une peinture. Ici, on lui donne un corps et des os : une fo
 | Fichier | Rôle |
 | --- | --- |
 | `squelettes.py` | où sont les articulations de chaque créature sur sa peinture, et quels os elles relient |
+| `sculpter.py` | la forme, sculptée trait par trait sur la peinture : la voie normale |
 | `monter.py` | la forme brute + la peinture + le squelette → le modèle du jeu |
 | `voir.mjs` | photographie une créature à côté de sa peinture, sous plusieurs caps et dans plusieurs gestes |
 | `rendu/squelette.ts` | les os : tourner, tendre un pied ou une main vers un but, laisser traîner une queue ou une cape |
@@ -15,9 +16,9 @@ Chaque créature est une peinture. Ici, on lui donne un corps et des os : une fo
 ## Refaire ou ajouter une créature
 
 1. **La peinture** doit déjà être dans le jeu, avec son relief (`tools/figures.py`).
-2. **La forme brute** vient de TRELLIS.2 (Microsoft, licence MIT, poids ouverts), qui tourne sur cette machine sans carte graphique. On n'en garde que la forme, dans un `.npz` à deux tableaux, `v` (points) et `f` (faces).
-3. **Le squelette** : ajouter sa fiche dans `squelettes.py`. Un point s'écrit `[u, v, rayon]`, en parts de la toile, l'origine en haut à gauche ; un quatrième nombre l'éloigne de nous. `bipede`, `quadrupede`, `cavalier`, `rampant` et `oiseau` connaissent les os habituels ; on n'ajoute que ce qui est à elle (arme, cape, bois, lanterne).
-4. `python tools/creatures3d/monter.py coque granit_t1 granit_t1.vox.npz coques/`, puis `python tools/creatures3d/monter.py monter granit_t1 coques/ --vue apercu.png`.
+2. **Le squelette** : ajouter sa fiche dans `squelettes.py`. Un point s'écrit `[u, v, rayon]`, en parts de la toile, l'origine en haut à gauche ; un quatrième nombre l'éloigne de nous. `bipede`, `quadrupede`, `cavalier`, `rampant` et `oiseau` connaissent les os habituels ; on n'ajoute que ce qui est à elle (arme, cape, bois, lanterne).
+3. **La forme** : ajouter ses traits dans `sculpter.py` (voir plus bas), puis `python tools/creatures3d/sculpter.py granit_t1 coques/`.
+4. `python tools/creatures3d/monter.py monter granit_t1 coques/ --vue apercu.png`.
 5. `node tools/creatures3d/voir.mjs sortie.jpg granit_t1` (il faut `npx vite --port 5174` dans `apps/client`).
 
 Le nom d'un os décide de sa vie. Finissant par `!` dans la fiche, il est raide : une arme, des bois, une hampe. `queue…`, `cape…`, `voile…`, `pan…`, `basque…`, `jupe…`, `meche…`, `barbe…`, `corde…`, `ruban…`, `flamme…`, `lanterne…`, `cloche…`, `pendant…` traînent et se balancent tout seuls (`SOUPLES` dans `creature.ts`). `pied_*` et `main_*` se posent où on leur dit.
@@ -38,8 +39,18 @@ Le nom d'un os décide de sa vie. Finissant par `!` dans la fiche, il est raide 
 
 L'aperçu de `monter.py` colorie chaque morceau selon l'os qui le tient : une main de la couleur de la hanche, et le geste déchirera l'image. Une voile n'y compte pas comme recouvrement : le chiffre d'un ailé est donc plus bas. Regarder ensuite la marche, l'élan et la chute dans `voir.mjs`, puis une fois avec `--teinte '#2f62b8'`.
 
-## Quand la forme devinée se trompe
+## Sculpter
 
-Un long corps lové (la vouivre) s'emmêle : la forme brute perd le cou et mélange les anneaux. `sculpter.py NOM coques/`
-remplace alors `monter.py coque` : on suit le corps sur la peinture, trait par trait (`[u, v, rayon, z]`), et on remonte
-comme d'habitude avec `monter.py monter`. Une dizaine de secondes, et la créature est exactement son dessin.
+On suit le corps sur la peinture, trait par trait : `[(u, v, rayon, z), …]`, `z` vers nous. `traits` donne la chair, `lames` ce qui est mince (capes, plumes, rubans). Une dizaine de secondes, et la créature est exactement son dessin. L'essentiel se déduit de la fiche :
+
+- `GENS` : qui se tient debout. Le tronc, la tête, les bras et les jambes viennent des articulations ; on ajoute la coiffe, le visage, les plis de la robe, les mains ouvertes. De trois quarts vers la droite, son côté droit est le plus près de nous (`large`).
+- `BETES` : à quatre pattes, montée, ailée. `pente` dit de combien l'avant vient vers nous.
+- `TRAITS` : un corps qui n'est ni l'un ni l'autre (la vouivre lovée).
+
+`plus` y met des os de la fiche tels quels (une arme, des bois), `z` et `r` corrigent la place et la grosseur d'un point.
+
+Ce qui dépasse seul de la silhouette (une antenne, le bout d'une cape, une boucle de queue) se tient mieux d'une pièce, avec un os en `!`. Une aile épaisse et musclée garde son volume avec `chair=('aile_d',)` dans sa fiche.
+
+## La forme devinée
+
+Avant de sculpter, les premières formes venaient de TRELLIS.2 (Microsoft, licence MIT, poids ouverts), qui tourne sur cette machine sans carte graphique, un quart d'heure par créature. On n'en garde que la forme, dans un `.npz` à deux tableaux, `v` (points) et `f` (faces) ; `monter.py coque granit_t1 granit_t1.vox.npz coques/` la nettoie. Elle se trompe sur les longs corps lovés et les visages.
