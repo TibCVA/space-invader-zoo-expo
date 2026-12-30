@@ -174,12 +174,12 @@ def poser(v, f, masque):
     return v, q, note
 
 
-def assouplir(M, masque, tours=240):
+def assouplir(M, masque, tours=240, borne=.09):
     """Le glissement, doux et borné, qui mène chaque point de la silhouette du volume à la même place sur la peinture : une lanterne plus haute, un museau plus long."""
     R = len(M); m = np.asarray(Image.fromarray(masque).resize((R, R))); sd = lambda x: np.clip(nd.distance_transform_edt(x) - nd.distance_transform_edt(~x), -18, 18); a, b = nd.gaussian_filter(sd(M), 1), nd.gaussian_filter(sd(m), 1)
     gy, gx = np.gradient(b); Y, X = np.mgrid[:R, :R].astype(float); D = np.zeros((2, R, R)); en = lambda x: nd.map_coordinates(x, (Y + D[0], X + D[1]), order=1, mode='nearest')
     for i in range(tours):
-        e = en(b) - a; g = np.stack([en(gy), en(gx)]); D -= nd.gaussian_filter(e * g / ((g ** 2).sum(0) + .04 * e ** 2 + .3), (0, 3, 3)); large = 14 - 8 * i / tours; D = np.clip(nd.gaussian_filter(D, (0, large / 4, large / 4)), -.09 * R, .09 * R)
+        e = en(b) - a; g = np.stack([en(gy), en(gx)]); D -= nd.gaussian_filter(e * g / ((g ** 2).sum(0) + .04 * e ** 2 + .3), (0, 3, 3)); large = 14 - 8 * i / tours; D = np.clip(nd.gaussian_filter(D, (0, large / 4, large / 4)), -borne * R, borne * R)
     j = lambda x, y: (x & y).sum() / (x | y).sum(); print(f'   assoupli : {j(M, m):.3f} -> {j(M, en(m.astype(float)) > .5):.3f}, au plus {np.abs(D).max() / R:.3f}', flush=True)
     return lambda p: np.column_stack([p[:, 0] + nd.map_coordinates(D[1], ((1 - p[:, 1]) * R - .5, (p[:, 0] + .5) * R - .5), order=1, mode='nearest') / R, p[:, 1] - nd.map_coordinates(D[0], ((1 - p[:, 1]) * R - .5, (p[:, 0] + .5) * R - .5), order=1, mode='nearest') / R, p[:, 2]])
 

@@ -200,7 +200,7 @@ def monter(nom, ou, tri=9000, vue=None):
     im, masque = peinture(nom); H = len(masque); A = rot(*q[:3]); L = rot(q[0], 0, 0); T = np.array([q[4], q[5], 0])
     # 1. sur la toile, puis étirée jusqu'au contour peint
     t = (ev @ A.T) * q[3] + T; plein = lambda p, f, R: tracer(p, f, R)[1] >= 0
-    glisse = assouplir(plein(t, ef, 320), masque, 300); t2 = glisse(t); t = t2
+    glisse = assouplir(plein(t, ef, 320), masque, 300, float(z['borne']) if 'borne' in z else .09); t2 = glisse(t); t = t2
     # ce que la forme a inventé à côté de la peinture (une dent de fourche de plus) s'en va
     loin = nd.distance_transform_edt(~masque)[np.clip(((1 - t[:, 1]) * H).astype(int), 0, H - 1), np.clip(((t[:, 0] + .5) * H).astype(int), 0, H - 1)] > .008 * H
     ef = ef[~loin[ef].any(1)]; k = np.unique(ef); n = np.full(len(t), -1); n[k] = np.arange(len(k)); t, ef = composantes(t[k], n[ef], .003); t = redresser(t, ef, fiche, H)
