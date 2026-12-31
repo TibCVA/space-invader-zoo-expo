@@ -15,7 +15,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { IDENTITY_COOKIE, IDENTITY_COOKIE_MAX_AGE } from '@auvergne/protocol';
+import { API, IDENTITY_COOKIE, IDENTITY_COOKIE_MAX_AGE, PARTIES_API } from '@auvergne/protocol';
 
 /** Forme d'un identifiant : 32 caractères hexadécimaux minuscules. */
 const IDENTITY_PATTERN = /^[0-9a-f]{32}$/;
@@ -53,6 +53,16 @@ function isSecureRequest(request: FastifyRequest): boolean {
 }
 
 /**
+ * Un inconnu qui ne fait que demander « qu'ai-je ici ? » n'a rien ici, et ne reçoit pas d'identité. À la première visite,
+ * la page le demande pendant qu'elle garde une partie : deux identités partaient, la seconde effaçait la première, et la
+ * partie gardée devenait introuvable.
+ */
+function demandeSeulement(request: FastifyRequest): boolean {
+  const chemin = request.url.split('?')[0]!;
+  return chemin === PARTIES_API.mesParties || (request.method === 'GET' && (chemin === API.profile || chemin === API.saves || chemin.startsWith(`${API.saves}/`)));
+}
+
+/**
  * Lit l'identité du cookie signé, ou en crée une et la pose.
  * Ne lève jamais : au pire, une identité éphémère est utilisée pour la requête.
  */
@@ -75,7 +85,7 @@ export function resolveIdentity(
     }
   }
   const identity = newIdentity();
-  setIdentityCookie(request, reply, identity);
+  if (!demandeSeulement(request)) setIdentityCookie(request, reply, identity);
   return { identity, created: true };
 }
 

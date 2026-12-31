@@ -11,6 +11,7 @@ import {
   API,
   AUTOSAVE_SLOTS,
   MANUAL_SLOTS,
+  PARTIES_API,
   type IntegrityReport,
   type SaveSlot,
 } from '@auvergne/protocol';
@@ -139,6 +140,29 @@ describe('aller-retour complet', () => {
       await server.stop();
     }
   }, 60_000);
+});
+
+describe('à la toute première visite', () => {
+  it('demander sa liste pendant qu’on garde une partie ne change pas d’identité', async () => {
+    const server = await startTestServer();
+    try {
+      /* les deux partent ensemble, sans cookie : seul celui qui garde quelque chose en reçoit un */
+      const sans = { headers: { 'content-type': 'application/json' } };
+      const [garde, mienne, liste, profil] = await Promise.all([
+        server.app.inject({ method: 'PUT', url: API.save('partie-1'), ...sans, payload: testUpload({ id: 'partie-1', name: 'Avant la leçon', state: testGame(3) }) }),
+        server.app.inject({ method: 'POST', url: PARTIES_API.mesParties, ...sans, payload: { jetons: {} } }),
+        server.app.inject({ method: 'GET', url: API.saves }),
+        server.app.inject({ method: 'GET', url: API.profile }),
+      ]);
+      expect([garde.statusCode, mienne.statusCode, liste.statusCode]).toEqual([201, 200, 200]);
+      expect([mienne, liste, profil].map((r) => r.headers['set-cookie'])).toEqual([undefined, undefined, undefined]);
+      const cookie = String(garde.headers['set-cookie']).split(';')[0]!;
+      const retour = await server.app.inject({ method: 'GET', url: API.save('partie-1'), headers: { cookie } });
+      expect(retour.statusCode).toBe(200);
+    } finally {
+      await server.stop();
+    }
+  });
 });
 
 describe('le serveur ne croit pas le client', () => {
