@@ -197,7 +197,9 @@ function aller(m: Moment, h: HeroInstance, p: Proche | null, dit: { ici?: string
   const loin = p.jours > 1 ? ` C’est à ${p.jours} jours : ${nomDe(h)} s’arrêtera en route et repartira demain.` : '';
   const texte = `${dit.partir ?? 'La route est tracée. Touchez encore, et il part.'}${loin}`;
   const mot = dit.motPartir ?? 'En route !';
-  return [{ texte: `${dit.partir ?? 'La route est tracée. Touchez « Y\u00a0aller », et il part.'}${loin}`, mot: 'Y aller', cible: bouton('#y-aller') }, { texte, mot, cible: bouton('#bouton-partir') }, { texte, mot, cible: { quoi: 'case', at, uid: p.o.uid } }];
+  /* le bouton de la fiche ne dit pas la même chose devant une compagnie */
+  const dore = p.e.garde ? 'À l’attaque' : 'Y\u00a0aller';
+  return [{ texte: `${dit.partir ?? `La route est tracée. Touchez « ${dore} », et il part.`}${loin}`, mot: dore, cible: bouton('#y-aller') }, { texte, mot, cible: bouton('#bouton-partir') }, { texte, mot, cible: { quoi: 'case', at, uid: p.o.uid } }];
 }
 
 /** Au château : y entrer si l'on est dehors, puis ces gestes-là. */
