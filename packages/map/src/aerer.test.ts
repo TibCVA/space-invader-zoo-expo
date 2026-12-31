@@ -20,6 +20,23 @@ function serres(w: WorldMap): string[] {
   return out;
 }
 
+/** FNV-1a sur 32 bits, comme pour les autres cartes. */
+function empreinte(w: WorldMap): string {
+  let h = 0x811c9dc5;
+  for (const c of [w.cols, w.rows, JSON.stringify(w.objects), w.terrain, w.region, w.elevation, w.slope, w.flags].join(';')) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
+}
+
+/* Verrou : une partie ne garde que sa graine. Si ceci rougit alors que des parties s'y jouent, une nouvelle carte est née :
+   on monte le majeur, et on garde celle-ci dans `versions.ts`. */
+it('les cartes 7, 8 et 9 gardent la même empreinte tant que leur version ne change pas', () => {
+  expect([sept.MAP_VERSION, grande.MAP_VERSION, neuf.MAP_VERSION]).toEqual(['7.0.0-dessous', '8.0.0-dessous', '9.0.0-soiree']);
+  const de = (c: typeof sept | typeof grande | typeof neuf): string[] => [20250816, 7, 42].map((g) => empreinte(c.buildWorld(g)));
+  expect(de(sept)).toEqual(['e44bd38a', '65d787e0', '52d3a47a']);
+  expect(de(grande)).toEqual(['d3d81bb6', '3518ac34', 'a8c427c6']);
+  expect(de(neuf)).toEqual(['d84065fe', '35b4af4b', '968541a2']);
+}, 60_000);
+
 describe.each([['la grande carte', grande, sept, 16, [20250816, 7, 31337]], ['la carte d’une soirée', neuf, six, 16, [20250816, 7, 42, 1234, 31337]]] as const)('%s, aérée', (_, carte, avant, plafond, graines) => {
   const mondes = graines.map((g) => [g, carte.buildWorld(g)] as const);
 
