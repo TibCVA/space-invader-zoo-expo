@@ -92,6 +92,12 @@ it('le double tir se dit d’un tireur, le double coup des autres', () => {
   expect(gainEnBref(ecarts('ermitage_t3', 'ermitage_t3_up', g))).toMatch(/^frappe deux fois/);
 });
 
+it('un tour déjà connu se compte en plus, et un coup plus léger s’avoue', () => {
+  const { g } = cite('granit');
+  expect(ecarts('granit_t4', 'granit_t4_up', g).map((e) => e.texte)).toContain('+1 de moral pour tous');
+  expect(ecarts('granit_t3', 'granit_t3_up', g).at(-1)!.texte).toMatch(/plus légers/);
+});
+
 it('arrondit comme on parle', () => {
   expect([1.64, 12.6, 176.2].map(environ)).toEqual(['1,6', '13', '180']);
 });

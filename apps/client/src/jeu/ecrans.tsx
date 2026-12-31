@@ -1,5 +1,6 @@
 /** Ce qui flotte au-dessus de tout : vignettes, nouveau jour, passage de l'appareil, attente, fin de partie. */
 import { useEffect, type CSSProperties, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { ANECDOTES, HEROES } from '@auvergne/content';
 import { regles, soireeDe, standings, weekOf } from '@auvergne/engine';
 import { nombre, pluriel } from '../screens/format.js';
@@ -54,6 +55,7 @@ export function Annonces(): ReactElement {
   );
 }
 
+/** Dit au-dessus de tout, fenêtres comprises : un refus que l'on ne lit pas passe pour une panne. */
 export function Avis(): ReactElement | null {
   const n = useApp((s) => s.notice);
   useEffect(() => {
@@ -61,11 +63,7 @@ export function Avis(): ReactElement | null {
     const t = setTimeout(effacerNotice, 2600 + n.length * 28);
     return () => clearTimeout(t);
   }, [n]);
-  return n ? (
-    <div className="tuile avis" role="alert">
-      {n}
-    </div>
-  ) : null;
+  return n ? createPortal(<div className="tuile avis" role="alert">{n}</div>, document.body) : null;
 }
 
 const ASTUCES = [

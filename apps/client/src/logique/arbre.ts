@@ -171,8 +171,8 @@ export function ecarts(base: CreatureId, evoluee: CreatureId, de: Regles): Ecart
     .filter(({ x, avant }) => !avant || abilityBonusBp(x) > abilityBonusBp(avant))
     .sort((u, v) => Number(Boolean(u.avant)) - Number(Boolean(v.avant)) || abilityBonusBp(v.x) - abilityBonusBp(u.x))
     .map(({ x, avant }) => {
-      const texte = enBref(x, Boolean(b.shooter), avant);
-      return avant && enBref(avant, Boolean(a.shooter)) === texte ? (EN_MIEUX[x.kind] ?? '') : texte;
+      const pareil = avant && enBref(avant, Boolean(a.shooter)) === enBref(x, Boolean(b.shooter));
+      return pareil ? (EN_MIEUX[x.kind] ?? '') : enBref(x, Boolean(b.shooter), avant);
     })
     .filter(Boolean);
   const moyenne = (d: CreatureDef): number => (d.dmgMin + d.dmgMax) / 2;

@@ -86,7 +86,7 @@ function Fleche({ o, b, am }: { o: Outils; b: Branche; am: OffreAmelioration | u
   const promus = am ? am.abordables || am.presentes : 0;
   return (
     <div className={`arbre-fleche${x.etat === 'debout' ? ' vive' : ''}`}>
-      <p className="ton-vert" {...bulle(<><strong>{CREATURES[b.evoluee]?.name}</strong>{gain.map((e) => <div key={e.texte} className="petit">{e.texte}</div>)}</>)}>{gainEnBref(gain).replace(/(\d) /g, '$1\u00a0')}</p>
+      <p className="ton-vert" {...bulle(<><strong>{CREATURES[b.evoluee]?.name}</strong>{gain.map((e) => <div key={e.texte} className="petit">{e.texte}</div>)}</>)}>{gainEnBref(gain).replace(/(\d|«) /g, '$1\u00a0').replace(/ (?=»)/g, '\u00a0')}</p>
       <i className="trait" aria-hidden="true" />
       {b.demeure.etat !== 'debout' ? null : x.etat !== 'debout' ? (
         <Marteau o={o} b={b} x={x} id={`ameliorer-${b.rang}`} second>
@@ -200,6 +200,8 @@ export function Arbre({ g, t, main, accent, fermer, batir, voir }: { g: GameStat
   const am = offresAmelioration(g, t);
   const panier = panierRecrues(g, t);
   const vers = destinataireRecrues(t);
+  const heros = vers ? g.heroes[vers] : undefined;
+  const complet = heros && heros.army.filter(Boolean).length > 6 && recrues.some((x) => x.disponibles && !heros.army.some((s) => s?.creature === x.id));
   const recrueDe = (b: Branche): OffreRecrue | undefined => recrues.find((x) => x.id === b.base || x.id === b.evoluee);
   const vise = accent ? l.find((b) => [b.demeure.id, b.amelioration.id, b.base, b.evoluee].includes(accent))?.rang : undefined;
   const [ouvert, ouvrir] = useState<number | null>(
@@ -221,7 +223,7 @@ export function Arbre({ g, t, main, accent, fermer, batir, voir }: { g: GameStat
       pied={
         <>
           <span className="petit doux" style={{ marginRight: 'auto' }}>
-            {g.activePlayer !== t.owner ? 'Ce n’est pas votre tour : on regarde, on ne touche pas.' : !recrues.length ? 'Aucune demeure debout. Les volontaires dorment à la belle étoile, et ils râlent.' : !recrues.some((x) => x.disponibles) ? 'Plus personne à recruter avant lundi.' : vers ? `Elles rejoindront ${HEROES[g.heroes[vers]?.def ?? '']?.name}.` : 'Elles rejoindront la garnison.'}
+            {g.activePlayer !== t.owner ? 'Pas votre tour : on regarde seulement.' : !recrues.length ? 'Aucune demeure debout. Les volontaires dorment à la belle étoile, et ils râlent.' : !recrues.some((x) => x.disponibles) ? 'Plus personne à recruter avant lundi.' : !heros ? 'Elles rejoindront la garnison.' : complet ? `${HEROES[heros.def]?.name} est au complet : la garnison prendra le reste.` : `Elles rejoindront ${HEROES[heros.def]?.name}.`}
           </span>
           {recrues.length ? (
             <>
