@@ -5,10 +5,11 @@
  * fait. Une leçon sans objet se tait ; une leçon faite avant l'heure est comptée. Du calcul seulement : aucun écran ici.
  */
 import { BUILDINGS, CONTENT_VERSION, CREATURES, HEROES, SPELLS } from '@auvergne/content';
-import { HERO_HIRE_COST, RESOURCE_KEYS, armyPower, champDeMarche, dayOf, etatDuLieu, joursAvantLaFin, quiGuette, sameCoord, vueDesLieux, weekOf } from '@auvergne/engine';
+import { HERO_HIRE_COST, HERO_RECALL_COST, RESOURCE_KEYS, armyPower, champDeMarche, dayOf, etatDuLieu, joursAvantLaFin, joursDeSursis, quiGuette, sameCoord, tradeOutcome, upgradesOf, vueDesLieux, weekOf } from '@auvergne/engine';
 import type { CombatState, Command, EtatDuLieu, GameSetup, GameState, HeroInstance, HeroUid, MapCoord, MapObject, PlayerId, ResourceKey, Resources, TownState, TownUid, WorldMap } from '@auvergne/engine';
 import { CARTE_DE_SOIREE } from '@auvergne/map/versions';
-import { conseilDeChantier, lignees, marcheOuvert, minimumUtile, offresBatiments, offresRecrues, panierRecrues, taverneDe, type OffreBatiment } from '../screens/cite-offres.js';
+import { conseilDeChantier, lignees, marcheOuvert, minimumUtile, offresAmelioration, offresBatiments, offresRecrues, panierRecrues, taverneDe, type OffreBatiment } from '../screens/cite-offres.js';
+import { nombre } from '../screens/format.js';
 import { sortsDAventure } from '../screens/heros-actions.js';
 import { approches, campDuJoueur, peutTirer } from './combat.js';
 
@@ -61,6 +62,8 @@ export interface Geste {
   readonly cible: Cible;
   /** ne vaut que si ceci est aussi à l'écran */
   readonly si?: string;
+  /** la cible est une réglette, et le geste ne vaut que tant qu'elle reste sous ce nombre */
+  readonly sous?: number;
   /** rien à faire ici que lire : un bouton passe à la suite */
   readonly suite?: string;
   /** cette fenêtre-là, une fois refermée, prouve la leçon ; inutile d'y ajouter un halo */
@@ -74,6 +77,8 @@ export interface Lecon {
   readonly pourquoi: string | ((m: Moment) => string);
   readonly du: number;
   readonly au: number;
+  /** dès ce jour-là, elle comble une journée qui n'aurait pas d'autre leçon */
+  readonly tot?: number;
   /** ce qu'on en retient, au bilan */
   readonly appris: string;
   fait(m: Moment): boolean;
@@ -252,16 +257,19 @@ function manque(m: Moment): { id: string; quoi: ResourceKey; combien: number } |
   const q = o ? quoi({ ...o, possible: false }) : null;
   return o && q ? { id: o.id, quoi: q.k, combien: q.n } : null;
 }
-const MARCHANDISE: Record<ResourceKey, string> = { ecus: 'd’écus', bois: 'de bois', granit: 'de granit', fer: 'de fer', sel: 'de sel', essence: 'd’essence', filDor: 'de fil d’or' };
-/** Au comptoir : ce qu'on donne à gauche, ce qu'on reçoit à droite, et tope là. */
+const MARCHANDISE: Record<ResourceKey, string> = { ecus: 'des écus', bois: 'du bois', granit: 'du granit', fer: 'du fer', sel: 'du sel', essence: 'de l’essence', filDor: 'du fil d’or' };
+/** Au comptoir : ce qu'on donne, ce qu'on reçoit, et tope là. */
 function troquer(m: Moment, donne: ResourceKey, prend: ResourceKey, combien: number): Geste[] {
   const cote = (n: 1 | 2, k: ResourceKey): string => `.fenetre [style*="auto-fit"]>div:nth-child(${n}) button:nth-child(${RESOURCE_KEYS.indexOf(k) + 1})`;
   const pris = (n: 1 | 2, k: ResourceKey): string => `${cote(n, k)}[aria-pressed=true]`;
-  const tope: Omit<Geste, 'si'> = { texte: combien > 1 ? `Glissez la réglette jusqu’à en recevoir ${combien}, et topez là.` : 'La réglette dit combien. Et tope là.', mot: 'Tope là', cible: bouton('.fenetre .btn.or:not(:disabled)') };
+  const si = `.fenetre:has(${pris(1, donne).slice(9)}):has(${pris(2, prend).slice(9)})`;
+  let prix = minimumUtile(m.g, m.moi, donne, prend) ?? 0;
+  while (combien > 1 && prix < m.g.players[m.moi]!.resources[donne] && (tradeOutcome(m.g, m.moi, donne, prix, prend).taken ?? 0) < combien) prix++;
   return auChateau(m, [
-    { ...tope, si: `.fenetre:has(${pris(1, donne).slice(9)}):has(${pris(2, prend).slice(9)})` },
-    { texte: 'À droite, ce que vous recevez.', mot: 'Je reçois', cible: bouton(cote(2, prend)), si: pris(1, donne) },
-    { texte: 'À gauche, ce que vous donnez.', mot: 'Je donne', cible: bouton(cote(1, donne)) },
+    ...(combien > 1 ? [{ texte: `Glissez jusqu’à en recevoir ${combien}.`, mot: 'Glissez', cible: bouton('.fenetre input[type=range]'), si, sous: prix }] : []),
+    { texte: combien > 1 ? 'Le compte y est. Tope là !' : 'La réglette dit combien. Et tope là.', mot: 'Tope là', cible: bouton('.fenetre .btn.or:not(:disabled)'), si },
+    { texte: 'Ensuite, ce que vous recevez.', mot: 'Je reçois', cible: bouton(cote(2, prend)), si: pris(1, donne) },
+    { texte: 'D’abord, ce que vous donnez.', mot: 'Je donne', cible: bouton(cote(1, donne)) },
     { texte: 'Le marché est ouvert tous les jours, même le dimanche.', mot: 'Le marché', cible: bouton('.hud.cite [aria-label="Marché"]') },
   ]);
 }
@@ -320,7 +328,7 @@ export const LECONS: readonly Lecon[] = [
     pourquoi: 'Se battre donne de l’expérience. À chaque niveau, un talent de plus.',
     appris: 'Faire grandir un héros',
     fait: (m) => ordres(m, 'ChooseLevelUp').length > 0,
-    gestes: (m) => (debout(m).some((h) => h.pendingLevelUp) ? [{ texte: 'Choisissez un talent : il le garde toute la partie.', mot: 'Au choix, et pour de bon', cible: bouton('.fenetre .lecons>button') }] : []),
+    gestes: (m) => (debout(m).some((h) => h.pendingLevelUp) ? [{ texte: 'Choisissez l’un des deux : il le garde toute la partie.', mot: 'Au choix, et pour de bon', cible: bouton('.fenetre .lecons') }] : []),
   },
   {
     id: 'ecran', du: 1, au: 1, titre: 'Bienvenue chez vous',
@@ -427,6 +435,16 @@ export const LECONS: readonly Lecon[] = [
     },
   },
   {
+    id: 'nommer', du: 3, au: 9, titre: 'C’est quoi, ça ?',
+    pourquoi: 'Un doute sur un lieu ? Ce bouton écrit le nom de tout ce que vous voyez, et ce qu’il y reste à faire.',
+    appris: 'Retrouver le nom de chaque lieu',
+    fait: (m) => m.carnet.lus.includes('nommer'),
+    gestes: (m) => (m.lieu === 'cite' ? [DEHORS] : [
+      { texte: 'Voilà, chacun porte son nom. Touchez encore, et tout se range.', mot: 'On range', cible: bouton('#bouton-nommer[aria-pressed=true]'), lu: 'nommer' },
+      { texte: 'Touchez ce bouton.', mot: 'Tout nommer', cible: bouton('#bouton-nommer') },
+    ]),
+  },
+  {
     id: 'taverne', du: 4, au: 9, titre: 'Un second héros',
     pourquoi: 'Le premier se bat, le second ramasse. À la fin, ils se disputent le mérite.',
     appris: 'Engager un second héros',
@@ -441,7 +459,7 @@ export const LECONS: readonly Lecon[] = [
       if (la) return la.movement > 200 && m.g.players[m.moi]!.resources.ecus >= v.cout ? aller(m, la, chercher(m, la, () => true, 1), { ici: `Une seule chambre au château : sortez d’abord ${nomDe(la)}.` }) : [];
       return auChateau(m, [
         { texte: 'Choisissez celui qui vous plaît. Tous disent qu’ils sont les meilleurs.', mot: 'Engagez-le', cible: bouton('.fenetre .choix .btn.or:not(:disabled):not([aria-disabled=true])') },
-        { texte: `La taverne loue des héros, ${v.cout} écus pièce.`, mot: 'La taverne', cible: bouton('.hud.cite [aria-label="Taverne"]') },
+        { texte: `La taverne loue des héros, ${nombre(v.cout)} écus pièce.`, mot: 'La taverne', cible: bouton('.hud.cite [aria-label="Taverne"]') },
       ]);
     },
   },
@@ -489,7 +507,7 @@ export const LECONS: readonly Lecon[] = [
         dans,
         ...(main ? [main] : [
           { texte: `Rejoignez ${nomDe(la)}.`, mot: 'Rejoindre', cible: bouton('#rejoindre') },
-          { texte: `Menez ${nomDe(va)} jusqu’à ${nomDe(la)} : touchez-le sur la carte.`, mot: nomDe(la), cible: { quoi: 'case' as const, at: la.at, uid: la.uid } },
+          { texte: `Touchez ${nomDe(la)} sur la carte : ${nomDe(va)} ira le rejoindre.`, mot: nomDe(la), cible: { quoi: 'case' as const, at: la.at, uid: la.uid } },
         ]),
       ];
     },
@@ -508,7 +526,7 @@ export const LECONS: readonly Lecon[] = [
   },
   {
     id: 'marche', du: 6, au: 12, titre: 'Marchander',
-    pourquoi: (m) => { const x = manque(m); return x ? `Il manque ${x.combien} ${MARCHANDISE[x.quoi]} pour « ${BUILDINGS[x.id]?.name} ». Le marché en vend, à un prix vexant.` : 'Il manque toujours la ressource qu’on n’a pas. Le marché en fait avec les autres, à un prix vexant.'; },
+    pourquoi: (m) => { const x = manque(m); return x ? `Il manque ${MARCHANDISE[x.quoi]} pour « ${BUILDINGS[x.id]?.name} ». Le marché en vend, à un prix vexant.` : 'Il manque toujours la ressource qu’on n’a pas. Le marché en fait avec les autres, à un prix vexant.'; },
     appris: 'Échanger au marché',
     fait: (m) => ordres(m, 'TradeResources').length > 0,
     gestes: (m) => {
@@ -575,13 +593,32 @@ export const LECONS: readonly Lecon[] = [
   },
   {
     id: 'ameliorer', du: 9, au: 14, titre: 'Mieux que bien',
-    pourquoi: 'Une demeure améliorée forme des troupes plus fortes, et relève celles que vous avez déjà.',
+    pourquoi: 'Une demeure améliorée forme des troupes plus fortes : même nom de famille, meilleur caractère.',
     appris: 'Améliorer une demeure',
     fait: (m) => batis(m, (id) => id.includes('_amelioration_')),
     gestes: (m) => {
       const t = maCite(m);
       const l = t ? offresBatiments(m.g, t).filter((o) => o.possible && o.id.includes('_amelioration_')) : [];
       return batir(m, l.sort((a, b) => b.id.localeCompare(a.id))[0]?.id);
+    },
+  },
+  {
+    id: 'grade', du: 10, au: 14, titre: 'Du galon pour les anciens',
+    pourquoi: 'Vos vieilles troupes peuvent rattraper les jeunes. Quelques écus, un nouveau chapeau, et elles frappent plus fort.',
+    appris: 'Faire monter ses troupes en grade',
+    fait: (m) => ordres(m, 'UpgradeCreatures').length > 0,
+    gestes: (m) => {
+      const t = maCite(m);
+      if (!t) return [];
+      const o = offresAmelioration(m.g, t).filter((x) => x.abordables > 0).at(-1);
+      if (o) return auChateau(m, [
+        { texte: 'Ces troupes-là montent en grade tout de suite.', mot: 'Promouvoir', cible: bouton('.fenetre .promouvoir:not([aria-disabled=true])') },
+        { texte: `Vos ${o.nomDe} peuvent devenir ${o.nomVers} : ouvrez leur ligne.`, mot: o.nomDe, cible: bouton(`.fenetre [data-rang="${CREATURES[o.de]!.tier}"] .arbre-tige[aria-expanded=false]`) },
+        { texte: 'Cela se passe là où l’on recrute.', mot: 'Recruter', cible: bouton('#cite-recruter') },
+      ], t);
+      const h = premier(m);
+      const vieux = new Set(upgradesOf(t).keys());
+      return h && h.army.some((p) => p && vieux.has(p.creature)) ? rentrer(m, h, t, `Ramenez ${nomDe(h)} au château : c’est là qu’on donne les galons.`) : [];
     },
   },
   {
@@ -597,7 +634,8 @@ export const LECONS: readonly Lecon[] = [
     appris: 'Surveiller son rival',
     fait: (m) => m.carnet.lus.includes('rival'),
     gestes: (m) => (m.lieu === 'cite' ? [DEHORS] : [
-      { texte: 'Regardez, puis refermez.', mot: '', cible: bouton('.fenetre .ecu,.fenetre .rival,.fenetre .rivaux'), lu: 'rival' },
+      { texte: 'Regardez, puis refermez.', mot: '', cible: bouton('.fenetre [role=tab][aria-selected=true]:nth-child(2)'), lu: 'rival' },
+      { texte: 'Vos terres d’abord. Les voisins sont à côté.', mot: 'Les maisons', cible: bouton('.fenetre [role=tab]:nth-child(2)') },
       { texte: 'La bannière ouvre votre Royaume : vos biens, et ceux d’en face.', mot: 'Le Royaume', cible: bouton('[aria-label="Royaume"]') },
     ]),
   },
@@ -624,9 +662,28 @@ export const LECONS: readonly Lecon[] = [
     fait: (m) => m.g.players[m.moi]!.towns.length > 1,
     gestes: (m) => {
       const h = premier(m);
-      const cite = (p: Proche): boolean => p.o.kind === 'village' || p.o.kind === 'ville';
-      return h ? aller(m, h, chercher(m, h, cite, 2, 0.62) ?? chercher(m, h, cite, 4, 0.62), { ici: 'Touchez ce bourg : la fiche dit combien ils sont derrière.', mot: 'À prendre', partir: 'La fiche est bonne. On y va, et on frappe fort.', motPartir: 'À l’assaut !' }) : [];
+      return h ? aller(m, h, chercher(m, h, CITE, 2, 0.62) ?? chercher(m, h, CITE, 4, 0.62), { ici: 'Touchez ce bourg : la fiche dit combien ils sont derrière.', mot: 'À prendre', partir: 'La fiche est bonne. On y va, et on frappe fort.', motPartir: 'À l’assaut !' }) : [];
     },
+  },
+  {
+    id: 'carte', du: 13, au: 14, tot: 5, titre: 'Vu de très haut',
+    pourquoi: 'Tout ce que vous connaissez du pays tient sur une feuille : vos châteaux, vos mines, et ce qu’il reste à prendre.',
+    appris: 'Lire la grande carte',
+    fait: (m) => m.carnet.lus.includes('carte'),
+    gestes: (m) => (m.lieu === 'cite' ? [DEHORS] : [
+      { texte: 'Touchez un endroit, et la vue y va.', mot: '', cible: bouton('.fenetre .grande-c'), lu: 'carte' },
+      { texte: 'Dépliez la grande carte.', mot: 'La grande carte', cible: bouton('.agrandir,#bouton-carte') },
+    ]),
+  },
+  {
+    id: 'garder', du: 14, au: 14, tot: 5, titre: 'Et si la soupe est prête ?',
+    pourquoi: 'La partie se garde toute seule, à chaque geste. Fermez quand vous voulez : à l’accueil, « Reprendre » vous ramène ici même.',
+    appris: 'S’arrêter sans rien perdre',
+    fait: (m) => m.carnet.lus.includes('garder'),
+    gestes: (m) => (m.lieu === 'cite' ? [DEHORS] : [
+      { texte: 'Regardez, puis refermez.', mot: '', cible: bouton('.fenetre .btn.or.large'), lu: 'garder' },
+      { texte: 'Le menu : les réglages, et la sortie.', mot: 'Le menu', cible: bouton('[aria-label="Menu"]') },
+    ]),
   },
 ];
 
@@ -673,7 +730,7 @@ export function leconDeBataille(m: Moment): LeconDeBataille | null {
   const faits = gestesDeBataille(m.ordres, m.carnet.lus, camp === 1);
   const passe = (id: string): boolean => faits.has(id) || m.carnet.passees[`bataille:${id}`] !== undefined;
   const dire = (id: string, texte: string, sel: string | null = null, lu?: string): LeconDeBataille => ({ id, texte, sel, rang: RANG_AU_COMBAT.filter((x) => faits.has(x)).length + 1, total: RANG_AU_COMBAT.length, ...(lu ? { lu } : {}) });
-  if (c.placement) return passe('placer') ? null : dire('placer', 'Rangez vos troupes sur les cases claires : les tireurs derrière, les costauds devant. Puis, au combat !', '#au-combat');
+  if (c.placement) return passe('placer') ? null : dire('placer', 'Rangez vos troupes sur les cases claires : les tireurs derrière, les costauds devant. Puis, au combat !', '#au-combat,#en-place');
   const u = c.units.find((x) => x.uid === c.order[c.activeIndex]);
   if (!u || !u.alive || u.side !== camp) return null;
   const nom = CREATURES[u.creature]?.namePlural ?? 'Vos troupes';
@@ -736,14 +793,67 @@ export function page(m: Moment): Page | null {
   /* une rencontre de route attend sa réponse : elle a la parole */
   if (m.lieu === 'combat' || m.lieu === 'menu' || debout(m).some((h) => h.rencontre)) return null;
   const jour = g.turn;
+  const malheur = sansToit(m) ?? vaincu(m);
+  if (malheur) return malheur;
   const vues = LECONS.filter((l) => c.faites[l.id] === jour || c.passees[l.id] === jour).length;
-  const restent = LECONS.filter((l) => l.du <= jour && jour <= l.au && c.faites[l.id] === undefined && c.passees[l.id] === undefined)
-    .map((l) => ({ l, gestes: l.gestes(m) }))
-    .filter((x) => x.gestes.length > 0);
+  const pretes = (du: (l: Lecon) => number): { l: Lecon; gestes: readonly Geste[] }[] =>
+    LECONS.filter((l) => du(l) <= jour && jour <= l.au && c.faites[l.id] === undefined && c.passees[l.id] === undefined)
+      .map((l) => ({ l, gestes: l.gestes(m) }))
+      .filter((x) => x.gestes.length > 0);
+  const prevues = pretes((l) => l.du);
+  /* une journée creuse, faute d'écus par exemple : on avance une petite leçon qui ne coûte rien */
+  const restent = prevues.length || vues ? prevues : pretes((l) => l.tot ?? l.du).slice(0, 1);
   const aujourdhui = vues >= PAR_JOUR ? restent.filter((x) => x.l.au <= jour || x.l.id === 'niveau') : restent.slice(0, Math.max(1, PAR_JOUR - vues));
   const x = aujourdhui[0];
   if (x) return { genre: 'lecon', id: x.l.id, titre: x.l.titre, pourquoi: typeof x.l.pourquoi === 'string' ? x.l.pourquoi : x.l.pourquoi(m), gestes: x.gestes, rang: vues + 1, total: vues + aujourdhui.length };
   return auFilDuJour(m) ?? finir(m);
+}
+
+const CITE = (p: Proche): boolean => p.o.kind === 'village' || p.o.kind === 'ville';
+/** Plus un seul château : les jours sont comptés, et rien d'autre ne presse. */
+function sansToit(m: Moment): Page | null {
+  const { g, carnet: c } = m;
+  const p = g.players[m.moi]!;
+  if (p.towns.length > 0) return null;
+  const id = `sanstoit:${g.turn}`;
+  const h = premier(m);
+  if (!h || c.passees[id] !== undefined || c.lus.includes(id)) return null;
+  const n = Math.max(1, joursDeSursis(g) - (g.turn - (p.sansCiteDepuis ?? g.turn)));
+  const but = chercher(m, h, CITE, 3, 0.9);
+  const route = aller(m, h, but, { ici: 'Celui-là est à votre portée : reprenez-le.', mot: 'À prendre', partir: 'La fiche dit le risque. On y va.', motPartir: 'À l’assaut !' });
+  /* il est en chemin, et n'a plus de jambes pour aujourd'hui */
+  if (but && !route.length) return null;
+  return {
+    genre: 'libre',
+    id,
+    titre: 'On vous a pris le château',
+    pourquoi: `Il vous reste ${n > 1 ? `${n} jours` : 'un jour'} pour en tenir un, le vôtre ou un autre. Passé ce délai, la partie s’arrête pour vous.`,
+    gestes: route.length ? route : m.lieu === 'cite' ? [DEHORS] : [{ texte: 'Aucun n’est à prendre d’ici sans y laisser sa chemise. Rassemblez vos troupes, et cherchez le moins gardé.', mot: 'Votre armée', cible: bouton('#barre-heros,#barre-vaincu'), suite: id }],
+  };
+}
+
+/** Le meilleur des nôtres vient de perdre une bataille : ce n'est pas grave, et il faut le dire. */
+function vaincu(m: Moment): Page | null {
+  const { g, carnet: c } = m;
+  const h = g.players[m.moi]!.heroes.flatMap((u) => g.heroes[u] ?? []).filter((x) => x.downUntilTurn > g.turn).sort((a, b) => b.level - a.level)[0];
+  if (!h) return null;
+  const id = `vaincu:${h.def}:${h.downUntilTurn}`;
+  if (c.passees[id] !== undefined || c.lus.includes(id)) return null;
+  const nom = nomDe(h);
+  const n = h.downUntilTurn - g.turn;
+  const quand = n > 1 ? `dans ${n} jours` : 'demain';
+  const chez = g.players[m.moi]!.towns.length > 0;
+  const riche = chez && g.players[m.moi]!.resources.ecus >= HERO_RECALL_COST;
+  const voir: Geste = { texte: `Touchez le portrait de ${nom}.`, mot: nom, cible: bouton(`.rang[aria-label="Vos héros"] [aria-label="${nom}"]`) };
+  return {
+    genre: 'libre',
+    id,
+    titre: 'Ça arrive aux meilleurs',
+    pourquoi: `${nom} a perdu ses troupes, pas ses talents. Il rentre à pied, et sera au château ${quand}.`,
+    gestes: m.lieu === 'cite' ? [DEHORS] : riche
+      ? [{ texte: `Pressé ? Une calèche le ramène tout de suite, pour ${nombre(HERO_RECALL_COST)} écus.`, mot: 'Le ramener', cible: bouton('#caleche:not([aria-disabled=true])') }, voir]
+      : [{ texte: 'En attendant, levez des troupes : il en aura besoin.', mot: 'Il rentre à pied', cible: bouton('#barre-vaincu'), suite: id }, voir],
+  };
 }
 
 /** Les leçons sont finies, la journée non : le chantier du jour, les recrues, puis ce qui reste de jambes à chacun. */
@@ -760,7 +870,7 @@ function auFilDuJour(m: Moment): Page | null {
     }
     const x = g.turn > 6 && !cherche(m, 'marche') && c.passees['troc'] !== g.turn ? manque(m) : null;
     if (x && reste(m, { ecus: (BUILDINGS[x.id]?.cost.ecus ?? 0) + 300 * x.combien })) {
-      const p = libre('troc', 'Un saut au marché', `Il manque ${x.combien} ${MARCHANDISE[x.quoi]} pour « ${BUILDINGS[x.id]?.name} ». Vos écus dorment : le marché en vend.`, troquer(m, 'ecus', x.quoi, x.combien));
+      const p = libre('troc', 'Un saut au marché', `Il manque ${MARCHANDISE[x.quoi]} pour « ${BUILDINGS[x.id]?.name} ». Vos écus dorment : le marché en vend.`, troquer(m, 'ecus', x.quoi, x.combien));
       if (p) return p;
     }
     if (c.passees['embauche'] !== g.turn && !ordres(m, 'RecruitCreatures', g.turn).length && aLever(m) > 0 && reste(m, panierRecrues(g, t).cout)) {
@@ -816,7 +926,7 @@ export const enTete = (g: GameState, p: Page): string => `Semaine ${weekOf(g.tur
 /** Au soir du dernier jour : ce qu'on sait faire, sur la carte puis en bataille. */
 export function bilan(c: Carnet, l: readonly Command[]): { carte: string[]; bataille: string[] } {
   const g = gestesDeBataille(l, c.lus);
-  return { carte: LECONS.filter((x) => c.faites[x.id] !== undefined).map((x) => x.appris), bataille: RANG_AU_COMBAT.filter((x) => g.has(x)).map((x) => APPRIS_AU_COMBAT[x]!) };
+  return { carte: LECONS.filter((x) => c.faites[x.id] !== undefined).sort((a, b) => c.faites[a.id]! - c.faites[b.id]!).map((x) => x.appris), bataille: RANG_AU_COMBAT.filter((x) => g.has(x)).map((x) => APPRIS_AU_COMBAT[x]!) };
 }
 
 /** Le doigt touche, la souris clique. */

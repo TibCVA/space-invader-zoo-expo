@@ -43,7 +43,8 @@ export const leconEnCours = (s: AppState): boolean => { const { c } = cahier.lir
 /** La partie ouverte ou gardée sur l'appareil est une leçon : à reprendre, ou finie mais toujours jouable. */
 export function leconGardee(): 'ouverte' | 'finie' | null {
   const s = getState();
-  const la = s.game ? enLecon(s) && s.game.phase !== 'termine' : estLaPartie(lireLocal()?.setup ?? null);
+  /* une partie en ligne ne prend pas la place de celle de l'appareil : la leçon y dort peut-être encore */
+  const la = s.game && s.enLigne === null && !s.demo ? enLecon(s) && s.game.phase !== 'termine' : estLaPartie(lireLocal()?.setup ?? null);
   return la ? (cahier.lire().c?.fini ? 'finie' : 'ouverte') : null;
 }
 export const recommencerLeCarnet = (): void => ecrire(null);
@@ -67,13 +68,19 @@ function trouver(sel: string): HTMLElement | null {
     for (const e of document.querySelectorAll<HTMLElement>(un)) {
       if (f && !f.contains(e)) continue;
       const r = e.getBoundingClientRect();
-      if (r.width > 3 && r.height > 3) return e;
+      /* une fiche qui vient de s'ouvrir laisse encore passer le doigt : on ne la montre qu'une fois posée */
+      if (r.width > 3 && r.height > 3 && getComputedStyle(e).pointerEvents !== 'none') return e;
     }
   return null;
 }
 /** Rien d'autre que la carte sous les yeux, et la carte est bien là. */
 const surLaCarte = (): boolean => regie().etat.lire().lieu === 'carte' && !fenetre();
-const montrable = (g: Geste): boolean => (!g.si || trouver(g.si) !== null) && (g.cible.quoi === 'case' ? surLaCarte() : trouver(g.cible.sel) !== null);
+function montrable(g: Geste): boolean {
+  if (g.si && !trouver(g.si)) return false;
+  if (g.cible.quoi === 'case') return surLaCarte();
+  const e = trouver(g.cible.sel);
+  return e !== null && (g.sous === undefined || (e instanceof HTMLInputElement && Number(e.value) < g.sous));
+}
 
 /** Une case du pays, à l'écran : le milieu de la dalle et sa largeur. */
 function dalle(at: MapCoord): { x: number; y: number; l: number } | null {
@@ -82,6 +89,21 @@ function dalle(at: MapCoord): { x: number; y: number; l: number } | null {
   const p = c.ecran(c.point(at));
   const q = c.ecran(c.point({ col: at.col + 1, row: at.row }));
   return p && q ? { ...p, l: borner(Math.abs(q.x - p.x) * 1.5, 46, 130) } : null;
+}
+
+/** Où poser le doigt autour du milieu de la dalle, en demi-largeurs : au milieu d'abord, puis sur ce qui dépasse. */
+const AUTOUR = [[0, 0], [0, -0.5], [0, -0.9], [-0.45, -0.4], [0.45, -0.4], [-0.7, 0], [0.7, 0], [0, 0.45], [-0.6, -1], [0.6, -1], [0, -1.4]] as const;
+/** Un cavalier passe devant, un clocher dépasse : on vise l'endroit où le doigt prend bien ce qu'on montre. */
+function justesse(c: Extract<Cible, { quoi: 'case' }>, p: { x: number; y: number; l: number }, avant: readonly [number, number]): readonly [number, number] {
+  const carte = regie().carte;
+  if (!carte) return avant;
+  const at = carte.local(c.at);
+  const pris = ([dx, dy]: readonly [number, number]): number => {
+    const q = carte.ici.cibler(p.x + (dx * p.l) / 2, p.y + (dy * p.l) / 2);
+    return !q ? 0 : c.uid && (q.heros?.uid ?? q.objet?.uid) === c.uid ? 2 : q.case.col === at.col && q.case.row === at.row ? 1 : 0;
+  };
+  if (pris(avant) === 2) return avant;
+  return AUTOUR.find((a) => pris(a) === 2) ?? AUTOUR.find((a) => pris(a) === 1) ?? AUTOUR[0];
 }
 
 /* ───────────────── La flèche ───────────────── */
@@ -98,8 +120,8 @@ let dite: Boite | null = null;
 const couvert = (x: number, y: number): boolean => [0, -16, 16].some((d) => document.elementFromPoint(x, y + d)?.closest(OBSTACLES));
 /** dans une fenêtre, on ne parle pas par-dessus ce qu'il faut lire */
 const ECRITS = ':is(p,h2,h3,h4,button,summary,small,li,.prix,.cout)';
-/** Combien cette boîte couvrirait de ce qui compte à l'écran. */
-const gene = (b: Boite, sauf: Element | null): number => [...document.querySelectorAll(fenetre() ? `.fenetre ${ECRITS}` : `${OBSTACLES},.fiche ${ECRITS}`)].reduce((s, e) => (sauf && e.contains(sauf) ? s : s + commun(b, boite(e.getBoundingClientRect()))), 0);
+/** Combien cette boîte couvrirait de ce qui compte à l'écran ; au pied d'une fenêtre, ce sont les prix. */
+const gene = (b: Boite, sauf: Element | null): number => [...document.querySelectorAll(fenetre() ? `.fenetre ${ECRITS}` : `${OBSTACLES},.fiche ${ECRITS}`)].reduce((s, e) => (sauf && e.contains(sauf) ? s : s + commun(b, boite(e.getBoundingClientRect())) * (e.closest('footer') ? 3 : 1)), 0);
 
 function Fleche({ cible, mot, bavard }: { cible: Cible; mot: string; /** dans une fenêtre, l'étiquette parle à la place du panneau */ bavard: boolean }): ReactElement {
   const halo = useRef<HTMLElement>(null);
@@ -111,6 +133,8 @@ function Fleche({ cible, mot, bavard }: { cible: Cible; mot: string; /** dans un
     let vu: Element | null = null;
     let cote: Cote | null = null;
     let n = 0;
+    let ecart: readonly [number, number] = AUTOUR[0];
+    let essai = -1e3;
     const cacher = (oui: boolean): void => { for (const r of [halo, pointe, dit]) if (r.current) r.current.style.visibility = oui ? 'hidden' : 'visible'; };
     const poser = (e: HTMLElement | null, x: number, y: number, reste = ''): void => { if (e) e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${reste}`; };
     const suivre = (): void => {
@@ -124,10 +148,11 @@ function Fleche({ cible, mot, bavard }: { cible: Cible; mot: string; /** dans un
         if (e) {
           if (e !== vu) {
             vu = e;
-            /* une ligne au bas d'une longue liste : on y descend, une fois */
+            /* une ligne au bas d'une longue liste : on y descend, une fois ; une réglette, avec le compte qu'elle donne */
             const d = e.closest('.defile,.fiche');
-            const [r, q] = [e.getBoundingClientRect(), d?.getBoundingClientRect()];
-            if (q && (r.top < q.top || r.bottom > q.bottom)) e.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            const bloc = (e instanceof HTMLInputElement && e.parentElement) || e;
+            const [r, q] = [bloc.getBoundingClientRect(), d?.getBoundingClientRect()];
+            if (q && (r.top < q.top || r.bottom > q.bottom)) bloc.scrollIntoView({ block: 'center', behavior: 'smooth' });
             if (halo.current) halo.current.style.borderRadius = `calc(${getComputedStyle(e).borderTopLeftRadius || '8px'} + 5px)`;
             /* le bouton dit déjà la même chose, ou la fiche a mieux à montrer dessous : la flèche suffit */
             dit.current?.classList.toggle('muet', !bavard && (lettres(e.innerText).includes(lettres(mot)) || e.closest('.fiche') !== null));
@@ -139,13 +164,18 @@ function Fleche({ cible, mot, bavard }: { cible: Cible; mot: string; /** dans un
             const [haut, bas] = [Math.max(b.y, q.y), Math.min(b.y + b.h, q.y + q.h)];
             b = bas - haut < 24 ? null : { ...b, y: haut, h: bas - haut };
           }
+          /* une annonce passe devant : on montrera le bouton quand on le verra */
+          const bande = b && document.querySelector('.annonce');
+          if (bande && commun({ x: b!.x + b!.l / 2 - 6, y: b!.y + b!.h / 2 - 6, l: 12, h: 12 }, boite(bande.getBoundingClientRect())) > 20) b = null;
         }
       } else if (surLaCarte()) {
         rond = true;
         vu = null;
         dit.current?.classList.toggle('muet', !mot);
         const loin = (oui: boolean): void => { dit.current?.classList.toggle('loin', oui); };
-        const p = dalle(cible.at);
+        const sol = dalle(cible.at);
+        if (sol && performance.now() - essai > 180) { essai = performance.now(); ecart = justesse(cible, sol, ecart); }
+        const p = sol && { ...sol, x: sol.x + (ecart[0] * sol.l) / 2, y: sol.y + (ecart[1] * sol.l) / 2 };
         const marge = { x: 34, haut: 74, bas: 120 };
         if (p && p.x > marge.x && p.x < L - marge.x && p.y > marge.haut && p.y < H - 40 && !couvert(p.x, p.y)) { loin(false); b = { x: p.x - p.l / 2, y: p.y - p.l * 0.29, l: p.l, h: p.l * 0.58 }; }
         else {
@@ -173,6 +203,9 @@ function Fleche({ cible, mot, bavard }: { cible: Cible; mot: string; /** dans un
         halo.current.style.opacity = '';
         halo.current.style.width = `${b.l.toFixed(1)}px`;
         halo.current.style.height = `${b.h.toFixed(1)}px`;
+        /* l'onde s'écarte d'autant de points autour d'une pastille que d'une longue barre */
+        halo.current.style.setProperty('--ex', String(1 + 20 / b.l));
+        halo.current.style.setProperty('--ey', String(1 + 20 / b.h));
         halo.current.classList.toggle('rond', rond);
         if (rond) halo.current.style.borderRadius = '50%';
       }
@@ -230,11 +263,27 @@ function usePlace(clef: string): { cadre: React.RefObject<HTMLDivElement | null>
   useLayoutEffect(() => {
     let suivant = 0;
     let n = 0;
+    let vu = '';
+    let avant: Boite | null = null;
+    let parti = 0;
+    let pose = 0;
+    /* le temps que la caméra arrive et que le panneau s'écarte, la flèche s'efface plutôt que de passer sur le texte */
+    const attendre = (oui: boolean): void => { document.querySelector('.vise')?.classList.toggle('attend', oui); };
+    const dessus = (p: HTMLElement): boolean => { const ici = boite(p.getBoundingClientRect()); return [visee, dite].some((b) => b !== null && commun(ici, b) > 0); };
     const placer = (): void => {
       const [c, p] = [cadre.current?.getBoundingClientRect(), panneau.current];
       if (!c || !p) return;
       const etroit = innerWidth <= 900 && innerHeight > 480;
       const murs = [...document.querySelectorAll(OBSTACLES)].map((e) => ({ b: enfler(boite(e.getBoundingClientRect()), 5), lourd: e.matches('#barre-heros,#barre-vaincu,.fin>*,.fiche,.cite-bas>*') })).filter((m) => m.b.l > 12 && m.b.h > 12);
+      /* rien n'a bougé depuis la dernière fois : on ne remesure pas pour rien */
+      const vue = [c.width, c.height, ...murs.map((m) => m.b), dite, visee].map((b) => (b && typeof b === 'object' ? `${b.x | 0},${b.y | 0},${b.l | 0},${b.h | 0}` : String(b))).join(' ');
+      if (vue === vu) return attendre(performance.now() - pose < 700 && dessus(p));
+      /* la carte glisse encore : on attend que la cible se pose, et l'on ne bouge qu'une fois */
+      const bouge = la.current !== null && visee !== null && avant !== null && Math.hypot(visee.x - avant.x, visee.y - avant.y) > 6;
+      avant = visee;
+      if (!bouge) parti = 0;
+      else if (performance.now() - (parti ||= performance.now()) < 450) return attendre(dessus(p));
+      vu = vue;
       const cible = dite ? enfler(dite, 8) : null;
       const juste = visee ? enfler(visee, 12) : null;
       const cout = (b: Boite): number => murs.reduce((s, m) => s + commun(b, m.b) * (m.lourd ? 6 : 1), 0) + (juste ? commun(b, juste) * 40 : 0) + (cible ? commun(b, cible) * 20 : 0);
@@ -267,14 +316,23 @@ function usePlace(clef: string): { cadre: React.RefObject<HTMLDivElement | null>
       la.current = m;
       p.classList.toggle('au-sol', m.y + p.offsetHeight > c.bottom - 130);
       p.style.transform = `translate(${Math.round(m.x - c.left)}px,${Math.round(m.y - c.top)}px)`;
+      pose = performance.now();
+      attendre(dessus(p));
     };
     placer();
+    const ne = performance.now();
     const tour = (): void => {
       suivant = requestAnimationFrame(tour);
-      if (++n % 9 === 0) placer();
+      /* un écran qui vient de s'ouvrir finit de se poser : on y regarde de plus près */
+      if (performance.now() - n < (performance.now() - ne < 700 ? 45 : 140)) return;
+      n = performance.now();
+      placer();
     };
     tour();
-    return () => cancelAnimationFrame(suivant);
+    return () => {
+      cancelAnimationFrame(suivant);
+      attendre(false);
+    };
   }, [clef]);
   return { cadre, panneau };
 }

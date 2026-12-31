@@ -16,7 +16,7 @@ import { carteNeuve, chargerEmplacement, derniereEnLigne, effacerLocal, envoyerE
 import { chargerPartie, demarrerPartie, getState, poserNotice } from '../state/store.js';
 import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '../ui/bases.js';
 import { MimiPreside } from './dames.js';
-import { leconGardee, recommencerLeCarnet, rouvrirLeCarnet } from './didacticiel.js';
+import { enLecon, leconGardee, recommencerLeCarnet, rouvrirLeCarnet } from './didacticiel.js';
 import { ChoixCousin, ChoixDepart, clanLibre, herosLibre } from './maison.js';
 import { regie } from './regie.js';
 
@@ -131,6 +131,13 @@ async function apprendre(quandMeme: boolean): Promise<'parti' | 'seule'> {
   return 'parti';
 }
 
+/** « Reprendre » rouvre la dernière partie, fût-elle en ligne ; ici, on veut la leçon et rien d'autre. */
+async function retrouverLaLecon(): Promise<void> {
+  rouvrirLeCarnet();
+  if (enLecon(getState())) navigate({ name: 'partie' });
+  else await reprendreSurAppareil();
+}
+
 function Apprendre({ seul }: { /** aucune partie à reprendre : c'est par là que l'on commence */ seul: boolean }): ReactElement {
   const [question, demander] = useState<'ouverte' | 'finie' | 'seule' | null>(null);
   const lancer = (quandMeme: boolean): void => {
@@ -152,7 +159,7 @@ function Apprendre({ seul }: { /** aucune partie à reprendre : c'est par là qu
           pied={
             <>
               <Bouton id="lecon-recommencer" genre="nu" onClick={() => lancer(true)}>Tout recommencer</Bouton>
-              <Bouton id="lecon-reprendre" genre="or" onClick={() => { demander(null); rouvrirLeCarnet(); void reprendre(); }}>{question === 'finie' ? 'Retourner à ma partie' : 'Reprendre la leçon'}</Bouton>
+              <Bouton id="lecon-reprendre" genre="or" onClick={() => { demander(null); void retrouverLaLecon(); }}>{question === 'finie' ? 'Retourner à ma partie' : 'Reprendre la leçon'}</Bouton>
             </>
           }
         >

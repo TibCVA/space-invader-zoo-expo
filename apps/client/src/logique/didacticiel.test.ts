@@ -5,7 +5,7 @@ import { RESOURCE_KEYS, applyCommand, armyPower, createGame, peuventSEchanger, s
 import type { Command, GameState, HeroUid, MapCoord, TownUid, WorldMap } from '@auvergne/engine';
 import { construireMonde } from '@auvergne/map/versions';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { panierRecrues, taverneDe } from '../screens/cite-offres.js';
+import { offresAmelioration, panierRecrues, taverneDe } from '../screens/cite-offres.js';
 import { commandeDeNiveau, commandeDeSort, rangeesDArmee, sortsDAventure, toutConfier, type RangeeDArmee } from '../screens/heros-actions.js';
 import { actionDuMoteur, campDuJoueur, moteurJoue } from './combat.js';
 import { auDoigt, bilan, carnetNeuf, DERNIER_JOUR, estLaPartie, gestesDeBataille, GRAINE, LECONS, leconDeBataille, lire, noter, page, PARTIE, passer, type Carnet, type Geste, type Moment, type Page } from './didacticiel.js';
@@ -30,6 +30,8 @@ class Eleve {
   but: MapCoord | null = null;
   refus = '';
   bataille = new Set<string>();
+  /** tout ce que les flèches ont montré */
+  vises = new Set<string>();
 
   moment(): Moment {
     const choisi = this.g.heroes[this.sel];
@@ -98,6 +100,7 @@ class Eleve {
     const chantier = l.map((x) => (x.cible.quoi === 'bouton' ? /data-batiment="([^"]+)"/.exec(x.cible.sel)?.[1] : null)).find(Boolean);
     if (chantier) return this.ordonner({ type: 'BuildInTown', town: t.uid, building: chantier });
     if (vers('#faire-entrer')) return this.ordonner({ type: 'MoveHero', hero: m.h!.uid, to: t.at });
+    if (vers('.promouvoir')) { const o = offresAmelioration(this.g, t).filter((x) => x.abordables > 0).at(-1)!; return this.ordonner({ type: 'UpgradeCreatures', town: t.uid, from: o.de, count: o.abordables }); }
     if (vers('#tout-recruter')) {
       let n = 0;
       for (const x of panierRecrues(this.g, t).leves) if (this.ordonner({ type: 'RecruitCreatures', town: t.uid, creature: x.id, count: x.compte, ...(la ? { toHero: la.uid } : {}) })) n++;
@@ -108,7 +111,7 @@ class Eleve {
     if (vers('Taverne')) return this.ordonner({ type: 'HireHero', town: t.uid, hero: taverneDe(this.g, t).offres.find((o) => !o.engage)!.id });
     if (vers('Marché')) {
       const cle = (x: Geste): (typeof RESOURCE_KEYS)[number] => RESOURCE_KEYS[Number(/button:nth-child\((\d)\)$/.exec((x.cible as { sel: string }).sel)![1]) - 1]!;
-      const [take, give] = [cle(l[1]!), cle(l[2]!)];
+      const [take, give] = [cle(l.find((x) => x.mot === 'Je reçois')!), cle(l.find((x) => x.mot === 'Je donne')!)];
       const veut = Number(/recevoir (\d+)/.exec(l[0]!.texte)?.[1] ?? 1);
       let n = 1;
       while (n < this.g.players.P1!.resources[give] && (tradeOutcome(this.g, 'P1', give, n, take).taken ?? 0) < veut) n++;
@@ -159,6 +162,7 @@ function deuxSemaines(sage: boolean): { e: Eleve; vues: Map<number, string[]>; b
       if (p.genre === 'fin') break;
       if (p.gestes.length === 0) blocages.push(`jour ${jour} : ${p.id} sans geste`);
       if (dites.at(-1) !== p.id) dites.push(p.id);
+      for (const x of p.gestes) if (x.cible.quoi === 'bouton') e.vises.add(x.cible.sel);
       if (!sage) { e.carnet = passer(e.carnet, p.id, jour); if (k > 40) { blocages.push(`jour ${jour} : ${p.id} ne se passe pas`); break; } continue; }
       if (k > 160 || !e.suivre(p)) { blocages.push(`jour ${jour} : ${p.id} ne mène à rien (${p.gestes[0]?.texte} ${e.refus})`); e.carnet = passer(e.carnet, p.id, jour); if (k > 200) break; }
     }
@@ -194,10 +198,53 @@ describe('le didacticiel', () => {
     for (const [jour, l] of sage.vues) expect(l.filter((id) => LECONS.some((x) => x.id === id && x.id !== 'niveau')).length, `jour ${jour} : ${l.join(', ')}`).toBeLessThanOrEqual(5);
   });
 
+  it('a quelque chose à apprendre chaque jour', () => {
+    for (let j = 1; j <= DERNIER_JOUR; j++) expect(sage.vues.get(j)!.some((id) => LECONS.some((l) => l.id === id)), `jour ${j}`).toBe(true);
+  });
+
+  it('ne laisse personne seul devant un héros battu', () => {
+    const e = new Eleve();
+    const g = structuredClone(e.g);
+    const h = g.heroes[g.players.P1!.heroes[0]!]!;
+    h.downUntilTurn = g.turn + 2;
+    e.g = g;
+    const p = page(e.moment())!;
+    expect(p.id).toBe(`vaincu:${h.def}:3`);
+    expect(p.gestes[0]!.cible).toMatchObject({ sel: expect.stringContaining('#caleche') });
+    g.players.P1!.resources.ecus = 0;
+    const suite = page(e.moment())!.gestes[0]!.suite;
+    e.carnet = lire(e.carnet, suite!);
+    expect(page(e.moment())?.id).not.toBe(p.id);
+  });
+
+  it('dit tout haut qu’il n’y a plus de château', () => {
+    const e = new Eleve();
+    const g = structuredClone(e.g);
+    for (const u of g.players.P1!.towns) g.towns[u]!.owner = null;
+    g.players.P1!.towns = [];
+    g.players.P1!.sansCiteDepuis = g.turn;
+    e.g = g;
+    const p = page(e.moment())!;
+    expect(p.id).toBe('sanstoit:1');
+    expect(p.pourquoi).toContain('3 jours');
+    expect(p.gestes.length).toBeGreaterThan(0);
+  });
+
   it('apprend la bataille en se battant', () => {
     for (const id of ['placer', 'tirer', 'frapper', 'bouger', 'sort']) expect(sage.e.bataille.has(id), id).toBe(true);
     expect(gestesDeBataille(sage.e.ordres, []).size).toBeGreaterThanOrEqual(5);
     expect(bilan(sage.e.carnet, sage.e.ordres).carte.length).toBeGreaterThanOrEqual(LECONS.length - 3);
+  });
+
+  it('ne montre que des boutons qui existent', () => {
+    const ecrans = Object.values(import.meta.glob<string>(['../jeu/*.tsx', '!../jeu/didacticiel.tsx'], { query: '?raw', import: 'default', eager: true })).join('\n');
+    const noms = [...sage.e.vises].flatMap((x) => [...x.matchAll(/#([\w-]+)/g)].map((y) => y[1]!));
+    expect(noms.length).toBeGreaterThan(12);
+    /* un identifiant s'écrit entier, ou se compose : `bouton-${de}` */
+    const manquent = [...new Set(noms)].filter((n) => !ecrans.includes(`"${n}"`) && !ecrans.includes(`'${n}'`) && !(n.startsWith('bouton-') && ecrans.includes(`de="${n.slice(7)}"`)));
+    expect(manquent).toEqual([]);
+    const titres = [...sage.e.vises].flatMap((x) => [...x.matchAll(/(?<!\] )\[aria-label="([^"]+)"\]/g)].map((y) => y[1]!));
+    expect([...new Set(titres)].filter((n) => !ecrans.includes(`titre="${n}"`) && !ecrans.includes(`aria-label="${n}"`))).toEqual([]);
   });
 
   it('laisse tranquille celui qui passe tout', () => {
