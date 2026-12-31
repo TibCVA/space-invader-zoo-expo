@@ -5,10 +5,11 @@ import { Codex } from './jeu/codex.js';
 import { Regles } from './jeu/regles.js';
 import { BilanDeBataille, EcranCombat, Prelude } from './jeu/combat.js';
 import { EcranCite } from './jeu/cite.js';
+import { Didacticiel, LeconAuCombat } from './jeu/didacticiel.js';
 import { Annonces, Avis, Chargement, FinDePartie, Passation } from './jeu/ecrans.js';
 import { EnLigne, Salon } from './jeu/enligne.js';
 import { Guide } from './jeu/guide.js';
-import { Accueil, NouvellePartie, Options, PartiesGardees, reprendre } from './jeu/menus.js';
+import { Accueil, jouer, NouvellePartie, Options, PartiesGardees, reprendre } from './jeu/menus.js';
 import { regie } from './jeu/regie.js';
 import { GrandeScene } from './jeu/scenes.js';
 import { Presentations } from './jeu/rivaux.js';
@@ -84,9 +85,11 @@ function Ecrans(): ReactElement {
           <EcranAventure />
           <EcranCite />
           <EcranCombat />
+          <LeconAuCombat />
           <Prelude />
           <BilanDeBataille />
           <Guide />
+          <Didacticiel nouvellePartie={() => jouer(1)} />
           <Presentations />
           <FinDePartie />
           <GrandeScene />

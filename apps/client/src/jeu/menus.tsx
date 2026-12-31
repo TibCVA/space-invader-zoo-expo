@@ -7,14 +7,16 @@ import { CARTE_DE_SOIREE } from '@auvergne/map/versions';
 import { PLACES_D_UNE_SOIREE, deserializeState, type SaveSlot } from '@auvergne/protocol';
 import { appliquerVolumes, demarrerTheme } from '../landing/audio-bridge.js';
 import { applySettings, loadSettings, motionDisabled, saveSettings, type Finesse, type GameSettings } from '../landing/settings.js';
+import { PARTIE as PARTIE_DE_LECON } from '../logique/didacticiel.js';
 import { ErreurPartie, ErreurReseau, estTemporaire, lireEtat, mesPartiesSilencieuses } from '../online/api.js';
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { choisirQualite } from '../rendu/qualite.js';
 import { navigate } from '../router.js';
-import { carteNeuve, chargerEmplacement, derniereEnLigne, effacerLocal, estUnEssai, listerEmplacements, mondeDe, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
+import { carteNeuve, chargerEmplacement, derniereEnLigne, effacerLocal, envoyerEmplacement, estUnEssai, lireLocal, listerEmplacements, mondeDe, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
 import { chargerPartie, demarrerPartie, getState, poserNotice } from '../state/store.js';
 import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '../ui/bases.js';
 import { MimiPreside } from './dames.js';
+import { leconGardee, recommencerLeCarnet, rouvrirLeCarnet } from './didacticiel.js';
 import { ChoixCousin, ChoixDepart, clanLibre, herosLibre } from './maison.js';
 import { regie } from './regie.js';
 
@@ -102,6 +104,81 @@ async function reprendreSurAppareil(): Promise<boolean> {
   }
 }
 
+/** La leçon commence d'un clic. Une partie déjà ouverte est d'abord mise à l'abri au serveur ; s'il ne répond pas, on demande. */
+async function apprendre(quandMeme: boolean): Promise<'parti' | 'seule'> {
+  const s = lireLocal();
+  if (s && !quandMeme && !leconGardee() && partieReprenable()) {
+    regie().patienter('On range votre partie en cours…');
+    try {
+      await envoyerEmplacement(s, AbortSignal.timeout(6000));
+      poserNotice('Votre partie d’avant vous attend dans « Parties gardées ».');
+    } catch {
+      regie().patienter(null);
+      return 'seule';
+    }
+  }
+  regie().patienter('On déplie la carte du Forez…');
+  await new Promise((r) => setTimeout(r, 40));
+  try {
+    effacerLocal();
+    recommencerLeCarnet();
+    await demarrerPartie(PARTIE_DE_LECON);
+    navigate({ name: 'partie' });
+  } catch {
+    regie().patienter(null);
+    poserNotice('La carte est restée coincée dans son étui. Réessayez.');
+  }
+  return 'parti';
+}
+
+function Apprendre({ seul }: { /** aucune partie à reprendre : c'est par là que l'on commence */ seul: boolean }): ReactElement {
+  const [question, demander] = useState<'ouverte' | 'finie' | 'seule' | null>(null);
+  const lancer = (quandMeme: boolean): void => {
+    demander(null);
+    void apprendre(quandMeme).then((r) => { if (r === 'seule') demander('seule'); });
+  };
+  return (
+    <>
+      <Bouton id="apprendre" genre={seul ? 'or' : ''} taille="grand" icone="pas" onClick={() => { const la = leconGardee(); if (la) demander(la); else lancer(false); }}>
+        Apprendre à jouer
+        <small><span className="en-plus">une vraie partie, </span>pas à pas</small>
+      </Bouton>
+      {question === 'ouverte' || question === 'finie' ? (
+        <Fenetre
+          titre={question === 'finie' ? 'Vous savez déjà jouer' : 'Où en étions-nous ?'}
+          icone={<Icon name="livre" size={34} />}
+          large={560}
+          onFermer={() => demander(null)}
+          pied={
+            <>
+              <Bouton id="lecon-recommencer" genre="nu" onClick={() => lancer(true)}>Tout recommencer</Bouton>
+              <Bouton id="lecon-reprendre" genre="or" onClick={() => { demander(null); rouvrirLeCarnet(); void reprendre(); }}>{question === 'finie' ? 'Retourner à ma partie' : 'Reprendre la leçon'}</Bouton>
+            </>
+          }
+        >
+          <p>{question === 'finie' ? 'La leçon est finie, mais la partie vous attend toujours. On y retourne, ou on repart du premier matin ?' : 'Votre leçon est restée ouverte à la bonne page. On la reprend, ou on repart du premier matin ?'}</p>
+        </Fenetre>
+      ) : null}
+      {question === 'seule' ? (
+        <Fenetre
+          titre="Et votre partie en cours ?"
+          icone={<Icon name="coffre" size={34} />}
+          large={560}
+          onFermer={() => demander(null)}
+          pied={
+            <>
+              <Bouton id="lecon-quand-meme" genre="nu" onClick={() => lancer(true)}>Commencer quand même</Bouton>
+              <Bouton genre="or" onClick={() => demander(null)}>Je garde ma partie</Bouton>
+            </>
+          }
+        >
+          <p>Elle n’est gardée que sur cet appareil, et le serveur ne répond pas pour la mettre à l’abri. La leçon prendrait sa place.</p>
+        </Fenetre>
+      ) : null}
+    </>
+  );
+}
+
 export function Accueil(): ReactElement {
   const [enAttente, setAttente] = useState(0);
   /* un téléphone efface parfois la mémoire d'un site peu visité : le serveur, lui, se souvient */
@@ -140,7 +217,8 @@ export function Accueil(): ReactElement {
               <small>{resumeEmplacement(retrouvee)}</small>
             </Bouton>
           ) : null}
-          <Bouton id="nouvelle-partie" genre={peut || retrouvee ? '' : 'or'} taille="grand" icone="banniere" onClick={() => jouer(1)}>
+          <Apprendre seul={!peut && !retrouvee} />
+          <Bouton id="nouvelle-partie" taille="grand" icone="banniere" onClick={() => jouer(1)}>
             Jouer seul
             <small>contre l’ordinateur</small>
           </Bouton>

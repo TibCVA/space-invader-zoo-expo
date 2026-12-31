@@ -6,6 +6,7 @@ import { offresRecrues } from '../screens/cite-offres.js';
 import { getState, useApp } from '../state/store.js';
 import { Bouton } from '../ui/bases.js';
 import { TELEPHONE, utiliser } from '../ui/magasin.js';
+import { enLecon, leconEnCours, motDAvantBataille } from './didacticiel.js';
 import { regie, type Lieu } from './regie.js';
 import type { AppState } from '../state/types.js';
 
@@ -66,10 +67,13 @@ const conseillere = (s: AppState): keyof typeof VOIX => (s.setup?.players.some((
 /** Les conseils de bataille se donnent avant la bataille : pendant, ils cacheraient les troupes. Un par combat. */
 export function ConseilDeBataille(): ReactElement | null {
   const qui = useApp(conseillere);
-  const [c] = useState(() => (localStorage.getItem('auvergne.guide.v1') === 'non' ? undefined : CONSEILS.find((x) => x.lieu === 'combat' && !lire().includes(x.id) && x.quand(getState()))));
+  const [lecon] = useState(() => (leconEnCours(getState()) ? motDAvantBataille() : null));
+  const [conseil] = useState(() => (enLecon(getState()) || localStorage.getItem('auvergne.guide.v1') === 'non' ? undefined : CONSEILS.find((x) => x.lieu === 'combat' && !lire().includes(x.id) && x.quand(getState()))));
+  const c = lecon ?? conseil;
   useEffect(() => {
-    if (c) retenir([...new Set([...lire(), c.id])]);
-  }, [c]);
+    if (conseil) retenir([...new Set([...lire(), conseil.id])]);
+    lecon?.retenir();
+  }, [conseil, lecon]);
   return c ? (
     <p className="petit conseil-bataille">
       <img src={`/img/portraits/${qui}.webp`} alt={VOIX[qui]} />
@@ -86,7 +90,8 @@ export function Guide(): ReactElement | null {
   const libre = utiliser(regie().etat, (e) => !e.occupe && !e.chargement && !e.prelude && !e.bilan && !e.passation && !e.fin && !e.presentation && e.annonces.length === 0);
   const [vus, setVus] = useState<string[]>(lire);
   const affiche = useRef<string | null>(null);
-  const muet = !s.game || !libre || lieu === 'combat' || localStorage.getItem('auvergne.guide.v1') === 'non' || s.game.activePlayer !== s.localPlayer;
+  /* la partie de leçon a son propre programme */
+  const muet = !s.game || enLecon(s) || !libre || lieu === 'combat' || localStorage.getItem('auvergne.guide.v1') === 'non' || s.game.activePlayer !== s.localPlayer;
   const c = muet ? undefined : CONSEILS.find((x) => x.lieu === lieu && !vus.includes(x.id) && x.quand(s) && !x.fait(s));
   const garder = (l: string[]): void => {
     setVus(l);
