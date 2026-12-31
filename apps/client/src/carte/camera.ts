@@ -282,7 +282,9 @@ export class CameraStrategie {
 }
 
 export interface Gestes {
-  clic(x: number, y: number, bouton: number): void;
+  clic(x: number, y: number, bouton: number, doigt: boolean): void;
+  /** le doigt s'est posé et n'a plus bougé */
+  appuyer?(x: number, y: number): void;
   survol(x: number, y: number): void;
   quitter(): void;
   /** ce qu'on saisit pour le traîner, au lieu de promener la vue : vrai si quelque chose s'y prend */
@@ -294,6 +296,8 @@ export interface Gestes {
 
 /** Torsion des deux doigts (en radians) sous laquelle un pincement n'est qu'un zoom. */
 const TORSION = 0.2;
+/** Combien de temps un doigt reste posé avant de demander « qu'est-ce que c'est ? » (ms). */
+const PATIENCE = 420;
 
 /**
  * Branche souris, pavé tactile, doigts et clavier sur la caméra ; rend la fonction de débranchement.
@@ -310,6 +314,7 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
   let torsion = 0;
   let milieu: THREE.Vector3 | null = null;
   let porte = false;
+  let patience = 0;
   const rendre = (pose: boolean): void => {
     if (porte) g.lacher?.(pose);
     porte = false;
@@ -333,7 +338,15 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
       depart = { x: e.clientX, y: e.clientY, b: e.button, t: performance.now() };
       glisse = false;
       prise = plan(e.clientX, e.clientY);
+      if (g.appuyer && e.pointerType !== 'mouse')
+        patience = window.setTimeout(() => {
+          if (glisse || pts.size !== 1 || !depart) return;
+          g.appuyer!(depart.x, depart.y);
+          /* le doigt qui se relève ensuite ne clique plus */
+          glisse = true;
+        }, PATIENCE);
     } else {
+      clearTimeout(patience);
       rendre(false);
       glisse = true;
       const [a, b] = [...pts.values()];
@@ -401,11 +414,12 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
   };
   const haut = (e: PointerEvent): void => {
     if (!pts.delete(e.pointerId)) return;
+    clearTimeout(patience);
     el.style.cursor = '';
     rendre(true);
     if (pts.size === 0) cam.lacher();
     if (pts.size === 0 && depart) {
-      if (!glisse) g.clic(e.clientX, e.clientY, depart.b);
+      if (!glisse) g.clic(e.clientX, e.clientY, depart.b, e.pointerType !== 'mouse');
       depart = null;
     } else if (pts.size === 1) {
       const q = [...pts.values()][0]!;
@@ -417,6 +431,7 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
   /** Le système reprend la main (geste de bord, appel) : ce n'est ni un clic, ni un élan. */
   const annule = (e: PointerEvent): void => {
     if (!pts.delete(e.pointerId)) return;
+    clearTimeout(patience);
     el.style.cursor = '';
     rendre(false);
     depart = null;

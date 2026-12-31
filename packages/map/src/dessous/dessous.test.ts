@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { FORCE_DES_BETES } from './betes.js';
 import { CONTREES, DESCENTES } from './contrees.js';
 import { COLS, DESSOUS, ROWS, SURFACE } from './grille.js';
-import { buildWorld, laFosse } from './index.js';
+import { buildWorld } from './aeree.js';
+import { buildWorld as carteSept, laFosse } from './index.js';
 import { peupler } from './lieux.js';
 import { buildWorld as grandeCarte } from '../grande/index.js';
 
@@ -39,9 +40,9 @@ describe('la carte à deux étages', () => {
 
   it('garde le pays du dessus tel quel, et laisse du vide entre les deux', () => {
     expect([m.cols, m.rows, m.dessous]).toEqual([COLS, ROWS, DESSOUS]);
-    const haut = grandeCarte(77);
-    expect(m.region.subarray(0, SURFACE * COLS)).toEqual(haut.region);
-    expect(m.objects.slice(0, haut.objects.length)).toEqual(haut.objects);
+    const [haut, origine] = [grandeCarte(77), carteSept(77)];
+    expect(m.elevation.subarray(0, SURFACE * COLS)).toEqual(haut.elevation);
+    expect(origine.objects.slice(0, haut.objects.length)).toEqual(haut.objects);
     for (let k = SURFACE * COLS; k < DESSOUS * COLS; k++) if (m.flags[k]! & CELL_PASSABLE) throw new Error(`on marche dans le vide en ${k}`);
   });
 

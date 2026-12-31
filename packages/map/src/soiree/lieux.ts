@@ -18,7 +18,8 @@ import {
   type ResourceKey,
   type RngState,
 } from '@auvergne/engine';
-import { CELLS, COLS, T, idx } from '../grid.js';
+import { aerer, empriseDeCite } from '../aerer.js';
+import { CELLS, COLS, ROWS, T, idx } from '../grid.js';
 import { accessibleValue, buildObjects, cleEspacement, costFieldFrom, ecartVoulu, guardFor, poidsDeGarde, townFootprint, unParPays, type ObjectContext } from '../objects.js';
 import { START_POSITIONS } from '../starts.js';
 import { dansLaFenetre } from './fenetre.js';
@@ -106,13 +107,15 @@ const GARDE_DES_BOURGS: Readonly<Record<string, { poids: number; anneau: 2 | 3 }
   T_les_salles: { poids: 1600, anneau: 2 },
 };
 
-export function lieuxDeLaSoiree(ctx: ObjectContext, vu: Uint8Array, graine: number): { lieux: MapObject[]; richesse: Record<Maison, number> } {
+/** `aere` : la carte 9, où les lieux s'écartent ; sans lui, la carte 6 au bit près. */
+export function lieuxDeLaSoiree(ctx: ObjectContext, vu: Uint8Array, graine: number, aere = false): { lieux: MapObject[]; richesse: Record<Maison, number> } {
   const rng = createRng(graine, 0x501e);
   const tous = buildObjects(ctx, graine).objects;
   const dedans = (o: MapObject): boolean =>
     vu[idx(o.entrance.col, o.entrance.row)] === 1 && o.footprint.every((f) => dansLaFenetre(f.col, f.row));
-  const lieux = tous.filter((o) => dedans(o) && !SANS_OBJET(o));
+  let lieux = tous.filter((o) => dedans(o) && !SANS_OBJET(o));
   const reserve = tous.filter((o) => !dedans(o) && !o.data.fixe && !SANS_OBJET(o));
+  if (aere) lieux = ecritsDAbord(ctx, vu, lieux);
   const occupe = new Uint8Array(CELLS);
   for (const o of lieux) for (const f of o.footprint) occupe[idx(f.col, f.row)] = 1;
   const retirer = (o: MapObject): void => {
@@ -193,9 +196,47 @@ export function lieuxDeLaSoiree(ctx: ObjectContext, vu: Uint8Array, graine: numb
   }
 
   for (const o of lieux) if (o.kind === 'ville' && o.data.start === RENFORT.maison) o.data.renfort = RENFORT.troupes.map((t) => [...t]);
+  if (aere) lieux = donnerDeLAir(ctx, vu, lieux, (o) => o.data.fixe === true);
   const richesse = egaliser(lieux, champs);
   unParPays({ ctx, objects: lieux });
   return { lieux, richesse };
+}
+
+/** Les lieux écrits s'écartent entre eux avant le reste : ils sont ainsi à la même place dans toutes les parties. Un lieu semé qui se trouvait là va à la première case libre. */
+function ecritsDAbord(ctx: ObjectContext, vu: Uint8Array, lieux: readonly MapObject[]): MapObject[] {
+  const passage: MapObject = { uid: 'R_0', kind: 'obstacle', at: PASSAGE.at, footprint: [PASSAGE.at], entrance: PASSAGE.at, owner: null, data: { portail: true } };
+  const ecrits = donnerDeLAir(ctx, vu, [...lieux.filter((o) => o.data.fixe === true || o.kind === 'ville'), passage]).filter((o) => o !== passage && o.uid !== passage.uid);
+  const place = new Map(ecrits.map((o) => [o.uid, o]));
+  const dessus = new Set(ecrits.flatMap((o) => o.footprint.map((f) => idx(f.col, f.row))));
+  const pris = new Set(dessus);
+  for (const o of lieux) if (!place.has(o.uid)) for (const f of o.footprint) pris.add(idx(f.col, f.row));
+  return lieux.map((o) => {
+    const e = place.get(o.uid);
+    if (e) return e;
+    if (!dessus.has(idx(o.at.col, o.at.row))) return o;
+    for (let n = 1; n <= 8; n++) for (let r = -n; r <= n; r++) for (let c = -n; c <= n; c++) {
+      if (Math.max(Math.abs(r), Math.abs(c)) !== n) continue;
+      const at = { col: o.at.col + c, row: o.at.row + r };
+      const i = idx(at.col, at.row);
+      if (pris.has(i) || vu[i] !== 1 || !dansLaFenetre(at.col, at.row) || ctx.region[i] !== ctx.region[idx(o.at.col, o.at.row)] || (ctx.flags[i]! & (CELL_ROAD | CELL_BRIDGE)) !== 0 || ctx.terrain[i] === T.eau) continue;
+      pris.add(i);
+      return { ...o, at, footprint: [at], entrance: at };
+    }
+    throw new Error(`Pas de place pour ${o.uid}`);
+  });
+}
+
+/** Les lieux s'écartent sans changer de main : une mine des portes y reste, et rien de gardé ne s'approche d'une capitale. */
+function donnerDeLAir(ctx: ObjectContext, vu: Uint8Array, lieux: readonly MapObject[], reste?: (o: MapObject) => boolean): MapObject[] {
+  const capitale = (at: MapCoord): number => Math.min(...START_KEYS.map((k) => Math.max(Math.abs(at.col - START_POSITIONS[k].at.col), Math.abs(at.row - START_POSITIONS[k].at.row))));
+  const terre = { cols: COLS, rows: ROWS, ...ctx };
+  const batis = lieux.map((o) => (o.kind === 'ville' || o.kind === 'village' ? { ...o, footprint: empriseDeCite(o.kind, o.entrance, terre).filter((c) => dansLaFenetre(c.col, c.row)) } : o));
+  return aerer(terre, batis, {
+    ...(reste ? { reste } : {}),
+    cle: (o) => cleEspacement(o.kind, o.data),
+    ecart: (o) => ecartVoulu(o.kind, o.data),
+    permis: (o, at) => vu[idx(at.col, at.row)] === 1 && dansLaFenetre(at.col, at.row) && (capitale(o.at) <= 7) === (capitale(at) <= 7) && (!o.guard?.length || capitale(at) >= Math.min(6, capitale(o.at))),
+  }).objects;
 }
 
 /** Un bourg neutre à une journée de chaque capitale, et de quoi le défendre : la première conquête de chacun. */

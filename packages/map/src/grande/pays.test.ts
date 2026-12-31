@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CELL_BRIDGE, CELL_PASSABLE, CELL_ROAD, TERRAINS, TERRAIN_COST, type MapCoord, type MapObject, type WorldMap } from '@auvergne/engine';
 import { anchorCell } from './anchors.js';
 import { integriteDesMurs } from './barrieres.js';
-import { buildTerrain, buildWorld } from './build.js';
+import { buildTerrain, buildWorldAere as buildWorld } from './build.js';
 import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
 import { ARTIFACT_POOL, PORTES, TIER_POWER } from './objects.js';
 import { detourImpose } from './passages.js';
@@ -106,7 +106,7 @@ describe('grande carte : le terrain', () => {
 
   it('dit toujours la vérité sur ce qui se franchit', () => {
     const fautes: string[] = [];
-    for (const w of [t, ...GRAINES.map(buildWorld)]) {
+    for (const w of [t, ...GRAINES.map((g) => buildWorld(g))]) {
       for (let i = 0; i < CELLS; i++) {
         const attendu = w.terrain[i] === T.eau ? (w.flags[i] & CELL_BRIDGE) !== 0 : franchissable(w.terrain[i]);
         if (ouverte(w, i) !== attendu) fautes.push(`${TERRAINS[w.terrain[i]]} en ${i % COLS},${(i / COLS) | 0}`);

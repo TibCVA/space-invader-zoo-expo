@@ -66,6 +66,9 @@ export function placer(m: Pick<WorldMap, 'cols' | 'rows' | 'terrain' | 'region' 
     for (let z = Math.max(0, z0); z < Math.min(rows, z1); z++) for (let x = Math.max(0, x0); x < Math.min(cols, x1); x++) if (f(z * cols + x)) n++;
     return n;
   };
+  /* un monument se regarde pour lui-même : à côté d'un château, on ne sait plus lequel des deux se visite */
+  const cites = m.objects.filter((o) => o.kind === 'ville' || o.kind === 'village' || o.kind === 'maison_tresor').map((o) => o.entrance);
+  const colle = (col: number, row: number): number => (cites.some((c) => Math.max(Math.abs(c.col - col), Math.abs(c.row - row)) < 7) ? 30 : 0);
   const places: Place[] = [];
   for (const [r, pays] of REGIONS.entries()) {
     const { assises, haut, eau, plancher = 0.5 } = MONUMENTS[pays];
@@ -88,7 +91,7 @@ export function placer(m: Pick<WorldMap, 'cols' | 'rows' | 'terrain' | 'region' 
           /* on le veut au cœur de son pays, et vu des routes qui passent devant lui */
           const vu = Math.min(12, compter(col - 6, row + p, col + l + 6, row + p + 8, (i) => (flags[i]! & CELL_ROAD) !== 0));
           const chez = compter(col - 6, row - 6, col + l + 6, row + p + 6, (i) => region[i] === r) / ((l + 12) * (p + 12));
-          const n = vu + chez * 14 + (eau === 'dedans' ? (12 * mouille) / (l * p) : eau === 'rive' ? Math.min(6, rive) - 2 * mouille : -Math.min(3, rive));
+          const n = vu + chez * 14 + (eau === 'dedans' ? (12 * mouille) / (l * p) : eau === 'rive' ? Math.min(6, rive) - 2 * mouille : -Math.min(3, rive)) - colle(col, row);
           if (n > note) {
             note = n;
             mieux = { pays, col, row, large: l, profond: p, reduit };

@@ -1,4 +1,4 @@
-/** L'outil d'équité se lit sur les trois cartes, et ses comptes se tiennent. */
+/** L'outil d'équité se lit sur chaque sorte de carte, et ses comptes se tiennent. */
 import { describe, expect, it } from 'vitest';
 import { objectValue } from '@auvergne/map';
 import { RESOURCE_KEYS } from '@auvergne/engine';
@@ -8,7 +8,7 @@ import { ecart, hasard } from './tableau.js';
 
 const GRAINE = 20250816;
 
-describe.each([4, 5, 6])('l’équité des départs, carte %i', (numero) => {
+describe.each([4, 5, 9])('l’équité des départs, carte %i', (numero) => {
   const carte = carteNumero(numero);
   const releves = relever(carte, GRAINE);
 

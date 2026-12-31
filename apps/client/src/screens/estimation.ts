@@ -436,16 +436,14 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
   }
   const utilite = objet.spent ? null : utiliteDuLieu(objet);
   if (utilite) notes.push(utilite);
-  if (!objet.spent && dejaVenu(objet, regard)) notes.push(PAR_HEROS[objet.kind] ? 'Votre héros y est déjà passé.' : 'Les vôtres y sont déjà passés.');
   const tarif = tarifDuLieu(objet);
   if (tarif) notes.push(tarif);
-  if (objet.spent) notes.push('Déjà vidé : il n’y a plus rien à prendre.');
   if (piles.length === 0 && pavoisableSansGarde(objet)) {
     notes.push('Aucune compagnie ne le garde : il suffit d’y entrer.');
   }
-  if (typeof objet.data?.rocher === 'number') notes.push(aVu(objet, regard.moi) ? 'Vous l’avez déjà touché.' : 'Un des Trois Rochers. Touchez les trois : le premier clan emporte leur Couronne.');
+  if (typeof objet.data?.rocher === 'number' && !aVu(objet, regard.moi)) notes.push('Un des Trois Rochers. Touchez les trois : le premier clan emporte leur Couronne.');
   if (objet.data?.tresor === true) notes.push(typeof objet.data.vide === 'string' ? 'Le trou est vide. Il est très bien creusé.' : 'Quelque chose est enterré là. Sans la carte des montjoies, on creuse au hasard.');
-  if (objet.kind === 'obelisque') notes.push(aVu(objet, regard.moi) ? 'Vous avez déjà relevé son morceau de carte.' : 'Un morceau de la carte du Trésor de Cervières dort dessous.');
+  if (objet.kind === 'obelisque' && !aVu(objet, regard.moi)) notes.push('Un morceau de la carte du Trésor de Cervières dort dessous.');
   const lore = objet.data?.lore as string | undefined;
   if (lore) notes.push(lore);
 
@@ -464,15 +462,6 @@ export function ficheDuLieu(etat: GameState, gabarit: MapObject, regard: Regard)
 
 const prixEnMots = (c: Partial<Record<ResourceKey, number>>): string =>
   Object.entries(c).filter(([, v]) => v).map(([k, v]) => `${nombre(v!)} ${resourceLabel(k as ResourceKey).toLowerCase()}`).join(' et ');
-
-/** Les lieux qui donnent une fois à chaque héros, et le registre où le moteur note leur passage. */
-const PAR_HEROS: Readonly<Record<string, string>> = { sanctuaire: 'pelerins', ecole: 'eleves' };
-const PAR_MAISON: ReadonlySet<string> = new Set(['belvedere', 'borne']);
-function dejaVenu(o: MapObject, r: Regard): boolean {
-  const registre = PAR_HEROS[o.kind];
-  if (registre) return Boolean(r.heros && (o.data?.[registre] as Record<string, unknown> | undefined)?.[r.heros.uid] === true);
-  return PAR_MAISON.has(o.kind) && Boolean(o.visitedBy?.includes(r.moi));
-}
 
 /** À quoi sert ce lieu : de quoi décider si le détour vaut ses pas. */
 function utiliteDuLieu(o: MapObject): string | null {

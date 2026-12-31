@@ -22,6 +22,8 @@ const ETOILE = 'M12 3.6l2.2 5.1 5.5.5-4.2 3.6 1.3 5.4-4.8-2.9-4.8 2.9 1.3-5.4-4.
 /** dans l'ordre des bannières : tour de grenat, chevrons d'azur, gonfanon d'Auvergne, sapin de sinople, étoile de pourpre */
 const MEUBLES: readonly (readonly [string, string])[] = [[TOUR, CREME], [CHEVRONS, CREME], [GONFANON, '#7a1a20'], [SAPIN, CREME], [ETOILE, CREME]];
 
+/** Sur la carte, un drap de lin flotte sur ce qui n'est encore à personne : il se voit de loin, et n'est la couleur d'aucune maison. */
+export const LIN = '#e6dcc2';
 const SANS_MAITRE: Blason = { champ: '#77736a', fil: CREME, meuble: '' };
 export const BLASONS: readonly Blason[] = [...MEUBLES.map(([meuble, fil], i) => ({ champ: banners[i]!.color, fil, meuble })), SANS_MAITRE];
 

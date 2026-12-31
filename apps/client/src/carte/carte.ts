@@ -3,7 +3,7 @@
  * celle du dessous ne se dresse que le jour où l'on y descend. Vu d'ici, une case est toujours celle du moteur : la
  * régie et les fiches n'ont pas à savoir à quel étage l'on est.
  */
-import { etageDe, type GameState, type HeroUid, type MapCoord, type ObjectUid, type PlayerId, type TownUid, type WorldMap } from '@auvergne/engine';
+import { etageDe, type EtatDuLieu, type GameState, type HeroUid, type MapCoord, type ObjectUid, type PlayerId, type TownUid, type WorldMap } from '@auvergne/engine';
 import type * as THREE from 'three';
 import type { Ambiance } from '../rendu/ambiance.js';
 import type { Moteur } from '../rendu/moteur.js';
@@ -28,7 +28,13 @@ export class Carte {
   /** où l'on a vu chaque héros pour la dernière fois : pendant qu'on raconte un tour, le moteur a de l'avance */
   private readonly places = new Map<HeroUid, MapCoord>();
   /** ce que la régie a demandé de montrer : l'autre étage le reprend à son compte */
-  private montre: { choisi: HeroUid | null; chemin: Parameters<SceneAventure['montrerChemin']>; portee: number[] | null; guets: ReadonlySet<ObjectUid> } = { choisi: null, chemin: [null], portee: null, guets: new Set() };
+  private montre: {
+    choisi: HeroUid | null;
+    chemin: Parameters<SceneAventure['montrerChemin']>;
+    portee: number[] | null;
+    guets: ReadonlySet<ObjectUid>;
+    etats: ReadonlyMap<ObjectUid, EtatDuLieu>;
+  } = { choisi: null, chemin: [null], portee: null, guets: new Set(), etats: new Map() };
   private heure = 0.2;
   private rangee = false;
 
@@ -54,7 +60,7 @@ export class Carte {
     const z = ligneDe(this.monde, e);
     const vraie = (q: Cible): Cible => ({ case: decaler(q.case, z), objet: q.objet && (this.g?.objects[q.objet.uid] ?? null), heros: q.heros && (this.g?.heroes[q.heros.uid] ?? null) });
     s.evenements = {
-      clic: (q, b) => this.evenements.clic?.(vraie(q), b),
+      clic: (q, b, ou) => this.evenements.clic?.(vraie(q), b, ou),
       survol: (q, x, y) => this.evenements.survol?.(q && vraie(q), x, y),
       pas: (h, t) => this.evenements.pas?.(h, t),
       bruit: (b) => this.evenements.bruit?.(b),
@@ -130,11 +136,12 @@ export class Carte {
   /** Met une scène à jour de tout ce qu'elle a manqué. */
   private regler(e: Etage, vers: MapCoord | undefined, etat: GameState | null): void {
     const s = this.scenes[e]!;
-    const { choisi, chemin, portee, guets } = this.montre;
+    const { choisi, chemin, portee, guets, etats } = this.montre;
     if (etat && this.vu) s.synchroniser(partieDeLEtage(etat, this.monde, e), this.vu, true);
     s.reglerHeure(this.heure, true);
     s.choisir(choisi);
     s.montrerGuets(guets);
+    s.montrerEtats(etats);
     this.tracer(s, e, chemin);
     this.border(s, e, portee);
     const ou = vers && this.local(vers, e);
@@ -184,6 +191,9 @@ export class Carte {
   }
   ecran(p: THREE.Vector3): { x: number; y: number } | null {
     return this.ici.ecran(p);
+  }
+  enVue(): ReturnType<SceneAventure['enVue']> {
+    return this.ici.enVue();
   }
   degager(at: MapCoord, sous: DOMRect): void {
     if (this.sousLesYeux(at)) this.ici.degager(this.local(at), sous);
@@ -287,6 +297,11 @@ export class Carte {
   montrerGuets(l: ReadonlySet<ObjectUid>): void {
     this.montre.guets = l;
     this.ici.montrerGuets(l);
+  }
+
+  montrerEtats(l: ReadonlyMap<ObjectUid, EtatDuLieu>): void {
+    this.montre.etats = l;
+    this.ici.montrerEtats(l);
   }
 
   /* ───────────────── Les heures ───────────────── */

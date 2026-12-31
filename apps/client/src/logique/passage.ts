@@ -1,5 +1,5 @@
 /** Aucun chemin ne passe : est-ce la faute de quelqu'un qui se tient dans le goulet ? */
-import { aguets, computePath, regles, fogAt, sameCoord, type GameState, type HeroInstance, type MapCoord, type MapObject, type WorldMap } from '@auvergne/engine';
+import { aguets, computePath, etatDuLieu, quiGuette, regles, fogAt, sameCoord, type GameState, type HeroInstance, type MapCoord, type MapObject, type WorldMap } from '@auvergne/engine';
 
 /** Le premier héros connu de ce joueur sans qui le passage serait libre. */
 export function quiBarre(g: GameState, monde: WorldMap, h: HeroInstance, vers: MapCoord): HeroInstance | null {
@@ -22,4 +22,13 @@ export function quiGuetteLePassage(g: GameState, monde: WorldMap, h: HeroInstanc
     if (o) return o;
   }
   return null;
+}
+
+/** Au bout de ce chemin, se battra-t-on ? On ne le dit que de ce que ce joueur sait. */
+export function batailleAuBout(g: GameState, monde: WorldMap, h: HeroInstance, vers: MapCoord): boolean {
+  if (quiGuette(monde, g, h, vers)) return true;
+  if (Object.values(g.heroes).some((x) => x.owner !== h.owner && x.downUntilTurn <= g.turn && sameCoord(x.at, vers) && fogAt(g, h.owner, monde, vers) === 2)) return true;
+  const o = Object.values(g.objects).find((x) => sameCoord(x.entrance, vers) && x.kind !== 'obstacle' && !x.spent);
+  const e = o && etatDuLieu(g, monde, o, h.owner, h);
+  return Boolean(e?.garde && e.de !== h.owner);
 }

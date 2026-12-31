@@ -99,8 +99,11 @@ const EXPOSITION_SOIREE: Partial<Record<StartKey, Exposition>> = {
   cervieres: { phrase: 'Le fil d’or à la porte, un bourg à un jour, et quelques hommes de plus dans les murs.' },
 };
 
+/** Le petit pays d'une soirée, dans ses deux versions : la première, et celle où les lieux respirent. */
+export const estCarteDeSoiree = (carte: string): boolean => [6, 9].includes(Number.parseInt(carte, 10));
+
 /** Ce que risque et promet ce départ, sur cette carte. */
-export const expositionDe = (carte: string, k: StartKey): Exposition => (Number.parseInt(carte, 10) === 6 ? EXPOSITION_SOIREE[k] : undefined) ?? EXPOSITION_GRANDE[k];
+export const expositionDe = (carte: string, k: StartKey): Exposition => (estCarteDeSoiree(carte) ? EXPOSITION_SOIREE[k] : undefined) ?? EXPOSITION_GRANDE[k];
 
 /** Contrat `docs/02-API.md` : les cinq positions de départ. */
 export const START_POSITIONS: Readonly<Record<StartKey, StartPosition>> = build();
@@ -189,8 +192,7 @@ const SETS_SOIREE: typeof START_SETS = {
 
 /** Les combinaisons de départs d'une partie neuve, selon la version de sa carte ; vide : cette carte ne reçoit pas tant de monde. */
 export function combinaisonsDeDeparts(carte: string): typeof START_SETS {
-  const numero = Number.parseInt(carte, 10);
-  return numero === 6 ? SETS_SOIREE : numero >= 5 ? SETS_GRANDE_CARTE : START_SETS;
+  return estCarteDeSoiree(carte) ? SETS_SOIREE : Number.parseInt(carte, 10) >= 5 ? SETS_GRANDE_CARTE : START_SETS;
 }
 
 /** Les capitales où l'on peut s'installer sur cette carte. */

@@ -70,13 +70,15 @@ const SOMMET = /* glsl */ `${ENFOUIR}
   vToile=aToile/2048.; vTeinte=aTeinte.rgb*aTeinte.rgb*4.; vSorte=vec4(floor(aSorte.x+.5),aSorte.yzw/255.);
   if(aSorte.w>0.){ vec3 wo=(modelMatrix*vec4(position,1.)).xyz; float ph=wo.x*2.1+wo.z*1.7+wo.y*1.3; float raf=.4+bruit(wo.xz*.3-vec2(uT*.6*uVent,uT*.2)); transformed+=vec3(sin(uT*2.3+ph)*.6+sin(uT*4.9+ph*1.7)*.25,0.,.5+sin(uT*3.1+ph)*.6)*aSorte.w/255.*uVent*raf*uSouplesse; }`;
 /* relief posé sans tangentes : la dérivée de la toile à l'écran donne le sens du grain */
-const FRAG_DECL = /* glsl */ `precision highp sampler2DArray; uniform sampler2DArray uMatC,uMatR; varying vec2 vToile; varying vec3 vTeinte; flat in vec4 vSorte; vec4 gRel; uniform float uSaillant;`;
+const FRAG_DECL = /* glsl */ `precision highp sampler2DArray; uniform sampler2DArray uMatC,uMatR; varying vec2 vToile; varying vec3 vTeinte; flat in vec4 vSorte; vec4 gRel; uniform float uSaillant,uCalme; uniform vec4 uEtoffe;`;
 const FRAG_COULEUR = /* glsl */ `if(vSorte.x==16.){ /* l'eau vive : deux nappes de filets qui glissent, et l'écume */
     vec3 nm=normalize(cross(dFdx(vMonde),dFdy(vMonde))); if(abs(nm.y)>.85){ /* à plat : des rides qui se croisent */ float a=bruit(vToile*4.+vec2(uT*.35,uT*.2)),b=bruit(vToile*6.5-vec2(uT*.3,-uT*.25)); float cr=smoothstep(.16,.0,abs(a-b)); gRel=vec4(.5+(a-.5)*.3,.5+(b-.5)*.3,.08,1.); diffuseColor=vec4(vTeinte*(.5+.5*a)+vec3(.5,.75,.75)*cr*.28,1.); }
     else { float l1=bruit(vec2(vToile.x*7.,vToile.y*1.6-uT*1.7)),l2=bruit(vec2(vToile.x*15.+4.,vToile.y*3.2-uT*2.6)); float ec=smoothstep(.55,.85,l1*.6+l2*.5); gRel=vec4(.5+(l1-.5)*.35,.5+(l2-.5)*.35,.12,1.); diffuseColor=vec4(mix(vTeinte*(.55+.7*l1),vec3(.86,.95,1.),ec*.7),1.); } }
-  else { vec4 q=texture(uMatC,vec3(vToile,vSorte.x)); gRel=texture(uMatR,vec3(vToile,vSorte.x)); if(vSorte.x==13.&&q.a<.42) discard; diffuseColor=vec4(q.rgb*vTeinte,1.); if(vSorte.x==15.&&vSorte.y>0.) diffuseColor.rgb*=.55; }
+  else { vec4 q=texture(uMatC,vec3(vToile,vSorte.x)); gRel=texture(uMatR,vec3(vToile,vSorte.x)); if(vSorte.x==13.&&q.a<.42) discard; diffuseColor=vec4(q.rgb*vTeinte,1.); if(uEtoffe.a>0.&&vSorte.x==12.&&vTeinte.r>2.8*max(vTeinte.g,vTeinte.b)) diffuseColor.rgb=q.rgb*uEtoffe.rgb; if(vSorte.x==15.&&vSorte.y>0.) diffuseColor.rgb*=.55; }
   /* ce qu'on visite : des sombres qui se lisent, des couleurs franches */
-  if(uSaillant>0.){ vec3 c=diffuseColor.rgb; float g=dot(c,vec3(.3,.59,.11)); diffuseColor.rgb=max(mix(vec3(g),c,1.16),0.)*(1.06+.62*exp(-g*6.)); }`;
+  if(uSaillant>0.){ vec3 c=diffuseColor.rgb; float g=dot(c,vec3(.3,.59,.11)); diffuseColor.rgb=max(mix(vec3(g),c,1.16),0.)*(1.06+.62*exp(-g*6.)); }
+  /* on n'a plus rien à y faire : ses couleurs s'endorment */
+  if(uCalme>0.){ float g=dot(diffuseColor.rgb,vec3(.3,.59,.11)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(g)*vec3(.94,.98,1.04),.62)*.74; }`;
 const FRAG_NORMALE = /* glsl */ `if(vSorte.x!=13.){ vec3 p1=dFdx(-vViewPosition),p2=dFdy(-vViewPosition); vec2 u1=dFdx(vToile),u2=dFdy(vToile); vec3 q2=cross(p2,normal),q1=cross(normal,p1); vec3 T=q2*u1.x+q1*u2.x,B=-(q2*u1.y+q1*u2.y); float l=max(dot(T,T),dot(B,B)); if(l>1e-20){ vec2 nn=(gRel.rg-.5)*2.4; float s=inversesqrt(l); normal=normalize(T*s*nn.x+B*s*nn.y+normal); } }`;
 
 const uSouplesse = { value: 0.12 };
@@ -84,12 +86,20 @@ type Matieres = { m: THREE.MeshStandardMaterial; ombre: THREE.MeshDepthMaterial 
 const matieres = new Map<string, Promise<Matieres>>();
 const toiles = new Map<string, Promise<[THREE.DataArrayTexture, THREE.DataArrayTexture]>>();
 
+/** Comment un lieu se présente : endormi quand on n'y a plus rien à faire ; ses drapeaux peints en rouge prennent la couleur de qui le tient. */
+export interface Tenue {
+  readonly calme: boolean;
+  /** couleur `#rrggbb` ; sans elle, l'étoffe garde sa teinte d'atelier */
+  readonly etoffe: string | null;
+}
+const NEUVE: Tenue = { calme: false, etoffe: null };
+
 /** La matière commune à tous les lieux ; `horsCarte` ignore le brouillard des terres inconnues, `saillant` détache du décor ce qu'on visite. */
-export function matiereBatie(horsCarte = false, saillant = false): Promise<Matieres> {
-  return retenir(matieres, `${horsCarte} ${saillant}`, async () => {
+export function matiereBatie(horsCarte = false, saillant = false, tenue = NEUVE): Promise<Matieres> {
+  return retenir(matieres, `${horsCarte} ${saillant} ${tenue.calme} ${tenue.etoffe}`, async () => {
     const s = fines ? 'fine' : 'simple';
     const [c, r] = await retenir(toiles, s, () => Promise.all([couches(`/modeles/matieres-${s}.webp`, true), couches(`/modeles/reliefs-${s}.webp`, false)]));
-    const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse, uPercee, uSaillant: { value: saillant ? 1 : 0 } };
+    const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse, uPercee, uSaillant: { value: saillant ? 1 : 0 }, uCalme: { value: tenue.calme ? 1 : 0 }, uEtoffe: { value: tenue.etoffe ? new THREE.Vector4(...new THREE.Color(tenue.etoffe).toArray(), 1) : new THREE.Vector4() } };
     const m = habiller(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }), {
       neige: false,
       horsCarte,
@@ -135,6 +145,14 @@ export async function batisse(nom: string, horsCarte = false, saillant = false):
     mesh.add(q);
   }
   return mesh;
+}
+
+/** Change la tenue d'un lieu déjà posé : même programme, même forme, seules ses couleurs changent. */
+export async function vetir(lieu: THREE.Object3D, tenue: Tenue): Promise<void> {
+  const { m } = await matiereBatie(false, true, tenue);
+  lieu.traverse((x) => {
+    if (x instanceof THREE.Mesh && x.userData['bati']) x.material = m;
+  });
 }
 
 const cache = new Map<string, Promise<THREE.BufferGeometry>>();

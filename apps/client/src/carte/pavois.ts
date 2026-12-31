@@ -5,7 +5,7 @@
 import type { GameState, MapObject, MapObjectKind, PlayerId, SealId } from '@auvergne/engine';
 
 /** Les seuls genres de lieu que le moteur donne à quelqu'un (`packages/engine/src/world/objects.ts`). */
-const PAVOISABLE: ReadonlySet<MapObjectKind> = new Set<MapObjectKind>(['ville', 'village', 'mine', 'demeure', 'belvedere', 'sceau', 'maison_tresor']);
+export const PAVOISABLE: ReadonlySet<MapObjectKind> = new Set<MapObjectKind>(['ville', 'village', 'mine', 'demeure', 'belvedere', 'sceau', 'maison_tresor']);
 
 /**
  * La bannière que porte un lieu, ou `null` s'il est neutre. Le registre des cités passe avant l'objet de carte :

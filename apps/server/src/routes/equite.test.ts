@@ -293,7 +293,7 @@ describe('ce que chacun sait des autres', () => {
       for (const o of mines) o.owner = 'P1';
     });
     const [vrai, vue] = [await vraie(code), await vuePar(agathe, code)];
-    expect(vrai.mapVersion).toBe('6.0.0-soiree');
+    expect(vrai.mapVersion).toBe('9.0.0-soiree');
     expect(conquete(vrai, 'P1').lignes.find((l) => l.nature === 'lieux')!.nombre).toBe(5);
     expect(conquete(vue, 'P1')).toEqual(conquete(vrai, 'P1'));
     expect(vue.objects.O_chronique!.data[clefLieuxTenus('P1')]).toBe(5);

@@ -16,6 +16,8 @@ export default defineConfig({
       '@auvergne/content': r('./packages/content/src/index.ts'),
       '@auvergne/map/versions': r('./packages/map/src/versions.ts'),
       '@auvergne/map/grande/index': r('./packages/map/src/grande/index.ts'),
+      '@auvergne/map/soiree/aeree': r('./packages/map/src/soiree/aeree.ts'),
+      '@auvergne/map/dessous/aeree': r('./packages/map/src/dessous/aeree.ts'),
       '@auvergne/map/soiree/index': r('./packages/map/src/soiree/index.ts'),
       '@auvergne/map/dessous/index': r('./packages/map/src/dessous/index.ts'),
       '@auvergne/map/dessous/betes': r('./packages/map/src/dessous/betes.ts'),

@@ -39,24 +39,34 @@ function campeSurLAuberge(): { jeu: GameState; heros: HeroInstance; auberge: Map
 describe('agir sur place', () => {
   it('offert sur l’entrée, refusé d’à côté', () => {
     const { jeu, heros, auberge } = campeSurLAuberge();
-    expect(revisiteDe(jeu, heros, auberge).possible).toBe(true);
+    expect(revisiteDe(jeu, heros, auberge, world).possible).toBe(true);
     heros.at = { col: heros.at.col + 1, row: heros.at.row };
-    expect(revisiteDe(jeu, heros, auberge)).toEqual({ possible: false, raison: 'ailleurs' });
-    expect(revisiteDe(jeu, null, auberge)).toEqual({ possible: false, raison: 'personne' });
+    expect(revisiteDe(jeu, heros, auberge, world)).toEqual({ possible: false, raison: 'ailleurs' });
+    expect(revisiteDe(jeu, null, auberge, world)).toEqual({ possible: false, raison: 'personne' });
   });
 
   it('jamais sur un lieu épuisé ni sur un lieu gardé', () => {
     const { jeu, heros, auberge } = campeSurLAuberge();
     auberge.spent = true;
-    expect(revisiteDe(jeu, heros, auberge)).toEqual({ possible: false, raison: 'epuise' });
+    expect(revisiteDe(jeu, heros, auberge, world)).toEqual({ possible: false, raison: 'epuise' });
     auberge.spent = false;
     auberge.guard = [{ creature: 'manant', count: 10 }] as never;
-    expect(revisiteDe(jeu, heros, auberge)).toEqual({ possible: false, raison: 'garde' });
+    expect(revisiteDe(jeu, heros, auberge, world)).toEqual({ possible: false, raison: 'garde' });
+  });
+
+  it('plus offert là où l’on n’a plus rien à faire', () => {
+    const { jeu, heros, auberge } = campeSurLAuberge();
+    const belvedere: MapObject = { ...auberge, uid: 'O_essai_belvedere', kind: 'belvedere', data: {} };
+    jeu.objects[belvedere.uid] = belvedere;
+    jeu.players[heros.owner].fog.fill(2);
+    expect(revisiteDe(jeu, heros, belvedere, world).possible).toBe(true);
+    belvedere.visitedBy = [heros.owner];
+    expect(revisiteDe(jeu, heros, belvedere, world)).toEqual({ possible: false, raison: 'fait' });
   });
 
   it('le geste offert est accepté par le moteur, et il fait quelque chose', () => {
     const { jeu, heros, auberge } = campeSurLAuberge();
-    expect(revisiteDe(jeu, heros, auberge).possible).toBe(true);
+    expect(revisiteDe(jeu, heros, auberge, world).possible).toBe(true);
     const res = applyCommand(
       jeu,
       { type: 'HeroInteract', hero: heros.uid, object: auberge.uid },

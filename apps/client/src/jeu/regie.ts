@@ -5,8 +5,8 @@
  */
 import { allureChoisie } from '../logique/rythme.js';
 import { HEROES, provocation, replique, SPELLS, type DoyenneId, type Occasion } from '@auvergne/content';
-import { aguets, applyCombatAction, applyCommand, dayOf, etageDe, fogAt, joursAvantLaFin, playerName, previewAutoResolve, quiGuette, regleDuSerment, regles, resolveCombatOutcome, sameCoord, sermentEnCours, soireeDe, weekOf } from '@auvergne/engine';
-import type { CombatAction, CombatLogEntry, CombatState, Command, GameEvent, GameState, HeroInstance, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
+import { aguets, applyCombatAction, applyCommand, dayOf, etageDe, etatDuLieu, fogAt, joursAvantLaFin, playerName, previewAutoResolve, regleDuSerment, regles, resolveCombatOutcome, sameCoord, sermentEnCours, soireeDe, vueDesLieux, weekOf } from '@auvergne/engine';
+import type { CombatAction, CombatLogEntry, CombatState, Command, EtatDuLieu, GameEvent, GameState, HeroInstance, HeroUid, MapCoord, ObjectUid, PlayerId, ResourceKey, Resources, TownUid, WorldMap } from '@auvergne/engine';
 import type { Vector3 } from 'three';
 import type { Carte } from '../carte/carte.js';
 import type { Etage } from '../carte/etages.js';
@@ -14,6 +14,7 @@ import type { SceneCite } from '../cite/scene.js';
 import type { SceneCombat } from '../combat/scene.js';
 import { demarrerTheme, jouerEffet, taireTheme } from '../landing/audio-bridge.js';
 import { campDuJoueur, lieuDuCombat, type Camp } from '../logique/combat.js';
+import { batailleAuBout } from '../logique/passage.js';
 import { casesAtteignables } from '../logique/portee.js';
 import { repondreAuxRemparts } from '../online/partie.js';
 import { envoisEnVol } from '../online/relais.js';
@@ -495,6 +496,21 @@ export class Regie {
     return this.ouvre || l.lieu === 'combat' || l.prelude !== null;
   }
 
+  /** ce qu'on a jugé, et pour qui : tant que ni la partie ni le héros ne changent, rien n'est à refaire */
+  private juge: { g: GameState; pour: HeroUid | null; de: Carte } | null = null;
+  /** Dit à la carte ce que chaque lieu vaut encore pour le héros qu'on mène. */
+  private jauger(c: Carte, g: GameState, monde: WorldMap, moi: PlayerId, h: HeroInstance | null): void {
+    if (this.juge?.g === g && this.juge.pour === (h?.uid ?? null) && this.juge.de === c) return;
+    this.juge = { g, pour: h?.uid ?? null, de: c };
+    const vue = vueDesLieux(g, monde, moi);
+    const etats = new Map<ObjectUid, EtatDuLieu>();
+    for (const o of Object.values(g.objects)) {
+      const e = etatDuLieu(g, monde, o, moi, h?.owner === moi ? h : null, vue);
+      if (e) etats.set(o.uid, e);
+    }
+    c.montrerEtats(etats);
+  }
+
   private tourPris = '';
   /** le héros choisi quand il est tombé : à son retour, la caméra va le chercher */
   private absent: HeroUid | null = null;
@@ -516,10 +532,10 @@ export class Regie {
     const h = selection?.kind === 'heros' && this.debout(g, selection.uid, moi) ? g.heroes[selection.uid]! : null;
     c.choisir(h?.uid ?? null);
     if (pathPreview && h && pathPreview.hero === h.uid) {
-      const o = pathPreview.path[pathPreview.path.length - 1];
-      const combat = Boolean(o && (Object.values(g.heroes).some((x) => x.owner !== moi && sameCoord(x.at, o)) || quiGuette(world, g, h, o)));
-      c.montrerChemin(pathPreview.path, pathPreview.reachableToday, combat);
+      const fin = pathPreview.path.at(-1);
+      c.montrerChemin(pathPreview.path, { aujourdhui: pathPreview.reachableToday, jours: pathPreview.days, combat: Boolean(fin && batailleAuBout(g, world, h, fin)) });
     } else c.montrerChemin(null);
+    this.jauger(c, g, world, moi, h);
     c.montrerGuets(new Set(h && h.owner === moi ? [...aguets(world, g, h).values()].map((o) => o.uid) : []));
     const aMoi = h && h.owner === moi && g.activePlayer === moi && h.movement > 0 ? h : null;
     if (!aMoi) {

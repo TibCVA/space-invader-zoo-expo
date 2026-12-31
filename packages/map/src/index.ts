@@ -23,7 +23,7 @@ export { BOUNDS, latLonToCell, cellToLatLon } from './projection.js';
 
 export { ANCHORS } from './anchors.js';
 
-export { START_POSITIONS, START_SETS, combinaisonsDeDeparts, departsDe, expositionDe, placer } from './starts.js';
+export { START_POSITIONS, START_SETS, combinaisonsDeDeparts, departsDe, estCarteDeSoiree, expositionDe, placer } from './starts.js';
 export type { Exposition } from './starts.js';
 
 /** Types de départ : ils appartiennent au moteur, la carte les réexporte. */

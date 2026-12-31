@@ -142,12 +142,23 @@ export interface Passage {
   classe: number;
 }
 
-let memoire: Passage[] | null = null;
+/** Une mémoire par terrain : la carte aérée a quelques ponts de plus, et ses passages ne sont pas ceux de l'autre. */
+const memoires = new Map<number, Passage[]>();
+
+function empreinte(w: Pays): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < CELLS; i++) h = Math.imul(h ^ (w.terrain[i] | (w.flags[i] << 8)), 0x01000193);
+  return h;
+}
 
 /** Toutes les cases de voie qui peuvent tenir un passage. Le terrain est fixe : on ne les cherche qu'une fois. */
 export function passagesDuPays(w: Pays): Passage[] {
-  if (memoire === null) {
+  const clef = empreinte(w);
+  let memoire = memoires.get(clef);
+  if (memoire === undefined) {
     memoire = [];
+    if (memoires.size >= 4) memoires.clear();
+    memoires.set(clef, memoire);
     for (let row = 6; row < ROWS - 6; row++) {
       for (let col = 6; col < COLS - 6; col++) {
         const i = row * COLS + col;

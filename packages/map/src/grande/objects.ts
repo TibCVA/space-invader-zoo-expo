@@ -21,6 +21,7 @@ import {
   type SealId,
   type StartKey,
 } from '@auvergne/engine';
+import { aerer, empriseDeCite, respire } from '../aerer.js';
 import { anchorCell } from './anchors.js';
 import { CELLS, COLS, IntHeap, NDC, NDR, ROWS, T, idx } from './grid.js';
 import { FORCE_GRANDE_DEMEURE, GRANDES_DEMEURES, GRANDS_REPAIRES } from './grands-lieux.js';
@@ -945,6 +946,48 @@ export const ECART_MINIMAL: Readonly<Record<string, number>> = {
   garde_frontiere: 30,
 };
 
+/**
+ * Les lieux s'écartent sans quitter leur sens : la mine d'une capitale reste à ses portes, un moulin près de l'eau, une
+ * vue sur sa hauteur, un péage au bord de sa route, et rien de gardé ne s'approche d'une capitale.
+ */
+function donnerDeLAir(b: Builder, reste?: (o: MapObject) => boolean): void {
+  const eau = distanceToWater();
+  const capitale = (at: MapCoord): number => Math.min(...START_KEYS.map((k) => Math.max(Math.abs(at.col - START_POSITIONS[k].at.col), Math.abs(at.row - START_POSITIONS[k].at.row))));
+  const presDeLaVoie = (at: MapCoord): boolean => {
+    for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) if ((b.ctx.flags[idx(at.col + c, at.row + r)]! & CELL_ROAD) !== 0) return true;
+    return false;
+  };
+  const { objects } = aerer({ cols: COLS, rows: ROWS, ...b.ctx }, b.objects, {
+    cle: (o) => cleEspacement(o.kind, o.data),
+    ecart: (o) => ecartVoulu(o.kind, o.data),
+    ...(reste ? { reste } : {}),
+    permis: (o, at) =>
+      (capitale(o.at) <= PORTES_CAPITALE) === (capitale(at) <= PORTES_CAPITALE) &&
+      (!o.guard?.length || capitale(at) > DEGAGEMENT_CAPITALE) &&
+      /* une vue écrite tient à son sommet : ce sont ses voisins qui s'écartent */
+      (o.kind !== 'belvedere' || (o.data.fixe !== true && b.ctx.elevation[idx(at.col, at.row)]! >= b.ctx.elevation[idx(o.at.col, o.at.row)]!)) &&
+      (o.kind !== 'moulin' || eau[idx(at.col, at.row)]! <= Math.max(3, eau[idx(o.at.col, o.at.row)]!)) &&
+      (o.kind !== 'mine' || o.data.resource !== 'ecus' || !presDeLaVoie(o.at) || presDeLaVoie(at)) &&
+      (!SANS_RIEN_A_LA_PORTE.has(o.kind) || !devantUnePorte(at.col, at.row)),
+  });
+  b.objects = objects;
+  b.repartiteur.attribue.fill(0);
+  b.repartiteur.familles.clear();
+  /* la suite pose encore des bourses : elle doit voir les places telles qu'elles sont maintenant */
+  b.occupied.fill(0);
+  b.ancres.fill(0);
+  b.parCle.clear();
+  const noter = (cle: string, at: MapCoord): void => void (b.parCle.get(cle)?.push({ ...at }) ?? b.parCle.set(cle, [{ ...at }]));
+  for (const o of objects) {
+    crediter(b, o);
+    for (const f of o.footprint) b.occupied[idx(f.col, f.row)] = 1;
+    b.ancres[idx(o.at.col, o.at.row)] = 1;
+    const cle = cleEspacement(o.kind, o.data);
+    noter(cle, o.at);
+    if (cle !== o.kind) noter(o.kind, o.at);
+  }
+}
+
 /** La clef d'espacement d'un lieu : ce qui décide s'il « ressemble » à un autre. */
 export function cleEspacement(kind: string, data: Record<string, unknown>): string {
   if (kind === 'mine' || kind === 'ressource') {
@@ -961,6 +1004,8 @@ function ecartVoulu(kind: string, data: Record<string, unknown>): number {
 }
 
 interface Builder {
+  /** les lieux respirent : rien ne se pose plus au pied d'un autre */
+  aere?: boolean;
   ctx: ObjectContext;
   objects: MapObject[];
   occupied: Uint8Array;
@@ -1570,10 +1615,15 @@ interface ObjectBuild {
   manques: Record<string, number>;
 }
 
-export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
+/**
+ * `aere` : les lieux qui se serrent s'écartent (cartes 8 et suivantes) ; sans lui, la carte 5 au bit près.
+ * `reserves` : des places promises à d'autres (les descentes du dessous), que rien ne vient prendre.
+ */
+export function buildObjects(ctx: ObjectContext, seed: number, aere = false, reserves: readonly MapObject[] = []): ObjectBuild {
   const rng = createRng(seed >>> 0, 0x466f7265);
   const champs = START_KEYS.map((k) => costFieldFrom(ctx, START_POSITIONS[k].at, HORIZONS[2]));
   const b: Builder = {
+    aere,
     ctx,
     objects: [],
     occupied: new Uint8Array(CELLS),
@@ -1601,7 +1651,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
       capital: true,
       start: key,
       region: sp.region,
-    }, { footprint: townFootprint(sp.at, ctx) });
+    }, { footprint: aere ? empriseDeCite('ville', sp.at, { cols: COLS, rows: ROWS, ...ctx }) : townFootprint(sp.at, ctx) });
   }
 
   /* 2 — Centres neutres capturables. */
@@ -1613,7 +1663,7 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
       at,
       { townUid: n.townUid, name: n.name, capital: false, region: n.region, vocation: n.vocation },
       {
-        footprint: townFootprint(at, ctx),
+        footprint: aere ? empriseDeCite('village', at, { cols: COLS, rows: ROWS, ...ctx }) : townFootprint(at, ctx),
         /* Le Châtelard est le premier bourg de Noirétable, et le plus loin des cinq premiers bourgs : sa garde est légère. */
         guard: guardFor(rng, 2, 3, n.anchor === 'chatelard' ? 1000 : poidsDeGarde('village', {}), maisonDe(b, at, {})),
         fixe: true,
@@ -1805,6 +1855,12 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
     );
   }
 
+  /* Les lieux écrits s'écartent entre eux avant le tirage : ils sont ainsi à la même place dans toutes les parties. */
+  if (aere) {
+    b.objects.push(...reserves);
+    donnerDeLAir(b);
+  }
+
   /* 8 — Caches, artefacts, gardes errantes et caravanes, tirés de la graine. */
   const routeDist = roadDistanceField(ctx);
   const caches = collectCaches(ctx, b, startDist, routeDist);
@@ -1823,11 +1879,12 @@ export function buildObjects(ctx: ObjectContext, seed: number): ObjectBuild {
 
   /* Les demeures d'abord prennent leur rang définitif : on n'équilibre que ce qui ne bougera plus. */
   unParPays(b, rng, startDist);
+  if (aere) donnerDeLAir(b, (o) => o.data.fixe === true);
 
   /* 9 — Équilibrage économique des départs. */
   const startValues = balanceStarts(b, rng, ctx, caches);
 
-  return { objects: b.objects, startValues, manques: b.manques };
+  return { objects: reserves.length ? b.objects.filter((o) => !reserves.includes(o)) : b.objects, startValues, manques: b.manques };
 }
 
 /** Distance de Tchebychev à la voie la plus proche, plafonnée à 15. */
@@ -2469,6 +2526,12 @@ function seedDensification(
       { guard: garde },
     );
   }
+  /* Un tirage qui sème peu de repaires au loin en perdait les trésors : les mieux gardés des autres les reçoivent. */
+  if (b.aere && caches3 > 0) {
+    const poids = (o: MapObject): number => (o.guard ?? []).reduce((n, p) => n + p.count * TIER_POWER[Number(p.creature.slice(-1))], 0);
+    const autres = b.objects.filter((o) => o.kind === 'banque' && o.data.fixe !== true && !o.data.artifact).sort((x, y) => poids(y) - poids(x) || (x.uid < y.uid ? -1 : 1));
+    for (const o of autres.slice(0, caches3)) o.data.artifact = tirerArtefact(b, rng, 'rare');
+  }
 
   const eau = distanceToWater();
   /* — Écoles : 20, temples : 16, fontaines : 14, moulins : 16 — */
@@ -2994,6 +3057,7 @@ function addCompensation(
     const row = (i / COLS) | 0;
     const cost = field[i];
     if (cost >= BALANCE_BUDGET) continue;
+    if (b.aere && !respire(b.objects, 'ressource', { col, row })) continue;
     const reach = Math.trunc(((BALANCE_BUDGET - cost) * 10000) / BALANCE_BUDGET);
     if (reach <= 0) continue;
 

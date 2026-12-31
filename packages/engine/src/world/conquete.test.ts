@@ -111,6 +111,6 @@ describe('ce que la soirée ne change pas', () => {
   });
 
   it('le petit pays n’est pas la grande carte, malgré son numéro', () => {
-    expect(['4.0.0-forez', '5.0.0-forez', '6.0.0-soiree', '7.0.0-forez'].map((mapVersion) => estGrandeCarte({ mapVersion }))).toEqual([false, true, false, true]);
+    expect(['4.0.0-forez', '5.0.0-forez', '6.0.0-soiree', '7.0.0-forez', '8.0.0-dessous', '9.0.0-soiree'].map((mapVersion) => estGrandeCarte({ mapVersion }))).toEqual([false, true, false, true, true, false]);
   });
 });

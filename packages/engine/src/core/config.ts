@@ -63,11 +63,11 @@ export function soireeDe(state: Pick<GameState, 'id' | 'regles'>): Soiree | null
 /**
  * La partie se joue-t-elle sur la grande carte ? Le numéro du monde est écrit dans l'état : tout ce
  * qui n'existe que là-bas passe par cette question, et les parties plus anciennes ne changent en rien.
- * La carte 6 est plus récente, mais c'est le petit pays d'une soirée.
+ * Les cartes 6 et 9 sont plus récentes, mais c'est le petit pays d'une soirée.
  */
 export function estGrandeCarte(state: Pick<GameState, 'mapVersion'>): boolean {
   const carte = Number.parseInt(state.mapVersion, 10);
-  return carte >= 5 && carte !== 6;
+  return carte >= 5 && carte !== 6 && carte !== 9;
 }
 
 /** Dernier jour de la Trêve de Dieu, pendant laquelle les capitales sont intouchables. */

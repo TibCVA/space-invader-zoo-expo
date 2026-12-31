@@ -56,7 +56,7 @@ export function reperesDe(g: GameState, monde: WorldMap, moi: PlayerId, heros: H
       const force = forceMediane(f.force);
       const pres = heros !== null && Math.hypot(o.at.col - heros.at.col, o.at.row - heros.at.row) <= VOISINAGE;
       l.push({ ...r, sorte: 'combat', poids: force < CRANS[0] ? 1 : force < CRANS[1] ? 2 : 3, pres, vif: pres && GAGNABLE.has(f.difficulte!) });
-    } else if (de) l.push({ ...r, sorte: 'bien' });
+    } else if (de || o.kind === 'mine' || o.kind === 'demeure') l.push({ ...r, sorte: 'bien' });
   }
   for (const h of Object.values(g.heroes)) {
     const mien = h.owner === moi;

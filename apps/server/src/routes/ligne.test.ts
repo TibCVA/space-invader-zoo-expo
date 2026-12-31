@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CELL_PASSABLE, computePath, type GameState, type WorldMap } from '@auvergne/engine';
+import { CELL_BRIDGE, CELL_PASSABLE, computePath, type GameState, type WorldMap } from '@auvergne/engine';
 import { MAP_VERSION, buildWorld } from '@auvergne/map';
 import { CARTE_DU_JOUR, construireMonde } from '@auvergne/map/versions';
 import {
@@ -124,7 +124,7 @@ describe('le monde figé avec la partie', () => {
     for (let l = -1; l <= 1; l++) {
       for (let c = -1; c <= 1; c++) {
         if (l === 0 && c === 0) continue;
-        ancien.flags[(heros.at.row + l) * ancien.cols + heros.at.col + c] &= ~CELL_PASSABLE;
+        ancien.flags[(heros.at.row + l) * ancien.cols + heros.at.col + c] &= ~(CELL_PASSABLE | CELL_BRIDGE);
       }
     }
     await built.ctx.storage.putWorld(p.code, gzipSync(serializeWorld(ancien)));

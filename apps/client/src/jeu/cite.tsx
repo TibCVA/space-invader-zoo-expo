@@ -1,12 +1,12 @@
 /** La cité : on y bâtit, on y lève des troupes, on y boit un coup et on y marchande. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { BUILDINGS, CREATURES, HEROES, SPELLS } from '@auvergne/content';
-import { HERO_RECALL_COST, REGLES_DU_JOUR, regles, townIncome, weeklyGrowth } from '@auvergne/engine';
-import type { BuildingId, CreatureId, GameState, PlayerId, Pouvoir, ResourceKey, Resources, TownState } from '@auvergne/engine';
+import { HERO_RECALL_COST, REGLES_DU_JOUR, regles, townIncome } from '@auvergne/engine';
+import type { BuildingId, GameState, PlayerId, Pouvoir, ResourceKey, Resources, TownState } from '@auvergne/engine';
 import { apportDeDefense } from '../cite/defenses.js';
 import { modeleDe } from '../cite/plan.js';
 import { navigate } from '../router.js';
-import { apercuEchange, conseilDeChantier, destinataireRecrues, lignees, marcheOuvert, minimumUtile, offresAmelioration, offresBatiments, offresRecrues, ongletDe, panierRecrues, taverneDe, type Lignee, type OffreBatiment, type OffreRecrue } from '../screens/cite-offres.js';
+import { apercuEchange, conseilDeChantier, lignees, marcheOuvert, minimumUtile, offresBatiments, offresRecrues, ongletDe, panierRecrues, taverneDe, type Lignee, type OffreBatiment } from '../screens/cite-offres.js';
 import { nombre } from '../screens/format.js';
 import { specialiteDe } from '../logique/specialites.js';
 import { herosAPortee, rangeesDArmee, type RangeeDArmee } from '../screens/heros-actions.js';
@@ -14,6 +14,7 @@ import { CHARTES, charteOffrable, commandeDeCharte } from '../screens/politiques
 import { dispatch, getState, selectionner, useApp } from '../state/store.js';
 import { Bouton, bulle, cacherBulle, couleurDe, Cout, Creature, Curseur, Fenetre, fenetreOuverte, FicheCreature, Icon, Icone, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, sonner } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
+import { Arbre, leverTout } from './arbre.js';
 import { Tete } from './aventure.js';
 import { FicheHeros, Niveau } from './heros.js';
 import { regie } from './regie.js';
@@ -36,6 +37,8 @@ export function EcranCite(): ReactElement | null {
 function Cite({ g, moi, t }: { g: GameState; moi: PlayerId; t: TownState }): ReactElement {
   const [p, ouvrir] = useState<Panneau>(null);
   const [accent, setAccent] = useState<string | null>(null);
+  /** on vient de l'arbre des créatures : l'ouvrage refermé, on y revient, sur la même branche */
+  const [branche, setBranche] = useState<BuildingId | null>(null);
   const [survol, setSurvol] = useState<{ id: string; x: number; y: number } | null>(null);
   const occupe = utiliser(regie().etat, (e) => e.occupe);
   const main = t.owner === moi && g.activePlayer === moi && !occupe;
@@ -147,8 +150,8 @@ function Cite({ g, moi, t }: { g: GameState; moi: PlayerId; t: TownState }): Rea
         </div>
       </div>
       {p === 'batir' ? <Batir g={g} t={t} main={main} fermer={() => ouvrir(null)} /> : null}
-      {p === 'ouvrage' && accent ? <Ouvrage g={g} t={t} id={accent} main={main} fermer={() => ouvrir(null)} /> : null}
-      {p === 'recruter' ? <Recruter g={g} t={t} main={main} accent={accent} fermer={() => ouvrir(null)} batir={() => ouvrir('batir')} /> : null}
+      {p === 'ouvrage' && accent ? <Ouvrage g={g} t={t} id={accent} main={main} fermer={() => { setAccent(branche); setBranche(null); ouvrir(branche ? 'recruter' : null); }} batir={(id) => { setBranche(null); ouvrir(null); leverOuvrage(t, id); }} /> : null}
+      {p === 'recruter' ? <Arbre g={g} t={t} main={main} accent={accent} fermer={() => ouvrir(null)} batir={(id) => { ouvrir(null); leverOuvrage(t, id); }} voir={(id, depuis) => { setAccent(id); setBranche(depuis); ouvrir('ouvrage'); }} /> : null}
       {p === 'taverne' ? <Taverne g={g} t={t} main={main} fermer={() => ouvrir(null)} /> : null}
       {p === 'marche' ? <Marche g={g} moi={moi} main={main} fermer={() => ouvrir(null)} /> : null}
       {p === 'guilde' ? <Guilde t={t} fermer={() => ouvrir(null)} /> : null}
@@ -300,8 +303,8 @@ function Devis({ t, id, offre, avoir, main, batir }: { t: TownState; id: Buildin
   );
 }
 
-const leverOuvrage = (t: TownState, o: OffreBatiment): void => {
-  dispatch({ type: 'BuildInTown', town: t.uid, building: o.id });
+const leverOuvrage = (t: TownState, id: BuildingId): void => {
+  dispatch({ type: 'BuildInTown', town: t.uid, building: id });
 };
 
 function Batir({ g, t, main, fermer }: { g: GameState; t: TownState; main: boolean; fermer: () => void }): ReactElement {
@@ -313,7 +316,7 @@ function Batir({ g, t, main, fermer }: { g: GameState; t: TownState; main: boole
   const batir = (o: OffreBatiment | null): void => {
     if (!o?.possible || !main) return;
     fermer();
-    leverOuvrage(t, o);
+    leverOuvrage(t, o.id);
   };
   return (
     <Fenetre titre={`Bâtir à ${t.name}`} icone={<Icon name="marteau" size={34} />} onFermer={fermer} large={1060} pied={<Devis t={t} id={(vu.suite?.id ?? vu.debout)!} offre={vu.suite} avoir={avoir} main={main} batir={batir} />}>
@@ -330,7 +333,7 @@ function Batir({ g, t, main, fermer }: { g: GameState; t: TownState; main: boole
 }
 
 /** Touché depuis la cité : l'ouvrage debout ou à venir, la scène restant visible. */
-function Ouvrage({ g, t, id, main, fermer }: { g: GameState; t: TownState; id: BuildingId; main: boolean; fermer: () => void }): ReactElement {
+function Ouvrage({ g, t, id, main, fermer, batir }: { g: GameState; t: TownState; id: BuildingId; main: boolean; fermer: () => void; batir: (id: BuildingId) => void }): ReactElement {
   const suite = useMemo(() => lignees(g, t).find((x) => x.suite?.id === id || x.debout === id)?.suite ?? null, [g, t, id]);
   const vu = t.built.includes(id) ? id : (suite?.id ?? id);
   const aVenir = suite && suite.id === vu ? suite : null;
@@ -341,7 +344,7 @@ function Ouvrage({ g, t, id, main, fermer }: { g: GameState; t: TownState; id: B
   }, [vu, aVenir]);
   return (
     <Fenetre basse titre={BUILDINGS[vu]?.name ?? ''} onFermer={fermer} large={720}>
-      <Devis t={t} id={vu} offre={aVenir} avoir={t.owner ? g.players[t.owner]!.resources : undefined} main={main} batir={(o) => { fermer(); leverOuvrage(t, o); }} />
+      <Devis t={t} id={vu} offre={aVenir} avoir={t.owner ? g.players[t.owner]!.resources : undefined} main={main} batir={(o) => batir(o.id)} />
     </Fenetre>
   );
 }
@@ -413,108 +416,6 @@ function Attente({ g, t, main, ouvrir }: { g: GameState; t: TownState; main: boo
       </Bouton>
       <Cout cout={panier.cout} />
     </div>
-  );
-}
-
-const leverTout = (t: TownState): void => {
-  const g = regie().jeu();
-  const ville = g?.towns[t.uid];
-  if (!g || !ville) return;
-  for (const x of panierRecrues(g, ville).leves) lever(ville, x.id, x.compte);
-};
-
-/** Les recrues suivent le héros présent ; s'il n'a plus de place dans ses rangs, elles gardent les murs. */
-function lever(t: TownState, creature: CreatureId, count: number): void {
-  const vers = destinataireRecrues(t);
-  const ordre = { type: 'RecruitCreatures', town: t.uid, creature, count } as const;
-  if (!vers || !dispatch({ ...ordre, toHero: vers }).ok) dispatch(ordre);
-}
-
-/* ───────────────── Recruter ───────────────── */
-
-function Recruter({ g, t, main, accent, fermer, batir }: { g: GameState; t: TownState; main: boolean; accent: string | null; fermer: () => void; batir: () => void }): ReactElement {
-  const l = offresRecrues(g, t);
-  const am = offresAmelioration(g, t);
-  const [n, setN] = useState<Record<string, number>>({});
-  /** demeures dont on veut les recrues sans la promotion */
-  const [simples, setSimples] = useState<ReadonlySet<string>>(new Set());
-  const vers = destinataireRecrues(t);
-  const avoir = t.owner ? g.players[t.owner]!.resources : undefined;
-  const vedette = accent ? BUILDINGS[accent]?.grants.find((x) => x.kind === 'dwelling' || x.kind === 'upgrade') : undefined;
-  const cle = vedette?.kind === 'dwelling' ? vedette.creature : vedette?.kind === 'upgrade' ? vedette.to : accent && CREATURES[accent] ? accent : null;
-  const vise = (o: OffreRecrue): boolean => cle !== null && (o.id === cle || o.simple?.id === cle);
-  const croissance = weeklyGrowth(t, 10000);
-  const panier = panierRecrues(g, t);
-  return (
-    <Fenetre titre={`Lever des troupes à ${t.name}`} icone={<Icon name="epee" size={34} />} onFermer={fermer} large={1000} pied={l.length ? <><span className="petit doux" style={{ marginRight: 'auto' }}>{vers ? `Elles rejoindront ${HEROES[g.heroes[vers]?.def ?? '']?.name}.` : 'Elles rejoindront la garnison.'}</span><Cout cout={panier.cout} /><Bouton id="tout-recruter" genre="or" icone="epee" inactif={!main || !panier.leves.length} onClick={() => leverTout(t)}>Tout recruter</Bouton></> : undefined}>
-      {l.length ? (
-        <div className="choix" style={{ '--m': '300px' } as never}>
-          {[...l].sort((a, b) => Number(vise(b)) - Number(vise(a)) || a.rang - b.rang).map((o) => {
-            const s = o.simple && simples.has(o.id) ? o.simple : o;
-            const max = Math.min(o.disponibles, s.abordables);
-            const k = Math.min(max, n[o.id] ?? max);
-            return (
-              <div key={o.id} className="tuile" style={{ padding: 12, borderColor: vise(o) ? '#ffe09a' : undefined }} data-recrue={s.id}>
-                <div style={{ display: 'flex', gap: 12 }}>
-                  <Creature pile={{ creature: s.id, count: Math.max(1, o.disponibles) }} taille={92} classe={o.disponibles ? '' : 'flou'} aide={<FicheCreature id={s.id} />} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <h4 style={{ color: '#ffe3a0' }}>{s.nomPluriel}</h4>
-                    <div className="petit doux">
-                      Rang {o.rang} · {o.disponibles} disponibles · +{croissance[o.simple?.id ?? o.id] ?? 0} par semaine
-                    </div>
-                    <Cout cout={s.coutUnitaire} avoir={avoir} />
-                    {o.simple && o.disponibles ? (
-                      <label className="petit doux grade">
-                        <input type="checkbox" checked={s === o} onChange={() => setSimples(new Set(s === o ? [...simples, o.id] : [...simples].filter((x) => x !== o.id)))} /> Déjà montés en grade
-                      </label>
-                    ) : null}
-                  </div>
-                </div>
-                {max > 0 ? (
-                  <>
-                    <Curseur nom={`Nombre de ${s.nomPluriel}`} min={0} max={max} valeur={k} onChange={(v) => setN({ ...n, [o.id]: v })} />
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <Cout cout={Object.fromEntries(Object.entries(s.coutUnitaire).map(([c, v]) => [c, (v ?? 0) * k]))} avoir={avoir} />
-                      <Bouton taille="mini" genre="or" inactif={!main || k === 0} onClick={() => { lever(t, s.id, k); setN(({ [o.id]: _, ...r }) => r); }}>
-                        Recruter {k}
-                      </Bouton>
-                    </div>
-                  </>
-                ) : (
-                  <p className="petit doux" style={{ marginTop: 8 }}>{o.disponibles === 0 ? 'Plus personne avant lundi.' : 'La bourse est trop légère.'}</p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div style={{ textAlign: 'center', padding: 24 }}>
-          <p className="conte" style={{ marginBottom: 14 }}>Aucune demeure debout. Les volontaires dorment à la belle étoile, et ils râlent.</p>
-          <Bouton icone="marteau" onClick={batir}>Bâtir une demeure</Bouton>
-        </div>
-      )}
-      {am.length ? (
-        <div className="section" style={{ marginTop: 20 }}>
-          <h3>Monter en grade</h3>
-          <div className="choix" style={{ '--m': '320px' } as never}>
-            {am.map((o) => (
-              <div key={o.de} className="tuile" style={{ padding: 12, display: 'flex', gap: 10, alignItems: 'center' }}>
-                <Creature pile={{ creature: o.de, count: o.presentes }} taille={62} />
-                <Icon name="chevron" size={22} />
-                <Creature pile={{ creature: o.vers, count: Math.max(1, o.abordables) }} taille={62} aide={<FicheCreature id={o.vers} />} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="petit ton-vert">{o.gain}</div>
-                  <Cout cout={Object.fromEntries(Object.entries(o.coutUnitaire).map(([c, v]) => [c, (v ?? 0) * Math.max(1, o.abordables)]))} avoir={avoir} />
-                  <Bouton taille="mini" genre="or" inactif={!main || o.abordables === 0} onClick={() => { if (dispatch({ type: 'UpgradeCreatures', town: t.uid, from: o.de, count: o.abordables }).ok) sonner('niveau'); }}>
-                    Promouvoir {o.abordables || ''}
-                  </Bouton>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </Fenetre>
   );
 }
 

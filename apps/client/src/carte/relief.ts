@@ -428,7 +428,8 @@ export function construireRelief(monde: WorldMap, socles: readonly Socle[] = [],
       return t * t * (3 - 2 * t);
     };
     boucle((i, d) => {
-      const w = Math.max(0, 1 - d / R) * (0.02 + sec(i));
+      /* le niveau se prend au cœur : une falaise au bord du terre-plein ne le soulève pas */
+      const w = Math.max(0, 1 - d / Math.min(R, 2)) * (0.02 + sec(i));
       somme += H[i]! * w;
       poids += w;
     });

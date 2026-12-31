@@ -79,6 +79,30 @@ describe('au doigt', () => {
     expect(b.cam.cible.x).toBeLessThan(lance + 8);
   });
 
+  it('un doigt posé demande ce que c’est, sans rien déclencher en se relevant ; un doigt bref clique', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.stubGlobal('window', globalThis);
+    const [appuis, clics]: [number[][], unknown[][]] = [[], []];
+    const b = banc(390, 844, undefined, { appuyer: (x, y) => appuis.push([x, y]), clic: (...a) => clics.push(a) });
+    b.envoyer('pointerdown', { clientX: 200, clientY: 300 });
+    vi.advanceTimersByTime(500);
+    b.envoyer('pointerup', { clientX: 200, clientY: 300 });
+    expect([appuis, clics]).toEqual([[[200, 300]], []]);
+    b.envoyer('pointerdown', { clientX: 120, clientY: 300 });
+    vi.advanceTimersByTime(90);
+    b.envoyer('pointerup', { clientX: 120, clientY: 300 });
+    vi.advanceTimersByTime(900);
+    expect(appuis).toHaveLength(1);
+    expect(clics).toEqual([[120, 300, 0, true]]);
+    /* à la souris, on attend autant qu'on veut : c'est un clic, et il n'a rien d'un doigt */
+    b.envoyer('pointerdown', { pointerType: 'mouse', clientX: 50, clientY: 60 });
+    vi.advanceTimersByTime(900);
+    b.envoyer('pointerup', { pointerType: 'mouse', clientX: 50, clientY: 60 });
+    expect(appuis).toHaveLength(1);
+    expect(clics.at(-1)).toEqual([50, 60, 0, false]);
+    vi.useRealTimers();
+  });
+
   it('un vol vers un héros s’arrête sur le héros', () => {
     const b = banc();
     b.envoyer('pointerdown', { clientX: 300, clientY: 360 });

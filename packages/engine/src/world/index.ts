@@ -215,6 +215,8 @@ export type { AventureEnCours } from './aventures.js';
 export { dameAttend } from './dames.js';
 export { butsProches, herosDebout, laissezPasser } from './et-maintenant.js';
 export type { ButProche, Depart, LaissezPasser } from './et-maintenant.js';
+export { etatDuLieu, vueDesLieux } from './etat-lieu.js';
+export type { EtatDuLieu, Motif, StatutDuLieu, VueDesLieux } from './etat-lieu.js';
 
 export { MORCEAUX_REQUIS, estGrandeQuete, grandesQuetes, morceauxLus } from './grandes-quetes.js';
 export type { GrandeQuete } from './grandes-quetes.js';

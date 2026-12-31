@@ -1,10 +1,10 @@
 /**
- * Ce qui se touche scintille : quelques éclats discrets sur chaque lieu, par tous les temps. La couleur
+ * Ce qui reste à faire scintille : quelques éclats discrets sur chaque lieu, par tous les temps. La couleur
  * dit à quoi s'attendre : or vif, à ramasser ; or pâle, à visiter ; braise, à combattre ; violet, à ne
  * pas manquer. Un seul dessin pour tout le pays, et tout le mouvement dans le programme.
  */
 import * as THREE from 'three';
-import { hasVisited, type MapObject, type PlayerId } from '@auvergne/engine';
+import type { EtatDuLieu, MapObject } from '@auvergne/engine';
 import { communs } from '../rendu/communs.js';
 
 type Rang = 'visiter' | 'ramasser' | 'combattre' | 'merveille';
@@ -17,21 +17,29 @@ export const TONS: Record<Rang, readonly [THREE.Color, number, number]> = {
 };
 const MERVEILLES: ReadonlySet<MapObject['kind']> = new Set(['artefact', 'sceau', 'maison_tresor', 'quete', 'banque', 'marche_noir']);
 const BUTIN: ReadonlySet<MapObject['kind']> = new Set(['ressource', 'coffre', 'caravane']);
-/** Une fois vus, ces lieux n'ont plus rien de neuf à dire. */
-const UNE_FOIS: ReadonlySet<MapObject['kind']> = new Set(['borne', 'belvedere', 'sanctuaire', 'obelisque', 'cartographe']);
+/** À quoi l'on reconnaît un lieu, qu'il ait ou non quelque chose à donner. */
+export const rangDe = (o: MapObject): Rang => (o.kind === 'garde' ? 'combattre' : MERVEILLES.has(o.kind) ? 'merveille' : BUTIN.has(o.kind) ? 'ramasser' : 'visiter');
 
-/** Ce qu'un lieu promet encore à `moi`, et avec quelle force ; `null` s'il est épuisé. */
-export function promesse(o: MapObject, moi: PlayerId, maitre: PlayerId | null): { rang: Rang; force: number } | null {
-  if (o.spent) return null;
-  const rang = o.kind === 'garde' ? 'combattre' : MERVEILLES.has(o.kind) ? 'merveille' : BUTIN.has(o.kind) ? 'ramasser' : 'visiter';
-  const connu = maitre === moi || (UNE_FOIS.has(o.kind) && hasVisited(o, moi));
-  return { rang: connu ? 'visiter' : rang, force: connu ? 0.5 : 1 };
+/** Ce qu'un lieu promet aujourd'hui à qui le regarde ; `null` : plus rien, ou on n'en sait rien. Seul brille ce qui reste à faire. */
+export function promesse(o: MapObject, e: EtatDuLieu | null | undefined): { rang: Rang; force: number } | null {
+  switch (e?.statut) {
+    case 'a_faire':
+      return { rang: rangDe(o), force: 1 };
+    /* il brille moins : la compagnie qui le garde, elle, se voit déjà */
+    case 'garde':
+    case 'a_rival':
+      return { rang: rangDe(o), force: 0.8 };
+    case 'empeche':
+      return { rang: 'visiter', force: 0.45 };
+    default:
+      return null;
+  }
 }
 
 /** Un lieu connu, prêt à scintiller. */
 export interface Promis {
   objet: MapObject;
-  maitre: PlayerId | null;
+  etat: EtatDuLieu | null | undefined;
   /** pied du lieu, largeur et hauteur de ce qu'on y voit */
   en: THREE.Vector3;
   large: number;
@@ -84,11 +92,11 @@ export class Lueurs {
     u['uPixel']!.value = pixels;
   }
 
-  poser(lieux: Iterable<Promis>, moi: PlayerId): void {
+  poser(lieux: Iterable<Promis>): void {
     const { position, aBoite, aTon } = this.points.geometry.attributes as Record<'position' | 'aBoite' | 'aTon', THREE.BufferAttribute>;
     let i = 0;
     for (const l of lieux) {
-      const p = promesse(l.objet, moi, l.maitre);
+      const p = promesse(l.objet, l.etat);
       if (!p) continue;
       const [ton, force, nombre] = TONS[p.rang];
       /* le même lieu garde ses éclats d'un tour à l'autre */

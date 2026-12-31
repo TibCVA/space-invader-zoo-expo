@@ -1,7 +1,7 @@
 /** Les étoffes des maisons : champ, galon et meuble brodé, peints une fois sur une seule image que se partagent tous les drapeaux. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BLASONS } from '../ui/blason.js';
+import { BLASONS, LIN } from '../ui/blason.js';
 import { habiller, type Habit } from './communs.js';
 
 const [L, H] = [256, 160];
@@ -17,14 +17,15 @@ function etoffes(): THREE.CanvasTexture {
   const c = toile.getContext('2d')!;
   BLASONS.forEach(({ champ, fil, meuble }, i) => {
     c.setTransform(1, 0, 0, 1, 0, i * H);
-    c.fillStyle = champ;
+    const libre = i === BLASONS.length - 1;
+    c.fillStyle = libre ? LIN : champ;
     c.fillRect(0, 0, L, H);
     /* la trame : sans elle, l'aplat fait plastique */
     for (let y = 0; y < H; y += 4) {
       c.fillStyle = `rgba(0,0,0,${y % 8 ? 0.1 : 0.03})`;
       c.fillRect(0, y, L, 2);
     }
-    c.fillStyle = GALON;
+    c.fillStyle = libre ? '#6b5f4c' : GALON;
     c.fillRect(0, 5, L, 9);
     c.fillRect(0, H - 14, L, 9);
     c.fillRect(L - 8, 0, 8, H);

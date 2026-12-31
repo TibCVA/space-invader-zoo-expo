@@ -20,13 +20,15 @@ export const CARTES: readonly Carte[] = [
   { version: '5.0.0-forez', bati: () => import('./grande/index.js') },
   { version: '6.0.0-soiree', bati: () => import('./soiree/index.js') },
   { version: '7.0.0-dessous', bati: () => import('./dessous/index.js') },
+  { version: '8.0.0-dessous', bati: () => import('./dessous/aeree.js') },
+  { version: '9.0.0-soiree', bati: () => import('./soiree/aeree.js') },
 ];
 
 /** La carte des parties neuves. */
-export const CARTE_DU_JOUR = '7.0.0-dessous';
+export const CARTE_DU_JOUR = '8.0.0-dessous';
 
 /** Le petit pays des parties d'une soirée : deux ou trois maisons, cinq semaines. */
-export const CARTE_DE_SOIREE = '6.0.0-soiree';
+export const CARTE_DE_SOIREE = '9.0.0-soiree';
 
 const majeur = (version: string): string => version.split('.')[0] ?? '';
 const carte = (version: string): Carte | undefined => CARTES.find((c) => majeur(c.version) === majeur(version));

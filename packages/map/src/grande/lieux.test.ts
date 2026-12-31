@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { CELL_PASSABLE, CELL_ROAD, RESOURCE_KEYS, TERRAINS, type MapObject } from '@auvergne/engine';
 import { anchorCell } from './anchors.js';
-import { buildTerrain, buildWorld } from './build.js';
+import { buildTerrain, buildWorld, buildWorldAere } from './build.js';
 import { CELLS, COLS, ROWS, idx } from './grid.js';
 import { GRANDS_REPAIRES } from './grands-lieux.js';
 import { ARTIFACT_POOL, ECART_MINIMAL, TIER_POWER, buildObjects, cleEspacement, costFieldFrom } from './objects.js';
@@ -19,8 +19,8 @@ const force = (o: MapObject): number => (o.guard ?? []).reduce((s, p) => s + p.c
 /** Coût de marche depuis chaque capitale, sur le terrain fixe. */
 const champs = START_KEYS.map((k) => costFieldFrom(buildTerrain(), START_POSITIONS[k].at, 0x3fffffff));
 
-describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
-  const w = buildWorld(graine);
+describe.each(GRAINES.flatMap((g) => [[g, 'd’origine', false], [g, 'aérée', true]] as const))('grande carte : les lieux, graine %d, %s', (graine, _, aere) => {
+  const w = (aere ? buildWorldAere : buildWorld)(graine);
   const lieux = w.objects;
   const de = (kind: string): MapObject[] => lieux.filter((o) => o.kind === kind);
 
@@ -46,7 +46,7 @@ describe.each(GRAINES)('grande carte : les lieux, graine %d', (graine) => {
   it('trouve une place à tout ce qui était prévu', () => {
     const t = buildTerrain();
     const ctx = { ...t, terrain: Uint8Array.from(t.terrain), flags: Uint16Array.from(t.flags) };
-    expect(buildObjects(ctx, graine).manques).toEqual({});
+    expect(buildObjects(ctx, graine, aere).manques).toEqual({});
   });
 
   it('pose chaque empreinte au sec, loin du bord de la carte, sans chevauchement, l’entrée praticable', () => {

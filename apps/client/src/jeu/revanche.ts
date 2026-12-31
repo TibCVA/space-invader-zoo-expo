@@ -1,7 +1,7 @@
 /** La revanche : les mêmes joueurs, les mêmes clans, les mêmes réglages, et une graine que personne n'a vue. */
 import { CONTENT_VERSION } from '@auvergne/content';
 import type { GameSetup } from '@auvergne/engine';
-import { combinaisonsDeDeparts, departsDe, placer } from '@auvergne/map';
+import { combinaisonsDeDeparts, departsDe, estCarteDeSoiree, placer } from '@auvergne/map';
 import { CARTE_DE_SOIREE } from '@auvergne/map/versions';
 import { demanderRevanche } from '../online/api.js';
 import { navigate } from '../router.js';
@@ -12,7 +12,7 @@ import { regie } from './regie.js';
 
 /** La même table sur la carte du jour. Si elle a changé depuis, chacun y reçoit un départ. */
 export function tableDeRevanche(s: GameSetup, seed: number, carteDuJour: string): GameSetup {
-  const mapVersion = s.mapVersion === CARTE_DE_SOIREE ? CARTE_DE_SOIREE : carteDuJour;
+  const mapVersion = estCarteDeSoiree(s.mapVersion) ? CARTE_DE_SOIREE : carteDuJour;
   const connus = departsDe(mapVersion);
   const places = s.players.every((p) => connus.includes(p.start)) ? s.players.map((p) => p.start) : placer(combinaisonsDeDeparts(mapVersion)[s.players.length as 2 | 3 | 4 | 5], seed, null);
   return { ...s, seed, mapVersion, contentVersion: CONTENT_VERSION, players: s.players.map((p, i) => ({ ...p, start: places[i]! })) };

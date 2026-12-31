@@ -1,7 +1,8 @@
 /** Le pays d'une soirée : fermé, d'un seul tenant, et le même repas servi aux trois maisons. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CELL_PASSABLE, butsProches, champDeMarche, createGame, linkEngineModules, resetEngineModules, type GameSetup, type PlayerId } from '@auvergne/engine';
-import * as soiree from './index.js';
+import * as soiree from './aeree.js';
+import * as six from './index.js';
 import { combinaisonsDeDeparts, departsDe, placer } from '../starts.js';
 
 const GRAINES = [20250816, 7, 42];
@@ -13,7 +14,7 @@ function empreinte(texte: string): string {
   return h.toString(16).padStart(8, '0');
 }
 const signature = (graine: number): string => {
-  const w = soiree.buildWorld(graine);
+  const w = six.buildWorld(graine);
   return empreinte([w.cols, w.rows, JSON.stringify(w.objects), w.terrain, w.region, w.elevation, w.slope, w.flags].join(';'));
 };
 
@@ -33,7 +34,7 @@ describe('la carte d’une soirée', () => {
   /* Verrou : une partie ne garde que sa graine. Si ceci rougit alors que des soirées se jouent, une nouvelle carte est
      née : on monte le majeur, et on garde celle-ci dans `versions.ts`. */
   it('garde la même empreinte tant que la version ne change pas', () => {
-    expect(soiree.MAP_VERSION).toBe('6.0.0-soiree');
+    expect(six.MAP_VERSION).toBe('6.0.0-soiree');
     expect(GRAINES.map(signature)).toEqual(['34558d84', 'a4801db0', '2427b404']);
   });
 

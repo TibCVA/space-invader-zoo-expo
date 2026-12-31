@@ -6,9 +6,11 @@ import {
   CELL_PASSABLE,
   type MapAnchor,
   type MapCoord,
+  type MapObject,
   type StartKey,
   type WorldMap,
 } from '@auvergne/engine';
+import { jeterLesPonts, rendreLesCours } from '../aerer.js';
 import { anchorList } from './anchors.js';
 import { masqueBarrieres, poserBarrieres } from './barrieres.js';
 import { buildElevation } from './elevation.js';
@@ -350,14 +352,20 @@ export function buildTerrain(): TerrainBuild {
 
 /* ── Monde complet ──────────────────────────────────────────────────────── */
 
-const worldCache = new Map<number, WorldMap>();
-const economyCache = new Map<number, Record<StartKey, number>>();
+const worldCache = new Map<string, WorldMap>();
+const economyCache = new Map<string, Record<StartKey, number>>();
+const clef = (seed: number, aere: boolean, reserves: readonly MapObject[]): string => `${seed >>> 0}${aere ? `a${reserves.length}` : ''}`;
 /** Nombre de mondes conservés en cache (une partie en cours, quelques rejeux). */
 const WORLD_CACHE_MAX = 4;
 
 /** Contrat `docs/02-API.md` : terrain fixe + contenu tiré de la graine. */
-export function buildWorld(seed: number): WorldMap {
-  const key = seed >>> 0;
+export const buildWorld = (seed: number): WorldMap => batir(seed, false);
+
+/** Le même pays, la même graine, mais les lieux y respirent : la surface de la carte 8. */
+export const buildWorldAere = (seed: number, reserves: readonly MapObject[] = []): WorldMap => batir(seed, true, reserves);
+
+function batir(seed: number, aere: boolean, reserves: readonly MapObject[] = []): WorldMap {
+  const key = clef(seed, aere, reserves);
   const hit = worldCache.get(key);
   if (hit) return hit;
 
@@ -371,13 +379,17 @@ export function buildWorld(seed: number): WorldMap {
   const flags = Uint16Array.from(base.flags);
 
   const ctx: ObjectContext = { terrain, flags, elevation, slope, region };
-  const built = buildObjects(ctx, key);
+  if (aere) jeterLesPonts({ cols: COLS, rows: ROWS, ...ctx });
+  const built = buildObjects(ctx, seed, aere, reserves);
+  if (aere) rendreLesCours({ cols: COLS, rows: ROWS, ...ctx }, built.objects);
 
   /* Chaque lieu qui se visite reçoit son embranchement de chemin jusqu'à la
      voie la plus proche — exigence du propriétaire, et logique d'un pays
      habité. Tracé sur les copies du monde : la géographie statique du cache
      n'en sait rien, les objets changent avec la graine. */
   tracerEmbranchements(terrain, flags, built.objects);
+  /* Un gardien au travers d'une gorge n'empêche pas le chemin d'y passer : il le garde, justement. */
+  if (aere) tracerEmbranchements(terrain, flags, built.objects.filter((o) => o.kind !== 'garde'));
 
   const objectAt = new Uint32Array(CELLS);
   for (let k = 0; k < built.objects.length; k++) {
@@ -419,8 +431,7 @@ export function buildWorld(seed: number): WorldMap {
  * Valeur économique accessible en sept jours depuis chaque départ, telle que
  * mesurée par la passe d'équilibrage. Utile aux tests et à la télémétrie.
  */
-export function startEconomy(seed: number): Record<StartKey, number> {
-  const key = seed >>> 0;
-  buildWorld(key);
-  return economyCache.get(key) ?? ({} as Record<StartKey, number>);
+export function startEconomy(seed: number, aere = false, reserves: readonly MapObject[] = []): Record<StartKey, number> {
+  batir(seed, aere, reserves);
+  return economyCache.get(clef(seed, aere, reserves)) ?? ({} as Record<StartKey, number>);
 }

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { RESOURCE_KEYS, type MapObject } from '@auvergne/engine';
-import { buildTerrain, buildWorld, startEconomy } from './build.js';
+import { buildTerrain, buildWorldAere as buildWorld, startEconomy } from './build.js';
 import { idx } from './grid.js';
 import { TIER_POWER, accessibleValue, costFieldFrom } from './objects.js';
 import { START_KEYS, START_POSITIONS } from './starts.js';
@@ -12,7 +12,7 @@ import { START_KEYS, START_POSITIONS } from './starts.js';
 const JOUR = 1800;
 /* 1885122 et 2256915 donnaient à La Renaudie et à Noirétable un second filon rare aux portes. */
 const GRAINES = [1, 7, 55, 31337, 20250816, 1885122, 2256915];
-const mondes = GRAINES.map(buildWorld);
+const mondes = GRAINES.map((g) => buildWorld(g));
 /** Coût de marche depuis chaque capitale, sur le terrain fixe : les chemins de la graine ne font que l'alléger. */
 const champs = START_KEYS.map((k) => costFieldFrom(buildTerrain(), START_POSITIONS[k].at, 7 * JOUR));
 /** Le même, portes gardées closes : ce qu'on peut vraiment atteindre les premiers jours, sans forcer un poste. */
@@ -79,7 +79,7 @@ describe('grande carte : équité des départs', () => {
 
   it('tient l’écart économique à 3 % sur chaque graine, même quand l’arrière-pays d’Arconsat est plein', () => {
     for (const g of [...GRAINES, 3143843, 4783076, 4347531]) {
-      const v = Object.values(startEconomy(g));
+      const v = Object.values(startEconomy(g, true));
       expect(v).toHaveLength(5);
       expect(1 - Math.min(...v) / Math.max(...v), `graine ${g}`).toBeLessThanOrEqual(0.031);
     }
@@ -96,7 +96,8 @@ describe('grande carte : équité des départs', () => {
     /* À quatre jours, on compte portes closes : personne ne force un poste la première semaine. Portes ouvertes, Arconsat
        et La Renaudie, dans un coin du pays, voient bien moins de lieux, mais les partagent avec moins de voisins.
        Ces planchers empêchent une régression ; l'équité, elle, se mesure en parties entières (docs/22). La Renaudie a
-       nettement moins de coffres que Noirétable (13 contre 22) : c'est le plus gros écart qui reste. */
+       nettement moins de coffres que Noirétable (13 contre 22) : c'est le plus gros écart qui reste, et il tourne autour
+       de 0,55 d'une série de graines à l'autre, carte aérée ou non. */
     const plancher: Record<string, [number, number]> = {
       'valeur, 1 jour': [valeur(1), 0.7],
       'valeur, 2,5 jours': [valeur(2.5), 0.9],
@@ -105,9 +106,11 @@ describe('grande carte : équité des départs', () => {
       'lieux, 2,5 jours': [compte(2.5, tout), 0.7],
       'lieux, 4 jours, portes closes': [compte(4, tout, closes), 0.75],
       'lieux, 7 jours': [compte(7, tout), 0.5],
-      'mines, 2,5 jours': [compte(2.5, gisement()), 0.7],
+      /* Aérée, la carte rapproche d'une demi-heure deux ou trois mines de Noirétable ; La Renaudie garde les siennes, et
+         l'écart de valeur reste sous 3 %. */
+      'mines, 2,5 jours': [compte(2.5, gisement()), 0.65],
       'mines, 4 jours, portes closes': [compte(4, gisement(), closes), 0.7],
-      'coffres, 4 jours, portes closes': [compte(4, de('coffre'), closes), 0.55],
+      'coffres, 4 jours, portes closes': [compte(4, de('coffre'), closes), 0.5],
       'demeures, 4 jours, portes closes': [compte(4, de('demeure'), closes), 0.7],
       'gardes battables, 4 jours, portes closes': [compte(4, battable, closes), 0.6],
     };

@@ -337,6 +337,7 @@ const LEGENDE: readonly (readonly [Partial<Repere> & Pick<Repere, 'sorte'>, numb
   [{ sorte: 'descente' }, 9.5, 'Vers l’En-Bas'],
   [{ sorte: 'insigne' }, 8, 'Sceaux et trésor'],
   [{ sorte: 'bien', mien: true }, 4, 'Mines, lieux tenus'],
+  [{ sorte: 'bien' }, 4, 'Mines à prendre'],
 ];
 
 function Legende({ moi, heros, enBas }: { moi: PlayerId; heros: HeroInstance | null; enBas: boolean }): ReactElement {

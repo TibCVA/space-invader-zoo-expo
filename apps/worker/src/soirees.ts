@@ -15,7 +15,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { applyCommand, classementDesConquerants, conquete, createGame, soireeDe, type FactionId, type GameState, type NatureDeConquete, type PlayerId, type StartKey } from '@auvergne/engine';
 import { BOT_PROFILE_IDS, resetBotMemory, runBotTurn, type BotProfileId } from '@auvergne/bots';
 
-import { brancher, carteNumero, option } from './cartes.js';
+import { DE_SOIREE, brancher, carteNumero, option } from './cartes.js';
 import { DEFAULT_OPTIONS, buildSetup } from './simulate.js';
 import { moyenne, pourcent } from './tableau.js';
 
@@ -52,12 +52,12 @@ interface Soiree {
 const ECART_NET = 10;
 
 function jouer(o: { graine: number; rotation: number; maisons: number; profils: readonly BotProfileId[]; immobile: boolean; joueur: boolean }): Soiree {
-  const carte = carteNumero(6);
+  const carte = carteNumero(DE_SOIREE);
   brancher(carte);
   resetBotMemory();
   const t0 = Date.now();
   const world = carte.buildWorld(o.graine);
-  const setup = buildSetup({ ...DEFAULT_OPTIONS, seed: o.graine, players: o.maisons, profiles: o.profils, rotation: o.rotation, carte: 6, duration: 'eclair', victory: 'conquerant' });
+  const setup = buildSetup({ ...DEFAULT_OPTIONS, seed: o.graine, players: o.maisons, profiles: o.profils, rotation: o.rotation, carte: DE_SOIREE, duration: 'eclair', victory: 'conquerant' });
   if (o.joueur) setup.players[0]!.kind = 'humain';
   let state: GameState = createGame(setup, world);
   const fige = o.immobile ? setup.players[0]!.id : null;

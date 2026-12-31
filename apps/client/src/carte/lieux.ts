@@ -68,20 +68,20 @@ const seul = (m: string, t: number, haut: number, plus: Partial<Lieu> = {}, h = 
 
 /** Un gisement, une silhouette : la grange aux grumes, les blocs à ciel ouvert, la tour du péage, la galerie de fer. */
 const MINES: Record<string, Lieu> = {
-  bois: { pieces: [{ m: 'ferme-1', t: 1.4, r: 0.25, x: -0.12, z: -0.2 }, { m: 'ressource-bois', t: 0.8, x: 0.52, z: 0.38 }, { m: 'ressource-bois', t: 0.62, x: -0.28, z: 0.58, r: 0.7 }], haut: 1.2, drapeau: [-0.72, 0, 0.4], fumee: [-0.3, 0.75, -0.3] },
-  granit: { pieces: [{ m: 'rocher-2', t: 1.35, z: -0.2 }, { m: 'rocher-0', t: 0.75, x: -0.55, z: 0.35, r: 0.4 }, { m: 'ressource-granit', t: 0.72, x: 0.45, z: 0.45 }], haut: 1.25, drapeau: [-0.2, 0, 0.62] },
+  bois: { pieces: [{ m: 'ferme-1', t: 1.4, r: 0.25, x: -0.12, z: -0.2 }, { m: 'ressource-bois', t: 0.62, x: 0.5, z: 0.3 }, { m: 'ressource-bois', t: 0.46, x: -0.28, z: 0.42, r: 0.7 }], haut: 1.2, drapeau: [-0.72, 0, 0.4], fumee: [-0.3, 0.75, -0.3] },
+  granit: { pieces: [{ m: 'rocher-2', t: 1.35, z: -0.2 }, { m: 'rocher-0', t: 0.75, x: -0.55, z: 0.35, r: 0.4 }, { m: 'ressource-granit', t: 0.52, x: 0.45, z: 0.4 }], haut: 1.25, drapeau: [-0.2, 0, 0.62] },
   fer: { pieces: [{ m: 'mine', t: 1.2, r: -0.2, z: -0.1 }, { m: 'ressource-fer', t: 0.5, x: 0.45, z: 0.45 }], haut: 1.2, drapeau: [-0.52, 0, 0.35] },
   sel: { pieces: [{ m: 'halle-sel', t: 1.3, r: 0.25, z: -0.1 }, { m: 'ressource-sel', t: 0.5, x: 0.45, z: 0.48 }], haut: 1.1, drapeau: [-0.55, 0, 0.35] },
   essence: { pieces: [{ m: 'ermitage-source', t: 1.25, r: 0.2, z: -0.1 }, { m: 'ressource-essence', t: 0.45, x: 0.45, z: 0.48 }], haut: 1.1, drapeau: [-0.55, 0, 0.35] },
-  filDor: { pieces: [{ m: 'granit-atelier-fildor', t: 1.35, r: 0.2, z: -0.1 }, { m: 'ressource-filDor', t: 0.42, x: 0.45, z: 0.48 }], haut: 1.1, drapeau: [-0.55, 0, 0.35] },
-  ecus: { pieces: [{ m: 'tour-3', t: 1.95, h: true, z: -0.15 }, { m: 'ressource-ecus', t: 0.62, x: 0.5, z: 0.45 }], haut: 2, drapeau: [-0.55, 0, 0.35] },
+  filDor: { pieces: [{ m: 'granit-atelier-fildor', t: 1.35, r: 0.2, z: -0.1 }, { m: 'ressource-filDor', t: 0.32, x: 0.42, z: 0.4 }], haut: 1.1, drapeau: [-0.55, 0, 0.35] },
+  ecus: { pieces: [{ m: 'tour-3', t: 1.95, h: true, z: -0.15 }, { m: 'ressource-ecus', t: 0.36, x: 0.4, z: 0.28 }], haut: 2, drapeau: [-0.55, 0, 0.35] },
 };
 
 /** Les Trois Rochers : trois silhouettes qu'on ne confond ni entre elles, ni avec le décor. */
 const ROCHERS: readonly Lieu[] = [
   { pieces: [{ m: 'aiguille-2', t: 2.1, h: true, z: -0.15 }, { m: 'rocher-1', t: 0.75, x: 0.62, z: 0.35, r: 0.4 }, { m: 'fougere-1', t: 0.45, x: -0.6, z: 0.45 }], haut: 2.3 },
   { pieces: [{ m: 'rocher-3', t: 1.9, z: -0.15 }, { m: 'croix-1', t: 0.95, h: true, x: 0.72, z: 0.4 }, { m: 'rocher-0', t: 0.6, x: -0.72, z: 0.45, r: 0.5 }], haut: 1.9 },
-  { pieces: [{ m: 'aiguille-4', t: 1.8, h: true, z: -0.2 }, { m: 'ressource-filDor', t: 0.6, x: 0.5, z: 0.5 }, { m: 'ressource-ecus', t: 0.55, x: -0.5, z: 0.5 }], haut: 2 },
+  { pieces: [{ m: 'aiguille-4', t: 1.8, h: true, z: -0.2 }, { m: 'rocher-0', t: 0.6, x: 0.55, z: 0.45, r: 0.3 }, { m: 'fougere-1', t: 0.45, x: -0.55, z: 0.45 }], haut: 2 },
 ];
 const VIEUX_CHENE: Lieu = { pieces: [{ m: 'hetre-2', t: 2.3, h: true, z: -0.2 }, { m: 'souche-1', t: 0.6, x: -0.65, z: 0.45 }, { m: 'croix-3', t: 0.7, h: true, x: 0.6, z: 0.5 }], haut: 2.4 };
 
@@ -156,9 +156,9 @@ function plan(o: MapObject, faction: FactionId, bati: readonly string[]): Lieu {
     case 'sceau':
       return seul('sceau', 1.35, 1.5, { drapeau: [-0.4, 0, 0.35] }, true);
     case 'maison_tresor':
-      return seul('maison-tresor', 2.1, 1.9);
+      return seul('maison-tresor', 2.1, 1.9, { drapeau: [-0.95, 0, 0.75] });
     case 'belvedere':
-      return seul('belvedere', 1.6, 1.75, {}, true);
+      return seul('belvedere', 1.6, 1.75, { drapeau: [-0.6, 0, 0.4] }, true);
     case 'source':
       return seul('source', 1.05, 0.9);
     case 'quete':

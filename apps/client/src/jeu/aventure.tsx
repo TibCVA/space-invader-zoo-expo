@@ -1,9 +1,10 @@
 /** L'écran de campagne : ressources, héros, mini-carte, fiches, fin de tour. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { anecdoteDe, BUILDINGS, CREATURES, HEROES } from '@auvergne/content';
-import { HERO_RECALL_COST, armyPower, computePath, canBuild, dayOf, heroStats, joursAvantLaFin, peuventSEchanger, sermentEnCours, playerIncomeOf, regles, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
+import { HERO_RECALL_COST, armyPower, computePath, canBuild, dayOf, etatDuLieu, heroStats, joursAvantLaFin, peuventSEchanger, sermentEnCours, playerIncomeOf, regles, sameCoord, weatherName, weatherStory, weekOf, weekSummary, forecastSentence } from '@auvergne/engine';
 import type { ArmyStack, GameState, HeroInstance, HeroUid, MapObject, PlayerId, ResourceKey, Resources, TownState, TownUid, WorldMap } from '@auvergne/engine';
-import type { Cible } from '../carte/aventure.js';
+import type { Cible, Touche } from '../carte/aventure.js';
+import { etatEnMots } from '../logique/etat-en-mots.js';
 import { sonner, Armee, Bouton, bulle, cacherBulle, couleurDe, Creature, Fanion, fenetreOuverte, Icon, Icone, imgCreature, imgHeros, Jauge, NOMS_RESSOURCES, Portrait, Ressource, RESSOURCES, style } from '../ui/bases.js';
 import { magasin, useTelephone, utiliser } from '../ui/magasin.js';
 import { reseauDepuisLaBorne } from '../screens/bornes.js';
@@ -12,8 +13,9 @@ import { nombre, pluriel } from '../screens/format.js';
 import { herosDisponibles, prochainHeros } from '../screens/heros-actions.js';
 import { revisiteDe } from '../screens/visite.js';
 import { annulerChemin, confirmerChemin, dispatch, effacerNotice, previsualiserChemin, selectionner, useApp } from '../state/store.js';
-import type { Selection } from '../state/types.js';
+import type { PathPreview, Selection } from '../state/types.js';
 import { Echange } from './echange.js';
+import { Pancartes } from './pancartes.js';
 import { FicheHeros, Grimoire, Niveau } from './heros.js';
 import { connaitEnBas, Echelle, GrandeCarte, MiniCarte } from './minicarte.js';
 import { AlerteAssaut } from './remparts.js';
@@ -50,14 +52,14 @@ export function EcranAventure(): ReactElement | null {
   const telephone = useTelephone();
 
   /* clics sur la carte */
-  const etat = useRef({ g, moi, sel, chemin, occupe, cibler, vise });
-  etat.current = { g, moi, sel, chemin, occupe, cibler, vise };
+  const etat = useRef({ g, monde, moi, sel, chemin, occupe, cibler, vise });
+  etat.current = { g, monde, moi, sel, chemin, occupe, cibler, vise };
   useEffect(() => {
     const c = regie().carte;
     if (!c) return;
-    c.evenements.clic = (q, bouton) => {
+    c.evenements.clic = (q, bouton, ou) => {
       ouvrirTiroir('');
-      surClic(q, bouton, etat.current, viser, setVolet, setCibler);
+      surClic(auBut(q, ou, etat.current), bouton, etat.current, viser, setVolet, setCibler);
     };
     let dernier = '';
     c.evenements.survol = (q, x, y) => {
@@ -85,6 +87,27 @@ export function EcranAventure(): ReactElement | null {
     if (!jeu || !monde || !h || !but || deja || o || h.owner !== j || jeu.activePlayer !== j || jeu.phase !== 'aventure') return;
     if (computePath(monde, jeu, h, but)?.path.length) previsualiserChemin(h.uid, but);
   }, [enRoute, g?.turn, g?.activePlayer, monde, occupe]);
+
+  /* Alt : le nom de tout ce que l'on voit, tant qu'on la tient */
+  const [nommer, setNommer] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    const lacher = (): void => setNommer(false);
+    const alt = (e: KeyboardEvent): void => {
+      if (e.key !== 'Alt' || fenetreOuverte()) return;
+      e.preventDefault();
+      if (!e.repeat) setNommer(e.type === 'keydown');
+    };
+    addEventListener('keydown', alt);
+    addEventListener('keyup', alt);
+    addEventListener('blur', lacher);
+    return () => {
+      removeEventListener('keydown', alt);
+      removeEventListener('keyup', alt);
+      removeEventListener('blur', lacher);
+      lacher();
+    };
+  }, [visible]);
 
   /* clavier */
   useEffect(() => {
@@ -143,7 +166,7 @@ export function EcranAventure(): ReactElement | null {
           document.getElementById('fin-du-tour')?.click();
           break;
         case ' ':
-          if (h) agirSurPlace(jeu, h);
+          if (h && monde) agirSurPlace(jeu, monde, h);
           e.preventDefault();
           break;
         default:
@@ -174,6 +197,7 @@ export function EcranAventure(): ReactElement | null {
           <Icone nom="menu" titre="Menu" aide="Sauvegarder, options, retour à l’accueil." onClick={() => setVolet('menu')} />
           <Icone nom="banniere" titre="Royaume" touche="R" aide="Vos cités, vos héros, vos revenus et vos rivaux." onClick={() => setVolet('royaume')} />
           <Icone nom="parchemin" titre="Quêtes et journal" touche="J" aide="Les Trois Rochers, le Trésor de Cervières, et tout ce qui s’est passé." onClick={() => setVolet('journal')} />
+          <Icone id="bouton-nommer" nom="information" titre="Tout nommer" touche="Alt" presse={nommer} aide="Le nom de chaque lieu en vue, et ce qu’il y reste à faire." onClick={() => setNommer((n) => !n)} />
           {telephone ? (
             <>
               <Icone id="bouton-carte" nom="carte" titre="Carte du pays" aide="Châteaux, héros et combats des terres connues." onClick={() => setVolet('carte')} />
@@ -200,11 +224,12 @@ export function EcranAventure(): ReactElement | null {
             })}
           </div>
         </aside>
-        {mien ? <BarreHeros g={g} h={mien} aMoi={aMoi && !occupe} chemin={chemin?.hero === mien.uid ? chemin : null} ouvrir={setVolet} telephone={telephone} /> : tombe ? <BarreVaincu g={g} h={tombe} aMoi={aMoi && !occupe} /> : null}
+        {mien ? <BarreHeros g={g} monde={monde} h={mien} aMoi={aMoi && !occupe} chemin={chemin?.hero === mien.uid ? chemin : null} ouvrir={setVolet} telephone={telephone} /> : tombe ? <BarreVaincu g={g} h={tombe} aMoi={aMoi && !occupe} /> : null}
         <FinDuTour g={g} moi={moi} occupe={occupe} attente={attente} table={enLigne ? () => setVolet('table') : null} />
-        {vise ? <Carnet g={g} monde={monde} moi={moi} h={mien} vise={vise} fermer={() => viser(null)} /> : null}
+        {vise ? <Carnet g={g} monde={monde} moi={moi} h={mien} chemin={chemin?.hero === mien?.uid ? chemin : null} vise={vise} fermer={() => viser(null)} /> : null}
         {cibler ? <div className="consigne">Choisissez une destination sur la carte, ou appuyez sur Échap.</div> : null}
       </div>
+      {nommer ? <Pancartes g={g} monde={monde} moi={moi} h={mien} telephone={telephone} /> : null}
       <Etiquette g={g} moi={moi} monde={monde} h={mien} vise={vise} />
       {volet === 'heros' && mien ? <FicheHeros uid={mien.uid} fermer={() => setVolet(null)} /> : null}
       {volet === 'sorts' && mien ? <Grimoire uid={mien.uid} fermer={() => setVolet(null)} viser={setCibler} /> : null}
@@ -266,19 +291,41 @@ function franchir(cite: TownUid): void {
 /** Un héros posé sur une échelle peut la reprendre : on le dit avec le bon verbe. */
 const gesteDuPassage = (o: MapObject): string | null => (o.data['portail'] ? (o.uid.startsWith('P_') ? 'Descendre' : 'Remonter') : null);
 
-function agirSurPlace(g: GameState, h: HeroInstance): void {
-  const o = Object.values(g.objects).find((x) => sameCoord(x.entrance, h.at) && revisiteDe(g, h, x).possible);
+function agirSurPlace(g: GameState, monde: WorldMap, h: HeroInstance): void {
+  const o = Object.values(g.objects).find((x) => sameCoord(x.entrance, h.at) && revisiteDe(g, h, x, monde).possible);
   if (o) dispatch({ type: 'HeroInteract', hero: h.uid, object: o.uid });
 }
 
+/** La route que l'on a tracée, et le jour de chacun de ses pas. */
+type Route = Readonly<PathPreview>;
+const joursDe = (r: Route | null): number => (r ? (r.days.at(-1) ?? 0) + 1 : 0);
+
 interface Etat {
   g: GameState | null;
+  monde: WorldMap | null;
   moi: PlayerId | null;
   sel: Selection | null;
-  chemin: { hero: string; to: { col: number; row: number } } | null;
+  chemin: Route | null;
   occupe: boolean;
   cibler: string | null;
   vise: Regarde | null;
+}
+
+/** À combien de points d'écran du but un second toucher compte encore : le doigt vise large, la souris juste. */
+const VISEE = { doigt: 32, souris: 13 } as const;
+
+/**
+ * Le second toucher confirme la route : tombé juste à côté du but, il le confirme quand même. Mais s'il désigne autre
+ * chose, un lieu, un héros, c'est de cela qu'il s'agit.
+ */
+function auBut(q: Cible, ou: Touche, { g, chemin }: Etat): Cible {
+  const c = regie().carte;
+  if (!g || !chemin || !c || q.objet || q.heros || sameCoord(chemin.to, q.case) || !c.sousLesYeux(chemin.to)) return q;
+  const but = c.ecran(c.point(chemin.to));
+  const voisine = c.ecran(c.point({ ...chemin.to, col: chemin.to.col + 1 }));
+  if (!but || !voisine) return q;
+  const loin = Math.min(ou.doigt ? VISEE.doigt : VISEE.souris, Math.hypot(voisine.x - but.x, voisine.y - but.y) * 0.95);
+  return Math.hypot(ou.x - but.x, ou.y - but.y) <= loin ? { ...q, case: chemin.to } : q;
 }
 
 function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) => void, volet: (v: Volet) => void, setCibler: (s: string | null) => void): void {
@@ -337,7 +384,7 @@ function surClic(q: Cible, bouton: number, e: Etat, viser: (r: Regarde | null) =
   viser(regarde);
   if (sameCoord(mien.at, q.case)) {
     annulerChemin();
-    if (q.objet) agirSurPlace(g, mien);
+    if (q.objet && e.monde) agirSurPlace(g, e.monde, mien);
     return;
   }
   sonner('clic');
@@ -636,13 +683,13 @@ function BarreVaincu({ g, h, aMoi }: { g: GameState; h: HeroInstance; aMoi: bool
   );
 }
 
-function BarreHeros({ g, h, aMoi, chemin, ouvrir, telephone }: { g: GameState; h: HeroInstance; aMoi: boolean; telephone: boolean; chemin: { days: readonly number[]; path: readonly unknown[]; reachableToday: number } | null; ouvrir: (v: Volet) => void }): ReactElement {
+function BarreHeros({ g, monde, h, aMoi, chemin, ouvrir, telephone }: { g: GameState; monde: WorldMap; h: HeroInstance; aMoi: boolean; telephone: boolean; chemin: Route | null; ouvrir: (v: Volet) => void }): ReactElement {
   const d = HEROES[h.def];
   const s = heroStats(g, h);
-  const ici = Object.values(g.objects).find((o) => sameCoord(o.entrance, h.at) && revisiteDe(g, h, o).possible);
+  const ici = Object.values(g.objects).find((o) => sameCoord(o.entrance, h.at) && revisiteDe(g, h, o, monde).possible);
   const passage = ici && gesteDuPassage(ici);
   const parole = utiliser(regie().etat, (e) => e.parole);
-  const jours = chemin ? (chemin.days.at(-1) ?? 0) + 1 : 0;
+  const jours = joursDe(chemin);
   const ouverte = utiliser(tiroirs, (t) => t.ouvert === 'troupe') && telephone;
   return (
     <div className="tuile barre-heros" id="barre-heros" ref={mesurerBarre}>
@@ -663,9 +710,9 @@ function BarreHeros({ g, h, aMoi, chemin, ouvrir, telephone }: { g: GameState; h
       {telephone ? null : <Armee piles={h.army} />}
       <div className="actions">
         {telephone ? <BoutonTroupe h={h} /> : null}
-        <Icone id="bouton-partir" nom="pas" titre={chemin ? `En route ! ${jours > 1 ? `(${jours} jours)` : '(aujourd’hui)'}` : 'En route'} touche="Entrée" aide={chemin ? 'Ou cliquez une seconde fois sur la destination.' : 'Cliquez d’abord une destination sur la carte.'} inactif={!chemin || !aMoi} presse={Boolean(chemin)} onClick={partir} />
+        <Icone id="bouton-partir" nom="pas" point={jours > 1 ? `${jours} j` : null} titre={chemin ? `En route ! ${jours > 1 ? `(${jours} jours)` : '(aujourd’hui)'}` : 'En route'} touche="Entrée" aide={chemin ? 'Ou cliquez une seconde fois sur la destination.' : 'Cliquez d’abord une destination sur la carte.'} inactif={!chemin || !aMoi} presse={Boolean(chemin)} onClick={partir} />
         <Icone nom="livre" titre="Grimoire" touche="G" aide="Les sorts à lancer sur la carte." onClick={() => ouvrir('sorts')} />
-        <Icone nom="oeil" titre={passage ? `${passage} par ${nomDuLieu(ici!)}` : ici ? `Agir ici : ${nomDuLieu(ici)}` : 'Agir sur place'} touche="Espace" aide={passage ? 'Reprendre ce passage, sans bouger d’un pas.' : ici ? 'Interagir de nouveau avec ce lieu.' : 'Rien à faire là où se tient le héros.'} inactif={!ici || !aMoi} presse={Boolean(passage)} onClick={() => agirSurPlace(g, h)} />
+        <Icone nom="oeil" titre={passage ? `${passage} par ${nomDuLieu(ici!)}` : ici ? `Agir ici : ${nomDuLieu(ici)}` : 'Agir sur place'} touche="Espace" aide={passage ? 'Reprendre ce passage, sans bouger d’un pas.' : ici ? 'Interagir de nouveau avec ce lieu.' : 'Rien à faire là où se tient le héros.'} inactif={!ici || !aMoi} presse={Boolean(passage)} onClick={() => agirSurPlace(g, monde, h)} />
         <Icone nom="bouclier" titre="Fiche du héros" touche="I" aide="Caractéristiques, artefacts, compétences, armée." onClick={() => ouvrir('heros')} />
       </div>
       {ouverte ? (
@@ -763,7 +810,7 @@ function ficheDe(g: GameState, monde: WorldMap, moi: PlayerId, h: HeroInstance |
   return { f: t ? ficheDeLaCite(g, t, r) : ficheDuLieu(g, o, r), image: imageDuLieu(o), objet: o };
 }
 
-function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: WorldMap; moi: PlayerId; h: HeroInstance | null; vise: Regarde; fermer: () => void }): ReactElement | null {
+function Carnet({ g, monde, moi, h, chemin, vise, fermer }: { g: GameState; monde: WorldMap; moi: PlayerId; h: HeroInstance | null; chemin: Route | null; vise: Regarde; fermer: () => void }): ReactElement | null {
   const x = ficheDe(g, monde, moi, h, vise);
   const boite = useRef<HTMLDivElement>(null);
   /* le temps d'un double toucher, la fiche laisse passer le doigt ; ensuite seulement la carte s'écarte */
@@ -783,13 +830,19 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
   const { f, image, objet } = x;
   const st = sousTitreDe(f);
   const bornes = objet?.kind === 'borne' ? reseauDepuisLaBorne(g, h, objet) : null;
-  const revient = objet && h && g.activePlayer === moi ? revisiteDe(g, h, objet).possible : false;
+  const revient = objet && h && g.activePlayer === moi ? revisiteDe(g, h, objet, monde).possible : false;
   const cite = objet && (objet.kind === 'ville' || objet.kind === 'village') ? g.towns[String(objet.data['townUid'])] : null;
   const vrai = objet ? anecdoteDe(f.titre) : null;
   const guette = Boolean(objet?.kind === 'garde' && h && h.owner === moi && regles(g).aguets && armyPower(objet.guard ?? []) > armyPower(h.army));
   const vu = vise.quoi === 'heros' ? g.heroes[vise.uid] : null;
   const cousin = vu && h && vu.owner === moi && vu.uid !== h.uid && g.activePlayer === moi ? vu : null;
   const voisins = Boolean(cousin && h && peuventSEchanger(g, h, cousin));
+  const juge = objet ? etatDuLieu(g, monde, objet, moi, h) : null;
+  const etat = objet && !cite ? etatEnMots(g, objet, juge, h?.uid ?? null) : null;
+  /* la route mène ici : partir se fait aussi d'ici, sans avoir à viser la case une seconde fois */
+  const but = objet?.entrance ?? vu?.at;
+  const mene = chemin && but && !cousin && cite?.owner !== moi && sameCoord(chemin.to, but) ? joursDe(chemin) : 0;
+  const combat = Boolean((juge?.garde && juge.de !== moi) || (vu && vu.owner !== moi));
   return (
     <div className="tuile fiche" ref={boite} style={posee ? undefined : { pointerEvents: 'none' }}>
       <button type="button" className="fermer" aria-label="Fermer" onClick={fermer}>
@@ -801,6 +854,12 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
       {f.proprietaire ? (
         <div className="petit" style={{ marginTop: 4 }}>
           <Fanion de={f.proprietaire.id} /> {f.proprietaire.id === moi ? 'À vous' : f.proprietaire.nom}
+        </div>
+      ) : null}
+      {etat && !(f.proprietaire && !etat.suite) ? (
+        <div className="etat-lieu">
+          {f.proprietaire ? null : <span className={`puce ${etat.ton}`}>{etat.mot}</span>}
+          {etat.suite ? <span className="petit doux">{etat.suite}</span> : null}
         </div>
       ) : null}
       {f.difficulte && f.difficulte !== 'inconnue' ? (
@@ -866,6 +925,11 @@ function Carnet({ g, monde, moi, h, vise, fermer }: { g: GameState; monde: World
             <Bouton taille="mini" icone="cite" onClick={() => regie().allerEnCite(cite.uid)}>Voir la cité</Bouton>
           </>
         ) : null}
+        {mene ? (
+          <Bouton id="y-aller" taille="mini" genre="or" icone={combat ? 'combat' : 'pas'} onClick={() => { fermer(); partir(); }}>
+            {combat ? 'À l’attaque' : 'Y aller'} · {mene > 1 ? `${mene} jours` : 'aujourd’hui'}
+          </Bouton>
+        ) : null}
         {revient && objet ? (
           <Bouton taille="mini" genre="or" onClick={() => h && dispatch({ type: 'HeroInteract', hero: h.uid, object: objet.uid })}>
             {gesteDuPassage(objet) ?? 'Interagir'}
@@ -893,12 +957,20 @@ function Etiquette({ g, moi, monde, h, vise }: { g: GameState; moi: PlayerId; mo
   const x = ficheDe(g, monde, moi, h, e.q.heros ? { quoi: 'heros', uid: e.q.heros.uid } : { quoi: 'objet', uid: e.q.objet!.uid });
   if (!x) return null;
   const { f } = x;
+  const o = e.q.heros ? null : g.objects[e.q.objet!.uid];
+  const etat = o ? etatEnMots(g, o, etatDuLieu(g, monde, o, moi, h), h?.uid ?? null) : null;
   return (
     <div className="bulle" style={{ transform: `translate(${Math.min(innerWidth - 300, e.x + 18)}px,${Math.min(innerHeight - 130, e.y + 20)}px)`, maxWidth: 280 }}>
       <strong>{f.titre}</strong>
       {sousTitreDe(f) ? <div className="petit doux">{sousTitreDe(f)}</div> : null}
       {f.piles.length ? <div className="petit">{f.piles.slice(0, 3).map((p) => `${p.quantite} ${p.nom}`).join(', ')}</div> : null}
       {f.difficulte && f.difficulte !== 'inconnue' ? <span className={`puce ${TONS_DIFFICULTE[f.difficulte]}`}>{LIBELLES_DIFFICULTE[f.difficulte]}</span> : null}
+      {etat && !(etat.mot === 'Gardé' && f.difficulte) ? (
+        <div className="etat-lieu">
+          <span className={`puce ${etat.ton}`}>{etat.mot}</span>
+          {etat.suite ? <span className="petit doux">{etat.suite}</span> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -15,7 +15,8 @@ import { applyCommand, chooseCombatAction, createGame, hashState, type Command, 
 import { BOT_PROFILE_IDS, jouerTour, resetBotMemory, type BotProfileId, type Defense } from '@auvergne/bots';
 import { deserializeState, serializeState } from '@auvergne/protocol';
 
-import { DU_JOUR, brancher, carteNumero, option } from './cartes.js';
+import { estCarteDeSoiree } from '@auvergne/map';
+import { DE_SOIREE, DU_JOUR, brancher, carteNumero, option } from './cartes.js';
 import { DEFAULT_OPTIONS, buildSetup } from './simulate.js';
 import { moyenne } from './tableau.js';
 
@@ -57,7 +58,7 @@ function jouer(o: { carte: number; graine: number; rotation: number; maisons: nu
   brancher(carte);
   resetBotMemory();
   const world = carte.buildWorld(o.graine);
-  const setup = buildSetup({ ...DEFAULT_OPTIONS, seed: o.graine, players: o.maisons, profiles: o.profils, rotation: o.rotation, carte: o.carte, ...(o.carte === 6 ? { duration: 'eclair' as const, victory: 'conquerant' as const } : {}) });
+  const setup = buildSetup({ ...DEFAULT_OPTIONS, seed: o.graine, players: o.maisons, profiles: o.profils, rotation: o.rotation, carte: o.carte, ...(estCarteDeSoiree(carte.MAP_VERSION) ? { duration: 'eclair' as const, victory: 'conquerant' as const } : {}) });
   const lui = setup.players[0]!;
   const moi: PlayerId = lui.id;
   lui.kind = 'humain';
@@ -176,7 +177,7 @@ const args = process.argv.slice(2);
 if (args[0] === 'lire') {
   bilan(args.slice(1).flatMap((f) => readFileSync(f, 'utf8').trim().split('\n').map((x) => JSON.parse(x) as Releve)));
 } else {
-  const carte = Number(option(args, 'carte') ?? 6);
+  const carte = Number(option(args, 'carte') ?? DE_SOIREE);
   const maisons = Number(option(args, 'maisons') ?? 3);
   const jours = Number(option(args, 'jours') ?? (carte === DU_JOUR ? 56 : 36));
   const de = Number(option(args, 'de') ?? 0);

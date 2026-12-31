@@ -1,12 +1,14 @@
 /**
- * La carte que mesure un outil : `--carte 4` (113 × 184), `--carte 5` (160 × 262), `--carte 6` (97 × 83, une soirée)
- * ou `--carte 7` (la grande et son souterrain) ; sans rien, celle du jour.
+ * La carte que mesure un outil : `--carte 4` (113 × 184), `--carte 5` (160 × 262), `--carte 6` (97 × 83, une soirée),
+ * `--carte 7` (la grande et son souterrain), et leurs versions aérées, `--carte 8` et `--carte 9` ; sans rien, celle du jour.
  */
 import * as petite from '@auvergne/map';
 import * as grande from '@auvergne/map/grande/index';
 import * as soiree from '@auvergne/map/soiree/index';
 import * as dessous from '@auvergne/map/dessous/index';
-import { CARTE_DU_JOUR } from '@auvergne/map/versions';
+import * as dessousAeree from '@auvergne/map/dessous/aeree';
+import * as soireeAeree from '@auvergne/map/soiree/aeree';
+import { CARTE_DE_SOIREE, CARTE_DU_JOUR } from '@auvergne/map/versions';
 import { linkEngineModules, type StartKey, type StartPosition, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 
@@ -20,11 +22,13 @@ export interface Carte {
   readonly integriteDesMurs?: typeof petite.integriteDesMurs;
 }
 
-const CARTES: readonly Carte[] = [petite, grande, soiree, dessous];
+const CARTES: readonly Carte[] = [petite, grande, soiree, dessous, dessousAeree, soireeAeree];
 const majeur = (version: string): number => Number.parseInt(version, 10);
 
 /** Le numéro de la carte des parties neuves. */
 export const DU_JOUR = majeur(CARTE_DU_JOUR);
+/** Celui des parties d'une soirée. */
+export const DE_SOIREE = majeur(CARTE_DE_SOIREE);
 
 export function carteNumero(numero: number): Carte {
   const c = CARTES.find((x) => majeur(x.MAP_VERSION) === numero);

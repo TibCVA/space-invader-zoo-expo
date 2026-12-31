@@ -6,10 +6,11 @@
  * trois maisons y trouvent la même chose à la même distance.
  */
 import { CELL_CACHE, CELL_BUILDABLE, CELL_ROAD, type MapObject, type WorldMap } from '@auvergne/engine';
+import { jeterLesPonts, rendreLesCours } from '../aerer.js';
 import { anchorList } from '../anchors.js';
 import { buildTerrain } from '../build.js';
 import { tracerEmbranchements } from '../embranchements.js';
-import { CELLS, COLS, T, idx } from '../grid.js';
+import { CELLS, COLS, ROWS, T, idx } from '../grid.js';
 import type { ObjectContext } from '../objects.js';
 import { START_POSITIONS as PAYS } from '../starts.js';
 import { FENETRE, atteintes, dansLaFenetre, fermerLeBord, scellerLesPoches } from './fenetre.js';
@@ -53,7 +54,8 @@ interface Bati {
   richesse: Record<Maison, number>;
 }
 
-function batir(graine: number): Bati {
+/** `aere` : la carte 9, où les lieux s'écartent ; sans lui, la carte 6 au bit près. */
+function batir(graine: number, aere: boolean): Bati {
   const base = buildTerrain();
   const ctx: ObjectContext = {
     terrain: base.terrain.slice(),
@@ -62,10 +64,11 @@ function batir(graine: number): Bati {
     slope: base.slope.slice(),
     region: base.region.slice(),
   };
+  if (aere) jeterLesPonts({ cols: COLS, rows: ROWS, ...ctx });
   const bord = fermerLeBord(ctx);
   const vu = atteintes(ctx, PAYS.arconsat.at);
   scellerLesPoches(ctx, vu);
-  const { lieux, richesse } = lieuxDeLaSoiree(ctx, vu, graine);
+  const { lieux, richesse } = lieuxDeLaSoiree(ctx, vu, graine, aere);
 
   for (let i = 0; i < CELLS; i++) {
     if (dansLaFenetre(i % COLS, Math.trunc(i / COLS))) continue;
@@ -73,6 +76,7 @@ function batir(graine: number): Bati {
     ctx.flags[i] = 0;
   }
   rentrerLesRoutes(ctx, lieux, bord);
+  if (aere) rendreLesCours({ cols: COLS, rows: ROWS, ...ctx }, lieux);
   tracerEmbranchements(ctx.terrain, ctx.flags, lieux);
 
   const objects = lieux.map((o) => ({ ...o, at: decouper(o.at), entrance: decouper(o.entrance), footprint: o.footprint.map(decouper) }));
@@ -97,16 +101,16 @@ function batir(graine: number): Bati {
   return { monde, richesse };
 }
 
-const cache = new Map<number, Bati>();
+const cache = new Map<string, Bati>();
 /** Mondes gardés : la partie en cours et quelques rejeux. */
 const CACHE_MAX = 4;
 
-function bati(graine: number): Bati {
-  const clef = graine >>> 0;
+export function bati(graine: number, aere = false): Bati {
+  const clef = `${graine >>> 0}${aere ? ' aérée' : ''}`;
   let b = cache.get(clef);
   if (!b) {
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
-    b = batir(clef);
+    b = batir(graine >>> 0, aere);
     cache.set(clef, b);
   }
   return b;
