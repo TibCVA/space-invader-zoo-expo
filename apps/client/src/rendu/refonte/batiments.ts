@@ -1,4 +1,5 @@
-import type { BufferGeometry } from 'three';
+import { Color, type BufferGeometry } from 'three';
+import { CUIVRE_FADES } from './cuivre.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FicheBatie } from '../batisse.js';
 import { retenir } from '../communs.js';
@@ -27,9 +28,32 @@ for (const clan of ['granit', 'ermitage', 'fades']) {
 export const restaurer = (nom: string): boolean => catalogue.has(nom) && actif();
 const cache = new Map<string, Promise<BufferGeometry>>();
 
-/** Dans la copie fusionnée uniquement. Lavis froid sous les saillies, chaleur sur la taille
- * et les tuiles, bleus plus francs sur l'ardoise. Ne jamais teinter la couche des drapeaux. */
-function patiner(g: BufferGeometry): void {
+// La planche d'ardoise est elle-même bleue (moyenne RVB 77, 87, 102).
+// Les teintes sont stockées en racine de la couleur linéaire. Compenser le
+// fond pour obtenir le même cuivre que sur les tours du siège, même à l'ombre.
+const cuivre = new Color(CUIVRE_FADES);
+const ardoise = new Color(0x4d5766);
+const tons = {
+  granit: [.87, 1.02, 1.10],
+  ermitage: [.58, 1, .73],
+  fades: cuivre.toArray().map((v, i) => .72 * Math.sqrt(v / ardoise.toArray()[i]!)),
+  neutre: [1.24, 1, .75],
+};
+
+/** Les bâtiments partagés changent de toit à la fusion, selon le clan qui
+ * les reçoit. Les autres matières conservent l'habit de la cité. */
+export function toitCommun(g: BufferGeometry, clan?: string): number[] | undefined {
+  if (!g.userData.toitCommun) return;
+  return clan === 'granit' || clan === 'ermitage' || clan === 'fades' ? tons[clan] : tons.neutre;
+}
+
+/** Lavis dans la copie fusionnée uniquement. Les étoffes ne changent pas. */
+function patiner(nom: string, g: BufferGeometry): void {
+  const commun = nom.startsWith('cite-') || nom.startsWith('hotel-ville-');
+  g.userData.toitCommun = commun;
+  const fades = nom.startsWith('fades-');
+  const toit = fades ? tons.fades : nom.startsWith('granit-') ? tons.granit :
+    nom.startsWith('ermitage-') ? tons.ermitage : tons.neutre;
   const { position, normal, aSorte, aTeinte } = g.attributes;
   const t = aTeinte!.array;
   for (let i = 0; i < position!.count; i++) {
@@ -39,12 +63,19 @@ function patiner(g: BufferGeometry): void {
     const y = position!.getY(i), ciel = normal!.getY(i);
     const ombre = Math.max(0, -ciel) + Math.max(0, 1 - y * 1.5) * .48;
     const l = 1 + .055 * Math.max(0, ciel) - .11 * ombre;
-    const bleu = m === 6, pierre = m === 0 || m === 1;
+    if (m === 6) {
+      // Le vert porte la valeur du lavis, y compris sur les pièces déjà
+      // teintes en cuivre par l'atelier des Fades.
+      const valeur = t[p + 1]! * l * (fades ? 1.15 : 1);
+      for (let c = 0; c < 3; c++) t[p + c] = Math.min(255, Math.round(valeur * (commun ? 1 : toit[c]!)));
+      continue;
+    }
+    const pierre = m === 0 || m === 1;
     const chaud = m === 5 || m === 7 || m === 14 || m === 11;
-    const r = bleu ? .84 : chaud ? 1.1 : pierre ? 1.06 : 1;
-    const b = bleu ? 1.14 : chaud ? .87 : .97;
+    const r = chaud ? 1.1 : pierre ? 1.06 : 1;
+    const b = chaud ? .87 : .97;
     t[p] = Math.min(255, Math.round(t[p]! * r * l * (1 - .07 * ombre)));
-    t[p + 1] = Math.min(255, Math.round(t[p + 1]! * l * (bleu ? 1.02 : 1)));
+    t[p + 1] = Math.min(255, Math.round(t[p + 1]! * l));
     t[p + 2] = Math.min(255, Math.round(t[p + 2]! * b * l * (1 + .08 * ombre)));
   }
 }
@@ -59,7 +90,7 @@ export async function restaurerBati(nom: string, f: FicheBatie, lire: (b: ArrayB
       if (couches.secours) throw new Error('Matières de secours');
       const g = mergeGeometries([socle, relief]);
       if (!g) throw new Error('Raccord impossible');
-      patiner(g);
+      patiner(nom, g);
       g.computeBoundingBox();
       g.computeBoundingSphere();
       return achever(nom, g, f.v);

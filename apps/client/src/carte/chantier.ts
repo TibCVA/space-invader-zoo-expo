@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { FactionId } from '@auvergne/engine';
 import type { CleEffet } from '../landing/audio-bridge.js';
+import { toitCommun } from '../rendu/refonte/batiments.js';
 import { habillerCite } from '../rendu/refonte/pose.js';
 import { ficheBatie, geometrieBatie, reliefBati, matiereBatie, type FicheBatie, type PorteBatie } from '../rendu/batisse.js';
 import type { Particules } from '../rendu/particules.js';
@@ -54,6 +55,7 @@ function assemblerCite(lots: { p: Piece; g: THREE.BufferGeometry }[], sol: Sol, 
     const dy = sol(dx, dz) - 0.01;
     const tourner = (x: number, y: number, z: number): [number, number, number] => [(x * c + z * d) * k + dx, y * k + dy, (z * c - x * d) * k + dz];
     const [P, N, T, S, C] = (['position', 'normal', 'aToile', 'aSorte', 'aTeinte'] as const).map((n) => g.attributes[n]!.array) as [Float32Array, Int8Array, Int16Array, Uint8Array, Uint8Array];
+    const toit = toitCommun(g, p.habit);
     const n = g.attributes['position']!.count;
     for (let j = 0; j < n; j++) {
       const [a, b] = [j * 3, j * 4];
@@ -66,7 +68,7 @@ function assemblerCite(lots: { p: Piece; g: THREE.BufferGeometry }[], sol: Sol, 
       nor[r] = u * c + w * d;
       nor[r + 1] = N[b + 1]!;
       nor[r + 2] = w * c - u * d;
-      const v = p.habit && HABITS[p.habit]?.[S[b]!];
+      const v = toit && S[b] === 6 ? toit : p.habit && HABITS[p.habit]?.[S[b]!];
       for (let e = 0; e < 3; e++) teinte[r + e] = v ? Math.min(255, C[b + e]! * v[e]!) : C[b + e]!;
       sorte.set(S.subarray(b, b + 3), r);
       /* le balancement est en unités du modèle : il rapetisse avec lui */
