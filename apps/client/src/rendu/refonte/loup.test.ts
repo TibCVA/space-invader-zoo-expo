@@ -55,6 +55,21 @@ it.each([volume, gouache])('repose le loup habituel si %s manque', async (absent
   loup.liberer();
 });
 
+it('prend le loup d’avance : la première meute ne redemande rien', async () => {
+  adresse('');
+  const { devancerLoup } = await import('./figures.js');
+  const { Creature } = await import('../creature.js');
+  const recevoir = vi.fn(async (url: string) => new Response(lire(url)));
+  vi.stubGlobal('fetch', recevoir);
+  vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(toileFactice());
+  await devancerLoup();
+  expect(recevoir.mock.calls.map(([url]) => url)).toEqual([volume, leger]);
+  const loup = await Creature.creer(nom, morphologie(nom), true);
+  expect(loup.groupe.getObjectByProperty('isSkinnedMesh', true)).toBeDefined();
+  expect(recevoir).toHaveBeenCalledTimes(2);
+  loup.liberer();
+});
+
 it('charge le vrai volume sans image embarquée, court à quatre pattes et referme les crocs sur le coup', async () => {
   adresse();
   const { Creature } = await import('../creature.js');

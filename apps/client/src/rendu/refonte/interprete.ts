@@ -3,6 +3,7 @@ import { vue } from '../communs.js';
 import { DUREES, type Geste, type Morphologie, type Troupe } from '../figurine.js';
 import { alleger } from './allege.js';
 import { chargerFigure } from './atelier.js';
+export { volumeDuLoup } from './atelier.js';
 import { poser } from './gestes.js';
 
 type Uniformes = Record<'livree' | 'contour' | 'eclat' | 'peint', THREE.IUniform<THREE.Vector4>> & { presence: THREE.IUniform<number> };

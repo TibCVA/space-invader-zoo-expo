@@ -110,12 +110,15 @@ async function formeDuLoup(volume: string): Promise<THREE.SkinnedMesh> {
   return peau;
 }
 
+const VOLUME_DU_LOUP = 'bois-noirs';
+/** Le volume du loup, gardé pour toute la page : la prise d'avance et la première meute demandent le même. */
+export const volumeDuLoup = (): Promise<THREE.SkinnedMesh> => retenir(formes, VOLUME_DU_LOUP, () => formeDuLoup(VOLUME_DU_LOUP));
+
 export async function chargerFigure(nom: string, horsCarte: boolean): Promise<THREE.SkinnedMesh> {
   const patron = nom !== 'granit_t3' && nom !== 'heros_paul' && nom !== 'ermitage_t3';
   const loup = loupEnJeu(nom);
-  const volume = loup ? 'bois-noirs' : nom;
   const [modele, t] = await Promise.all([
-    retenir(formes, volume, () => (loup ? formeDuLoup(volume) : forme(volume))),
+    loup ? volumeDuLoup() : retenir(formes, nom, () => forme(nom)),
     loup ? gouacheDuLoup() : retenir(toiles, nom, () => encre(nom, patron)),
   ]);
   const peau = clone(modele) as THREE.SkinnedMesh;

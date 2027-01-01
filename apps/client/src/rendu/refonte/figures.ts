@@ -23,6 +23,11 @@ if (loupEnJeu('ermitage_t3')) {
   void retenir(modules, 'figures', ouvrir).catch(() => { /* Le constructeur réessaiera. */ });
 }
 
+/** Pendant que le joueur lit le menu : le code du nouveau loup, puis son volume. Une panne se tait, la première meute redemandera. */
+export async function devancerLoup(): Promise<void> {
+  await (await retenir(modules, 'figures', ouvrir)).volumeDuLoup();
+}
+
 /** Le constructeur historique prend le relais, y compris si le code du pilote n'arrive pas. */
 export async function essayerFigure(nom: string, morpho: Morphologie, horsCarte: boolean): Promise<Troupe | null> {
   try {

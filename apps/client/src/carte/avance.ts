@@ -13,6 +13,8 @@ import { cavalier } from '../rendu/bestiaire.js';
 import { devancerForme } from '../rendu/creature.js';
 import { geometrieBatie, matiereBatie, NOMS_BATIS } from '../rendu/batisse.js';
 import { peinture } from '../rendu/figurine.js';
+import { devancerLoup } from '../rendu/refonte/figures.js';
+import { loupEnJeu } from '../rendu/refonte/loup.js';
 import type { Qualite } from '../rendu/qualite.js';
 import { chargerFeuillage } from './foret.js';
 import { chargerSols } from './terrain.js';
@@ -27,7 +29,7 @@ export async function devancerLaCarte(q: Qualite): Promise<void> {
   /* ce qui retient le rideau, puis les lieux, puis leurs gardes */
   await Promise.allSettled([chargerSols(q), chargerFeuillage(q)]);
   await Promise.allSettled([matiereBatie(), ...NOMS_BATIS.filter((n) => !RARES.test(n)).map(geometrieBatie)]);
-  await Promise.allSettled([...[...BETES, ...new Set(COMMUNS)].map((n) => peinture(n)), ...BETES.map(devancerForme)]);
+  await Promise.allSettled([...[...BETES, ...new Set(COMMUNS)].map((n) => peinture(n)), ...BETES.map((n) => (loupEnJeu(n) ? devancerLoup() : devancerForme(n)))]);
 }
 
 /** La carte est là, le joueur l'explore : on approche sa cité et le premier champ de bataille. */
