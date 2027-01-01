@@ -252,6 +252,8 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         throw new HttpError('stockage_indisponible', MESSAGES.stockageIndisponible);
       }
 
+      if (state.phase === 'termine') void ctx.classement.solo(request.identity, params.value.id);
+
       const apres = await listMeta(ctx, request.identity);
       return reply.code(plan.remplace ? 200 : 201).send({
         slot,

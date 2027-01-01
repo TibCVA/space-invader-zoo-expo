@@ -16,6 +16,7 @@
  *   parties/
  *     <CODE>.json            ← une partie en ligne entière
  *     <CODE>.monde.gz        ← la carte figée à son lancement
+ *   joueurs.json             ← noms, pays, appareils et parties comptées
  * ```
  *
  * La séparation descripteur / charge utile est ce qui rend l'écran
@@ -45,6 +46,7 @@ import {
   type StoredReplay,
   type StoredSave,
 } from './index.js';
+import { Registre, type LigneStockee, type RegistreEcrit, type StoredJoueur, type StoredResultat } from './joueurs.js';
 
 const META_SUFFIX = '.meta.json';
 const SAVE_SUFFIX = '.save.json';
@@ -76,6 +78,10 @@ export class FileStorage implements Storage {
 
   /** Le pouls des parties déjà lues : ce processus est le seul à les écrire. */
   private readonly pouls = new Map<string, PartyPulse>();
+
+  /** Le registre des joueurs, lu une fois : ce processus est le seul à l'écrire. */
+  private registre: Promise<Registre> | null = null;
+  private ecriture: Promise<unknown> = Promise.resolve();
 
   constructor(dataDir: string) {
     this.root = resolve(dataDir);
@@ -316,6 +322,54 @@ export class FileStorage implements Storage {
   async countParties(): Promise<number> {
     const names = await listDir(this.partiesDir());
     return names.filter((n) => n.endsWith('.json')).length;
+  }
+
+  /* ── Joueurs et classement ────────────────────────────────────────────── */
+
+  private joueursPath(): string {
+    return join(this.root, 'joueurs.json');
+  }
+
+  private ouvrirRegistre(): Promise<Registre> {
+    return (this.registre ??= readJson<RegistreEcrit>(this.joueursPath()).then((e) => new Registre(e)));
+  }
+
+  /** Change le registre, puis le recopie sur le disque, une écriture à la fois. */
+  private async inscrire<T>(f: (r: Registre) => Promise<T>): Promise<T> {
+    const r = await this.ouvrirRegistre();
+    const rendu = await f(r);
+    const suite = this.ecriture.then(() => writeAtomic(this.joueursPath(), JSON.stringify(r.ecrire())));
+    this.ecriture = suite.catch(() => undefined);
+    await suite;
+    return rendu;
+  }
+
+  async getJoueur(identite: string): Promise<StoredJoueur | null> {
+    return await (await this.ouvrirRegistre()).getJoueur(identite);
+  }
+
+  async putJoueur(identite: string, joueur: StoredJoueur): Promise<boolean> {
+    return await this.inscrire((g) => g.putJoueur(identite, joueur));
+  }
+
+  async lierAppareil(identite: string, joueur: string): Promise<boolean> {
+    return await this.inscrire((g) => g.lierAppareil(identite, joueur));
+  }
+
+  async deleteJoueur(joueur: string): Promise<void> {
+    return await this.inscrire((g) => g.deleteJoueur(joueur));
+  }
+
+  async putResultat(r: StoredResultat): Promise<void> {
+    await this.inscrire((g) => g.putResultat(r));
+  }
+
+  async listClassement(): Promise<LigneStockee[]> {
+    return await (await this.ouvrirRegistre()).listClassement();
+  }
+
+  async countJoueurs(): Promise<number> {
+    return await (await this.ouvrirRegistre()).countJoueurs();
   }
 
   /* ── Divers ───────────────────────────────────────────────────────────── */

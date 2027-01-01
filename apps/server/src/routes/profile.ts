@@ -1,9 +1,10 @@
 /**
  * Options du joueur : volumes, accessibilité, affichage, dernière partie.
  *
- * Aucune donnée personnelle n'est stockée — ni nom, ni adresse, ni
+ * Aucune donnée personnelle n'est stockée ici — ni nom, ni adresse, ni
  * identifiant tiers. Le profil est rattaché à l'identité anonyme du cookie et
- * ne contient que des préférences d'interface.
+ * ne contient que des préférences d'interface. Le nom et le pays du classement,
+ * eux, vivent à part (`routes/joueurs.ts`).
  *
  *  - `GET    /api/profil` — le profil, ou celui par défaut s'il n'existe pas ;
  *  - `PUT    /api/profil` — mise à jour partielle, fusionnée puis revalidée ;

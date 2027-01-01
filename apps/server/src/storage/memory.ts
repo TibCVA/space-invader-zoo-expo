@@ -21,6 +21,7 @@ import {
   type StoredReplay,
   type StoredSave,
 } from './index.js';
+import { Registre, type LigneStockee, type StoredJoueur, type StoredResultat } from './joueurs.js';
 
 interface Bucket {
   saves: Map<string, StoredSave>;
@@ -39,6 +40,7 @@ export class MemoryStorage implements Storage {
   private readonly parties = new Map<string, StoredParty>();
   private readonly mondes = new Map<string, Uint8Array>();
   private readonly notes = new Map<string, unknown>();
+  private registre = new Registre();
 
   constructor(label = 'Stockage en mémoire') {
     this.label = label;
@@ -170,6 +172,36 @@ export class MemoryStorage implements Storage {
     return this.parties.size;
   }
 
+  /* ── Joueurs et classement ────────────────────────────────────────────── */
+
+  async getJoueur(identite: string): Promise<StoredJoueur | null> {
+    return await this.registre.getJoueur(identite);
+  }
+
+  async putJoueur(identite: string, joueur: StoredJoueur): Promise<boolean> {
+    return await this.registre.putJoueur(identite, joueur);
+  }
+
+  async lierAppareil(identite: string, joueur: string): Promise<boolean> {
+    return await this.registre.lierAppareil(identite, joueur);
+  }
+
+  async deleteJoueur(joueur: string): Promise<void> {
+    return await this.registre.deleteJoueur(joueur);
+  }
+
+  async putResultat(r: StoredResultat): Promise<void> {
+    return await this.registre.putResultat(r);
+  }
+
+  async listClassement(): Promise<LigneStockee[]> {
+    return await this.registre.listClassement();
+  }
+
+  async countJoueurs(): Promise<number> {
+    return await this.registre.countJoueurs();
+  }
+
   async stats(): Promise<{ identites: number; sauvegardes: number }> {
     let sauvegardes = 0;
     for (const b of this.buckets.values()) sauvegardes += b.saves.size;
@@ -181,6 +213,7 @@ export class MemoryStorage implements Storage {
     this.parties.clear();
     this.mondes.clear();
     this.notes.clear();
+    this.registre = new Registre();
   }
 }
 

@@ -6,6 +6,7 @@
  * serveur dans le même processus de test sans qu'elles se marchent dessus.
  */
 import type { ServerConfig } from './config.js';
+import type { Classement } from './classement.js';
 import type { RateLimiter } from './rate-limit.js';
 import type { Storage } from './storage/index.js';
 
@@ -31,6 +32,8 @@ export interface ServerContext {
   /** Horodatage de démarrage, en millisecondes. */
   readonly startedAt: number;
   readonly limiter: RateLimiter;
+  /** Le classement mondial : il compte les parties finies et garde le tableau sous la main. */
+  readonly classement: Classement;
   /** Dossier du client compilé, ou `null` s'il est absent. */
   clientDir: string | null;
   /** Porte les rappels aux messageries ; `fetch` par défaut, remplacé par les essais. */

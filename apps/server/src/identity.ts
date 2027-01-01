@@ -1,12 +1,12 @@
 /**
  * Identité anonyme par cookie signé.
  *
- * Aucun compte, aucun mot de passe, aucune adresse électronique, aucune donnée
- * personnelle : le serveur pose un identifiant aléatoire de 128 bits dans un
- * cookie `httpOnly` **signé** (HMAC via `@fastify/cookie`), et c'est tout.
- * Cet identifiant ne sert qu'à retrouver ses propres sauvegardes ; il n'est
- * relié à rien d'autre et peut être effacé par le joueur à tout moment en
- * supprimant le cookie.
+ * Aucun compte, aucun mot de passe, aucune adresse électronique : le serveur
+ * pose un identifiant aléatoire de 128 bits dans un cookie `httpOnly` **signé**
+ * (HMAC via `@fastify/cookie`), et c'est tout. Cet identifiant ne sert qu'à
+ * retrouver ses propres sauvegardes, et le nom et le pays que le joueur a
+ * choisis pour le classement (`routes/joueurs.ts`). Il ne sort jamais du
+ * serveur, et le joueur peut l'effacer à tout moment en supprimant le cookie.
  *
  * La signature empêche un visiteur de se déclarer propriétaire des
  * sauvegardes d'autrui en fabriquant un cookie : une valeur non signée ou mal
@@ -15,7 +15,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { API, IDENTITY_COOKIE, IDENTITY_COOKIE_MAX_AGE, PARTIES_API } from '@auvergne/protocol';
+import { API, IDENTITY_COOKIE, IDENTITY_COOKIE_MAX_AGE, JOUEURS_API, PARTIES_API } from '@auvergne/protocol';
 
 /** Forme d'un identifiant : 32 caractères hexadécimaux minuscules. */
 const IDENTITY_PATTERN = /^[0-9a-f]{32}$/;
@@ -59,7 +59,7 @@ function isSecureRequest(request: FastifyRequest): boolean {
  */
 function demandeSeulement(request: FastifyRequest): boolean {
   const chemin = request.url.split('?')[0]!;
-  return chemin === PARTIES_API.mesParties || (request.method === 'GET' && (chemin === API.profile || chemin === API.saves || chemin.startsWith(`${API.saves}/`)));
+  return chemin === PARTIES_API.mesParties || (request.method === 'GET' && (chemin === API.profile || chemin === JOUEURS_API.joueur || chemin === JOUEURS_API.classement || chemin === API.saves || chemin.startsWith(`${API.saves}/`)));
 }
 
 /**
