@@ -1,7 +1,7 @@
 /**
  * Ce que voit vraiment le joueur : carte, cité avancée découverte, bataille, écran de la cité, siège.
  *   node tools/refonte3d/jeu.mjs <pc|tel> <dossier> [carte] [pres] [revele] [champ] [cite] [siege]     sans mot : tout
- *   SUFFIXE='refonte=1' ajoute un réglage à l'adresse (pour comparer l'ancien et le neuf).
+ *   SUFFIXE='refonte=1' ajoute un réglage à l'adresse (pour comparer l'ancien et le neuf) ; NUIT=1 photographie la nuit.
  * Il faut un Vite de développement : PORT=5174 par défaut (`npx vite --port 5174` dans apps/client), car `window.essai` n'existe
  * pas en ligne. « revele », « champ » et « cite » forcent l'état d'une partie d'essai. Deux à cinq minutes sans carte graphique.
  */
@@ -14,13 +14,18 @@ const base = `http://127.0.0.1:${process.env.PORT ?? 5174}/?qualite=haut${proces
 mkdirSync(dossier, { recursive: true });
 const nav = await lancerNavigateur();
 const ctx = await nav.newContext(appareil === 'tel' ? { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'fr-FR' } : { viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
-await ctx.addInitScript(() => localStorage.setItem('auvergne.guide.v1', 'non'));
+/* toujours la même partie, pour que l'ancien et le neuf se comparent : même graine, même héros (HEROS=paul CLAN=granit par défaut) */
+await ctx.addInitScript(([hero, faction]) => {
+  localStorage.setItem('auvergne.guide.v1', 'non');
+  localStorage.setItem('forez.gouts.v1', JSON.stringify({ hero, faction, soiree: false }));
+  crypto.getRandomValues = (b) => b.fill(7);
+}, [process.env.HEROS ?? 'paul', process.env.CLAN ?? 'granit']);
 const p = await ctx.newPage();
 p.setDefaultTimeout(240000);
 p.on('pageerror', (e) => console.error('ERREUR', String(e).slice(0, 300)));
 const t0 = Date.now();
 const dire = (m) => console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', m);
-const photo = async (n) => { await p.screenshot({ path: `${dossier}/${appareil}-${n}.jpg`, type: 'jpeg', quality: 92, timeout: 240000 }); dire(n); };
+const photo = async (n) => { if (process.env.NUIT) { await p.evaluate(() => { const r = window.essai.regie(); const a = (r.etat.lire().lieu === 'combat' ? r.combat : r.carte)?.ambiance; if (a) { a.heure = 1; a.appliquer(true); } }); await p.waitForTimeout(3000); } await p.screenshot({ path: `${dossier}/${appareil}-${n}.jpg`, type: 'jpeg', quality: 92, timeout: 240000 }); dire(n); };
 const pret = () => p.waitForFunction(() => !document.querySelector('.chargement') && !window.essai?.regie().etat.lire().occupe, null, { polling: 500 });
 if (veut('carte') || veut('revele') || veut('champ')) {
   await p.goto(base + '#/nouvelle-partie');

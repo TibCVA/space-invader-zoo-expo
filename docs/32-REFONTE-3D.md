@@ -60,19 +60,34 @@ Tout passe par deux fonctions, `Creature.creer` (`rendu/creature.ts`) et `Cavali
 
 ### Un lieu de la carte
 
-L'aiguillage est en tête de `exemplaire()` (`rendu/modeles.ts`). Mètres, y vers le haut, façade vers +z, centré, posé à zéro, échelle uniforme, **un seul maillage**, une matière ou deux au plus.
+Trois portes, selon l'endroit :
+
+- `exemplaire()` (`rendu/modeles.ts`) sert les lieux posés sur la carte ;
+- `fondre()` (`carte/chantier.ts`) sert les cités et, en bataille, les lieux d'alentour, la cité derrière le rempart et le lointain ;
+- les monuments et les obstacles appellent `batisse()` (`rendu/batisse.ts`) directement.
+
+Mètres, y vers le haut, façade vers +z, centré, posé à zéro, échelle uniforme, **un seul maillage**, une matière ou deux au plus.
 
 - La fiche donne `boite` (elle fixe l'échelle : une bannière qui dépasse rétrécit tout), `portes`, `fumees`, `mobiles`. Poser cette fiche dans `userData.bati`, le nom sur la racine.
-- `vetir()` (`rendu/batisse.ts`) remplace la matière quand le lieu change de main : lui faire épargner le neuf, et y traduire les deux états, endormi et couleur du maître.
+- `vetir()` (`rendu/batisse.ts`) remplace la matière de tout maillage qui porte `userData.bati`, **dès la pose**, puis à chaque changement de maître ou d'état. Sans précaution, le neuf perd ses matières aussitôt : lui faire épargner le neuf, et y traduire les deux états, endormi et couleur du maître.
 - `foyers` : 64 modèles disent où sont leurs feux, rien ne les lit encore.
 
 ### Une cité sur la carte
 
-`carte/cites.ts` choisit les pièces d'après ce qui est bâti, `carte/chantier.ts` les fond en un maillage. Toutes partagent origine, échelle et tracé : la palissade (`-enceinte-1`) est remplacée par le rempart (`-2`), puis les tours, la citadelle et le château (`-3` à `-5`) s'ajoutent. Le mur montré est celui du siège. Rien ne dépasse de l'emprise (`cites.test.ts`).
+`carte/cites.ts` choisit les pièces d'après ce qui est bâti, `fondre()` (`carte/chantier.ts`) les réunit en un seul maillage. Toutes partagent origine, échelle et tracé : la palissade (`-enceinte-1`) est remplacée par le rempart (`-2`), puis les tours, la citadelle et le château (`-3` à `-5`) s'ajoutent. Rien ne dépasse de l'emprise : `cites.test.ts` le vérifie, mais seulement pour les modèles de `batis.json`. Un modèle neuf doit avoir son propre essai.
+
+**Une cité ne passe jamais par `exemplaire()`.** `fondre()` ne lit que nos `.bin` et ne connaît qu'une matière. Une pièce neuve, avec ses textures, se branche donc là :
+
+- la retirer des `volumes` à fondre, puis l'ajouter en enfant du maillage rendu, avec la même place (`x`, `z`), la même rotation (`r`) et la même échelle (`k`) ;
+- garder ses portes dans `userData.bati` ;
+- le maillage garde le nom `cite` : `chantier.ts` l'enlève et le libère par ce nom. Rendre aussi la mémoire de l'enfant ;
+- quand la palissade devient rempart, `fondre()` ne reçoit que cette pièce : donner sa boîte au maillage, sinon la montée du chantier part à l'infini.
+
+Le mur du siège (`#/siege`) est **un autre objet**, en code, dans `combat/murs.ts` : changer l'un ne change pas l'autre.
 
 ### L'écran de la cité
 
-`SceneCite.dresser()` (`cite/scene.ts`) pose les ouvrages ; une classe de même forme qu'`Ouvrage` peut y mettre un volume. Il faudra un éclairage propre : là, le ciel qui éclaire les matières est vide et les ombres sont coupées. 36 ouvrages ont déjà un volume du même nom que cet écran ignore.
+`SceneCite.dresser()` (`cite/scene.ts`) pose les ouvrages ; une classe qui étend `Ouvrage`, comme `Courtine` (`cite/courtine.ts`), peut y mettre un volume. Il faudra un éclairage propre : là, le ciel qui éclaire les matières est vide et les ombres sont coupées. 26 ouvrages ont déjà un volume du même nom (15 au Granit, 15 à l'Ermitage, 6 aux Fades, dont 5 communs), que cet écran ignore.
 
 ### Partout
 
@@ -80,12 +95,14 @@ Toute matière passe par `habiller()` (`rendu/communs.ts`), qui garde `normalMap
 
 ## 5. Ce qui marche ici et casse en ligne
 
-Le vrai serveur envoie une politique de sécurité que Vite n'envoie pas (`apps/server/src/server.ts`). Essayé dans Chromium : **WebAssembly, les ouvriers `blob:` et la relecture d'une adresse `blob:` sont refusés**. Donc Draco, KTX2, Meshopt et un `.glb` qui embarque ses textures échouent en ligne. Cela a déjà figé le jeu une fois.
+Le vrai serveur envoie une politique de sécurité que Vite n'envoie pas (`apps/server/src/server.ts`). Essayé dans Chromium : **WebAssembly, les ouvriers `blob:` et la relecture d'une adresse `blob:` sont refusés**. Donc Draco, KTX2 et Meshopt ne marchent pas en ligne. Un `.glb` qui embarque ses textures arrive, lui, mais **nu et sans erreur** : le repli vers l'ancien ne se déclenche pas.
+
+Après chaque chargement, vérifier que les matières ont leurs textures. Borner aussi chaque chargement par un délai : un ouvrier refusé laisse parfois une promesse en suspens, et cela a déjà figé le jeu une fois.
 
 - **Sans rien ouvrir** : géométrie sans ces compressions, textures WebP en fichiers à part, du même site. Ou notre propre format `.bin`, qui marche partout.
 - **En ouvrant la politique** : c'est une décision du propriétaire, à proposer avec ses raisons.
 
-Le cache est tenu par l'adresse : ranger les fichiers neufs sous `apps/client/public/modeles/` et écrire leur chemin en dur dans le code, pas dans un JSON. Un `.bin` est toujours annoncé comme compressé (`static.ts`) : préférer `.glb`. Une image neuve va dans `public/img/` ou à côté du modèle.
+Le cache est tenu par l'adresse : ranger les fichiers neufs sous `apps/client/public/modeles/` et écrire leur chemin en dur dans le code, pas dans un JSON. Un `.bin` est toujours annoncé comme compressé (`static.ts`) : préférer `.glb`. Une image neuve va dans `public/img/` ou à côté du modèle. L'empreinte est celle du dossier entier : chaque ajout sous `public/modeles/` fait retélécharger tous les modèles aux joueurs. Grouper les ajouts.
 
 ## 6. Ce que coûte l'image aujourd'hui
 
@@ -108,7 +125,7 @@ Plafonds de départ pour le neuf, à discuter mesure à l'appui : bataille à 20
 
 ## 7. Regarder et mesurer
 
-Dans un premier terminal, `cd apps/client && npx vite --port 5174`. Puis, à la racine :
+Dans un premier terminal, `pnpm dev:client --port 5174`. Puis, à la racine :
 
 ```bash
 node tools/figures3d/voir.mjs sortie.jpg --site 30 heros_paul heros_agathe       # un héros, sa peinture, cinq caps
@@ -120,7 +137,13 @@ node tools/refonte3d/jeu.mjs tel dossier champ                                  
 node tools/refonte3d/mesurer.mjs moyen                                           # appels, triangles, mémoire
 ```
 
-`jeu.mjs` connaît `carte`, `pres`, `revele`, `champ`, `cite`, `siege`. `SUFFIXE='refonte=1'` ajoute un réglage à l'adresse, pour comparer l'ancien et le neuf. À la main : `http://127.0.0.1:5174/?qualite=haut#/siege`.
+- **Comparer l'ancien et le neuf** : `SUFFIXE='refonte=1'` devant la commande ajoute ce réglage à l'adresse, pour tous ces outils.
+- **Toujours la même partie** : `jeu.mjs` et `mesurer.mjs` la rejouent à l'identique, avec Paul. `HEROS=agathe CLAN=ermitage` en change.
+- **La nuit** : `NUIT=1` pour `jeu.mjs`, `--heure 1` pour `creatures3d/voir.mjs`, `--nuit` avec `--villes` pour les cités.
+- **Un geste, un cap** : `--vues '[["tir",90,"tir",0.42],["dos",180,null,0.6]]'` avec `creatures3d/voir.mjs`. `tourner.mjs` ne force que l'ancien modèle ; un modèle neuf tourne par son cap.
+- **Les vues de `jeu.mjs`** : `carte`, `pres`, `revele`, `champ`, `cite`, `siege`. `pres` ne marche qu'avec `carte`, `revele` ou `champ`. Le siège réunit `granit_t3` et `ermitage_t3` : c'est le meilleur endroit pour les comparer.
+- **À la main** : `http://127.0.0.1:5174/?qualite=haut#/siege`. Sans `qualite=haut`, une machine sans carte graphique montre la qualité la plus basse.
+- Un seul message 404 pendant une photo est normal : c'est l'icône de l'onglet.
 
 `pnpm e2e` joue le jeu compilé derrière le vrai serveur, mais en qualité légère et sans entrer en bataille ni en cité : il ne remplace pas ces images.
 
@@ -138,3 +161,5 @@ node tools/refonte3d/mesurer.mjs moyen                                          
 ## 9. Comment c'est fabriqué
 
 `tools/creatures3d/`, `tools/figures3d/` et `tools/lieux3d/` ont chacun leur `LISEZMOI.md`. Sources déjà employées : Quaternius et Poly Haven (CC0), TRELLIS.2 pour des formes brutes (MIT), Depth Anything V2 et SAM 2.1 (Apache-2.0).
+
+TRELLIS.2 a tourné ici sans carte graphique, mais son installation n'est pas dans le dépôt : à refaire depuis le projet d'origine. Il rate les visages et les longs corps lovés. Modules Python de nos outils : `pip install numpy scipy scikit-image pillow numba fast-simplification`.

@@ -8,15 +8,16 @@ import { writeFileSync } from 'node:fs';
 import { lancerNavigateur } from '../navigateur.mjs';
 const args = process.argv.slice(2);
 const prendre = (n, d) => { const k = args.indexOf(`--${n}`); return k < 0 ? d : args.splice(k, 2)[1]; };
+const heure = Number(prendre('heure', 0.3)); /* 0.3 le jour, 1 la nuit */
 const [site, cote, vues, teinte] = [Number(prendre('site', 34)), Number(prendre('cote', 300)), prendre('vues'), prendre('teinte')];
 const [sortie, ...noms] = args;
 const nav = await lancerNavigateur();
 const p = await nav.newPage({ viewport: { width: 640, height: 520 }, deviceScaleFactor: Number(process.env.DPR ?? 1) });
 p.on('pageerror', (e) => console.error('ERREUR', String(e).slice(0, 600)));
 p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && console.error(m.text().slice(0, 1500)));
-await p.goto(`http://127.0.0.1:${process.env.PORT ?? 5174}/atelier.html?qualite=haut`);
+await p.goto(`http://127.0.0.1:${process.env.PORT ?? 5174}/atelier.html?qualite=haut${process.env.SUFFIXE ? `&${process.env.SUFFIXE}` : ''}`);
 await p.waitForFunction(() => 'creatures' in window, null, { timeout: 90000 });
-const url = await p.evaluate(([n, v, s, c, t]) => window.creatures(n, v, s, c, t), [noms, vues ? JSON.parse(vues) : undefined, site, cote, teinte]);
+const url = await p.evaluate(([n, v, s, c, t, h]) => window.creatures(n, v, s, c, t, h), [noms, vues ? JSON.parse(vues) : undefined, site, cote, teinte, heure]);
 writeFileSync(sortie, Buffer.from(url.split(',')[1], 'base64'));
 console.log(sortie);
 await nav.close();

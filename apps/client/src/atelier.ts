@@ -252,7 +252,7 @@ async function villes(clans: FactionId[], heures: number[] = [0.3]): Promise<str
 /** Une créature en volume : sa peinture d'abord, puis la même vue, et ce qu'on demande (un cap en degrés, un geste, un instant). */
 type Vue = readonly [titre: string, cap: number, geste: Geste | 'marche' | null, instant: number, dresse?: number];
 const VUES: readonly Vue[] = [['repos', 90, null, 0.6], ['vers nous', 40, null, 0.6], ['au loin', 135, null, 0.6], ['à gauche', -90, null, 0.6], ['marche', 90, 'marche', 0.62], ['élan', 90, 'assaut', 0.19], ['contact', 90, 'assaut', 0.3], ['à terre', 90, 'mort', 2]];
-async function creatures(noms: string[], vues: readonly Vue[] = VUES, site = 34, cote = COTE, teinte?: string): Promise<string> {
+async function creatures(noms: string[], vues: readonly Vue[] = VUES, site = 34, cote = COTE, teinte?: string, heure = 0.3): Promise<string> {
   const t = document.createElement('canvas');
   [t.width, t.height] = [cote * (vues.length + 1), cote * noms.length];
   const g = t.getContext('2d')!;
@@ -260,7 +260,7 @@ async function creatures(noms: string[], vues: readonly Vue[] = VUES, site = 34,
   g.fillStyle = '#fff';
   canevas.style.width = canevas.style.height = `${cote}px`;
   moteur.redimensionner();
-  ambiance.heure = 0.3;
+  ambiance.heure = heure;
   ambiance.appliquer(true);
   for (const [i, nom] of noms.entries()) {
     const morpho = morphologie(nom);

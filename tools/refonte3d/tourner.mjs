@@ -18,7 +18,7 @@ await p.route('**/src/rendu/creature.ts*', async (r) => {
   if (n === t) console.error('rien à remplacer : la ligne « this.mesh.rotation.y = this.tour » a changé dans creature.ts');
   await r.fulfill({ response: f, body: n });
 });
-await p.goto(`http://127.0.0.1:${PORT}/atelier.html?qualite=haut`);
+await p.goto(`http://127.0.0.1:${PORT}/atelier.html?qualite=haut${process.env.SUFFIXE ? `&${process.env.SUFFIXE}` : ''}`);
 await p.waitForFunction(() => 'creatures' in window, null, { timeout: 90000 });
 const url = await p.evaluate(async ([noms, site, cote, tours]) => {
   const t = document.createElement('canvas');

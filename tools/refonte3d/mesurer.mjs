@@ -2,6 +2,7 @@
  * Ce que coûte l'image au téléphone : appels de dessin, triangles, mémoire graphique.
  *   node tools/refonte3d/mesurer.mjs [moyen,haut]     SUFFIXE='refonte=1' ajoute un réglage à l'adresse
  * Mesure la carte au premier jour, la carte entièrement découverte, la cité et une bataille à sept contre sept.
+ * Toujours la même partie, avec Paul (HEROS=, CLAN= pour en changer) : deux mesures se comparent.
  * Il faut un Vite de développement : PORT=5174 par défaut (`npx vite --port 5174` dans apps/client).
  * La charge est juste, même sans carte graphique ; la cadence, elle, ne se juge que sur un vrai téléphone.
  */
@@ -61,7 +62,11 @@ for (const q of niveaux) {
   p.setDefaultTimeout(240000);
   p.on('pageerror', (e) => console.error('ERREUR', String(e).slice(0, 300)));
   await p.addInitScript(compteur);
-  await p.addInitScript(() => localStorage.setItem('auvergne.guide.v1', 'non'));
+  await p.addInitScript(([hero, faction]) => {
+    localStorage.setItem('auvergne.guide.v1', 'non');
+    localStorage.setItem('forez.gouts.v1', JSON.stringify({ hero, faction, soiree: false }));
+    crypto.getRandomValues = (b) => b.fill(7);
+  }, [process.env.HEROS ?? 'paul', process.env.CLAN ?? 'granit']);
   const dire = async (quoi) => console.log(q.padEnd(6), quoi.padEnd(28), JSON.stringify(await p.evaluate(lire)));
   const pret = (lieu) => p.waitForFunction((l) => { const e = window.essai?.regie().etat.lire(); return e && e.lieu === l && !e.occupe && !document.querySelector('.chargement'); }, lieu, { polling: 300 });
   await p.goto(`http://127.0.0.1:${process.env.PORT ?? 5174}/?qualite=${q}${suffixe}#/nouvelle-partie`);
@@ -110,7 +115,7 @@ for (const q of niveaux) {
     await pret('combat');
     await p.evaluate(async () => {
       const c = structuredClone(window.essai.magasin.getState().game.combat), modele = c.units[0];
-      c.units = Array.from({ length: 14 }, (_, i) => Object.assign(structuredClone(modele), { uid: `V${i}`, side: i % 2, creature: i % 2 ? `ermitage_t${(i >> 1) + 1}_up` : `granit_t${(i >> 1) + 1}`, at: { col: i % 2 ? 13 : 0, row: Math.trunc((i >> 1) * 1.6) } }));
+      c.units = Array.from({ length: 14 }, (_, i) => Object.assign(structuredClone(modele), { uid: `V${i}`, side: i % 2, creature: `${i % 2 ? 'ermitage' : 'granit'}_t${(i >> 1) + 1}`, at: { col: i % 2 ? 13 : 0, row: Math.trunc((i >> 1) * 1.6) } }));
       delete c.placement;
       await window.essai.regie().combat.synchroniser(c, true);
       await new Promise((r) => setTimeout(r, 8000));
