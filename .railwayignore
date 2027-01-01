@@ -1,0 +1,3 @@
+# Ce que « railway up » n'envoie pas, en plus du .gitignore : le jeu en ligne ne s'en sert jamais.
+# Sans cela, l'envoi dépasse 200 Mo et le réseau le coupe.
+docs/reference/
