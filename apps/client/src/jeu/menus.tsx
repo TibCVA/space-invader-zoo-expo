@@ -19,6 +19,7 @@ import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '
 import { Podium } from './classement.js';
 import { MimiPreside } from './dames.js';
 import { enLecon, leconGardee, recommencerLeCarnet, rouvrirLeCarnet } from './didacticiel.js';
+import { insecable } from './ecrans.js';
 import { MonNom } from './joueur.js';
 import { ChoixCousin, ChoixDepart, clanLibre, herosLibre } from './maison.js';
 import { regie } from './regie.js';
@@ -250,7 +251,7 @@ export function Accueil(): ReactElement {
           <Bouton taille="mini" genre="nu" icone="coffre" onClick={() => navigate({ name: 'charger' })}>Parties gardées</Bouton>
           <Bouton taille="mini" genre="nu" icone="engrenage" onClick={() => navigate({ name: 'options' })}>Options</Bouton>
         </nav>
-        <p className="conte pensee">«&nbsp;{pensee}&nbsp;»</p>
+        <p className="conte pensee">«&nbsp;{insecable(pensee)}&nbsp;»</p>
       </div>
       <Podium />
       <MimiPreside />
