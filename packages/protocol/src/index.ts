@@ -194,3 +194,30 @@ export {
   verifyStateHash,
 } from './serialize.js';
 export type { StateSummary } from './serialize.js';
+
+export {
+  ALPHABET_DU_CODE,
+  BAREME,
+  CODE_MINUTES,
+  ClassementQuerySchema,
+  CompterSchema,
+  JOUEURS_API,
+  InscriptionSchema,
+  JoueurSchema,
+  LierSchema,
+  NOM_MAX,
+  NomDeJoueurSchema,
+  PAYS,
+  PaysSchema,
+  clefDuNom,
+} from './joueurs.js';
+export type {
+  ClassementPayload,
+  CodePayload,
+  Compte,
+  ComptePayload,
+  CompterRequest,
+  Joueur,
+  JoueurPayload,
+  LigneClassement,
+} from './joueurs.js';

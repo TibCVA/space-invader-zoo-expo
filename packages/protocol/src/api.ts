@@ -110,6 +110,10 @@ export const ERROR_CODES = [
   'commande_refusee',
   'reserve_a_l_hote',
   'trop_tot',
+  /* — Joueurs et classement (`joueurs.ts`) — */
+  'nom_pris',
+  'joueur_inconnu',
+  'code_perime',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -155,6 +159,9 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   commande_refusee: 422,
   reserve_a_l_hote: 403,
   trop_tot: 409,
+  nom_pris: 409,
+  joueur_inconnu: 403,
+  code_perime: 404,
 };
 
 /** Fabrique une enveloppe d'erreur normalisée. */

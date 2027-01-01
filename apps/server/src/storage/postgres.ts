@@ -12,13 +12,14 @@
  *
  * Tables : `players`, `saves`, `save_blobs`, `replays`, `profiles`, `notes`, et les
  * cinq tables des parties en ligne (`parties`, `partie_joueurs`,
- * `partie_etats`, `partie_commandes`, cf. `writeParty`, et `partie_mondes`).
+ * `partie_etats`, `partie_commandes`, cf. `writeParty`, et `partie_mondes`), et le
+ * classement (`joueurs`, `joueur_appareils`, `resultats`).
  * L'état sérialisé est stocké en `text` (et non en `jsonb`) : c'est la chaîne
  * exacte produite par `serializeState`, dont le hash doit rester vérifiable
  * octet pour octet — `jsonb` réordonnerait les clefs.
  */
 import pg from 'pg';
-import { MAX_PARTY_COMMANDS, type PartySeatNotice, type Profile, type SaveSlot } from '@auvergne/protocol';
+import { MAX_PARTY_COMMANDS, clefDuNom, type PartySeatNotice, type Profile, type SaveSlot } from '@auvergne/protocol';
 import type { Command, FactionId, GameSetup, PlayerId, StartKey } from '@auvergne/engine';
 import {
   MAX_SNAPSHOTS,
@@ -38,8 +39,15 @@ import {
   type StoredReplay,
   type StoredSave,
 } from './index.js';
+import type { Lien, LigneStockee, StoredJoueur, StoredResultat } from './joueurs.js';
 
 const { Pool } = pg;
+
+/** La même partie, rejouée ou comptée deux fois : la meilleure reste. */
+const MEILLEUR = `ON CONFLICT (joueur, partie) DO UPDATE SET
+         points = EXCLUDED.points, victoire = EXCLUDED.victoire, rang = EXCLUDED.rang,
+         maisons = EXCLUDED.maisons, finie_le = EXCLUDED.finie_le
+       WHERE EXCLUDED.points > resultats.points OR EXCLUDED.partie LIKE 'ligne:%'`;
 
 /** Schéma complet, rejouable sans dommage à chaque démarrage. */
 const MIGRATIONS: string[] = [
@@ -170,6 +178,31 @@ const MIGRATIONS: string[] = [
      ON saves (identity, updated_at DESC)`,
   `CREATE INDEX IF NOT EXISTS replays_identity_created_idx
      ON replays (identity, created_at DESC)`,
+  /* — Joueurs et classement mondial — */
+  `CREATE TABLE IF NOT EXISTS joueurs (
+     id       text        PRIMARY KEY,
+     nom      text        NOT NULL,
+     cle      text        NOT NULL UNIQUE,
+     pays     text        NOT NULL,
+     cree_le  timestamptz NOT NULL DEFAULT now(),
+     maj_le   timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS joueur_appareils (
+     identite  text PRIMARY KEY,
+     joueur    text NOT NULL REFERENCES joueurs(id) ON DELETE CASCADE
+   )`,
+  `CREATE INDEX IF NOT EXISTS joueur_appareils_joueur_idx
+     ON joueur_appareils (joueur)`,
+  `CREATE TABLE IF NOT EXISTS resultats (
+     joueur     text        NOT NULL REFERENCES joueurs(id) ON DELETE CASCADE,
+     partie     text        NOT NULL,
+     points     integer     NOT NULL,
+     victoire   boolean     NOT NULL,
+     rang       integer     NOT NULL,
+     maisons    integer     NOT NULL,
+     finie_le   timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (joueur, partie)
+   )`,
 ];
 
 interface SaveRow {
@@ -544,6 +577,113 @@ export class PostgresStorage implements Storage {
       finalHash: r.final_hash,
       createdAt: iso(r.created_at),
     }));
+  }
+
+  /* ── Joueurs et classement ────────────────────────────────────────────── */
+
+  async getJoueur(identite: string): Promise<StoredJoueur | null> {
+    const res = await this.pool.query<{ id: string; nom: string; pays: string; cree_le: Date | string }>(
+      `SELECT j.id, j.nom, j.pays, j.cree_le
+         FROM joueur_appareils a JOIN joueurs j ON j.id = a.joueur
+        WHERE a.identite = $1`,
+      [identite],
+    );
+    const r = res.rows[0];
+    return r === undefined ? null : { id: r.id, nom: r.nom, pays: r.pays, creeLe: iso(r.cree_le) };
+  }
+
+  async putJoueur(identite: string, joueur: StoredJoueur): Promise<boolean> {
+    return await this.enTransaction(async (client) => {
+      try {
+        await client.query(
+          `INSERT INTO joueurs (id, nom, cle, pays, cree_le)
+           VALUES ($1,$2,$3,$4,$5)
+           ON CONFLICT (id) DO UPDATE SET nom = EXCLUDED.nom, cle = EXCLUDED.cle, pays = EXCLUDED.pays, maj_le = now()`,
+          [joueur.id, joueur.nom, clefDuNom(joueur.nom), joueur.pays, joueur.creeLe],
+        );
+      } catch (err) {
+        // 23505 : la clef du nom est unique, un autre joueur la tient.
+        if ((err as { code?: string }).code === '23505') return false;
+        throw err;
+      }
+      await client.query(
+        `INSERT INTO joueur_appareils (identite, joueur) VALUES ($1,$2)
+         ON CONFLICT (identite) DO UPDATE SET joueur = EXCLUDED.joueur`,
+        [identite, joueur.id],
+      );
+      return true;
+    });
+  }
+
+  async lierAppareil(identite: string, joueur: string): Promise<Lien> {
+    return await this.enTransaction(async (client) => {
+      const la = await client.query(`SELECT 1 FROM joueurs WHERE id = $1 FOR UPDATE`, [joueur]);
+      if (la.rowCount === 0) return null;
+      const avant = (await client.query<{ joueur: string }>(`SELECT joueur FROM joueur_appareils WHERE identite = $1`, [identite])).rows[0]?.joueur;
+      await client.query(
+        `INSERT INTO joueur_appareils (identite, joueur) VALUES ($1,$2)
+         ON CONFLICT (identite) DO UPDATE SET joueur = EXCLUDED.joueur`,
+        [identite, joueur],
+      );
+      if (avant === undefined || avant === joueur) return 'reuni';
+      // Un troisième appareil porte encore l'ancien nom : il garde ses points.
+      const reste = await client.query(`SELECT 1 FROM joueur_appareils WHERE joueur = $1 LIMIT 1`, [avant]);
+      if ((reste.rowCount ?? 0) > 0) return 'laisse';
+      await client.query(
+        `INSERT INTO resultats (joueur, partie, points, victoire, rang, maisons, finie_le)
+         SELECT $2, partie, points, victoire, rang, maisons, finie_le FROM resultats WHERE joueur = $1
+         ${MEILLEUR}`,
+        [avant, joueur],
+      );
+      await client.query(`DELETE FROM joueurs WHERE id = $1`, [avant]);
+      return 'reuni';
+    });
+  }
+
+  async deleteJoueur(joueur: string): Promise<void> {
+    await this.pool.query(`DELETE FROM joueurs WHERE id = $1`, [joueur]);
+  }
+
+  async putResultat(r: StoredResultat): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO resultats (joueur, partie, points, victoire, rang, maisons, finie_le)
+       SELECT id, $2::text, $3::int, $4::boolean, $5::int, $6::int, $7::timestamptz FROM joueurs WHERE id = $1
+       ${MEILLEUR}`,
+      [r.joueur, r.partie, r.points, r.victoire, r.rang, r.maisons, r.finieLe],
+    );
+  }
+
+  async listClassement(): Promise<LigneStockee[]> {
+    const res = await this.pool.query<LigneStockee>(
+      `SELECT j.id AS joueur, j.nom, j.pays,
+              SUM(r.points)::int AS points,
+              (COUNT(*) FILTER (WHERE r.victoire))::int AS victoires,
+              COUNT(*)::int AS parties
+         FROM resultats r JOIN joueurs j ON j.id = r.joueur
+        GROUP BY j.id
+        ORDER BY points DESC, victoires DESC, parties ASC, j.cree_le ASC, j.id ASC`,
+    );
+    return res.rows;
+  }
+
+  async countJoueurs(): Promise<number> {
+    return (await this.pool.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM joueurs`)).rows[0]?.n ?? 0;
+  }
+
+  /** Tout ou rien. Un `false` ou un `null` rendu après une requête refusée doit, lui aussi, défaire la transaction. */
+  private async enTransaction<T>(f: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const ok = await f(client);
+      await client.query(ok ? 'COMMIT' : 'ROLLBACK');
+      return ok;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   /* ── Parties en ligne ─────────────────────────────────────────────────── */

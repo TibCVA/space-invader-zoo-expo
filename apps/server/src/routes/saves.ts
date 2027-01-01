@@ -43,6 +43,7 @@ import {
 } from '@auvergne/protocol';
 import type { GameState } from '@auvergne/engine';
 import { carteConnue } from '@auvergne/map/versions';
+import { soloFinie } from '../classement.js';
 import type { ServerContext } from '../context.js';
 import { HttpError, MESSAGES, fail } from '../errors.js';
 import {
@@ -251,6 +252,8 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         request.log.error({ raison: describe(err) }, 'écriture de la sauvegarde impossible');
         throw new HttpError('stockage_indisponible', MESSAGES.stockageIndisponible);
       }
+
+      if (soloFinie(state)) void ctx.classement.solo(request.identity, params.value.id);
 
       const apres = await listMeta(ctx, request.identity);
       return reply.code(plan.remplace ? 200 : 201).send({

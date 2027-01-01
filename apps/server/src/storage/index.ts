@@ -28,6 +28,7 @@ import {
   type SaveSlot,
 } from '@auvergne/protocol';
 import type { Command, GameSetup } from '@auvergne/engine';
+import type { JoueurStore } from './joueurs.js';
 import type { PartyStore } from './parties.js';
 
 export type {
@@ -54,6 +55,8 @@ export {
   seatOfToken,
   sortParties,
 } from './parties.js';
+
+export type { JoueurStore, Lien, LigneStockee, StoredJoueur, StoredResultat } from './joueurs.js';
 
 /* ── Types stockés ──────────────────────────────────────────────────────── */
 
@@ -113,7 +116,7 @@ export interface StorageUsage {
  * Zod et la politique d'emplacements sont appliquées en amont, dans les
  * routes, à partir des aides publiées plus bas.
  */
-export interface Storage extends PartyStore {
+export interface Storage extends PartyStore, JoueurStore {
   readonly kind: StorageKind;
   /** Libellé français affiché dans le diagnostic. */
   readonly label: string;

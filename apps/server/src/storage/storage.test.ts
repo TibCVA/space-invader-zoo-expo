@@ -470,6 +470,49 @@ function contratDeStockage(nom: string, fabrique: () => Promise<Storage>): void 
       await storage.putParty({ ...partieStockee(), appareils: {} });
       expect(await storage.listPartiesOf(telephone)).toEqual([]);
     });
+
+    it('garde un nom par joueur, ses appareils et ses parties comptées', async () => {
+      const PC = 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0';
+      const j = (id: string, nom: string, pays = 'FR', jour = '01') => ({ id, nom, pays, creeLe: `2027-01-${jour}T10:00:00.000Z` });
+      const r = (joueur: string, partie: string, points: number, victoire = false) => ({ joueur, partie, points, victoire, rang: victoire ? 1 : 2, maisons: 3, finieLe: '2027-01-02T10:00:00.000Z' });
+      expect(await storage.getJoueur(IDENTITE)).toBeNull();
+      expect(await storage.putJoueur(IDENTITE, j('a', 'Loïc'))).toBe(true);
+      expect(await storage.putJoueur(AUTRE, j('b', 'LOIC', 'BE', '02'))).toBe(false); // le même nom, à l'accent près
+      expect(await storage.getJoueur(AUTRE)).toBeNull();
+      expect(await storage.putJoueur(AUTRE, j('b', 'Agathe', 'BE', '02'))).toBe(true);
+      expect(await storage.getJoueur(AUTRE)).toEqual(j('b', 'Agathe', 'BE', '02'));
+      expect(await storage.listClassement()).toEqual([]); // inscrit n'est pas classé
+
+      await storage.putResultat(r('a', 'solo:1', 40));
+      await storage.putResultat(r('a', 'solo:1', 20)); // moins bien rejouée : sans effet
+      await storage.putResultat(r('b', 'solo:1', 80, true));
+      await storage.putResultat(r('personne', 'solo:1', 999, true)); // un joueur effacé ne revient pas
+      expect(await storage.listClassement()).toEqual([
+        { joueur: 'b', nom: 'Agathe', pays: 'BE', points: 80, victoires: 1, parties: 1 },
+        { joueur: 'a', nom: 'Loïc', pays: 'FR', points: 40, victoires: 0, parties: 1 },
+      ]);
+
+      /* l'ordinateur de Loïc avait son propre nom et ses propres points : tout se rejoint, une seule fois */
+      expect(await storage.putJoueur(PC, j('c', 'Loïc du bureau', 'FR', '03'))).toBe(true);
+      await storage.putResultat(r('c', 'solo:1', 60, true));
+      await storage.putResultat(r('c', 'solo:2', 30));
+      expect(await storage.lierAppareil(PC, 'inconnu')).toBeNull();
+      expect(await storage.lierAppareil(PC, 'a')).toBe('reuni');
+      expect((await storage.getJoueur(PC))?.nom).toBe('Loïc');
+      expect(await storage.countJoueurs()).toBe(2);
+      expect((await storage.listClassement())[0]).toEqual({ joueur: 'a', nom: 'Loïc', pays: 'FR', points: 90, victoires: 1, parties: 2 });
+
+      /* en ligne, le dernier compte remplace le précédent, même s'il est plus bas */
+      await storage.putResultat(r('a', 'ligne:X', 240, true));
+      await storage.putResultat(r('a', 'ligne:X', 0));
+      expect((await storage.listClassement())[0]).toMatchObject({ points: 90, victoires: 1, parties: 3 });
+
+      await storage.putJoueur(IDENTITE, j('a', 'Loïc II', 'CH'));
+      expect((await storage.getJoueur(PC))?.pays).toBe('CH'); // changé ici, changé partout
+      await storage.deleteJoueur('a');
+      expect([await storage.getJoueur(IDENTITE), await storage.getJoueur(PC), (await storage.listClassement()).length]).toEqual([null, null, 1]);
+      expect(await storage.putJoueur(PC, j('d', 'Loïc'))).toBe(true); // le nom est de nouveau libre
+    });
   });
 }
 
@@ -544,6 +587,16 @@ describe('stockage fichier', () => {
     expect(metaBrut.slot.id).toBe('partie-1');
     // Le descripteur ne contient pas l'état : la liste reste légère.
     expect(JSON.stringify(metaBrut)).not.toContain('engineVersion');
+  });
+
+  it('retrouve les joueurs et leurs points après un redémarrage', async () => {
+    const avant = new FileStorage(racine);
+    await avant.init();
+    await avant.putJoueur(IDENTITE, { id: 'a', nom: 'Loïc', pays: 'FR', creeLe: '2027-01-01T10:00:00.000Z' });
+    await Promise.all([1, 2, 3].map((n) => avant.putResultat({ joueur: 'a', partie: `solo:${n}`, points: n, victoire: false, rang: 2, maisons: 3, finieLe: '2027-01-02T10:00:00.000Z' })));
+    const apres = new FileStorage(racine);
+    expect((await apres.getJoueur(IDENTITE))?.nom).toBe('Loïc');
+    expect((await apres.listClassement())[0]).toMatchObject({ points: 6, parties: 3 });
   });
 
   it('ne laisse aucun fichier temporaire derrière lui', async () => {

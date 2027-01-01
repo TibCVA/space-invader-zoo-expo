@@ -36,6 +36,7 @@ import { bootstrapEngine } from '@auvergne/game';
 import { ENGINE_VERSION } from '@auvergne/engine';
 import { CONTENT_VERSION } from '@auvergne/content';
 import { CARTE_DU_JOUR } from '@auvergne/map/versions';
+import { Classement } from './classement.js';
 import { APP_VERSION, readConfig, sessionSecret, type ServerConfig } from './config.js';
 import type { ServerContext } from './context.js';
 import { HttpError, MESSAGES, sendError } from './errors.js';
@@ -43,6 +44,7 @@ import { registerHealth } from './health.js';
 import { clearIdentityCookie, identityTag, resolveIdentity } from './identity.js';
 import { RateLimiter } from './rate-limit.js';
 import { registerContentRoutes } from './routes/content.js';
+import { registerJoueurRoutes } from './routes/joueurs.js';
 import { registerPartyRoutes } from './routes/parties.js';
 import { registerRappels } from './rappels.js';
 import { registerProfileRoutes } from './routes/profile.js';
@@ -108,6 +110,7 @@ export async function buildServer(
     },
     startedAt: Date.now(),
     limiter: new RateLimiter(),
+    classement: new Classement(storage, (raison) => app.log.warn({ raison }, 'partie non comptée au classement')),
     clientDir: null,
     secretDerived: derived,
   };
@@ -128,6 +131,7 @@ export async function buildServer(
   registerContentRoutes(app, ctx);
   registerSaveRoutes(app, ctx);
   registerProfileRoutes(app, ctx);
+  registerJoueurRoutes(app, ctx);
   registerPartyRoutes(app, ctx);
   registerRappels(app, ctx);
   registerIdentityRoutes(app);

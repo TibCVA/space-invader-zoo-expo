@@ -5,16 +5,19 @@ import { regles, type FactionId, type HeroId } from '@auvergne/engine';
 import type { StartKey } from '@auvergne/map';
 import { PLACES_D_UNE_SOIREE, deserializeState, libelleAttente, type MyPartiesPayload, type PartySalonPayload, type PartySeatPublic } from '@auvergne/protocol';
 import { abandonner, codeValide, creerPartie, demanderRevanche, lancer, lienDePartage, mesPartiesSilencieuses, modifier, normaliserCode, reglerIa, rejoindre } from '../online/api.js';
+import { joueurs } from '../online/joueur.js';
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { autorisationNotifications, demanderNotifications, verifierNotifications } from '../online/rappels.js';
 import { useSession, useSessionDe } from '../online/session.js';
 import { navigate } from '../router.js';
 import { tempsEcoule } from '../screens/format.js';
 import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
+import { utiliser } from '../ui/magasin.js';
+import { MonNom } from './joueur.js';
 import { ChoixCousin, ChoixDepart, clanLibre, departLibre, heroDuPrenom, herosLibre, nomDepart } from './maison.js';
 import { ChoixFormat, DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
-import { Arrivee, AutreAppareil, garderPrenom, Inviter, MotDuRetour, nomLibre, Prenom, prenomGarde, Tablee, useGeste } from './tablee.js';
+import { Arrivee, AutreAppareil, Inviter, MotDuRetour, nomLibre, Tablee, useGeste } from './tablee.js';
 
 /** Un iPhone ne laisse sonner que les jeux posés sur l'écran d'accueil. */
 const iphoneSansIcone = (): boolean =>
@@ -145,7 +148,7 @@ export function Salon({ code }: { code: string }): ReactElement {
   const [echec, setEchec] = useState<string | null>(null);
   const travail = enCours || ouvre;
   const avis = refus ?? echec;
-  const [prenom, setPrenom] = useState(prenomGarde);
+  const monNom = utiliser(joueurs, (x) => x.joueur?.nom ?? '');
   const [elu, setElu] = useState<{ hero: HeroId; faction: FactionId; start: StartKey | null } | null>(null);
   const [regle, setRegle] = useState(false);
   const salon = e.salon;
@@ -183,13 +186,12 @@ export function Salon({ code }: { code: string }): ReactElement {
   const herosPris = salon ? pris(salon, '', 'heros') : [];
   /* le clan le moins fourni d'abord : une guerre où chacun a son camp est plus belle */
   const defaut = parDefaut(salon, herosPris);
-  const mien = elu && !herosPris.includes(elu.hero) ? elu : { ...(heroDuPrenom(prenom, herosPris, defaut.faction) ?? defaut), start: elu?.start ?? null };
+  const mien = elu && !herosPris.includes(elu.hero) ? elu : { ...(heroDuPrenom(monNom.split(' ')[0] ?? '', herosPris, defaut.faction) ?? defaut), start: elu?.start ?? null };
   const nomHeros = HEROES[mien.hero]?.name ?? 'Un cousin';
   const prendre = (): void => {
     if (!salon || !place || travail) return;
     void faire(async () => {
-      garderPrenom(prenom);
-      const r = await rejoindre(code, { slot: place.slot as Slot, nom: nomLibre(prenom || nomHeros, salon.joueurs), faction: mien.faction, heros: mien.hero, depart: mien.start ?? departLibre(salon.versions.carte, pris(salon, place.slot, 'depart')) });
+      const r = await rejoindre(code, { slot: place.slot as Slot, nom: nomLibre(monNom || nomHeros, salon.joueurs), faction: mien.faction, heros: mien.hero, depart: mien.start ?? departLibre(salon.versions.carte, pris(salon, place.slot, 'depart')) });
       session.adopterSalon(r.salon);
       /* prendre une place, c'est être prêt : un clic de moins, et rien à oublier */
       const pret = await modifier(code, { pret: true }).catch(() => r.salon);
@@ -248,7 +250,7 @@ export function Salon({ code }: { code: string }): ReactElement {
       {salon && enSalon && !moi && place ? (
         <>
           <p className="conte" style={{ marginBottom: 12 }}>{salon.hote ? 'Choisissez votre cousin. Juste après, vous aurez le lien à envoyer.' : 'On vous attend ! Choisissez votre cousin, et vous êtes de la partie.'}</p>
-          <Prenom valeur={prenom} changer={setPrenom} defaut={nomHeros} />
+          <MonNom avant="À table, vous serez" />
           <ChoixCousin hero={mien.hero} faction={mien.faction} pris={herosPris} choisir={(hero, faction) => setElu({ ...mien, hero, faction })} valider={prendre} verrou={travail} />
         </>
       ) : null}

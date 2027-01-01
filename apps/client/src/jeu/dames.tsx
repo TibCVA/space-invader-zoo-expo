@@ -2,6 +2,7 @@
 import { useState, type ReactElement } from 'react';
 import { DOYENNES, type DoyenneId } from '@auvergne/content';
 import { sonner } from '../ui/bases.js';
+import { insecable } from './ecrans.js';
 
 export const imgDame = (id: DoyenneId): string => `/img/portraits/${id}.webp`;
 /** Le même portrait, resserré sur le visage : pour les médaillons. */
@@ -20,7 +21,7 @@ export function MimiPreside(): ReactElement {
       <Medaillon de="mimi" />
       <span>
         <b>{d.name}</b> <i>{d.title}</i>
-        <span className="conte" key={i} aria-live="polite">«&nbsp;{d.mots[i]}&nbsp;»</span>
+        <span className="conte" key={i} aria-live="polite">«&nbsp;{insecable(d.mots[i] ?? '')}&nbsp;»</span>
       </span>
     </button>
   );

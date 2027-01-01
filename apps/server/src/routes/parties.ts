@@ -1014,6 +1014,7 @@ async function ecrire(
     throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
   }
   void sonner(ctx, party, request);
+  if (party.statut === 'terminee') void ctx.classement.partieEnLigne(party);
 }
 
 /* ══════════════════════════ Jetons et identité ════════════════════════════ */
