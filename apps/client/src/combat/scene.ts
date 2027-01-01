@@ -432,8 +432,7 @@ export class SceneCombat implements Tableau {
       else if (o.kind === 'tour') {
         const g = this.place.tour();
         g.position.copy(p);
-        this.scene.add(g);
-        this.murs.set(clef, { groupe: g, etat: o.state ?? 0 });
+        this.poserOuvrage(clef, g, o.state ?? 0);
       } else if (o.kind !== 'fosse') {
         const nom = obstacleDe(c.region, o, this.assiege);
         attente.push(
@@ -518,6 +517,20 @@ export class SceneCombat implements Tableau {
   private assiege = false;
   private granit: THREE.MeshStandardMaterial | null = null;
 
+  /** Seulement les volumes fabriqués pour ce combat, y compris les pans en
+   * train de tomber. Les modèles empruntés au décor restent dans leur cache. */
+  private readonly volumesDuCombat = new Set<THREE.Object3D>();
+
+  private poserOuvrage(clef: string, groupe: THREE.Object3D, etat: number): void {
+    this.volumesDuCombat.add(groupe);
+    this.scene.add(groupe);
+    this.murs.set(clef, { groupe, etat });
+  }
+
+  private libererOuvrage(groupe: THREE.Object3D): void {
+    if (this.volumesDuCombat.delete(groupe)) groupe.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+  }
+
   private dresserMur(o: CombatObstacle): void {
     const clef = `${o.at.col},${o.at.row}`;
     const vieux = this.murs.get(clef)?.groupe;
@@ -527,32 +540,39 @@ export class SceneCombat implements Tableau {
     m.position.copy(centreHex(o.at, this.y0));
     /* le mur d'une place est droit : on gomme le décalage d'un rang sur deux ; une ruine reste sur sa case */
     m.position.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
-    this.scene.add(m);
-    this.murs.set(clef, { groupe: m, etat });
+    this.poserOuvrage(clef, m, etat);
     if (vieux && this.assiege && etat === 2) this.ecrouler(vieux, m, o.kind === 'porte');
+    else if (vieux) this.libererOuvrage(vieux);
   }
 
   /** La brèche s'ouvre sous les yeux : le pan bascule dans la cour et s'y défait, le battant de la porte s'abat d'un bloc. */
   private ecrouler(vieux: THREE.Object3D, ruine: THREE.Object3D, porte: boolean): void {
     const pivot = new THREE.Group();
-    pivot.position.copy(vieux.position);
     const tombe = porte ? vieux.getObjectByName('battant') : vieux;
-    if (!tombe) return;
-    if (porte) tombe.position.x = 0;
-    else {
+    if (!tombe) return this.libererOuvrage(vieux);
+    if (porte) {
+      // Le battant reste au sol avec la ruine. Seul l'ancien châtelet disparaît.
+      tombe.position.x = 0;
+      ruine.add(pivot);
+    } else {
+      pivot.position.copy(vieux.position);
       tombe.position.set(0, 0, 0);
       ruine.scale.y = 0.01;
+      this.scene.add(pivot);
     }
     pivot.add(tombe);
-    this.scene.add(pivot);
+    if (porte) this.libererOuvrage(vieux);
     void this.tween(porte ? 0.5 : 0.7, (k) => {
       pivot.rotation.z = -k * k * (porte ? Math.PI / 2 - 0.05 : 1.15);
       if (porte) return;
       pivot.position.y = this.y0 - k * k * 0.5;
       ruine.scale.y = Math.max(0.01, k);
     }, false).then(() => {
-      if (porte) this.effets.fracasser(pivot.position.clone().add(new THREE.Vector3(0.3, 0.05, 0)), 0.3, 'porte_brisee');
-      else pivot.removeFromParent();
+      if (porte) this.effets.fracasser(ruine.position.clone().add(new THREE.Vector3(0.3, 0.05, 0)), 0.3, 'porte_brisee');
+      else {
+        pivot.removeFromParent();
+        this.libererOuvrage(vieux);
+      }
     });
   }
 
@@ -574,16 +594,17 @@ export class SceneCombat implements Tableau {
         /* abattue par la catapulte : elle ne tire plus, il faut que cela se voie */
         this.effets.fracasser(m.groupe.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 1);
         m.groupe.removeFromParent();
+        this.libererOuvrage(m.groupe);
         const ruine = this.place.mur(RANG, 2, o.at.row);
         ruine.position.copy(centreHex(o.at, this.y0));
-        this.scene.add(ruine);
-        this.murs.set(clef, { groupe: ruine, etat: 2 });
+        this.poserOuvrage(clef, ruine, 2);
       }
     }
     const la = new Set(c.obstacles.map((o) => `${o.at.col},${o.at.row}`));
     for (const [k, m] of this.murs)
       if (!la.has(k)) {
         m.groupe.removeFromParent();
+        this.libererOuvrage(m.groupe);
         this.murs.delete(k);
       }
   }
@@ -607,8 +628,7 @@ export class SceneCombat implements Tableau {
     g.add(m);
     const p = centreHex(o.at, this.y0);
     g.position.copy(p);
-    this.scene.add(g);
-    this.murs.set(clef, { groupe: g, etat: o.state ?? 0 });
+    this.poserOuvrage(clef, g, o.state ?? 0);
     this.particules.emettre({ grain: 'poussiere', en: p, nombre: 18, couleur: 0xa89c84, rayon: 0.2, vitesse: 0.5, gravite: 0.1, duree: 1.3, taille: 0.45 });
     void this.tween(0.55, (k) => (g.position.y = this.y0 - 1.05 * (1 - k)));
   }
@@ -636,8 +656,7 @@ export class SceneCombat implements Tableau {
     g.add(lit);
     const p = centreHex(o.at, this.y0);
     g.position.copy(p);
-    this.scene.add(g);
-    this.murs.set(clef, { groupe: g, etat: o.state ?? 0 });
+    this.poserOuvrage(clef, g, o.state ?? 0);
     this.particules.emettre({ grain: 'magie', en: p, nombre: 16, couleur: 0xe0540c, couleur2: 0xffb040, rayon: 0.2, vitesse: 0.5, vers: new THREE.Vector3(0, 1, 0), gravite: 0.6, duree: 0.8, taille: 0.16 });
     let t = 0;
     this.taches.add((dt) => {
@@ -1835,8 +1854,7 @@ export class SceneCombat implements Tableau {
     this.feux?.liberer();
     this.horizon?.liberer();
     this.nappe.liberer();
-    /* les murs d'une place ne servent qu'à ce siège */
-    if (this.assiege) for (const { groupe } of this.murs.values()) groupe.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+    for (const groupe of this.volumesDuCombat) this.libererOuvrage(groupe);
     this.pays.liberer();
     this.contacts.liberer();
     this.socles.liberer();
