@@ -13,6 +13,7 @@ const couches = () => bibliotheque('simple', plans);
 
 afterEach(() => {
   reglerMatieres({ fines: true });
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -40,6 +41,20 @@ it('prévient, revient à la forme habituelle et oublie les échecs', async () =
   expect(avertir).toHaveBeenCalledTimes(2);
   expect(requete).toHaveBeenCalledTimes(2);
   expect(repli).toHaveBeenCalledTimes(2);
+});
+
+it('revient au mur habituel et annule une lecture qui ne répond jamais', async () => {
+  vi.useFakeTimers();
+  const avertir = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const origine = new THREE.BufferGeometry();
+  const requete = vi.fn((_url: string, _init: RequestInit) => new Promise<Response>(() => undefined));
+  vi.stubGlobal('fetch', requete);
+  const attente = pierre(enceinte, vi.fn(), async () => origine, couches());
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(await attente).toBe(origine);
+  expect(requete.mock.calls[0]?.[1].signal?.aborted).toBe(true);
+  expect(avertir).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('une planche absente fait reprendre les matières simples et les anciens volumes', async () => {

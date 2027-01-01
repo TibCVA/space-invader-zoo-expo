@@ -1,3 +1,4 @@
+import { borner } from './attente.js';
 import type { BufferGeometry, DataArrayTexture } from 'three';
 import { retenir } from '../communs.js';
 import { actif } from './option.js';
@@ -10,10 +11,10 @@ const bibliotheques = new Map<string, Promise<Bibliotheque>>();
 /** Couleurs et reliefs de tous les lieux, contrôlés une fois à leur arrivée.
  * Après l'envoi à WebGL, Three peut relâcher les pixels côté processeur. */
 async function planches(s: string, couches: Couches): Promise<Paire> {
-  const paire: Paire = await Promise.all([
+  const paire = await borner('matières ' + s, () => Promise.all([
     couches(`/modeles/matieres-${s}.webp`, true),
     couches(`/modeles/reliefs-${s}.webp`, false),
-  ]);
+  ]));
   const cote = s === 'fine' ? 1024 : 512;
   if (paire.some(({ image }) => image.width !== cote || image.height !== cote || image.depth !== 16 || !image.data)) {
     throw new Error('Planches incomplètes');
@@ -38,8 +39,8 @@ export function bibliotheque(s: string, couches: Couches): Promise<Bibliotheque>
 const cache = new Map<string, Promise<BufferGeometry>>();
 export const nouvellePierre = (nom: string): boolean => (nom === 'temple' || nom === 'granit-enceinte-2') && actif();
 
-async function charger(nom: string, lire: (b: ArrayBuffer) => BufferGeometry): Promise<BufferGeometry> {
-  const rep = await fetch(`/modeles/refonte/${nom}.bin`);
+async function charger(nom: string, lire: (b: ArrayBuffer) => BufferGeometry, signal: AbortSignal): Promise<BufferGeometry> {
+  const rep = await fetch(`/modeles/refonte/${nom}.bin`, { signal });
   if (!rep.ok || !rep.body) throw new Error('HTTP ' + rep.status);
   const b = await new Response(rep.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const h = new DataView(b);
@@ -62,7 +63,7 @@ async function charger(nom: string, lire: (b: ArrayBuffer) => BufferGeometry): P
 export async function pierre(nom: string, lire: (b: ArrayBuffer) => BufferGeometry, origine: (nom: string) => Promise<BufferGeometry>, matieres: Promise<Bibliotheque>): Promise<BufferGeometry> {
   try {
     if ((await matieres).secours) return origine(nom);
-    return await retenir(cache, nom, () => charger(nom, lire));
+    return await retenir(cache, nom, () => borner(nom, (signal) => charger(nom, lire, signal)));
   } catch (erreur) {
     console.warn('[refonte]', nom, 'retour au modèle habituel', erreur);
     return origine(nom);

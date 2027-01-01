@@ -1,3 +1,4 @@
+import { borner } from './attente.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -55,10 +56,11 @@ function matiere(map: THREE.Texture, horsCarte: boolean, patron: boolean) {
 }
 
 async function lire<T>(fichier: string, decoder: (r: Response) => Promise<T>): Promise<T> {
-  // Ne pas confondre le décodage local d’une image et une erreur réseau.
-  const r = await fetch(fichier.startsWith('/') ? fichier : origine + fichier);
-  if (!r.ok) throw new Error(`${fichier} HTTP ${r.status}`);
-  return decoder(r);
+  return borner(fichier, async (signal) => {
+    const r = await fetch(fichier.startsWith('/') ? fichier : origine + fichier, { signal });
+    if (!r.ok) throw new Error(`${fichier} HTTP ${r.status}`);
+    return decoder(r);
+  });
 }
 
 async function encre(nom: string, patron: boolean): Promise<THREE.Texture> {

@@ -1,3 +1,4 @@
+import { borner } from './attente.js';
 import { retenir } from '../communs.js';
 import type { Morphologie, Troupe } from '../figurine.js';
 import { guetter } from '../modeles.js';
@@ -9,7 +10,7 @@ export const pilote = (nom: string): boolean => (nom === 'granit_t3' || nom === 
 
 /** Le rideau doit attendre aussi le premier import, avant même que le cache des formes existe. */
 const modules = new Map<string, Promise<typeof import('./interprete.js')>>();
-const ouvrir = () => import('./interprete.js');
+const ouvrir = () => borner('interprète', () => import('./interprete.js'));
 if (choisirFigures()) {
   guetter(modules);
   // Lancer cette lecture avant de créer la carte. Le rideau du jeu gère déjà son délai.
