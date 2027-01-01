@@ -34,7 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.each(['', '?refonte=1'])('géométries du siège %s', (search) => {
+describe.each(['?refonte=0', ''])('géométries du siège %s', (search) => {
   const obstacle = (kind: CombatObstacle['kind'], state: 0 | 1 | 2): CombatObstacle =>
     ({ kind, at: { col: 11, row: 5 }, state, blocksMove: true, blocksSight: true });
   const etat = (...obstacles: CombatObstacle[]) => ({ obstacles } as CombatState);

@@ -23,8 +23,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('laisse le troupeau habituel sans option et retrouve les mêmes poses à chaque passage', () => {
-  for (const search of ['', '?refonte=0', '?refonte=10']) {
+it('laisse le troupeau habituel avec refonte=0 et retrouve les mêmes poses à chaque passage', () => {
+  for (const search of ['?refonte=0', '?qualite=moyen&refonte=0']) {
     adresse(search);
     expect(troupeau()).toEqual(Array(16).fill(broute));
     expect([broute, levee].some(nouvellePierre)).toBe(false);

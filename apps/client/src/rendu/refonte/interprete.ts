@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { vue } from '../communs.js';
 import { DUREES, type Geste, type Morphologie, type Troupe } from '../figurine.js';
+import { alleger } from './allege.js';
 import { chargerFigure } from './atelier.js';
 import { poser } from './gestes.js';
 
@@ -91,6 +92,7 @@ export class Interprete implements Troupe {
     this.corps.add(peau);
     this.groupe.add(this.corps);
     peau.castShadow = peau.receiveShadow = true;
+    alleger(peau, hauteur);
     // Le premier calcul automatique de Three ne connaît que la pose de repos.
     peau.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, 0), 1.55);
     this.poser();

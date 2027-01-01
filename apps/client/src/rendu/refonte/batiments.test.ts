@@ -26,11 +26,11 @@ afterEach(() => {
 
 it('réserve la variante aux bâtiments et laisse les troupes et le cavalier dans le jeu d’origine', () => {
   expect(figuresEnJeu).toBe(false);
-  for (const search of ['', '?refonte=0', '?refonte=10', '?refonte=true', '?figures=origine']) {
+  for (const search of ['?refonte=0', '?qualite=moyen&refonte=0']) {
     adresse(search);
     expect(NOMS_BATIS.some(restaurer)).toBe(false);
   }
-  for (const search of ['?refonte=1', '?qualite=moyen&refonte=1&figures=origine']) {
+  for (const search of ['', '?refonte=1', '?qualite=moyen&figures=origine']) {
     adresse(search);
     const attendus = NOMS_BATIS.filter(restaurer);
     expect(attendus).toHaveLength(85);
@@ -84,7 +84,7 @@ it('lit les vrais volumes, respecte les attaches, les limites de pose et les tro
   const noms = NOMS_BATIS.filter(restaurer);
   let octets = 0, roues = 0;
   for (const nom of noms) {
-    adresse('');
+    adresse('?refonte=0');
     const f = ficheBatie(nom)!;
     const avant = await geometrieBatie(nom);
     const teinte = avant.attributes.aTeinte.array.slice();
@@ -107,7 +107,7 @@ it('lit les vrais volumes, respecte les attaches, les limites de pose et les tro
       expect(roue.userData.tourne).toEqual({ axe, vitesse: vitesse * Math.PI * 2 });
       roues++;
     }
-    adresse('');
+    adresse('?refonte=0');
     expect(ficheBatie(nom)).toBe(f);
     expect(await geometrieBatie(nom)).toBe(avant);
     octets += readFileSync(new URL(nom + '.bin', dossier)).length;
@@ -128,7 +128,7 @@ it('fond chaque cité et chaque bourg en un dessin en conservant le seuil de la 
       for (let rang = 0; rang <= 5; rang++) {
         const etapes = [...DEFENSES.slice(0, rang), 'marche', 'taverne', 'guilde_5', clan + '_demeure_7',
           rang === 5 ? clan + '_capitole' : 'hotel_ville_' + Math.min(3, rang)];
-        adresse('');
+        adresse('?refonte=0');
         const origine = faire(clan, etapes);
         const ancien = await fondre(origine.pieces);
         adresse();

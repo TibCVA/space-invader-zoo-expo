@@ -47,5 +47,6 @@ Toutes partent des peintures et des matières du jeu, sans apport extérieur, et
 | `repaire.py`, `peage.py`, `charpentes.py`, `rocailles.py`, `metiers.py` (socle commun : `sculpture.py`) | `sculptures/` | [Dix bâtiments](../../docs/37-DIX-BATIMENTS.md) |
 | `ferrandaise.py` | `signe-vache.bin`, `signe-vache-levee.bin` | [Dix bâtiments](../../docs/37-DIX-BATIMENTS.md) |
 | `bois_noirs.py` | `bois-noirs.glb` | [Loup](../../docs/38-LOUP-DES-BOIS-NOIRS.md) |
+| `alleger-loup.mjs` | `bois-noirs-leger.bin` | le même Loup en 6 340 faces, pour l'ombre et de loin (`node tools/forez3d/alleger-loup.mjs`, après chaque nouveau tirage du Loup) |
 
 `profils.py` et `frequence-batiments.mjs` mesurent, sans rien écrire.

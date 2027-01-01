@@ -8,6 +8,7 @@ import { loupEnJeu } from './loup.js';
 
 const nom = 'ermitage_t3';
 const volume = '/modeles/refonte/bois-noirs.glb';
+const leger = '/modeles/refonte/bois-noirs-leger.bin';
 const gouache = '/img/creatures/ermitage_t3.webp';
 const toileFactice = () => new THREE.Texture({ width: 640, height: 640, decode: () => Promise.resolve() } as HTMLImageElement);
 const adresse = (search = '?qualite=moyen&refonte=1&loup=1') => vi.stubGlobal('location', { search });
@@ -19,13 +20,15 @@ afterEach(() => {
   vi.resetModules();
 });
 
-it('réserve le nouveau loup à la double option et garde toutes les autres troupes', () => {
-  for (const search of ['', '?loup=1', '?refonte=1', '?refonte=0&loup=1', '?refonte=1&loup=10', '?refonte=1&loup=1&figures=origine']) {
+it('montre le nouveau loup à tous, sauf demande contraire, et garde toutes les autres troupes', () => {
+  for (const search of ['?loup=0', '?refonte=0', '?refonte=0&loup=1', '?refonte=1&loup=0', '?figures=origine']) {
     adresse(search);
     expect(loupEnJeu(nom)).toBe(false);
   }
-  adresse();
-  expect(loupEnJeu(nom)).toBe(true);
+  for (const search of ['', '?loup=1', '?refonte=1', '?qualite=moyen&refonte=1&loup=1']) {
+    adresse(search);
+    expect(loupEnJeu(nom)).toBe(true);
+  }
   expect(['granit_t3', 'heros_paul', 'ermitage_t3_up'].some(loupEnJeu)).toBe(false);
 });
 
@@ -68,7 +71,7 @@ it('charge le vrai volume sans image embarquée, court à quatre pattes et refer
   const { toile } = await import('../communs.js');
   const portrait = await toile(gouache);
   const loup = await Creature.creer(nom, morphologie(nom), true);
-  expect(recevoir.mock.calls.map(([url]) => url)).toEqual([volume]);
+  expect(recevoir.mock.calls.map(([url]) => url)).toEqual([volume, leger]);
   expect(charger).toHaveBeenCalledOnce();
   const peau = loup.groupe.getObjectByProperty('isSkinnedMesh', true);
   if (!(peau instanceof THREE.SkinnedMesh)) throw new Error('Loup non articulé');

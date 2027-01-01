@@ -86,7 +86,7 @@ async function jouer(page, base) {
   const sansPixels = process.env.SANS_PIXELS === '1';
   console.log('▸ Nouvelle partie sur téléphone' + (sansPixels ? ' (sans rastérisation)' : ''));
   await page.addInitScript(observer, { formes: attendus, sansPixels });
-  await page.goto(base + '/?qualite=moyen&refonte=1#/nouvelle-partie', { waitUntil: 'domcontentloaded' });
+  await page.goto(base + '/?qualite=moyen#/nouvelle-partie', { waitUntil: 'domcontentloaded' });
   await page.locator('#joueur-nom').fill('Paul');
   await page.locator('#joueur-pays').selectOption('FR');
   await page.locator('#joueur-valider').click();

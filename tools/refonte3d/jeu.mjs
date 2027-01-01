@@ -1,7 +1,7 @@
 /**
  * Ce que voit vraiment le joueur : carte, cité avancée découverte, bataille, écran de la cité, siège.
  *   node tools/refonte3d/jeu.mjs <pc|tel> <dossier> [carte] [pres] [revele] [champ] [cite] [siege]     sans mot : tout
- *   SUFFIXE='refonte=1' ajoute un réglage à l'adresse (pour comparer l'ancien et le neuf) ; NUIT=1 photographie la nuit.
+ *   SUFFIXE='refonte=0' ajoute un réglage à l'adresse (pour comparer l'ancien et le neuf) ; NUIT=1 photographie la nuit.
  * Il faut un Vite de développement : PORT=5174 par défaut (`npx vite --port 5174` dans apps/client), car `window.essai` n'existe
  * pas en ligne. « revele », « champ » et « cite » forcent l'état d'une partie d'essai. Deux à cinq minutes sans carte graphique.
  */

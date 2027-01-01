@@ -50,6 +50,10 @@ Relevés avec [mesurer.mjs](../tools/refonte3d/mesurer.mjs) en qualité moyenne,
 
 Le combat contient un seul loup. Les **39 164 triangles supplémentaires** correspondent exactement à deux passages de la différence entre les deux maillages. Les textures restent au même niveau à la précision du compteur. Les petites différences de la carte dépendent aussi de ce qui est visible et chargé à l’instant de la mesure. La géométrie représente tous les tampons encore présents après la carte, la cité et le combat.
 
+### La version légère
+
+Ajoutée le 1er janvier 2027, quand la refonte est devenue le jeu de tous. `bois-noirs-leger.bin` (38 Ko) est une liste de faces vers les points du modèle complet : 6 340 au lieu de 23 100. Les yeux restent entiers, une mèche sur deux disparaît, le corps garde sa silhouette. L'ombre l'utilise toujours, l'image tant que le loup fait moins de 320 points de haut. Si ce fichier manque, le loup complet sert partout. Il se refait par `node tools/forez3d/alleger-loup.mjs`. Les mesures ci-dessus datent d'avant.
+
 ### Siège sur le serveur compilé
 
 Dans Chromium en 390 × 844 points, le premier tour de siège sur le serveur local compilé a donné **190 appels** dans les deux cas, **749 681 puis 788 845 triangles**, et 141 Mo de textures dans les deux cas. Le serveur a répondu sans erreur de console pendant les deux parties. La requête du fichier `bois-noirs.glb` est apparue seulement avec la double option. Au premier tour, le rempart cache le loup. Ces chiffres vérifient son chargement et son coût. Les planches de l’atelier permettent de juger sa posture.

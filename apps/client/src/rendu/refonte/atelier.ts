@@ -1,3 +1,4 @@
+import { joindre } from './allege.js';
 import { borner } from './attente.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -96,12 +97,25 @@ async function forme(nom: string): Promise<THREE.SkinnedMesh> {
   });
 }
 
+/** Le loup et sa version légère. Si elle manque, le loup complet sert partout. */
+async function formeDuLoup(volume: string): Promise<THREE.SkinnedMesh> {
+  const [peau, leger] = await Promise.all([forme(volume), lire(volume + '-leger.bin', (r) => r.arrayBuffer()).catch(() => null)]);
+  if (leger) {
+    try {
+      joindre(peau.geometry, new Uint16Array(leger));
+    } catch (erreur) {
+      console.warn('[refonte]', volume, 'sans version légère', erreur);
+    }
+  }
+  return peau;
+}
+
 export async function chargerFigure(nom: string, horsCarte: boolean): Promise<THREE.SkinnedMesh> {
   const patron = nom !== 'granit_t3' && nom !== 'heros_paul' && nom !== 'ermitage_t3';
   const loup = loupEnJeu(nom);
   const volume = loup ? 'bois-noirs' : nom;
   const [modele, t] = await Promise.all([
-    retenir(formes, volume, () => forme(volume)),
+    retenir(formes, volume, () => (loup ? formeDuLoup(volume) : forme(volume))),
     loup ? gouacheDuLoup() : retenir(toiles, nom, () => encre(nom, patron)),
   ]);
   const peau = clone(modele) as THREE.SkinnedMesh;

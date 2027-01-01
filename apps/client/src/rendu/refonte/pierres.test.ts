@@ -18,10 +18,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('sans option, aucun monument ne change et le mur de siège reste hors du registre', () => {
-  vi.stubGlobal('location', { search: '' });
+it('les monuments changent pour tous, sauf avec refonte=0, et le mur de siège reste hors du registre', () => {
+  vi.stubGlobal('location', { search: '?refonte=0' });
   expect(nouvellePierre(enceinte)).toBe(false);
-  vi.stubGlobal('location', { search: '?refonte=1' });
+  vi.stubGlobal('location', { search: '' });
   expect(nouvellePierre(enceinte)).toBe(true);
   expect(nouvellePierre('temple')).toBe(true);
   expect(nouvellePierre('granit-enceinte-3')).toBe(false);

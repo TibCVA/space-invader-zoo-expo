@@ -141,7 +141,7 @@ node tools/refonte3d/jeu.mjs tel dossier champ                                  
 node tools/refonte3d/mesurer.mjs moyen                                           # appels, triangles, mémoire
 ```
 
-- **Comparer l'ancien et le neuf** : `SUFFIXE='refonte=1'` devant la commande ajoute ce réglage à l'adresse, pour tous ces outils.
+- **Comparer l'ancien et le neuf** : la refonte est le jeu par défaut. `SUFFIXE='refonte=0'` devant la commande remontre l'ancien, `SUFFIXE='loup=0'` le seul loup d'origine, pour tous ces outils.
 - **Toujours la même partie** : `jeu.mjs` et `mesurer.mjs` la rejouent à l'identique, avec Paul. `HEROS=agathe CLAN=ermitage` en change.
 - **La nuit** : `NUIT=1` pour `jeu.mjs`, `--heure 1` pour `creatures3d/voir.mjs`, `--nuit` avec `--villes` pour les cités.
 - **Un geste, un cap** : `--vues '[["tir",90,"tir",0.42],["dos",180,null,0.6]]'` avec `creatures3d/voir.mjs`. `tourner.mjs` ne force que l'ancien modèle ; un modèle neuf tourne par son cap.

@@ -39,8 +39,8 @@ afterEach(() => {
 });
 
 describe('les figures de la refonte', () => {
-  it('demande le réglage exact et ne concerne que les pilotes livrés', () => {
-    for (const search of ['', '?refonte=10', '?refonte=0', '?refonte=true', '?refonte=1&figures=origine']) {
+  it('s’efface avec refonte=0 et ne concerne que les pilotes livrés', () => {
+    for (const search of ['?refonte=0', '?qualite=moyen&refonte=0', '?figures=origine', '?refonte=1&figures=origine']) {
       vi.stubGlobal('location', { search });
       expect(pilote(nom)).toBe(false);
     }

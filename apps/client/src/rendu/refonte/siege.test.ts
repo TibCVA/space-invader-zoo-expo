@@ -49,15 +49,15 @@ afterEach(() => {
 });
 
 describe('défenses de siège', () => {
-  it('ne construit aucun nouveau volume sans le réglage exact', () => {
+  it('ne construit aucun nouveau volume avec refonte=0', () => {
     const tracer = vi.spyOn(Taille.prototype, 'mesh');
-    for (const recherche of ['', '?refonte=10', '?refonte=oui', '?autre=1']) entier(place('granit', 3, recherche), 0);
+    for (const recherche of ['?refonte=0', '?qualite=moyen&refonte=0']) entier(place('granit', 3, recherche), 0);
     expect(tracer).not.toHaveBeenCalled();
   });
 
   it('replie une pièce défectueuse sur la pièce habituelle sans bloquer les autres', () => {
     const p = place('granit', 4);
-    const ancien = place('granit', 4, '');
+    const ancien = place('granit', 4, '?refonte=0');
     const annoncer = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(Taille.prototype, 'mesh').mockImplementationOnce(() => { throw new Error('volume absent'); });
     expect(cout(p.porte(RANG, 0), false)).toEqual(cout(ancien.porte(RANG, 0), false));
@@ -67,7 +67,7 @@ describe('défenses de siège', () => {
 
   it('reprend la couleur du drap de chaque château sur ses oriflammes', () => {
     for (const clan of clans) {
-      const ancien = place(clan, 5, '').mur(RANG * 1.04, 0, 6);
+      const ancien = place(clan, 5, '?refonte=0').mur(RANG * 1.04, 0, 6);
       const drap = ancien.children.find(m => m instanceof THREE.Mesh && m.material.side === THREE.DoubleSide) as THREE.Mesh;
       const teinte = (drap.material as THREE.MeshStandardMaterial).color;
       const pan = place(clan, 5).mur(RANG * 1.04, 0, 6) as THREE.Mesh;
@@ -106,7 +106,7 @@ describe('défenses de siège', () => {
 
     it(clan + ' tient dans le budget du château, debout ou endommagé', () => {
       for (const etat of [0, 1, 2]) {
-        const ancien = cout(entier(place(clan, 5, ''), etat), false);
+        const ancien = cout(entier(place(clan, 5, '?refonte=0'), etat), false);
         const neuf = cout(entier(place(clan, 5), etat));
         expect(neuf.appels).toBeLessThanOrEqual(ancien.appels + 10);
         expect(neuf.triangles).toBeLessThanOrEqual(ancien.triangles + 30_000);

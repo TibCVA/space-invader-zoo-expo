@@ -1,6 +1,6 @@
 /**
  * Ce que coûte l'image au téléphone : appels de dessin, triangles, mémoire graphique.
- *   node tools/refonte3d/mesurer.mjs [moyen,haut]     SUFFIXE='refonte=1' ajoute un réglage à l'adresse
+ *   node tools/refonte3d/mesurer.mjs [moyen,haut]     SUFFIXE='refonte=0' ajoute un réglage à l'adresse
  * Mesure la carte au premier jour, la carte entièrement découverte, la cité et une bataille à sept contre sept.
  * Toujours la même partie, avec Paul (HEROS=, CLAN= pour en changer) : deux mesures se comparent.
  * Il faut un Vite de développement : PORT=5174 par défaut (`npx vite --port 5174` dans apps/client).
