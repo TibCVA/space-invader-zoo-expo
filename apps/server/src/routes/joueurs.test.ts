@@ -146,6 +146,11 @@ describe('le classement', () => {
     await garder(v, finie('P1', 40, 21), 'eclair', 1); // sortie du chapeau en une minute
     expect((await v.demande<ComptePayload>('POST', JOUEURS_API.compter, { id: 'eclair' })).corps).toMatchObject({ compte: null, raison: 'Cette partie a été trop courte pour compter.' });
     expect((await v.demande<ComptePayload>('POST', JOUEURS_API.compter, { id: 'nulle-part' })).corps.compte).toBeNull();
+    const salon = finie('P1', 40, 22);
+    salon.players.P2.kind = 'humain';
+    salon.hash = stateHash(salon);
+    await garder(v, salon, 'canape'); // deux sur le même écran : à qui donner les points ?
+    expect((await v.demande<ComptePayload>('POST', JOUEURS_API.compter, { id: 'canape' })).corps.compte).toBeNull();
     expect((await v.tableau()).moi).toMatchObject({ points: 80, parties: 1 });
   });
   it('qui dit son nom après coup retrouve ses parties finies', async () => {

@@ -6,6 +6,7 @@ import { nombre, pluriel } from '../screens/format.js';
 import { poserNotice, useApp } from '../state/store.js';
 import { Bouton, Fanion, Fenetre, Icon } from '../ui/bases.js';
 import { composerAffiche, dessinerAffiche, envoyerAffiche, saitEnvoyer } from './affiche.js';
+import { PointsGagnes } from './classement.js';
 import { Medaillon } from './dames.js';
 import { nomNu } from './nouvelles.js';
 import { relancer, rentrer } from './revanche.js';
@@ -64,6 +65,7 @@ export function GrandeFin({ g, moi, raison }: { g: GameState; moi: PlayerId; rai
         <div>
           <p className="r-dit"><Medaillon de="mimi" taille={64} /><span className="conte">«&nbsp;{fete ? 'C’est bien. Maintenant, tu mets la table.' : 'On te garde ta chaise près du feu. C’est là que se préparent les revanches.'}&nbsp;»</span></p>
           <p className="doux">{(finie && g.endReason) || raison}</p>
+          <PointsGagnes g={g} />
           <hr className="filet" />
           {standings(g).map((x) => (
             <div key={x.player} className="rang-fin">

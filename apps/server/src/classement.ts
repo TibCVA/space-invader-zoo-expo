@@ -32,7 +32,7 @@ export function compter(state: GameState, moi: PlayerId, enLigne: boolean, aMoi:
   const rang = ordre.indexOf(moi) + 1;
   const battues = maison.alive ? ordre.slice(rang).filter((p) => !aMoi.has(p)) : [];
   const ordinateurs = battues.filter((p) => state.players[p].kind === 'ia');
-  /* plusieurs joueurs sur un même écran : rien ne dit qu'ils sont plusieurs */
+  /* hors ligne, rien ne prouve que le voisin existe */
   const cousins = enLigne ? battues.length - ordinateurs.length : 0;
   const victoire = state.winner === moi;
   const guerre = soireeDe(state) === null;
@@ -131,7 +131,8 @@ export class Classement {
       this.signaler(describe(err));
       return refus('Cette partie ne se relit plus.');
     }
-    const moi = state.turnOrder.find((p) => state.players[p]?.kind === 'humain');
+    const [moi, autre] = state.turnOrder.filter((p) => state.players[p]?.kind === 'humain');
+    if (autre !== undefined) return refus('À plusieurs sur le même écran, on ne sait pas à qui donner les points.');
     const compte = moi === undefined ? null : compter(state, moi, false);
     if (compte === null) return refus('Cette partie n’est pas finie.');
     if (Date.parse(save.slot.updatedAt) - Date.parse(save.slot.createdAt) < DUREE_MINIMUM_MS) return refus('Cette partie a été trop courte pour compter.');

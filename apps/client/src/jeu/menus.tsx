@@ -9,14 +9,17 @@ import { appliquerVolumes, demarrerTheme } from '../landing/audio-bridge.js';
 import { applySettings, loadSettings, motionDisabled, saveSettings, type Finesse, type GameSettings } from '../landing/settings.js';
 import { PARTIE as PARTIE_DE_LECON } from '../logique/didacticiel.js';
 import { ErreurPartie, ErreurReseau, estTemporaire, lireEtat, mesPartiesSilencieuses } from '../online/api.js';
+import { exiger } from '../online/joueur.js';
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { choisirQualite } from '../rendu/qualite.js';
 import { navigate } from '../router.js';
 import { carteNeuve, chargerEmplacement, derniereEnLigne, effacerLocal, envoyerEmplacement, estUnEssai, lireLocal, listerEmplacements, mondeDe, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
 import { chargerPartie, demarrerPartie, getState, poserNotice } from '../state/store.js';
 import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '../ui/bases.js';
+import { Podium } from './classement.js';
 import { MimiPreside } from './dames.js';
 import { enLecon, leconGardee, recommencerLeCarnet, rouvrirLeCarnet } from './didacticiel.js';
+import { MonNom } from './joueur.js';
 import { ChoixCousin, ChoixDepart, clanLibre, herosLibre } from './maison.js';
 import { regie } from './regie.js';
 
@@ -146,7 +149,7 @@ function Apprendre({ seul }: { /** aucune partie à reprendre : c'est par là qu
   };
   return (
     <>
-      <Bouton id="apprendre" genre={seul ? 'or' : ''} taille="grand" icone="pas" onClick={() => { const la = leconGardee(); if (la) demander(la); else lancer(false); }}>
+      <Bouton id="apprendre" genre={seul ? 'or' : ''} taille="grand" icone="pas" onClick={() => exiger(() => { const la = leconGardee(); if (la) demander(la); else lancer(false); })}>
         Apprendre à jouer
         <small><span className="en-plus">une vraie partie, </span>pas à pas</small>
       </Bouton>
@@ -208,18 +211,18 @@ export function Accueil(): ReactElement {
         <p className="sous-titre">Trois clans, douze cousins, un comté.</p>
         <nav className="menu">
           {peut ? (
-            <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => void reprendre()}>
+            <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => exiger(() => void reprendre())}>
               Reprendre
               {cousins ? <small>avec les cousins</small> : null}
             </Bouton>
           ) : retrouvee ? (
-            <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => {
+            <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => exiger(() => {
               regie().patienter('On retrouve votre place…');
               void ouvrirArchive(retrouvee.id).catch((e: unknown) => {
                 regie().patienter(null);
                 poserNotice(e instanceof Error ? e.message : 'Cette partie n’a pas pu être ouverte.');
               });
-            }}>
+            })}>
               Reprendre
               <small>{resumeEmplacement(retrouvee)}</small>
             </Bouton>
@@ -249,6 +252,7 @@ export function Accueil(): ReactElement {
         </nav>
         <p className="conte pensee">«&nbsp;{pensee}&nbsp;»</p>
       </div>
+      <Podium />
       <MimiPreside />
     </main>
   );
@@ -563,6 +567,7 @@ export function Options(): ReactElement {
   );
   return (
     <Page titre="Options">
+      <MonNom avant="Vous jouez sous le nom de" />
       <div className="section">
         <h3>Le son</h3>
         {Volume('musique', 'Musique')}

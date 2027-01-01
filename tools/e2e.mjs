@@ -5,7 +5,7 @@
  *
  *   node tools/e2e.mjs [solo|enligne] [--images dossier]
  *
- * Solo : trois clics jusqu'à la carte, un tour rendu, l'ordinateur joue, la page
+ * Solo : on dit son nom et son pays, trois clics jusqu'à la carte, un tour rendu, l'ordinateur joue, la page
  * se recharge et la partie est là.
  * En ligne : Paul crée la partie et envoie le lien ; Mathilde l'ouvre sur son
  * téléphone ; on passe son tour avec accord ; elle l'apprend à son retour ; elle
@@ -29,7 +29,7 @@ if (images) mkdirSync(images, { recursive: true });
 
 const port = await portLibre();
 const base = `http://127.0.0.1:${port}`;
-const serveur = spawn('node', ['apps/server/dist/server.js'], { cwd: RACINE, stdio: 'ignore', env: { ...process.env, PORT: String(port), ...(process.env.ESSAI_PG ? { DATABASE_URL: process.env.ESSAI_PG } : { AUVERGNE_STORAGE: 'memory', DATABASE_URL: '' }) } });
+const serveur = spawn('node', ['apps/server/dist/server.js'], { cwd: RACINE, stdio: 'ignore', env: { ...process.env, PORT: String(port), ...(process.env.ESSAI_PG ? { DATABASE_URL: process.env.ESSAI_PG } : { STORAGE_MEMORY: '1', DATABASE_URL: '' }) } });
 let echecs = 0;
 const exige = (ok, texte) => {
   console.log(`  ${ok ? '✓' : '✗'} ${texte}`);
@@ -67,6 +67,13 @@ async function cousin(nom, telephone = false) {
   c.voit = (s, ms = 90_000) => c.page.locator(s).first().waitFor({ state: 'visible', timeout: ms }).then(() => true, () => false);
   /* la carte est là quand le parchemin de chargement s'en va, pas avant */
   c.enJeu = async () => (await c.voit('#fin-du-tour, #voir-table', 150_000)) && c.page.waitForFunction(() => !document.querySelector('.chargement'), null, { timeout: 150_000 }).then(() => true, () => false);
+  /* on ne joue pas sans s'être présenté : une fois, et une seule */
+  c.seNommer = async (pays = 'FR') => {
+    const la = await c.voit('#joueur-nom');
+    await c.page.fill('#joueur-nom', nom);
+    await c.page.selectOption('#joueur-pays', pays);
+    return la;
+  };
   c.photo = async (n) => {
     if (images) await c.page.screenshot({ path: `${images}/${n}.png` }).catch(() => undefined);
   };
@@ -90,8 +97,12 @@ async function solo(telephone) {
   const n = telephone ? 'tel' : 'pc';
   await c.ouvrir('/');
   exige(await c.voit('#nouvelle-partie'), 'le menu s’ouvre');
+  exige(await c.voit('#podium'), 'le classement mondial est sous les yeux');
   await c.photo(`solo-${n}-1-menu`);
   await c.clic('#nouvelle-partie');
+  exige(await c.seNommer('BE'), 'avant de jouer, on dit son nom et son pays');
+  await c.photo(`solo-${n}-1-nom`);
+  await c.clic('#joueur-valider');
   await c.clic('[data-format=guerre]');
   await c.clic('#lancer-partie');
   exige(await c.enJeu(), 'la carte est là en trois clics');
@@ -110,6 +121,10 @@ async function solo(telephone) {
   exige(await c.enJeu(), 'la partie revient');
   await c.page.waitForTimeout(1500);
   exige((await jour(c)) === j2, `au même jour (${j2})`);
+  await c.page.close();
+  await c.ouvrir('/#/classement');
+  exige((await c.voit(`.rang-mondial.moi >> text=${c.nom}`)) && (await c.voit('.rang-mondial.moi img[alt=Belgique]')), 'le classement connaît son nom et son drapeau');
+  await c.photo(`solo-${n}-4-classement`);
   propre(c);
   await c.ctx.close();
 }
@@ -119,10 +134,12 @@ async function enLigne() {
   const a = await cousin('Paul');
   await a.ouvrir('/');
   await a.clic('#en-ligne');
+  exige(await a.seNommer(), 'Paul dit son nom et son pays');
+  await a.clic('#joueur-valider');
   await a.clic('#creer-partie');
   await a.clic('[data-format=guerre]');
   await a.clic('#ouvrir-salon');
-  await a.page.fill('#prenom', 'Paul');
+  exige(await a.voit('.mon-nom >> text=Paul'), 'la table sait déjà comment il s’appelle');
   await a.photo('ligne-01-qui-etes-vous');
   await a.clic('#prendre-banniere');
   exige(await a.voit('#whatsapp'), 'Paul a créé la partie et tient le lien');
@@ -135,8 +152,10 @@ async function enLigne() {
 
   const b = await cousin('Mathilde', true);
   await b.ouvrir(chemin);
-  exige(await b.voit('#prenom'), 'Mathilde touche le lien : on lui demande juste son prénom');
-  await b.page.fill('#prenom', 'Mathilde');
+  exige(await b.seNommer('CH'), 'Mathilde touche le lien : on lui demande juste son nom et son pays');
+  await b.photo('ligne-03-tel-nom');
+  await b.clic('#joueur-valider');
+  exige(await b.voit('#prendre-banniere >> text=Mathilde'), 'le lien reprend son chemin, et lui garde son personnage');
   await b.photo('ligne-03-tel-arrivee');
   await b.clic('#prendre-banniere');
   exige(await b.voit('text=Votre place est gardée'), 'la voilà assise à la table, sans rien installer');
@@ -211,8 +230,9 @@ async function enLigne() {
   exige(await b.voit('#nouvelle-partie'), 'partir tient en deux gestes');
   const d = await cousin('Agathe');
   await d.ouvrir(chemin);
+  await d.seNommer();
+  await d.clic('#joueur-valider');
   exige(await d.voit('[data-prendre]'), 'Agathe arrive en pleine partie : on lui propose la maison de l’ordinateur');
-  await d.page.fill('#prenom', 'Agathe');
   await d.photo('ligne-14-arrivee-tardive');
   await d.clic('[data-prendre]');
   exige(await d.voit('#tablee >> text=/Agathe.*vous/'), 'la place est à elle');

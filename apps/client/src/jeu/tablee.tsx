@@ -7,6 +7,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { HEROES } from '@auvergne/content';
 import type { PartySalonPayload, PartySeatNotice, PartySeatPublic } from '@auvergne/protocol';
 import { abandonner, confier, copierDansPressePapier, jetonDe, lienDePartage, lienPrive, passer, prendre, reprendreMain, vu } from '../online/api.js';
+import { joueurs } from '../online/joueur.js';
 import { dire } from '../online/partie.js';
 import { obtenirSession, useSession, type EtatSession } from '../online/session.js';
 import { navigate } from '../router.js';
@@ -14,6 +15,8 @@ import { tempsEcoule } from '../screens/format.js';
 import { retenirEnLigne } from '../state/persistence.js';
 import { getState, quitterPartie } from '../state/store.js';
 import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
+import { utiliser } from '../ui/magasin.js';
+import { MonNom } from './joueur.js';
 import { nomDepart } from './maison.js';
 import { regie } from './regie.js';
 
@@ -44,21 +47,6 @@ export function useGeste(code: string): { travail: boolean; avis: string | null;
   return { travail, avis, faire };
 }
 
-const CLEF_PRENOM = 'auvergne.prenom';
-export function prenomGarde(): string {
-  try {
-    return localStorage.getItem(CLEF_PRENOM) ?? '';
-  } catch {
-    return '';
-  }
-}
-export function garderPrenom(p: string): void {
-  try {
-    localStorage.setItem(CLEF_PRENOM, p.trim());
-  } catch {
-    /* navigation privée : on le redemandera */
-  }
-}
 /** Deux Paul à la même table, cela s'est vu. Le second sera « Paul bis ». */
 export function nomLibre(voulu: string, table: readonly PartySeatPublic[], saufSlot?: string): string {
   const pris = new Set(table.filter((j) => j.slot !== saufSlot && j.kind === 'humain').map((j) => j.nom?.toLocaleLowerCase('fr')));
@@ -68,15 +56,6 @@ export function nomLibre(voulu: string, table: readonly PartySeatPublic[], saufS
     nom = voulu.trim().slice(0, 28 - suite.length) + suite;
   }
   return nom;
-}
-
-export function Prenom({ valeur, changer, defaut }: { valeur: string; changer: (p: string) => void; defaut: string }): ReactElement {
-  return (
-    <label className="prenom">
-      <span>Votre prénom</span>
-      <input id="prenom" className="champ" value={valeur} maxLength={28} placeholder={defaut} autoComplete="given-name" enterKeyHint="done" onChange={(e) => changer(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-    </label>
-  );
 }
 
 /* ───────────────── Envoyer le lien ───────────────── */
@@ -242,7 +221,7 @@ export function FenetreTablee({ code, fermer }: { code: string; fermer: () => vo
 /** Personne ne connaît ce navigateur : est-ce un habitué, ou quelqu'un qui arrive ? */
 export function Arrivee({ code, salon }: { code: string; salon: PartySalonPayload }): ReactElement {
   const { travail, avis, faire } = useGeste(code);
-  const [prenom, setPrenom] = useState(prenomGarde);
+  const monNom = utiliser(joueurs, (x) => x.joueur?.nom ?? '');
   const [sur, setSur] = useState<PartySeatPublic | null>(null);
   const joue = salon.statut === 'en_cours';
   /* les maisons que l'ordinateur tient depuis le début d'abord ; celle d'un cousin parti attend un peu son regret */
@@ -250,8 +229,7 @@ export function Arrivee({ code, salon }: { code: string; salon: PartySalonPayloa
   const libres = joue ? salon.joueurs.filter((j) => j.kind === 'ia' && !j.confiee && !j.eteinte).sort((a, b) => Number(laissee(a) !== null) - Number(laissee(b) !== null)) : [];
   const tenues = salon.joueurs.filter((j) => j.kind === 'humain' || j.confiee);
   const asseoir = (j: PartySeatPublic, nouveau: boolean): void => {
-    const nom = nomLibre(prenom || (j.nom ?? HEROES[j.heros ?? '']?.name ?? 'Un cousin'), salon.joueurs, j.slot);
-    if (nouveau) garderPrenom(prenom);
+    const nom = nomLibre(monNom || (j.nom ?? HEROES[j.heros ?? '']?.name ?? 'Un cousin'), salon.joueurs, j.slot);
     void faire(async () => (await prendre(code, { slot: j.slot as 'P1', ...(nouveau ? { nom } : {}) })).salon);
   };
   return (
@@ -260,7 +238,7 @@ export function Arrivee({ code, salon }: { code: string; salon: PartySalonPayloa
       {libres.length ? (
         <div className="section">
           <p className="conte" style={{ marginBottom: 12 }}>La partie a commencé sans vous, mais pas longtemps. Choisissez une maison : l’ordinateur vous rend les clefs, avec ce qu’il a bâti.</p>
-          <Prenom valeur={prenom} changer={setPrenom} defaut={HEROES[libres[0]!.heros ?? '']?.name ?? 'Votre prénom'} />
+          <MonNom avant="À table, vous serez" />
           <div className="choix" style={{ '--m': '250px' } as never}>
             {libres.map((j) => (
               <button key={j.slot} type="button" className="tuile carton partie" data-prendre={j.slot} disabled={travail} onClick={() => asseoir(j, true)}>

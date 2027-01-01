@@ -17,9 +17,11 @@ const ctx = await nav.newContext(appareil === 'tel' ? { viewport: { width: 393, 
 /* toujours la même partie, pour que l'ancien et le neuf se comparent : même graine, même héros (HEROS=paul CLAN=granit par défaut) */
 await ctx.addInitScript(([hero, faction]) => {
   localStorage.setItem('auvergne.guide.v1', 'non');
+  localStorage.setItem('auvergne.joueur.v1', JSON.stringify({ nom: 'Essai', pays: 'FR', envoye: true })); // sinon le jeu demande un nom
   localStorage.setItem('forez.gouts.v1', JSON.stringify({ hero, faction, soiree: false }));
   crypto.getRandomValues = (b) => b.fill(7);
 }, [process.env.HEROS ?? 'paul', process.env.CLAN ?? 'granit']);
+await ctx.route('**/api/joueur', (r) => r.abort());
 const p = await ctx.newPage();
 p.setDefaultTimeout(240000);
 p.on('pageerror', (e) => console.error('ERREUR', String(e).slice(0, 300)));

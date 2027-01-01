@@ -4,11 +4,13 @@ import { EcranAventure } from './jeu/aventure.js';
 import { Codex } from './jeu/codex.js';
 import { Regles } from './jeu/regles.js';
 import { BilanDeBataille, EcranCombat, Prelude } from './jeu/combat.js';
+import { PageClassement } from './jeu/classement.js';
 import { EcranCite } from './jeu/cite.js';
 import { Didacticiel, LeconAuCombat } from './jeu/didacticiel.js';
 import { Annonces, Avis, Chargement, FinDePartie, Passation } from './jeu/ecrans.js';
 import { EnLigne, Salon } from './jeu/enligne.js';
 import { Guide } from './jeu/guide.js';
+import { QuiJoue } from './jeu/joueur.js';
 import { Accueil, jouer, NouvellePartie, Options, PartiesGardees, reprendre } from './jeu/menus.js';
 import { regie } from './jeu/regie.js';
 import { GrandeScene } from './jeu/scenes.js';
@@ -16,8 +18,9 @@ import { Presentations } from './jeu/rivaux.js';
 import { FinDuSiege, LeconDeMimi } from './jeu/siege.js';
 import { Rupture, SuiviEnLigne } from './jeu/suivi.js';
 import { MotDuRetour } from './jeu/tablee.js';
+import { joueurs, reconnaitre } from './online/joueur.js';
 import { abonnerRappels, partiesEnAttente, titreDocument } from './online/rappels.js';
-import { navigate, useRoute } from './router.js';
+import { navigate, useRoute, type Route } from './router.js';
 import { useApp } from './state/store.js';
 import { Bouton, cacherBulle, HoteDeBulle } from './ui/bases.js';
 import { utiliser } from './ui/magasin.js';
@@ -32,10 +35,21 @@ export function App({ panne }: { panne: string | null }): ReactElement {
 }
 
 const TITRE = document.title;
+const ACCUEIL: Route = { name: 'accueil' };
+/** On dit son nom et son pays avant de jouer, pas avant de regarder. */
+const POUR_JOUER: readonly Route['name'][] = ['nouvelle-partie', 'siege', 'partie', 'partie-cite', 'en-ligne', 'en-ligne-partie', 'charger'];
 
 function Ecrans(): ReactElement {
-  const r = useRoute();
+  const demandee = useRoute();
   const jeu = useApp((s) => s.game !== null);
+  const connu = utiliser(joueurs, (e) => e.joueur !== null);
+  const cherche = utiliser(joueurs, (e) => e.cherche);
+  const demande = utiliser(joueurs, (e) => e.demande);
+  useEffect(() => void reconnaitre(), []);
+  /* l'adresse ne bouge pas : sitôt le nom donné, le lien reçu d'un cousin reprend son chemin. Une partie ouverte n'est jamais interrompue */
+  const aNommer = !connu && !jeu && POUR_JOUER.includes(demandee.name);
+  const muet = aNommer && cherche;
+  const r = aNommer ? ACCUEIL : demandee;
   const monde = useApp((s) => s.world);
   const enLigne = useApp((s) => s.enLigne);
   const decor = utiliser(regie().etat, (e) => e.decor);
@@ -47,6 +61,7 @@ function Ecrans(): ReactElement {
   useEffect(() => void (document.title = titreDocument(TITRE, attentes)), [attentes]);
 
   useEffect(() => {
+    if (muet) return;
     cacherBulle();
     /* qui choisit son cousin, ou rouvre une partie, va voir la carte : elle se met en route tout de suite */
     if (r.name === 'nouvelle-partie' || (enPartie && !jeu)) regie().devancer();
@@ -69,7 +84,7 @@ function Ecrans(): ReactElement {
       await regie().entrer();
       await regie().suivreRoute();
     })();
-  }, [r, jeu, monde, enPartie]);
+  }, [r, jeu, monde, enPartie, muet]);
 
   useEffect(() => {
     if (!siege) return;
@@ -105,7 +120,7 @@ function Ecrans(): ReactElement {
         </>
       ) : null}
       {enPartie ? <Annonces /> : null}
-      {r.name === 'accueil' || r.name === 'introuvable' ? <Accueil /> : null}
+      {(r.name === 'accueil' || r.name === 'introuvable') && !muet ? <Accueil /> : null}
       {r.name === 'nouvelle-partie' ? <NouvellePartie /> : null}
       {r.name === 'charger' ? <PartiesGardees /> : null}
       {r.name === 'options' ? <Options /> : null}
@@ -113,9 +128,12 @@ function Ecrans(): ReactElement {
       {r.name === 'regles' ? <Regles /> : null}
       {r.name === 'en-ligne' ? <EnLigne /> : null}
       {r.name === 'en-ligne-partie' ? <Salon code={r.code} /> : null}
+      {r.name === 'classement' ? <PageClassement /> : null}
       <SuiviEnLigne />
       <Chargement />
       <Rupture />
+      {aNommer && !muet ? <QuiJoue fermer={() => navigate(ACCUEIL)} suite={() => undefined} /> : null}
+      {demande && !aNommer ? <QuiJoue fermer={() => joueurs.poser({ demande: null })} suite={() => { joueurs.poser({ demande: null }); demande.suite(); }} /> : null}
       <Avis />
       <HoteDeBulle />
     </>

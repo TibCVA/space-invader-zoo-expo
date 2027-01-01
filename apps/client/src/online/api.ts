@@ -228,7 +228,7 @@ export function installerTransport(suivant: Transport | null): void {
 }
 
 interface Options {
-  methode?: 'GET' | 'POST';
+  methode?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   corps?: unknown;
   code?: string;
   signal?: AbortSignal;
@@ -244,7 +244,7 @@ interface Options {
  */
 const DELAI_MAX_MS = 30_000;
 
-async function appel<T>(url: string, options: Options = {}): Promise<T> {
+export async function appel<T>(url: string, options: Options = {}): Promise<T> {
   const entetes: Record<string, string> = { accept: 'application/json' };
   if (options.corps !== undefined) entetes['content-type'] = 'application/json';
   const secret = options.code === undefined ? null : jetonDe(options.code);

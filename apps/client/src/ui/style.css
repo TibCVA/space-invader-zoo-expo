@@ -896,3 +896,47 @@ body:has(.lecon-agathe):has(.combat .cmd button:hover)>.bulle{translate:0 -82px}
   .fete-tete{margin-bottom:9px}.fete-tete .medaillon{width:52px!important;height:52px!important}.fete-listes ul{gap:3px 12px;font-size:.92em}.fete-listes section{padding:8px 12px}
 }
 [data-animations=reduites] :is(.vise-halo:after,.vise-fleche svg){animation:none}[data-animations=reduites] .acquis{animation:presence 3.1s step-end forwards!important}
+
+/* ── Le classement mondial ── */
+.drapeau{width:24px;height:16px;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px #0009,0 1px 3px #000a;flex:none;vertical-align:-.12em}
+.medaille{--m:#8a94a2;display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;font:800 14px/1 var(--titre);color:#241708;background:radial-gradient(circle at 35% 28%,#fff9,#fff0 46%),var(--m);box-shadow:0 0 0 1px #1a1208,inset 0 0 0 2px #0002,0 2px 5px #000a}
+.medaille.m1{--m:linear-gradient(160deg,#ffe38f,#c98d1e)}.medaille.m2{--m:linear-gradient(160deg,#f1f5f9,#8f9cab)}.medaille.m3{--m:linear-gradient(160deg,#f0b27c,#9a5526)}
+.numero{min-width:28px;text-align:center;font:700 .95em/1 var(--titre);color:#d9b877;flex:none}
+.podium{position:absolute;right:calc(26px + var(--hd));top:calc(26px + var(--ht));width:350px;display:grid;gap:8px;padding:12px 14px 13px;text-align:left;font:inherit;color:var(--papier);cursor:pointer;border:1px solid #a57a33;border-radius:12px;background:linear-gradient(180deg,#1b2535f2,#0f1621e6);box-shadow:0 0 0 1px #05080c,inset 0 0 0 1px #ffe6a81a,0 10px 30px #000a;transition:border-color .2s,transform .2s;animation:monte .7s}
+.podium:hover{border-color:#ffe09a}.podium:active{transform:scale(.985)}
+.podium-titre{display:flex;align-items:center;gap:8px;font-family:var(--titre);color:#ffe3a0;padding-bottom:8px;border-bottom:1px solid #7a5c2b}.podium-titre>b{flex:1;font-size:1.04em;white-space:nowrap}
+.podium .voir{display:inline-flex;align-items:center;gap:4px;font:400 .88em var(--texte);color:#e6d3a5;white-space:nowrap}
+.podium-trois{display:grid;gap:4px}.podium-rang{display:flex;align-items:center;gap:9px;min-width:0;padding:3px 7px 3px 3px;border-radius:20px}
+.podium-rang .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.podium-rang .nb{color:#ffe3a0}
+.podium-rang.libre{opacity:.62}.podium-rang.libre .nom{font-weight:400}.podium-rang.moi,.rang-mondial.moi{background:linear-gradient(90deg,#e2b45638,#e2b45612)}
+.podium-rang.en-dessous{border-top:1px solid #7a5c2b66;border-radius:0 0 8px 8px;padding-top:6px}.podium-rang.en-dessous .nb{font-size:.9em}
+.classement{max-width:760px;margin:0 auto;display:grid;gap:16px}.classement .onglets{margin:0}.classement .onglets .drapeau{margin-right:4px}
+.marches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;padding-top:4px}
+.marche{display:grid;justify-items:center;gap:6px;text-align:center;min-width:0;order:2}.marche.r2{order:1}.marche.r3{order:3}
+.marche .nom{max-width:100%;overflow-wrap:anywhere;line-height:1.15;color:#ffe9b4;font-family:var(--titre)}.marche .medaille{width:42px;height:42px;font-size:20px}.marche.r1 .medaille{width:54px;height:54px;font-size:26px;box-shadow:0 0 0 1px #1a1208,0 0 30px #ffb84a88,0 2px 6px #000a}.marche .drapeau{width:33px;height:22px}
+.socle{display:grid;align-content:center;gap:2px;width:100%;height:74px;border:1px solid #7a5c2b;border-bottom-width:3px;border-radius:9px 9px 3px 3px;background:linear-gradient(180deg,#2b3950,#141c29)}.marche.r1 .socle{height:104px;border-color:#d9a94c;background:linear-gradient(180deg,#5a4420,#1d1a17)}.marche.r3 .socle{height:60px}
+.socle b{font:800 1.3em/1 var(--titre);color:#ffe3a0}.marche.r1 .socle b{font-size:1.7em}.socle small{color:#cdbf9f}.marche.moi .nom{text-decoration:underline;text-decoration-color:#e2b456;text-underline-offset:4px}
+.rangs-mondiaux{list-style:none;margin:0;padding:0;display:grid;gap:4px}.rang-mondial{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:8px;background:#0f1621b8;border:1px solid #7a5c2b55}
+.rang-mondial .nom{flex:1;min-width:0;overflow-wrap:anywhere}.rang-mondial .nom small{font-weight:400;color:#d9b877}.rang-mondial>.nb{color:#ffe3a0;min-width:3.6em;text-align:right}.rang-mondial.moi{border-color:#e2b456}.compte-rangs{text-align:center;margin:0}.compte-rangs:empty{display:none}
+.trone-vide{padding:26px 20px;text-align:center;display:grid;justify-items:center;gap:8px}.trone-vide h3{color:#ffe3a0;font-size:1.3em}
+.bareme{padding:16px 18px;display:grid;gap:10px}.bareme h3{color:#f4d391}.bareme p{margin:0}.bareme ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.bareme li{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;padding:9px 6px;border-radius:8px;background:#0a0f17a0;border:1px solid #7a5c2b66;line-height:1.15;font-size:.9em}.bareme li b{font:800 1.7em/1 var(--titre);color:#ffe3a0}.bareme li small{color:#cdbf9f}.bareme li.en-vrai{border-color:#d9a94c;background:#5a442066}
+.qui-joue{display:grid;gap:14px}.qui-joue p{margin:0}.qui-joue label{display:grid;gap:6px}.qui-joue label>span:first-child{color:#f4d391;font-weight:700}.avec-drapeau{display:flex;align-items:center;gap:12px}.avec-drapeau .drapeau{width:42px;height:28px}.avec-drapeau select{flex:1;min-width:0}.qui-joue .lien{justify-self:center;min-height:44px}.qui-joue .r-dit{margin:0}.sur-sur{padding:12px;display:grid;gap:10px;text-align:center}
+.mon-nom{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 14px}
+.second-appareil{padding:12px 14px;margin-top:8px;text-align:center;max-width:430px}.second-appareil b{font:800 2em/1.2 var(--titre);letter-spacing:.12em;user-select:all;-webkit-user-select:all}.second-appareil p{margin:4px 0 0}
+.points-gagnes{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:12px 0 2px;padding:10px 14px;border-radius:10px;border:1px solid #d9a94c;background:linear-gradient(90deg,#5a442088,#5a442022)}.points-gagnes p{flex:1;min-width:200px;margin:0}.points-gagnes .gros{font:800 1.6em/1 var(--titre);color:#ffe3a0}.points-gagnes small{display:block;color:#d9c9a4;margin-top:3px}
+@media (max-width:900px) and (min-height:481px),(max-width:599px){
+  /* l'un sous l'autre : Mimi, le podium, puis l'enseigne au pouce. Rien ne peut se recouvrir */
+  .accueil{display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:calc(10px + var(--ht)) calc(12px + var(--hd)) calc(20px + var(--hb)) calc(12px + var(--hg))}.accueil>.preside{position:static;order:0;flex:none}.accueil>.podium{position:static;order:1;flex:none}.accueil>.enseigne{order:2;margin-top:auto;padding:0 8px;flex:none}
+  .podium{width:auto;gap:5px;padding:7px 11px 8px}.podium-titre{border:0;padding:0;font-size:.92em}.podium-titre svg{width:18px;height:18px}.podium-trois{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.podium-rang.en-dessous{display:none}
+  .podium-trois .podium-rang{display:grid;grid-template-columns:22px 20px minmax(0,1fr);gap:1px 5px;padding:2px 4px 2px 2px;border-radius:8px;font-size:.9em;line-height:1.15}.podium-trois .medaille{width:22px;height:22px;font-size:12px;grid-row:1/3}.podium-trois .drapeau{width:20px;height:13px}.podium-trois .nb{grid-column:2/4;font-size:.94em}.podium-trois .libre .nom{grid-column:2/4;grid-row:1/3;align-self:center}
+  .marches{gap:7px}.socle small{font-size:.78em}.rang-mondial{padding:8px 10px;gap:9px}.rang-mondial .faits{display:none}.bareme ul{grid-template-columns:repeat(4,minmax(0,1fr))}.bareme li{padding:8px 2px;font-size:.84em}.bareme li.en-vrai{grid-column:1/-1;grid-auto-flow:column;align-items:center;justify-content:center;gap:8px;font-size:1em}.bareme li.en-vrai small{font-size:1em;color:inherit}
+}
+@media (max-width:620px) and (max-height:690px){.accueil>.preside{padding:2px 14px 2px 2px;font-size:.84em}.accueil>.preside .medaillon{width:46px!important;height:46px!important}.accueil{gap:6px;padding-top:calc(7px + var(--ht));padding-bottom:calc(10px + var(--hb))}}
+@media (max-width:620px) and (max-height:630px){.accueil>.preside{display:none}}
+/* posé sur l'écran d'accueil d'un iPhone, le jeu va sous l'heure et la barre du bas */
+@media (display-mode:standalone) and (max-width:620px){.enseigne .sous-titre{display:none}.menu{margin-top:14px}.menu .btn{min-height:56px}}
+@media (max-height:480px) and (min-width:600px){
+  .podium{top:calc(10px + var(--ht));right:calc(12px + var(--hd));width:min(330px,42vw);gap:3px;padding:7px 11px;font-size:.86em}.podium-titre{padding-bottom:4px}.podium-trois{gap:0}.podium-rang{padding:1px 6px 1px 2px}.podium .medaille{width:20px;height:20px;font-size:11px}.podium .drapeau{width:20px;height:13px}.podium-rang.en-dessous{display:none}
+  .qui-joue{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}.qui-joue>*{grid-column:1/-1}.qui-joue>label{grid-column:auto}.qui-joue>.r-dit{display:none}.qui-joue .lien{min-height:36px;padding-block:4px}
+}

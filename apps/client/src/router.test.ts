@@ -47,7 +47,7 @@ describe('le lien privé', () => {
 });
 
 it('chaque écran a son adresse, et une adresse inconnue ramène à l’accueil', () => {
-  const routes: Route[] = [...(['accueil', 'nouvelle-partie', 'charger', 'codex', 'options', 'en-ligne', 'siege', 'partie'] as const).map((name) => ({ name })), { name: 'partie-cite', uid: 'T_01' }, { name: 'en-ligne-partie', code: CODE }];
+  const routes: Route[] = [...(['accueil', 'nouvelle-partie', 'charger', 'codex', 'options', 'en-ligne', 'siege', 'classement', 'partie'] as const).map((name) => ({ name })), { name: 'partie-cite', uid: 'T_01' }, { name: 'en-ligne-partie', code: CODE }];
   for (const r of routes) expect(parseRoute(formatRoute(r))).toEqual(r);
   expect(parseRoute(`#/en-ligne/${CODE.toLowerCase()}`)).toEqual({ name: 'en-ligne-partie', code: CODE });
   for (const f of ['#/demo/carte', '#/partie/combat', '#/%E0%A4%A']) expect(parseRoute(f).name).toBe('introuvable');

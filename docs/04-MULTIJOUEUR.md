@@ -134,6 +134,6 @@ source de l'état change (état local, ou état distant interrogé).
 
 - Pas de reprise de tour ni d'annulation une fois la commande envoyée : le rythme
   « sélection → prévisualisation → confirmation » du client sert de garde-fou.
-- Pas de classement, pas de tournoi, pas d'observateurs.
+- Pas de tournoi, pas d'observateurs. Le classement mondial, lui, existe : voir [`36-CLASSEMENT.md`](36-CLASSEMENT.md).
 - Une partie inactive depuis 6 mois peut être purgée ; un avertissement est
   affiché à partir de 5 mois.
