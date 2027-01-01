@@ -71,14 +71,16 @@ async function jouer(page, base) {
   page.on('console', m => {
     const texte = m.text();
     if (m.type() === 'error' || (m.type() === 'warning' && texte.includes('[refonte]'))) erreurs.push(texte);
-    const lu = /^\[refonte\] (?:bati\/)?([\w-]+) nouveau modèle \d+ triangles/.exec(texte);
+    const lu = /^\[refonte\] (?:bati\/)?([\w-]+) nouveau modèle(?: \d+ triangles)?$/.exec(texte.trim());
     if (lu) lus.add(lu[1]);
   });
   page.on('request', r => {
     const chemin = new URL(r.url()).pathname.split('/modeles/')[1];
     if (chemin) demandes.add(chemin);
     const piece = /^refonte\/(?:[\w-]+\/)?([\w-]+)\.bin$/.exec(chemin ?? '');
-    if (piece) aLire.add(piece[1]);
+    /* le Loup n'est pas un bâtiment : ses deux fichiers n'annoncent qu'une figure, et elle doit arriver aussi */
+    if (/^refonte\/bois-noirs/.test(chemin ?? '')) aLire.add('ermitage_t3');
+    else if (piece) aLire.add(piece[1]);
   });
   page.on('response', r => {
     if (r.status() >= 400) erreurs.push(`${r.status()} ${r.url()}`);
