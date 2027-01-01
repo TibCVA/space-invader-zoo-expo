@@ -5,7 +5,7 @@
  * squelette (`squelette.ts`, `mouvements.ts`) la fait marcher, frapper, tomber. Sans modèle, elle garde sa peinture (`figurine.ts`).
  */
 import * as THREE from 'three';
-import { essayerFigure, pilote } from './refonte/figures.js';
+import { essayerFigure, figuresEnJeu, pilote } from './refonte/figures.js';
 import { ANATOMIES } from './anatomie.js';
 import { colonnes } from './batisse.js';
 import { caractere } from './bestiaire.js';
@@ -261,7 +261,7 @@ export class Creature implements Troupe {
 
   /** En volume si sa forme existe et arrive ; sinon sa peinture, comme avant. */
   static async creer(nom: string, morpho: Morphologie, horsCarte = false): Promise<Troupe> {
-    if (pilote(nom)) {
+    if (figuresEnJeu && pilote(nom)) {
       const neuf = await essayerFigure(nom, morpho, horsCarte);
       if (neuf) return neuf;
     }

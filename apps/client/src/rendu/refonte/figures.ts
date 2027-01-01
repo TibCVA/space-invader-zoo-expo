@@ -8,10 +8,13 @@ import { actif } from './option.js';
 const choisirFigures = () => actif() && new URLSearchParams(location.search).get('figures') !== 'origine';
 export const pilote = (nom: string): boolean => (nom === 'granit_t3' || nom === 'ermitage_t3' || nom === 'heros_paul') && choisirFigures();
 
+/** Les trois études restent consultables dans l’atelier, hors de la sélection du jeu. */
+export const figuresEnJeu = false;
+
 /** Le rideau doit attendre aussi le premier import, avant même que le cache des formes existe. */
 const modules = new Map<string, Promise<typeof import('./interprete.js')>>();
 const ouvrir = () => borner('interprète', () => import('./interprete.js'));
-if (choisirFigures()) {
+if (figuresEnJeu && choisirFigures()) {
   guetter(modules);
   // Lancer cette lecture avant de créer la carte. Le rideau du jeu gère déjà son délai.
   void retenir(modules, 'figures', ouvrir).catch(() => { /* Le constructeur réessaiera. */ });
