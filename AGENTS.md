@@ -1,0 +1,32 @@
+# Pour tout agent qui travaille sur ce dépôt
+
+**Le jeu** : « Les Comtes du Forez », stratégie tour par tour façon Heroes of Might and Magic 3, dans le navigateur, sur iPhone et PC. En ligne, avec de vraies parties en cours : https://auvergne-web-production.up.railway.app
+
+**La branche** : tout est sur `claude/hmm-auvergne-game-uesdlz`. `main` contient un **autre jeu** (un seul `index.html`) : on n'en part pas, on n'y pousse pas, on n'y ouvre aucune demande de fusion. Chacun travaille sur sa propre branche, tirée de celle du jeu, sans push forcé.
+
+## Ce qu'on ne fait jamais
+
+- Supprimer, renommer ou écraser un fichier existant sans l'accord écrit du propriétaire. On ajoute à côté.
+- Toucher à `packages/engine`, `content`, `map`, `game`, `bots`, `protocol` pour une question d'image : une partie en cours garde son état et sa carte, que le serveur vérifie par empreinte.
+- « Mettre à jour » une empreinte pour faire passer un essai. S'il rougit, c'est le changement qui est faux.
+- Mettre en ligne. C'est le propriétaire qui le demande.
+- Écrire un secret, une photo, un nom de famille ou un visage de vraie personne : le dépôt est **public**. Les héros portent des prénoms de la famille ; leurs visages sont inventés.
+- Ajouter une matière dont la licence n'est pas claire. Chaque source se note à côté de l'outil qui s'en sert.
+
+## Commandes
+
+```bash
+pnpm install
+pnpm dev:client                                   # le jeu seul, sur 5173
+pnpm typecheck && npx eslint .                    # une quarantaine de secondes
+npx vitest run apps/client --maxWorkers=3         # une demi-minute
+pnpm build && pnpm e2e                            # le jeu compilé, joué au clic derrière le vrai serveur
+```
+
+Chromium déjà installé ailleurs : `CHROMIUM=/chemin/vers/chrome`.
+
+## À lire
+
+`README.md`, puis [`docs/32-REFONTE-3D.md`](docs/32-REFONTE-3D.md) pour tout ce qui est en volume. Les documents 25 à 32 décrivent le jeu d'aujourd'hui. Les documents 00 à 11, 90 et `PASSATION-CODEX.md` décrivent l'ancienne version 2D (PixiJS, dossiers `art/`, `battle/`, `town/`) : n'en garder que l'intention, la palette et la lumière.
+
+Le propriétaire ne programme pas : lui répondre en français, court, avec des images.

@@ -20,12 +20,8 @@
 - **Le combat** : arène en 3D taillée dans le terrain où l'on se bat, avec cinq sites (pré, lande, forêt, roche, lac) :
   vallée ou versant, rochers, pins, muret, étendards, crêtes et brume au loin ; murs, tours et portes en volume.
   Explosions et éclairs éclairent vraiment le sol et les troupes.
-- **Créatures, héros, bâtiments de la carte** : dessins peints soulevés en relief à partir d'une carte de
-  profondeur, éclairés, animés, et tournés vers le joueur. Ce ne sont pas des modèles sculptés à 360 degrés.
+- **Créatures, héros, bâtiments de la carte** : en volume depuis décembre 2026 (`32-REFONTE-3D.md`).
 - **La cité** : peinture dépliée en volume, caméra mobile, ouvrages en relief posés dedans.
-
-La conversion automatique de chaque dessin en modèle complet a été essayée puis abandonnée : résultat moins
-beau que la peinture, et beaucoup plus lourd à afficher sur un téléphone.
 
 ## Budget technique
 

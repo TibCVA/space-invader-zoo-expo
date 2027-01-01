@@ -175,7 +175,7 @@ générations. Les cinq examens en réclamaient ensemble 335, le tri a ramené c
 ## Ce qu'on ne fait pas
 
 - **Changer de moteur graphique** (WebGPU) : une réécriture pour rien de visible.
-- **De vraies figurines 3D animées** : ni animateur, ni carte graphique, et nos peintures sont plus belles.
+- **De vraies figurines 3D animées** : ni animateur, ni carte graphique, et nos peintures sont plus belles. (Fait depuis : `32-REFONTE-3D.md`.)
 - **Plusieurs figures par troupe** : illisible sur téléphone. HMM3 aussi montre une figure et un nombre.
 - **Repeindre tous les sols** : les teintes par pays donnent mieux pour moins.
 - **Les saisons maintenant** : la neige efface les pays qu'on vient de distinguer.

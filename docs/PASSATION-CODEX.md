@@ -1,5 +1,7 @@
 # PASSATION — « Les Comtes du Forez »
 
+> **Périmé.** Ce rapport décrit l'ancienne version 2D d'août 2026. Pour prendre la main aujourd'hui : `AGENTS.md`, puis `docs/32-REFONTE-3D.md`.
+
 > Rapport de passation à l'agent qui reprend la main (« codex »).
 > Rédigé le 21/08/2026 sur `fec15b7` ; MIS À JOUR le 25/08/2026 sur la
 > révision courante, après vérification de chaque affirmation dans le code ou

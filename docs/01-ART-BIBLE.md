@@ -1,5 +1,7 @@
 # Bible artistique — Les Comtes du Forez
 
+> L'intention, la palette et la lumière restent la règle. La technique décrite ici (PixiJS, dossier `art/`) n'existe plus : voir `32-REFONTE-3D.md`.
+
 > Formule : **enluminure vivante + naturalisme romantique + 2,5D isométrique**.
 > Ni photoréalisme, ni caricature. Le repère mental : une page de manuscrit
 > enluminé peinte par un paysagiste du XIXᵉ, puis éclairée comme un jeu moderne.

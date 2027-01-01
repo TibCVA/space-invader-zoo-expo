@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-const { chromium } = await import('playwright').catch(() => import('/opt/node-tools/node_modules/playwright/index.mjs'));
+import { lancerNavigateur } from './navigateur.mjs';
 
 const client = fileURLToPath(new URL('../apps/client/', import.meta.url));
 const { createServer } = await import(createRequire(client).resolve('vite'));
@@ -20,7 +20,7 @@ if (!sortie || !noms.length) {
 
 const vite = await createServer({ root: client, configFile: `${client}vite.config.ts`, server: { port: 0, hmr: false, watch: null }, logLevel: 'error' });
 await vite.listen();
-const nav = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const nav = await lancerNavigateur();
 const p = await nav.newPage({ viewport: { width: 640, height: 520 } });
 p.on('pageerror', (e) => console.error('ERREUR', String(e).slice(0, 600)));
 await p.goto(`http://127.0.0.1:${vite.httpServer.address().port}/atelier.html?qualite=moyen`);

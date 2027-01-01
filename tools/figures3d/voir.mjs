@@ -5,13 +5,13 @@
  * Il faut un Vite de développement : PORT=5174 par défaut (`npx vite --port 5174` dans apps/client).
  */
 import { writeFileSync } from 'node:fs';
-const { chromium } = await import('playwright').catch(() => import('/opt/node-tools/node_modules/playwright/index.mjs'));
+import { lancerNavigateur } from '../navigateur.mjs';
 
 const args = process.argv.slice(2);
 const k = args.indexOf('--site');
 const site = k < 0 ? 48 : Number(args.splice(k, 2)[1]);
 const [sortie, ...noms] = args;
-const nav = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const nav = await lancerNavigateur();
 const p = await nav.newPage({ viewport: { width: 640, height: 520 }, deviceScaleFactor: Number(process.env.DPR ?? 1) });
 p.on('pageerror', (e) => console.error('ERREUR', String(e).slice(0, 600)));
 p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && console.error(m.text().slice(0, 900)));

@@ -41,7 +41,7 @@ apps/
 packages/
   engine/     bibliothèque pure : état, commandes, événements, hash déterministe
   content/    données du jeu : créatures, héros, sorts, compétences, bâtiments…
-  map/        génération des deux cartes du Forez depuis les ancrages géographiques
+  map/        génération des cartes du Forez depuis les ancrages géographiques
   bots/       intelligence artificielle
   protocol/   schémas Zod + sérialisation partagés client/serveur
   game/       assemble moteur, contenu, carte et bots
@@ -53,10 +53,9 @@ Le moteur ne dépend ni du DOM, ni de React, ni du réseau. Une commande et un �
 produisent une liste d'événements, un nouvel état et un hash. C'est ce qui permet
 les tests, les rejeux, les bots et la vérification d'intégrité des sauvegardes.
 
-À lire d'abord : [`docs/20-REFONTE.md`](docs/20-REFONTE.md) (ce qu'est le jeu aujourd'hui),
-[`docs/21-SECONDE-PASSE.md`](docs/21-SECONDE-PASSE.md) (demandes et preuves), [`docs/22-GRANDE-CARTE.md`](docs/22-GRANDE-CARTE.md) (la carte en service),
-[`docs/SONS.md`](docs/SONS.md) (origine des
-bruitages). Les autres documents, `plan.md` compris, racontent les versions précédentes.
+À lire d'abord : [`AGENTS.md`](AGENTS.md) (les règles du dépôt), [`docs/32-REFONTE-3D.md`](docs/32-REFONTE-3D.md) (tout ce qui est en volume),
+[`docs/30-CLARTE-DE-LA-CARTE.md`](docs/30-CLARTE-DE-LA-CARTE.md) (la carte en service), [`docs/21-SECONDE-PASSE.md`](docs/21-SECONDE-PASSE.md) (demandes et preuves),
+[`docs/SONS.md`](docs/SONS.md) (origine des bruitages). Les documents 25 à 32 décrivent le jeu d'aujourd'hui ; les plus anciens, `plan.md` compris, racontent les versions précédentes.
 
 ## Déploiement Railway
 

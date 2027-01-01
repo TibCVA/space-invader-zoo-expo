@@ -1,6 +1,6 @@
 # Outils 3D
 
-Tout ce qui fabrique les volumes et les matières du jeu. Rien ici ne tourne en production ;
+Ce qui fabrique les sols, les feuillages et les reliefs des peintures. Rien ici ne tourne en production ;
 le jeu ne lit que les fichiers produits dans `apps/client/public/{img,tex}`.
 
 | Script | Rôle |
@@ -14,6 +14,4 @@ le jeu ne lit que les fichiers produits dans `apps/client/public/{img,tex}`.
 | `masques.py` | masques d'incrustation des cités |
 | `panoramas.py` | horizons des cités et des combats |
 
-L'inférence est locale : aucun dessin ne sort de la machine. Une première piste, la conversion
-de chaque dessin en modèle 3D complet (TRELLIS.2 sur processeur), a été abandonnée : trop lente
-sans carte graphique et moins belle que les peintures d'origine. Elle reste dans l'historique git.
+L'inférence est locale : aucun dessin ne sort de la machine. Les volumes, eux, viennent de `tools/creatures3d`, `tools/figures3d` et `tools/lieux3d`.
