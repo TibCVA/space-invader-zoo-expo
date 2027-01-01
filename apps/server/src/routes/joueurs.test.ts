@@ -85,6 +85,17 @@ describe('dire son nom', () => {
     expect((await a.nommer('loïc', 'CH')).corps.joueur).toEqual({ nom: 'loïc', pays: 'CH' });
     expect((await b.nommer('Loïc II')).statut).toBe(200);
   });
+  it('une inscription dont la réponse s’est perdue se refait, même sous un cookie neuf', async () => {
+    const [perdu, revenu, autre] = [new Visiteur(srv), new Visiteur(srv), new Visiteur(srv)];
+    const envoi = { nom: 'Mathurine', pays: 'FR', jeton: 'a'.repeat(32) };
+    expect((await perdu.demande('PUT', JOUEURS_API.joueur, envoi)).statut).toBe(200);
+    expect((await revenu.demande<JoueurPayload>('PUT', JOUEURS_API.joueur, envoi)).corps.joueur).toEqual({ nom: 'Mathurine', pays: 'FR' });
+    expect(revenu.cookie).not.toBe(perdu.cookie);
+    expect(await autre.demande('PUT', JOUEURS_API.joueur, { ...envoi, jeton: 'b'.repeat(32) })).toMatchObject({ statut: 409, corps: { code: 'nom_pris' } });
+    const ensemble = [new Visiteur(srv), new Visiteur(srv)];
+    const r = await Promise.all(ensemble.map((v) => v.demande('PUT', JOUEURS_API.joueur, { nom: 'Blaise', pays: 'FR', jeton: 'c'.repeat(32) })));
+    expect(r.map((x) => x.statut)).toEqual([200, 200]);
+  });
   it('refuse ce qui n’est pas un nom ou pas un pays, en français', async () => {
     const v = new Visiteur(srv);
     for (const nom of ['', ' ', 'A', '123', '<b>Paul</b>', 'Paul\u202Eluap', 'x'.repeat(21), 'gros connard']) {
@@ -153,6 +164,23 @@ describe('le classement', () => {
     expect((await v.demande<ComptePayload>('POST', JOUEURS_API.compter, { id: 'canape' })).corps.compte).toBeNull();
     expect((await v.tableau()).moi).toMatchObject({ points: 80, parties: 1 });
   });
+  it('jouée sans réseau et reçue d’un coup, elle compte si son journal le montre', async () => {
+    const v = new Visiteur(srv);
+    await v.nommer('Dans le train');
+    const jouee = testUpload({ id: 'train', state: finie('P1', 40, 50) });
+    await v.demande('PUT', API.save('train'), { ...jouee, commands: Array.from({ length: 80 }, () => ({ type: 'EndTurn' })) });
+    expect((await v.demande<ComptePayload>('POST', JOUEURS_API.compter, { id: 'train' })).corps).toMatchObject({ compte: { points: 80 }, moi: { parties: 1 } });
+  });
+  it('sa maison tombée devant deux ordinateurs, la partie est finie : jouée, et perdue', async () => {
+    const v = new Visiteur(srv);
+    await v.nommer('Vaincue');
+    const s = structuredClone(testGame(60));
+    Object.assign(s, { turn: 20 });
+    s.players.P1.alive = false;
+    s.hash = stateHash(s);
+    await garder(v, s, 'perdue');
+    expect((await v.demande<ComptePayload>('POST', JOUEURS_API.compter, { id: 'perdue' })).corps).toMatchObject({ compte: { points: 0, victoire: false, rang: 2 }, moi: { points: 0, parties: 1 } });
+  });
   it('qui dit son nom après coup retrouve ses parties finies', async () => {
     const v = new Visiteur(srv);
     await garder(v, finie('P1', 40, 30), 'avant');
@@ -179,6 +207,18 @@ describe('le classement', () => {
     expect(t.moi).toMatchObject({ points: 240, victoires: 1, parties: 1 });
     expect(JSON.parse((await agathe.appel('POST', JOUEURS_API.compter, { code })).body)).toMatchObject({ compte: { points: 0, rang: 2, maisons: 2 }, moi: { parties: 1, victoires: 0 } });
     expect(JSON.parse((await new Visiteur(srv).appel('POST', JOUEURS_API.compter, { code })).body)).toMatchObject({ compte: null });
+
+    /* le téléphone de Thibaut, entré par son lien privé, porte un autre nom : on ne lui annonce pas des points qu'il n'a pas */
+    const tel = new Visiteur(srv);
+    await tel.nommer('Thibaut au téléphone');
+    const identite = tel.cookie!.split('=')[1]!.split('.')[0]!;
+    await srv.ctx.storage.putParty({ ...fin, appareils: { ...fin.appareils, [identite]: 'P1' } });
+    expect((await tel.demande<ComptePayload>('POST', JOUEURS_API.compter, { code })).corps).toMatchObject({ compte: null, raison: 'Ces points vont à Thibaut en ligne, qui a pris cette maison sur un autre appareil.' });
+
+    /* et si Agathe n'était que son second appareil, il ne s'est battu que lui-même */
+    const lien = JSON.parse((await thibaut.appel('POST', JOUEURS_API.code)).body) as CodePayload;
+    expect((await agathe.appel('POST', JOUEURS_API.lier, { code: lien.code })).statusCode).toBe(200);
+    expect((JSON.parse((await thibaut.appel('GET', JOUEURS_API.classement)).body) as ClassementPayload).moi).toMatchObject({ points: 0, parties: 1 });
   });
 });
 

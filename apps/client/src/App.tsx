@@ -21,7 +21,7 @@ import { MotDuRetour } from './jeu/tablee.js';
 import { joueurs, reconnaitre } from './online/joueur.js';
 import { abonnerRappels, partiesEnAttente, titreDocument } from './online/rappels.js';
 import { navigate, useRoute, type Route } from './router.js';
-import { useApp } from './state/store.js';
+import { poserNotice, useApp } from './state/store.js';
 import { Bouton, cacherBulle, HoteDeBulle } from './ui/bases.js';
 import { utiliser } from './ui/magasin.js';
 
@@ -39,6 +39,12 @@ const ACCUEIL: Route = { name: 'accueil' };
 /** On dit son nom et son pays avant de jouer, pas avant de regarder. */
 const POUR_JOUER: readonly Route['name'][] = ['nouvelle-partie', 'siege', 'partie', 'partie-cite', 'en-ligne', 'en-ligne-partie', 'charger'];
 
+/** Sans nom, retour au menu ; et l'invitation d'un cousin ne se perd pas pour autant. */
+function renoncer(r: Route): void {
+  navigate(ACCUEIL);
+  if (r.name === 'en-ligne-partie') poserNotice(`La table ${r.code} vous attend toujours : rouvrez le lien reçu, ou tapez ce code dans « Avec les cousins ».`);
+}
+
 function Ecrans(): ReactElement {
   const demandee = useRoute();
   const jeu = useApp((s) => s.game !== null);
@@ -48,7 +54,13 @@ function Ecrans(): ReactElement {
   useEffect(() => void reconnaitre(), []);
   /* l'adresse ne bouge pas : sitôt le nom donné, le lien reçu d'un cousin reprend son chemin. Une partie ouverte n'est jamais interrompue */
   const aNommer = !connu && !jeu && POUR_JOUER.includes(demandee.name);
-  const muet = aNommer && cherche;
+  /* le temps de savoir si le serveur nous connaît : le menu reste là s'il y était, sinon rien n'apparaît pour disparaître aussitôt */
+  const attend = cherche && !connu && (aNommer || demande !== null);
+  const menuVu = useRef(false);
+  if (demandee.name === 'accueil') menuVu.current = true;
+  const muet = attend && !menuVu.current;
+  /* partir ailleurs, c'est renoncer à ce que l'on allait faire */
+  useEffect(() => joueurs.poser({ demande: null }), [demandee.name]);
   const r = aNommer ? ACCUEIL : demandee;
   const monde = useApp((s) => s.world);
   const enLigne = useApp((s) => s.enLigne);
@@ -132,8 +144,8 @@ function Ecrans(): ReactElement {
       <SuiviEnLigne />
       <Chargement />
       <Rupture />
-      {aNommer && !muet ? <QuiJoue fermer={() => navigate(ACCUEIL)} suite={() => undefined} /> : null}
-      {demande && !aNommer ? <QuiJoue fermer={() => joueurs.poser({ demande: null })} suite={() => { joueurs.poser({ demande: null }); demande.suite(); }} /> : null}
+      {attend ? <div className="voile un-instant" role="status"><p className="conte">On cherche votre nom dans le registre…</p></div> : null}
+      {!attend && (aNommer || demande) ? <QuiJoue fermer={() => (aNommer ? renoncer(demandee) : joueurs.poser({ demande: null }))} suite={() => undefined} /> : null}
       <Avis />
       <HoteDeBulle />
     </>

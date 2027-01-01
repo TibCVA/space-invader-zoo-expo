@@ -496,11 +496,16 @@ function contratDeStockage(nom: string, fabrique: () => Promise<Storage>): void 
       expect(await storage.putJoueur(PC, j('c', 'Loïc du bureau', 'FR', '03'))).toBe(true);
       await storage.putResultat(r('c', 'solo:1', 60, true));
       await storage.putResultat(r('c', 'solo:2', 30));
-      expect(await storage.lierAppareil(PC, 'inconnu')).toBe(false);
-      expect(await storage.lierAppareil(PC, 'a')).toBe(true);
+      expect(await storage.lierAppareil(PC, 'inconnu')).toBeNull();
+      expect(await storage.lierAppareil(PC, 'a')).toBe('reuni');
       expect((await storage.getJoueur(PC))?.nom).toBe('Loïc');
       expect(await storage.countJoueurs()).toBe(2);
       expect((await storage.listClassement())[0]).toEqual({ joueur: 'a', nom: 'Loïc', pays: 'FR', points: 90, victoires: 1, parties: 2 });
+
+      /* en ligne, le dernier compte remplace le précédent, même s'il est plus bas */
+      await storage.putResultat(r('a', 'ligne:X', 240, true));
+      await storage.putResultat(r('a', 'ligne:X', 0));
+      expect((await storage.listClassement())[0]).toMatchObject({ points: 90, victoires: 1, parties: 3 });
 
       await storage.putJoueur(IDENTITE, j('a', 'Loïc II', 'CH'));
       expect((await storage.getJoueur(PC))?.pays).toBe('CH'); // changé ici, changé partout

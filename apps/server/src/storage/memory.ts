@@ -21,7 +21,7 @@ import {
   type StoredReplay,
   type StoredSave,
 } from './index.js';
-import { Registre, type LigneStockee, type StoredJoueur, type StoredResultat } from './joueurs.js';
+import { Registre, type Lien, type LigneStockee, type StoredJoueur, type StoredResultat } from './joueurs.js';
 
 interface Bucket {
   saves: Map<string, StoredSave>;
@@ -182,7 +182,7 @@ export class MemoryStorage implements Storage {
     return await this.registre.putJoueur(identite, joueur);
   }
 
-  async lierAppareil(identite: string, joueur: string): Promise<boolean> {
+  async lierAppareil(identite: string, joueur: string): Promise<Lien> {
     return await this.registre.lierAppareil(identite, joueur);
   }
 

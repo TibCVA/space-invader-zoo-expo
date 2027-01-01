@@ -46,7 +46,7 @@ import {
   type StoredReplay,
   type StoredSave,
 } from './index.js';
-import { Registre, type LigneStockee, type RegistreEcrit, type StoredJoueur, type StoredResultat } from './joueurs.js';
+import { Registre, type Lien, type LigneStockee, type RegistreEcrit, type StoredJoueur, type StoredResultat } from './joueurs.js';
 
 const META_SUFFIX = '.meta.json';
 const SAVE_SUFFIX = '.save.json';
@@ -352,7 +352,7 @@ export class FileStorage implements Storage {
     return await this.inscrire((g) => g.putJoueur(identite, joueur));
   }
 
-  async lierAppareil(identite: string, joueur: string): Promise<boolean> {
+  async lierAppareil(identite: string, joueur: string): Promise<Lien> {
     return await this.inscrire((g) => g.lierAppareil(identite, joueur));
   }
 

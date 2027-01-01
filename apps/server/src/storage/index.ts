@@ -56,7 +56,7 @@ export {
   sortParties,
 } from './parties.js';
 
-export type { JoueurStore, LigneStockee, StoredJoueur, StoredResultat } from './joueurs.js';
+export type { JoueurStore, Lien, LigneStockee, StoredJoueur, StoredResultat } from './joueurs.js';
 
 /* ── Types stockés ──────────────────────────────────────────────────────── */
 

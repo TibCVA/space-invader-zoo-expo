@@ -13,9 +13,9 @@
  * les demande le dit. Un nom sans partie finie n'apparaît nulle part : inscrire
  * mille noms d'un coup ne salit pas le tableau.
  */
-import { randomBytes, randomInt } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
-import { ALPHABET_DU_CODE, CODE_MINUTES, ClassementQuerySchema, CompterSchema, JOUEURS_API, JoueurSchema, LierSchema, parseOrMessages, type ClassementPayload, type CodePayload, type ComptePayload, type JoueurPayload } from '@auvergne/protocol';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { ALPHABET_DU_CODE, CODE_MINUTES, ClassementQuerySchema, CompterSchema, InscriptionSchema, JOUEURS_API, LierSchema, parseOrMessages, type ClassementPayload, type CodePayload, type ComptePayload, type JoueurPayload } from '@auvergne/protocol';
 import type { ServerContext } from '../context.js';
 import { HttpError, MESSAGES, fail } from '../errors.js';
 import { RateLimiter } from '../rate-limit.js';
@@ -39,6 +39,11 @@ export function registerJoueurRoutes(app: FastifyInstance, ctx: ServerContext): 
   /* et tous ensemble : six signes ne se devinent pas à ce rythme, d'où que viennent les essais */
   const tousLesEssais = new RateLimiter(600, HEURE);
   const codes = new Map<string, { joueur: string; fin: number }>();
+  /** L'adresse que le relais de Railway a vue : la première de `X-Forwarded-For` peut être inventée par le visiteur. */
+  const adresse = (request: FastifyRequest): string => {
+    const vue = ctx.config.trustProxy ? request.headers['x-real-ip'] : undefined;
+    return typeof vue === 'string' && vue !== '' ? vue : request.ip;
+  };
 
   /** Le stockage muet se dit : pris pour « inconnu », il ferait redonner un nom déjà pris. */
   const ouFaillir = async <T>(travail: Promise<T>, log: { error(o: object, m: string): void }): Promise<T> => {
@@ -55,14 +60,16 @@ export function registerJoueurRoutes(app: FastifyInstance, ctx: ServerContext): 
   app.get(JOUEURS_API.joueur, async (request, reply) => reply.header('cache-control', 'no-store').send(public_(await ouFaillir(ctx.storage.getJoueur(request.identity), request.log))));
 
   app.put(JOUEURS_API.joueur, async (request, reply) => {
-    const body = parseOrMessages(JoueurSchema, request.body);
+    const body = parseOrMessages(InscriptionSchema, request.body);
     if (!body.ok) fail('nom_invalide', body.messages[0] ?? MESSAGES.requeteInvalide, { champs: body.champs });
-    const { nom, pays } = body.value;
+    const { nom, pays, jeton } = body.value;
     if (estGrossier(nom)) fail('nom_invalide', 'Mimi a lu ce nom par-dessus votre épaule. Elle en voudrait un autre.');
     const avant = await ouFaillir(ctx.storage.getJoueur(request.identity), request.log);
-    if (avant === null && !inscriptions.hit(request.ip).allowed) fail('trop_de_requetes', 'Trop de nouveaux joueurs d’un coup depuis ici. Réessayez dans une heure.');
-    const joueur: StoredJoueur = { id: avant?.id ?? randomBytes(12).toString('hex'), nom, pays, creeLe: avant?.creeLe ?? new Date().toISOString() };
-    if (!(await ouFaillir(ctx.storage.putJoueur(request.identity, joueur), request.log))) fail('nom_pris', `${nom}, il y en a déjà un au classement. Ajoutez un mot qui vous distingue.`);
+    if (avant === null && !inscriptions.hit(adresse(request)).allowed) fail('trop_de_requetes', 'Trop de nouveaux joueurs d’un coup depuis ici. Réessayez dans une heure.');
+    const joueur: StoredJoueur = { id: avant?.id ?? (jeton === undefined ? randomBytes(12).toString('hex') : createHash('sha256').update(jeton).digest('hex').slice(0, 24)), nom, pays, creeLe: avant?.creeLe ?? new Date().toISOString() };
+    const inscrire = (): Promise<boolean> => ouFaillir(ctx.storage.putJoueur(request.identity, joueur), request.log);
+    /* deux fois : le même envoi, parti en double, a pu prendre ce nom une seconde plus tôt */
+    if (!(await inscrire()) && !(await inscrire())) fail('nom_pris', `${nom}, il y en a déjà un au classement. Ajoutez un mot qui vous distingue. Si c’est vous, sur un autre appareil, touchez « J’ai déjà un nom ».`);
     if (avant === null) await ctx.classement.rattraper(request.identity);
     ctx.classement.oublier();
     return reply.header('cache-control', 'no-store').send(public_(joueur));
@@ -89,11 +96,14 @@ export function registerJoueurRoutes(app: FastifyInstance, ctx: ServerContext): 
   app.post(JOUEURS_API.lier, async (request, reply) => {
     const body = parseOrMessages(LierSchema, request.body);
     if (!body.ok) fail('code_invalide', body.messages[0] ?? MESSAGES.requeteInvalide);
-    if (!essais.hit(request.ip).allowed || !tousLesEssais.hit('tous').allowed) fail('trop_de_requetes', 'Trop de codes essayés. Réessayez dans une heure.');
+    if (!essais.hit(adresse(request)).allowed || !tousLesEssais.hit('tous').allowed) fail('trop_de_requetes', 'Trop de codes essayés. Réessayez dans une heure.');
     const trouve = codes.get(body.value.code);
-    if (trouve === undefined || trouve.fin < Date.now() || !(await ouFaillir(ctx.storage.lierAppareil(request.identity, trouve.joueur), request.log))) fail('code_perime', `Ce code n’existe pas, ou plus. Il ne vit que ${CODE_MINUTES} minutes : redemandez-en un sur l’autre appareil.`);
+    const lien = trouve === undefined || trouve.fin < Date.now() ? null : await ouFaillir(ctx.storage.lierAppareil(request.identity, trouve.joueur), request.log);
+    if (lien === null) fail('code_perime', `Ce code n’existe pas, ou plus. Il ne vit que ${CODE_MINUTES} minutes : redemandez-en un sur l’autre appareil.`);
     codes.delete(body.value.code);
-    await ctx.classement.rattraper(request.identity);
+    /* l'ancien nom vit encore ailleurs : les parties d'ici sont déjà à lui */
+    if (lien === 'reuni') await ctx.classement.rattraper(request.identity);
+    ctx.classement.oublier();
     return reply.header('cache-control', 'no-store').send(public_(await ouFaillir(ctx.storage.getJoueur(request.identity), request.log)));
   });
 

@@ -141,7 +141,7 @@ export function FinDePartie(): ReactElement | null {
         <p className="conte" style={{ margin: '12px 0' }}>{f.gagne ? 'Les cloches sonnent, le fromage coule, et quelqu’un a déjà commencé une chanson. Elle est mauvaise. Elle est magnifique.' : 'On vous gardera une place à la taverne, près du feu. C’est là qu’on prépare les meilleures revanches.'}</p>
         <p className="doux">{f.gagne || !g.winner ? '' : `${nomNu(g, g.winner)} l’emporte. `}{f.raison}</p>
       </div>
-      <PointsGagnes g={g} />
+      <PointsGagnes g={g} moi={moi} />
       <hr className="filet" />
       {r.map((x) => (
         <div key={x.player} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0' }}>

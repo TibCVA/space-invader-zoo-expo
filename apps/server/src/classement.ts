@@ -13,11 +13,19 @@ import { BAREME, deserializeState, type Compte, type LigneClassement } from '@au
 import { soireeDe, standings, type GameState, type PlayerId } from '@auvergne/engine';
 import { describe, seatOfIdentity, type LigneStockee, type Storage, type StoredJoueur, type StoredParty } from './storage/index.js';
 
-/** Une partie solo finie moins de cinq minutes après sa première sauvegarde n'a pas été jouée. */
+/**
+ * Une partie solo finie moins de cinq minutes après sa première sauvegarde n'a
+ * pas été jouée, sauf si son journal dit le contraire : jouée dans un train sans
+ * réseau, elle arrive d'un coup, déjà finie.
+ */
 export const DUREE_MINIMUM_MS = 5 * 60_000;
+const ORDRES_PAR_JOUR = 2;
 
 /** Le tableau gardé sous la main : une autre instance du service peut écrire pendant une mise en ligne. */
 const FRAICHEUR_MS = 30_000;
+
+/** Seul contre l'ordinateur, la partie s'arrête aussi quand sa maison tombe : les ordinateurs ne jouent pas entre eux. */
+export const soloFinie = (s: GameState): boolean => s.phase === 'termine' || Object.values(s.players).some((p) => p.kind === 'humain' && !p.alive);
 
 /**
  * Le compte d'une partie finie pour la maison `moi`. `null` si elle n'est pas finie.
@@ -25,7 +33,7 @@ const FRAICHEUR_MS = 30_000;
  */
 export function compter(state: GameState, moi: PlayerId, enLigne: boolean, aMoi: ReadonlySet<PlayerId> = new Set()): Compte | null {
   const maison = state.players[moi];
-  if (state.phase !== 'termine' || maison === undefined) return null;
+  if (maison === undefined || (state.phase !== 'termine' && (enLigne || maison.alive))) return null;
   /* le vainqueur d'abord, puis les maisons debout dans l'ordre du jeu, puis les maisons tombées */
   const place = (p: PlayerId): number => (p === state.winner ? 0 : state.players[p].alive ? 1 : 2);
   const ordre = standings(state).map((r) => r.player).sort((a, b) => place(a) - place(b));
@@ -78,27 +86,29 @@ export class Classement {
   }
 
   /** Une partie en ligne finie : chaque cousin encore à sa place reçoit son compte. */
-  private async compterLigne(party: StoredParty): Promise<Map<PlayerId, Compte>> {
-    const comptes = new Map<PlayerId, Compte>();
+  private async compterLigne(party: StoredParty): Promise<Map<PlayerId, { compte: Compte; joueur: StoredJoueur }>> {
+    const comptes = new Map<PlayerId, { compte: Compte; joueur: StoredJoueur }>();
     if (party.statut !== 'terminee' || party.etat === null) return comptes;
     const state = deserializeState(party.etat);
     /* qui tient quelle maison : le navigateur de la place, ou un autre appareil entré par le lien privé */
-    const qui = new Map<PlayerId, string>();
+    const qui = new Map<PlayerId, StoredJoueur>();
     for (const s of party.joueurs) {
       if (s.kind !== 'humain') continue;
       for (const i of [s.identite, ...Object.entries(party.appareils ?? {}).filter(([, slot]) => slot === s.slot).map(([i]) => i)]) {
         const j = i === null ? null : await this.storage.getJoueur(i);
         if (j === null) continue;
-        qui.set(s.slot, j.id);
+        qui.set(s.slot, j);
         break;
       }
     }
+    const meilleurs = new Map<string, Compte>();
     for (const [slot, joueur] of qui) {
-      const c = compter(state, slot, true, new Set([...qui].filter(([p, j]) => p !== slot && j === joueur).map(([p]) => p)));
-      if (c === null) continue;
-      comptes.set(slot, c);
-      await this.noter(joueur, `ligne:${party.code}`, c, party.termineeLe ?? party.majLe);
+      const compte = compter(state, slot, true, new Set([...qui].filter(([p, j]) => p !== slot && j.id === joueur.id).map(([p]) => p)));
+      if (compte === null) continue;
+      comptes.set(slot, { compte, joueur });
+      if (compte.points >= (meilleurs.get(joueur.id)?.points ?? 0)) meilleurs.set(joueur.id, compte);
     }
+    for (const [joueur, c] of meilleurs) await this.noter(joueur, `ligne:${party.code}`, c, party.termineeLe ?? party.majLe);
     return comptes;
   }
 
@@ -114,8 +124,13 @@ export class Classement {
     if (party === null || seat === null) return refus('Vous n’étiez pas de cette partie.');
     if (party.statut !== 'terminee' || party.etat === null) return refus('Cette partie n’est pas finie.');
     if (seat.kind !== 'humain') return refus('L’ordinateur tenait votre maison à la fin.');
-    const compte = (await this.compterLigne(party)).get(seat.slot);
-    return compte ? { compte, raison: null } : refus('Dites-nous d’abord votre nom.');
+    const moi = await this.storage.getJoueur(identite);
+    if (moi === null) return refus('Dites-nous d’abord votre nom.');
+    const c = (await this.compterLigne(party)).get(seat.slot);
+    if (c === undefined) return refus('Cette partie ne compte pas.');
+    /* deux appareils, deux noms, une seule maison : ne pas annoncer à l'un les points de l'autre */
+    if (c.joueur.id !== moi.id) return refus(`Ces points vont à ${c.joueur.nom}, qui a pris cette maison sur un autre appareil.`);
+    return { compte: c.compte, raison: null };
   }
 
   /** Une partie contre l'ordinateur, gardée au serveur. Ne lève que si le stockage est muet. */
@@ -131,11 +146,12 @@ export class Classement {
       this.signaler(describe(err));
       return refus('Cette partie ne se relit plus.');
     }
-    const [moi, autre] = state.turnOrder.filter((p) => state.players[p]?.kind === 'humain');
+    const [moi, autre] = Object.values(state.players).filter((p) => p.kind === 'humain').map((p) => p.id);
     if (autre !== undefined) return refus('À plusieurs sur le même écran, on ne sait pas à qui donner les points.');
     const compte = moi === undefined ? null : compter(state, moi, false);
     if (compte === null) return refus('Cette partie n’est pas finie.');
-    if (Date.parse(save.slot.updatedAt) - Date.parse(save.slot.createdAt) < DUREE_MINIMUM_MS) return refus('Cette partie a été trop courte pour compter.');
+    const vue = Date.parse(save.slot.updatedAt) - Date.parse(save.slot.createdAt);
+    if (vue < DUREE_MINIMUM_MS && save.commands.length < ORDRES_PAR_JOUR * state.turn) return refus('Cette partie a été trop courte pour compter.');
     await this.noter(joueur.id, `solo:${state.id}:${String(state.seed)}`, compte, save.slot.updatedAt);
     return { compte, raison: null };
   }

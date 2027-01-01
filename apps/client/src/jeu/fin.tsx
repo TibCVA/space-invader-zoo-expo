@@ -61,11 +61,11 @@ export function GrandeFin({ g, moi, raison }: { g: GameState; moi: PlayerId; rai
       }
     >
       <div className={`fin-de-partie${finie && !ratee ? '' : ' seule'}`}>
+        <PointsGagnes g={g} moi={moi} />
         {finie && !ratee ? <div className="affiche">{image ? <img id="affiche" src={image.url} alt={`L’affiche de la partie : ${nomNu(g, v ?? moi)} l’emporte.`} /> : <p className="conte">Mimi cherche ses pinceaux…</p>}</div> : null}
         <div>
           <p className="r-dit"><Medaillon de="mimi" taille={64} /><span className="conte">«&nbsp;{fete ? 'C’est bien. Maintenant, tu mets la table.' : 'On te garde ta chaise près du feu. C’est là que se préparent les revanches.'}&nbsp;»</span></p>
           <p className="doux">{(finie && g.endReason) || raison}</p>
-          <PointsGagnes g={g} />
           <hr className="filet" />
           {standings(g).map((x) => (
             <div key={x.player} className="rang-fin">

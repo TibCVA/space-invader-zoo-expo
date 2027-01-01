@@ -48,6 +48,7 @@ export function QuiJoue({ fermer, suite }: { fermer: () => void; /** une fois le
       icone={<Icon name="banniere" size={34} />}
       large={520}
       onFermer={fermer}
+      tenace
       pied={<Bouton id="joueur-valider" genre="or" taille="grand" classe="large" inactif={travail || !pret} son="clic_lourd" onClick={valider}>{travail ? 'On vous inscrit…' : ailleurs ? 'C’est moi' : changer ? 'Enregistrer' : 'C’est parti !'}</Bouton>}
     >
       <div className="qui-joue">
@@ -55,6 +56,7 @@ export function QuiJoue({ fermer, suite }: { fermer: () => void; /** une fois le
         {avis ?? pourquoi ? <p className="ton-rouge" role="alert">{avis ?? pourquoi}</p> : null}
         {ailleurs ? (
           <>
+            {changer ? <p className="doux">Cet appareil prendra le nom de l’autre, et leurs points se rejoindront.</p> : null}
             <p>Sur l’appareil où vous avez déjà un nom, ouvrez <b className="ton-or">Classement mondial</b>, puis <b className="ton-or">Jouer sur un autre appareil</b>. Recopiez ici le code qui s’affiche.</p>
             <input id="joueur-code" className="champ code" aria-label="Code de votre autre appareil" placeholder="ABC DEF" maxLength={9} value={code} autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="done" onChange={(e) => setCode(e.target.value.toUpperCase())} />
           </>
@@ -76,14 +78,15 @@ export function QuiJoue({ fermer, suite }: { fermer: () => void; /** une fois le
             <p className="petit doux">Tout le monde les verra dans le classement mondial. Un prénom ou un surnom suffit : pas de nom de famille.</p>
           </>
         )}
-        {changer ? (
+        <button type="button" className="lien" id="joueur-ailleurs" onClick={() => { setAilleurs(!ailleurs); dit(null); }}>{!ailleurs ? 'J’ai déjà un nom, sur un autre appareil' : changer ? 'Non, je garde ce nom-ci' : 'Je n’ai pas encore de nom'}</button>
+        {changer && !ailleurs ? (
           sur ? (
             <div className="tuile sur-sur">
               <p>Votre nom, votre pays et vos points disparaissent du classement. Vos parties, elles, restent là.</p>
               <div className="rang-boutons"><Bouton taille="mini" onClick={() => setSur(false)}>Non, je reste</Bouton><Bouton id="joueur-effacer" taille="mini" genre="nu" inactif={travail} onClick={() => faire(async () => { await sEffacer(); fermer(); })}>Oui, m’effacer</Bouton></div>
             </div>
           ) : <button type="button" className="lien" onClick={() => setSur(true)}>Me retirer du classement</button>
-        ) : <button type="button" className="lien" id="joueur-ailleurs" onClick={() => { setAilleurs(!ailleurs); dit(null); }}>{ailleurs ? 'Je n’ai pas encore de nom' : 'J’ai déjà un nom, sur un autre appareil'}</button>}
+        ) : null}
       </div>
     </Fenetre>
   );
@@ -114,7 +117,7 @@ export function DeuxiemeAppareil(): ReactElement {
       {code ? (
         <div className="tuile second-appareil">
           <b className="ton-or" id="code-appareil">{code.code.slice(0, 3)} {code.code.slice(3)}</b>
-          <p className="petit">Sur l’autre appareil, lancez une partie, touchez « J’ai déjà un nom », et recopiez ce code. Il sert une fois, pendant {code.minutes} minutes.</p>
+          <p className="petit">Sur l’autre appareil, lancez une partie (ou touchez « Changer » à côté de votre nom), puis « J’ai déjà un nom », et recopiez ce code. Il sert une fois, pendant {code.minutes} minutes.</p>
         </div>
       ) : null}
     </div>

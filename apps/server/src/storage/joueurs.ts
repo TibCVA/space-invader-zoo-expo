@@ -35,17 +35,20 @@ export interface LigneStockee {
   parties: number;
 }
 
+/** `null` : ce joueur n'existe plus. `laisse` : un autre appareil porte encore l'ancien nom, qui garde ses points. */
+export type Lien = 'reuni' | 'laisse' | null;
+
 /** Contrat de stockage des joueurs, greffé sur `Storage`. */
 export interface JoueurStore {
   /** Le joueur qui tient cet appareil. */
   getJoueur(identite: string): Promise<StoredJoueur | null>;
   /** Inscrit un joueur sur cet appareil, ou change son nom et son pays. Faux si un autre porte déjà ce nom. */
   putJoueur(identite: string, joueur: StoredJoueur): Promise<boolean>;
-  /** Cet appareil devient celui de ce joueur, avec les points de qui il était. Faux si le joueur n'existe plus. */
-  lierAppareil(identite: string, joueur: string): Promise<boolean>;
+  /** Cet appareil devient celui de ce joueur, avec les points de qui il était. */
+  lierAppareil(identite: string, joueur: string): Promise<Lien>;
   /** Oublie le joueur, ses appareils et ses points. */
   deleteJoueur(joueur: string): Promise<void>;
-  /** Compte une partie. Rejouée, seule la meilleure reste. */
+  /** Compte une partie. Rejouée en solo, seule la meilleure reste ; en ligne, le dernier compte est le mieux informé. */
   putResultat(r: StoredResultat): Promise<void>;
   /** Tous les joueurs qui ont une partie comptée, du premier au dernier. */
   listClassement(): Promise<LigneStockee[]>;
@@ -100,15 +103,15 @@ export class Registre implements JoueurStore {
     return true;
   }
 
-  async lierAppareil(identite: string, joueur: string): Promise<boolean> {
-    if (!this.joueurs.has(joueur)) return false;
+  async lierAppareil(identite: string, joueur: string): Promise<Lien> {
+    if (!this.joueurs.has(joueur)) return null;
     const avant = this.appareils.get(identite);
     this.appareils.set(identite, joueur);
-    if (avant === undefined || avant === joueur) return true;
-    if ([...this.appareils.values()].includes(avant)) return true; // un troisième appareil porte encore l'ancien nom
+    if (avant === undefined || avant === joueur) return 'reuni';
+    if ([...this.appareils.values()].includes(avant)) return 'laisse';
     for (const r of this.de(avant).values()) await this.putResultat({ ...r, joueur });
     await this.deleteJoueur(avant);
-    return true;
+    return 'reuni';
   }
 
   async deleteJoueur(joueur: string): Promise<void> {
@@ -120,7 +123,7 @@ export class Registre implements JoueurStore {
   async putResultat(r: StoredResultat): Promise<void> {
     if (!this.joueurs.has(r.joueur)) return;
     const deja = this.de(r.joueur).get(r.partie);
-    if (deja === undefined || r.points > deja.points) this.de(r.joueur).set(r.partie, { ...r });
+    if (deja === undefined || r.points > deja.points || r.partie.startsWith('ligne:')) this.de(r.joueur).set(r.partie, { ...r });
   }
 
   async listClassement(): Promise<LigneStockee[]> {

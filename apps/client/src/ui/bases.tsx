@@ -229,7 +229,7 @@ export function Onglets<T extends string>(p: { liste: readonly { id: T; nom: Rea
 const pileFenetres: symbol[] = [];
 export const fenetreOuverte = (): boolean => pileFenetres.length > 0;
 
-export function Fenetre(p: { titre: ReactNode; children: ReactNode; pied?: ReactNode; onFermer?: () => void; large?: number; icone?: ReactNode; /** ancrée en bas, la scène reste visible */ basse?: boolean }): ReactElement {
+export function Fenetre(p: { titre: ReactNode; children: ReactNode; pied?: ReactNode; onFermer?: () => void; /** toucher à côté ne la ferme pas : ce qu'on y tape serait perdu */ tenace?: boolean; large?: number; icone?: ReactNode; /** ancrée en bas, la scène reste visible */ basse?: boolean }): ReactElement {
   const fermer = useRef(p.onFermer);
   fermer.current = p.onFermer;
   const boite = useRef<HTMLDivElement>(null);
@@ -274,7 +274,7 @@ export function Fenetre(p: { titre: ReactNode; children: ReactNode; pied?: React
     <div
       className={`voile${p.basse ? ' basse' : ''}`}
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) p.onFermer?.();
+        if (e.target === e.currentTarget && !p.tenace) p.onFermer?.();
       }}
     >
       <div ref={boite} tabIndex={-1} className="cadre fenetre" role="dialog" aria-modal="true" style={style({ '--l': `${p.large ?? 640}px`, outline: 'none' })}>

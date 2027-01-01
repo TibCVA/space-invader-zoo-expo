@@ -23,14 +23,22 @@ Chaque maison laissée derrière soi à la fin rapporte des points.
 
 Une victoire double le total. La grande guerre le double encore, car elle dure bien plus qu'une soirée.
 
-Ne rapportent rien : une partie de moins de huit jours, une maison éteinte à la fin, le siège de dix minutes, une partie à plusieurs sur le même écran (on ne sait pas à qui donner les points), un adversaire qui est soi-même sur un autre appareil. Une même partie compte une fois par joueur ; rejouée, la meilleure reste.
+Ne rapportent rien : une partie de moins de huit jours, une maison éteinte à la fin, le siège de dix minutes, une partie à plusieurs sur le même écran (on ne sait pas à qui donner les points), un adversaire qui est soi-même sur un autre appareil. Une même partie compte une fois par joueur ; rejouée contre l'ordinateur, la meilleure reste.
+
+Perdre compte aussi, pour zéro point : la partie entre dans le « x victoires sur y », y compris quand sa maison tombe devant deux ordinateurs encore debout.
 
 Qui donne son nom après coup retrouve les parties finies que le serveur a encore.
 
 ## Ce que vaut ce classement
 
 - **En ligne**, le serveur joue et juge chaque coup : le compte est sûr.
-- **Contre l'ordinateur**, la partie se joue sur l'appareil. Le serveur relit l'état final, vérifie son empreinte, calcule lui-même les points, et exige d'avoir vu la partie durer au moins cinq minutes. Cela écarte les maladresses et les petits malins, pas un informaticien décidé à fabriquer une fausse partie.
+- **Contre l'ordinateur**, la partie se joue sur l'appareil. Le serveur relit l'état final, vérifie son empreinte, calcule lui-même les points, et exige d'avoir vu la partie durer au moins cinq minutes, ou, si elle arrive d'un coup après un trajet sans réseau, un journal d'au moins deux ordres par jour. Cela écarte les maladresses et les petits malins, pas un informaticien décidé à fabriquer une fausse partie.
+
+## Quand le réseau manque
+
+- Le nom est pris sur l'appareil tout de suite et part au serveur plus tard. Un jeton tiré sur place accompagne l'inscription : si la réponse se perd, le même envoi refait retrouve le même joueur au lieu de buter sur son propre nom.
+- Les parties finies sans réseau attendent sur l'appareil (`auvergne.a-compter.v1`), toutes, et partent au retour à l'accueil. Une panne du serveur (429, 5xx) ne les efface jamais ; seul un vrai refus le fait.
+- Deux appareils nommés séparément se rejoignent par le code : les points s'additionnent, chaque partie une seule fois.
 
 ## Ce qui est gardé, et ce qui est public
 

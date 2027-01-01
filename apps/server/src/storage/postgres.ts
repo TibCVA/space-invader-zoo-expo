@@ -39,7 +39,7 @@ import {
   type StoredReplay,
   type StoredSave,
 } from './index.js';
-import type { LigneStockee, StoredJoueur, StoredResultat } from './joueurs.js';
+import type { Lien, LigneStockee, StoredJoueur, StoredResultat } from './joueurs.js';
 
 const { Pool } = pg;
 
@@ -47,7 +47,7 @@ const { Pool } = pg;
 const MEILLEUR = `ON CONFLICT (joueur, partie) DO UPDATE SET
          points = EXCLUDED.points, victoire = EXCLUDED.victoire, rang = EXCLUDED.rang,
          maisons = EXCLUDED.maisons, finie_le = EXCLUDED.finie_le
-       WHERE EXCLUDED.points > resultats.points`;
+       WHERE EXCLUDED.points > resultats.points OR EXCLUDED.partie LIKE 'ligne:%'`;
 
 /** Schéma complet, rejouable sans dommage à chaque démarrage. */
 const MIGRATIONS: string[] = [
@@ -615,20 +615,20 @@ export class PostgresStorage implements Storage {
     });
   }
 
-  async lierAppareil(identite: string, joueur: string): Promise<boolean> {
+  async lierAppareil(identite: string, joueur: string): Promise<Lien> {
     return await this.enTransaction(async (client) => {
       const la = await client.query(`SELECT 1 FROM joueurs WHERE id = $1 FOR UPDATE`, [joueur]);
-      if (la.rowCount === 0) return false;
+      if (la.rowCount === 0) return null;
       const avant = (await client.query<{ joueur: string }>(`SELECT joueur FROM joueur_appareils WHERE identite = $1`, [identite])).rows[0]?.joueur;
       await client.query(
         `INSERT INTO joueur_appareils (identite, joueur) VALUES ($1,$2)
          ON CONFLICT (identite) DO UPDATE SET joueur = EXCLUDED.joueur`,
         [identite, joueur],
       );
-      if (avant === undefined || avant === joueur) return true;
+      if (avant === undefined || avant === joueur) return 'reuni';
       // Un troisième appareil porte encore l'ancien nom : il garde ses points.
       const reste = await client.query(`SELECT 1 FROM joueur_appareils WHERE joueur = $1 LIMIT 1`, [avant]);
-      if ((reste.rowCount ?? 0) > 0) return true;
+      if ((reste.rowCount ?? 0) > 0) return 'laisse';
       await client.query(
         `INSERT INTO resultats (joueur, partie, points, victoire, rang, maisons, finie_le)
          SELECT $2, partie, points, victoire, rang, maisons, finie_le FROM resultats WHERE joueur = $1
@@ -636,7 +636,7 @@ export class PostgresStorage implements Storage {
         [avant, joueur],
       );
       await client.query(`DELETE FROM joueurs WHERE id = $1`, [avant]);
-      return true;
+      return 'reuni';
     });
   }
 
@@ -670,8 +670,8 @@ export class PostgresStorage implements Storage {
     return (await this.pool.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM joueurs`)).rows[0]?.n ?? 0;
   }
 
-  /** Tout ou rien. Un `false` rendu après une requête refusée doit, lui aussi, défaire la transaction. */
-  private async enTransaction(f: (client: pg.PoolClient) => Promise<boolean>): Promise<boolean> {
+  /** Tout ou rien. Un `false` ou un `null` rendu après une requête refusée doit, lui aussi, défaire la transaction. */
+  private async enTransaction<T>(f: (client: pg.PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');

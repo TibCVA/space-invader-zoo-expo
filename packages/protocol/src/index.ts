@@ -202,6 +202,7 @@ export {
   ClassementQuerySchema,
   CompterSchema,
   JOUEURS_API,
+  InscriptionSchema,
   JoueurSchema,
   LierSchema,
   NOM_MAX,

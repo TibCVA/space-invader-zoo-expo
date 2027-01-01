@@ -51,6 +51,13 @@ export const PaysSchema = z.string().refine((p) => CONNUS.has(p), 'Choisissez vo
 export const JoueurSchema = z.object({ nom: NomDeJoueurSchema, pays: PaysSchema }).strict();
 export type Joueur = z.infer<typeof JoueurSchema>;
 
+/**
+ * Ce que l'appareil envoie pour s'inscrire. Le jeton est tiré sur place avant le
+ * premier envoi : si la réponse se perd en route, le même envoi refait retrouve
+ * le même joueur au lieu de s'entendre dire que son nom est déjà pris.
+ */
+export const InscriptionSchema = JoueurSchema.extend({ jeton: z.string().regex(/^[\w-]{16,64}$/).optional() }).strict();
+
 /** Deux noms qui se lisent pareil n'en font qu'un : « Loïc », « loic » et « LOIC ». */
 export const clefDuNom = (nom: string): string => nom.normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '').toLocaleLowerCase('fr');
 

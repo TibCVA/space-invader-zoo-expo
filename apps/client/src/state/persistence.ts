@@ -259,7 +259,7 @@ export async function envoyerEmplacement(save: Sauvegarde, signal?: AbortSignal)
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(save),
   });
-  if (!reponse.ok) throw new Error(await messageErreur(reponse));
+  if (!reponse.ok) throw Object.assign(new Error(await messageErreur(reponse)), { statut: reponse.status });
 }
 
 /** Charge un emplacement distant. */

@@ -1,10 +1,11 @@
 /** Le classement mondial : le podium de l'accueil, la page entière, et les points gagnés à la fin d'une partie. */
 import { useEffect, useState, type ReactElement } from 'react';
 import { BAREME, type ClassementPayload, type Compte, type ComptePayload, type LigneClassement } from '@auvergne/protocol';
-import type { GameState } from '@auvergne/engine';
+import type { GameState, PlayerId } from '@auvergne/engine';
 import { compterLaPartieGardee, compterMaPartie, joueurs, lireClassement, nomDuPays, renvoyer } from '../online/joueur.js';
 import { navigate } from '../router.js';
 import { nombre, pluriel } from '../screens/format.js';
+import { useApp } from '../state/store.js';
 import { Bouton, Icon, sonner } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { DeuxiemeAppareil, Drapeau, MonNom } from './joueur.js';
@@ -143,10 +144,12 @@ export function detail(c: Compte): string {
   return [`${derriere} derrière vous`, c.victoire ? `victoire ×${BAREME.victoire}` : '', c.guerre ? `grande guerre ×${BAREME.guerre}` : ''].filter(Boolean).join(' · ');
 }
 
-export function PointsGagnes({ g }: { g: GameState }): ReactElement | null {
+export function PointsGagnes({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement | null {
+  const enLigne = useApp((s) => s.enLigne !== null);
   const connu = utiliser(joueurs, (e) => e.joueur !== null);
   const [r, setR] = useState<ComptePayload | 'attente' | 'plus-tard'>('attente');
-  const finie = g.phase === 'termine';
+  /* seul contre l'ordinateur, sa maison tombée, personne ne jouera la suite */
+  const finie = g.phase === 'termine' || (!enLigne && g.players[moi]?.alive === false);
   useEffect(() => {
     if (!finie || !connu) return;
     let parti = false;
