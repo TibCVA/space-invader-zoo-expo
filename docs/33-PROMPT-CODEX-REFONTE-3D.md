@@ -102,7 +102,8 @@ reconnaître chaque figure au premier regard, en mieux. Ni photoréalisme, ni de
 6. TA FAÇON DE TRAVAILLER
    - De petits commits clairs, poussés souvent. Avant chaque envoi : pnpm typecheck, npx eslint ., npx vitest run apps/client.
      Si un essai rougit, c'est ton changement qui est faux, pas l'essai.
-   - Un autre agent peut corriger des défauts sur la branche du jeu : récupère-les par une fusion, jamais de push forcé.
+   - Un autre agent peut corriger des défauts sur la branche du jeu : récupère-les avec le git fetch de l'étape 1, puis
+     git merge origin/claude/hmm-auvergne-game-uesdlz. Jamais de push forcé.
    - Regarde tes images en grand avant de me les montrer, et refuse-les toi-même si elles ne sont pas au niveau.
    - Sois franc. Si tes outils ne permettent pas le niveau AAA, dis-le, montre jusqu'où tu arrives et ce qui manque.
      Une belle promesse ne me sert à rien, un essai honnête si.
