@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { essayerFigure, figuresEnJeu, pilote } from './refonte/figures.js';
+import { loupEnJeu } from './refonte/loup.js';
 import { ANATOMIES } from './anatomie.js';
 import { colonnes } from './batisse.js';
 import { caractere } from './bestiaire.js';
@@ -261,7 +262,7 @@ export class Creature implements Troupe {
 
   /** En volume si sa forme existe et arrive ; sinon sa peinture, comme avant. */
   static async creer(nom: string, morpho: Morphologie, horsCarte = false): Promise<Troupe> {
-    if (figuresEnJeu && pilote(nom)) {
+    if (loupEnJeu(nom) || (figuresEnJeu && pilote(nom))) {
       const neuf = await essayerFigure(nom, morpho, horsCarte);
       if (neuf) return neuf;
     }

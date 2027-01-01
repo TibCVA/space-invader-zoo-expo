@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { habiller, retenir } from '../communs.js';
 import { guetter } from '../modeles.js';
+import { loupEnJeu } from './loup.js';
+import { gouacheDuLoup, pelage } from './pelage.js';
 
 const origine = '/modeles/refonte/';
 const formes = new Map<string, Promise<THREE.SkinnedMesh>>();
@@ -96,9 +98,14 @@ async function forme(nom: string): Promise<THREE.SkinnedMesh> {
 
 export async function chargerFigure(nom: string, horsCarte: boolean): Promise<THREE.SkinnedMesh> {
   const patron = nom !== 'granit_t3' && nom !== 'heros_paul' && nom !== 'ermitage_t3';
-  const [modele, t] = await Promise.all([retenir(formes, nom, () => forme(nom)), retenir(toiles, nom, () => encre(nom, patron))]);
+  const loup = loupEnJeu(nom);
+  const volume = loup ? 'bois-noirs' : nom;
+  const [modele, t] = await Promise.all([
+    retenir(formes, volume, () => forme(volume)),
+    loup ? gouacheDuLoup() : retenir(toiles, nom, () => encre(nom, patron)),
+  ]);
   const peau = clone(modele) as THREE.SkinnedMesh;
-  const m = matiere(t, horsCarte, patron);
+  const m = loup ? pelage(t, horsCarte) : matiere(t, horsCarte, patron);
   if (!m.map?.image) throw new Error('Lavis absent');
   peau.material = m;
   return peau;

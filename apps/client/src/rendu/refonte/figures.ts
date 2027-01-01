@@ -3,6 +3,7 @@ import { retenir } from '../communs.js';
 import type { Morphologie, Troupe } from '../figurine.js';
 import { guetter } from '../modeles.js';
 import { actif } from './option.js';
+import { loupEnJeu } from './loup.js';
 
 /** Permet de juger les deux bâtiments en gardant tous les portraits actuels. */
 const choisirFigures = () => actif() && new URLSearchParams(location.search).get('figures') !== 'origine';
@@ -14,7 +15,9 @@ export const figuresEnJeu = false;
 /** Le rideau doit attendre aussi le premier import, avant même que le cache des formes existe. */
 const modules = new Map<string, Promise<typeof import('./interprete.js')>>();
 const ouvrir = () => borner('interprète', () => import('./interprete.js'));
-if (figuresEnJeu && choisirFigures()) {
+if (loupEnJeu('ermitage_t3')) {
+  guetter(modules); // Lecture à la première rencontre seulement.
+} else if (figuresEnJeu && choisirFigures()) {
   guetter(modules);
   // Lancer cette lecture avant de créer la carte. Le rideau du jeu gère déjà son délai.
   void retenir(modules, 'figures', ouvrir).catch(() => { /* Le constructeur réessaiera. */ });
