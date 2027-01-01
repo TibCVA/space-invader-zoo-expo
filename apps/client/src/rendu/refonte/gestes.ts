@@ -97,7 +97,7 @@ export function poser(nom: string, peau: THREE.SkinnedMesh, temps: number, phase
     os.torse!.rotation.set(.02 * souffle + .34 * attaque - .28 * recul - .14 * choc + .16 * chute,
       .09 * sin(phase) * marcheVive - .24 * attaque, .08 * joie - .1 * chute);
     os.tete!.rotation.set(.07 + .08 * vise - .18 * sort - .2 * joie - .17 * attaque + .28 * chute, .044 * souffle, .07 * vise);
-    os.affut!.rotation.x = .145 + .038 * souffle - .20 * vise - .1 * choc + .12 * marcheVive - 1.04 * joie - .82 * sort - .38 * attaque + .38 * chute;
+    os.affut!.rotation.x = -.038 + .023 * souffle - .037 * vise - .1 * choc + .12 * marcheVive - 1.04 * joie - .82 * sort - .38 * attaque + .38 * chute;
     os.affut!.position.z -= .04 * choc;
     os.affut!.rotation.z = .17 * recul - .42 * chute;
     os.corde!.position.z += .18 * detente;

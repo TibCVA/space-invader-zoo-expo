@@ -62,7 +62,8 @@ def main(f,o,p,s=1):
     f.filet([(x+s*1.98,y-.9,z-1.27),(x+s*2.41,y+1.92,z-1.9),(x+s*.48,y+3.22,z-.22)],[1.41,1.11,.79],'e3a16e',peau,o,7)
 
 def arbaletrier(detail=True):
-    f=Forme()
+    from broder import Patron, finir
+    f=Patron() if detail else Forme()
     bassin=f.lier('bassin',(0,49,0))
     torse=f.lier('torse',(0,55,0),bassin)
     tete=f.lier('tete',(0,82,1),torse)
@@ -130,15 +131,39 @@ def arbaletrier(detail=True):
         f.boule((-11,54,5),(3.8,4.5,4.2),CUIR,cuir,torse)
         f.boule((-12,55,7.8),(1,.85,.74),OR,orfin,torse,6,3)
     f.fuseau([(76,11,10,0,0),(80,12,11,0,0),(83,9.6,9,0,1),(86,6.5,7,0,1)],'49563b',laine,torse,18,.07)
-    if detail:visage(f,tete,(0,89,4.7),1.07)
+    if detail:visage(f,tete,(0,89,6.36),1.13)
     else:f.boule((0,89,3),(5.4,7.8,5.5),CHAIR,peau,tete)
     def cap(a,v):
-        w=((1+cos(a))/2)**2.4
-        return V(((9-1.25*v)*sin(a),80+v*12+w*14*(1-v),1+(8+2.2*v)*cos(a)))
+        w=((1+cos(a))/2)**1.53
+        return V(((9.44-.94*v)*sin(a),79+v*15+w*16.3*(1-v),1+(9.5+.31*v+2.61*w*(1-v))*cos(a)))
     f.grille(24,6,lambda i,j:f.sommet(cap(i*TAU/24,j/6),(i/24,1-j/6),BLEU,ecaille,tete),True)
-    f.fuseau([(92,7.8,10.2,0,1),(96,6.5,8,0,1.47),(99,3.8,5.11,0,1.5),(100,.01,.01,0,1.5)],BLEU,ecaille,tete,22)
+    f.fuseau([(94,8.56,9.87,0,1),(96,7.61,8.47,0,1.47),(99,4.33,5.71,0,1.5),(100,.01,.01,0,1.5)],BLEU,ecaille,tete,22)
     f.filet([cap(a,.06) for a in np.linspace(0,TAU,29)],.58,ENCRE,cuir,tete,5)
     f.filet([cap(a,0) for a in np.linspace(0,TAU,29)],.75,OR,orfin,tete,6)
+    if detail:
+        # Bavolet lamellé. Chaque écaille chevauche le rang suivant.
+        for rang in range(4):
+            for j in range(14):
+                az=(j+.5*(rang%2))*TAU/14
+                def tuile(i,k):
+                    u=i-1; a=az+u*.249
+                    h=(.03,.41,.63,.82)[rang]+.29*k-.079*(1-abs(u))*(1-k)
+                    p=cap(a,h)
+                    p+=V((sin(a),0,cos(a)))*(.4+.21*k)
+                    return f.sommet(p,(i/2,1-k),FER,cotte,tete)
+                f.grille(2,1,tuile)
+        for a in np.linspace(-1.35,1.35,16):
+            f.boule(cap(a,0)+V((sin(a),-.01,cos(a)))*.73,(.197,.186,.194),ENCRE,cuir,tete,5,3)
+        # La calotte est également couverte de petites lames rabattues.
+        for j in range(2):
+            for d in range(12):
+                def calotte(i,k):
+                    u=i-1
+                    a=(d+.516*j+u*.543)*TAU/12
+                    t=(.02+j*.44)+k*.474-.065*(1-abs(u))*(1-k)
+                    p=V((8.81*sin(a)*cos(t*1.42),94.38+5.71*sin(t*1.39),1.09+10.1*cos(a)*cos(t*1.42)))
+                    return f.sommet(p,(i/2,1-k),FER,cotte,tete)
+                f.grille(2,1,calotte)
     for s in [-1,1]:
         # Bras en appui sur la crosse et sous l'arbrier.
         ep=V((s*13,75,0)); coude=V((-23,68,7) if s<0 else (13,63,15))
@@ -177,6 +202,22 @@ def arbaletrier(detail=True):
             f.filet([(14*s+7.66*sin(a),72.96,10.7*cos(a)) for a in np.linspace(0,TAU,15)],.39,ENCRE,cuir,affut,5)
             for a in np.linspace(0,TAU,13):
                 f.boule((14*s+7.45*sin(a),74.16,10.49*cos(a)),(.44,.44,.44),OR,orfin,affut,5,3)
+        # Rang de lames d'épaulière et sangles pendantes du baudrier.
+        for s in [-1,1]:
+            for rang in range(2):
+                for i in range(8):
+                    a=(i-.38+rang*.48)*TAU/13
+                    def lame(k,j):
+                        q=a+.254*(k-1)
+                        y=74+.6*abs(k-1)+rang*2.64+3.13*j
+                        r=8.72-.35*rang-.85*j
+                        return f.sommet((s*(13.52+r*sin(q)),y,(r+2.45)*cos(q)), (k/2,1-j),FER,cotte,affut)
+                    f.grille(2,1,lame)
+            for i in range(3):
+                a=.36+i*.486
+                pt=lambda r,y:V((s*r*sin(a),y,(r-1.94)*cos(a)))
+                f.filet([pt(12,57),pt(13.1,53),pt(15,49),pt(16.66,43+i)],[.95,1.76,1.56,.11],CUIR,cuir,torse,6,aplati=.44,axe=(cos(a),0,-s*sin(a)))
+                f.boule(pt(13.88,54),(.62,.66,.64),OR,orfin,torse,6,3)
         # Rondache, clous, carquois et plumets.
         f.filet([(0,66,-17),(0,66,-16),(0,66,-13),(0,66,-12)],[1,6,14.5,14.5],BLEU,ecaille,torse,24)
         f.filet([(14.54*cos(a),66+14.54*sin(a),-12.68) for a in np.linspace(0,TAU,25)],.91,OR,orfin,torse,6)
@@ -192,6 +233,7 @@ def arbaletrier(detail=True):
         for i in range(9):
             f.filet([(0,96,-5),(2*cos(i),98,-8),(i-4,97+1.6*sin(i),-12),(i-4,91.5+3*cos(i),-15)],
                     [.75,1.12,.98,0],ton('aa6732',1+.3*sin(i)),barbe,tete,5)
+    if detail: finir(f)
     return f
 
 if __name__=='__main__':

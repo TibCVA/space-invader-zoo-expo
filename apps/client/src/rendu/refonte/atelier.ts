@@ -10,10 +10,10 @@ const toiles = new Map<string, Promise<THREE.Texture>>();
 guetter(formes);
 guetter(toiles);
 
-/** Un seul atlas de lavis, avec ses étages, partagé par toutes les troupes.
+/** Une peinture pour toutes les instances d’un même personnage, sans carte de relief supplémentaire.
  * Les quatre composantes de _fini sont rugosité, métal, part de livrée et lueur.
  * L'encre reste attachée aux UV quand un membre tourne. */
-function matiere(map: THREE.Texture, horsCarte: boolean) {
+function matiere(map: THREE.Texture, horsCarte: boolean, patron: boolean) {
   const vecteur = () => ({ value: new THREE.Vector4(0, 0, 0, 0) });
   const u = { livree: vecteur(), eclat: vecteur(), contour: vecteur(), peint: vecteur(), presence: { value: 1 } };
   const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, side: THREE.DoubleSide });
@@ -25,14 +25,18 @@ function matiere(map: THREE.Texture, horsCarte: boolean) {
     fragDecl: 'varying vec4 vFini; uniform vec4 livree,eclat,contour,peint; uniform float presence;',
     fragCouleur: /* glsl */ `
       if(presence < fract(dot(floor(gl_FragCoord.xy),vec2(.75488,.56984)))) discard;
-      float densite=texture2D(map,vMapUv).r;
+      vec3 encre=texture2D(map,vMapUv,-.46).rgb;
+      float densite=dot(encre,vec3(.26,.61,.13));
     `,
     fragRugosite: /* glsl */ `
       vec3 ton=vColor.rgb;
-      ton=mix(ton,livree.rgb*ton.r*1.5,livree.w*vFini.b);
-      diffuseColor.rgb=mix(ton*clamp(1.+(densite-.68)*3.8,.09,2.1),eclat.rgb,eclat.a*.72);
-      roughnessFactor=clamp(vFini.r+.24*(.68-densite),.24,1.);`,
-    fragMetal: 'metalnessFactor=vFini.g;',
+      vec3 teinte=${patron ? 'ton*clamp(1.+(densite-.68)*3.8,.09,2.1)' : 'encre*pow(ton,vec3(.68))*1.82'};
+      if (vFini.b > .0 && livree.w > .0) {
+        teinte=mix(teinte,livree.rgb*pow(max(encre.r,.001),.77)*2.24,vFini.b*livree.w);
+      }
+      diffuseColor.rgb=mix(teinte,eclat.rgb,eclat.a*.72);
+      roughnessFactor=clamp(vFini.r+.16*(.24-densite),.24,1.);`,
+    fragMetal: 'metalnessFactor=vFini.g*.78;',
     fragNormale: /* glsl */ `
       vec3 a=dFdx(-vViewPosition), b=dFdy(-vViewPosition);
       vec3 r=cross(b,normal), s=cross(normal,a);
@@ -43,8 +47,8 @@ function matiere(map: THREE.Texture, horsCarte: boolean) {
       float bord=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
       float ciel=smoothstep(-.12,.8,inverseTransformDirection(normal,viewMatrix).y);
       totalEmissiveRadiance+=bord*(mix(vec3(.008,.005,.003),vec3(.29,.16,.055),ciel)*(1.-.75*uNuit)+contour.rgb*contour.a);
-      totalEmissiveRadiance+=diffuseColor.rgb*(vFini.a+.16*(1.-.46*uNuit));
-      diffuseColor.rgb*=1.-.82*bord;`,
+      totalEmissiveRadiance+=diffuseColor.rgb*(vFini.a+.27*(1.-.57*uNuit));
+      diffuseColor.rgb*=1.-.58*bord;`,
     fragFin: /* glsl */ `
       outgoingLight=mix(outgoingLight,diffuseColor.rgb*peint.rgb*(.86+.3*dot(normal,vec3(-.5,.6,.62)))+eclat.rgb*eclat.a*.5,peint.a);`,
   });
@@ -54,7 +58,7 @@ async function lire<T>(fichier: string, decoder: (r: Response) => Promise<T>): P
   const controle = new AbortController();
   let attente: ReturnType<typeof setTimeout> | undefined;
   try {
-    const reponse = fetch(origine + fichier, { signal: controle.signal }).then((r) => {
+    const reponse = fetch(fichier.startsWith('/') ? fichier : origine + fichier, { signal: controle.signal }).then((r) => {
       if (!r.ok) throw new Error(`${fichier} HTTP ${r.status}`);
       return decoder(r);
     });
@@ -69,14 +73,16 @@ async function lire<T>(fichier: string, decoder: (r: Response) => Promise<T>): P
   }
 }
 
-async function encre(): Promise<THREE.Texture> {
-  return lire('encres.webp', async (r) => {
-    const toile = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
-    if (toile.width !== 512 || toile.height !== 512) {
+async function encre(nom: string, patron: boolean): Promise<THREE.Texture> {
+  const cote = patron ? 512 : 640;
+  return lire(patron ? 'encres.webp' : `/img/creatures/${nom}.webp?refonte=1`, async (r) => {
+    const toile = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    if (toile.width !== cote || toile.height !== cote) {
       toile.close();
       throw new Error('Atlas incomplet');
     }
     const t = new THREE.Texture(toile);
+    if (!patron) t.colorSpace = THREE.SRGBColorSpace;
     t.flipY = false;
     t.needsUpdate = true;
     return t;
@@ -99,9 +105,10 @@ async function forme(nom: string): Promise<THREE.SkinnedMesh> {
 }
 
 export async function chargerFigure(nom: string, horsCarte: boolean): Promise<THREE.SkinnedMesh> {
-  const [modele, t] = await Promise.all([retenir(formes, nom, () => forme(nom)), retenir(toiles, 'encres', encre)]);
+  const patron = nom !== 'granit_t3' && nom !== 'heros_paul' && nom !== 'ermitage_t3';
+  const [modele, t] = await Promise.all([retenir(formes, nom, () => forme(nom)), retenir(toiles, nom, () => encre(nom, patron))]);
   const peau = clone(modele) as THREE.SkinnedMesh;
-  const m = matiere(t, horsCarte);
+  const m = matiere(t, horsCarte, patron);
   if (!m.map?.image) throw new Error('Lavis absent');
   peau.material = m;
   return peau;
