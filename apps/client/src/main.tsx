@@ -37,7 +37,7 @@ canevas.setAttribute('aria-label', 'Le jeu');
 let panne: string | null = null;
 try {
   const r = monterRegie(canevas);
-  reglerMatieres({ fines: r.moteur.qualite.texturesFines });
+  reglerMatieres({ fines: r.moteur.qualite.texturesFines, progressif: true });
   reglerModeles({ mobile: r.moteur.qualite.nom === 'moyen' || r.moteur.qualite.nom === 'eco' });
   document.body.prepend(canevas);
 } catch (e) {

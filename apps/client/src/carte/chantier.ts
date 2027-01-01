@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import type { FactionId } from '@auvergne/engine';
 import type { CleEffet } from '../landing/audio-bridge.js';
-import { ficheBatie, geometrieBatie, matiereBatie, type FicheBatie, type PorteBatie } from '../rendu/batisse.js';
+import { habillerCite } from '../rendu/refonte/pose.js';
+import { ficheBatie, geometrieBatie, reliefBati, matiereBatie, type FicheBatie, type PorteBatie } from '../rendu/batisse.js';
 import type { Particules } from '../rendu/particules.js';
 import type { Effets } from './effets.js';
 import type { Piece } from './lieux.js';
@@ -26,6 +27,13 @@ export const descente = (y: number, ecart: number): number => Math.min(0, ecart)
 export async function fondre(pieces: readonly Piece[], sol: Sol = () => 0, horsCarte = false): Promise<THREE.Mesh> {
   const volumes = pieces.filter((p) => ficheBatie(p.m));
   const [lots, { m, ombre }] = await Promise.all([Promise.all(volumes.map(async (p) => ({ p, g: await geometrieBatie(p.m) }))), matiereBatie(horsCarte)]);
+  const assembler = () => assemblerCite(lots, sol, m, ombre);
+  const mesh = assembler();
+  habillerCite(mesh, lots, reliefBati, assembler);
+  return mesh;
+}
+
+function assemblerCite(lots: { p: Piece; g: THREE.BufferGeometry }[], sol: Sol, m: THREE.Material, ombre: THREE.Material): THREE.Mesh {
   let [ns, ni] = [0, 0];
   for (const { g } of lots) [ns, ni] = [ns + g.attributes['position']!.count, ni + g.index!.count];
   const pos = new Float32Array(ns * 3);

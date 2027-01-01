@@ -12,10 +12,12 @@ const bibliotheques = new Map<string, Promise<Bibliotheque>>();
 /** Couleurs et reliefs de tous les lieux, contrôlés une fois à leur arrivée.
  * Après l'envoi à WebGL, Three peut relâcher les pixels côté processeur. */
 async function planches(s: string, couches: Couches): Promise<Paire> {
-  const paire = await borner('matières ' + s, () => Promise.all([
+  // Ces fichiers sont aussi indispensables au modèle d'origine. Leur transfert
+  // n'a pas de date limite, même quand le réseau est très lent.
+  const paire = await Promise.all([
     couches(`/modeles/matieres-${s}.webp`, true),
     couches(`/modeles/reliefs-${s}.webp`, false),
-  ]));
+  ]);
   const cote = s === 'fine' ? 1024 : 512;
   if (paire.some(({ image }) => image.width !== cote || image.height !== cote || image.depth !== 16 || !image.data)) {
     throw new Error('Planches incomplètes');

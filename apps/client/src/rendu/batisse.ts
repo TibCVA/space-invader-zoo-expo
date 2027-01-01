@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import fiches from './batis.json';
 import { ficheComplete } from './refonte/coulisses.js';
 import { restaurer, restaurerBati } from './refonte/batiments.js';
+import { commencerVisite, livraison, premierePose } from './refonte/pose.js';
 import { actif } from './refonte/option.js';
 import { bibliotheque, nouvellePierre, pierre } from './refonte/pierres.js';
 import { communs, habiller, retenir, uPercee } from './communs.js';
@@ -32,8 +33,9 @@ export const NOMS_BATIS: readonly string[] = Object.keys(FICHES);
 
 const COTE = 4;
 let fines = true;
-export function reglerMatieres(o: { fines: boolean }): void {
+export function reglerMatieres(o: { fines: boolean; progressif?: boolean }): void {
   fines = o.fines;
+  commencerVisite(!!o.progressif && actif());
 }
 
 /** Une planche de 4 × 4 matières devient une texture à seize couches, chacune se répétant sans déborder sur sa voisine. */
@@ -144,6 +146,11 @@ export async function batisse(nom: string, horsCarte = false, saillant = false):
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.name = nom;
   mesh.userData['bati'] = ficheBatie(nom)!;
+  reliefBati(nom)?.then(neuf => {
+    if (mesh.geometry !== g || neuf === g) return;
+    mesh.geometry = neuf;
+    mesh.userData['bati'] = ficheBatie(nom)!;
+  });
   for (const [piece, x, y, z, axe, vitesse] of fiche.mobiles ?? []) {
     const q = await batisse(piece, horsCarte, saillant);
     q.position.set(x, y, z);
@@ -229,6 +236,16 @@ function lireModele(b: ArrayBuffer): THREE.BufferGeometry {
 
 /** La géométrie d'un lieu, en mètres de l'atelier. */
 export function geometrieBatie(nom: string): Promise<THREE.BufferGeometry> {
+  if (!restaurer(nom) && !nouvellePierre(nom)) return geometrieHabituelle(nom);
+  return premierePose(nom, () => geometrieHabituelle(nom), () => volumeAcheve(nom));
+}
+
+/** Appelé seulement une fois que le bâtiment et ses textures sont disponibles. */
+export function reliefBati(nom: string): Promise<THREE.BufferGeometry> | undefined {
+  if (restaurer(nom) || nouvellePierre(nom)) return livraison(nom, () => volumeAcheve(nom));
+}
+
+function volumeAcheve(nom: string): Promise<THREE.BufferGeometry> {
   if (restaurer(nom)) return restaurerBati(nom, FICHES[nom]!, lireModele, geometrieHabituelle, bibliotheque(fines ? 'fine' : 'simple', couches));
   return nouvellePierre(nom) ? pierre(nom, lireModele, geometrieHabituelle, bibliotheque(fines ? 'fine' : 'simple', couches)) : geometrieHabituelle(nom);
 }
