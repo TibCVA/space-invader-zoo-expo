@@ -1,6 +1,8 @@
 # Les Comtes du Forez • Une maquette à l’encre
 
-**Proposition d’atelier, cinq pilotes.** Le critère de décision est le moment où, téléphone droit, on voit le dos des troupes du bas. Peut-on encore dire qui elles sont, à qui elles appartiennent et ce qu’elles vont faire ?
+**Décision proposée après les deux revues.** Garder les personnages actuels. Je retiendrais uniquement l’oratoire et la courtine pour un essai sur téléphone. Les trois corps sont des études de mouvement et de rotation que je ne recommande pas de déployer. [Comparer les bâtiments seuls sur le serveur de développement](http://127.0.0.1:5174/?qualite=haut&refonte=1&figures=origine).
+
+Le critère de décision est le moment où, téléphone droit, on voit le dos des troupes du bas. Peut-on encore dire qui elles sont, à qui elles appartiennent et ce qu’elles vont faire ?
 
 ## A. Ce que révèle la rotation
 
