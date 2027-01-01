@@ -3,22 +3,17 @@ import type { Morphologie, Troupe } from '../figurine.js';
 import { guetter } from '../modeles.js';
 import { actif } from './option.js';
 
-export const pilote = (nom: string): boolean => (nom === 'granit_t3' || nom === 'ermitage_t3' || nom === 'heros_paul') && actif();
+/** Permet de juger les deux bâtiments en gardant tous les portraits actuels. */
+const choisirFigures = () => actif() && new URLSearchParams(location.search).get('figures') !== 'origine';
+export const pilote = (nom: string): boolean => (nom === 'granit_t3' || nom === 'ermitage_t3' || nom === 'heros_paul') && choisirFigures();
 
 /** Le rideau doit attendre aussi le premier import, avant même que le cache des formes existe. */
 const modules = new Map<string, Promise<typeof import('./interprete.js')>>();
-if (actif()) guetter(modules);
-
-async function ouvrir() {
-  let delai: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      import('./interprete.js'),
-      new Promise<never>((_, rejeter) => { delai = setTimeout(() => rejeter(new Error('Délai dépassé pour les figures')), 8000); }),
-    ]);
-  } finally {
-    clearTimeout(delai);
-  }
+const ouvrir = () => import('./interprete.js');
+if (choisirFigures()) {
+  guetter(modules);
+  // Lancer cette lecture avant de créer la carte. Le rideau du jeu gère déjà son délai.
+  void retenir(modules, 'figures', ouvrir).catch(() => { /* Le constructeur réessaiera. */ });
 }
 
 /** Le constructeur historique prend le relais, y compris si le code du pilote n'arrive pas. */

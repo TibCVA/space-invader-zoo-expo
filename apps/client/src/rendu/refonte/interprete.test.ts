@@ -40,7 +40,7 @@ afterEach(() => {
 
 describe('les figures de la refonte', () => {
   it('demande le réglage exact et ne concerne que les pilotes livrés', () => {
-    for (const search of ['', '?refonte=10', '?refonte=0', '?refonte=true']) {
+    for (const search of ['', '?refonte=10', '?refonte=0', '?refonte=true', '?refonte=1&figures=origine']) {
       vi.stubGlobal('location', { search });
       expect(pilote(nom)).toBe(false);
     }

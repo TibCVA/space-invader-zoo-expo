@@ -25,6 +25,9 @@ it('sans option, aucun monument ne change et le mur de siège reste hors du regi
   expect(nouvellePierre('temple')).toBe(true);
   expect(nouvellePierre('granit-enceinte-3')).toBe(false);
   expect(nouvellePierre('mur')).toBe(false);
+  vi.stubGlobal('location', { search: '?refonte=1&figures=origine' });
+  expect(nouvellePierre('temple')).toBe(true);
+  expect(nouvellePierre(enceinte)).toBe(true);
 });
 
 it('prévient, revient à la forme habituelle et oublie les échecs', async () => {
