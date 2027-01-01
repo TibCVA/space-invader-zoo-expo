@@ -5,6 +5,7 @@ import { borner } from './attente.js';
 import type { BufferGeometry, DataArrayTexture } from 'three';
 import { retenir } from '../communs.js';
 import { actif } from './option.js';
+import { estVache } from './vaches.js';
 
 type Couches = (url: string, srgb: boolean) => Promise<DataArrayTexture>;
 type Paire = [DataArrayTexture, DataArrayTexture];
@@ -42,7 +43,7 @@ export function bibliotheque(s: string, couches: Couches): Promise<Bibliotheque>
 
 /** Même repère, mêmes couches de matière et mêmes portes. La cité conserve sa fusion en un appel. */
 const cache = new Map<string, Promise<BufferGeometry>>();
-export const nouvellePierre = (nom: string): boolean => (nom === 'temple' || nom === 'granit-enceinte-2') && actif();
+export const nouvellePierre = (nom: string): boolean => (nom === 'temple' || nom === 'granit-enceinte-2' || estVache(nom)) && actif();
 
 export async function chargerPierre(nom: string, lire: (b: ArrayBuffer) => BufferGeometry, signal: AbortSignal): Promise<BufferGeometry> {
   const rep = await fetch(`/modeles/refonte/${cheminPierre(nom)}.bin`, { signal });

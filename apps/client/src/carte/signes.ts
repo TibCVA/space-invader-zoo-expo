@@ -5,7 +5,8 @@
  */
 import * as THREE from 'three';
 import { TERRAINS, type WorldMap } from '@auvergne/engine';
-import { geometrieBatie, matiereBatie } from '../rendu/batisse.js';
+import { geometrieBatie, matiereBatie, reliefBati } from '../rendu/batisse.js';
+import { habillerPre, signeDuPre } from '../rendu/refonte/vaches.js';
 import { LANTERNE, LAVE, type Clarte } from './antre.js';
 import type { Pays } from './pays.js';
 import { alea, type Relief } from './relief.js';
@@ -94,7 +95,7 @@ export class Signes {
           if (place === 'voie' ? voie < 0.12 || voie > 0.6 : place !== ou || voie > 0.3) continue;
           if ((h -= part) >= 0) continue;
           if (r0.peint(x, z, 2) < 0.7 || r0.peint(x, z, 1) > 0.02 || r0.normale(x, z)[1] < 0.92) break;
-          l.push({ nom: `signe-${nom}`, x, z, tour: (alea(c, r, 304) - 0.5) * 1.1 + (BETES.test(nom) && alea(c, r, 306) < 0.5 ? Math.PI : 0), taille: ECHELLE * (0.88 + alea(c, r, 305) * 0.26) });
+          l.push({ nom: signeDuPre(nom, c, r), x, z, tour: (alea(c, r, 304) - 0.5) * 1.1 + (BETES.test(nom) && alea(c, r, 306) < 0.5 ? Math.PI : 0), taille: ECHELLE * (0.88 + alea(c, r, 305) * 0.26) });
           break;
         }
       }
@@ -115,6 +116,7 @@ export class Signes {
       t.mesh.castShadow = t.mesh.receiveShadow = true;
       this.groupe.add(t.mesh);
       t.etat = 'semee';
+      habillerPre(t.mesh, poses, formes, reliefBati, g => fondre(poses, g, this.relief));
     } catch {
       /* sans réseau, on retente plus tard, pas à chaque image */
       setTimeout(() => (t.etat = 'friche'), 5000);

@@ -9,6 +9,7 @@ import { ficheComplete } from './refonte/coulisses.js';
 import { restaurer, restaurerBati } from './refonte/batiments.js';
 import { commencerVisite, livraison, premierePose } from './refonte/pose.js';
 import { actif } from './refonte/option.js';
+import { nomHabituel } from './refonte/vaches.js';
 import { sculpte } from './refonte/sculptures.js';
 import { bibliotheque, nouvellePierre, pierre } from './refonte/pierres.js';
 import { communs, habiller, retenir, uPercee } from './communs.js';
@@ -29,7 +30,7 @@ export interface FicheBatie {
 const FICHES = fiches as unknown as Readonly<Record<string, FicheBatie | undefined>>;
 
 /** La fiche d'un modèle en volume, ou rien s'il n'existe encore qu'en peinture. */
-export const ficheBatie = (nom: string): FicheBatie | undefined => ficheComplete(nom, FICHES[nom]);
+export const ficheBatie = (nom: string): FicheBatie | undefined => ficheComplete(nom, FICHES[nomHabituel(nom)]);
 export const NOMS_BATIS: readonly string[] = Object.keys(FICHES);
 
 const COTE = 4;
@@ -140,7 +141,7 @@ export function matiereBatie(horsCarte = false, saillant = false, tenue = NEUVE)
 
 /** Un lieu prêt à poser, à l'échelle 1 (mètres de l'atelier), avec ses pièces articulées. */
 export async function batisse(nom: string, horsCarte = false, saillant = false): Promise<THREE.Mesh> {
-  const fiche = FICHES[nom]!;
+  const fiche = FICHES[nomHabituel(nom)]!;
   const [g, { m, ombre }] = await Promise.all([geometrieBatie(nom), matiereBatie(horsCarte, saillant)]);
   const mesh = new THREE.Mesh(g, m);
   mesh.customDepthMaterial = ombre;
@@ -252,7 +253,8 @@ function volumeAcheve(nom: string): Promise<THREE.BufferGeometry> {
   return nouvellePierre(nom) ? pierre(nom, lireModele, geometrieHabituelle, bibliotheque(fines ? 'fine' : 'simple', couches)) : geometrieHabituelle(nom);
 }
 
-function geometrieHabituelle(nom: string): Promise<THREE.BufferGeometry> {
+function geometrieHabituelle(modele: string): Promise<THREE.BufferGeometry> {
+  const nom = nomHabituel(modele);
   return retenir(cache, nom, async () => {
     const rep = await fetch(`/modeles/${nom}.bin?v=${FICHES[nom]?.v ?? ''}`);
     if (!rep.ok || !rep.body) throw new Error(`Modèle absent : ${nom}`);

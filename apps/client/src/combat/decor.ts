@@ -338,7 +338,7 @@ export class Decor {
     });
     const m = await fondre(pieces, this.sol);
     if (this.fini) return m.geometry.dispose();
-    this.aLiberer.push(m.geometry);
+    this.aLiberer.push({ dispose: () => m.geometry.dispose() });
     this.groupe.add(m);
   }
 
