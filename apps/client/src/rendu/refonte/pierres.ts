@@ -1,3 +1,4 @@
+import { achever } from './coulisses.js';
 import { borner } from './attente.js';
 import type { BufferGeometry, DataArrayTexture } from 'three';
 import { retenir } from '../communs.js';
@@ -39,7 +40,7 @@ export function bibliotheque(s: string, couches: Couches): Promise<Bibliotheque>
 const cache = new Map<string, Promise<BufferGeometry>>();
 export const nouvellePierre = (nom: string): boolean => (nom === 'temple' || nom === 'granit-enceinte-2') && actif();
 
-async function charger(nom: string, lire: (b: ArrayBuffer) => BufferGeometry, signal: AbortSignal): Promise<BufferGeometry> {
+export async function chargerPierre(nom: string, lire: (b: ArrayBuffer) => BufferGeometry, signal: AbortSignal): Promise<BufferGeometry> {
   const rep = await fetch(`/modeles/refonte/${nom}.bin`, { signal });
   if (!rep.ok || !rep.body) throw new Error('HTTP ' + rep.status);
   const b = await new Response(rep.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -56,14 +57,14 @@ async function charger(nom: string, lire: (b: ArrayBuffer) => BufferGeometry, si
     throw new Error('Indices, matières ou dimensions invalides');
   }
   console.info('[refonte]', nom, 'nouveau modèle', i / 3, 'triangles');
-  return g;
+  return nom.startsWith('bati/') ? g : achever(nom, g);
 }
 
 /** Un échec s'oublie. Le repli ne prend jamais la place du neuf dans le cache. */
 export async function pierre(nom: string, lire: (b: ArrayBuffer) => BufferGeometry, origine: (nom: string) => Promise<BufferGeometry>, matieres: Promise<Bibliotheque>): Promise<BufferGeometry> {
   try {
     if ((await matieres).secours) return origine(nom);
-    return await retenir(cache, nom, () => borner(nom, (signal) => charger(nom, lire, signal)));
+    return await retenir(cache, nom, () => borner(nom, (signal) => chargerPierre(nom, lire, signal)));
   } catch (erreur) {
     console.warn('[refonte]', nom, 'retour au modèle habituel', erreur);
     return origine(nom);

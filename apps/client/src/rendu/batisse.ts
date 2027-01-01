@@ -5,6 +5,8 @@
  */
 import * as THREE from 'three';
 import fiches from './batis.json';
+import { ficheComplete } from './refonte/coulisses.js';
+import { restaurer, restaurerBati } from './refonte/batiments.js';
 import { actif } from './refonte/option.js';
 import { bibliotheque, nouvellePierre, pierre } from './refonte/pierres.js';
 import { communs, habiller, retenir, uPercee } from './communs.js';
@@ -25,7 +27,7 @@ export interface FicheBatie {
 const FICHES = fiches as unknown as Readonly<Record<string, FicheBatie | undefined>>;
 
 /** La fiche d'un modèle en volume, ou rien s'il n'existe encore qu'en peinture. */
-export const ficheBatie = (nom: string): FicheBatie | undefined => FICHES[nom];
+export const ficheBatie = (nom: string): FicheBatie | undefined => ficheComplete(nom, FICHES[nom]);
 export const NOMS_BATIS: readonly string[] = Object.keys(FICHES);
 
 const COTE = 4;
@@ -141,7 +143,7 @@ export async function batisse(nom: string, horsCarte = false, saillant = false):
   mesh.customDepthMaterial = ombre;
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.name = nom;
-  mesh.userData['bati'] = fiche;
+  mesh.userData['bati'] = ficheBatie(nom)!;
   for (const [piece, x, y, z, axe, vitesse] of fiche.mobiles ?? []) {
     const q = await batisse(piece, horsCarte, saillant);
     q.position.set(x, y, z);
@@ -227,6 +229,7 @@ function lireModele(b: ArrayBuffer): THREE.BufferGeometry {
 
 /** La géométrie d'un lieu, en mètres de l'atelier. */
 export function geometrieBatie(nom: string): Promise<THREE.BufferGeometry> {
+  if (restaurer(nom)) return restaurerBati(nom, FICHES[nom]!, lireModele, geometrieHabituelle, bibliotheque(fines ? 'fine' : 'simple', couches));
   return nouvellePierre(nom) ? pierre(nom, lireModele, geometrieHabituelle, bibliotheque(fines ? 'fine' : 'simple', couches)) : geometrieHabituelle(nom);
 }
 
