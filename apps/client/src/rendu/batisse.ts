@@ -9,6 +9,7 @@ import { ficheComplete } from './refonte/coulisses.js';
 import { restaurer, restaurerBati } from './refonte/batiments.js';
 import { commencerVisite, livraison, premierePose } from './refonte/pose.js';
 import { actif } from './refonte/option.js';
+import { sculpte } from './refonte/sculptures.js';
 import { bibliotheque, nouvellePierre, pierre } from './refonte/pierres.js';
 import { communs, habiller, retenir, uPercee } from './communs.js';
 
@@ -246,6 +247,7 @@ export function reliefBati(nom: string): Promise<THREE.BufferGeometry> | undefin
 }
 
 function volumeAcheve(nom: string): Promise<THREE.BufferGeometry> {
+  if (sculpte(nom) && actif()) return pierre(nom, lireModele, geometrieHabituelle, bibliotheque(fines ? 'fine' : 'simple', couches));
   if (restaurer(nom)) return restaurerBati(nom, FICHES[nom]!, lireModele, geometrieHabituelle, bibliotheque(fines ? 'fine' : 'simple', couches));
   return nouvellePierre(nom) ? pierre(nom, lireModele, geometrieHabituelle, bibliotheque(fines ? 'fine' : 'simple', couches)) : geometrieHabituelle(nom);
 }

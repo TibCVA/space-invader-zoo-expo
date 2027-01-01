@@ -1,3 +1,4 @@
+import { sculpte } from './sculptures.js';
 /** Les premiers volumes restent disponibles sous leurs adresses d'origine.
  * Seuls ces compléments et le rempart complet ont une deuxième taille. */
 const repris = new Set([
@@ -7,6 +8,7 @@ const repris = new Set([
 ]);
 
 export function cheminPierre(nom: string): string {
+  if (sculpte(nom)) return 'sculptures/' + nom;
   const cle = nom.startsWith('bati/') ? nom.slice(5) : nom;
   return repris.has(cle) ? 'reprises/' + cle : nom;
 }

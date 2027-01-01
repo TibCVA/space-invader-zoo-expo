@@ -1,3 +1,4 @@
+import { sculpte } from './sculptures.js';
 import { cheminPierre } from './reprises.js';
 import { achever } from './coulisses.js';
 import { borner } from './attente.js';
@@ -54,7 +55,9 @@ export async function chargerPierre(nom: string, lire: (b: ArrayBuffer) => Buffe
     throw new Error('Volume incomplet');
   }
   const g = lire(b);
-  if (!g.index?.array.every((v) => v < n) || !g.attributes.aSorte.array.every((v, j) => j % 4 !== 0 || v < 16) ||
+  // La couche 16 est réservée à l’eau animée, calculée sans échantillonner les planches.
+  const maximum = sculpte(nom) ? 16 : 15;
+  if (!g.index?.array.every((v) => v < n) || !g.attributes.aSorte.array.every((v, j) => j % 4 !== 0 || v <= maximum) ||
       !g.boundingSphere || !(g.boundingSphere.radius > 0 && g.boundingSphere.radius < 50)) {
     g.dispose();
     throw new Error('Indices, matières ou dimensions invalides');
