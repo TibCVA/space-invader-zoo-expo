@@ -19,16 +19,18 @@ const corps = new WeakMap<THREE.SkinnedMesh, Corps>();
 
 /** Résolution dans le plan sagittal. En appui, le pied recule à la vitesse
  * du déplacement. La cheville compense les deux angles de la jambe. */
-function pas({ os, repos }: Corps, i: number, phase: number, marche: number, monte: number, humain: boolean) {
+function pas({ os, repos }: Corps, i: number, phase: number, marche: number, monte: number, humain: boolean, loup: boolean) {
   const a = os['cuisse' + i]!, b = os['jambe' + i]!, c = os['pied' + i]!;
   const u = repos[b.name]!, v = repos[c.name]!;
   const L = hypot(u.y, u.z), M = hypot(v.y, v.z);
   const t = ((phase / (2 * PI)) % 1 + 1) % 1;
   const aller = t < 0.5, f = aller ? t * 2 : t * 2 - 1;
   const lever = aller ? 0 : sin(f * PI) ** 2;
-  const avance = (humain ? 0.18 : 0.16) * (aller ? 1 - 2 * f : 2 * smoothstep(f, 0, 1) - 1);
+  // Conserver un intervalle entre le coude et le jarret, même au ramassé.
+  const appui = loup ? (i <= 2 ? .08 : -.08) : 0;
+  const avance = appui + (humain ? .18 : loup ? .10 : .16) * (aller ? 1 - 2 * f : 2 * smoothstep(f, 0, 1) - 1);
   const z = THREE.MathUtils.lerp(u.z + v.z, avance, marche);
-  const d = -u.y - v.y + monte - lever * marche * (humain ? 0.1 : 0.15);
+  const d = -u.y - v.y + monte - lever * marche * (humain ? .10 : loup ? .05 : .15);
   const r = clamp(hypot(d, z), Math.abs(L - M) + 1e-5, L + M - 1e-5);
   const pli = u.z * -v.y > v.z * -u.y ? 1 : -1;
   const angle = (l: number, q: number) => Math.acos(clamp((r * r + l * l - q * q) / (2 * l * r), -1, 1));
@@ -87,7 +89,7 @@ export function poser(nom: string, peau: THREE.SkinnedMesh, temps: number, phase
   const monte = marcheVive * (-.029 + .012 * cos(phase * 2));
   os.bassin!.position.y += monte;
   for (let i = 1; i <= (h ? 2 : 4); i++) {
-    pas(modele, i, phase + (i === 1 || i === 4 ? 0 : PI), marcheVive, monte, h);
+    pas(modele, i, phase + (i === 1 || i === 4 ? 0 : PI), marcheVive, monte, h, nom === 'ermitage_t3');
   }
   if (h) {
     const tir = geste === 'tir';

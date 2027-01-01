@@ -113,7 +113,7 @@ export class Interprete implements Troupe {
   get devant(): number { return this.taille * this.mesures.avant * this.groupe.scale.x; }
 
   galoper(v: number): void {
-    const foulee = this.mesures.pieds.length === 2 ? 0.72 : 0.64;
+    const foulee = this.nom === 'ermitage_t3' ? 0.40 : this.mesures.pieds.length === 2 ? 0.72 : 0.64;
     this.cadence = 2 * Math.PI * v / (foulee * this.taille);
   }
 
