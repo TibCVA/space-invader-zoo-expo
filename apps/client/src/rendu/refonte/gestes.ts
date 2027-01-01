@@ -26,7 +26,7 @@ function pas({ os, repos }: Corps, i: number, phase: number, marche: number, mon
   const t = ((phase / (2 * PI)) % 1 + 1) % 1;
   const aller = t < 0.5, f = aller ? t * 2 : t * 2 - 1;
   const lever = aller ? 0 : sin(f * PI) ** 2;
-  const avance = (humain ? 0.18 : 0.28) * (aller ? 1 - 2 * f : 2 * smoothstep(f, 0, 1) - 1);
+  const avance = (humain ? 0.18 : 0.16) * (aller ? 1 - 2 * f : 2 * smoothstep(f, 0, 1) - 1);
   const z = THREE.MathUtils.lerp(u.z + v.z, avance, marche);
   const d = -u.y - v.y + monte - lever * marche * (humain ? 0.1 : 0.15);
   const r = clamp(hypot(d, z), Math.abs(L - M) + 1e-5, L + M - 1e-5);
@@ -127,6 +127,22 @@ export function poser(nom: string, peau: THREE.SkinnedMesh, temps: number, phase
       os['cuisse' + i].rotation.x -= .58 * bond;
       os['cuisse' + (i + 2)].rotation.x += .61 * bond;
     }
+  } else if (nom === 'heros_paul') {
+    const tempsFort = sin(phase * 2) * marcheVive;
+    const arme = geste === 'assaut' ? smoothstep(k, 0, .22) - smoothstep(k, .22, .43) : 0;
+    const salut = geste === 'tir' ? sin(k * PI) : joie + sort;
+    os.cou.rotation.x = .036 * souffle + .115 * tempsFort + .1 * attaque - .17 * recul + .18 * chute;
+    os.tete.rotation.set(.07 * souffle - .063 * tempsFort, .04 * souffle + .26 * chute, -.04 * souffle);
+    os.queue.rotation.y = (.12 * sin(temps * 4) + .17 * marcheVive * sin(phase)) * mouvement;
+    os.queue.rotation.x = .21 * marcheVive + .11 * souffle;
+    os.buste.rotation.set(.19 * attaque - .25 * recul + .034 * souffle + .09 * marcheVive, -.18 * attaque, -.17 * chute);
+    os.visage.rotation.x = .04 * souffle - .15 * salut - .09 * attaque + .23 * chute;
+    // Lever la lame puis couper de l'extérieur vers le poitrail.
+    os.epee.rotation.set(-.17 - .94 * arme + .13 * attaque - .88 * salut - .29 * chute,
+      .17 + .61 * arme - .38 * attaque + .33 * chute, .16 * salut);
+    os.manteau.rotation.x = -.13 + .09 * souffle + .2 * marcheVive + .065 * tempsFort;
+    os.bas.rotation.x = .09 * sin(temps * 4) * mouvement + .1 * marcheVive * cos(phase * 2);
+    os.bas.rotation.y = .09 * souffle + .06 * marcheVive * sin(phase);
   }
   if (chute > 0) tomber(peau, modele, chute, h);
 }

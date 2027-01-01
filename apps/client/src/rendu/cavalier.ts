@@ -5,6 +5,7 @@
  * reconnaît toujours son cavalier.
  */
 import * as THREE from 'three';
+import { essayerFigure, pilote } from './refonte/figures.js';
 import { ANATOMIES, type Anatomie } from './anatomie.js';
 import { colonnes } from './batisse.js';
 import fiches from './cavaliers.json';
@@ -136,6 +137,10 @@ export class Cavalier implements Personnage {
 
   /** En volume si sa forme existe et arrive ; sinon sa peinture, comme avant. */
   static async creer(nom: string, morpho: Morphologie, horsCarte = false): Promise<Personnage> {
+    if (pilote(nom)) {
+      const neuf = await essayerFigure(nom, morpho, horsCarte);
+      if (neuf) return neuf;
+    }
     const f = FICHES[nom];
     if (!f) return Figurine.creer(nom, morpho, horsCarte);
     const [m, g] = await Promise.all([peinture(nom, horsCarte), forme(nom, f.v).catch(() => null)]);

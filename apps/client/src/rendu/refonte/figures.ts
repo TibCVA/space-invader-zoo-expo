@@ -3,7 +3,7 @@ import type { Morphologie, Troupe } from '../figurine.js';
 import { guetter } from '../modeles.js';
 import { actif } from './option.js';
 
-export const pilote = (nom: string): boolean => (nom === 'granit_t3' || nom === 'ermitage_t3') && actif();
+export const pilote = (nom: string): boolean => (nom === 'granit_t3' || nom === 'ermitage_t3' || nom === 'heros_paul') && actif();
 
 /** Le rideau doit attendre aussi le premier import, avant même que le cache des formes existe. */
 const modules = new Map<string, Promise<typeof import('./interprete.js')>>();
