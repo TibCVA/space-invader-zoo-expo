@@ -93,13 +93,15 @@ export interface Tenue {
   readonly etoffe: string | null;
 }
 const NEUVE: Tenue = { calme: false, etoffe: null };
+/** Sans maître, l'opacité vaut zéro : un `Vector4` nu vaut (0, 0, 0, 1) et teignait les étoffes en noir. */
+export const teindre = (etoffe: string | null): THREE.Vector4 => (etoffe ? new THREE.Vector4(...new THREE.Color(etoffe).toArray(), 1) : new THREE.Vector4(0, 0, 0, 0));
 
 /** La matière commune à tous les lieux ; `horsCarte` ignore le brouillard des terres inconnues, `saillant` détache du décor ce qu'on visite. */
 export function matiereBatie(horsCarte = false, saillant = false, tenue = NEUVE): Promise<Matieres> {
   return retenir(matieres, `${horsCarte} ${saillant} ${tenue.calme} ${tenue.etoffe}`, async () => {
     const s = fines ? 'fine' : 'simple';
     const [c, r] = await retenir(toiles, s, () => Promise.all([couches(`/modeles/matieres-${s}.webp`, true), couches(`/modeles/reliefs-${s}.webp`, false)]));
-    const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse, uPercee, uSaillant: { value: saillant ? 1 : 0 }, uCalme: { value: tenue.calme ? 1 : 0 }, uEtoffe: { value: tenue.etoffe ? new THREE.Vector4(...new THREE.Color(tenue.etoffe).toArray(), 1) : new THREE.Vector4() } };
+    const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse, uPercee, uSaillant: { value: saillant ? 1 : 0 }, uCalme: { value: tenue.calme ? 1 : 0 }, uEtoffe: { value: teindre(tenue.etoffe) } };
     const m = habiller(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }), {
       neige: false,
       horsCarte,
