@@ -1,3 +1,4 @@
+import { cheminPierre } from './reprises.js';
 import { achever } from './coulisses.js';
 import { borner } from './attente.js';
 import type { BufferGeometry, DataArrayTexture } from 'three';
@@ -43,7 +44,7 @@ const cache = new Map<string, Promise<BufferGeometry>>();
 export const nouvellePierre = (nom: string): boolean => (nom === 'temple' || nom === 'granit-enceinte-2') && actif();
 
 export async function chargerPierre(nom: string, lire: (b: ArrayBuffer) => BufferGeometry, signal: AbortSignal): Promise<BufferGeometry> {
-  const rep = await fetch(`/modeles/refonte/${nom}.bin`, { signal });
+  const rep = await fetch(`/modeles/refonte/${cheminPierre(nom)}.bin`, { signal });
   if (!rep.ok || !rep.body) throw new Error('HTTP ' + rep.status);
   const b = await new Response(rep.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const h = new DataView(b);

@@ -2,6 +2,7 @@ import type { BufferGeometry } from 'three';
 import type { FicheBatie } from '../batisse.js';
 import { actif } from './option.js';
 import releves from './coulisses.json';
+import reprises from './coulisses-reprises.json';
 
 interface Releve {
   readonly v: string;
@@ -10,7 +11,7 @@ interface Releve {
   readonly empreinte: string;
   readonly masque: string;
 }
-const masques: Readonly<Record<string, Releve | undefined>> = releves;
+const masques: Readonly<Record<string, Releve | undefined>> = { ...releves, ...reprises };
 const triangles = new Map<string, number>();
 
 /** À la première lecture uniquement, sur la copie de la variante. Le relevé hors ligne
