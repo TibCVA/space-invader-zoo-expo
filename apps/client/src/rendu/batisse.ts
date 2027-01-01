@@ -5,6 +5,8 @@
  */
 import * as THREE from 'three';
 import fiches from './batis.json';
+import { actif } from './refonte/option.js';
+import { bibliotheque, nouvellePierre, pierre } from './refonte/pierres.js';
 import { communs, habiller, retenir, uPercee } from './communs.js';
 
 /** Une porte du modèle, en mètres de l'atelier : milieu du seuil, largeur, hauteur, cap. */
@@ -100,7 +102,7 @@ export const teindre = (etoffe: string | null): THREE.Vector4 => (etoffe ? new T
 export function matiereBatie(horsCarte = false, saillant = false, tenue = NEUVE): Promise<Matieres> {
   return retenir(matieres, `${horsCarte} ${saillant} ${tenue.calme} ${tenue.etoffe}`, async () => {
     const s = fines ? 'fine' : 'simple';
-    const [c, r] = await retenir(toiles, s, () => Promise.all([couches(`/modeles/matieres-${s}.webp`, true), couches(`/modeles/reliefs-${s}.webp`, false)]));
+    const [c, r] = actif() ? (await bibliotheque(s, couches)).paire : await retenir(toiles, s, () => Promise.all([couches(`/modeles/matieres-${s}.webp`, true), couches(`/modeles/reliefs-${s}.webp`, false)]));
     const uniforms = { uMatC: { value: c }, uMatR: { value: r }, uSouplesse, uPercee, uSaillant: { value: saillant ? 1 : 0 }, uCalme: { value: tenue.calme ? 1 : 0 }, uEtoffe: { value: teindre(tenue.etoffe) } };
     const m = habiller(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }), {
       neige: false,
@@ -225,6 +227,10 @@ function lireModele(b: ArrayBuffer): THREE.BufferGeometry {
 
 /** La géométrie d'un lieu, en mètres de l'atelier. */
 export function geometrieBatie(nom: string): Promise<THREE.BufferGeometry> {
+  return nouvellePierre(nom) ? pierre(nom, lireModele, geometrieHabituelle, bibliotheque(fines ? 'fine' : 'simple', couches)) : geometrieHabituelle(nom);
+}
+
+function geometrieHabituelle(nom: string): Promise<THREE.BufferGeometry> {
   return retenir(cache, nom, async () => {
     const rep = await fetch(`/modeles/${nom}.bin?v=${FICHES[nom]?.v ?? ''}`);
     if (!rep.ok || !rep.body) throw new Error(`Modèle absent : ${nom}`);
