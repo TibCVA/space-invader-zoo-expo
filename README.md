@@ -54,6 +54,7 @@ produisent une liste d'événements, un nouvel état et un hash. C'est ce qui pe
 les tests, les rejeux, les bots et la vérification d'intégrité des sauvegardes.
 
 À lire d'abord : [`AGENTS.md`](AGENTS.md) (les règles du dépôt), [`docs/32-REFONTE-3D.md`](docs/32-REFONTE-3D.md) (tout ce qui est en volume),
+[`docs/37-DIX-BATIMENTS.md`](docs/37-DIX-BATIMENTS.md) et [`docs/38-LOUP-DES-BOIS-NOIRS.md`](docs/38-LOUP-DES-BOIS-NOIRS.md) (la refonte facultative, `?refonte=1`),
 [`docs/30-CLARTE-DE-LA-CARTE.md`](docs/30-CLARTE-DE-LA-CARTE.md) (la carte en service), [`docs/21-SECONDE-PASSE.md`](docs/21-SECONDE-PASSE.md) (demandes et preuves),
 [`docs/SONS.md`](docs/SONS.md) (origine des bruitages). Les documents 25 à 32 décrivent le jeu d'aujourd'hui ; les plus anciens, `plan.md` compris, racontent les versions précédentes.
 

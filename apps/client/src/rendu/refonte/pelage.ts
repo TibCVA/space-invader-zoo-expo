@@ -66,7 +66,9 @@ export function pelage(map: THREE.Texture, horsCarte: boolean): THREE.MeshStanda
       float grain=gris*(1.+plume);
     `,
     fragRugosite: /* glsl */ `
-      vec3 c=pow(encre,vec3(1.09))*pow(vColor.rgb,vec3(.67))*1.78;
+      // Au bord d'un triangle, l'anticrénelage extrapole : la couleur peut passer sous zéro, et sa puissance n'existe plus.
+      vec3 robe=clamp(vColor.rgb,0.,1.);
+      vec3 c=pow(max(encre,0.),vec3(1.09))*pow(robe,vec3(.67))*1.78;
       float orChaud=smoothstep(.04,.44,c.r-c.b);
       c=mix(c,vec3(gris)*vec3(.86,.85,.82),orChaud*.62);
       // Réserver la ligne d'or à la crête et garder les yeux et la truffe
@@ -82,7 +84,7 @@ export function pelage(map: THREE.Texture, horsCarte: boolean): THREE.MeshStanda
       c=mix(c,loup,poilu*mix(fondu,.19,face));
       c*=max(.024,1.+plume);
       c+=vec3(.106,.092,.074)*fin*smoothstep(.56,.96,encreFine+.54*(fil-.5));
-      c=mix(c,vColor.rgb,plein);
+      c=mix(c,robe,plein);
       diffuseColor.rgb=mix(c,eclat.rgb,eclat.a*.72);
       roughnessFactor=clamp(vPelage.r+.1*(.19-gris)*(1.-plein),.22,1.); `,
     fragMetal: 'metalnessFactor=0.;',

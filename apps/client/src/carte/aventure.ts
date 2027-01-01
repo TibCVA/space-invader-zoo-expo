@@ -1664,6 +1664,8 @@ export class SceneAventure implements Tableau {
       p.enceinte?.a.liberer();
     }
     oublier(this.scene);
+    /* les lieux cachés par la brume ne sont plus dans la scène */
+    for (const p of this.poses.values()) oublier(p.groupe);
     for (const f of [...this.mourants, ...this.effaces.keys()]) f.liberer();
     this.effets.liberer();
     for (const j of this.jetons.values()) {

@@ -27,6 +27,10 @@ Les images et `pnpm e2e` demandent un Chromium : `npx playwright install chromiu
 
 ## À lire
 
-`README.md`, puis [`docs/32-REFONTE-3D.md`](docs/32-REFONTE-3D.md) pour tout ce qui est en volume. Les documents 25 à 32 décrivent le jeu d'aujourd'hui. Les documents 24 et 28 sont d'anciennes commandes de dessins, déjà livrées : **ne pas les exécuter**, elles ne servent plus que de modèle pour le ton des invites d'images. Les documents 00 à 11, 90 et `PASSATION-CODEX.md` décrivent l'ancienne version 2D (PixiJS, dossiers `art/`, `battle/`, `town/`) : n'en garder que l'intention, la palette et la lumière.
+`README.md`, puis [`docs/32-REFONTE-3D.md`](docs/32-REFONTE-3D.md) pour tout ce qui est en volume. Les documents 25 à 32 décrivent le jeu d'aujourd'hui.
+
+**La refonte 3D est facultative, et doit le rester tant que le propriétaire ne dit pas le contraire.** `?refonte=1` montre les bâtiments, les sièges et les vaches ; `?refonte=1&loup=1` ajoute le Loup des Bois Noirs. Sans ces réglages, aucune différence. Elle est décrite par [`34-PROPOSITION-3D`](docs/34-PROPOSITION-3D.md), [`35-BATIMENTS-3D`](docs/35-BATIMENTS-3D.md), [`36-CORRECTIONS-BATIMENTS`](docs/36-CORRECTIONS-BATIMENTS.md), [`37-DIX-BATIMENTS`](docs/37-DIX-BATIMENTS.md) et [`38-LOUP-DES-BOIS-NOIRS`](docs/38-LOUP-DES-BOIS-NOIRS.md). Les autres personnages gardent leur modèle d'origine : le propriétaire a refusé l'Arbalétrier et arrêté ces essais. L'autre document 36 est le classement.
+
+ Les documents 24 et 28 sont d'anciennes commandes de dessins, déjà livrées : **ne pas les exécuter**, elles ne servent plus que de modèle pour le ton des invites d'images. Les documents 00 à 11, 90 et `PASSATION-CODEX.md` décrivent l'ancienne version 2D (PixiJS, dossiers `art/`, `battle/`, `town/`) : n'en garder que l'intention, la palette et la lumière.
 
 Le propriétaire ne programme pas : lui répondre en français, court, avec des images.

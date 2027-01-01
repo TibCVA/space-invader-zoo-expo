@@ -244,7 +244,12 @@ export function geometrieBatie(nom: string): Promise<THREE.BufferGeometry> {
 
 /** Appelé seulement une fois que le bâtiment et ses textures sont disponibles. */
 export function reliefBati(nom: string): Promise<THREE.BufferGeometry> | undefined {
-  if (restaurer(nom) || nouvellePierre(nom)) return livraison(nom, () => volumeAcheve(nom));
+  if (restaurer(nom) || nouvellePierre(nom)) return livraison(nom, async () => {
+    const [neuf, origine] = [await volumeAcheve(nom), await geometrieHabituelle(nom)];
+    /* Une fois tous les exemplaires changés, la forme d'origine quitte la carte graphique. Three l'y remonte si on la redessine. */
+    if (neuf !== origine) setTimeout(() => origine.dispose(), 4000);
+    return neuf;
+  });
 }
 
 function volumeAcheve(nom: string): Promise<THREE.BufferGeometry> {

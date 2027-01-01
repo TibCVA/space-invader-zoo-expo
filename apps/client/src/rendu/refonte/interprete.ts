@@ -58,6 +58,8 @@ function rendre(peau: THREE.SkinnedMesh): void {
   peau.customDepthMaterial?.dispose();
 }
 
+let exemplaires = 0;
+
 /** Le cap fourni par la scène est un cap du monde. La caméra ne sert qu'à projeter les appuis. */
 export class Interprete implements Troupe {
   readonly groupe = new THREE.Group();
@@ -71,7 +73,8 @@ export class Interprete implements Troupe {
   private readonly u: Uniformes;
   private readonly mesures: ReturnType<typeof mesurer>;
   private readonly taille: number;
-  private temps = 0;
+  /* chacun son souffle : deux meutes ne remuent pas la queue d'un même geste. Le premier part de zéro. */
+  private temps = (exemplaires++ * 2.37) % 19;
   private phase = 0;
   private cadence = 9;
   private allant = 0;

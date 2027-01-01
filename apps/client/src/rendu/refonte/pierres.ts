@@ -36,7 +36,8 @@ export function bibliotheque(s: string, couches: Couches): Promise<Bibliotheque>
       return { paire: await planches(s, couches), secours: false };
     } catch (erreur) {
       console.warn('[refonte] Textures communes indisponibles, retour aux lieux habituels en qualité simple', erreur);
-      return { paire: await planches('simple', couches), secours: true };
+      // En qualité simple, le second essai rend les bonnes planches : rien à sacrifier.
+      return { paire: await planches('simple', couches), secours: s !== 'simple' };
     }
   });
 }

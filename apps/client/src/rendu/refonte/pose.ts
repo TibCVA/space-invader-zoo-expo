@@ -1,4 +1,4 @@
-import type { BufferGeometry, Mesh } from 'three';
+import type { BufferGeometry, Mesh, Object3D, Scene } from 'three';
 
 /** Le jeu présente d'abord les volumes habituels. L'atelier attend la pièce
  * achevée pour la photographier. La visite dure jusqu'au rechargement de la page. */
@@ -28,6 +28,18 @@ export function livraison(nom: string, lire: () => Promise<BufferGeometry>): Pro
   return piece.attente;
 }
 
+/** L'heure de la dernière image où une cité a été refondue : une seule par image, sinon
+ * une maison commune arrivée seule refond d'un coup les quatorze cités de la carte. */
+let derniere: number | undefined;
+
+/** Sous la brume ou trop loin, le lieu a quitté la scène : rien ne presse. */
+function horsScene(mesh: Mesh): boolean {
+  let o: Object3D | null = mesh.parent;
+  if (!o) return false; // pas encore posé
+  while (o.parent) o = o.parent;
+  return !(o as Scene).isScene;
+}
+
 /** Plusieurs pièces peuvent arriver pendant la même image. Ne refondre
  * qu'une fois, sans attendre une tour en panne. Aucun maillage partagé
  * n'est détruit, seules les fusions propres à cette cité sont libérées. */
@@ -39,6 +51,15 @@ export function habillerCite(mesh: Mesh, lots: { p: { m: string }; g: BufferGeom
     liberee = true;
     if (image !== undefined) cancelAnimationFrame(image);
     mesh.geometry.removeEventListener('dispose', quitter);
+  }
+  /* Le navigateur donne la même heure à tous les appels d'une image. Un lieu caché attend d'être complet. */
+  function essayer(heure?: number) {
+    if ((heure !== undefined && heure === derniere) || (enAttente && horsScene(mesh))) {
+      image = requestAnimationFrame(essayer);
+      return;
+    }
+    derniere = heure;
+    refaire();
   }
   function refaire() {
     image = undefined;
@@ -59,7 +80,7 @@ export function habillerCite(mesh: Mesh, lots: { p: { m: string }; g: BufferGeom
       enAttente--;
       if (g !== lot.g) {
         lot.g = g;
-        image ??= requestAnimationFrame(refaire);
+        image ??= requestAnimationFrame(essayer);
       }
       if (!enAttente && image === undefined) mesh.geometry.removeEventListener('dispose', quitter);
     });

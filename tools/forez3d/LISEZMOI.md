@@ -36,3 +36,16 @@ python tools/forez3d/courtine.py
 ```
 
 Le module local `pierres.py` redirige le tirage de l’atelier vers le sous-répertoire `refonte` et se limite à imprimer la fiche. Le registre existant, les paires de planches du pays, les points de feu, les dimensions de la porte et le tracé restent communs. Les recettes ne demandent ni kit externe, ni téléchargement.
+
+## Recettes ajoutées ensuite
+
+Toutes partent des peintures et des matières du jeu, sans apport extérieur, et n'écrivent que dans `apps/client/public/modeles/refonte/`.
+
+| Recettes | Sortie | Document |
+| --- | --- | --- |
+| `lieux_repris.py`, `cites_reprises.py` | `reprises/` | [Corrections](../../docs/36-CORRECTIONS-BATIMENTS.md) |
+| `repaire.py`, `peage.py`, `charpentes.py`, `rocailles.py`, `metiers.py` (socle commun : `sculpture.py`) | `sculptures/` | [Dix bâtiments](../../docs/37-DIX-BATIMENTS.md) |
+| `ferrandaise.py` | `signe-vache.bin`, `signe-vache-levee.bin` | [Dix bâtiments](../../docs/37-DIX-BATIMENTS.md) |
+| `bois_noirs.py` | `bois-noirs.glb` | [Loup](../../docs/38-LOUP-DES-BOIS-NOIRS.md) |
+
+`profils.py` et `frequence-batiments.mjs` mesurent, sans rien écrire.
