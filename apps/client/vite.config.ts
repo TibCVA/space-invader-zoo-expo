@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
 
@@ -23,7 +23,13 @@ function empreintes(): Plugin {
     if (!e) {
       const h = createHash('sha256');
       const racine = join(r('./public'), dossier);
-      for (const f of readdirSync(racine, { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => join(x.parentPath, x.name)).sort()) h.update(f.slice(racine.length)).update(readFileSync(f));
+      // Les variantes sont déjà signées sous /modeles/refonte/. Garder
+      // l'empreinte des modèles habituels indépendante de cet atelier.
+      const variantes = join(racine, 'refonte') + sep;
+      for (const f of readdirSync(racine, { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => join(x.parentPath, x.name)).sort()) {
+        if (dossier === 'modeles' && f.startsWith(variantes)) continue;
+        h.update(f.slice(racine.length)).update(readFileSync(f));
+      }
       vues.set(dossier, (e = h.digest('hex').slice(0, 8)));
     }
     return e;
@@ -87,7 +93,8 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'three', test: /node_modules[\\/]three/ },
+            // Laisser les lecteurs de l'atelier avec leur import dynamique.
+            { name: 'three', test: /node_modules[\\/]three[\\/](?!examples[\\/]jsm[\\/]loaders[\\/])/ },
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
           ],
         },
