@@ -11,11 +11,13 @@ export const PIERRE = 1, BOIS = 2, TUILE = 3, METAL = 4, FEU = 5, EAU = 6, FEUIL
 export function matiereSiege(mauve: boolean): THREE.MeshStandardMaterial {
   return habiller(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), {
     neige: false, horsCarte: true,
-    sommetDecl: 'attribute float ouvrage; varying float vOuvrage; varying vec3 vFace;',
-    sommetFin: 'vOuvrage=ouvrage; vFace=abs(objectNormal);',
-    fragDecl: 'varying float vOuvrage; varying vec3 vFace;',
+    // Les volumes sont bâtis à y=0, puis posés à l'altitude du combat.
+    // Les joints et la mousse restent solidaires de la pierre quand elle tombe.
+    sommetDecl: 'attribute float ouvrage; varying float vOuvrage, vHauteur; varying vec3 vFace;',
+    sommetFin: 'vOuvrage=ouvrage; vFace=abs(objectNormal); vHauteur=position.y;',
+    fragDecl: 'varying float vOuvrage, vHauteur; varying vec3 vFace;',
     fragCouleur: /* glsl */ `{
-      vec2 p=vFace.y>.78 ? vMonde.xz : vec2(vFace.x>vFace.z?vMonde.z:vMonde.x,vMonde.y);
+      vec2 p=vFace.y>.78 ? vMonde.xz : vec2(vFace.x>vFace.z?vMonde.z:vMonde.x,vHauteur);
       float grain=bruit(p*92.);
       float lavis=bruits(p*12.);
       float valeur=.71+.38*lavis+.20*grain;
@@ -27,13 +29,13 @@ export function matiereSiege(mauve: boolean): THREE.MeshStandardMaterial {
         float d=min(bord.x*2.,bord.y);
         float trait=mix(.39,1.,smoothstep(.0,.12,d));
         valeur*=trait*(.71+.5*hachage(floor(q))+.3*step(t.y,.18));
-        float mousse=(1.-smoothstep(.08,.48,vMonde.y))*smoothstep(.45,.66,lavis);
+        float mousse=(1.-smoothstep(.08,.48,vHauteur))*smoothstep(.45,.66,lavis);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.69,.28),mousse);
         ${mauve ? 'diffuseColor.rgb*=mix(vec3(.8,.66,1.06),vec3(1.1,1.1,1.),smoothstep(.15,.73,lavis));' : ''}
       } else if(vOuvrage>1.5 && vOuvrage<2.5) {
         valeur*=.55+.81*bruit(p*vec2(110.,7.)+lavis*1.4);
       } else if(vOuvrage>2.5 && vOuvrage<3.5) {
-        vec2 q=vec2(p.x*19.+.5*floor(vMonde.y*33.),vMonde.y*33.);
+        vec2 q=vec2(p.x*19.+.5*floor(vHauteur*33.),vHauteur*33.);
         vec2 t=fract(q);
         valeur*=(.71+.6*hachage(floor(q)))*(.58+.52*smoothstep(.0,.19,min(t.x,t.y)));
       } else if(vOuvrage>5.5 && vOuvrage<6.5) {
@@ -41,7 +43,7 @@ export function matiereSiege(mauve: boolean): THREE.MeshStandardMaterial {
       } else if(vOuvrage>6.5) {
         valeur*=.28+1.2*bruit(p*65.);
       }
-      diffuseColor.rgb*=valeur*(.5+.5*smoothstep(.0,.24,vMonde.y));
+      diffuseColor.rgb*=valeur*(.5+.5*smoothstep(.0,.24,vHauteur));
     }`,
     fragRugosite: 'if (vOuvrage>3.5 && vOuvrage<4.5) roughnessFactor=.4; else if(vOuvrage>5.5&&vOuvrage<6.5) roughnessFactor=.24;',
     fragMetal: 'if (vOuvrage>3.5 && vOuvrage<4.5) metalnessFactor=.54;',
@@ -50,10 +52,10 @@ export function matiereSiege(mauve: boolean): THREE.MeshStandardMaterial {
     fragEmission: /* glsl */ `{
       if(vOuvrage>4.5 && vOuvrage<5.5) totalEmissiveRadiance+=vec3(1.,.42,.07)*(.18+2.7*uNuit);
       else if(uNuit>.001) {
-        float ciel=(.52+.48*smoothstep(.02,.72,vMonde.y))*(.84+.28*vFace.y);
-        vec3 rebond=(diffuseColor.rgb+vec3(.026,.026,.03))*vec3(.22,.29,.45)*ciel;
-        float fenetre=(vOuvrage>1.5 && vOuvrage<2.5) ? smoothstep(.46,.96,vMonde.y) : 0.;
-        rebond+=fenetre*vec3(.084,.031,.006)*(.35+diffuseColor.rgb);
+        float ciel=(.62+.38*smoothstep(.02,.72,vHauteur))*(.84+.28*vFace.y);
+        vec3 rebond=(diffuseColor.rgb+vec3(.019))*vec3(.138,.181,.275)*ciel;
+        float fenetre=(vOuvrage>1.5 && vOuvrage<2.5) ? smoothstep(.46,.96,vHauteur) : 0.;
+        rebond+=fenetre*vec3(.038,.016,.004)*(.35+diffuseColor.rgb);
         totalEmissiveRadiance+=rebond*uNuit*uNuit;
       }
     }`,

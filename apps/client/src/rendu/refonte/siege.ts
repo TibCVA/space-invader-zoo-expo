@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import type { FactionId } from '@auvergne/engine';
 import { alea } from '../../carte/relief.js';
+import { CUIVRE_FADES } from './cuivre.js';
 import { actif } from './option.js';
 import { BOIS, EAU, FEU, FEUILLE, METAL, PIERRE, TUILE, Taille, matiereSiege } from './siegeVolumes.js';
 
 const clans = {
   granit: { pierre: 0x9b9385, taille: 0xc1ae8d, toit: 0x415674, rive: 0x8090a0, drap: 0x9c1f1a },
   ermitage: { pierre: 0x848265, taille: 0xb49862, toit: 0x246555, rive: 0x71a77c, drap: 0x1f7f78 },
-  fades: { pierre: 0xa59da6, taille: 0xc6a578, toit: 0xb76539, rive: 0xeba961, drap: 0x5a2f80 },
+  fades: { pierre: 0xa59da6, taille: 0xc6a578, toit: CUIVRE_FADES, rive: 0xeba961, drap: 0x5a2f80 },
 };
 const encre = 0x241c19, ombre = 0x46352b, or = 0xe8aa4e, acier = 0x45505a, chene = 0x846142, aubier = 0xbe8e57;
 const signes = [-1, 1];
@@ -199,7 +200,7 @@ class Defense {
       ramure(g, .128, y + .126, .169 * cote, .161, numero + 9);
       ramure(g, .144, y - .096, .178 * cote, .13, numero + 12);
     }
-    if (porte || rang >= 4) oriflamme(g, -r - .034, y - .126, 0, c.drap, fade);
+    if (porte ? !vert : rang >= 4) oriflamme(g, -r - .034, y - .126, 0, c.drap, fade);
   }
 
   tour(): THREE.Object3D {
@@ -348,7 +349,13 @@ class Defense {
         if (rang === 1) this.guerite(g, s);
         else this.beffroi(g, 0, true);
       });
-      g.bloc(0, 0, s * (p + .024), .241, .47, .048, vert || rang < 2 ? chene : c.taille, vert || rang < 2 ? BOIS : PIERRE);
+      if (vert) {
+        // Drap à pleine taille devant les racines, sur une console en saillie.
+        const z = s * prof * .66;
+        g.bloc(-.162, .712, z, .138, .031, .049, chene, BOIS);
+        oriflamme(g, -.228, .72, z, c.drap, false);
+        g.bloc(-.042, 0, s * (p + .024), .278, .47, .048, aubier, BOIS);
+      } else g.bloc(0, 0, s * (p + .024), .241, .47, .048, rang < 2 ? chene : c.taille, rang < 2 ? BOIS : PIERRE);
     }
     if (rang === 1) {
       g.bloc(0, .603, 0, .128, .112, prof * 1.19, chene, BOIS);
@@ -376,7 +383,8 @@ class Defense {
         g.bloc(0, 1.056, 0, .045, .038, prof, c.rive);
       }
       if (vert) {
-        for (const s of signes) g.poutre([-.172, .381, s * .207], [-.132, .717, 0], .044, .028, chene, BOIS);
+        // Les aisseliers épaulent la galerie sans traverser l'ouverture du cintre.
+        for (const s of signes) g.poutre([-.162, .515, s * .207], [-.146, .718, s * .083], .024, .017, chene, BOIS);
         ramure(g, -.092, .867, 0, .102, 7);
       }
     }
