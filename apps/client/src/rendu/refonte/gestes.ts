@@ -52,13 +52,13 @@ function tomber(peau: THREE.SkinnedMesh, { os }: Corps, k: number, humain: boole
     racine.position.x = 0.33 * v;
   }
   // Transformations dans le repère local du modèle, même sur un terrain incliné.
-  racine.updateMatrixWorld(true);
+  peau.updateWorldMatrix(true, false);
+  peau.updateMatrixWorld(true);
   const p = peau.geometry.getAttribute('position');
-  const inverse = new THREE.Matrix4().copy(peau.matrixWorld).invert();
   let bas = Infinity;
   for (let i = 0; i < p.count; i++) {
     peau.applyBoneTransform(i, vecteur.fromBufferAttribute(p, i));
-    bas = Math.min(bas, vecteur.applyMatrix4(inverse).y);
+    bas = Math.min(bas, vecteur.y);
   }
   racine.position.y -= bas;
 }
@@ -84,7 +84,7 @@ export function poser(nom: string, peau: THREE.SkinnedMesh, temps: number, phase
   const joie = geste === 'joie' ? sin(PI * k) ** 2 * (.6 - .4 * cos(4 * PI * k)) : 0;
   const h = nom === 'granit_t3';
   const marcheVive = marche * mouvement;
-  const monte = marcheVive * (-.028 + .017 * cos(phase * 2));
+  const monte = marcheVive * (-.029 + .012 * cos(phase * 2));
   os.bassin!.position.y += monte;
   for (let i = 1; i <= (h ? 2 : 4); i++) {
     pas(modele, i, phase + (i === 1 || i === 4 ? 0 : PI), marcheVive, monte, h);
@@ -106,6 +106,26 @@ export function poser(nom: string, peau: THREE.SkinnedMesh, temps: number, phase
     os.carreau!.scale.setScalar(tir && k >= .54 && k < .94 ? .0001 : 1);
     for (let i = 0; i < 8; i++) {
       os['pan' + i]!.rotation.x = .17 * marcheVive * sin(phase + (i > 4 ? PI : 0)) - .1 * attaque + .14 * chute;
+    }
+  } else if (nom === 'ermitage_t3') {
+    const trotter = sin(phase * 2) * marcheVive;
+    const bond = geste === 'assaut' ? sin(PI * smoothstep(k, .14, .76)) : 0;
+    const hurler = sort + joie + (geste === 'tir' ? sin(PI * k) : 0);
+    os.bassin.position.z += .23 * bond - .06 * recul;
+    os.bassin.position.y += .08 * bond;
+    os.cou.rotation.x = .07 * souffle + .063 * trotter - .34 * bond + .19 * attaque - .48 * hurler + .25 * recul + .36 * chute;
+    os.tete.rotation.x = .085 * souffle + .18 * attaque - .26 * hurler + .17 * chute;
+    os.tete.rotation.y = .055 * sin(temps * 2.25) * mouvement - .22 * chute;
+    // Ouverture avant le contact, claquement à 42 % de l'assaut.
+    const gueule = geste === 'assaut' ? smoothstep(k, .08, .34) - smoothstep(k, .34, .435) : 0;
+    os.machoire.rotation.x = .21 + .79 * gueule + .045 * souffle + .24 * hurler - .2 * attaque;
+    os.queue.rotation.y = (.19 * sin(temps * 3.1) + .16 * marcheVive * sin(phase)) * mouvement;
+    os.queue.rotation.x = .15 * souffle + .31 * bond - .18 * chute;
+    os.bout.rotation.y = .23 * cos(temps * 3.1) * mouvement;
+    for (let i = 1; i <= 2; i++) {
+      os['oreille' + i].rotation.x = -.16 + .11 * sin(temps * 3 + i) * mouvement - .7 * (attaque + recul + chute);
+      os['cuisse' + i].rotation.x -= .58 * bond;
+      os['cuisse' + (i + 2)].rotation.x += .61 * bond;
     }
   }
   if (chute > 0) tomber(peau, modele, chute, h);
