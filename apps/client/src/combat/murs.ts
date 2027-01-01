@@ -5,6 +5,7 @@ import type { CombatObstacle, FactionId } from '@auvergne/engine';
 import { coussin } from '../carte/foret.js';
 import { habiller } from '../rendu/communs.js';
 import { alea } from '../carte/relief.js';
+import { defenseDuSiege } from '../rendu/refonte/siege.js';
 
 /** Pierre appareillée : assises décalées, joints creusés, teinte par bloc, mousse au pied et coulures. */
 export function matierePierre(o: { teinte?: THREE.ColorRepresentation; assise?: number; horsCarte?: boolean; mousse?: number } = {}): THREE.MeshStandardMaterial {
@@ -170,6 +171,7 @@ function geoTourCarree(l: number, h: number): THREE.BufferGeometry {
  * progression que sa cité sur la carte. Les pièces sont à l'origine, l'attaquant du côté des x négatifs.
  */
 export class Place {
+  private readonly defense: ReturnType<typeof defenseDuSiege>;
   private readonly pierre: THREE.MeshStandardMaterial;
   private readonly toit: THREE.MeshStandardMaterial;
   private readonly pieu: THREE.MeshStandardMaterial;
@@ -184,6 +186,7 @@ export class Place {
     readonly rang: number,
     private readonly feuillage: THREE.Material,
   ) {
+    this.defense = defenseDuSiege(faction, rang);
     const vert = (this.vert = faction === 'ermitage');
     const fade = faction === 'fades';
     this.pierre = matierePierre({ horsCarte: true, teinte: vert ? 0x7e8068 : fade ? 0x716c78 : 0x9b968c, mousse: vert ? 0.95 : fade ? 0.7 : 0.5 });
@@ -215,6 +218,8 @@ export class Place {
   }
 
   mur(prof: number, etat: number, graine: number): THREE.Object3D {
+    const pan = this.defense?.mur(prof, etat, graine);
+    if (pan) return pan;
     const g = new THREE.Group();
     if (this.rang < 2) {
       this.pose(g, geoPalissade(prof, etat, graine, this.vert ? 0.02 : 0.03), this.pieu);
@@ -237,6 +242,8 @@ export class Place {
   }
 
   porte(prof: number, etat: number): THREE.Object3D {
+    const portail = this.defense?.porte(prof, etat);
+    if (portail) return portail;
     const g = new THREE.Group();
     const bois = this.rang < 2;
     for (const s of [-1, 1]) {
@@ -267,6 +274,8 @@ export class Place {
   }
 
   tour(): THREE.Object3D {
+    const tour = this.defense?.tour();
+    if (tour) return tour;
     const g = new THREE.Group();
     this.pose(g, geoTour(0.2, 1), this.pierre);
     /* la première tour n'est qu'une plate-forme : les flèches viennent avec les tours de guet */
