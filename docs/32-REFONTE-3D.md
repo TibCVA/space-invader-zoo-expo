@@ -110,12 +110,16 @@ Mesuré à la taille d'un iPhone, ombres et effets compris. Aucune machine d'ici
 
 | | Appels de dessin | Triangles | Textures en mémoire |
 | --- | --- | --- | --- |
-| Carte, jour 1, « moyen » | 144 | 0,53 M | 219 Mo |
-| Carte découverte, vue large, « moyen » | 903 | 3,4 M | |
-| Bataille, 7 contre 7, « moyen » | 153 | 0,49 M | 300 Mo |
-| Carte, jour 1, « haut » | 177 | 0,73 M | 433 Mo |
-| Bataille, 7 contre 7, « haut » | 186 | 0,67 M | 532 Mo |
-| Écran de la cité, jour 1 | 24 | 0,04 à 0,1 M | |
+| Carte, jour 1, « moyen » | 139 | 0,47 M | 195 Mo |
+| Carte découverte, vue large, « moyen » | 891 | 3,4 M | 198 Mo |
+| Écran de la cité, jour 1, « moyen » | 24 | 0,04 M | 232 Mo |
+| Bataille, 7 contre 7, « moyen » | 152 | 0,45 M | 256 Mo |
+| Carte, jour 1, « haut » | 173 | 0,69 M | 413 Mo |
+| Carte découverte, vue large, « haut » | 911 | 3,6 M | 422 Mo |
+| Écran de la cité, jour 1, « haut » | 24 | 0,10 M | 457 Mo |
+| Bataille, 7 contre 7, « haut » | 174 | 0,61 M | 495 Mo |
+
+Ce sont les chiffres de `tools/refonte3d/mesurer.mjs`, qui rejoue toujours la même partie : ils se retrouvent à peu de chose près.
 
 « Haut » est donné d'office aux iPhone récents, « moyen » aux autres (`rendu/qualite.ts`). Du menu à la carte, le téléphone télécharge 21,5 Mo en « moyen » et 28 Mo en « haut ».
 
