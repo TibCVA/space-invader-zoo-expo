@@ -45,7 +45,18 @@ export function matiereSiege(mauve: boolean): THREE.MeshStandardMaterial {
     }`,
     fragRugosite: 'if (vOuvrage>3.5 && vOuvrage<4.5) roughnessFactor=.4; else if(vOuvrage>5.5&&vOuvrage<6.5) roughnessFactor=.24;',
     fragMetal: 'if (vOuvrage>3.5 && vOuvrage<4.5) metalnessFactor=.54;',
-    fragEmission: 'if(vOuvrage>4.5 && vOuvrage<5.5) totalEmissiveRadiance+=vec3(1.,.42,.07)*(.18+2.7*uNuit);',
+    // La face tournée vers les assaillants reçoit la lumière froide du ciel.
+    // Sous les baies, le bois reprend un peu de la couleur des foyers.
+    fragEmission: /* glsl */ `{
+      if(vOuvrage>4.5 && vOuvrage<5.5) totalEmissiveRadiance+=vec3(1.,.42,.07)*(.18+2.7*uNuit);
+      else if(uNuit>.001) {
+        float ciel=(.52+.48*smoothstep(.02,.72,vMonde.y))*(.84+.28*vFace.y);
+        vec3 rebond=(diffuseColor.rgb+vec3(.026,.026,.03))*vec3(.22,.29,.45)*ciel;
+        float fenetre=(vOuvrage>1.5 && vOuvrage<2.5) ? smoothstep(.46,.96,vMonde.y) : 0.;
+        rebond+=fenetre*vec3(.084,.031,.006)*(.35+diffuseColor.rgb);
+        totalEmissiveRadiance+=rebond*uNuit*uNuit;
+      }
+    }`,
   });
 }
 
