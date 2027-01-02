@@ -62,7 +62,7 @@ Seulement quand le propriétaire le demande. Il faut un **projet Railway sépar�
 RAILWAY_TOKEN=… SERVICE_PUBLIC=… ADRESSE_PUBLIQUE=https://… tools/deployer-publique.sh
 ```
 
-Le script refuse l'adresse de la famille, vérifie les variables sans en montrer la valeur, rejoue tous les contrôles ci-dessus, envoie, puis attend que le site annonce ce commit.
+Le script refuse l'adresse de la famille, vérifie les variables sans en montrer la valeur, rejoue tous les contrôles ci-dessus, envoie, attend que le site annonce ce commit, puis l'éprouve (`tools/fumee-publique.mjs` : pages, base, une table jouée, limites).
 
 **itch.io** refuse plus de 1 000 fichiers, et le jeu en compte 1 750 : on n'y dépose que `tools/edition/vitrine.html`, qui montre notre site dans la page. Essayé dans un cadre : l'accueil, le siège, et l'ouverture à part de « Play with friends ».
 
@@ -73,7 +73,7 @@ Le script refuse l'adresse de la famille, vérifie les variables sans en montrer
   `DATABASE_URL=… CLEF_SAUVEGARDE=… node tools/sauver.mjs sauver <dossier>`. La copie est chiffrée ; sans la clef, elle est perdue. `restaurer <fichier>` n'écrit que dans une base vide.
 - **Ménage** : `apps/server/src/edition/menage.ts` efface chaque jour ce que la page « Privacy » promet d'effacer. Changer une durée, c'est changer la page.
 - **Protections** (`edition/limites.ts`, essayées dans `service.test.ts`) : par adresse et par heure, un nombre de requêtes, de visiteurs nouveaux, de tables créées, d'octets envoyés et de codes de partie ratés ; une sauvegarde fabriquée est refusée avant d'être calculée ; on ne prend pas la place d'un joueur présent ; filtre des noms (`edition/noms.ts`) ; plafond de la base.
-- **À contrôler avant l'annonce** : ces limites lisent l'adresse du visiteur dans `X-Real-IP`. Envoyer au vrai site une requête qui porte un faux `X-Real-IP` et vérifier dans le journal que Railway l'a remplacé ; sinon, les limites se contournent.
+- Ces limites lisent l'adresse du visiteur dans `X-Real-IP`, que l'hébergeur doit écrire lui-même. Le contrôle après la mise en ligne envoie de fausses adresses et exige d'être arrêté quand même : s'il échoue là-dessus, ne rien annoncer.
 
 ## Ce qui attend le propriétaire
 
