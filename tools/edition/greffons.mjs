@@ -86,6 +86,28 @@ export function editionVite() {
     },
   };
 }
+/* ce que « Play » ira chercher : demandé dès la page, et non une fois le reste du code lu */
+const DU_SIEGE = ['combat/scene.ts', 'state/siege.ts', 'edition/avance-siege.ts', 'rendu/refonte/interprete.ts', 'audio/index.ts'];
+export function devancerLeCode() {
+  return {
+    name: 'edition-devancer',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle = {} }) {
+        const lots = Object.values(bundle).filter((l) => l.type === 'chunk');
+        const voulus = new Set();
+        const avec = (l) => { if (l && !voulus.has(l.fileName)) { voulus.add(l.fileName); for (const i of l.imports) avec(bundle[i]); } };
+        for (const f of DU_SIEGE) {
+          const l = lots.find((x) => x.moduleIds.some((m) => m.split('?')[0].endsWith(`/client/src/${f}`)));
+          if (!l) throw new Error(`[edition] ${f} : introuvable, le siège ne serait plus devancé`);
+          avec(l);
+        }
+        return [...voulus].filter((f) => !html.includes(f)).map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${f}` }, injectTo: 'head' }));
+      },
+    },
+  };
+}
 export function editionEsbuild(o = { strict }) {
   const t = traducteur(o);
   return { name: 'edition', setup(b) {

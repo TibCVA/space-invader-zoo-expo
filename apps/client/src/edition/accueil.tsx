@@ -14,6 +14,12 @@ const AUTRES: readonly { va: Route['name']; icone: string; mot: string }[] = [
   { va: 'options', icone: 'engrenage', mot: 'Options' },
 ];
 
+/** Inside another site's page, the browser withholds our cookie and nobody could keep a seat: friends meet on our own address. */
+const entreAmis = (): void => {
+  if (window.top === window) navigate({ name: 'en-ligne' });
+  else window.open(`${location.origin}/#/en-ligne`, '_blank', 'noopener');
+};
+
 export function AccueilPublic(): ReactElement {
   const r = useReprise();
   const [plus, setPlus] = useState(false);
@@ -34,7 +40,7 @@ export function AccueilPublic(): ReactElement {
             New game
             <small>one evening, one county</small>
           </Bouton>
-          <Bouton id="en-ligne" taille="grand" icone="cloche" onClick={() => navigate({ name: 'en-ligne' })}>
+          <Bouton id="en-ligne" taille="grand" icone="cloche" onClick={entreAmis}>
             Play with friends
             {r.enAttente ? <small className="puce bon">your turn!</small> : <small>from anywhere</small>}
           </Bouton>

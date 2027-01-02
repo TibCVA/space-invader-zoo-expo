@@ -6,7 +6,7 @@ import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
 // @ts-expect-error — un module JavaScript, sans déclaration : il ne sert qu'à fabriquer l'édition anglaise
-import { editionVite, IMAGES, PUBLIQUE } from '../../tools/edition/greffons.mjs';
+import { devancerLeCode, editionVite, IMAGES, PUBLIQUE } from '../../tools/edition/greffons.mjs';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -74,7 +74,7 @@ function serrer(): Plugin {
 
 export default defineConfig({
   /* EDITION=publique : « Lords of Forez », en anglais, à part. Sans ce réglage, rien ne change. */
-  plugins: [...(PUBLIQUE ? [editionVite() as Plugin] : []), react(), empreintes(), serrer()],
+  plugins: [...(PUBLIQUE ? [editionVite() as Plugin, devancerLeCode() as Plugin] : []), react(), empreintes(), serrer()],
   /* l'ordinateur réfléchit dans un fichier à part : il doit écrire ses nouvelles dans la même langue que l'écran */
   ...(PUBLIQUE ? { worker: { plugins: () => [editionVite() as Plugin] } } : {}),
   define: { 'import.meta.env.VITE_EDITION': JSON.stringify(PUBLIQUE ? 'publique' : 'famille') },

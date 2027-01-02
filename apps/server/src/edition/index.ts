@@ -58,3 +58,10 @@ export function clanDeLOrdinateur(publique: boolean, habituel: FactionId, assis:
   const n = (f: FactionId): number => assis.filter((x) => x === f).length;
   return [...CLANS].sort((a, b) => n(a) - n(b))[0]!;
 }
+
+/**
+ * Les vitrines qui ont le droit de montrer la démo dans leur page, par exemple
+ * CADRES="https://itch.io https://*.itch.zone". Sans ce réglage, et toujours pour la famille : personne.
+ */
+export const cadresPermis = (env: NodeJS.ProcessEnv = process.env, publique = PUBLIQUE): string[] =>
+  publique ? (env['CADRES'] ?? '').split(/\s+/).filter((h) => /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)) : [];

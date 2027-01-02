@@ -1,6 +1,7 @@
 /** La démo publique refuse, côté serveur, ce que son écran ne propose pas ; le jeu de la famille l'accepte toujours. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PARTIES_API, PLAYER_TOKEN_HEADER, type PartyCreatedPayload, type PartyJoinedPayload, type PartySalonPayload } from '@auvergne/protocol';
+import { cadresPermis } from './index.js';
 import { startTestServer, testUpload, type TestServer } from '../testkit.js';
 
 const table = { bannieres: 3, duree: 'eclair', victoire: 'conquerant' } as const;
@@ -50,4 +51,11 @@ describe.each([['la démo', true, 400], ['la famille', false, 201]] as const)('%
     const upload = testUpload();
     expect((await srv.call({ method: 'PUT', url: `/api/saves/${upload.slot.id}`, payload: upload })).statusCode).toBe(refus);
   });
+});
+
+it('ne se montre dans la page d’un autre site que si on l’y invite', () => {
+  const CADRES = 'https://itch.io  https://*.itch.zone http://clair.test https://a.test;script-src *';
+  expect(cadresPermis({ CADRES }, true)).toEqual(['https://itch.io', 'https://*.itch.zone']);
+  expect(cadresPermis({}, true)).toEqual([]);
+  expect(cadresPermis({ CADRES }, false)).toEqual([]);
 });

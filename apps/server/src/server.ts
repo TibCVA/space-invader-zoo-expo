@@ -39,6 +39,7 @@ import { CARTE_DE_SOIREE, CARTE_DU_JOUR } from '@auvergne/map/versions';
 import { Classement } from './classement.js';
 import { APP_VERSION, readConfig, sessionSecret, type ServerConfig } from './config.js';
 import type { ServerContext } from './context.js';
+import { cadresPermis } from './edition/index.js';
 import { apresLIdentite, avantLIdentite, exigerLesReglages } from './edition/service.js';
 import { HttpError, MESSAGES, sendError } from './errors.js';
 import { registerHealth } from './health.js';
@@ -220,10 +221,11 @@ export function sanitizeUrl(url: string): string {
  * est cohérent avec la règle « aucun asset externe ».
  */
 function registerSecurityHeaders(app: FastifyInstance): void {
+  const cadres = cadresPermis();
   app.addHook('onSend', async (request, reply, payload) => {
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'no-referrer');
-    reply.header('x-frame-options', 'SAMEORIGIN');
+    if (!cadres.length) reply.header('x-frame-options', 'SAMEORIGIN');
     if (request.url.startsWith('/api/')) {
       reply.header('cross-origin-resource-policy', 'same-origin');
     }
@@ -241,7 +243,7 @@ function registerSecurityHeaders(app: FastifyInstance): void {
           "connect-src 'self'",
           "object-src 'none'",
           "base-uri 'self'",
-          "frame-ancestors 'self'",
+          ["frame-ancestors 'self'", ...cadres].join(' '),
         ].join('; '),
       );
     }

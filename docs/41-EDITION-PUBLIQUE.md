@@ -56,6 +56,7 @@ Seulement quand le propriétaire le demande. Il faut un **projet Railway sépar�
 | `MESURES_CLEF` | 20 signes au moins ; ouvre `/mesures` et le diagnostic |
 | `EDITEUR_MODE`, `EDITEUR_COURRIEL`, `HEBERGEUR_ADRESSE` | les mentions légales ; pour un professionnel, aussi `EDITEUR_NOM`, `EDITEUR_ADRESSE`, `EDITEUR_NUMERO` |
 | `BASE_MAX_MO` | facultatif : au-delà, le site n'enregistre plus (4000 par défaut) |
+| `CADRES` | facultatif : les sites qui peuvent montrer la démo dans leur page, séparés par une espace (`https://itch.io https://*.itch.zone`). Sans elle, aucun. Dans un tel cadre, « Play with friends » ouvre notre adresse à part, car le navigateur y retient notre cookie |
 
 ```bash
 RAILWAY_TOKEN=… SERVICE_PUBLIC=… ADRESSE_PUBLIQUE=https://… tools/deployer-publique.sh
