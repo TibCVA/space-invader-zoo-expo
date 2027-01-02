@@ -136,7 +136,7 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
   .legende-c{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 10px;font-size:.84em}.legende-c li{gap:3px}.legende-c svg{width:23px;height:23px}.legende-c img{width:20px;height:20px}
 }
 /* téléphone étroit : la légende prend une ligne de plus, la carte la lui cède */
-@media (max-width:389px) and (max-aspect-ratio:1/1){.grande-c{--l:141px;--long:150px}}
+@media (max-width:389px) and (max-aspect-ratio:1/1){.grande-c{--l:141px;--long:166px}}
 @media (max-height:480px) and (min-aspect-ratio:1/1){
   .grande-c{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
   .cadre-c{height:calc(100vh - 104px);height:calc(100dvh - 104px);overflow-y:auto;overscroll-behavior:contain;border-radius:6px;box-shadow:0 0 0 2px #7a5c2b,0 4px 18px #000a}

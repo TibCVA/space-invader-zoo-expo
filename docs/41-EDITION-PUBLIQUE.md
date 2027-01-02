@@ -2,7 +2,7 @@
 
 « Lords of Forez » est la démo anglaise, gratuite et ouverte à tous, du jeu de la famille. Un inconnu clique sur « Play », prend une ville en dix minutes, puis joue une partie courte, seul ou avec des amis.
 
-**Un seul code, deux jeux.** `EDITION=publique` au moment de construire donne Lords of Forez. Sans cette variable, on obtient le jeu de la famille, inchangé. Les deux sites ne partagent ni adresse, ni base, ni jeton.
+**Un seul code, deux jeux.** `EDITION=publique` au moment de construire donne Lords of Forez. Sans cette variable, on obtient le jeu de la famille, en français et complet ; il reçoit aussi les corrections faites au code commun. Les deux sites ne partagent ni adresse, ni base, ni jeton.
 
 ## Ce que la démo contient
 
