@@ -283,8 +283,8 @@ export class CameraStrategie {
 
 export interface Gestes {
   clic(x: number, y: number, bouton: number, doigt: boolean): void;
-  /** le doigt s'est posé et n'a plus bougé */
-  appuyer?(x: number, y: number): void;
+  /** le doigt s'est posé et n'a plus bougé ; `false` : rien à en dire, il peut encore saisir ou cliquer */
+  appuyer?(x: number, y: number): unknown;
   survol(x: number, y: number): void;
   quitter(): void;
   /** ce qu'on saisit pour le traîner, au lieu de promener la vue : vrai si quelque chose s'y prend */
@@ -341,9 +341,8 @@ export function brancherGestes(el: HTMLElement, cam: CameraStrategie, au: (x: nu
       if (g.appuyer && e.pointerType !== 'mouse')
         patience = window.setTimeout(() => {
           if (glisse || pts.size !== 1 || !depart) return;
-          g.appuyer!(depart.x, depart.y);
           /* le doigt qui se relève ensuite ne clique plus */
-          glisse = true;
+          if (g.appuyer!(depart.x, depart.y) !== false) glisse = true;
         }, PATIENCE);
     } else {
       clearTimeout(patience);

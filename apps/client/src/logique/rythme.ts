@@ -26,6 +26,10 @@ export function dureeTroupe(n: number, vol = false): number {
 
 /** Pause avant que l'adversaire ne joue : le temps de lire ce qui vient de se passer. */
 export const REFLEXION = 0.42;
+/** Après une marche, il n'y a rien à lire ; après un massacre, si. */
+export function pauseApres(marquant: boolean): number {
+  return marquant ? 0.55 : 0.3;
+}
 
 /**
  * Avancement le long du trajet : départ et arrivée adoucis sur une demi-case

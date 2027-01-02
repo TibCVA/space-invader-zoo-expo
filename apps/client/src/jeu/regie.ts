@@ -13,7 +13,7 @@ import type { Etage } from '../carte/etages.js';
 import type { SceneCite } from '../cite/scene.js';
 import type { SceneCombat } from '../combat/scene.js';
 import { demarrerTheme, jouerEffet, taireTheme } from '../landing/audio-bridge.js';
-import { campDuJoueur, lieuDuCombat, type Camp } from '../logique/combat.js';
+import { aRaconter, campDuJoueur, lieuDuCombat, type Camp } from '../logique/combat.js';
 import { batailleAuBout } from '../logique/passage.js';
 import { casesAtteignables } from '../logique/portee.js';
 import { repondreAuxRemparts } from '../online/partie.js';
@@ -69,6 +69,8 @@ export interface EtatRegie {
   prelude: CombatState | null;
   /** ce que montre la scène de combat (en retard d'une animation sur le moteur) */
   combat: CombatState | null;
+  /** le coup qu'on vient de voir : il reste écrit jusqu'au suivant */
+  coup: CombatLogEntry | null;
   /** change à chaque champ de bataille dressé */
   arene: number;
   bilan: Bilan | null;
@@ -102,7 +104,7 @@ type Gain = Extract<GameEvent, { type: 'ResourcesChanged' }>;
 const ECOLES = { braises: [0xff7a22, 'flamme'], sources: [0x4fb8ff, 'vague'], brumes: [0xb9a8ff, 'spectre'], racines: [0x7ed04a, 'ronces'] } as const;
 
 export class Regie {
-  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, etage: 0, annonces: [], jour: null, prelude: null, combat: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null, presentation: false, echange: null, scene: null });
+  readonly etat = magasin<EtatRegie>({ lieu: 'menu', occupe: false, chargement: null, etage: 0, annonces: [], jour: null, prelude: null, combat: null, coup: null, arene: 0, bilan: null, cite: null, passation: null, gains: [], caisse: null, attente: null, decor: false, fin: null, parole: null, presentation: false, echange: null, scene: null });
   carte: Carte | null = null;
   combat: SceneCombat | null = null;
   cite: SceneCite | null = null;
@@ -1238,10 +1240,11 @@ export class Regie {
     this.combat.vitesse = this.vitesse;
     if (g.combat.placement) await this.combat.synchroniser(g.combat, true);
     this.combat.evenements.son = (s, volume, pan) => jouerEffet(s, { volume, pan });
+    this.combat.evenements.journal = (e) => aRaconter(e) && this.poser({ coup: e });
     document.body.append(this.combat.etiquettes);
     /* venu de derrière des murs : la cité se referme, et l'adresse avec elle */
     this.quitterCite();
-    this.poser({ lieu: 'combat', cite: null, combat: g.combat, arene: this.etat.lire().arene + 1, chargement: null });
+    this.poser({ lieu: 'combat', cite: null, combat: g.combat, coup: null, arene: this.etat.lire().arene + 1, chargement: null });
     if (route().name === 'partie-cite') navigate({ name: 'partie' }, true);
     this.moteur.montrer(this.combat);
     await Promise.all([lever(0.6), this.combat.ouverture()]);

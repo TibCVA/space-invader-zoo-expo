@@ -1,6 +1,6 @@
 /** Lecture du combat pour l'écran : rien n'est recalculé, tout vient du moteur. */
-import { FX, SIEGE_GATE_ROW, SIEGE_WALL_COL, activeUnit, attackAngle, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, hexBlocked, hexDistance, hexKey, keyToHex, fortificationAt, livingUnits, neighbors, reachableAttackHexes, reachableHexes, reachMap, regles, tireurColle, unitDef, unitHexes, unitLabel, unitsAdjacent } from '@auvergne/engine';
-import type { AttackAngle, CombatAction, CombatState, CombatUnit, GameState, HexCoord, PlayerId, MapCoord, WorldMap } from '@auvergne/engine';
+import { FX, HEX_COLS, SIEGE_GATE_ROW, SIEGE_WALL_COL, abilityOf, activeUnit, applyCombatAction, attackAngle, createRng, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, heroCombatBonuses, heroOfSide, hexBlocked, hexDistance, hexKey, keyToHex, fortificationAt, hazardAt, hazardDamage, hexPath, killsFor, livingUnits, neighbors, reachableAttackHexes, reachableHexes, reachMap, regles, tireurColle, unitDef, unitHexes, unitLabel, unitsAdjacent } from '@auvergne/engine';
+import type { AttackAngle, CombatAction, CombatLogEntry, CombatState, CombatUnit, GameState, HexCoord, PlayerId, MapCoord, SpellDef, WorldMap } from '@auvergne/engine';
 
 export type Camp = 0 | 1;
 
@@ -115,6 +115,8 @@ export interface Apercu {
   pertesMin: number;
   pertesMax: number;
   riposte: [number, number] | null;
+  /** ce que cette riposte fera tomber chez nous */
+  ripostePertes: [number, number] | null;
   mods: { label: string; bp: number }[];
 }
 
@@ -134,8 +136,96 @@ export function apercu(c: CombatState, u: CombatUnit, cible: CombatUnit, a: Appr
     pertesMin: r.kills[0],
     pertesMax: r.kills[1],
     riposte: !tir && r.retaliation && rd ? [rd.min, rd.max] : null,
-    mods: r.modifiers,
+    ripostePertes: !tir && r.retaliation && rd ? rd.kills : null,
+    /* une ligne à 0 % n'apprend rien, sauf celle qui dit qu'on frappe deux fois */
+    mods: r.modifiers.filter((m) => Math.round(m.bp / 100) !== 0 || /deux fois/.test(m.label)),
   };
+}
+
+/** Ce qui affaiblit franchement un coup, dit en peu de mots : de quoi comprendre un « aucune perte ». */
+export function freins(mods: Apercu['mods']): string[] {
+  const l: string[] = [];
+  for (const { label, bp } of mods) {
+    if (bp > -2000) continue;
+    const court = /rempart/i.test(label) ? 'par-dessus le rempart' : /port[ée]e/i.test(label) ? 'de trop loin' : /obstacle/i.test(label) ? 'un obstacle gêne' : /reflet/i.test(label) ? 'ce n’est que son reflet' : /contre défense/i.test(label) ? 'leur défense est trop forte' : /corps à corps/i.test(label) ? 'tir gêné au contact' : label.toLowerCase();
+    if (!l.includes(court)) l.push(court);
+  }
+  return l.includes('par-dessus le rempart') ? l.filter((x) => x !== 'un obstacle gêne') : l;
+}
+
+/** Ce qu'une troupe enlèvera à un ouvrage en le frappant : du coup le plus faible au plus fort. */
+export function apercuMur(g: GameState, c: CombatState, u: CombatUnit): [number, number] {
+  const d = unitDef(u);
+  const b = heroCombatBonuses(heroOfSide(g, c, u.side));
+  const favori = b.favori && u.creature.startsWith(b.favori.creature) ? b.favori.bp : 0;
+  const bp = 10000 + (abilityOf(d, 'siege_bonus')?.bp ?? 0) + b.siegeDamageBp + favori;
+  return [Math.floor((u.count * d.dmgMin * bp) / 10000), Math.floor((u.count * d.dmgMax * bp) / 10000)];
+}
+
+/** Ce que coûte le chemin jusque-là : fossé, haie vive ou braises prennent leur part au passage. */
+export function blessureEnChemin(c: CombatState, u: CombatUnit, vers: HexCoord): { par: string; degats: number; pertes: number } | null {
+  let pire: CombatState['obstacles'][number] | null = null;
+  for (const pas of (hexPath(c, u, vers) ?? []).slice(1)) {
+    const o = hazardAt(c, pas);
+    if (o && (o.brulure ?? 0) >= (pire?.brulure ?? 0)) pire = o;
+  }
+  const degats = pire ? hazardDamage(u, pire.brulure) : 0;
+  return pire && degats ? { par: pire.kind === 'braise' ? 'les braises' : pire.kind === 'ronce' ? 'la haie vive' : 'le fossé', degats, pertes: killsFor(u, degats).kills } : null;
+}
+
+/** Un sort en ligne part de chez nous et s'arrête où on le dit : on lui fait toujours traverser toute la rangée. */
+export function viseeDuSort(s: SpellDef, camp: Camp, h: HexCoord): HexCoord {
+  return s.target === 'line' ? { col: camp === 0 ? HEX_COLS - 1 : 0, row: h.row } : h;
+}
+
+/** Ce que fera un sort, essayé sur une copie de la partie : qui il touche, ce qu'il lui fait, et les cases qu'il prend. */
+export interface Essai {
+  refus: string | null;
+  touches: { uid: string; degats: number; pertes: number; soin: number }[];
+  cases: number[];
+}
+export function essayer(g: GameState, a: CombatAction, essai = 0): Essai {
+  const copie = structuredClone(g);
+  /* d'autres dés que ceux de la partie : on dit ce que fait le sort, jamais si la chance sera bonne */
+  copie.rng = createRng(0x5eed + essai);
+  const avant = copie.combat!;
+  const [n, la] = [avant.log.length, new Set([...avant.obstacles.map((o) => hexKey(o.at)), ...avant.units.filter((u) => u.alive).flatMap((u) => unitHexes(u).map(hexKey))])];
+  const r = applyCombatAction(copie, a);
+  const c = copie.combat;
+  if (!r.ok || !c) return { refus: r.error ?? 'Cet ordre ne passe pas.', touches: [], cases: [] };
+  const touches = new Map<string, Essai['touches'][number]>();
+  const suite = c.log.slice(n);
+  if (essai < 24 && suite.some((e) => e.detail?.['resiste'] !== undefined)) return essayer(g, a, essai + 1);
+  for (const e of suite) {
+    if (e.kind !== 'sort' && e.kind !== 'capacite') continue;
+    const uid = e.detail?.['cible'];
+    if (typeof uid !== 'string') continue;
+    const t = touches.get(uid) ?? { uid, degats: 0, pertes: 0, soin: 0 };
+    for (const k of ['degats', 'pertes', 'soin'] as const) t[k] += Number(e.detail?.[k] ?? 0);
+    touches.set(uid, t);
+  }
+  const neuves = [...c.obstacles.map((o) => hexKey(o.at)), ...c.units.filter((u) => u.alive && !avant.units.some((v) => v.uid === u.uid)).flatMap((u) => unitHexes(u).map(hexKey))].filter((k) => !la.has(k));
+  return { refus: null, touches: [...touches.values()], cases: neuves };
+}
+
+/** Ce qu'une ligne du journal vaut pour qui regarde : les coups et leurs suites, pas les marches ni les attentes. */
+export function aRaconter(e: CombatLogEntry): boolean {
+  return e.kind !== 'info' || e.detail?.['fuite'] !== undefined || e.detail?.['rancon'] !== undefined;
+}
+/** La phrase du moteur, allégée pour tenir sur une ligne : les points de dégâts se voient déjà sur le champ. */
+export function enBref(e: CombatLogEntry): string {
+  return e.text.replace(/ : \d+ points?, 0 perte\.$/, ', sans perte.').replace(/ : \d+ points?, /, ' : ');
+}
+/** À qui la ligne fait parler : le camp de celui qui agit. */
+export function campDeLaLigne(c: CombatState, e: CombatLogEntry): Camp | null {
+  const d = e.detail ?? {};
+  for (const k of ['attaquant', 'lanceur', 'unite', 'soigneur']) {
+    const u = typeof d[k] === 'string' ? findUnit(c, d[k] as string) : null;
+    if (u) return u.side;
+  }
+  if (d['camp'] === 0 || d['camp'] === 1) return d['camp'];
+  if (d['catapulte'] !== undefined) return 0;
+  return d['tourCol'] !== undefined ? 1 : null;
 }
 
 export function actionAttaque(u: CombatUnit, cible: CombatUnit, a: Approche | null): CombatAction {

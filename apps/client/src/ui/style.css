@@ -267,37 +267,55 @@ a{color:#ffd879}
 .pile i{position:absolute;left:50%;bottom:calc(100% + 1px);translate:-50% 0;display:flex;gap:1px}
 .pile svg{width:15px;height:15px;padding:1.5px;border-radius:50%;background:#140d08e0;box-shadow:0 0 0 1px var(--e),0 1px 2px #000a}
 .pile path{fill:none;stroke:var(--e);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.pile.active{box-shadow:0 0 0 2px #ffd77a,0 0 14px #ffc24a}
+.pile.reflet{border-color:#b9a8ff}
+/* c'est à elle : une seule étiquette pleine d'or sur tout le champ, et rien ne passe devant */
+.pile.active{z-index:2;background:linear-gradient(#ffe9ae,#e0a53a);color:#2a1606;border-color:#fff3c8;box-shadow:0 0 0 2px #2a1606,0 0 14px #ffc24a}
+.pile.joue{z-index:2;box-shadow:0 0 0 2px #fff,0 0 12px var(--c)}.pile.vue{z-index:3}
+/* celles qu'on peut frapper portent une épée, celles qu'un sort peut prendre une étoile : une forme, pas seulement une couleur */
+.pile.prenable{border-color:#fff;box-shadow:0 0 0 2px #ff5a2a,0 1px 5px #000c}.pile.ensorcelable{border-color:#fff;box-shadow:0 0 0 2px #5aa9ff,0 1px 5px #000c}
+.pile.prenable::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M14.5 1.5 6.6 9.4M3 8.2l4.8 4.8M5.2 10.8 1.8 14.2' stroke='%23000' stroke-width='4.4' stroke-linecap='round'/%3E%3Cpath d='M14.5 1.5 6.6 9.4M3 8.2l4.8 4.8M5.2 10.8 1.8 14.2' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.pile.ensorcelable::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m8 1 2 4.7 5 .4-3.800 3.300 1.200 4.900L8 11.700l-4.400 2.600 1.200-4.900L1 6.100l5-.4z' fill='%23fff' stroke='%23123a66' stroke-width='1.200'/%3E%3C/svg%3E")}
+@media (min-width:1000px) and (min-height:700px){.pile{font-size:16px;padding:1px 8px 2px}.pile::before{width:16px;height:17px}}
 .pile.frappe{animation:frappe .45s}
 @keyframes frappe{0%{scale:1.7;filter:brightness(2)}100%{scale:1}}
-.degats,.mention{position:absolute;translate:-50% -50%;text-align:center;font-family:var(--titre);font-weight:800;text-shadow:0 2px 3px #000,0 0 10px #000c;animation:monter 1.6s cubic-bezier(.15,.8,.3,1) forwards;white-space:nowrap}
-.degats b{display:block;font-size:30px;line-height:1;color:#ff6a4a;-webkit-text-stroke:.6px #40100a}
-.degats small{display:block;font-size:14px;color:#ffe2c8}
+.degats,.mention{z-index:5;position:absolute;translate:-50% -50%;text-align:center;font-family:var(--titre);font-weight:800;text-shadow:0 2px 3px #000,0 0 10px #000c;animation:tomber 2s cubic-bezier(.15,.8,.3,1) forwards;white-space:nowrap}
+/* d'abord combien sont tombés ; les points de dégâts viennent dessous, en plus petit */
+.degats b{display:block;font-size:25px;line-height:1.05;color:#ff7a58;-webkit-text-stroke:.6px #40100a}
+.degats.ton-or b{color:#ffe08a;-webkit-text-stroke-color:#3a2200}.degats.ton-gris b{font-size:19px;color:#dfe5ea;-webkit-text-stroke-color:#1a2026}
+.degats small{display:block;margin-top:1px;font:700 14px/1.15 var(--texte);color:#fff4d8;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000,0 0 6px #000}
+@keyframes tomber{0%{opacity:0;transform:translateY(10px) scale(.5)}12%{opacity:1;transform:translateY(-3px) scale(1.14)}24%{transform:translateY(-5px) scale(1)}78%{opacity:1}100%{opacity:0;transform:translateY(calc(var(--monte,40px)*-1))}}
 .mention{font-size:19px;color:#f5e6c0}
 /* l'état d'un ouvrage : une jauge de pierre, cerclée d'or quand la catapulte le vise */
 .ouvrage{position:absolute;left:0;top:0;width:44px;height:8px;border:1px solid #1a120a;border-radius:4px;background:#1a120acc;box-shadow:0 1px 3px #000a;will-change:transform}
 .ouvrage i{display:block;height:100%;width:calc(var(--k,1)*100%);border-radius:3px;background:linear-gradient(#efe6d2,#a89d86);transition:width .5s}
+/* une muraille intacte n'a rien à dire : sa jauge ne paraît qu'entamée, à portée, ou visée */
+.ouvrage:not(.entame,.prenable,.mire){opacity:0}.pointage .ouvrage{opacity:1!important}
 .ouvrage.fendu i{background:linear-gradient(#ffb469,#c4481f)}
 /* chaque ouvrage debout offre une cible large comme le doigt */
 .pointage .ouvrage::before{content:'';position:absolute;left:50%;top:50%;width:38px;height:38px;translate:-50% -50%;border:2px dashed #ff9d6a;border-radius:50%;background:#ff5a2a2e;animation:mire 1.4s ease-in-out infinite}.pointage .ouvrage.mire::before{border-style:solid;border-color:#ffd77a;background:#ffc84a40}.pointage .pile{opacity:.35}
 @keyframes mire{50%{scale:1.12}}
-.ouvrage.prenable::before{content:'';position:absolute;left:50%;top:50%;width:30px;height:30px;translate:-50% -50%;border:2px dashed #ffb27d;border-radius:50%;background:#ff5a2a1f;animation:mire 1.8s ease-in-out infinite}
+.ouvrage.prenable::before{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;translate:-50% -50%;border:2px solid #ffc39a;border-radius:50%;background:#ff5a2a2e;box-shadow:0 0 0 1px #3a1206}
 .ouvrage.mire{border-color:#ffd77a;box-shadow:0 0 0 1px #ffd77a,0 0 10px #ffb02e}
 .ouvrage.mire::after{content:'';position:absolute;left:50%;top:-15px;translate:-50% 0;border:6px solid transparent;border-top:9px solid #ffce5e;border-bottom:0;filter:drop-shadow(0 1px 1px #000)}
 @media (max-width:560px),(max-height:480px){.ouvrage{width:30px;height:7px}}
-.incantation{position:absolute;left:50%;top:17%;translate:-50% 0;font-family:var(--titre);font-weight:800;font-size:clamp(24px,4.6vw,46px);letter-spacing:.03em;white-space:nowrap;color:#fff8e6;text-shadow:0 0 22px var(--c),0 0 6px var(--c),0 3px 4px #000;pointer-events:none;animation:incanter 1.9s cubic-bezier(.2,.8,.2,1) forwards}
+.incantation{position:absolute;left:50%;top:17%;translate:-50% 0;font-family:var(--titre);font-weight:800;font-size:clamp(24px,4.6vw,46px);letter-spacing:.03em;white-space:nowrap;color:#fff8e6;text-shadow:0 0 22px var(--c),0 0 6px var(--c),0 3px 4px #000;pointer-events:none;animation:incanter 2.3s cubic-bezier(.2,.8,.2,1) forwards;z-index:5;text-align:center}
+.incantation small{display:block;font:700 clamp(13px,1.5vw,18px)/1.3 var(--texte);letter-spacing:0;color:#fff4d8;text-shadow:0 1px 2px #000,0 0 8px #000}
+.incantation.round{font-size:clamp(20px,2.6vw,30px);animation-duration:1.3s}
 @keyframes incanter{0%{opacity:0;scale:1.35}14%{opacity:1;scale:1}72%{opacity:1;scale:1.03}100%{opacity:0;scale:1.08}}
 @keyframes monter{0%{opacity:0;transform:translateY(14px) scale(.5)}14%{opacity:1;transform:translateY(-6px) scale(1.18)}28%{transform:translateY(-12px) scale(1)}72%{opacity:1}100%{opacity:0;transform:translateY(-52px)}}
 
 /* ── Écran de combat ── */
 .outils.outils-c{top:calc(12px + var(--ht))}
-.ordre{position:absolute;left:50%;top:calc(8px + var(--ht));transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:7px 10px;max-width:calc(100% - 130px);overflow:hidden}
+.ordre{position:absolute;left:50%;top:calc(8px + var(--ht));transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:7px 10px;max-width:calc(100% - 130px);overflow:auto hidden;scrollbar-width:none}
 .ordre .crea{--t:46px;transition:transform .2s}
+/* la créature en haut, son nombre dans une barre dessous, à la couleur de son camp : rien ne passe devant elle */
+.ordre .crea .up{display:none}.ordre .crea img{inset:2px 1px 17px;width:calc(100% - 2px);height:calc(100% - 19px)}
+.ordre .crea b{left:0;right:0;bottom:0;padding:0;border-width:1px 0 0;border-color:#0008;border-radius:0;text-align:center;font-size:13px;line-height:16px;background:linear-gradient(#0000,#0006),var(--c);text-shadow:0 1px 2px #000}
 .ordre .crea{border-width:2px;border-color:var(--c)}
-.ordre .crea::after{content:'';position:absolute;right:1px;top:1px;width:15px;height:16px;background:var(--ecu) center/contain no-repeat}
+.ordre .crea::after{content:'';position:absolute;right:1px;top:1px;width:13px;height:14px;background:var(--ecu) center/contain no-repeat}
 .ordre .crea.tete1{--t:60px;border-color:#ffe09a;box-shadow:0 0 0 2px #ffce5e,0 0 16px #ffb83c}
 .tete-o{position:relative}.tete-o>svg{position:absolute;left:-3px;top:-3px;padding:1px;border-radius:50%;background:#0d1420;border:1px solid #ffce5e;pointer-events:none}
-.ordre .round{font:700 .78em/1.1 var(--titre);color:#ffe3a0;padding:0 6px;text-align:center}
+.ordre .round{flex:none;font:700 1.15em/1.1 var(--titre);color:#ffe3a0;padding:0 5px;text-align:center}.ordre .round span{display:block;font-size:.66em}.ordre .round.doux{opacity:.65}.tete-o{flex:none}
 .cmd{position:absolute;left:50%;bottom:calc(12px + var(--hb));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:9px 12px}
 .cmd .icone{width:62px;height:64px;grid-template-rows:1fr auto;padding:4px 1px 5px}.cmd .icone svg{width:32px;height:32px}
 .rangement .btn{white-space:nowrap;padding:0 34px;min-height:64px;animation:appel 1.8s ease-in-out infinite}
@@ -308,11 +326,23 @@ a{color:#ffd879}
 .combat:has(+.lecon)>.consigne:not(.geste){display:none}.combat:has(>.consigne.geste)+.lecon{display:none}
 .lecon{position:absolute;left:0;right:0;margin:0 auto;bottom:calc(98px + var(--hb));width:min(640px,calc(100vw - 20px));display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 12px 9px 9px;text-align:left;font-size:1em;color:inherit;cursor:pointer;animation:parait .3s;pointer-events:auto}.lecon>svg{align-self:start;opacity:.7}.lecon .conte{line-height:1.3}
 .suite-siege{text-align:center;margin-top:6px}.suite-siege h3{color:#ffe3a0;margin-bottom:4px}
+/* le coup qu'on vient de voir, en une ligne : il reste jusqu'au suivant, et se touche pour lire la suite */
+.consigne.fil{pointer-events:auto;cursor:pointer;color:inherit;font:600 .94em/1.25 var(--texte);border-radius:10px;border-left:4px solid #a57a33;animation:parait .2s}
+.consigne.fil.nous{border-left-color:#8fd45a}.consigne.fil.eux{border-left-color:#ff7a5a}
+.recit h4{color:#ffe3a0;margin:10px 0 4px}.recit p{margin:0 0 5px;padding:2px 0 2px 9px;border-left:3px solid #7a6a4a;line-height:1.3}.recit p.nous{border-left-color:#8fd45a}.recit p.eux{border-left-color:#ff7a5a}
+.appel{position:absolute;left:50%;top:calc(96px + var(--ht));translate:-50% 0;padding:5px 16px;border-radius:20px;background:#0a0f17d9;border:1px solid #ffce5e;color:#ffe9b4;white-space:nowrap;pointer-events:none;animation:appeler 2s forwards}.appel b{color:#fff6da}
+@keyframes appeler{0%{opacity:0;transform:translateY(-8px)}10%,76%{opacity:1;transform:none}100%{opacity:0}}
+.combat:has(>.visee)+.lecon{visibility:hidden}
+/* en bataille, un refus s'écrit en bas, pas sur la mêlée */
+body:has(.hud.combat)>.avis,body:has(.hud.combat) .avis{bottom:calc(96px + var(--hb))}
+.sortilege .point{background:#3f7fc0}
+.fiche-pile .stats small{margin-left:.3em;font-weight:400}.fiche-pile{display:flex;gap:14px;flex-wrap:wrap}.fiche-pile>img{width:170px;height:170px;object-fit:contain;filter:drop-shadow(0 6px 10px #000)}.fiche-pile>div{flex:1;min-width:220px}.puces-f{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+@media (max-width:560px){.fiche-pile>img{width:104px;height:104px}.fiche-pile>div{min-width:200px}}
 /* le sort du round attend : il ne coûte rien, autant le voir */
 .sortilege{display:contents}.sortilege.pret .icone{border-color:#8fd0ff;box-shadow:0 0 0 1px #8fd0ff,0 0 14px #3f9dff;color:#dff1ff}
 .retraite{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.retraite section{display:grid;grid-template-rows:auto 1fr auto auto;gap:8px;padding:12px 14px}.retraite h4{display:flex;align-items:center;gap:8px;color:#ffe3a0}
 .note-sort{display:flex;align-items:center;gap:9px;margin-bottom:12px;padding:7px 12px;border:1px solid #6fb4e866;border-radius:8px;background:#12324a66}.note-sort svg{flex:none}
-.mot{font:700 12px/1 var(--texte);white-space:nowrap;text-shadow:0 1px 2px #000}.outils-c .mot{display:none}
+.mot{font:700 12px/1 var(--texte);white-space:nowrap;text-shadow:0 1px 2px #000}.outils-c .icone{width:62px;height:58px;grid-template-rows:1fr auto;padding:4px 1px 5px}
 .chef{position:absolute;bottom:calc(12px + var(--hb));display:flex;gap:10px;align-items:center;padding:8px 12px 8px 8px;--t:62px}
 .chef.g{left:calc(10px + var(--hg))}.chef.d{right:calc(10px + var(--hd));flex-direction:row-reverse;padding:8px 8px 8px 12px;text-align:right}
 .blason-cite{width:62px;height:62px;object-fit:contain;filter:drop-shadow(0 3px 5px #000)}
@@ -320,7 +350,8 @@ a{color:#ffd879}
 .visee{position:fixed;z-index:20;left:0;top:0;width:252px;padding:10px 13px;pointer-events:none;animation:parait .1s}
 .visee h4{color:#ffe3a0;font-size:1em}
 .visee .gros{font:800 1.5em/1.15 var(--texte);color:#ff9277;font-variant-numeric:tabular-nums}
-.visee.bande{z-index:40;left:62px;right:8px;top:calc(68px + var(--ht));width:auto;padding:6px 12px;text-align:center}
+.visee.bande{z-index:40;left:50%;right:auto;top:auto;bottom:calc(96px + var(--hb));width:max-content;max-width:min(640px,calc(100vw - 40px));translate:-50% 0;padding:8px 18px;text-align:center}.visee.bande.haut{bottom:auto;top:calc(100px + var(--ht))}
+.bilan-v{font:600 1.12em/1.3 var(--texte)}.bilan-v b{font-weight:800}.visee .eux{color:#ffd77a}.visee .nous{color:#ff8a6a}
 .contre{display:grid;gap:10px;justify-items:center}.contre .puce{font:600 .62em/1.3 var(--texte);text-align:center}
 .laisse{margin:14px 0 7px}h4.laisse{color:#f4d391}.rangee-laissee{display:flex;flex-wrap:wrap;gap:7px;--t:56px}.propose{text-align:center;margin:-4px 0 14px}
 .pertes{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.gains{margin-bottom:14px;display:flex;gap:10px 16px;padding:10px 12px;flex-wrap:wrap;justify-content:center;align-items:center}
@@ -510,18 +541,18 @@ a{color:#ffd879}
   .clan>header{min-height:0;margin-bottom:8px}.clan>header img{width:44px;height:40px}.clan>header p.doux{display:none}
   .cousins{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.cousin{border-radius:8px}.cousin b{font-size:clamp(9.5px,2.75vw,13px);letter-spacing:-.01em;padding:13px 0 3px}
   .page>footer{flex-wrap:nowrap}.btn.resume{padding:6px 8px;font-size:.84em}.btn.resume .au-large{display:none}.btn.resume svg{flex:none}.page>footer .btn.grand{flex:none;padding-left:16px;padding-right:16px}
-  .ordre{max-width:none;left:0;right:0;transform:none;border-radius:0;top:0;padding:calc(6px + var(--ht)) 52px 6px 6px;border-width:0 0 1px;justify-content:flex-start}.ordre .crea{--t:38px}.ordre .crea.tete1{--t:46px}
-  /* tout ce qui n'est pas un ordre tient sur une ligne, sous l'ordre de passage : le champ garde ses quatre coins */
-  .chef.g,.chef.d{--t:42px;padding:3px;bottom:auto;top:calc(66px + var(--ht));left:auto;right:calc(6px + var(--hd))}.combat:has(.chef.d) .chef.g{right:calc(62px + var(--hd))}.chef .txt{display:none}
+  .ordre{max-width:none;left:0;right:0;transform:none;border-radius:0;top:0;padding:calc(6px + var(--ht)) 52px 6px 6px;border-width:0 0 1px;justify-content:flex-start;gap:3px}.ordre .crea{--t:36px}.ordre .crea::after{display:none}.ordre .crea.tete1{--t:46px}
+  /* le rang d'en face commence sous les boutons : les portraits lui laissent la place, le mana se lit sur « Sort » */
+  .chef{display:none}.appel{top:calc(124px + var(--ht))}.incantation{top:max(17%,calc(126px + var(--ht)))}
   .cmd{width:min(calc(100% - 12px),540px);gap:5px;padding:6px;bottom:calc(8px + var(--hb))}.cmd .icone{flex:1;width:0;height:58px}.cmd .icone svg{width:30px;height:30px}
   .lecon{left:8px;right:8px;width:auto;bottom:calc(84px + var(--hb));padding:5px 9px 5px 6px;gap:8px;font-size:.88em}.lecon .medaillon{width:46px!important;height:46px!important}
   .rangement .btn{flex:3.4;padding:0 8px;min-height:58px;font-size:1.1em}.rangement .icone{flex:1}.retraite{grid-template-columns:1fr;gap:8px;margin:10px 0}
   .blason-cite{width:40px;height:40px}.face-a-face{gap:6px;--t:46px}.contre{font-size:1em}
-  .outils.outils-c{top:calc(66px + var(--ht));flex-direction:row;gap:4px}.outils-c .icone{width:54px;height:50px;grid-template-rows:1fr auto;padding:3px 0 5px}.outils-c .icone svg{width:26px;height:26px}.outils-c .mot{display:block}
+  .outils.outils-c{top:calc(66px + var(--ht));right:calc(6px + var(--hd));flex-direction:row;gap:4px;pointer-events:none}.outils-c .icone{pointer-events:auto}/* deux à gauche, deux à droite : le milieu du champ reste libre */.outils-c .icone:nth-child(1){order:3;margin-left:auto}.outils-c .icone:nth-child(2){order:1}.outils-c .icone:nth-child(3){order:4}.outils-c .icone:nth-child(4){order:2}.outils-c .icone{width:54px;height:50px;grid-template-rows:1fr auto;padding:3px 0 5px}.outils-c .icone svg{width:26px;height:26px}.outils-c .mot{display:block}
   .grimoire{grid-template-columns:1fr;gap:7px}.sort{display:grid;grid-template-columns:52px 1fr auto;text-align:left;gap:0 10px;padding:8px 10px}.sort .fond-sort{grid-row:1/3}.sort strong{align-self:end}.sort .effet{grid-column:2}.sort .mana{grid-column:3;grid-row:1/3;align-self:center}.sort>.ton-rouge{grid-column:2/4}
   .pays>.consigne{right:72px}
   .consigne{bottom:auto;top:calc(68px + var(--ht));left:62px;right:8px;transform:none;padding:5px 12px;border-radius:12px;font-size:.88em;white-space:normal}
-  .combat>.consigne{top:auto;bottom:calc(86px + var(--hb));left:8px}.visee.bande{left:8px;top:auto;bottom:calc(86px + var(--hb))}.visee.bande.haut{bottom:auto;top:calc(66px + var(--ht))}
+  .combat>.consigne{top:auto;bottom:calc(86px + var(--hb));left:8px}.visee.bande{left:8px;right:8px;width:auto;max-width:none;translate:0;padding:5px 10px;bottom:calc(86px + var(--hb))}.visee.bande.haut{top:calc(122px + var(--ht))}
   .aide-troupes{gap:5px}.aide-troupes .btn{padding:6px 8px;font-size:.7em;letter-spacing:.02em}
   .cite-bas{flex-direction:column;align-items:stretch;gap:7px}.cite-bas #quitter-cite{flex:1}.garnisons{--t:calc((100vw - 92px)/8)}.garnisons .ligne>*{--t:calc((100vw - 92px)/8)!important}
   .cite-nom{top:calc(60px + var(--ht));left:0;right:0;text-align:center}.cite-nom>div{justify-content:center}
@@ -568,7 +599,7 @@ a{color:#ffd879}
   body:has(.pays) .guide{top:calc(64px + var(--ht));width:min(480px,calc(100vw - 144px - var(--hg) - var(--hd)))}
   .fenetre{--l:760px}.fenetre>header{padding-bottom:4px}.fenetre>header h2{font-size:1.15em}.tete .res small{display:none}
   .chef .txt{display:none}.consigne{top:auto;bottom:calc(6px + var(--hb));font-size:.86em;padding:4px 14px}
-  .visee.bande{left:50%;right:auto;top:auto;bottom:calc(6px + var(--hb));transform:translateX(-50%);width:max-content;max-width:calc(100% - 190px)}.visee.bande.haut{bottom:auto;top:calc(70px + var(--ht))}
+  .visee.bande{padding:5px 14px;bottom:calc(6px + var(--hb));max-width:calc(100% - 190px)}.visee.bande.haut{top:calc(64px + var(--ht))}.appel{top:calc(62px + var(--ht))}.consigne.fil{max-width:calc(100% - 190px)}
   .bilan-corps .pertes{grid-template-columns:1fr}.bilan-corps{display:grid;grid-template-columns:1.15fr 1fr;gap:0 18px;align-items:start}.contre{font-size:1.15em}.face-a-face .replique{font-size:.9em;margin-bottom:5px!important}
 }
 [data-animations=reduites] *{animation-duration:.01s!important}

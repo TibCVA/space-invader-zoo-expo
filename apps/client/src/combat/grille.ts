@@ -29,7 +29,7 @@ export function hexDe(x: number, z: number): HexCoord | null {
   return mieux;
 }
 
-export type Teinte = 'rien' | 'portee' | 'chemin' | 'cible' | 'visee' | 'actif' | 'survol' | 'menace' | 'approche' | 'sort' | 'fosse' | 'allie' | 'rang' | 'barree';
+export type Teinte = 'rien' | 'portee' | 'chemin' | 'cible' | 'visee' | 'actif' | 'survol' | 'menace' | 'approche' | 'sort' | 'fosse' | 'allie' | 'rang' | 'barree' | 'risque' | 'gue' | 'occupee';
 /* rvb, fond, bord */
 const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
   rien: [1, 0.96, 0.82, 0, 0.25],
@@ -47,10 +47,16 @@ const TEINTES: Record<Teinte, [number, number, number, number, number]> = {
   /* où ranger ses troupes : la seule chose à voir, avant la bataille */
   rang: [0.6, 1, 0.38, 0.42, 0.95],
   barree: [0.07, 0.055, 0.045, 0.5, 0.1],
+  /* zone de danger allumée : j'y vais, mais on peut m'y atteindre */
+  risque: [1, 0.5, 0.12, 0.4, 0.6],
+  /* fossé, haie ou braises à portée : on passe, et on s'y blesse */
+  gue: [0.14, 0.52, 0.66, 0.5, 0.75],
+  /* une troupe s'y tient : rien ne l'assombrit */
+  occupee: [1, 0.96, 0.82, 0, 0.16],
 };
 
 /** Les cases où la pile en jeu peut se trouver ce tour-ci : elles forment un seul terrain, cerné d'un trait. */
-const TERRAIN = new Set<Teinte>(['portee', 'chemin', 'approche', 'actif', 'rang']);
+const TERRAIN = new Set<Teinte>(['portee', 'chemin', 'approche', 'actif', 'rang', 'risque', 'gue']);
 
 /** Les six voisines, dans l'ordre des arêtes du dessin : E, SE, SO puis O, NO, NE. */
 export function voisines(h: HexCoord): HexCoord[] {
@@ -123,7 +129,7 @@ export class Grille {
       this.bordBut[i] = e;
     }
     const range = t.includes('rang');
-    const ouvert = range || t.includes('portee');
+    const ouvert = range || t.includes('portee') || t.includes('risque');
     this.petit.value = petitEcran();
     /* sur un petit écran, ce qui est hors de portée s'assombrit : un fond négatif est un voile */
     if (range || (ouvert && this.petit.value)) for (let i = 0; i < N; i++) if (t[i] === 'rien') this.but[i * 4 + 3] = range ? -0.42 : -0.3;

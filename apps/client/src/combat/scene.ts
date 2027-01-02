@@ -2,6 +2,7 @@
 import { etatsDe, lieuDuCombat } from '../logique/combat.js';
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
+import { HEROES } from '@auvergne/content';
 import { SIEGE_GATE_ROW, SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, etageDe, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, piedDuPont, regles, segmentHexes, segmentOf, unitDef, unitHexes, isExplored } from '@auvergne/engine';
 import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, FactionId, GameState, HexCoord, MapObject, PlayerId, WorldMap } from '@auvergne/engine';
 import { clartesDeLave, laveDe, Nappe, SOUFFLES } from '../carte/antre.js';
@@ -48,6 +49,7 @@ export interface EvenementsCombat {
   survol?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, x: number, y: number, mur: HexCoord | null): void;
   /** `cote` : de -1 (à gauche) à 1 (à droite) */
   son?(s: SonCombat, volume: number, cote: number): void;
+  /** une ligne du journal commence à se jouer */
   journal?(e: CombatLogEntry): void;
 }
 
@@ -69,6 +71,8 @@ interface Voile {
   pieces: { mesh: THREE.Mesh; avant: THREE.Material; apres: THREE.Material }[];
 }
 const VOILE = 0.42;
+/** hauteur gardée par les pierres d'un pan tombé */
+const GRAVATS = 0.45;
 
 const PORTE: HexCoord = { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW };
 const PIED_DU_PONT = piedDuPont(PORTE);
@@ -121,6 +125,8 @@ const ACIER = [0xffffff, 0xffe2b0, 0x2a2622] as const;
 const texte = (d: CombatLogEntry['detail'], k: string): string | null => (typeof d?.[k] === 'string' ? (d[k] as string) : null);
 const nombre = (d: CombatLogEntry['detail'], k: string): number | null => (typeof d?.[k] === 'number' ? (d[k] as number) : null);
 
+const texteOuNombre = (d: CombatLogEntry['detail'], k: string): boolean => d?.[k] !== undefined;
+
 /** Le dernier mot utile d'une ligne de journal : « 6 Loups sont entravés » donne « Entravés ». */
 function court(t: string): string {
   const est = /(?:est|sont) (\p{L}+)/u.exec(t);
@@ -164,6 +170,8 @@ export class SceneCombat implements Tableau {
   private enMain: { p: Pile; cases: readonly HexCoord[]; h: HexCoord | null; avance: number } | null = null;
   /** 1 = allure normale ; 2 = rapide */
   vitesse = 1;
+  /** le camp de qui regarde : l'or et le rouge des pertes lui parlent, à lui */
+  monCamp: 0 | 1 | null = null;
   actif = true;
   private readonly piles = new Map<string, Pile>();
   private readonly taches = new Set<(dt: number) => boolean>();
@@ -172,7 +180,7 @@ export class SceneCombat implements Tableau {
   private readonly theatre: Theatre;
   private machine: Catapulte | null = null;
   /** les ouvrages d'un siège et leur jauge : la porte, les trois pans de mur, chaque tour */
-  private readonly ouvrages: { cases: readonly HexCoord[]; tour: boolean; en: THREE.Vector3; face: THREE.Vector3; e: HTMLElement }[] = [];
+  private readonly ouvrages: { cases: readonly HexCoord[]; tour: boolean; en: THREE.Vector3; jauge: THREE.Vector3; face: THREE.Vector3; e: HTMLElement }[] = [];
   /** ouvrages que la catapulte va toucher plus loin dans le récit : leur état attend la pierre */
   private readonly promis = new Set<string>();
   private ralenti = 0;
@@ -181,7 +189,7 @@ export class SceneCombat implements Tableau {
   /** où porte le grand coup que la caméra va voir de près */
   private foyer: { en: THREE.Vector3; acteurs: ReadonlySet<Pile>; incl: number } | null = null;
   /** ce qui est écrit au-dessus du champ, et le point du champ que cela suit pendant un plan rapproché */
-  private readonly ecrits = new Map<HTMLElement, THREE.Vector3>();
+  private readonly ecrits = new Map<HTMLElement, { p: THREE.Vector3; large: number; sous: number; x: number; y: number }>();
   private activeUid: string | null = null;
   private debranche: () => void;
   private portrait = false;
@@ -214,6 +222,12 @@ export class SceneCombat implements Tableau {
   /** l'assaillant, le défenseur ; personne derrière les bêtes et les brigands */
   private readonly maisons: readonly [PlayerId | null, PlayerId | null];
   private readonly tons: readonly THREE.Color[];
+  /** un écran d'ordinateur : les nombres y sont plus grands, le doigt n'y vise pas */
+  private get grand(): boolean {
+    return this.toile.l >= 1000 && this.toile.h >= 700;
+  }
+  /** le prénom de chaque capitaine, pour dire de qui vient un sort */
+  private readonly noms: [string, string] = ['', ''];
 
   private constructor(
     readonly moteur: Moteur,
@@ -271,6 +285,13 @@ export class SceneCombat implements Tableau {
         survol: (x, y) => {
           const c = this.cibler(x, y);
           this.evenements.survol?.(c.h, c.u, c.p, x, y, c.mur);
+        },
+        /* le doigt qui insiste demande qui c'est ; pendant qu'on range, il tient sa troupe */
+        appuyer: (x, y) => {
+          if (this.rangement) return false;
+          const c = this.cibler(x, y);
+          this.evenements.clic?.(c.h, c.u, c.p, 2, x, y, c.mur);
+          return true;
         },
         quitter: () => this.evenements.survol?.(null, null, null, 0, 0, null),
         saisir: (x, y, doigt) => this.saisir(x, y, doigt),
@@ -332,6 +353,7 @@ export class SceneCombat implements Tableau {
     void s.planterDecor(monde, g, ici, connue, Boolean(c.siege), ville?.faction ?? 'granit', ville?.built ?? [], site === 'lac');
     const chefs: [typeof hA, number, number][] = [[hA, -1, 0], [hD, 1, 1]];
     for (const [h, cote] of chefs) {
+      if (h) s.noms[cote < 0 ? 0 : 1] = HEROES[h.def]?.name ?? '';
       if (!h || (c.siege && cote === 1)) continue;
       const { nom, morpho } = cavalier(h.def, g.players[h.owner]?.faction ?? 'granit', true);
       void Cavalier.creer(nom, morpho, true).then((f) => {
@@ -445,6 +467,7 @@ export class SceneCombat implements Tableau {
       const p = centreHex(o.at, this.y0);
       const clef = `${o.at.col},${o.at.row}`;
       if (this.assiege && (o.kind === 'mur' || o.kind === 'porte')) this.dresserMur(o);
+      else if (o.kind === 'tour' && o.state === 2) this.ruinerTour(o);
       else if (o.kind === 'tour') {
         const g = this.place.tour(o.force);
         g.position.copy(this.surLeMur(o.at));
@@ -482,8 +505,11 @@ export class SceneCombat implements Tableau {
       const en = this.surLeMur(milieu).setY(this.y0 + (tour ? 1.72 : milieu.row === SIEGE_GATE_ROW ? 1.2 : 0.98));
       if (cases.length === 4) en.z += RANG * 0.5;
       /* vu de face, au téléphone, le faîte d'un mur se perd parmi ceux qu'il protège : la jauge va sur la pierre */
-      const face = tour ? en : new THREE.Vector3(en.x - PAS * 0.6, this.y0 + 0.42, en.z);
-      this.ouvrages.push({ cases, tour, en, face, e });
+      const porte = !tour && milieu.row === SIEGE_GATE_ROW;
+      const face = new THREE.Vector3(en.x - PAS * 0.6, this.y0 + (porte ? 0.8 : 0.42), en.z);
+      /* de côté, chaque jauge à sa hauteur : sur le battant, sur le faîte du mur, à mi-tour */
+      const jauge = en.clone().setY(this.y0 + (tour ? 0.95 : porte ? 0.5 : 0.98));
+      this.ouvrages.push({ cases, tour, en, jauge, face, e });
     }
     if (!c.catapulte) return;
     const [x, z] = [CX - PAS * 8.75, CZ - RANG * 0.9];
@@ -502,6 +528,7 @@ export class SceneCombat implements Tableau {
       if (!o || !debout) continue;
       e.style.setProperty('--k', ((o.hp ?? 0) / o.hpMax!).toFixed(3));
       e.classList.toggle('fendu', o.state === 1);
+      e.classList.toggle('entame', (o.hp ?? 0) < o.hpMax!);
       e.classList.toggle('mire', but !== null && cases.some((h) => hexDistance(h, but) === 0));
     }
   }
@@ -514,8 +541,8 @@ export class SceneCombat implements Tableau {
 
   private aPortee: ReadonlySet<number> = new Set();
 
-  private jaugeDe(o: { en: THREE.Vector3; face: THREE.Vector3 }): THREE.Vector3 {
-    return this.portrait ? o.face : o.en;
+  private jaugeDe(o: { jauge: THREE.Vector3; face: THREE.Vector3 }): THREE.Vector3 {
+    return this.portrait ? o.face : o.jauge;
   }
 
   /** On choisit ce que la catapulte abattra : chaque ouvrage debout se cercle. */
@@ -620,6 +647,8 @@ export class SceneCombat implements Tableau {
     if (o.kind === 'porte' && etat === 2) this.pont?.pencher((this.baisse = 0));
     const m = o.kind === 'porte' ? this.place.porte(RANG, etat) : this.place.mur(RANG * 1.04, etat, o.at.row + 5);
     m.position.copy(this.surLeMur(o.at));
+    /* par la brèche on passe : ses pierres restent basses, et le vert de la case se voit entre elles */
+    if (o.kind === 'mur' && etat === 2) m.scale.y = GRAVATS;
     this.poserOuvrage(clef, m, etat);
     if (o.kind === 'porte') {
       /* une partie commencée avant garde sa porte close, pour tout le monde */
@@ -628,6 +657,14 @@ export class SceneCombat implements Tableau {
     }
     if (vieux && this.assiege && etat === 2) this.ecrouler(vieux, m, o.kind === 'porte');
     else if (vieux) this.libererOuvrage(vieux);
+  }
+
+  /** Ce qui reste d'une tour : une souche haute, où l'on ne passe pas. Une brèche, elle, n'est qu'un lit de pierres. */
+  private ruinerTour(o: CombatObstacle): void {
+    const ruine = this.place.mur(RANG, 1, o.at.row);
+    ruine.scale.y = 0.6;
+    ruine.position.copy(this.surLeMur(o.at));
+    this.poserOuvrage(`${o.at.col},${o.at.row}`, ruine, 2);
   }
 
   /** Le mur d'une place est droit : on y gomme le décalage d'un rang sur deux. Une tour bâtie dans la cour, elle, reste sur sa case. */
@@ -690,7 +727,7 @@ export class SceneCombat implements Tableau {
       pivot.rotation.z = -k * k * (porte ? Math.PI / 2 - 0.05 : 1.15);
       if (porte) return;
       pivot.position.y = this.y0 - k * k * 0.5;
-      ruine.scale.y = Math.max(0.01, k);
+      ruine.scale.y = Math.max(0.01, k * GRAVATS);
     }, false).then(() => {
       if (porte) this.effets.fracasser(ruine.position.clone().add(new THREE.Vector3(0.3, 0.05, 0)), 0.3, 'porte_brisee');
       else {
@@ -720,9 +757,7 @@ export class SceneCombat implements Tableau {
         this.refermer(m);
         m.groupe.removeFromParent();
         this.libererOuvrage(m.groupe);
-        const ruine = this.place.mur(RANG, 2, o.at.row);
-        ruine.position.copy(this.surLeMur(o.at));
-        this.poserOuvrage(clef, ruine, 2);
+        this.ruinerTour(o);
       }
     }
     const la = new Set(c.obstacles.map((o) => `${o.at.col},${o.at.row}`));
@@ -850,7 +885,9 @@ export class SceneCombat implements Tableau {
     const clef = l.join();
     if (clef === p.etats) return;
     p.etats = clef;
-    p.signes.innerHTML = signes(l);
+    /* le reflet, toute la maison des Fades l'a en entrant : un liseré suffit, sept signes pareils ne distinguent personne */
+    p.signes.innerHTML = signes(l.filter((x) => x !== 'reflet'));
+    p.etiquette.classList.toggle('reflet', l.includes('reflet'));
     p.traces ??= new Traces(this.effets, this.particules, p.groupe, p.h);
     p.traces.regler(l);
   }
@@ -895,6 +932,7 @@ export class SceneCombat implements Tableau {
       }
       this.compter(p, u.count);
       this.marquer(p, u);
+      p.etiquette.classList.toggle('garde', u.defending);
       p.capVoulu = p.camp === 0 ? Math.PI / 2 : -Math.PI / 2;
     }
     await Promise.all(attente);
@@ -945,28 +983,44 @@ export class SceneCombat implements Tableau {
     this.combat = avant;
     this.realisateur.tourner();
     const grace = coupDeGrace(lignes, apres);
+    let round = avant.round;
+    let dite: CombatLogEntry | null = null;
     for (const l of lignes) if (nombre(l.detail, 'catapulte')) for (const h of this.pans(texte(l.detail, 'cible'))) this.promis.add(`${h.col},${h.row}`);
     for (let i = 0; i < lignes.length; i++) {
       if (this.libere) return;
       const e = lignes[i]!;
-      this.evenements.journal?.(e);
+      /* la phrase s'écrit quand le geste est fini : elle n'en dit pas l'issue d'avance */
+      if (dite) this.evenements.journal?.(dite);
+      dite = e;
       const d = e.detail;
       const uid = texte(d, 'unite');
       const p = uid ? this.piles.get(uid) : undefined;
+      if (e.round > round) {
+        round = e.round;
+        this.clamer(`Round ${round}`, 0xffc24a, 'round');
+        /* les tours, la pierre et le venin ouvrent le round : on leur laisse un souffle, qu'on ne les prenne pas pour la suite du coup d'avant */
+        if (e.kind !== 'info') await this.attendre(0.5);
+      }
       if (e.kind === 'attaque') await this.assaut(e, e === grace);
       else if (e.kind === 'mort' || e.kind === 'sort') {
         /* un sort et tous ses effets, ou toutes les chutes d'un coup, se jouent ensemble */
         const suite = [e];
         while (lignes[i + 1]?.kind === e.kind && nombre(lignes[i + 1]!.detail, 'cout') === null) {
           suite.push(lignes[++i]!);
-          this.evenements.journal?.(lignes[i]!);
         }
+        dite = suite.at(-1)!;
         await (e.kind === 'sort' ? this.sortilege(suite, apres, grace !== null && suite.includes(grace)) : this.tomber(suite));
       } else if (e.kind === 'capacite') await this.capacite(e, p, apres);
       else if (e.kind === 'moral' || e.kind === 'fortune') {
         if (p) {
-          const bon = /^(Élan|Fortune !)/.test(e.text);
-          this.mention(p, e.kind === 'moral' ? (bon ? 'Élan !' : 'Flottement…') : bon ? 'Fortune !' : 'Malchance…', bon ? 'or' : 'gris');
+          const presage = nombre(d, 'presage');
+          const bon = presage !== null ? presage > 0 : /^(Élan|Fortune !)/.test(e.text);
+          if (presage === 0) {
+            this.mention(p, 'Rien à signaler', 'gris');
+            await this.attendre(0.4);
+            continue;
+          }
+          this.mention(p, e.kind === 'moral' ? (bon ? 'Élan : rejoue !' : 'Flottement…') : presage !== null ? (bon ? 'Bon présage' : 'Mauvais présage') : bon ? 'Fortune !' : 'Malchance…', bon ? 'or' : 'gris');
           this.bruit(bon ? 'faveur' : 'malefice', 0.6, p.groupe.position);
           this.eclore(p, bon ? OR : [0xc8d4e0, 0x74869a, 0x2a3038]);
           await this.attendre(0.5);
@@ -984,9 +1038,14 @@ export class SceneCombat implements Tableau {
           this.mention(p, 'Attend', 'gris');
           await this.attendre(0.3);
         }
+      } else if (texteOuNombre(d, 'fuite') || texteOuNombre(d, 'rancon')) {
+        this.clamer(texteOuNombre(d, 'fuite') ? 'Le capitaine s’enfuit !' : 'Rançon payée', 0xc8d4e0, 'round');
+        await this.attendre(0.9);
       }
     }
-    if (!this.libere) await this.synchroniser(apres);
+    if (this.libere) return;
+    if (dite) this.evenements.journal?.(dite);
+    await this.synchroniser(apres);
   }
 
   /** Les troupes anéanties s'effondrent, l'une sur l'autre. */
@@ -1033,9 +1092,11 @@ export class SceneCombat implements Tableau {
     if (nombre(d, 'structure') !== null) {
       const breche = apres.obstacles.filter((x) => x.state === 2 && (this.murs.get(`${x.at.col},${x.at.row}`)?.etat ?? 2) !== 2);
       const en = breche.reduce((v, x) => v.addScaledVector(centreHex(x.at, this.y0), 1 / breche.length), new THREE.Vector3());
+      const touche = this.ouvrages.find(({ cases }) => cases.some((h) => (fortificationAt(this.combat, h)?.hp ?? 0) > (fortificationAt(apres, h)?.hp ?? 0) && !this.promis.has(`${h.col},${h.row}`)));
       if (breche.length && this.approcher('breche', en, 0.3)) await this.attendre(0.3);
       this.majMurs(apres);
-      return this.attendre(0.35);
+      if (touche) this.direOuvrage(touche, breche.length > 0, nombre(d, 'degats') ?? 0);
+      return this.attendre(breche.length ? 0.7 : 0.35);
     }
     if (p && pris > 0) {
       const o = apres.obstacles.find((x) => this.murs.has(`${x.at.col},${x.at.row}`) && this.murs.get(`${x.at.col},${x.at.row}`)!.etat !== (x.state ?? 0));
@@ -1111,8 +1172,13 @@ export class SceneCombat implements Tableau {
     this.effets.fracasser(but, breche ? 1.1 : 0.7, breche ? (o.cases[0]!.row === SIEGE_GATE_ROW && !tour ? 'porte_brisee' : 'breche') : 'impact_mur');
     this.cam.secouer(breche ? 0.14 : 0.07);
     this.majMurs(apres);
-    this.dire(o.en, breche ? (tour ? 'La tour s’écroule !' : pans.length === 1 ? 'La porte cède !' : 'Brèche !') : `−${nombre(d, 'degats') ?? 0}`, breche ? 'or' : 'rouge');
+    this.direOuvrage(o, breche, nombre(d, 'degats') ?? 0);
     await this.attendre(breche ? 0.95 : 0.4);
+  }
+  /** Ce qu'un ouvrage vient de perdre, qui que ce soit qui l'ait frappé. */
+  private direOuvrage(o: { cases: readonly HexCoord[]; tour: boolean; en: THREE.Vector3 }, tombe: boolean, degats: number): void {
+    const porte = !o.tour && o.cases.length === 1;
+    this.dire(o.en, tombe ? (o.tour ? 'La tour s’écroule !' : porte ? 'La porte cède !' : 'Brèche !') : `−${degats} sur ${o.tour ? 'la tour' : porte ? 'la porte' : 'le mur'}`, tombe ? 'or' : this.monCamp === 1 ? 'rouge' : 'or');
   }
 
   private async marcher(p: Pile, vers: HexCoord): Promise<void> {
@@ -1224,8 +1290,9 @@ export class SceneCombat implements Tableau {
     const riposte = /riposte(nt)? contre/.test(e.text);
     this.regarder(a, c.groupe.position);
     if (!tir) this.regarder(c, a.groupe.position);
-    await this.attendre(0.16);
-    if (riposte) this.mention(a, 'Riposte', 'rouge');
+    /* qui va prendre le coup s'ourle de rouge ; quand l'autre camp frappe, on laisse le temps de le voir */
+    if (!tir) c.fig?.contour(0xff4a24, 3.5, 0.9);
+    await this.attendre(!riposte && this.monCamp !== null && a.camp !== this.monCamp ? 0.3 : 0.16);
     const { coup, qui } = this.realisateur.juger(e, this.combat, fin);
     const milieu = a.groupe.position.clone().lerp(c.groupe.position, tir ? 0.92 : 0.6);
     /* le temps que met chaque coup à porter : l'élan, puis ce qui jaillit de lui */
@@ -1262,10 +1329,11 @@ export class SceneCombat implements Tableau {
     const geste = a.fig?.jouer('assaut', touche) ?? (touche(), Promise.resolve());
     await contact;
     await this.porter(a, c);
-    this.encaisser(c, a, degats, pertes);
+    this.encaisser(c, a, degats, pertes, 0, riposte);
     await geste;
     await this.tween(0.24, (k) => a.groupe.position.lerpVectors(vers, de, k));
     a.groupe.position.copy(this.poste(a, a.hex));
+    this.designer(this.activeUid);
   }
 
   /** Chacun frappe à sa manière : la lame, la griffe, la charge, le poing de granit, le venin. */
@@ -1306,7 +1374,7 @@ export class SceneCombat implements Tableau {
     return p.groupe.position.clone().addScaledVector(s, 0.17).add(new THREE.Vector3(0, p.h * 0.62, 0));
   }
 
-  private encaisser(c: Pile, a: Pile | null, degats: number, pertes: number, saut = 0): void {
+  private encaisser(c: Pile, a: Pile | null, degats: number, pertes: number, saut = 0, riposte = false): void {
     const p = c.groupe.position.clone().add(new THREE.Vector3(0, c.h * 0.55, 0));
     const sens = a ? c.groupe.position.clone().sub(a.groupe.position).setY(0).normalize() : new THREE.Vector3();
     const gros = Math.min(1, degats / 160);
@@ -1323,8 +1391,11 @@ export class SceneCombat implements Tableau {
     this.effets.eclairer(p, 0xffc070, 1.6 + gros * 2.6);
     this.cam.secouer(0.018 + gros * 0.05);
     this.ralenti = this.foyer ? 0.16 : 0.055 + gros * 0.075;
-    this.compter(c, c.compte - pertes);
-    this.flotter(c, `−${degats}`, pertes > 0 ? `${pertes} ${pertes > 1 ? 'tombés' : 'tombé'}` : null, 'rouge');
+    const reste = c.compte - pertes;
+    this.compter(c, reste);
+    /* d'abord combien sont tombés : c'est ce nombre-là que l'effectif vient de perdre */
+    const gros_ = reste <= 0 ? 'Plus personne !' : pertes > 0 ? `${pertes} ${pertes > 1 ? 'tombés' : 'tombé'}` : 'Aucune perte';
+    this.flotter(c, gros_, `${riposte ? 'riposte · ' : ''}${degats} ${degats > 1 ? 'dégâts' : 'dégât'}`, pertes <= 0 ? 'gris' : this.monCamp === null || c.camp === this.monCamp ? 'rouge' : 'or');
     const de = c.groupe.position.clone();
     const r = de.clone().addScaledVector(sens, 0.09 + gros * 0.1).add(new THREE.Vector3(0, saut, 0));
     void this.tween(0.1, (k) => c.groupe.position.lerpVectors(de, r, k)).then(() => this.tween(0.2 + saut * 0.6, (k) => c.groupe.position.lerpVectors(r, this.poste(c, c.hex), k * k)));
@@ -1350,7 +1421,10 @@ export class SceneCombat implements Tableau {
       : h
         ? h.groupe.position.clone().add(new THREE.Vector3(camp === 0 ? 0.25 : -0.25, 0.82, 0))
         : new THREE.Vector3(CX + (camp === 0 ? -1 : 1) * PAS * 7.5, this.y0 + 2.6, CZ - RANG * 5);
-    if (nom) this.clamer(nom, c[1]);
+    /* ce que fait un sort sans blessure est écrit une fois, sous son nom : « défense +3 pendant 3 rounds » */
+    const portee = l.map((e) => (e.detail?.['cible'] === undefined ? / : ([^:]+)\.$/.exec(e.text)?.[1] : undefined)).find((t) => t);
+    const qui = troupe ? '' : (this.noms[camp] ?? '');
+    if (nom) this.clamer(nom, c[1], '', [qui, portee].filter(Boolean).join(' · '));
     if (troupe && premiere && premiere !== troupe) this.regarder(troupe, premiere.groupe.position);
     void (troupe?.fig ?? h)?.jouer('sort');
     const pied = troupe?.groupe.position ?? h?.groupe.position;
@@ -1528,7 +1602,7 @@ export class SceneCombat implements Tableau {
         q.fig?.eclat(c[1], 0.4);
         const m = dit.get(uid);
         if (m) this.mention(q, m, m.startsWith('+') ? 'vert' : 'bleu');
-        else if (nom) this.mention(q, nom, 'bleu');
+        else if (nom && touches.length === 1) this.mention(q, nom, 'bleu');
         if (!u || (q.hex.col === u.at.col && q.hex.row === u.at.row)) return;
         const vers = this.poste(q, u.at);
         q.hex = { ...u.at };
@@ -1544,13 +1618,18 @@ export class SceneCombat implements Tableau {
   }
 
   /** Le nom du sort, en grand, une seconde. */
-  private clamer(nom: string, couleur: number): void {
+  private clamer(nom: string, couleur: number, classe = '', sous = ''): void {
     const e = document.createElement('div');
-    e.className = 'incantation';
+    e.className = `incantation ${classe}`;
     e.textContent = nom;
+    if (sous) {
+      const s = document.createElement('small');
+      s.textContent = sous;
+      e.append(s);
+    }
     e.style.setProperty('--c', `#${new THREE.Color(couleur).getHexString()}`);
     this.etiquettes.append(e);
-    setTimeout(() => e.remove(), 1900);
+    setTimeout(() => e.remove(), classe ? 1300 : 2300);
   }
 
   private eclore(p: Pile, c: readonly [number, number, number]): void {
@@ -1587,14 +1666,28 @@ export class SceneCombat implements Tableau {
   private poserTexte(e: HTMLElement, p: THREE.Vector3): void {
     const q = this.ecran(p);
     if (!q) return;
-    e.style.left = `${q.x}px`;
-    e.style.top = `${q.y}px`;
     this.etiquettes.append(e);
-    this.ecrits.set(e, p);
+    /* un texte encore frais au même endroit : le nouveau se range dessous */
+    const ici = { ...q, large: e.offsetWidth / 2 };
+    let sous = 0;
+    for (const a of this.ecrits.values()) if (Math.abs(a.x - ici.x) < a.large + ici.large && Math.abs(a.y - ici.y - sous) < 34) sous = a.y - ici.y + 36;
+    const t = { p, large: ici.large, sous, x: q.x, y: q.y + sous };
+    this.caler(e, t, q);
+    this.ecrits.set(e, t);
     setTimeout(() => {
       e.remove();
       this.ecrits.delete(e);
-    }, 1700);
+    }, 2000);
+  }
+
+  /** Dans l'écran, et sous la barre du haut : ce qui s'écrit au-dessus d'une tête du fond passerait derrière les boutons. */
+  private caler(e: HTMLElement, t: { large: number; sous: number; x: number; y: number }, q: { x: number; y: number }): void {
+    const haut = this.portrait ? 154 : this.bas ? 98 : 128;
+    t.x = THREE.MathUtils.clamp(q.x, t.large + 6, Math.max(t.large + 6, this.toile.l - t.large - 6));
+    t.y = Math.max(haut, q.y + t.sous);
+    Object.assign(e.style, { left: `${t.x}px`, top: `${t.y}px` });
+    /* rabattu, il n'a plus de place pour monter */
+    e.style.setProperty('--monte', `${THREE.MathUtils.clamp(t.y - haut, 6, 44)}px`);
   }
 
   ecran(p: THREE.Vector3): { x: number; y: number } | null {
@@ -1642,6 +1735,8 @@ export class SceneCombat implements Tableau {
 
   /** Quand le doigt ne désigne personne : la troupe dont il touche tout de même l'aile, la corne ou la cape. */
   frole: string | null = null;
+  /** la troupe amie dont le doigt touche le nombre : la case verte qu'il couvre ne se prend pas par mégarde */
+  surNombre: string | null = null;
   private cibler(x: number, y: number): { h: HexCoord | null; u: string | null; p: THREE.Vector3 | null; mur: HexCoord | null } {
     const ray = this.rayon(x, y);
     const p = this.viser(x, y);
@@ -1652,27 +1747,11 @@ export class SceneCombat implements Tableau {
     for (const q of this.piles.values()) {
       const e = !q.morte && q.place ? this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position)) : null;
       const [dx, dy] = e ? [Math.abs(x - r.left - e.x), Math.abs(y - r.top - e.y)] : [99, 99];
-      if (dx < 15 && dy < 11 && dx + dy < (etiquette?.d ?? 99)) etiquette = { q, d: dx + dy };
+      if (dx < (this.grand ? 23 : 15) && dy < (this.grand ? 12 : 11) && dx + dy < (etiquette?.d ?? 99)) etiquette = { q, d: dx + dy };
     }
-    this.frole = null;
-    if (etiquette) {
-      const { hex, uid, camp } = etiquette.q;
-      /* celle d'un des nôtres ne prend pas la case libre qu'elle recouvre : elle ne fait que le frôler */
-      if (!this.rangement && this.piles.get(this.activeUid ?? '')?.camp === camp) {
-        this.frole = uid;
-        return { h, u: null, p, mur: null };
-      }
-      return { h: hex, u: uid, p, mur: null };
-    }
-    /* de même pour un ouvrage à portée : son cercle le désigne, d'où qu'on le regarde */
-    let cercle: { la: HexCoord; d: number } | null = null;
-    for (const o of this.ouvrages) {
-      const la = o.cases.find((q) => this.aPortee.has(hexKey(q)));
-      const e = la && !o.e.hidden ? this.ecran(this.jaugeDe(o)) : null;
-      const d = e ? Math.hypot(x - r.left - e.x, y - r.top - e.y) : 99;
-      if (la && d < Math.min(17, cercle?.d ?? 99)) cercle = { la, d };
-    }
-    if (cercle) return { h: cercle.la, u: null, p, mur: cercle.la };
+    this.frole = this.surNombre = null;
+    const nous = this.piles.get(this.activeUid ?? '')?.camp;
+    if (etiquette && (this.rangement || etiquette.q.camp !== nous)) return { h: etiquette.q.hex, u: etiquette.q.uid, p, mur: null };
     let dessus: string | null = null;
     const touches: { q: Pile; loin: number }[] = [];
     for (const q of this.piles.values()) {
@@ -1682,14 +1761,30 @@ export class SceneCombat implements Tableau {
       const loin = q.fig?.touche(ray) ?? null;
       if (loin !== null) touches.push({ q, loin });
     }
+    touches.sort((a, b) => a.loin - b.loin);
     /* de la plus proche à la plus lointaine : une aile, une cape ou un casque ne prend ni la case ni la troupe qu'on voit derrière, seul le corps l'emporte */
-    const franc = touches
-      .sort((a, b) => a.loin - b.loin)
-      .find(({ q, loin }) => {
-        if (q.uid === dessus) return true;
-        const { x, y, z } = ray.at(loin, new THREE.Vector3()).sub(q.groupe.position);
-        return Math.abs(x * Math.cos(vue.azimut) - z * Math.sin(vue.azimut)) <= PAS * (q.grande && !dessus ? 0.8 : 0.36) && !(dessus && y > q.h * 0.6);
-      });
+    const corps = ({ q, loin }: (typeof touches)[number]): boolean => {
+      if (q.uid === dessus) return true;
+      const { x, y, z } = ray.at(loin, new THREE.Vector3()).sub(q.groupe.position);
+      return Math.abs(x * Math.cos(vue.azimut) - z * Math.sin(vue.azimut)) <= PAS * (q.grande && !dessus ? 0.8 : 0.36) && !(dessus && y > q.h * 0.6);
+    };
+    const francs = touches.filter(corps);
+    const franc = francs[0];
+    /* le nombre d'un des nôtres ne prend pas la case libre qu'il recouvre, ni l'ennemi derrière : il ne fait que le frôler */
+    if (etiquette && (!franc || franc.q.camp === nous)) {
+      this.frole = this.surNombre = etiquette.q.uid;
+      return { h, u: null, p, mur: null };
+    }
+    /* de même pour un ouvrage à portée : son cercle le désigne, d'où qu'on le regarde */
+    let cercle: { la: HexCoord; d: number } | null = null;
+    for (const o of this.ouvrages) {
+      const la = o.cases.find((q) => this.aPortee.has(hexKey(q)));
+      const e = la && !o.e.hidden ? this.ecran(this.jaugeDe(o)) : null;
+      const d = e ? Math.hypot(x - r.left - e.x, y - r.top - e.y) : 99;
+      if (la && d < Math.min(17, cercle?.d ?? 99)) cercle = { la, d };
+    }
+    /* la jauge d'un mur se dessine devant la cour : si l'on y voit un ennemi, c'est à lui qu'on pense d'abord */
+    if (cercle) return { h: cercle.la, u: franc && franc.q.camp !== nous ? franc.q.uid : null, p, mur: cercle.la };
     /* la pierre cache le sol derrière elle : le doigt y désigne le mur, pas la case ni la troupe de la cour */
     const mur = this.ouvrageVu(ray);
     const u = franc?.q.uid ?? (mur ? null : dessus);
@@ -1745,20 +1840,46 @@ export class SceneCombat implements Tableau {
     this.vise = survol ? { uid: survol, ennemi } : null;
     for (const p of this.piles.values()) {
       const vu = p.uid === survol;
-      p.fig?.contour(vu ? (ennemi ? 0xff4a24 : 0xbfe0ff) : TOUR, vu || p.uid === actif ? 3.5 : 0, 0.9);
-      p.etiquette.classList.toggle('active', p.uid === actif);
+      const joue = p.uid === actif;
+      /* l'or est à qui regarde : quand l'autre camp joue, sa troupe s'ourle aux couleurs de sa maison */
+      if (vu) p.fig?.contour(ennemi ? 0xff4a24 : 0xbfe0ff, 3.5, 0.9);
+      else if (joue) p.fig?.contour(this.or(p), 3.5, 0.9);
+      /* un trait sombre détache chaque corps de celui d'à côté, sans rien ajouter aux couleurs */
+      else p.fig?.contour(0x140a06, 0.9, 0.75);
+      p.etiquette.classList.toggle('active', joue && this.or(p) === TOUR);
+      p.etiquette.classList.toggle('joue', joue && this.or(p) !== TOUR);
+      p.etiquette.classList.toggle('vue', vu);
+    }
+  }
+  private or(p: Pile): THREE.Color {
+    return this.monCamp === null || p.camp === this.monCamp ? TOUR : this.tons[p.camp]!;
+  }
+
+  /** Ceux que la troupe en jeu, son sort ou son pouvoir peut toucher : leur nombre porte la marque, toujours visible au-dessus de la mêlée. */
+  marquerCibles(l: ReadonlySet<string>, sorte: 'coup' | 'sort'): void {
+    for (const p of this.piles.values()) {
+      const oui = l.has(p.uid);
+      p.etiquette.classList.toggle('prenable', oui && sorte === 'coup');
+      p.etiquette.classList.toggle('ensorcelable', oui && sorte === 'sort');
     }
   }
 
   peindre(f: (clef: number, h: HexCoord) => Teinte): void {
     /* une case prise se voit au sol, avant même de reconnaître ce qui la barre */
     const prises = new Map<number, Teinte>();
-    for (const o of this.combat.obstacles)
-      if (o.kind === 'fosse') prises.set(hexKey(o.at), 'fosse');
-      else if (o.blocksMove && !this.assiege) prises.set(hexKey(o.at), 'barree');
+    const blessent = new Set<number>();
+    for (const o of this.combat.obstacles) {
+      const k = hexKey(o.at);
+      if (o.kind === 'fosse') prises.set(k, 'fosse');
+      /* une tour à terre barre encore sa case ; une brèche, non */
+      else if (this.assiege ? o.state === 2 && o.barre : o.blocksMove) prises.set(k, 'barree');
+      if (o.kind === 'fosse' || o.kind === 'braise' || (this.assiege && o.kind === 'ronce')) blessent.add(k);
+    }
+    for (const u of this.combat.units) if (u.alive) for (const h of unitHexes(u)) prises.set(hexKey(h), 'occupee');
     this.grille.peindre((k, h) => {
       const t = f(k, h);
-      return t === 'rien' ? (prises.get(k) ?? t) : t;
+      if (t === 'rien') return prises.get(k) ?? t;
+      return (t === 'portee' || t === 'risque') && blessent.has(k) ? 'gue' : t;
     });
   }
 
@@ -1783,7 +1904,7 @@ export class SceneCombat implements Tableau {
     this.cam.incl = this.portrait ? [vers(DROIT[0], 0.12), vers(DROIT[1], 0.12)] : [vers(INCLINAISON[0], 0.2), INCLINAISON[1]];
     this.cam.plancher = vers(2, this.portrait ? 1.5 : 1.3);
     /* en portrait, les ordres occupent le bas de l'écran : le champ remonte d'autant */
-    if (this.portrait) this.camera.setViewOffset(l, h, 0, h * vers(0.046, -0.15), l, h);
+    if (this.portrait) this.camera.setViewOffset(l, h, 0, h * vers(0.024, -0.15), l, h);
     /* téléphone couché : l'ordre de passage mange le haut, les ordres sont sur le côté */
     else if (this.bas) this.camera.setViewOffset(l, h, 0, -h * 0.03, l, h);
     else this.camera.clearViewOffset();
@@ -1906,7 +2027,7 @@ export class SceneCombat implements Tableau {
       const c = p.groupe.position;
       const vol = Math.max(0, c.y - this.y0);
       const joue = p.uid === this.activeUid;
-      this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : this.tons[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
+      this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? this.or(p) : this.tons[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
       if (p.fig) this.asseoir(p.fig, c, k, 1 / (1 + vol * 2.2));
       /* une troupe par image cherche sa place : l'œil n'y voit rien, le téléphone non plus */
       if (!p.place || n++ === tour) {
@@ -1936,9 +2057,9 @@ export class SceneCombat implements Tableau {
       /* sur l'herbe claire, un peu plus de la moitié : en dessous, une figure sombre a l'air de disparaître */
       p.fig?.paraitre(devant ? 1 - 0.4 * s : 1);
     }
-    for (const [e, p] of this.ecrits) {
-      const q = this.ecran(p);
-      if (q) Object.assign(e.style, { left: `${q.x}px`, top: `${q.y}px` });
+    for (const [e, t] of this.ecrits) {
+      const q = this.ecran(t.p);
+      if (q) this.caler(e, t, q);
     }
     if (!s && !this.cam.enPlan) this.foyer = null;
   }
@@ -1946,7 +2067,7 @@ export class SceneCombat implements Tableau {
   /**
    * L'effectif se pose au sol sans cacher ni jambes ni armes : devant les pieds, côté ennemi, ou derrière ; aux pieds
    * quand on regarde le champ en long. Jamais sur le dessin d'une autre troupe, qui passerait pour la sienne : si tout
-   * est pris, il monte au-dessus de la tête ; au pire il mord sur un voisin, plutôt que sur un autre nombre.
+   * est pris, il monte au-dessus de la tête, puis se porte sur la poitrine de la troupe elle-même, là où on la voit.
    */
   private ou(p: Pile): Ecart {
     const c = p.groupe.position;
@@ -1958,8 +2079,28 @@ export class SceneCombat implements Tableau {
     const pieds = [0, 0.55, -0.55].map((a) => sol(a * PAS, PAS * 0.56));
     const l: Ecart[] = this.portrait ? pieds : [sol(sens * pres, PAS * 0.12), sol(-sens * pres, PAS * 0.12), ...pieds];
     l.push([0, p.h * (p.fig?.groupe.scale.x ?? 1) + PAS * 0.1, 0]);
-    const libres = l.filter((q) => this.sansPastille(p, REGARD.set(...q).add(c)));
-    return libres.find((q) => this.degage(p, REGARD.set(...q).add(c))) ?? libres[0] ?? l[0]!;
+    const gene = (q: Ecart): number => this.chevauche(p, REGARD.set(...q).add(c));
+    const franche = l.find((q) => gene(q) === 0 && this.degage(p, REGARD.set(...q).add(c)));
+    if (franche) return franche;
+    const haut = p.h * (p.fig?.groupe.scale.x ?? 1);
+    const large = PAS * 0.22;
+    const sur: Ecart[] = [0.3, 0.5, 0.7, 0.15, 0.9].flatMap((y) => [0, 1, -1].map((a): Ecart => [a * large * co, haut * y, -a * large * si]));
+    /* la place où l'on se recouvre le moins, et de préférence là où c'est bien lui qu'on voit ; on ne la quitte que pour nettement mieux, sinon deux nombres se chassent sans fin */
+    const cout = (q: Ecart): number => gene(q) + (this.surLui(p, REGARD.set(...q).add(c)) ? 0 : 260);
+    let [mieux, prix] = [sur[0]!, Infinity];
+    for (const q of sur) {
+      const k = cout(q) - (p.place && q.every((v, i) => Math.abs(v - p.place![i]!) < 1e-3) ? 120 : 0);
+      if (k < prix) [mieux, prix] = [q, k];
+    }
+    return mieux;
+  }
+
+  /** À cet endroit, est-ce bien lui qu'on voit, et pas le voisin qui passe devant ? */
+  private surLui(p: Pile, en: THREE.Vector3): boolean {
+    const o = this.camera.position;
+    const r = new THREE.Ray(o, en.clone().sub(o).normalize());
+    const d = p.fig?.touche(r) ?? null;
+    return d !== null && [...this.piles.values()].every((q) => q === p || q.morte || (q.fig?.touche(r) ?? Infinity) > d);
   }
 
   /** Une troupe plus proche passe-t-elle devant le milieu de son corps ? */
@@ -1970,16 +2111,20 @@ export class SceneCombat implements Tableau {
     return [...this.piles.values()].some((q) => q !== p && !q.morte && (q.fig?.touche(rayon) ?? Infinity) < loin);
   }
 
-  /** Posée là, la pastille laisse-t-elle lire celles des voisins ? */
-  private sansPastille(p: Pile, en: THREE.Vector3): boolean {
+  /** Posée là, de combien la pastille recouvre-t-elle celles des voisins ? En points carrés ; zéro, on lit tout le monde. */
+  private chevauche(p: Pile, en: THREE.Vector3): number {
     const e = this.ecran(en);
-    if (!e) return false;
-    const [large, haut] = this.portrait || this.bas ? [50, 22] : [38, 17];
-    return [...this.piles.values()].every((q) => {
-      if (q === p || q.morte || !q.place) return true;
+    if (!e) return 1e6;
+    /* ce qui dure se pose au-dessus du nombre : il lui faut sa place aussi */
+    const coiffe = (q: Pile): number => (q.signes.childElementCount ? 15 : 0);
+    const [large, haut] = this.grand ? [50, 24] : [44, 21];
+    let n = 0;
+    for (const q of this.piles.values()) {
+      if (q === p || q.morte || !q.place) continue;
       const v = this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position));
-      return !v || Math.abs(v.x - e.x) >= large || Math.abs(v.y - e.y) >= haut;
-    });
+      if (v) n += Math.max(0, large - Math.abs(v.x - e.x)) * Math.max(0, haut + coiffe(v.y > e.y ? q : p) - Math.abs(v.y - e.y));
+    }
+    return n;
   }
 
   /** Et ne couvre-t-elle le dessin de personne d'autre ? */
@@ -1995,7 +2140,7 @@ export class SceneCombat implements Tableau {
   /** L'ombre de contact : une nappe sous le corps, un noir plus serré sous chaque pied. */
   private asseoir(f: Personnage, en: THREE.Vector3, k: number, force: number): void {
     const [co, si] = [Math.cos(vue.azimut), Math.sin(vue.azimut)];
-    this.contacts.poser(en.x, en.z, f.hauteur * 0.44 * k, 0.8 * force, vue.azimut);
+    this.contacts.poser(en.x, en.z, f.hauteur * 0.44 * k, (this.portrait ? 0.5 : 0.8) * force, vue.azimut);
     for (const [x, z, r, appui] of f.pieds(this.site)) this.contacts.poser(en.x + (x * co + z * si) * k, en.z + (z * co - x * si) * k, r * k, force * appui, vue.azimut);
   }
 

@@ -91,4 +91,18 @@ describe.each(['?refonte=0', ''])('géométries du siège %s', (search) => {
     ruine(1);
     emprunt(0);
   });
+
+  it('une tour abattue reste abattue quand on rouvre la bataille', () => {
+    const chute = siege(search);
+    chute['poserOuvrage']('11,0', chute['place'].tour(), 0);
+    const tour = (state: 0 | 2): CombatObstacle => ({ ...obstacle('tour', state), at: { col: 11, row: 0 } });
+    chute['majMurs'](etat(tour(2)));
+    const reprise = siege(search);
+    reprise['ruinerTour'](tour(2));
+    const haut = (s: SceneCombat): number => new THREE.Box3().setFromObject(s['murs'].get('11,0')!.groupe).getSize(new THREE.Vector3()).y;
+    expect(haut(reprise)).toBeCloseTo(haut(chute), 5);
+    const debout = siege(search);
+    debout['poserOuvrage']('11,0', debout['place'].tour(), 0);
+    expect(haut(reprise)).toBeLessThan(haut(debout) * 0.6);
+  });
 });

@@ -79,6 +79,17 @@ describe('au doigt', () => {
     expect(b.cam.cible.x).toBeLessThan(lance + 8);
   });
 
+  it('un doigt posé là où il n’y a rien à dire reste un clic', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.stubGlobal('window', globalThis);
+    const clics: unknown[][] = [];
+    const b = banc(390, 844, undefined, { appuyer: () => false, clic: (...a) => clics.push(a) });
+    b.envoyer('pointerdown', { clientX: 200, clientY: 300 });
+    vi.advanceTimersByTime(700);
+    b.envoyer('pointerup', { clientX: 200, clientY: 300 });
+    expect(clics).toEqual([[200, 300, 0, true]]);
+  });
+
   it('un doigt posé demande ce que c’est, sans rien déclencher en se relevant ; un doigt bref clique', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     vi.stubGlobal('window', globalThis);
