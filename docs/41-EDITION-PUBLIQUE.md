@@ -64,6 +64,8 @@ RAILWAY_TOKEN=… SERVICE_PUBLIC=… ADRESSE_PUBLIQUE=https://… tools/deployer
 
 Le script refuse l'adresse de la famille, vérifie les variables sans en montrer la valeur, rejoue tous les contrôles ci-dessus, envoie, puis attend que le site annonce ce commit.
 
+**itch.io** refuse plus de 1 000 fichiers, et le jeu en compte 1 750 : on n'y dépose que `tools/edition/vitrine.html`, qui montre notre site dans la page. Essayé dans un cadre : l'accueil, le siège, et l'ouverture à part de « Play with friends ».
+
 ## Faire vivre le site
 
 - **Combien de monde ?** `https://…/mesures`, avec n'importe quel nom et `MESURES_CLEF` pour mot de passe. Des compteurs par jour, sans cookie ni identifiant : arrivées, sièges lancés et finis, parties, retours, provenance, réponses à « la version complète vous intéresse ? ».
