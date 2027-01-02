@@ -50,6 +50,7 @@
  "{0} confie la bannière de {1} à l’ordinateur, jusqu’à son retour.": "{0} leaves {1}’s banner with the computer until {1} gets back.",
  "{0} retrouve sa bannière sur un autre appareil.": "{0} picks up the same banner on another device.",
  "{0} est de retour et reprend sa bannière.": "{0} is back and takes up the banner again.",
+ "{0} s’assoit à la table.": "{0} sits down at the table.",
  "{0} s’assoit à la table et prend la bannière de {1}.": "{0} sits down at the table and takes over the banner of {1}.",
  "Impossible de tirer un code de partie libre. Réessayez : c'est très inhabituel.": "No free game code could be drawn. Try again: this almost never happens.",
  "Cette partie n'existe pas, ou son code a été mal recopié. Les codes ressemblent à « FOREZ-7K2P ».": "This game doesn’t exist, or its code was copied wrong. Codes look like “FOREZ-7K2P”.",

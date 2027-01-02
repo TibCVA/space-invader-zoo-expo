@@ -44,7 +44,9 @@ export const RETOUCHES = {
   ],
   'packages/engine/src/combat/abilities.ts': [["String(bp / 100).replace('.', ',')", 'String(bp / 100)']],
   'apps/client/src/jeu/arbre.tsx': [['v.autant >= 2 ? m.namePlural : m.name', "environ(v.autant) === '1' ? m.name : m.namePlural"]],
-  'apps/client/src/jeu/classement.tsx': [["(n === 1 ? '1er' : `${nombre(n)}e`)", '`#${nombre(n)}`']],
+  'apps/client/src/jeu/classement.tsx': [["(n === 1 ? '1er' : `${nombre(n)}e`)", '`#${nombre(n)}`'], ["{r.compte.points > 1 ? 'points' : 'point'} au classement", "{r.compte.points !== 1 ? 'points' : 'point'} au classement"]],
+  /* à égalité, dire qui l'emporte */
+  'packages/engine/src/world/victory.ts': [['`À égalité avec ${playerName(state, second.player)} (${points}), et Meilleur Conquérant d’un cheveu. On en reparlera à Noël.`', '`${playerName(state, premier.player)} and ${playerName(state, second.player)} tie on ${points}, and ${playerName(state, premier.player)} takes it by a hair. A rematch seems only fair.`']],
   'packages/engine/src/combat/log.ts': [['return n > 1 ? plural_ : singular;', 'return n === 1 ? singular : plural_;']],
   'packages/engine/src/world/common.ts': [
     ['return Math.abs(n) > 1 ? `${n} ${many}` : `${n} ${one}`;', 'return Math.abs(n) === 1 ? `${n} ${one}` : `${n} ${many}`;'],
@@ -138,7 +140,7 @@ export const RETOUCHES = {
     ["replace(' sylvestre', '')", "replace('Forest e', 'E')"],
     ["p.quantite.replace(/ d[e’']$/, '')", "p.quantite.replace(/ of$/, '')"],
   ],
-  'apps/client/src/jeu/combat.tsx': [["nomDOuvrage(c, mur).startsWith('la ') ? 'Elle' : 'Il'", "'It'"]],
+  'apps/client/src/jeu/combat.tsx': [["nomDOuvrage(c, mur).startsWith('la ') ? 'Elle' : 'Il'", "'It'"], ['mot="Attendre" touche="P"', 'mot="Attendre" touche="W"']],
   'apps/client/src/logique/arbre.ts': [[".toString().replace('.', ',')", '.toString()']],
   'apps/client/src/logique/didacticiel.ts': [["t.replace(/([Tt])ouchez(-l[ae]s?)?( encore)?( )?/g, (_, T: string, le?: string, encore?: string, blanc?: string) => `${T === 'T' ? 'C' : 'c'}liquez${encore ?? ''}${le ? ' dessus' : blanc && !encore ? ' sur' : ''}${blanc ?? ''}`)", "t.replace(/\\b([Tt])ap(s|ped|ping)?\\b/g, (_, T: string, s?: string) => `${T === 'T' ? 'C' : 'c'}lick${s === 'ped' ? 'ed' : s === 'ping' ? 'ing' : (s ?? '')}`)"]],
   'apps/client/src/online/joueur.ts': [

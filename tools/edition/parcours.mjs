@@ -77,8 +77,8 @@ async function siege(tel) {
   exige(await c.voit('#au-combat') && !(await p().locator('#joueur-nom').count()), '« Play » mène au siège, sans rien demander');
   await c.photo(`${q}-1-rangement`);
   await c.clic('#au-combat');
-  /* le raccourci « Finish » n'arrive qu'au deuxième round */
-  const finir = p().locator('.cmd [aria-label="Finish fast"]');
+  /* le raccourci « Finish » ne s'allume qu'au deuxième round */
+  const finir = p().locator('.cmd [aria-label="Finish fast"]:not([disabled]):not([aria-disabled=true])');
   for (let k = 0; k < 160 && !(await finir.count()); k++) {
     const d = p().locator('.cmd [aria-label^="Defend"]:not([disabled]):not([aria-disabled=true])');
     if (await d.count()) await d.first().click({ timeout: 2000 }).catch(() => undefined);

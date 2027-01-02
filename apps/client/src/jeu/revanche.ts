@@ -7,7 +7,7 @@ import { PUBLIQUE } from '../edition/index.js';
 import { mesurer } from '../edition/mesures.js';
 import { demanderRevanche } from '../online/api.js';
 import { navigate } from '../router.js';
-import { carteNeuve, effacerLocal, retenirEnLigne } from '../state/persistence.js';
+import { carteNeuve, effacerLocal, retenirEnLigne, retenirRangee } from '../state/persistence.js';
 import { demarrerPartie, getState, quitterPartie } from '../state/store.js';
 import { graine } from './menus.js';
 import { regie } from './regie.js';
@@ -24,7 +24,10 @@ export function tableDeRevanche(s: GameSetup, seed: number, carteDuJour: string)
 export function rentrer(vers: Parameters<typeof navigate>[0] = { name: 'accueil' }): void {
   /* la partie solo de l'appareil n'a rien à voir avec une partie en ligne finie */
   if (getState().enLigne) retenirEnLigne(null);
-  else effacerLocal();
+  else {
+    effacerLocal();
+    retenirRangee(getState().slotId);
+  }
   navigate(vers, true);
   regie().quitter();
   quitterPartie();
@@ -37,6 +40,7 @@ export async function relancer(): Promise<void> {
   if (!setup) return;
   regie().patienter('On remet la table…');
   effacerLocal();
+  retenirRangee(getState().slotId);
   /* le temps que l'écran d'attente se peigne */
   await new Promise((r) => setTimeout(r, 40));
   try {

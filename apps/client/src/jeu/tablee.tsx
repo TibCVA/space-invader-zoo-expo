@@ -9,6 +9,7 @@ import type { PartySalonPayload, PartySeatNotice, PartySeatPublic } from '@auver
 import { abandonner, confier, copierDansPressePapier, jetonDe, lienDePartage, lienPrive, passer, prendre, reprendreMain, vu } from '../online/api.js';
 import { PUBLIQUE } from '../edition/index.js';
 import { Partager } from '../edition/partager.js';
+import { Surnom, surnomGarde } from '../edition/surnom.js';
 import { joueurs } from '../online/joueur.js';
 import { dire } from '../online/partie.js';
 import { obtenirSession, useSession, type EtatSession } from '../online/session.js';
@@ -145,7 +146,7 @@ export function Tablee({ code }: { code: string }): ReactElement | null {
             <div className="qui">
               <b className="ton-or">{j.nom ?? 'Ordinateur'}{j.moi ? ' (vous)' : ''}</b>
               <span className="petit doux">
-                {j.confiee ? 'Absence : l’ordinateur tient la bannière.' : j.kind === 'ia' ? 'Joué par l’ordinateur' : actif ? (j.moi ? 'À vous de jouer' : `On l’attend depuis ${depuis}`) : (HEROES[j.heros ?? '']?.name ?? '')}
+                {j.confiee ? 'Absence : l’ordinateur tient la bannière.' : j.kind === 'ia' ? 'Joué par l’ordinateur' : actif ? (j.moi ? 'À vous de jouer' : `On l’attend depuis ${depuis}`) : /* qui n'a pas dit son nom porte déjà celui de son héros */ HEROES[j.heros ?? '']?.name === j.nom ? nomDepart(j.depart) : (HEROES[j.heros ?? '']?.name ?? '')}
               </span>
             </div>
             {autre && actif ? (
@@ -225,6 +226,7 @@ export function FenetreTablee({ code, fermer }: { code: string; fermer: () => vo
 export function Arrivee({ code, salon }: { code: string; salon: PartySalonPayload }): ReactElement {
   const { travail, avis, faire } = useGeste(code);
   const monNom = utiliser(joueurs, (x) => x.joueur?.nom ?? '');
+  const [surnom, setSurnom] = useState(surnomGarde);
   const [sur, setSur] = useState<PartySeatPublic | null>(null);
   const joue = salon.statut === 'en_cours';
   /* les maisons que l'ordinateur tient depuis le début d'abord ; celle d'un cousin parti attend un peu son regret */
@@ -232,7 +234,8 @@ export function Arrivee({ code, salon }: { code: string; salon: PartySalonPayloa
   const libres = joue ? salon.joueurs.filter((j) => j.kind === 'ia' && !j.confiee && !j.eteinte).sort((a, b) => Number(laissee(a) !== null) - Number(laissee(b) !== null)) : [];
   const tenues = salon.joueurs.filter((j) => j.kind === 'humain' || j.confiee);
   const asseoir = (j: PartySeatPublic, nouveau: boolean): void => {
-    const nom = nomLibre(monNom || (j.nom ?? HEROES[j.heros ?? '']?.name ?? 'Un cousin'), salon.joueurs, j.slot);
+    /* jamais le nom écrit sur la place : c'est celui de l'ordinateur, ou de qui l'a laissée */
+    const nom = nomLibre(monNom || surnom.trim() || (HEROES[j.heros ?? '']?.name ?? 'Un cousin'), salon.joueurs, j.slot);
     void faire(async () => (await prendre(code, { slot: j.slot as 'P1', ...(nouveau ? { nom } : {}) })).salon);
   };
   return (
@@ -241,7 +244,7 @@ export function Arrivee({ code, salon }: { code: string; salon: PartySalonPayloa
       {libres.length ? (
         <div className="section">
           <p className="conte" style={{ marginBottom: 12 }}>La partie a commencé sans vous, mais pas longtemps. Choisissez une maison : l’ordinateur vous rend les clefs, avec ce qu’il a bâti.</p>
-          <MonNom avant="À table, vous serez" />
+          {PUBLIQUE && !monNom ? <Surnom valeur={surnom} poser={setSurnom} /> : <MonNom avant="À table, vous serez" />}
           <div className="choix" style={{ '--m': '250px' } as never}>
             {libres.map((j) => (
               <button key={j.slot} type="button" className="tuile carton partie" data-prendre={j.slot} disabled={travail} onClick={() => asseoir(j, true)}>

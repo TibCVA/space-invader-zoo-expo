@@ -1,7 +1,7 @@
 /** Le classement mondial : le podium de l'accueil, la page entière, et les points gagnés à la fin d'une partie. */
 import { useEffect, useState, type ReactElement } from 'react';
 import { BAREME, type ClassementPayload, type Compte, type ComptePayload, type LigneClassement } from '@auvergne/protocol';
-import type { GameState, PlayerId } from '@auvergne/engine';
+import { standings, type GameState, type PlayerId } from '@auvergne/engine';
 import { compterLaPartieGardee, compterMaPartie, joueurs, lireClassement, nomDuPays, renvoyer } from '../online/joueur.js';
 import { forceOuverte, GRANDE_GUERRE, PUBLIQUE } from '../edition/index.js';
 import { navigate } from '../router.js';
@@ -146,6 +146,13 @@ export function detail(c: Compte): string {
   return [`${derriere} derrière vous`, c.victoire ? `victoire ×${BAREME.victoire}` : '', c.guerre ? `grande guerre ×${BAREME.guerre}` : ''].filter(Boolean).join(' · ');
 }
 
+/** Y a-t-il quelqu'un derrière ? Même ordre que le serveur : le vainqueur, les maisons debout, les tombées. */
+export function desPointsAttendent(g: GameState, moi: PlayerId): boolean {
+  if (!g.players[moi]?.alive || g.turn < BAREME.jours) return false;
+  const place = (p: PlayerId): number => (p === g.winner ? 0 : g.players[p].alive ? 1 : 2);
+  return standings(g).map((r) => r.player).sort((a, b) => place(a) - place(b)).at(-1) !== moi;
+}
+
 export function PointsGagnes({ g, moi }: { g: GameState; moi: PlayerId }): ReactElement | null {
   const enLigne = useApp((s) => s.enLigne !== null);
   const connu = utiliser(joueurs, (e) => e.joueur !== null);
@@ -161,13 +168,14 @@ export function PointsGagnes({ g, moi }: { g: GameState; moi: PlayerId }): React
   }, [finie, connu]);
   if (!finie) return null;
   const voir = <Bouton id="voir-classement" taille="mini" icone="etoile" onClick={() => rentrer({ name: 'classement' })}>Le classement</Bouton>;
+  if (!connu && !desPointsAttendent(g, moi)) return <div className="points-gagnes">{voir}</div>;
   if (!connu) return <div className="points-gagnes"><p>Vos points attendent un nom.</p><Bouton taille="mini" genre="or" onClick={() => joueurs.poser({ demande: { suite: () => undefined } })}>Me présenter</Bouton></div>;
   if (r === 'attente') return <div className="points-gagnes"><p className="doux">On compte vos points…</p></div>;
   if (r === 'plus-tard') return <div className="points-gagnes"><p className="doux">Le serveur ne répond pas. Vos points seront comptés à votre prochain passage à l’accueil.</p></div>;
   if (!r.compte) return <div className="points-gagnes"><p className="doux">{r.raison}</p>{voir}</div>;
   return (
     <div className="points-gagnes" id="points-gagnes">
-      <p><b className="gros nb">{r.compte.points ? `+${nombre(r.compte.points)}` : '0'}</b> <b>{r.compte.points > 1 ? 'points' : 'point'} au classement mondial</b><small>{detail(r.compte)}{r.moi?.rang ? <> · vous êtes <b className="ton-or">{place(r.moi.rang)}</b></> : null}</small></p>
+      <p><b className="gros nb">{r.compte.points ? `+${nombre(r.compte.points)}` : '0'}</b> <b>{r.compte.points > 1 ? 'points' : 'point'} au classement mondial</b><small>{detail(r.compte)}{r.moi?.rang ? <>{r.compte.points ? ' · vous êtes ' : ' Vous êtes '}<b className="ton-or">{place(r.moi.rang)}</b></> : null}</small></p>
       {voir}
     </div>
   );

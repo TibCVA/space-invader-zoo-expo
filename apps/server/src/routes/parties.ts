@@ -838,7 +838,8 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
         const world = await mondes.de(p);
         if (nouveau && deserializeState(p.etat ?? '').players[slot]?.alive !== true) fail('commande_refusee', MESSAGES_PARTIE.maisonEteinte);
         const qui = seat.nom ?? slot;
-        const annonce = !nouveau ? `${qui} retrouve sa bannière sur un autre appareil.` : qui === ancienNom ? `${qui} est de retour et reprend sa bannière.` : `${qui} s’assoit à la table et prend la bannière de ${ancienNom}.`;
+        /* entre inconnus, le même nom ne prouve pas que c'est la même personne */
+        const annonce = !nouveau ? `${qui} retrouve sa bannière sur un autre appareil.` : publique && ancienNom.startsWith(qui) ? `${qui} s’assoit à la table.` : qui === ancienNom ? `${qui} est de retour et reprend sa bannière.` : `${qui} s’assoit à la table et prend la bannière de ${ancienNom}.`;
         if (tenue === null || seat.kind === 'ia') passerLaMain(p, seat, 'humain', world, annonce);
       } else p.seq += 1;
       await ecrire(ctx, p, request);

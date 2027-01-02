@@ -29,16 +29,16 @@ export const soloFinie = (s: GameState): boolean => s.phase === 'termine' || Obj
 
 /**
  * Le compte d'une partie finie pour la maison `moi`. `null` si elle n'est pas finie.
- * `aMoi` : les autres maisons du même joueur, qui ne se bat pas lui-même.
+ * `horsCompte` : les maisons qui ne valent rien — celles du même joueur, qui ne se bat pas lui-même.
  */
-export function compter(state: GameState, moi: PlayerId, enLigne: boolean, aMoi: ReadonlySet<PlayerId> = new Set()): Compte | null {
+export function compter(state: GameState, moi: PlayerId, enLigne: boolean, horsCompte: ReadonlySet<PlayerId> = new Set()): Compte | null {
   const maison = state.players[moi];
   if (maison === undefined || (state.phase !== 'termine' && (enLigne || maison.alive))) return null;
   /* le vainqueur d'abord, puis les maisons debout dans l'ordre du jeu, puis les maisons tombées */
   const place = (p: PlayerId): number => (p === state.winner ? 0 : state.players[p].alive ? 1 : 2);
   const ordre = standings(state).map((r) => r.player).sort((a, b) => place(a) - place(b));
   const rang = ordre.indexOf(moi) + 1;
-  const battues = maison.alive ? ordre.slice(rang).filter((p) => !aMoi.has(p)) : [];
+  const battues = maison.alive ? ordre.slice(rang).filter((p) => !horsCompte.has(p)) : [];
   const ordinateurs = battues.filter((p) => state.players[p].kind === 'ia');
   /* hors ligne, rien ne prouve que le voisin existe */
   const cousins = enLigne ? battues.length - ordinateurs.length : 0;
@@ -61,6 +61,8 @@ export class Classement {
   constructor(
     private readonly storage: Storage,
     private readonly signaler: (raison: string) => void = () => undefined,
+    /** Entre inconnus, une maison qui n'a fait que finir ses tours n'a pas été battue : elle n'a pas joué. */
+    private readonly publique = false,
   ) {}
 
   /** À appeler dès qu'un nom, un pays ou un compte a changé. */
@@ -101,9 +103,11 @@ export class Classement {
         break;
       }
     }
+    const ordres = (slot: PlayerId): number => party.commandes.filter((c) => c.joueur === slot && c.ok && c.commande.type !== 'EndTurn').length;
+    const figurants = this.publique ? party.joueurs.filter((s) => s.kind === 'humain' && ordres(s.slot) < BAREME.jours).map((s) => s.slot) : [];
     const meilleurs = new Map<string, Compte>();
     for (const [slot, joueur] of qui) {
-      const compte = compter(state, slot, true, new Set([...qui].filter(([p, j]) => p !== slot && j.id === joueur.id).map(([p]) => p)));
+      const compte = compter(state, slot, true, new Set([...figurants, ...[...qui].filter(([p, j]) => p !== slot && j.id === joueur.id).map(([p]) => p)]));
       if (compte === null) continue;
       comptes.set(slot, { compte, joueur });
       if (compte.points >= (meilleurs.get(joueur.id)?.points ?? 0)) meilleurs.set(joueur.id, compte);

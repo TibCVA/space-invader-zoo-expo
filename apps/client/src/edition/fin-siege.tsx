@@ -40,7 +40,7 @@ export function FinDuSiegePublic({ b, pertes }: { b: Bilan; pertes: ReactNode })
         <Medaillon de="mimi" taille={76} />
         <p className="replique">“{b.gagne ? 'Well done. Colette says the gate was open. She lies very well.' : 'Colette saved you a slice of pie. Eat, catch your breath, and try again.'}”</p>
       </div>
-      <div className="suites">
+      <div className="suites-siege">
         {enCours ? <Bouton id="suite-reprendre" genre={b.gagne ? 'or' : ''} taille="grand" icone="epee" onClick={() => void ensuite(reprendre)}>Back to your game</Bouton> : null}
         <Bouton id="suite-apprendre" genre={b.gagne && !enCours ? 'or' : ''} taille="grand" icone="pas" onClick={() => void ensuite(lecon ? retrouverLaLecon : () => apprendre(false))}>
           {lecon ? 'Back to your lesson' : 'Learn the whole game'}

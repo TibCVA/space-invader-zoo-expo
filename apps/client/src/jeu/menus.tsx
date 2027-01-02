@@ -13,7 +13,7 @@ import { exiger } from '../online/joueur.js';
 import { dire, installerPartieEnLigne, signalerRupture } from '../online/partie.js';
 import { choisirQualite } from '../rendu/qualite.js';
 import { navigate } from '../router.js';
-import { carteNeuve, chargerEmplacement, derniereEnLigne, effacerLocal, envoyerEmplacement, estUnEssai, lireLocal, listerEmplacements, mondeDe, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
+import { carteNeuve, chargerEmplacement, dejaRangee, derniereEnLigne, effacerLocal, envoyerEmplacement, estUnEssai, lireLocal, listerEmplacements, mondeDe, partieReprenable, reprendreLocal, resumeEmplacement, retenirEnLigne, supprimerEmplacement } from '../state/persistence.js';
 import { chargerPartie, demarrerPartie, getState, poserNotice } from '../state/store.js';
 import { Bouton, Curseur, Fenetre, Icon, imgHeros, Interrupteur, sonner } from '../ui/bases.js';
 import { Podium } from './classement.js';
@@ -212,7 +212,7 @@ export function useReprise(): Reprise {
   useEffect(() => {
     const c = new AbortController();
     void mesPartiesSilencieuses(c.signal).then((m) => !c.signal.aborted && setAttente(m?.monTour ?? 0));
-    if (!peut) void listerEmplacements(c.signal).then((l) => !c.signal.aborted && setRetrouvee([...(l ?? [])].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0] ?? null));
+    if (!peut) void listerEmplacements(c.signal).then((l) => !c.signal.aborted && setRetrouvee((l ?? []).filter((x) => !dejaRangee(x.id)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0] ?? null));
     return () => c.abort();
   }, []);
   return { peut, cousins, retrouvee, enAttente };

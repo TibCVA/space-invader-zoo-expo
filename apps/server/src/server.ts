@@ -113,7 +113,7 @@ export async function buildServer(
     startedAt: Date.now(),
     limiter: new RateLimiter(),
     ...(config.publique ? { devinettes: devinettes(config.trustProxy) } : {}),
-    classement: new Classement(storage, (raison) => app.log.warn({ raison }, 'partie non comptée au classement')),
+    classement: new Classement(storage, (raison) => app.log.warn({ raison }, 'partie non comptée au classement'), config.publique),
     clientDir: null,
     secretDerived: derived,
   };

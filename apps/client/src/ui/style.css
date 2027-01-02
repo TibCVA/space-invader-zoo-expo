@@ -602,8 +602,6 @@ body:has(.hud.combat)>.avis,body:has(.hud.combat) .avis{bottom:calc(96px + var(-
   .fenetre{--l:760px}.fenetre>header{padding-bottom:4px}.fenetre>header h2{font-size:1.15em}
   /* bâtir : la fiche du bas tient en deux lignes, et la liste y gagne une rangée */
   .devis{grid-template-columns:64px 1fr auto;gap:0 12px}.devis>img{width:74px;height:74px;margin:-10px -6px}.fenetre>footer .devis .conte{display:none}.devis p{margin:0;font-size:.92em}.devis .payer{display:flex;align-items:center;gap:12px}.fenetre>footer:has(.devis){padding-top:6px}
-  /* quelqu'un annonce la semaine : la présentation des rivaux attend qu'il ait fini */
-  body:has(.annonces .visage) .presentations{visibility:hidden}
   .tete .res small{display:none}
   .chef .txt{display:none}.consigne{top:auto;bottom:calc(6px + var(--hb));font-size:.86em;padding:4px 14px}
   .visee.bande{padding:5px 14px;bottom:calc(6px + var(--hb));max-width:calc(100% - 190px)}.visee.bande.haut{top:calc(64px + var(--ht))}.a-vous{top:calc(62px + var(--ht))}.consigne.fil{max-width:calc(100% - 190px)}
@@ -697,6 +695,8 @@ body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.treso
 .r-points{display:flex;gap:3px;margin:0 auto}.r-points button{width:26px;height:34px;border:0;background:none;cursor:pointer;display:grid;place-items:center;padding:0}.r-points button::after{content:"";width:11px;height:11px;border-radius:50%;background:#5b5140;transition:.25s}.r-points button[aria-selected=true]::after{background:#ffd27a;box-shadow:0 0 12px #ffb84a;transform:scale(1.35)}
 [data-animations=reduites] .regle *{animation:none!important}
 .jour .medaillon{margin:0 auto 10px;display:block}
+/* quelqu'un annonce la semaine : la présentation des rivaux attend qu'il ait fini */
+body:has(.jour .medaillon) .presentations{visibility:hidden}
 .jour:has(.medaillon){animation-duration:4.5s}
 /* Mimi parle : une ombre douce derrière elle, qu’on la lise aussi sur l’herbe au soleil */
 .jour:has(.medaillon)>div{padding:44px 40px 60px;background:radial-gradient(closest-side,#0a0e15d9,#0a0e159e 55%,#0a0e1500)}.jour p{margin-inline:auto}

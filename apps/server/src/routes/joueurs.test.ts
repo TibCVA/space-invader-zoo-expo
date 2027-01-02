@@ -1,8 +1,8 @@
 /** Le nom, le pays, le code d'un appareil à l'autre, et des points que personne ne déclare soi-même. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGame, type GameState, type PlayerId } from '@auvergne/engine';
-import { API, JOUEURS_API, PAYS, deserializeState, serializeState, stateHash, type ClassementPayload, type CodePayload, type ComptePayload, type JoueurPayload } from '@auvergne/protocol';
-import { compter } from '../classement.js';
+import { API, BAREME, JOUEURS_API, PAYS, deserializeState, serializeState, stateHash, type ClassementPayload, type CodePayload, type ComptePayload, type JoueurPayload } from '@auvergne/protocol';
+import { Classement, compter } from '../classement.js';
 import { Cousin, partieLancee, startTestServer, testGame, testSetup, testUpload, testWorld, type TestServer } from '../testkit.js';
 import { estGrossier } from './joueurs.js';
 
@@ -220,6 +220,25 @@ describe('le classement', () => {
     expect((await agathe.appel('POST', JOUEURS_API.lier, { code: lien.code })).statusCode).toBe(200);
     expect((JSON.parse((await thibaut.appel('GET', JOUEURS_API.classement)).body) as ClassementPayload).moi).toMatchObject({ points: 0, parties: 1 });
   });
+});
+
+it('entre inconnus, une maison qui n’a fait que finir ses tours ne rapporte rien', async () => {
+  for (const [ordres, points] of [[0, 0], [BAREME.jours, 240]] as const) {
+    const s = structuredClone(testGame(70 + ordres));
+    Object.assign(s, { turn: 30, phase: 'termine', winner: 'P1' });
+    s.players.P2.kind = 'humain';
+    const coup = (joueur: string, type: string) => ({ joueur, ok: true, commande: { type } });
+    const party = {
+      code: 'DEUX-SEULS', statut: 'terminee', etat: serializeState(s), termineeLe: null, majLe: '2027-01-02T00:00:00Z',
+      joueurs: [{ slot: 'P1', kind: 'humain', identite: 'a' }, { slot: 'P2', kind: 'humain', identite: 'b' }],
+      commandes: [...Array.from({ length: 30 }, () => [coup('P1', 'MoveHero'), coup('P2', 'EndTurn')]).flat(), ...Array.from({ length: ordres }, () => coup('P2', 'MoveHero'))],
+    };
+    const notes: number[] = [];
+    const memoire = { getParty: async () => party, getJoueur: async (i: string) => ({ id: i, nom: i }), putResultat: async (r: { joueur: string; points: number }) => void (r.joueur === 'a' && notes.push(r.points)) };
+    await new Classement(memoire as never, () => undefined, true).partieEnLigne(party as never);
+    await new Classement(memoire as never).partieEnLigne(party as never);
+    expect(notes).toEqual([points, 240]);
+  }
 });
 
 it('chaque pays a son drapeau, et chaque drapeau son pays', async () => {
