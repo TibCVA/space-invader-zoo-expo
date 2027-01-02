@@ -24,7 +24,7 @@ railway variables --service "$SERVICE_PUBLIC" --set "GIT_COMMIT=$COMMIT" --skip-
 railway up --service "$SERVICE_PUBLIC" --ci
 for _ in $(seq 40); do
   s="$(curl -fsS "$ADRESSE_PUBLIQUE/health" || true)"
-  case "$s" in *"$COMMIT"*'"edition":"publique"'*|*'"edition":"publique"'*"$COMMIT"*) echo "en ligne : $COMMIT"; exec node tools/fumee-publique.mjs "$ADRESSE_PUBLIQUE";; esac
+  case "$s" in *"$COMMIT"*'"edition":"publique"'*|*'"edition":"publique"'*"$COMMIT"*) echo "en ligne : $COMMIT"; node tools/fumee-publique.mjs "$ADRESSE_PUBLIQUE"; exit 0;; esac
   sleep 15
 done
 echo "La santé n'annonce pas ce commit." >&2; exit 1
