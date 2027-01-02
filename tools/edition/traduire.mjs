@@ -157,7 +157,8 @@ export function parcourir(code, fichier, voir) {
     if ((ts.isJsxElement(n) || ts.isJsxFragment(n)) && n.children.some((k) => ts.isJsxText(k))) {
       const m = messageJsx(n);
       const s = m && sorte(m.cle, n.children[0]);
-      const t = m && (s || m.trous.length) ? voir({ ...m, sorte: s === 'ponctuation' || !/[\p{L}«»]/u.test(m.cle) ? 'ponctuation' : 'phrase', ctx: 'jsx', n, src }) : null;
+      /* ce qui est écrit entre deux balises se lit toujours, même un mot seul qui ressemble à un identifiant */
+      const t = m ? voir({ ...m, sorte: s === 'ponctuation' || !/[\p{L}«»]/u.test(m.cle) ? 'ponctuation' : 'phrase', ctx: 'jsx', n, src }) : null;
       if (typeof t === 'string') {
         change = true;
         const ouvre = ts.isJsxElement(n) ? n.openingElement : n.openingFragment;

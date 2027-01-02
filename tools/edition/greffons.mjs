@@ -1,14 +1,13 @@
 /**
  * Les deux branchements de l'édition anglaise : Vite pour l'écran, esbuild pour le serveur.
- * Rien ici ne tourne pour le jeu de la famille : les constructions n'appellent ce fichier que si EDITION=publique.
+ * Rien ici ne tourne pour le jeu de la famille : les constructions ne lisent ce fichier que si EDITION=publique (drapeau.mjs).
  */
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { RACINE, chercher, lireDictionnaire, parcourir, remplacer, retoucher, vu } from './traduire.mjs';
 import { RETOUCHES } from './en/retouches.mjs';
 import { HORS, SOURCES } from './extraire.mjs';
-
-export const PUBLIQUE = process.env.EDITION === 'publique';
+import { IMAGES } from './drapeau.mjs';
 
 /** Un traducteur à état : il compte ce qui manque, et refuse une retouche qui ne trouve plus son texte. */
 export function traducteur({ strict = true } = {}) {
@@ -48,8 +47,6 @@ const strict = process.env.EDITION_SOUPLE !== '1';
 /** Ce que Vite copie tel quel et qui parle français, ou montre la famille : réécrit, ou retiré de la construction publique. */
 const RECOPIES = ['manifest.webmanifest', 'sw.js'];
 export const DE_FAMILLE = ['img/manifeste.json', 'img/LISEZ-MOI.md', 'img/teaser/partage.jpg'];
-/** Les images de « Lords of Forez », aux mêmes chemins que celles qu'elles remplacent (images/images.mjs). */
-export const IMAGES = join(RACINE, 'apps/client/public-publique');
 
 export function editionVite() {
   const t = traducteur({ strict });

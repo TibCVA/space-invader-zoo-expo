@@ -278,7 +278,7 @@ function Dit({ g, monde, moi, heros, r }: Vue & { r: Repere }): ReactNode {
       {nature || f.proprietaire ? (
         <div className="petit doux">
           {nature}
-          {f.proprietaire ? <> <Fanion de={f.proprietaire.id} /> {r.mien ? 'à vous' : f.proprietaire.nom}</> : null}
+          {f.proprietaire && !(r.mien && r.sorte === 'heros') ? <> <Fanion de={f.proprietaire.id} /> {r.mien ? 'à vous' : f.proprietaire.nom}</> : null}
         </div>
       ) : null}
       {PASSAGES.has(r.sorte) ? <div className="petit">{f.notes[0]}</div> : null}
@@ -340,7 +340,7 @@ const LEGENDE: readonly (readonly [Partial<Repere> & Pick<Repere, 'sorte'>, numb
   [{ sorte: 'bien' }, 4, 'Mines à prendre'],
 ];
 
-function Legende({ moi, heros, enBas }: { moi: PlayerId; heros: HeroInstance | null; enBas: boolean }): ReactElement {
+function Legende({ moi, heros, enBas, jumelles }: { moi: PlayerId; heros: HeroInstance | null; enBas: boolean; jumelles: boolean }): ReactElement {
   return (
     <ul className="legende-c">
       {heros ? (
@@ -356,7 +356,7 @@ function Legende({ moi, heros, enBas }: { moi: PlayerId; heros: HeroInstance | n
         </svg>
         Héros d’un rival
       </li>
-      {LEGENDE.filter(([r]) => enBas || r.sorte !== 'descente').map(([r, t, nom]) => (
+      {LEGENDE.filter(([r]) => (enBas || r.sorte !== 'descente') && (jumelles || r.sorte !== 'pierre')).map(([r, t, nom]) => (
         <li key={nom}>
           <svg viewBox="-15 -15 30 30" width="30" height="30" aria-hidden="true">
             <Dessin clef="" p={{ x: 0, y: 0, cx: 0, cy: 0, t, autres: [], r: { uid: '', x: 0, y: 0, poids: 2, pres: false, vif: false, mien: false, de: r.mien ? moi : null, ...r } }} />
@@ -400,9 +400,11 @@ export function GrandeCarte({ fermer, ...v }: Vue & { fermer: () => void }): Rea
     else if (vise && (p.r ? p.r.uid === vise.r?.uid : !vise.r && Math.hypot(p.x - vise.x, p.y - vise.y) < 6)) partir(vise);
     else viser(p.r ? { x: p.r.x, y: p.r.y, r: p.r } : p);
   };
+  /* un pays plus large que haut a besoin d'une fenêtre plus large */
+  const large = ici.monde.cols > ici.monde.rows ? 980 : 700;
   return (
-    <Fenetre titre={ici.monde.dessous === undefined ? 'Le pays connu' : 'Le Pays d’En-Bas'} icone={<Icon name="carte" size={28} />} large={700} onFermer={fermer}>
-      <div className="grande-c">
+    <Fenetre titre={ici.monde.dessous === undefined ? 'Le pays connu' : 'Le Pays d’En-Bas'} icone={<Icon name="carte" size={28} />} large={large} onFermer={fermer}>
+      <div className="grande-c" style={style({ '--forme': `${ici.monde.cols}/${ici.monde.rows}`, '--place': `${large - 250}px` })}>
         <Echelle {...v} large />
         <div className="cadre-c" ref={cadre}>
           <Pays {...ici} vise={vise} vers={vers} />
@@ -416,7 +418,7 @@ export function GrandeCarte({ fermer, ...v }: Vue & { fermer: () => void }): Rea
           ) : (
             <p className="petit doux">{doigt ? `${defile ? 'Faites glisser la carte. ' : ''}Touchez un lieu pour savoir, encore pour aller voir.` : 'Survolez un lieu pour savoir ce que c’est, cliquez pour aller voir.'}</p>
           )}
-          <Legende moi={v.moi} heros={v.heros} enBas={connaitEnBas(v.g, v.monde, v.moi)} />
+          <Legende moi={v.moi} heros={v.heros} enBas={connaitEnBas(v.g, v.monde, v.moi)} jumelles={Object.values(v.g.objects).some((o) => o.kind === 'monolithe')} />
         </div>
       </div>
     </Fenetre>

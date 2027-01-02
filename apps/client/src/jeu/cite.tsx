@@ -414,7 +414,7 @@ function Attente({ g, t, main, ouvrir }: { g: GameState; t: TownState; main: boo
       <Bouton id="tout-lever" genre="or" taille="mini" icone="epee" inactif={!main ? true : panier.leves.length ? false : 'La bourse est trop légère.'} onClick={() => leverTout(t)}>
         Tout recruter
       </Bouton>
-      <Cout cout={panier.cout} />
+      {panier.leves.length ? <Cout cout={panier.cout} /> : null}
     </div>
   );
 }
@@ -458,7 +458,7 @@ function Taverne({ g, t, main, fermer }: { g: GameState; t: TownState; main: boo
               {o.devise ? <p className="conte petit">«&nbsp;{o.devise}&nbsp;»</p> : null}
               <div className="petit"><b className="ton-or">{specialiteDe(HEROES[o.id]!).nom}</b> : {specialiteDe(HEROES[o.id]!).effet}</div>
               <div className="petit">{o.caracteristiques}</div>
-              <div className="petit doux">{o.armee}</div>
+              <div className="petit doux" style={{ marginBottom: 8 }}>{o.armee}</div>
               <Bouton taille="mini" genre="or" inactif={!main ? true : o.engage ? 'Déjà au service d’une maison.' : (v.refus ?? false)} onClick={() => { if (dispatch({ type: 'HireHero', town: t.uid, hero: o.id }).ok) { sonner('recrutement'); fermer(); } }}>
                 Engager <Ressource clef="ecus" valeur={v.cout} />
               </Bouton>

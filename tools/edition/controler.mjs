@@ -6,7 +6,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import ts from 'typescript';
-import { DE_FAMILLE, IMAGES } from './greffons.mjs';
+import { DE_FAMILLE } from './greffons.mjs';
+import { IMAGES } from './drapeau.mjs';
 import { RACINE } from './traduire.mjs';
 
 const D = resolve(process.argv[2] ?? '.');

@@ -97,7 +97,7 @@ export function Royaume({ fermer }: { fermer: () => void }): ReactElement | null
               <tr className="petit doux" style={{ textAlign: 'right' }}>
                 <th style={{ textAlign: 'left' }}>Maison</th>
                 <th>Cités</th>
-                <th>{soiree ? 'Batailles' : 'Sceaux'}</th>
+                <th>{soiree ? 'Rivaux battus' : 'Sceaux'}</th>
                 <th>{soiree ? 'Points' : 'Renom'}</th>
               </tr>
             </thead>

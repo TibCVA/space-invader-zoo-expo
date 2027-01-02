@@ -52,6 +52,7 @@ export const RETOUCHES = {
     ['return Math.abs(n) > 1 ? `${n} ${many}` : `${n} ${one}`;', 'return Math.abs(n) === 1 ? `${n} ${one}` : `${n} ${many}`;'],
     ['${Math.abs(n) > 1 ? unit.many : unit.one}', '${Math.abs(n) === 1 ? unit.one : unit.many}'],
     ["(i === 1 ? 'une' : w)", 'w'],
+    ['if (v > COMMON_TUNING.spelledOutMax) return String(v);', "if (v > COMMON_TUNING.spelledOutMax) return v.toLocaleString('en-US');"],
     ["replace(/\\B(?=(\\d{3})+$)/g, ' ')", "replace(/\\B(?=(\\d{3})+$)/g, ',')"],
   ],
   'packages/engine/src/combat/units.ts': [
@@ -79,6 +80,7 @@ export const RETOUCHES = {
     ['le sceau ${couleur}, rend', 'le sceau ${teinte(couleur)}, rend'],
     ['+1 en ${matiere}. La pierre', `+1 en ${STATS}[matiere]}. La pierre`],
     ['+1 en ${matiere}. Certaines', `+1 en ${STATS}[matiere]}. Certaines`],
+    ['paie ${String(prix)} écus et', "paie ${prix.toLocaleString('en-US')} écus et"], ['demande ${String(prix)} écus pour', "demande ${prix.toLocaleString('en-US')} écus pour"],
     ["return 'marchande';", "return 'merchant';"], ["return 'militaire';", "return 'military';"], ["return 'spirituelle';", "return 'spiritual';"],
     ['objectName(obj, "l\'oratoire")', "objectName(obj, 'the wayside shrine')"],
     ["objectName(o, 'borne')", "objectName(o, 'waystone')"],

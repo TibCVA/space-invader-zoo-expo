@@ -303,7 +303,7 @@
  "La porte est une cascade, et elle ferme très bien. L’assaillant hésite : c’est froid. Derrière, deux tours aux toits de cuivre l’aident à prendre sa décision.": "The gate is a waterfall, and it shuts very well. Attackers hesitate: it’s cold. Behind it, two copper-roofed towers help them make up their minds.",
  "Palais derrière la Cascade": "Palace Behind the Waterfall",
  "Taillé d’une seule pièce dans une aiguille de granit, avec une cascade au milieu du salon. La reine en exil y a retrouvé son fauteuil. Il était mouillé.": "Carved in one piece from a granite spire, with a waterfall in the middle of the living room. The queen in exile got her armchair back. It was wet.",
- "{0} Recrutement hebdomadaire : {1} {2}.": "{0} Weekly recruits: {1} {2}.",
+ "{0} Recrutement hebdomadaire : {1} {2}.": "{0} Weekly recruits: {2} ({1}).",
  "{0} Permet d'élever les {1} au rang de {2}.": "{0} Lets you upgrade {1} to {2}.",
  "Manant": "Serf",
  "Manants": "Serfs",

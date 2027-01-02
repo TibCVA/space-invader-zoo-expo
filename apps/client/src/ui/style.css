@@ -40,7 +40,7 @@ ul{list-style:none;margin:0;padding:0}
 .btn.rond{width:46px;height:46px;min-height:0;padding:0;border-radius:50%}
 .btn.large{width:100%;min-width:0;flex:1 1 0}
 .btn .touche{font:700 11px/1 var(--texte);padding:3px 5px;border-radius:4px;border:1px solid #0006;background:#0003;opacity:.75}
-@media (pointer:coarse){.touche{display:none!important}}
+@media (pointer:coarse){.touche,.raccourci{display:none!important}}
 
 /* ── Onglets, champs ── */
 .onglets{display:flex;gap:4px;border-bottom:1px solid #7a5c2b;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
@@ -62,7 +62,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bor
 .voile.basse{place-items:end center;background:linear-gradient(180deg,#05080c00 40%,#05080cb0)}
 .voile.clair{background:none;pointer-events:none}.voile.clair>*{pointer-events:auto}
 .fenetre{width:min(100%,var(--l,640px));max-height:100%;display:flex;flex-direction:column;animation:monte .26s cubic-bezier(.2,.9,.3,1.1);z-index:0}
-.fenetre>header{display:flex;align-items:center;gap:12px;padding:0 2px 8px;flex:none}
+/* devant le corps : une image qu’on a fait défiler, rognée, prendrait le doigt posé sur la croix */
+.fenetre>header{position:relative;z-index:1;display:flex;align-items:center;gap:12px;padding:0 2px 8px;flex:none}
 .fenetre>header h2{flex:1;font-size:1.36em;color:#ffe3a0;text-shadow:0 2px 6px #000;min-width:0}
 .fenetre>.corps{flex:1;min-height:0;padding:2px 4px 4px}
 .fenetre>footer{flex:none;display:flex;gap:10px;justify-content:flex-end;padding-top:12px;flex-wrap:wrap}
@@ -124,17 +125,18 @@ button.portrait{cursor:pointer}button.portrait:hover{filter:brightness(1.15)}
 .echelle{display:flex;align-items:center;gap:5px;border:1px solid #8c6a30;background:#131b28e6;color:#ffe3a0;border-radius:7px;cursor:pointer;font:700 12px/1 var(--texte);white-space:nowrap}.echelle:hover{border-color:#ffe09a}.minicarte .echelle{position:absolute;left:11px;bottom:11px;height:30px;padding:0 8px 0 6px}.echelle.large{position:absolute;z-index:1;left:10px;top:10px;height:40px;padding:0 12px 0 9px;font-size:15px;box-shadow:0 2px 8px #0009}
 .outils .echelle{display:grid;place-items:center;gap:2px;width:46px;height:46px;padding:5px 0 5px;font-size:10px;border-radius:9px;background:linear-gradient(180deg,#2c3a4f,#131b28);box-shadow:0 0 0 1px #05080c,inset 0 1px 0 #ffffff26}
 .grande-c{position:relative;display:grid;grid-template-columns:auto minmax(180px,1fr);gap:18px;align-items:start}
-.cadre-c{display:grid;min-width:0;justify-items:center}.grande-c .pays-mini{height:calc(100vh - 150px);height:calc(100dvh - 150px);width:auto;justify-self:center;max-width:100%;box-shadow:0 0 0 2px #7a5c2b,0 4px 18px #000a}
+.cadre-c{display:grid;min-width:0;justify-items:center}.grande-c .pays-mini{height:auto;width:min(var(--place),calc(100vw - 300px),calc((100vh - 150px)*(var(--forme))));width:min(var(--place),calc(100vw - 300px),calc((100dvh - 150px)*(var(--forme))));justify-self:center;max-width:100%;box-shadow:0 0 0 2px #7a5c2b,0 4px 18px #000a}
 .cote-c{display:grid;gap:14px;align-content:start}.dit-c{padding:10px 12px;border-radius:9px;background:#0a0f17b0;border:1px solid #7a5c2b;display:flex;gap:10px;align-items:center;justify-content:space-between}.dit-c strong{font-family:var(--titre);color:#ffe3a0;display:block}
 .grade{display:flex;align-items:center;gap:6px;margin-top:4px;min-height:30px;cursor:pointer}.grade input{width:20px;height:20px;accent-color:#e2b456}
 .legende-c{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.92em}.legende-c li{display:flex;align-items:center;gap:8px}.legende-c svg,.legende-c img{width:28px;height:28px;flex:none}.legende-c img{border-radius:50%;object-fit:cover;object-position:top;border:2px solid #ffd35c;width:26px;height:26px;margin:0 1px}
 @media (max-aspect-ratio:1/1){
-  .grande-c{grid-template-columns:minmax(0,1fr);gap:8px}.grande-c .pays-mini{height:calc(100vh - 243px - var(--ht) - var(--hb));height:calc(100dvh - 243px - var(--ht) - var(--hb))}
-  .cote-c{gap:5px;height:117px;overflow:hidden}.cote-c>p{text-align:center;line-height:1.15}.cote-c:has(.dit-c) .legende-c{display:none}.dit-c{height:100%;padding:6px 10px;line-height:1.2;overflow-y:auto}.dit-c .btn{flex:none}
+  /* le pays garde sa forme ; large, il laisse à la légende la place qu’il ne prend pas */
+  .grande-c{--l:117px;--long:145px;grid-template-columns:minmax(0,1fr);gap:8px}.grande-c .pays-mini{height:auto;width:min(100%,calc((100vh - 126px - var(--l) - var(--ht) - var(--hb))*(var(--forme))));width:min(100%,calc((100dvh - 126px - var(--l) - var(--ht) - var(--hb))*(var(--forme))))}
+  .cote-c{gap:5px;height:clamp(var(--l),calc(100vh - 126px - var(--ht) - var(--hb) - (100vw - 60px)/(var(--forme))),var(--long));height:clamp(var(--l),calc(100dvh - 126px - var(--ht) - var(--hb) - (100vw - 60px)/(var(--forme))),var(--long));overflow:hidden}.cote-c>p{text-align:center;line-height:1.15}.cote-c:has(.dit-c) .legende-c{display:none}.dit-c{height:100%;padding:6px 10px;line-height:1.2;overflow-y:auto}.dit-c .btn{flex:none}
   .legende-c{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 10px;font-size:.84em}.legende-c li{gap:3px}.legende-c svg{width:23px;height:23px}.legende-c img{width:20px;height:20px}
 }
 /* téléphone étroit : la légende prend une ligne de plus, la carte la lui cède */
-@media (max-width:389px){.cote-c{height:141px}.grande-c .pays-mini{height:calc(100vh - 267px - var(--ht) - var(--hb));height:calc(100dvh - 267px - var(--ht) - var(--hb))}}
+@media (max-width:389px) and (max-aspect-ratio:1/1){.grande-c{--l:141px;--long:150px}}
 @media (max-height:480px) and (min-aspect-ratio:1/1){
   .grande-c{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
   .cadre-c{height:calc(100vh - 104px);height:calc(100dvh - 104px);overflow-y:auto;overscroll-behavior:contain;border-radius:6px;box-shadow:0 0 0 2px #7a5c2b,0 4px 18px #000a}
@@ -488,7 +490,10 @@ body:has(.hud.combat)>.avis,body:has(.hud.combat) .avis{bottom:calc(96px + var(-
 .alerte-assaut{display:flex;align-items:center;gap:8px;padding:7px 12px;color:#ffd9c9;border-color:#d98062;background:#4a1712ee;cursor:pointer;text-align:left}.alerte-assaut strong{color:#fff0c4}
 .bande-en-vue{display:flex;align-items:center;gap:6px 10px;padding:6px 12px;--t:40px;border-color:#d98062}.bande-en-vue .armee{display:flex;gap:3px;min-width:0;overflow-x:auto;scrollbar-width:none}
 .renfort{display:flex;align-items:center;gap:6px 9px;padding:8px 12px;--t:46px}.renfort>.doux{writing-mode:vertical-rl;rotate:180deg;font-size:.72em}
-.renfort .armee{display:flex}.renfort .btn{white-space:nowrap}.renfort .cout{flex-direction:column;align-items:flex-start;font-size:.84em;gap:0}
+.renfort .armee{display:flex;justify-content:safe center}.renfort .btn{white-space:nowrap}#quitter-cite{white-space:nowrap}
+@media (min-width:900px) and (max-width:1535px) and (min-height:600px){.cite-bas .renfort{min-width:0}.cite-bas .renfort>.doux{display:none}.cite-bas .renfort .armee{min-width:0;overflow-x:auto;scrollbar-width:none}.cite-bas .bande-en-vue{flex:none;flex-direction:column;align-items:flex-start;--t:32px}.cite-bas .garnisons{--t:47px}.cite-bas .renfort{--t:42px}}
+@media (min-width:900px) and (max-width:1340px) and (min-height:600px){.cite-bas .garnisons{--t:40px}.cite-bas .renfort{--t:36px}}
+.renfort .cout{flex-direction:column;align-items:flex-start;font-size:.84em;gap:0}
 .basse .devis h3{display:none}
 .ecu h4{color:#ffe3a0;font-size:1em}
 
@@ -695,8 +700,6 @@ body:has(.fiche) .presentations,body:has(.troupe) .presentations,body:has(.treso
 .r-points{display:flex;gap:3px;margin:0 auto}.r-points button{width:26px;height:34px;border:0;background:none;cursor:pointer;display:grid;place-items:center;padding:0}.r-points button::after{content:"";width:11px;height:11px;border-radius:50%;background:#5b5140;transition:.25s}.r-points button[aria-selected=true]::after{background:#ffd27a;box-shadow:0 0 12px #ffb84a;transform:scale(1.35)}
 [data-animations=reduites] .regle *{animation:none!important}
 .jour .medaillon{margin:0 auto 10px;display:block}
-/* quelqu'un annonce la semaine : la présentation des rivaux attend qu'il ait fini */
-body:has(.jour .medaillon) .presentations{visibility:hidden}
 .jour:has(.medaillon){animation-duration:4.5s}
 /* Mimi parle : une ombre douce derrière elle, qu’on la lise aussi sur l’herbe au soleil */
 .jour:has(.medaillon)>div{padding:44px 40px 60px;background:radial-gradient(closest-side,#0a0e15d9,#0a0e159e 55%,#0a0e1500)}.jour p{margin-inline:auto}

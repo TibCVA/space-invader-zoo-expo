@@ -174,22 +174,24 @@ export async function mondeDe(setup: GameSetup): Promise<WorldMap> {
   return construireMonde(setup.mapVersion, setup.seed);
 }
 
-/** La dernière partie finie et rangée : sa copie dort encore au serveur, et ne se reprend pas. */
-const CLEF_RANGEE = 'auvergne.partie.rangee';
-export function retenirRangee(emplacement: string | null): void {
+/** Les dernières parties finies et rangées : leur copie dort encore au serveur (il en garde trois), et ne se reprend pas. */
+const CLEF_RANGEES = 'auvergne.parties.rangees';
+const rangees = (): string[] => {
   try {
-    if (emplacement !== null) localStorage.setItem(CLEF_RANGEE, emplacement);
+    return (localStorage.getItem(CLEF_RANGEES) ?? '').split(' ').filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+export function retenirRangee(emplacement: string | null): void {
+  if (emplacement === null) return;
+  try {
+    localStorage.setItem(CLEF_RANGEES, [...rangees().filter((x) => x !== emplacement), emplacement].slice(-8).join(' '));
   } catch {
     /* Sans conséquence : elle se proposera encore. */
   }
 }
-export function dejaRangee(emplacement: string): boolean {
-  try {
-    return localStorage.getItem(CLEF_RANGEE) === emplacement;
-  } catch {
-    return false;
-  }
-}
+export const dejaRangee = (emplacement: string): boolean => rangees().includes(emplacement);
 
 /** Dernière partie ouverte, quand elle est en ligne : c'est elle que « Reprendre » rouvre. */
 const CLEF_EN_LIGNE = 'auvergne.partie.courante';

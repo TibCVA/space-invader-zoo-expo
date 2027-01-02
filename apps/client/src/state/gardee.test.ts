@@ -4,7 +4,7 @@ import { createGame, type GameSetup, type WorldMap } from '@auvergne/engine';
 import { bootstrapEngine } from '@auvergne/game';
 import { construireMonde } from '@auvergne/map/versions';
 import { setupDePapier } from '../online/serveur-de-papier.js';
-import { decrireEmplacement, ecrireLocal, garderLeMonde, mondeDe, partieReprenable } from './persistence.js';
+import { decrireEmplacement, dejaRangee, ecrireLocal, garderLeMonde, mondeDe, partieReprenable, retenirRangee } from './persistence.js';
 import { chargerPartie, dispatch, getState, reinitialiser, resteUnHumain } from './store.js';
 
 const setup: GameSetup = { ...setupDePapier() };
@@ -34,6 +34,12 @@ describe('la carte d’une partie solo', () => {
   });
   it('perdue et refaite depuis : on le dit, on n’ouvre pas une partie de travers', async () => {
     await expect(mondeDe({ ...setup, mapVersion: '1.0.0-forez' })).rejects.toThrow('ancienne carte');
+  });
+  it('finies et rangées, deux de suite : aucune ne se repropose', () => {
+    retenirRangee('auto-une');
+    retenirRangee('auto-deux');
+    retenirRangee(null);
+    expect(['auto-une', 'auto-deux', 'auto-trois'].map(dejaRangee)).toEqual([true, true, false]);
   });
   it('perdue mais inchangée : on la refait', async () => {
     expect((await mondeDe(setup)).objects.length).toBe(world.objects.length);

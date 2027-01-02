@@ -311,7 +311,7 @@ function bienfait(o: MapObject): string {
     case 'borne': return 'Une borne connue, et l’on voyage de l’une à l’autre pour quelques écus.';
     case 'sceau': return 'Un Sceau compte pour la victoire. On ne passe pas devant sans s’arrêter.';
     case 'maison_tresor': case 'banque': return 'De l’or, et des gens assis dessus.';
-    case 'source': return 'On y boit, et la magie revient.';
+    case 'source': return 'On y boit : la magie revient, et les jambes aussi.';
     case 'moulin': return 'Le meunier donne sa part, une fois par semaine.';
     case 'fontaine': return 'Elle porte chance, les jours où elle est de bonne humeur.';
     case 'demeure': return 'Des recrues y attendent, et il en revient chaque lundi.';

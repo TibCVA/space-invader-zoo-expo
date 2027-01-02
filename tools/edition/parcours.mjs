@@ -105,6 +105,7 @@ async function partie(tel) {
   await c.clic('#nouvelle-partie');
   await c.clic('#lancer-partie');
   exige(await c.enJeu(), '« New game », un bouton, et la carte est là');
+  exige(await c.voit('#presentations-vu', 30_000), 'les rivaux se présentent');
   await attendre(1500);
   const j = await c.jour();
   await c.rendre();

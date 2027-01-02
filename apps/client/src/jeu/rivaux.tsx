@@ -1,6 +1,6 @@
 /** Le premier matin, les présentations : contre qui l'on joue, où ils habitent, et que c'est l'ordinateur qui les mène. */
 import { useMemo, type ReactElement } from 'react';
-import { BASE_MOVEMENT, champDeMarche, regles, soireeDe, type GameState, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
+import { champDeMarche, regles, soireeDe, type GameState, type MapCoord, type PlayerId, type WorldMap } from '@auvergne/engine';
 import { useApp } from '../state/store.js';
 import { Bouton, couleurDe, imgHeros, style } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
@@ -21,7 +21,8 @@ function journees(g: GameState, moi: PlayerId, world: WorldMap): (at: MapCoord) 
   const cout = champDeMarche(world, g, h, g.players[moi]!.fog);
   return (at) => {
     const v = cout[at.row * world.cols + at.col]!;
-    return v < 0 ? null : Math.max(1, Math.round(v / BASE_MOVEMENT));
+    /* le compte du carnet de quêtes (`butsProches`) : ce qui reste à marcher aujourd'hui, puis des journées entières */
+    return v < 0 ? null : Math.max(1, Math.ceil(v <= h.movement ? 1 : 1 + (v - h.movement) / Math.max(1, h.movementMax)));
   };
 }
 

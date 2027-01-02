@@ -694,7 +694,7 @@ function BarreHeros({ g, monde, h, aMoi, chemin, ouvrir, telephone }: { g: GameS
   return (
     <div className="tuile barre-heros" id="barre-heros" ref={mesurerBarre}>
       {parole?.heros === h.uid ? <p key={parole.clef} className="parole" role="status">{parole.texte}</p> : null}
-      <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} onClick={() => toucherPortrait(h, true, () => ouvrir('heros'))} aide={<><strong>{d?.name}</strong><div className="petit">Un clic : la carte revient sur lui. Un second : sa fiche (I).</div></>} />
+      <Portrait heros={h.def} niveau={h.level} couleur={couleurDe(h.owner)} taille={66} onClick={() => toucherPortrait(h, true, () => ouvrir('heros'))} aide={<><strong>{d?.name}</strong><div className="petit">Un clic : la carte revient sur lui. Un second : sa fiche<span className="raccourci"> (I)</span>.</div></>} />
       <div className="qui">
         <h3>{d?.name}</h3>
         <div className="petit doux un-ligne">{d?.title}</div>
@@ -770,7 +770,7 @@ function FinDuTour({ g, moi, occupe, attente, table }: { g: GameState; moi: Play
               setDemande(true);
             } else finir();
           }}
-          {...bulle(<><strong>Fin du tour (E)</strong>Les autres maisons jouent, puis un nouveau jour se lève.</>)}
+          {...bulle(<><strong>Fin du tour<span className="raccourci"> (E)</span></strong>Les autres maisons jouent, puis un nouveau jour se lève.</>)}
         >
           <Icon name="sablier" size={38} />
           Fin du tour

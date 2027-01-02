@@ -160,7 +160,7 @@ export function Icone(p: { nom: string; /** peinture à montrer à la place du p
         <>
           <strong>
             {p.titre}
-            {p.touche ? ` (${p.touche})` : ''}
+            {p.touche ? <span className="raccourci">{` (${p.touche})`}</span> : null}
           </strong>
           {p.aide}
         </>,

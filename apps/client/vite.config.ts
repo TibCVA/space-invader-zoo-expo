@@ -5,8 +5,11 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
-// @ts-expect-error — un module JavaScript, sans déclaration : il ne sert qu'à fabriquer l'édition anglaise
-import { devancerLeCode, editionVite, IMAGES, PUBLIQUE } from '../../tools/edition/greffons.mjs';
+// @ts-expect-error — un module JavaScript, sans déclaration
+import { IMAGES, PUBLIQUE } from '../../tools/edition/drapeau.mjs';
+
+/* la traduction n'est lue que pour l'édition publique : une faute dedans n'arrête pas la construction de la famille */
+const { devancerLeCode, editionVite } = PUBLIQUE ? await import(new URL('../../tools/edition/greffons.mjs', import.meta.url).href) : ({} as Record<string, () => unknown>);
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
