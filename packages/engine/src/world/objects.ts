@@ -1821,7 +1821,7 @@ function visitMonolithe(
   /* deux héros ne tiennent pas sur le même barreau : celui d'en face doit d'abord s'écarter */
   const la = occupant(state, hero, jumeau.entrance);
   if (la) {
-    return [notice(hero.owner, `${heroName(la)} attend de l’autre côté, en plein ${descente ? 'sur l’échelle' : 'au pied de la pierre'}. ${la.owner === hero.owner ? 'Faites-lui faire un pas de côté.' : 'On ne passera pas à deux : revenez demain.'}`, 'warn')];
+    return [notice(hero.owner, `${heroName(la)} attend de l’autre côté, ${descente ? 'en plein sur l’échelle' : 'juste au pied de la pierre'}. ${la.owner === hero.owner ? 'Faites-lui faire un pas de côté.' : 'On ne passera pas à deux : revenez demain.'}`, 'warn')];
   }
   hero.at = { col: jumeau.entrance.col, row: jumeau.entrance.row };
   hero.path = null;

@@ -67,6 +67,23 @@ describe('un héros debout peut toujours être attaqué', () => {
     attaquables(x);
   });
 
+  it.each(['AVANT', 'ZAPRES'])('le vainqueur qui campe sur place ne bouge pas quand le vaincu (%s) rentre chez lui', (nom) => {
+    const g = structuredClone(base);
+    const v = de(g, 'P1');
+    const chemin = computePath(monde, g, v, { col: v.at.col, row: v.at.row + 2 }) ?? computePath(monde, g, v, { col: v.at.col + 2, row: v.at.row + 1 });
+    for (const t of Object.values(g.towns)) if (t.visitingHero === v.uid) t.visitingHero = null;
+    v.inTown = null;
+    /* en rase campagne, à deux pas de chez lui */
+    v.at = { ...chemin!.path[chemin!.path.length - 1]! };
+    const battu = ajouter(g, de(g, 'P2'), nom, v.at);
+    battu.downUntilTurn = g.turn + 1;
+    battu.army = battu.army.map(() => null);
+    const x = auMatin(g);
+    expect(x.heroes[v.uid]!.at).toEqual(v.at);
+    expect(x.heroes[nom]!.at).not.toEqual(v.at);
+    attaquables(x);
+  });
+
   it('une formule ne pose personne dans un mur, sur une porte ni sur quelqu’un, et ne coûte alors rien', () => {
     const g = structuredClone(base);
     const h = de(g, 'P1');

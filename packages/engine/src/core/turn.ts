@@ -462,21 +462,25 @@ function resetDaily(state: GameState, world: WorldMap, events: GameEvent[]): voi
     }
   }
 
+  /* Les vaincus du jour rentrent d'abord : tant qu'ils gisent là où ils sont tombés, ils feraient pousser d'un pas leur vainqueur, qui y campe. */
+  for (const uid of Object.keys(state.heroes).sort()) {
+    const hero = state.heroes[uid];
+    if (hero.downUntilTurn !== state.turn) continue;
+    hero.downUntilTurn = 0;
+    const cite = rentrerAuBercail(state, world, hero, events);
+    events.push({
+      type: 'Notice',
+      player: hero.owner,
+      text: `${content().HEROES[hero.def]?.name ?? uid} reprend du service${cite ? ` à ${cite}` : ''}, avec une petite escorte.`,
+      severity: 'warn',
+    });
+  }
+
   for (const uid of Object.keys(state.heroes).sort()) {
     const hero = state.heroes[uid];
     if (hero.downUntilTurn > state.turn) {
       hero.movement = 0;
       continue;
-    }
-    if (hero.downUntilTurn === state.turn) {
-      hero.downUntilTurn = 0;
-      const cite = rentrerAuBercail(state, world, hero, events);
-      events.push({
-        type: 'Notice',
-        player: hero.owner,
-        text: `${content().HEROES[hero.def]?.name ?? uid} reprend du service${cite ? ` à ${cite}` : ''}, avec une petite escorte.`,
-        severity: 'warn',
-      });
     }
     remettreDAplomb(state, world, hero);
     const stats = worldModule().heroStats(state, hero);
