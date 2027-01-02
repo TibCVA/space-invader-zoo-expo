@@ -429,7 +429,8 @@ export function executeMove(
     }
 
     // ── Rencontres ────────────────────────────────────────────────────────
-    if (blocker && blocker.owner !== hero.owner && blocker.inTown !== place?.uid) {
+    /* le maître des lieux posté à sa porte la défend avec ses murs : le battre, c'est prendre la cité */
+    if (blocker && blocker.owner !== hero.owner && blocker.inTown !== place?.uid && blocker.owner !== place?.owner) {
       events.push(...startCombatWith(state, world, hero, { hero: blocker }));
       combatStarted = true;
       stopped = `Rencontre avec un héros adverse.`;

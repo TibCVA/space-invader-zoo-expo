@@ -324,7 +324,12 @@ export class Terrain {
         /* sous terre une flaque n'a pas de ciel à refléter : ce qui y vit luit, au bord surtout */
         if(mare>.01){ float vie=bruits(vMonde.xz*1.7+uT*vec2(.05,.03)); totalEmissiveRadiance+=vec3(.015,.075,.09)*(mare*(.12+.5*smoothstep(.5,.78,vie))+mare*(1.-mare)*2.6); }` : ''}
         if(uSurvol.z>0.){ vec2 c=abs(vMonde.xz-uSurvol.xy-.5); float d=max(c.x,c.y); float q=length(max(c-.34,0.))-.1; float li=smoothstep(.05,.0,abs(q))*step(d,.6); totalEmissiveRadiance+=mix(vec3(1.,.8,.35),vec3(1.,.25,.15),uSurvol.w)*li*uSurvol.z*.9; }
-        if(uAnneau.w>.001){ vec2 q=vMonde.xz-uAnneau.xy; float d=length(q); float an=atan(q.y,q.x); float r=uAnneau.z*(1.+.05*sin(uT*3.)); float cr=smoothstep(.04,.012,abs(d-r)); float pt=smoothstep(.035,.012,abs(d-r*1.17))*step(.35,fract(an*2.546+uT*.35)); float in2=smoothstep(r,r*.55,d)*.0+smoothstep(r*.45,r,d)*step(d,r)*.22; totalEmissiveRadiance+=vec3(1.,.72,.25)*(cr*.85+pt*.6+in2*.5)*uAnneau.w; }
+        if(uAnneau.w>.001){ vec2 q=vMonde.xz-uAnneau.xy; float d=length(q), r=uAnneau.z*(1.+.025*sin(uT*2.4)); if(d<r*1.7){ float an=atan(q.y,q.x), bat=.86+.14*sin(uT*3.1); /* le cercle de celui qu'on mène : un trait de feu, des signes qui tournent autour, une étoile à huit branches dessous */
+          float f=smoothstep(.034,.008,abs(d-r))+smoothstep(.016,.004,abs(d-r*1.3))*.7+smoothstep(.014,.004,abs(d-r*.9))*.5; float t=fract(an*2.5465+uT*.22)-.5, n=floor(an*2.5465+uT*.22); float h=abs(d-r*1.15); f+=smoothstep(.06,.03,h)*(smoothstep(.1,.05,abs(t))*step(.5,fract(n*.5))+smoothstep(.07,.03,abs(abs(t)-.16))*step(fract(n*.5),.25))*.85;
+          #ifndef LEGER
+            float et=1.; for(int i=0;i<8;i++){ float a=float(i)*.7854+uT*.14; et=min(et,abs(dot(q,vec2(cos(a),sin(a)))-r*.383)); } f+=smoothstep(.014,.003,et)*smoothstep(r,r*.96,d)*.42;
+          #endif
+          float lueur=exp(-pow((d-r)/(r*.24),2.))*.34+smoothstep(r,0.,d)*.1; totalEmissiveRadiance+=(vec3(1.,.36,.035)*f*1.5+vec3(1.,.3,.03)*lueur*1.5)*bat*uAnneau.w; } }
         if(uGrille>.001){ vec2 g=abs(fract(vMonde.xz-.5)-.5); float l=smoothstep(.03,.0,min(g.x,g.y)); totalEmissiveRadiance+=vec3(.5,.45,.3)*l*uGrille*.22; }`,
     });
     for (let z = TUILE / 2; z < relief.rows + TUILE / 2; z += TUILE) for (let x = TUILE / 2; x < relief.cols + TUILE / 2; x += TUILE) this.tuiles.push({ x, z, niveaux: [], semis: null });

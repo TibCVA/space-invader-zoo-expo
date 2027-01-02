@@ -1,6 +1,5 @@
 /** Les étoffes des maisons : champ, galon et meuble brodé, peints une fois sur une seule image que se partagent tous les drapeaux. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BLASONS, LIN } from '../ui/blason.js';
 import { habiller, type Habit } from './communs.js';
 
@@ -62,21 +61,4 @@ export function teindre(m: THREE.InstancedMesh, n: number): THREE.InstancedBuffe
   const rangs = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
   m.geometry.setAttribute('aEtoffe', rangs);
   return rangs;
-}
-
-/** Un gonfanon de face, large de 1 et pendu à l'origine : trois pointes, bordé d'or. */
-export function geoGonfanon(): THREE.BufferGeometry {
-  const tracer = (marge: number, z: number): THREE.ShapeGeometry => {
-    const [x, h, b] = [0.5 + marge, marge, -1.16 - marge];
-    const s = new THREE.Shape([[-x, h], [x, h], [x, b], [0.34, b - 0.2], [0.17, b], [0, b - 0.26], [-0.17, b], [-0.34, b - 0.2], [-x, b]].map(([a, c]) => new THREE.Vector2(a, c)));
-    const g = new THREE.ShapeGeometry(s);
-    const [p, uv] = [g.attributes['position']!, g.attributes['uv']!];
-    for (let i = 0; i < p.count; i++) {
-      if (marge) uv.setXY(i, 0.99, 0.5);
-      else uv.setXY(i, COEUR + (p.getX(i) * H) / L, 0.5 + (p.getY(i) + 0.62) * 0.72);
-      p.setZ(i, z);
-    }
-    return g;
-  };
-  return mergeGeometries([tracer(0.09, -0.01), tracer(0, 0)])!;
 }

@@ -2,7 +2,7 @@
 import { etatsDe, lieuDuCombat } from '../logique/combat.js';
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
-import { SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, etageDe, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, segmentHexes, segmentOf, unitDef, isExplored } from '@auvergne/engine';
+import { SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, etageDe, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, segmentHexes, segmentOf, unitDef, unitHexes, isExplored } from '@auvergne/engine';
 import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, FactionId, GameState, HexCoord, MapObject, PlayerId, WorldMap } from '@auvergne/engine';
 import { clartesDeLave, laveDe, Nappe, SOUFFLES } from '../carte/antre.js';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
@@ -42,8 +42,9 @@ import { GESTE_SIMPLE, GESTES } from './sorts.js';
 import { loadSettings, motionDisabled } from '../landing/settings.js';
 
 export interface EvenementsCombat {
-  clic?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, bouton: number, x: number, y: number): void;
-  survol?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, x: number, y: number): void;
+  /** `mur` : la porte, le pan de mur ou la tour qu'on voit vraiment sous le doigt */
+  clic?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, bouton: number, x: number, y: number, mur: HexCoord | null): void;
+  survol?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, x: number, y: number, mur: HexCoord | null): void;
   /** `cote` : de -1 (à gauche) à 1 (à droite) */
   son?(s: SonCombat, volume: number, cote: number): void;
   journal?(e: CombatLogEntry): void;
@@ -61,6 +62,13 @@ export interface Rangement {
 
 type Ecart = readonly [x: number, y: number, z: number];
 
+/** Un ouvrage rendu transparent, le temps qu'une troupe se tienne derrière. */
+interface Voile {
+  k: number;
+  pieces: { mesh: THREE.Mesh; avant: THREE.Material; apres: THREE.Material }[];
+}
+const VOILE = 0.42;
+
 interface Pile {
   uid: string;
   camp: 0 | 1;
@@ -68,6 +76,8 @@ interface Pile {
   groupe: THREE.Group;
   fig: Troupe | null;
   hex: HexCoord;
+  /** une grande bête tient deux cases : celle de sa tête, et celle de derrière */
+  grande: boolean;
   cap: number;
   capVoulu: number;
   compte: number;
@@ -83,6 +93,8 @@ interface Pile {
   place?: Ecart;
   /** une autre troupe lui passe-t-elle devant ? */
   masquee?: boolean;
+  /** les ouvrages qui la cachent */
+  derriere?: readonly string[];
 }
 
 /** Vue couchée : assez basse pour que le champ ait de la profondeur, assez haute pour lire les cases. */
@@ -151,7 +163,7 @@ export class SceneCombat implements Tableau {
   actif = true;
   private readonly piles = new Map<string, Pile>();
   private readonly taches = new Set<(dt: number) => boolean>();
-  private readonly murs = new Map<string, { groupe: THREE.Object3D; etat: number; pied?: number }>();
+  private readonly murs = new Map<string, { groupe: THREE.Object3D; etat: number; pied?: number; voile?: Voile }>();
   private readonly effets: Effets;
   private readonly theatre: Theatre;
   private machine: Catapulte | null = null;
@@ -250,13 +262,13 @@ export class SceneCombat implements Tableau {
       {
         clic: (x, y, b) => {
           const c = this.cibler(x, y);
-          this.evenements.clic?.(c.h, c.u, c.p, b, x, y);
+          this.evenements.clic?.(c.h, c.u, c.p, b, x, y, c.mur);
         },
         survol: (x, y) => {
           const c = this.cibler(x, y);
-          this.evenements.survol?.(c.h, c.u, c.p, x, y);
+          this.evenements.survol?.(c.h, c.u, c.p, x, y, c.mur);
         },
-        quitter: () => this.evenements.survol?.(null, null, null, 0, 0),
+        quitter: () => this.evenements.survol?.(null, null, null, 0, 0, null),
         saisir: (x, y, doigt) => this.saisir(x, y, doigt),
         trainer: (x, y) => this.trainer(x, y),
         lacher: (pose) => this.lacher(pose),
@@ -490,6 +502,11 @@ export class SceneCombat implements Tableau {
     }
   }
 
+  /** Les ouvrages que la troupe en jeu peut frapper à la main, ce tour-ci : un cercle discret le dit. */
+  prenables(l: ReadonlySet<number>): void {
+    for (const { cases, e } of this.ouvrages) e.classList.toggle('prenable', cases.some((h) => l.has(hexKey(h))));
+  }
+
   /** On choisit ce que la catapulte abattra : chaque ouvrage debout se cercle. */
   pointer(oui: boolean): void {
     this.etiquettes.classList.toggle('pointage', oui);
@@ -497,6 +514,8 @@ export class SceneCombat implements Tableau {
 
   /** L'ouvrage debout le plus proche du doigt, à l'écran : un mur se touche par son faîte autant que par son pied. */
   ouvrageSous(x: number, y: number): HexCoord | null {
+    const vu = this.ouvrageVu(this.rayon(x, y));
+    if (vu) return vu.h;
     const r = this.moteur.canevas.getBoundingClientRect();
     let mieux: HexCoord | null = null;
     let d = 46;
@@ -527,13 +546,63 @@ export class SceneCombat implements Tableau {
     this.murs.set(clef, { groupe, etat });
   }
 
+  /** La pierre qui cache une troupe se laisse voir au travers : on n'attaque bien que ce qu'on voit. */
+  private devoiler(dt: number): void {
+    const voulus = new Set<string>();
+    for (const p of this.piles.values()) if (!p.morte) for (const k of p.derriere ?? []) voulus.add(k);
+    for (const [clef, m] of this.murs) {
+      const but = voulus.has(clef) && m.etat !== 2 ? VOILE : 1;
+      const v = m.voile;
+      if (!v && but === 1) continue;
+      if (!v) m.voile = { k: 1, pieces: [] };
+      const q = m.voile!;
+      if (!q.pieces.length) {
+        const doubles = new Map<THREE.Material, THREE.Material>();
+        m.groupe.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+          const d = doubles.get(mesh.material) ?? mesh.material.clone();
+          /* `clone` oublie l'habillage du jeu : lumière, mousse, neige */
+          [d.onBeforeCompile, d.customProgramCacheKey, d.transparent] = [mesh.material.onBeforeCompile, mesh.material.customProgramCacheKey, true];
+          doubles.set(mesh.material, d);
+          q.pieces.push({ mesh, avant: mesh.material, apres: d });
+          mesh.material = d;
+        });
+      }
+      q.k += THREE.MathUtils.clamp(but - q.k, -dt * 2.2, dt * 2.2);
+      for (const { apres } of q.pieces) apres.opacity = q.k;
+      if (q.k >= 1) this.refermer(m);
+    }
+  }
+
+  private refermer(m: { voile?: Voile }): void {
+    for (const { mesh, avant, apres } of m.voile?.pieces ?? []) {
+      mesh.material = avant;
+      apres.dispose();
+    }
+    delete m.voile;
+  }
+
+  /** Les ouvrages debout qui passent devant son corps. */
+  private couvertures(p: Pile): string[] {
+    const o = this.camera.position;
+    const haut = p.h * (p.fig?.groupe.scale.x ?? 1);
+    return [0.3, 0.7].flatMap((k) => {
+      const en = p.groupe.position.clone().setY(p.groupe.position.y + haut * k);
+      const loin = en.distanceTo(o);
+      return this.ouvragesVus(new THREE.Ray(o.clone(), en.sub(o).normalize())).flatMap((m) => (m.loin < loin ? [`${m.h.col},${m.h.row}`] : []));
+    });
+  }
+
   private libererOuvrage(groupe: THREE.Object3D): void {
     if (this.volumesDuCombat.delete(groupe)) groupe.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
   }
 
   private dresserMur(o: CombatObstacle): void {
     const clef = `${o.at.col},${o.at.row}`;
-    const vieux = this.murs.get(clef)?.groupe;
+    const ancien = this.murs.get(clef);
+    if (ancien) this.refermer(ancien);
+    const vieux = ancien?.groupe;
     vieux?.removeFromParent();
     const etat = o.state ?? 0;
     const m = o.kind === 'porte' ? this.place.porte(RANG, etat) : this.place.mur(RANG * 1.04, etat, o.at.row + 5);
@@ -593,6 +662,7 @@ export class SceneCombat implements Tableau {
       } else if (o.kind === 'tour' && o.state === 2 && m.etat !== 2) {
         /* abattue par la catapulte : elle ne tire plus, il faut que cela se voie */
         this.effets.fracasser(m.groupe.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 1);
+        this.refermer(m);
         m.groupe.removeFromParent();
         this.libererOuvrage(m.groupe);
         const ruine = this.place.mur(RANG, 2, o.at.row);
@@ -603,6 +673,7 @@ export class SceneCombat implements Tableau {
     const la = new Set(c.obstacles.map((o) => `${o.at.col},${o.at.row}`));
     for (const [k, m] of this.murs)
       if (!la.has(k)) {
+        this.refermer(m);
         m.groupe.removeFromParent();
         this.libererOuvrage(m.groupe);
         this.murs.delete(k);
@@ -674,9 +745,17 @@ export class SceneCombat implements Tableau {
 
   /* ───────────────── Piles ───────────────── */
 
+  /** Où se tient une troupe dont la tête est en `h` : au milieu de sa case, ou à cheval sur ses deux cases. */
+  private poste(p: { camp: 0 | 1; grande: boolean }, h: HexCoord): THREE.Vector3 {
+    const v = centreHex(h, this.y0);
+    if (p.grande) v.x += p.camp === 0 ? -PAS / 2 : PAS / 2;
+    return v;
+  }
+
   private async creerPile(u: CombatUnit): Promise<Pile> {
     const groupe = new THREE.Group();
-    groupe.position.copy(centreHex(u.at, this.y0));
+    const grande = unitHexes(u).length > 1;
+    groupe.position.copy(this.poste({ camp: u.side, grande }, u.at));
     this.scene.add(groupe);
     const e = document.createElement('div');
     e.className = 'pile';
@@ -686,7 +765,7 @@ export class SceneCombat implements Tableau {
     e.append(effectif, etats);
     this.etiquettes.append(e);
     const cap = u.side === 0 ? Math.PI / 2 : -Math.PI / 2;
-    const p: Pile = { uid: u.uid, camp: u.side, creature: u.creature, groupe, fig: null, hex: { ...u.at }, cap, capVoulu: cap, compte: u.count, etiquette: e, effectif, signes: etats, etats: '', traces: null, h: 0.6, morte: !u.alive };
+    const p: Pile = { uid: u.uid, camp: u.side, creature: u.creature, groupe, fig: null, hex: { ...u.at }, grande, cap, capVoulu: cap, compte: u.count, etiquette: e, effectif, signes: etats, etats: '', traces: null, h: 0.6, morte: !u.alive };
     if (p.morte) {
       e.style.display = 'none';
       groupe.visible = false;
@@ -753,7 +832,7 @@ export class SceneCombat implements Tableau {
       }
       if (p.hex.col !== u.at.col || p.hex.row !== u.at.row) {
         const de = p.groupe.position.clone();
-        const vers = centreHex(u.at, this.y0);
+        const vers = this.poste(p, u.at);
         p.hex = { ...u.at };
         const q = p;
         if (immediat) q.groupe.position.copy(vers);
@@ -986,7 +1065,7 @@ export class SceneCombat implements Tableau {
     if (!u) return;
     const vol = Boolean(unitDef(u).flying);
     const l = hexPath(this.combat, { ...u, at: p.hex }, vers) ?? hexLine(p.hex, vers);
-    const pts = l.map((h) => centreHex(h, this.y0));
+    const pts = l.map((h) => this.poste(p, h));
     if (pts.length < 2) return;
     pts[0] = p.groupe.position.clone();
     const courbe = new THREE.CatmullRomCurve3(vol ? [pts[0]!, pts[pts.length - 1]!] : pts, false, 'centripetal', 0.5);
@@ -1123,7 +1202,7 @@ export class SceneCombat implements Tableau {
     this.encaisser(c, a, degats, pertes);
     await geste;
     await this.tween(0.24, (k) => a.groupe.position.lerpVectors(vers, de, k));
-    a.groupe.position.copy(centreHex(a.hex, this.y0));
+    a.groupe.position.copy(this.poste(a, a.hex));
   }
 
   /** Chacun frappe à sa manière : la lame, la griffe, la charge, le poing de granit, le venin. */
@@ -1185,7 +1264,7 @@ export class SceneCombat implements Tableau {
     this.flotter(c, `−${degats}`, pertes > 0 ? `${pertes} ${pertes > 1 ? 'tombés' : 'tombé'}` : null, 'rouge');
     const de = c.groupe.position.clone();
     const r = de.clone().addScaledVector(sens, 0.09 + gros * 0.1).add(new THREE.Vector3(0, saut, 0));
-    void this.tween(0.1, (k) => c.groupe.position.lerpVectors(de, r, k)).then(() => this.tween(0.2 + saut * 0.6, (k) => c.groupe.position.lerpVectors(r, centreHex(c.hex, this.y0), k * k)));
+    void this.tween(0.1, (k) => c.groupe.position.lerpVectors(de, r, k)).then(() => this.tween(0.2 + saut * 0.6, (k) => c.groupe.position.lerpVectors(r, this.poste(c, c.hex), k * k)));
   }
 
   /* ───────────────── Sortilèges ───────────────── */
@@ -1335,7 +1414,7 @@ export class SceneCombat implements Tableau {
     }));
     const lieuDe = (uid: string): THREE.Vector3 | null => {
       const u = apres.units.find((x) => x.uid === uid);
-      return this.piles.get(uid)?.groupe.position.clone() ?? (u ? centreHex(u.at, this.y0) : null);
+      return this.piles.get(uid)?.groupe.position.clone() ?? (u ? this.poste({ camp: u.side, grande: unitHexes(u).length > 1 }, u.at) : null);
     };
     const loin = (uid: string): number => lieuDe(uid)?.distanceToSquared(main) ?? 0;
     touches.sort((a, b) => loin(a) - loin(b));
@@ -1361,7 +1440,7 @@ export class SceneCombat implements Tableau {
       const u = apres.units.find((x) => x.uid === uid);
       if (!p && u) {
         /* appelée par le sort, elle sort de la brume */
-        const q = centreHex(u.at, this.y0);
+        const q = this.poste({ camp: u.side, grande: unitHexes(u).length > 1 }, u.at);
         this.particules.emettre({ grain: 'fumee', en: q.clone().add(new THREE.Vector3(0, 0.25, 0)), nombre: 26, couleur: c[2], couleur2: 0x9aa58c, rayon: 0.3, vitesse: 0.4, vers: new THREE.Vector3(0, 0.3, 0), duree: 1.6, taille: 0.6 });
         f.fracasser(q, 0.35, 'ronces');
         p = await this.creerPile(u);
@@ -1388,7 +1467,7 @@ export class SceneCombat implements Tableau {
         if (m) this.mention(q, m, m.startsWith('+') ? 'vert' : 'bleu');
         else if (nom) this.mention(q, nom, 'bleu');
         if (!u || (q.hex.col === u.at.col && q.hex.row === u.at.row)) return;
-        const vers = centreHex(u.at, this.y0);
+        const vers = this.poste(q, u.at);
         q.hex = { ...u.at };
         await this.tween(0.5, (k) => {
           q.groupe.scale.setScalar(Math.abs(k * 2 - 1));
@@ -1479,21 +1558,47 @@ export class SceneCombat implements Tableau {
     return this.rayon(x, y).intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.y0), new THREE.Vector3());
   }
 
-  private cibler(x: number, y: number): { h: HexCoord | null; u: string | null; p: THREE.Vector3 | null } {
+  private readonly sonde = new THREE.Raycaster();
+  /** L'ouvrage debout que le doigt voit : le premier volume de porte, de mur ou de tour sur son rayon. */
+  private ouvrageVu(ray: THREE.Ray): { h: HexCoord; loin: number } | null {
+    return this.ouvragesVus(ray).reduce<{ h: HexCoord; loin: number } | null>((a, b) => (a && a.loin <= b.loin ? a : b), null);
+  }
+
+  private ouvragesVus(ray: THREE.Ray): { h: HexCoord; loin: number }[] {
+    const l: { h: HexCoord; loin: number }[] = [];
+    if (!this.combat.siege) return l;
+    this.sonde.ray.copy(ray);
+    for (const [clef, m] of this.murs) {
+      const [col, row] = clef.split(',').map(Number) as [number, number];
+      if (m.etat === 2 || (fortificationAt(this.combat, { col, row })?.state ?? 2) === 2) continue;
+      const t = this.sonde.intersectObject(m.groupe, true)[0];
+      if (t) l.push({ h: { col, row }, loin: t.distance });
+    }
+    return l;
+  }
+
+  /** Quand le doigt ne désigne personne : la troupe dont il touche tout de même l'aile, la corne ou la cape. */
+  frole: string | null = null;
+  private cibler(x: number, y: number): { h: HexCoord | null; u: string | null; p: THREE.Vector3 | null; mur: HexCoord | null } {
     const ray = this.rayon(x, y);
     const p = this.viser(x, y);
     const h = p ? hexDe(p.x, p.z) : null;
-    /* une troupe cachée derrière une autre se touche par son effectif, toujours à découvert */
+    /* une troupe se touche par son effectif, toujours à découvert : c'est lui qu'on lit, c'est lui qu'on vise */
     const r = this.moteur.canevas.getBoundingClientRect();
+    let etiquette: { q: Pile; d: number } | null = null;
     for (const q of this.piles.values()) {
-      const e = !q.morte && q.masquee && q.place ? this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position)) : null;
-      if (e && Math.abs(x - r.left - e.x) < 12 && Math.abs(y - r.top - e.y) < 10) return { h: q.hex, u: q.uid, p };
+      const e = !q.morte && q.place ? this.ecran(new THREE.Vector3(...q.place).add(q.groupe.position)) : null;
+      const [dx, dy] = e ? [Math.abs(x - r.left - e.x), Math.abs(y - r.top - e.y)] : [99, 99];
+      if (dx < 15 && dy < 11 && dx + dy < (etiquette?.d ?? 99)) etiquette = { q, d: dx + dy };
     }
+    this.frole = null;
+    if (etiquette) return { h: etiquette.q.hex, u: etiquette.q.uid, p, mur: null };
     let dessus: string | null = null;
     const touches: { q: Pile; loin: number }[] = [];
     for (const q of this.piles.values()) {
       if (q.morte) continue;
-      if (h && q.hex.col === h.col && q.hex.row === h.row) dessus = q.uid;
+      /* une grande bête se touche par ses deux cases */
+      if (h && q.hex.row === h.row && (q.hex.col === h.col || (q.grande && h.col === q.hex.col + (q.camp === 0 ? -1 : 1)))) dessus = q.uid;
       const loin = q.fig?.touche(ray) ?? null;
       if (loin !== null) touches.push({ q, loin });
     }
@@ -1503,10 +1608,13 @@ export class SceneCombat implements Tableau {
       .find(({ q, loin }) => {
         if (q.uid === dessus) return true;
         const { x, y, z } = ray.at(loin, new THREE.Vector3()).sub(q.groupe.position);
-        return Math.abs(x * Math.cos(vue.azimut) - z * Math.sin(vue.azimut)) <= PAS * 0.36 && !(dessus && y > q.h * 0.6);
+        return Math.abs(x * Math.cos(vue.azimut) - z * Math.sin(vue.azimut)) <= PAS * (q.grande && !dessus ? 0.8 : 0.36) && !(dessus && y > q.h * 0.6);
       });
-    const u = franc?.q.uid ?? dessus;
-    return { h: u ? this.piles.get(u)!.hex : h, u, p };
+    /* la pierre cache le sol derrière elle : le doigt y désigne le mur, pas la case ni la troupe de la cour */
+    const mur = this.ouvrageVu(ray);
+    const u = franc?.q.uid ?? (mur ? null : dessus);
+    this.frole = u || (mur && !(touches[0] && touches[0].loin < mur.loin)) ? null : (touches[0]?.q.uid ?? null);
+    return { h: u ? (u === dessus && !franc ? h : this.piles.get(u)!.hex) : h, u, p, mur: mur && !(franc && franc.loin < mur.loin) ? mur.h : null };
   }
 
   /* ───────────────── Ranger ses troupes ───────────────── */
@@ -1546,7 +1654,7 @@ export class SceneCombat implements Tableau {
     this.enMain = null;
     const h = pose && this.rangement && m.h && hexDistance(m.h, m.p.hex) > 0 ? m.h : null;
     const de = m.p.groupe.position.clone();
-    const vers = centreHex(h ?? m.p.hex, this.y0);
+    const vers = this.poste(m.p, h ?? m.p.hex);
     void this.tween(0.14, (k) => m.p.groupe.position.lerpVectors(de, vers, k));
     this.rangement?.poser(m.p.uid, h);
   }
@@ -1721,10 +1829,14 @@ export class SceneCombat implements Tableau {
       this.socles.poser(c.x, c.z + 0.02, PAS * 0.49, joue ? TOUR : this.tons[p.camp]!, joue ? 2 : this.vise?.uid === p.uid ? 1 : 0.85);
       if (p.fig) this.asseoir(p.fig, c, k, 1 / (1 + vol * 2.2));
       /* une troupe par image cherche sa place : l'œil n'y voit rien, le téléphone non plus */
-      if (!p.place || n++ === tour) [p.place, p.masquee] = [this.ou(p), this.couverte(p)];
+      if (!p.place || n++ === tour) {
+        [p.place, p.masquee] = [this.ou(p), this.couverte(p)];
+        if (this.combat.siege) p.derriere = this.couvertures(p);
+      }
       const q = this.ecran(new THREE.Vector3(...p.place).add(c));
       if (q) p.etiquette.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
     }
+    if (this.combat.siege) this.devoiler(dt);
     this.socles.fin();
     this.contacts.fin();
     this.particules.envoyer();

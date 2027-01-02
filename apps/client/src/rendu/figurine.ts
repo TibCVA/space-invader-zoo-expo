@@ -260,6 +260,8 @@ export interface Personnage {
   pieds(site: number): readonly (readonly [number, number, number, number])[];
   /** de combien son corps est tourné, s'il a une forme : son ombre le suit */
   readonly tournure?: number;
+  /** où est sa selle à cet instant, autour de ses pieds : on y plante son étendard */
+  readonly selle?: THREE.Vector3;
   jouer(g: Geste, surImpact?: () => void, vitesse?: number): Promise<void>;
   animer(dt: number): void;
   liberer(): void;

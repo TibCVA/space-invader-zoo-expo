@@ -762,6 +762,11 @@ export function applyCommand(state: GameState, cmd: Command, world: WorldMap): C
       hero.mana -= cost;
       const spellEvents = worldModule().castAdventureSpell(next, world, hero, cmd.spell, cmd.target);
       events.push(...spellEvents);
+      /* rien ne s'est passé : rien n'est dû */
+      if (spellEvents.length && spellEvents.every((e) => e.type === 'Notice' && e.severity === 'warn')) {
+        hero.mana += cost;
+        break;
+      }
       events.push({
         type: 'Notice',
         player,

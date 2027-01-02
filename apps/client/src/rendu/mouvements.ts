@@ -238,6 +238,16 @@ const MANIES: Readonly<Record<'bras' | 'pattes' | 'reptile', readonly Partition[
   ],
 };
 
+/** Un cavalier à l'arrêt : il scrute l'horizon, flatte sa bête, salue de ce qu'il tient ; et elle baisse la tête, gratte le sol, s'ébroue, se cabre un peu. */
+const AU_REPOS: readonly Partition[] = [
+  { 'chef.t': [[0, 0], [0.16, 0.7], [0.42, 0.7], [0.62, -0.6], [0.86, -0.6], [1, 0]], 'tronc.t': [[0, 0], [0.18, 0.22], [0.42, 0.22], [0.64, -0.18], [0.86, -0.18], [1, 0]], 'tete.t': [[0.2, 0], [0.4, 0.2], [0.7, -0.24], [1, 0]] },
+  { 'cou.p': [[0, 0], [0.25, 0.42], [0.72, 0.45], [1, 0]], 'cou2.p': [[0, 0], [0.25, 0.3], [0.72, 0.3], [1, 0]], 'tete.p': [[0, 0], [0.25, 0.1], [0.4, 0], [0.5, 0.14], [0.6, 0], [0.7, 0.14], [1, 0]], 'tronc.p': [[0, 0], [0.3, 0.12], [0.72, 0.12], [1, 0]], 'chef.p': [[0, 0], [0.3, 0.16], [0.7, 0.14], [1, 0]] },
+  { 'haut_d.r': [[0, 0], [0.25, -0.22], [0.6, -0.2], [0.85, 0]], 'haut_d.p': [[0, 0], [0.22, -0.55], [0.36, -0.4], [0.48, -0.6], [0.62, -0.5], [0.88, 0]], 'haut_g.p': [[0, 0], [0.22, -0.5], [0.36, -0.38], [0.48, -0.55], [0.62, -0.45], [0.88, 0]], 'tronc.p': [[0, 0], [0.25, -0.1], [0.62, -0.1], [0.9, 0]], 'chef.p': [[0, 0], [0.25, -0.12], [0.62, -0.1], [0.9, 0]], 'cou.p': [[0, 0], [0.3, -0.1], [0.62, -0.08], [1, 0]] },
+  { '>pied_ad.x': [[0, 0], [0.12, 0.06], [0.24, -0.05], [0.36, 0.06], [0.48, -0.05], [0.62, 0]], '>pied_ad.y': [[0, 0], [0.1, 0.08], [0.2, 0], [0.24, 0], [0.34, 0.08], [0.44, 0], [0.48, 0], [0.55, 0.03], [0.62, 0]], 'cou.p': [[0, 0], [0.15, 0.18], [0.5, 0.16], [1, 0]], 'chef.p': [[0.1, 0], [0.25, 0.2], [0.55, 0.18], [0.8, 0]] },
+  { 'cou.r': [[0.1, 0], [0.18, 0.2], [0.27, -0.2], [0.36, 0.18], [0.45, -0.14], [0.55, 0]], 'tete.r': [[0.12, 0], [0.21, 0.3], [0.3, -0.3], [0.39, 0.26], [0.48, -0.2], [0.58, 0]], 'chef.t': [[0.5, 0], [0.65, -0.4], [0.85, -0.4], [1, 0]] },
+  { 'bassin.p': [[0, 0], [0.08, 0.03], [0.26, -0.2], [0.42, -0.16], [0.56, 0.03], [0.7, 0]], 'bassin.y': [[0, 0], [0.08, -0.02], [0.26, 0.015], [0.56, -0.015], [0.7, 0]], 'cou.p': [[0, 0], [0.26, 0.12], [0.5, 0.1], [0.7, 0]], 'tronc.p': [[0, 0], [0.26, 0.22], [0.5, 0.12], [0.7, 0]], '>pied_ad.y': [[0.06, 0], [0.26, 0.2], [0.4, 0.14], [0.54, 0]], '>pied_ag.y': [[0.06, 0], [0.26, 0.24], [0.42, 0.15], [0.56, 0]], '>pied_ad.x': [[0.06, 0], [0.26, 0.04], [0.54, 0]], '>pied_ag.x': [[0.06, 0], [0.28, 0.07], [0.56, 0]] },
+];
+
 export type Allonge = 'marche' | 'trot' | 'galop' | 'vol' | 'rampe';
 /** Ce qui distingue une créature d'une autre de même bâti. */
 export interface Caractere {
@@ -250,6 +260,8 @@ export interface Caractere {
   readonly plane?: boolean;
   /** son visage nous regarde : il ne s'en détourne guère */
   readonly face?: boolean;
+  /** monté : à l'arrêt, sa bête se tient d'aplomb sur ses pattes, même si le peintre l'a saisie en plein galop ; et il a ses manies à lui */
+  readonly monte?: boolean;
 }
 
 export interface Instant {
@@ -400,8 +412,22 @@ export function mouvoir(c: Corps, car: Caractere, e: Instant): void {
   s.plier('machoire', (0.03 + 0.03 * souffle) * vie);
   const tour = e.t / MANIE;
   const [n, part] = [floor(tour), tour - floor(tour)];
-  const manies = MANIES[c.nature];
+  const manies = car.monte ? AU_REPOS : MANIES[c.nature];
   if (loisir > 0 && part > 0.62) jouerPartition(s, manies[abs(n * 7 + 3) % manies.length]!, (part - 0.62) / 0.38, loisir);
+
+  /* ── d'aplomb : le galop du peintre n'a lieu d'être qu'au galop ── */
+  const campe = car.monte ? (1 - e.marche) * vie : 0;
+  if (campe > 0) {
+    for (const p of c.pieds) {
+      const m = s.membres.get(p.nom)!;
+      /* une patte de chaque paire un peu en avant de l'autre : personne ne se tient au garde-à-vous */
+      const ou = ((p.nom.endsWith('d') ? 0.07 : -0.09) + (p.arriere ? -0.1 : 0.04)) * c.patte + p.long;
+      s.viser(p.nom, (ou - p.avance) * campe, (p.terre - m.repos[1] + (p.haut < 0.06 ? p.haut : 0)) * campe);
+      m.pique += p.repli * campe;
+      m.canon += p.replicanon * campe;
+    }
+    s.glisser('bassin', 0, c.monte * 0.85 * campe);
+  }
 
   /* ── les ailes ── */
   if (s.a('aile_d')) {

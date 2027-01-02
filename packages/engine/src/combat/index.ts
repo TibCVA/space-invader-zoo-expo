@@ -196,6 +196,7 @@ export {
 export {
   canCastSpell,
   castCombatSpell,
+  partenaireDEchange,
   raiseMagicWall,
   spellPowerOf,
   spellTargets,

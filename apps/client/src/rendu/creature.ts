@@ -76,10 +76,12 @@ export function lireForme(b: ArrayBuffer): Forme {
   return { g, plein, leger };
 }
 
+/** La matrice d'un point, mêlée de celles de ses os ; les cavaliers s'en servent aussi. */
+export const MEMBRE = /* glsl */ `mat3x4 membre(){ ivec4 k=ivec4(aOs+.5)*3; mat3x4 m=mat3x4(0.);
+  m+=mat3x4(uOs[k.x],uOs[k.x+1],uOs[k.x+2])*aPoids.x; if(aPoids.y>0.) m+=mat3x4(uOs[k.y],uOs[k.y+1],uOs[k.y+2])*aPoids.y; if(aPoids.z>0.) m+=mat3x4(uOs[k.z],uOs[k.z+1],uOs[k.z+2])*aPoids.z; if(aPoids.w>0.) m+=mat3x4(uOs[k.w],uOs[k.w+1],uOs[k.w+2])*aPoids.w; return m; }`;
 /** `aOs` arrive en flottants : quatre numéros d'os, quatre parts. */
 const DECL = /* glsl */ `attribute vec4 aSorte,aTeinte,aOs,aPoids; varying vec4 vSorte; varying vec3 vTeinte,vPris,vPose; uniform vec4 uOs[${OS_MAX * 3}]; uniform vec3 uRecul,uMince; uniform vec2 uGit;
-mat3x4 membre(){ ivec4 k=ivec4(aOs+.5)*3; mat3x4 m=mat3x4(0.);
-  m+=mat3x4(uOs[k.x],uOs[k.x+1],uOs[k.x+2])*aPoids.x; if(aPoids.y>0.) m+=mat3x4(uOs[k.y],uOs[k.y+1],uOs[k.y+2])*aPoids.y; if(aPoids.z>0.) m+=mat3x4(uOs[k.z],uOs[k.z+1],uOs[k.z+2])*aPoids.z; if(aPoids.w>0.) m+=mat3x4(uOs[k.w],uOs[k.w+1],uOs[k.w+2])*aPoids.w; return m; }`;
+${MEMBRE}`;
 const SOMMET = /* glsl */ `vSorte=aSorte; vTeinte=aTeinte.rgb*aTeinte.rgb;
 { mat3x4 mo=membre(); transformed=vec4(position,1.)*mo; transformed.xz-=uMince.xy*dot(transformed.xz,uMince.xy)*uMince.z; float yo=max(transformed.y,0.); transformed.y-=dot(transformed.xz,uRecul.xy)*uRecul.z*smoothstep(0.,.45,yo); transformed.xz+=uRecul.xy*yo; vPris=position; vPose=transformed;
   #ifndef SANS_NORMALE

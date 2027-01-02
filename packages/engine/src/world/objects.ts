@@ -59,6 +59,7 @@ import {
   sameCoord,
   regles,
 } from '../core/index.js';
+import { occupant } from '../core/aplomb.js';
 import { accrocherAventure, aventureIci, clefHonneur } from './aventures.js';
 import { retenirLesCites, sceneDeLaSemaine } from './dames.js';
 import { acquireArtifact, artifactDefOf } from './artifacts.js';
@@ -407,6 +408,7 @@ export function canUseBorne(
       reason: `Il faut ${BORNE_TUNING.costMovement} points de marche pour franchir la pierre.`,
     };
   }
+  if (occupant(state, hero, target.entrance)) return { ...base, from, to: target, reason: 'Quelqu’un se tient déjà au pied de cette borne.' };
   return { ...base, ok: true, from, to: target };
 }
 
@@ -1817,9 +1819,9 @@ function visitMonolithe(
   }
   const descente = jumeau.data.portail === true;
   /* deux héros ne tiennent pas sur le même barreau : celui d'en face doit d'abord s'écarter */
-  const occupant = descente ? Object.values(state.heroes).find((h) => h.uid !== hero.uid && h.downUntilTurn <= state.turn && sameCoord(h.at, jumeau.entrance)) : undefined;
-  if (occupant) {
-    return [notice(hero.owner, `${heroName(occupant)} attend de l’autre côté, en plein sur l’échelle. ${occupant.owner === hero.owner ? 'Faites-lui faire un pas de côté.' : 'On ne passera pas à deux : revenez demain.'}`, 'warn')];
+  const la = occupant(state, hero, jumeau.entrance);
+  if (la) {
+    return [notice(hero.owner, `${heroName(la)} attend de l’autre côté, en plein ${descente ? 'sur l’échelle' : 'au pied de la pierre'}. ${la.owner === hero.owner ? 'Faites-lui faire un pas de côté.' : 'On ne passera pas à deux : revenez demain.'}`, 'warn')];
   }
   hero.at = { col: jumeau.entrance.col, row: jumeau.entrance.row };
   hero.path = null;

@@ -32,9 +32,10 @@ import { addToArmy, canBuild, playerIncomeOf, prixDuChantier, stablesBonus, upke
 import { applyBuildingGrants } from './economy.js';
 import { entrerEnCite, ouvrirLaGuilde, rendreLesChambres } from './cites.js';
 import { preparerLesAssauts } from './assauts.js';
+import { caseLibre, remettreDAplomb } from './aplomb.js';
 import { recomputeVisibility, revealFog } from './fog.js';
 import { weekEventGrowthBp } from './fallback-world.js';
-import { applyBp, chebyshev, etageDe, isPassable, mergeDelta, RESOURCE_LABELS } from './util.js';
+import { applyBp, chebyshev, etageDe, mergeDelta, RESOURCE_LABELS } from './util.js';
 import { RESOURCE_KEYS } from '../types.js';
 
 /* ── Journal ────────────────────────────────────────────────────────────── */
@@ -443,19 +444,7 @@ export function rentrerAuBercail(state: GameState, world: WorldMap, hero: HeroIn
   const cite = cites[0];
   if (!cite) return null;
   /* Toutes les chambres sont prises : il attend devant la porte, sur la première case libre. */
-  const pris = new Set(Object.values(state.heroes).map((h) => `${h.at.col},${h.at.row}`));
-  for (const o of Object.values(state.objects)) if (!o.spent) pris.add(`${o.entrance.col},${o.entrance.row}`);
-  for (let r = 1; r <= 6; r++) {
-    for (let dr = -r; dr <= r; dr++) {
-      for (let dc = -r; dc <= r; dc++) {
-        const col = cite.at.col + dc;
-        const row = cite.at.row + dr;
-        if (Math.max(Math.abs(dc), Math.abs(dr)) !== r || !isPassable(world, col, row) || pris.has(`${col},${row}`)) continue;
-        hero.at = { col, row };
-        return cite.name;
-      }
-    }
-  }
+  hero.at = caseLibre(state, world, cite.at, hero) ?? hero.at;
   return cite.name;
 }
 
@@ -489,6 +478,7 @@ function resetDaily(state: GameState, world: WorldMap, events: GameEvent[]): voi
         severity: 'warn',
       });
     }
+    remettreDAplomb(state, world, hero);
     const stats = worldModule().heroStats(state, hero);
     hero.movementMax = stats.movementMax;
     hero.manaMax = stats.manaMax;

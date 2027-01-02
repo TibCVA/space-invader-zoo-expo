@@ -119,11 +119,16 @@ export const MONTURES: Record<HeroId, number> = {
   durolle: 0.92, // loutre géante
 };
 
+/**
+ * Un héros sur la carte, en cases : à peine plus haut que les compagnies qu'il croise, bien plus petit que les maisons. C'est son
+ * étendard et le cercle sous lui qui le font repérer, pas sa taille.
+ */
+const SUR_LA_CARTE = 1.22;
 /** La figure prêtée à qui n'a pas la sienne, et sa hauteur sur la carte. */
-const PRETEE: Record<FactionId, readonly [string, number]> = { granit: ['granit_t6_up', 1.66], ermitage: ['heros_ermitage', 1.56], fades: ['fades_t6', 1.66] };
+const PRETEE: Record<FactionId, readonly [string, number]> = { granit: ['granit_t6_up', 1.26], ermitage: ['heros_ermitage', 1.18], fades: ['fades_t6', 1.26] };
 /** La figure d'un héros monté : la sienne si elle est peinte, sinon celle de son clan. */
 export function cavalier(heros: HeroId, clan: FactionId, enBataille: boolean): { nom: string; morpho: Morphologie } {
   const nom = `heros_${heros}`;
-  const hauteur = nom in ANATOMIES ? (enBataille ? 1.36 : 1.62) * (MONTURES[heros] ?? 1) : enBataille ? 1.36 : PRETEE[clan][1];
+  const hauteur = nom in ANATOMIES ? (enBataille ? 1.36 : SUR_LA_CARTE) * (MONTURES[heros] ?? 1) : enBataille ? 1.36 : PRETEE[clan][1];
   return { nom: nom in ANATOMIES ? nom : PRETEE[clan][0], morpho: { allure: 'cavalier', hauteur } };
 }

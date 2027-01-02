@@ -7,6 +7,7 @@ import { CameraStrategie, brancherGestes } from './camera.js';
 import { Chantiers, fondre, oublier } from './chantier.js';
 import { aspectDe } from './cites.js';
 import { Effets } from './effets.js';
+import { Etendards } from './etendards.js';
 import { chargerFeuillage, uPercee, Vegetation } from './foret.js';
 import { lieu, type Lieu } from './lieux.js';
 import { hauteurPassage } from './ponts.js';
@@ -25,7 +26,7 @@ import { vetir, type FicheBatie } from '../rendu/batisse.js';
 import { cavalier, morphologie } from '../rendu/bestiaire.js';
 import { communs, faireFace, habiller, vue } from '../rendu/communs.js';
 import { Assise } from '../rendu/assise.js';
-import { enEtoffe, geoGonfanon, teindre } from '../rendu/etoffes.js';
+import { enEtoffe, teindre } from '../rendu/etoffes.js';
 import { Cavalier } from '../rendu/cavalier.js';
 import { Creature } from '../rendu/creature.js';
 import { PIXEL, type Personnage, type Troupe } from '../rendu/figurine.js';
@@ -158,6 +159,8 @@ interface Jeton {
   fig: Personnage | null;
   assise: Assise;
   at: MapCoord | null;
+  /** la case d'où il vient : un gardien, on l'aborde de ce côté-là */
+  de?: MapCoord | null;
   pos: THREE.Vector3;
   cap: number;
   enMarche: boolean;
@@ -168,7 +171,7 @@ interface Jeton {
 const HAUT = new THREE.Vector3(0, 1, 0);
 /** le cercle des compagnies qui barrent la route : brique sourde, le rouge vif est à celles qui attaquent */
 const HOSTILE = new THREE.Color(0x9a3a1c);
-const [MAT, PT, ECH, ORI, TON] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Color()];
+const [MAT, PT, ECH, TON] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Color()];
 const HEROS_MAX = 64;
 const BIAIS = new THREE.Quaternion().setFromAxisAngle(HAUT, 0.35);
 /** Ce qu'on ramasse en passant : une case libre suffit. */
@@ -177,6 +180,8 @@ const MENUS: ReadonlySet<MapObject['kind']> = new Set(['ressource', 'garde', 'co
 const FOYERS: Partial<Record<MapObject['kind'], readonly [number, number]>> = { ville: [1, 2.6], village: [0.8, 1.9], auberge: [0.9, 1.6], maison_tresor: [0.9, 2], demeure: [0.5, 1.3], moulin: [0.45, 1.2], mine: [0.4, 1.2], temple: [0.5, 1.3], sanctuaire: [0.45, 1.1], ecole: [0.5, 1.2], marche_noir: [0.6, 1.2], belvedere: [0.4, 1.2], cartographe: [0.5, 1.1], garde_frontiere: [0.6, 1.2], tente_clef: [0.6, 1.2], banque: [0.25, 1], caravane: [0.4, 0.9], sceau: [0.35, 1.1] };
 /** Où le héros s'arrête, depuis le centre du lieu : à côté de l'entrée, jamais devant ; derrière ce qu'il ramasse, face à qui garde. */
 const HALTES: Partial<Record<MapObject['kind'], readonly [number, number]>> = { ville: [1.5, 1.9], village: [1.2, 1.35], maison_tresor: [1.15, 1.05], coffre: [0.68, -0.4], artefact: [0.68, -0.4], garde: [1, 0.1] };
+/** Faute de mieux, tout autour de l'entrée : devant d'abord, derrière en dernier. */
+const VOISINES: readonly (readonly [number, number])[] = [[0, 1], [1, 1], [-1, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [0, -1]];
 
 /** Ce que soulèvent les sabots, terrain par terrain (indices du moteur). */
 type Foulee = Omit<Emission, 'en'>;
@@ -250,9 +255,8 @@ export class SceneAventure implements Tableau {
   private readonly brumeVal: Float32Array;
   private readonly brumeTex: THREE.DataTexture;
   private brumeReste = 0;
-  /** le gonfanon de chaque maison au-dessus de ses héros ; celui qu'on mène en a un plus grand, qui danse */
-  private readonly gonfanons = new THREE.InstancedMesh(geoGonfanon(), enEtoffe(new THREE.MeshBasicMaterial({ toneMapped: false })), HEROS_MAX);
-  private readonly armes = teindre(this.gonfanons, HEROS_MAX);
+  /** chaque héros porte l'étendard de sa maison, planté à sa selle : on le voit de loin, et il dit à qui l'on a affaire */
+  private readonly etendards = new Etendards(HEROS_MAX);
   private readonly trace: Trace;
   private readonly pastilles: Pastilles;
   private readonly serres: ReadonlyMap<ObjectUid, number>;
@@ -324,9 +328,7 @@ export class SceneAventure implements Tableau {
     this.foyers = new Nappe(monde.cols, monde.rows);
 
     /* repères de sélection */
-    this.gonfanons.count = 0;
-    this.gonfanons.frustumCulled = false;
-    this.scene.add(this.gonfanons);
+    this.scene.add(this.etendards.groupe);
 
     this.trace = new Trace(2 * (monde.cols + monde.rows), (x, z) => this.hauteurMarche(x, z));
     this.scene.add(this.trace.groupe);
@@ -559,9 +561,23 @@ export class SceneAventure implements Tableau {
       boite.max.set(c.x + r, c.y + h, c.z + r);
       return ray.intersectBox(boite, t) ? t.distanceTo(ray.origin) : Infinity;
     };
+    /* un cavalier se touche partout où on le voit, drapeau compris, et un doigt est plus large qu'un cheval */
+    const bord = this.moteur.canevas.getBoundingClientRect();
+    const ici = new THREE.Vector2(x - bord.left, y - bord.top);
     for (const [uid, j] of this.jetons) {
       if (!j.groupe.visible) continue;
-      const d = essai(j.groupe.position, 0.4, 1.2);
+      const c = j.groupe.position;
+      let d = essai(c, 0.4, 1.2);
+      const vu = this.etendards.silhouette(uid);
+      /* celui qu'on mène ne prend que sa case : sinon son drapeau gênerait ses propres pas */
+      if (d === Infinity && vu && uid !== this.selection && c.distanceTo(this.cam.cible) < 60) {
+        const [a, b, f] = [c, vu.tete, vu.drap].map((q) => this.surEcran(q));
+        if (a && b && f) {
+          const large = Math.max(16, a.distanceTo(b) * 0.42);
+          const t = THREE.MathUtils.clamp(ici.clone().sub(a).dot(b.clone().sub(a)) / Math.max(1, a.distanceToSquared(b)), 0, 1);
+          if (ici.distanceTo(a.clone().lerp(b, t)) < large || ici.distanceTo(f) < Math.max(12, large * 0.7)) d = c.distanceTo(ray.origin) - 0.4;
+        }
+      }
       if (d < mieux) {
         mieux = d;
         heros = e.heroes[uid] ?? null;
@@ -586,7 +602,16 @@ export class SceneAventure implements Tableau {
     if (c.col < 0 || c.row < 0 || c.col >= this.monde.cols || c.row >= this.monde.rows) return null;
     const uid = this.parCase.get(c.row * this.monde.cols + c.col);
     const h = Object.values(e.heroes).find((q) => q.at.col === c.col && q.at.row === c.row && this.jetons.get(q.uid)?.groupe.visible) ?? null;
-    return { case: c, objet: uid && this.poses.get(uid)?.groupe.visible ? (e.objects[uid] ?? null) : null, heros: h };
+    const lieu = uid && this.poses.get(uid)?.groupe.visible ? (e.objects[uid] ?? null) : null;
+    /* toucher les murs d'un lieu, c'est vouloir y entrer : on vise sa porte, jamais la pierre, où aucun chemin ne mène */
+    return { case: lieu && !h && lieu.kind !== 'obstacle' ? lieu.entrance : c, objet: lieu, heros: h };
+  }
+
+  /** Le même, mesuré depuis le coin de la carte. */
+  private surEcran(p: THREE.Vector3): THREE.Vector2 | null {
+    const v = p.clone().project(this.camera);
+    const { width, height } = this.moteur.canevas.getBoundingClientRect();
+    return v.z > 1 ? null : new THREE.Vector2(((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height);
   }
 
   /** Position écran d'un point du monde, ou null s'il est derrière la caméra. */
@@ -1081,6 +1106,7 @@ export class SceneAventure implements Tableau {
         j.assise.liberer();
         j.groupe.removeFromParent();
         this.jetons.delete(uid);
+        this.etendards.oublier(uid);
       }
     for (const h of Object.values(g.heroes)) {
       let j = this.jetons.get(h.uid);
@@ -1090,7 +1116,7 @@ export class SceneAventure implements Tableau {
         const assise = new Assise((x, z) => this.hauteurMarche(x, z), maison);
         groupe.add(assise.mesh);
         this.scene.add(groupe);
-        j = { groupe, fig: null, assise, at: null, pos: new THREE.Vector3(), cap: 0.5, enMarche: false, couleur: maison };
+        j = { groupe, fig: null, assise, at: null, pos: new THREE.Vector3(), cap: 1, enMarche: false, couleur: maison };
         this.jetons.set(h.uid, j);
         const jet = j;
         const faction = g.players[h.owner]?.faction ?? 'granit';
@@ -1106,11 +1132,11 @@ export class SceneAventure implements Tableau {
         }).catch(() => undefined);
       }
       if (!j.enMarche) {
-        if (!j.at || !sameCoord(j.at, h.at)) {
-          j.pos.copy(this.appui(h.at, j.at));
-          j.at = h.at;
-          j.groupe.position.copy(j.pos);
-        }
+        const ailleurs = !j.at || !sameCoord(j.at, h.at);
+        if (ailleurs) [j.de, j.at] = [j.at, h.at];
+        /* la garde battue, le coffre vidé : il n'a plus de raison de se tenir à côté, il glisse sur sa case */
+        j.pos.copy(this.appui(h.at, j.de ?? null, true, h.uid));
+        if (ailleurs) j.groupe.position.copy(j.pos);
       }
       const i = h.at.row * this.monde.cols + h.at.col;
       const visible = h.downUntilTurn <= g.turn && (h.owner === vu || this.brumeCible[i * 2 + 1]! > 0);
@@ -1123,37 +1149,45 @@ export class SceneAventure implements Tableau {
   }
 
   choisir(uid: HeroUid | null, centrer = false): void {
-    this.selection = uid;
     const j = uid ? this.jetons.get(uid) : null;
+    /* on l'appelle : sa monture se cabre */
+    if (uid !== this.selection && j?.fig && !j.enMarche) void j.fig.jouer('joie');
+    this.selection = uid;
     if (j && centrer) void this.cam.voler(j.groupe.position.x, j.groupe.position.z);
   }
 
   /** Où se tient un héros dans sa case : au bord du seuil, pour qu'on voie le lieu et sa porte. */
-  private appui(c: MapCoord, de: MapCoord | null, halte = true): THREE.Vector3 {
+  private appui(c: MapCoord, de: MapCoord | null, halte = true, qui?: HeroUid): THREE.Vector3 {
     const q = this.poseEn(c);
     const ecart = q && HALTES[q.objet.kind];
     if (!q || (MENUS.has(q.objet.kind) && !(ecart && halte))) return this.point(c);
     const o = q.groupe.position;
     const [dx, dz] = ecart ?? [0.95, 0.5];
-    let x = halte ? 0 : c.col + 0.5;
-    const z = o.z + dz;
-    if (halte) {
-      const libre = (cote: number): boolean => {
-        const [a, b] = [Math.floor(o.x + cote * dx), Math.floor(z)];
-        const i = b * this.monde.cols + a;
-        const u = this.parCase.get(i);
-        return this.monde.terrain[i] !== 7 && this.monde.terrain[i] !== 8 && (!u || u === q.objet.uid);
-      };
-      /* le drapeau flotte à gauche, la garde veille à droite ; un gardien, on l'aborde du côté d'où l'on vient */
-      const cote = q.objet.kind === 'garde' ? (de && de.col > c.col ? 1 : -1) : q.figurine || (!q.lieu.drapeau && de && de.col < c.col) ? -1 : 1;
-      x = o.x + dx * (libre(cote) || !libre(-cote) ? cote : -cote);
-    }
-    return new THREE.Vector3(x, this.hauteurMarche(x, z), z);
+    const la = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, this.hauteurMarche(x, z), z);
+    if (!halte) return la(c.col + 0.5, o.z + dz);
+    /* jamais dans un rocher, dans l'eau, dans le lieu d'à côté ni sur quelqu'un : on le croirait coincé hors de la carte */
+    const libre = (x: number, z: number): boolean => {
+      const [col, row] = [Math.floor(x), Math.floor(z)];
+      const i = row * this.monde.cols + col;
+      const u = this.parCase.get(i);
+      if (col < 0 || row < 0 || col >= this.monde.cols || row >= this.monde.rows || !isPassableIndex(this.monde, i) || (u && u !== q.objet.uid)) return false;
+      for (const [uid, j] of this.jetons) if (uid !== qui && j.groupe.visible && j.at && !sameCoord(j.at, c) && j.at.col === col && j.at.row === row) return false;
+      return true;
+    };
+    /* le drapeau flotte à gauche, la garde veille à droite ; un gardien, on l'aborde du côté d'où l'on vient */
+    const cote = q.objet.kind === 'garde' ? (de && de.col > c.col ? 1 : -1) : q.figurine || (!q.lieu.drapeau && de && de.col < c.col) ? -1 : 1;
+    const places: [number, number][] = [
+      [o.x + cote * dx, o.z + dz],
+      [o.x - cote * dx, o.z + dz],
+      ...VOISINES.map(([a, b]): [number, number] => [c.col + 0.5 + a * 0.85, c.row + 0.5 + b * 0.85]),
+    ];
+    const [x, z] = places.find((k) => libre(...k)) ?? [c.col + 0.5, c.row + 0.5];
+    return la(x, z);
   }
 
   /** Un rival ne se montre que là où l'on voit ; les nôtres, toujours. */
   private paraitre(uid: HeroUid, j: Jeton): boolean {
-    const { x, z } = j.groupe.position;
+    const { x, z } = j.enMarche || !j.at ? j.groupe.position : { x: j.at.col, z: j.at.row };
     return (j.groupe.visible = this.etat?.heroes[uid]?.owner === this.vu || this.brumeCible[(Math.floor(z) * this.monde.cols + Math.floor(x)) * 2 + 1]! > 0);
   }
 
@@ -1161,8 +1195,8 @@ export class SceneAventure implements Tableau {
   deplacer(uid: HeroUid, c: MapCoord): void {
     const j = this.jetons.get(uid);
     if (!j || j.enMarche) return;
-    j.pos.copy(this.appui(c, j.at));
-    j.at = c;
+    [j.de, j.at] = [j.at, c];
+    j.pos.copy(this.appui(c, j.de ?? null, true, uid));
     j.groupe.position.copy(j.pos);
     this.paraitre(uid, j);
   }
@@ -1173,7 +1207,7 @@ export class SceneAventure implements Tableau {
     if (!j || !chemin.length) return;
     const fin = chemin[chemin.length - 1]!;
     if (j.at && chemin.length === 1 && chebyshev(j.at, fin) > 1) return this.passer(uid, j, fin, o);
-    const pts = [j.groupe.position.clone(), ...chemin.map((c, i) => this.appui(c, chemin[i - 1] ?? j.at, i === chemin.length - 1))];
+    const pts = [j.groupe.position.clone(), ...chemin.map((c, i) => this.appui(c, chemin[i - 1] ?? j.at, i === chemin.length - 1, uid))];
     j.enMarche = true;
     if (j.fig) {
       j.fig.marche = true;
@@ -1224,6 +1258,7 @@ export class SceneAventure implements Tableau {
       });
     });
     j.enMarche = false;
+    j.de = chemin[n - 2] ?? j.at;
     j.at = fin;
     j.pos.copy(pts[pts.length - 1]!);
     /* il fait face à la porte */
@@ -1247,7 +1282,7 @@ export class SceneAventure implements Tableau {
   /** Borne, monolithe ou sort : on disparaît ici, on reparaît là-bas. */
   private async passer(uid: HeroUid, j: Jeton, c: MapCoord, o: Marche): Promise<void> {
     const g = j.groupe;
-    const vers = this.appui(c, null);
+    const vers = this.appui(c, null, true, uid);
     const teinte = this.magie ?? PASSAGE;
     this.magie = null;
     j.enMarche = true;
@@ -1614,7 +1649,6 @@ export class SceneAventure implements Tableau {
       }
       if (communs.uVent.value > 1.5 && this.brumeCible[(Math.floor(cible.z) * this.monde.cols + Math.floor(cible.x)) * 2]) this.particules.emettre({ grain: 'feuille', en: cible.clone().add(new THREE.Vector3((Math.random() - 0.7) * 14, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 12)), nombre: 1, couleur: 0xc9822e, couleur2: 0x8a9a3c, vers: new THREE.Vector3(2.4, -0.2, 0.5), duree: 4, taille: 0.1 });
     }
-    let n = 0;
     for (const [uid, j] of this.jetons) {
       if (!j.groupe.visible) continue;
       if (!j.enMarche && j.groupe.position.distanceToSquared(j.pos) > 1e-5) j.groupe.position.lerp(j.pos, Math.min(1, dt * 5));
@@ -1629,19 +1663,12 @@ export class SceneAventure implements Tableau {
       if (j.fig) j.assise.poser(j.fig, j.groupe, vue.azimut, site);
       if (choisi) {
         const p = j.groupe.position;
-        this.terrain.uAnneau.value.set(p.x, p.z, 0.62, 1);
-        communs.uTorche.value.set(p.x + 0.35, p.y + 0.95, p.z + 0.55, a.nuit * 0.85);
+        this.terrain.uAnneau.value.set(p.x, p.z, 0.66, 1);
+        communs.uTorche.value.set(p.x + 0.3, p.y + 0.7, p.z + 0.5, a.nuit * 0.85);
       }
-      if (n < HEROS_MAX) {
-        const [p, t] = [j.groupe.position, choisi ? 0.42 : 0.28];
-        ORI.setFromAxisAngle(HAUT, vue.azimut + (choisi ? Math.sin(temps * 1.7) * 0.22 : 0));
-        MAT.compose(PT.set(p.x, p.y + 1.86 + t * 1.42 + (choisi ? Math.sin(temps * 3) * 0.06 : 0), p.z), ORI, ECH.set(t, t, t));
-        this.gonfanons.setMatrixAt(n, MAT);
-        this.armes.setX(n++, rangDuBlason(this.etat?.heroes[uid]?.owner));
-      }
+      this.etendards.porter(uid, j.groupe, j.cap, j.fig, j.enMarche, choisi, rangDuBlason(this.etat?.heroes[uid]?.owner), dt);
     }
-    this.gonfanons.count = n;
-    this.gonfanons.instanceMatrix.needsUpdate = this.armes.needsUpdate = true;
+    this.etendards.montrer();
     const sel = this.selection ? this.jetons.get(this.selection) : null;
     if (sel) uPercee.value.set(sel.groupe.position.x, sel.groupe.position.z, 1, 0);
     else {
@@ -1672,6 +1699,7 @@ export class SceneAventure implements Tableau {
       j.fig?.liberer();
       j.assise.liberer();
     }
+    this.etendards.liberer();
     this.terrain.liberer();
     this.foret.liberer();
     this.particules.liberer();

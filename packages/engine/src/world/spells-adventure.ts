@@ -16,6 +16,7 @@
  * en français, tout ce qui n'a pas de sens (cible manquante, gué trop large,
  * borne inconnue) et le noyau enregistre le refus dans le journal.
  */
+import { occupant, refusDArrivee } from '../core/aplomb.js';
 import {
   type CreatureId,
   type GameEvent,
@@ -323,7 +324,9 @@ function applyMovement(
   // Gué : les sorts de marche de l'école des Sources ouvrent un passage.
   if (target && def.school === ADVENTURE_SPELL_TUNING.fordSchool) {
     const ford = checkFord(world, hero, target);
-    if (ford.ok && ford.landing) {
+    const refus = ford.ok ? refusDArrivee(state, world, hero, target) : null;
+    if (refus) events.push(notice(hero.owner, `${def.name} — ${refus}.`, 'warn'));
+    if (ford.ok && ford.landing && !refus) {
       hero.at = { col: ford.landing.col, row: ford.landing.row };
       hero.path = null;
       quitterCite(state, hero);
@@ -437,6 +440,10 @@ function applyTeleport(
       ];
     }
   }
+
+  /* au pied d'une pierre, seul quelqu'un peut gêner */
+  const refus = throughStones ? (occupant(state, hero, target) ? 'quelqu’un s’y tient déjà' : null) : refusDArrivee(state, world, hero, target);
+  if (refus) return [notice(hero.owner, `${def.name} — ${refus}.`, 'warn')];
 
   hero.at = { col: target.col, row: target.row };
   hero.path = null;

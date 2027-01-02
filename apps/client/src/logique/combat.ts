@@ -1,5 +1,5 @@
 /** Lecture du combat pour l'écran : rien n'est recalculé, tout vient du moteur. */
-import { FX, activeUnit, attackAngle, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, hexDistance, hexKey, livingUnits, neighbors, reachableAttackHexes, reachableHexes, tireurColle, unitDef, unitLabel } from '@auvergne/engine';
+import { FX, activeUnit, attackAngle, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, hexDistance, hexKey, keyToHex, fortificationAt, livingUnits, neighbors, reachableAttackHexes, reachableHexes, reachMap, tireurColle, unitDef, unitHexes, unitLabel, unitsAdjacent } from '@auvergne/engine';
 import type { AttackAngle, CombatAction, CombatState, CombatUnit, GameState, HexCoord, PlayerId, MapCoord, WorldMap } from '@auvergne/engine';
 
 export type Camp = 0 | 1;
@@ -30,23 +30,65 @@ export interface Approche {
   at: HexCoord;
   cout: number;
   angle: AttackAngle;
+  /** au contact par la seconde case d'une grande bête : un coup possible, jamais celui qu'on propose s'il y en a un autre */
+  croupe?: true;
 }
 
 /** Toutes les cases d'où l'on peut frapper la cible, de la moins chère à la plus lointaine. */
 export function approches(c: CombatState, u: CombatUnit, cible: CombatUnit): Approche[] {
   if (hasEffect(u, FX.blind)) return [];
-  return reachableAttackHexes(c, u, cible).map(({ at, cost }) => ({ at, cout: cost, angle: attackAngle(cible.at, cible.facing, at) }));
+  const l: Approche[] = reachableAttackHexes(c, u, cible).map(({ at, cost }) => ({ at, cout: cost, angle: attackAngle(cible.at, cible.facing, at) }));
+  if (unitHexes(u).length < 2) return l;
+  const vues = new Set(l.map((a) => hexKey(a.at)));
+  for (const [k, { cost }] of reachMap(c, u)) {
+    const at = keyToHex(k);
+    if (!vues.has(k) && unitsAdjacent({ ...u, at }, cible)) l.push({ at, cout: cost, angle: attackAngle(cible.at, cible.facing, at), croupe: true });
+  }
+  return l;
 }
 
 const RANG: Record<AttackAngle, number> = { face: 0, flanc: 1, dos: 2 };
 export function meilleureApproche(l: readonly Approche[]): Approche | null {
   let m: Approche | null = null;
-  for (const a of l) if (!m || a.cout < m.cout || (a.cout === m.cout && RANG[a.angle] > RANG[m.angle])) m = a;
+  const francs = l.filter((a) => !a.croupe);
+  for (const a of francs.length ? francs : l) if (!m || a.cout < m.cout || (a.cout === m.cout && RANG[a.angle] > RANG[m.angle])) m = a;
   return m;
 }
 
 export function peutTirer(c: CombatState, u: CombatUnit, cible: CombatUnit): boolean {
   return unitDef(u).shooter === true && u.shots > 0 && hexDistance(u.at, cible.at) > 1 && !hasEffect(u, FX.blind) && !tireurColle(c, u) && canBeShotAt(c, u, cible);
+}
+
+/** Pourquoi cette troupe ne peut pas s'en prendre à celle-ci : la vraie raison, et ce qu'on peut y faire. */
+export function refusDAttaque(c: CombatState, u: CombatUnit, cible: CombatUnit): string {
+  const nom = unitLabel(u);
+  if (hasEffect(u, FX.blind)) return `${nom} : sa vue est brouillée, elle ne peut frapper personne ce tour-ci.`;
+  if (tirEmpeche(c, u)) return `${nom} : impossible de tirer, un ennemi est au contact.`;
+  if (unitDef(u).shooter && u.shots > 0 && !canBeShotAt(c, u, cible)) return `${unitLabel(cible)} : camouflée. Approchez un tireur à six cases, ou envoyez une troupe au contact.`;
+  const d = unitDef(u);
+  const passe = d.flying || d.abilities.some((a) => a.kind === 'burrow') || c.obstacles.some((o) => (o.kind === 'porte' || o.kind === 'mur') && o.state === 2);
+  if (c.siege && u.side === 0 && !passe) return 'Les murs sont encore debout. Abattez d’abord la porte : touchez-la quand une troupe peut l’atteindre.';
+  if (c.siege && u.side === 0) return `Hors d’atteinte ce tour-ci pour ${nom} : trop loin, ou murs et tours tout autour. Un tireur ou un sort la touchera.`;
+  return `Hors d’atteinte ce tour-ci pour ${nom}.`;
+}
+
+/** Les ouvrages que cette troupe peut frapper à la main ce tour-ci, et d'où. L'assiégé n'abat pas ses propres murs. */
+export function mursPrenables(c: CombatState, u: CombatUnit): Map<number, HexCoord> {
+  const out = new Map<number, HexCoord>();
+  if (!c.siege || u.side !== 0 || hasEffect(u, FX.blind)) return out;
+  const la = [u.at, ...reachableHexes(c, u)];
+  for (const o of c.obstacles) {
+    if (fortificationAt(c, o.at) !== o || o.state === 2) continue;
+    let d = Infinity;
+    for (const h of la) {
+      const e = hexDistance(h, o.at) === 1 ? hexDistance(u.at, h) : Infinity;
+      if (e < d) {
+        d = e;
+        out.set(hexKey(o.at), h);
+      }
+    }
+  }
+  return out;
 }
 
 /** Elle aurait de quoi tirer, mais un ennemi la serre de trop près : elle ne peut plus que frapper. Aveuglée, elle ne peut ni l'un ni l'autre. */

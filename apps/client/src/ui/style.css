@@ -281,6 +281,7 @@ a{color:#ffd879}
 /* chaque ouvrage debout offre une cible large comme le doigt */
 .pointage .ouvrage::before{content:'';position:absolute;left:50%;top:50%;width:38px;height:38px;translate:-50% -50%;border:2px dashed #ff9d6a;border-radius:50%;background:#ff5a2a2e;animation:mire 1.4s ease-in-out infinite}.pointage .ouvrage.mire::before{border-style:solid;border-color:#ffd77a;background:#ffc84a40}.pointage .pile{opacity:.35}
 @keyframes mire{50%{scale:1.12}}
+.ouvrage.prenable::before{content:'';position:absolute;left:50%;top:50%;width:30px;height:30px;translate:-50% -50%;border:2px dashed #ffb27d;border-radius:50%;background:#ff5a2a1f;animation:mire 1.8s ease-in-out infinite}
 .ouvrage.mire{border-color:#ffd77a;box-shadow:0 0 0 1px #ffd77a,0 0 10px #ffb02e}
 .ouvrage.mire::after{content:'';position:absolute;left:50%;top:-15px;translate:-50% 0;border:6px solid transparent;border-top:9px solid #ffce5e;border-bottom:0;filter:drop-shadow(0 1px 1px #000)}
 @media (max-width:560px),(max-height:480px){.ouvrage{width:30px;height:7px}}

@@ -119,9 +119,9 @@ describe('les attitudes', () => {
 });
 
 describe('les cavaliers', () => {
-  it('un héros sans le sien monte celui de son clan, à la taille d’avant', () => {
-    expect(cavalier('personne', 'granit', false)).toEqual({ nom: 'granit_t6_up', morpho: { allure: 'cavalier', hauteur: 1.66 } });
-    expect(cavalier('personne', 'ermitage', false)).toEqual({ nom: 'heros_ermitage', morpho: { allure: 'cavalier', hauteur: 1.56 } });
+  it('un héros sans le sien monte celui de son clan, petit sur la carte et grand en bataille', () => {
+    expect(cavalier('personne', 'granit', false)).toEqual({ nom: 'granit_t6_up', morpho: { allure: 'cavalier', hauteur: 1.26 } });
+    expect(cavalier('personne', 'ermitage', false)).toEqual({ nom: 'heros_ermitage', morpho: { allure: 'cavalier', hauteur: 1.18 } });
     expect(cavalier('personne', 'ermitage', true).morpho.hauteur).toBe(1.36);
   });
 

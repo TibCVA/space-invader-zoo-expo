@@ -180,6 +180,24 @@ export interface CastResult {
 }
 
 /**
+ * Avec qui cette troupe changerait de place : l'ennemie la plus proche, à condition que chacune tienne tout entière là où était
+ * l'autre. Une grande bête occupe deux cases : sans ce contrôle, sa croupe finissait dans un mur ou hors du champ.
+ */
+export function partenaireDEchange(combat: CombatState, a: CombatUnit): CombatUnit | null {
+  const autres = livingUnits(combat, a.side === 0 ? 1 : 0).sort((x, y) => hexDistance(a.at, x.at) - hexDistance(a.at, y.at));
+  for (const b of autres) {
+    const [ici, la] = [a.at, b.at];
+    a.at = la;
+    b.at = ici;
+    const tient = canStand(combat, a, la) && canStand(combat, b, ici);
+    a.at = ici;
+    b.at = la;
+    if (tient) return b;
+  }
+  return null;
+}
+
+/**
  * Lance un sort de combat. Déduit le mana, marque le round, applique chaque
  * `SpellEffect` dans l'ordre où il est déclaré dans les données.
  */
@@ -198,6 +216,12 @@ export function castCombatSpell(
   const spell = check.spell;
   const hero = check.hero;
   const power = spellPowerOf(hero);
+
+  /* un échange où l'une des deux finirait dans un mur, hors du champ ou sur une autre se refuse avant de rien coûter */
+  const echange = spell.effects.some((e) => e.kind === 'swap') && typeof target === 'string' ? findUnit(combat, target) : null;
+  if (echange && !partenaireDEchange(combat, echange)) {
+    return { ok: false, error: 'Pas la place : l’une des deux troupes ne tiendrait pas là où est l’autre.', damage: 0, healed: 0 };
+  }
 
   const cout = check.cout ?? spell.cost;
   hero.mana -= cout;
@@ -244,7 +268,6 @@ export function resoudreLeSort(
   hero: HeroInstance | null,
   journal: JournalDuSort,
 ): CastResult {
-  const enemySide: 0 | 1 = side === 0 ? 1 : 0;
   const units = spellTargets(combat, spell, side, target).filter((u) => {
     const bp = u.side === side ? 0 : resistanceDe(u);
     if (bp <= 0 || !nextChance(state.rng, bp)) return true;
@@ -387,15 +410,7 @@ export function resoudreLeSort(
       case 'swap': {
         if (units.length > 0) {
           const a = units[0];
-          let b: CombatUnit | null = null;
-          let best = 0x7fffffff;
-          for (const e of livingUnits(combat, a.side === side ? enemySide : side)) {
-            const d = hexDistance(a.at, e.at);
-            if (d < best) {
-              best = d;
-              b = e;
-            }
-          }
+          const b = partenaireDEchange(combat, a);
           if (b) {
             const tmp = a.at;
             a.at = b.at;

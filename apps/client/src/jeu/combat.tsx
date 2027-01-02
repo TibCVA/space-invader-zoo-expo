@@ -3,11 +3,11 @@ import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { ARTIFACTS, HEROES, provocation, replique } from '@auvergne/content';
-import { HERO_DOWN_DAYS, HERO_RECALL_COST, abilityTargets, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, casesPermises, cibleDeCatapulte, coutDuSort, creatureSpells, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexEquals, hexKey, nomDOuvrage, reachableHexes, refusDeFuir, regles, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel, zoneDePlacement, prixDeLaRancon, refusDeRancon } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, HERO_RECALL_COST, abilityTargets, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, casesPermises, cibleDeCatapulte, coutDuSort, creatureSpells, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexEquals, hexKey, nomDOuvrage, reachableHexes, refusDeFuir, regles, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitHexes, unitLabel, zoneDePlacement, prixDeLaRancon, refusDeRancon } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, ResourceKey, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
-import { actionAttaque, actionDuMoteur, apercu, approches, campDuJoueur, effetsVisibles, meilleureApproche, menaces, moteurJoue, ordreDuRoundSuivant, peutTirer, tirEmpeche, type Apercu, type Approche, type Camp } from '../logique/combat.js';
+import { actionAttaque, actionDuMoteur, apercu, approches, campDuJoueur, effetsVisibles, meilleureApproche, menaces, moteurJoue, mursPrenables, ordreDuRoundSuivant, peutTirer, refusDAttaque, tirEmpeche, type Apercu, type Approche, type Camp } from '../logique/combat.js';
 import { capacite } from '../logique/mots.js';
 import { effetsSort } from '../logique/effets.js';
 import { difficulteDe, LIBELLES_DIFFICULTE, TONS_DIFFICULTE } from '../screens/estimation.js';
@@ -31,6 +31,8 @@ interface Visee {
   approche: Approche | null;
   x: number;
   y: number;
+  /** la porte, le mur ou la tour qu'on va frapper : `u` est alors vide */
+  mur?: HexCoord;
 }
 let doigt = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => (doigt = e.pointerType !== 'mouse'), { capture: true });
@@ -93,6 +95,8 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     }
     return m;
   }, [c, u, aMoi]);
+  /** la porte, les murs et les tours qu'elle peut frapper, et d'où */
+  const murs = useMemo(() => (u && aMoi ? mursPrenables(c, u) : new Map<number, HexCoord>()), [c, u, aMoi]);
   const peril = useMemo(() => (danger && camp !== null ? menaces(c, camp) : null), [danger, c, camp]);
   const visables = useMemo(() => (mode.m === 'sort' && camp !== null ? new Set(c.units.filter((x) => x.alive && spellTargets(c, mode.sort, camp, x.uid).length).map((x) => x.uid)) : new Set<string>()), [mode, c, camp]);
 
@@ -148,7 +152,13 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     const cible = visee ? findUnit(c, visee.u) : null;
     const de = visee?.approche && visee.approche.cout > 0 ? hexKey(visee.approche.at) : -1;
     const fv = vers ? hexKey(vers) : -1;
-    const occ = new Map(c.units.filter((x) => x.alive).map((x) => [hexKey(x.at), x]));
+    /* une grande bête tient deux cases : on les colore toutes les deux */
+    const occ = new Map(c.units.filter((x) => x.alive).flatMap((x) => unitHexes(x).map((h) => [hexKey(h), x] as const)));
+    const surSesCases = (h: HexCoord | null | undefined): Set<number> => new Set(h && u ? unitHexes({ ...u, at: h }).map(hexKey) : []);
+    const pose = surSesCases(de < 0 ? null : visee?.approche?.at);
+    const pas = surSesCases(vers && portee.has(fv) ? vers : null);
+    const ouvrage = visee?.mur ? hexKey(visee.mur) : -1;
+    s.prenables(mode.m === 'normal' ? new Set(murs.keys()) : new Set());
     const permises = new Set(tenue?.cases.map(hexKey));
     s.pointer(mode.m === 'pointer');
     s.peindre((k, h): Teinte => {
@@ -160,22 +170,22 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         if (tenue && k === fv) return 'approche';
         return zone.has(k) ? 'rang' : peril?.has(k) ? 'menace' : 'rien';
       }
-      if (cible && k === hexKey(cible.at)) return 'visee';
-      if (k === de) return 'approche';
+      if ((cible && la?.uid === cible.uid) || k === ouvrage) return 'visee';
+      if (pose.has(k)) return 'approche';
       if (la && la.uid === u?.uid && !fini && !occupe) return 'actif';
       if (mode.m === 'sort') {
-        if (la && visables.has(la.uid)) return k === fv ? 'visee' : 'sort';
+        if (la && visables.has(la.uid)) return la.uid === occ.get(fv)?.uid ? 'visee' : 'sort';
         return k === fv && (mode.sort.target === 'hex' || mode.sort.target === 'line') ? 'sort' : 'rien';
       }
       if (mode.m === 'capacite') return la && touchables.has(la.uid) ? (la.side === u?.side ? 'sort' : 'cible') : mode.murs && (fortificationAt(c, h)?.state ?? 2) < 2 ? 'cible' : 'rien';
       if (la && cibles.has(la.uid)) return 'cible';
-      if (k === fv && portee.has(k)) return 'chemin';
+      if (pas.has(k)) return 'chemin';
       if (peril?.has(k)) return 'menace';
       return portee.has(k) ? 'portee' : 'rien';
     });
     const sv = visee?.u ?? (vers ? (occ.get(hexKey(vers))?.uid ?? null) : null);
     s.designer(fini ? null : c.placement ? (tenue?.u ?? null) : (u?.uid ?? null), sv, sv ? findUnit(c, sv)?.side !== camp : false);
-  }, [c, u, portee, cibles, visee, vers, mode, visables, touchables, peril, camp, fini, occupe, range, tenue, zone, mire]);
+  }, [c, u, portee, cibles, murs, visee, vers, mode, visables, touchables, peril, camp, fini, occupe, range, tenue, zone, mire]);
 
   /* ranger ses troupes : la scène les fait suivre la main */
   useEffect(() => {
@@ -205,8 +215,8 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   }, [range, c, camp, agir]);
 
   /* gestes */
-  const etat = useRef({ c, u, aMoi, mode, cibles, portee, visee, camp, visables, touchables, range, tenue, lancer });
-  etat.current = { c, u, aMoi, mode, cibles, portee, visee, camp, visables, touchables, range, tenue, lancer };
+  const etat = useRef({ c, u, aMoi, mode, cibles, murs, portee, visee, camp, visables, touchables, range, tenue, lancer });
+  etat.current = { c, u, aMoi, mode, cibles, murs, portee, visee, camp, visables, touchables, range, tenue, lancer };
   useEffect(() => {
     const s = regie().combat;
     if (!s) return;
@@ -227,14 +237,24 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       if (!q) return null;
       return { u: uid, approche: q.tir ? null : choisir(q.l, au), x, y };
     };
-    s.evenements.survol = (h, uid, au, x, y) => {
+    const viserLeMur = (o: HexCoord, x: number, y: number): Visee | null => {
+      const de = etat.current.murs.get(hexKey(o));
+      const q = etat.current.u;
+      return de && q ? { u: '', mur: o, approche: { at: de, cout: hexDistance(q.at, de), angle: 'face' }, x, y } : null;
+    };
+    /* une aile ou une corne qui dépasse désigne sa troupe, sauf là où l'on peut marcher */
+    const dessous = (h: HexCoord | null, u: string | null): string | null => u ?? (s.frole && !(h && etat.current.portee.has(hexKey(h))) ? s.frole : null);
+    s.evenements.survol = (h, vu, au, x, y, mur) => {
       const e = etat.current;
+      const uid = dessous(h, vu);
       setVers((v) => (v && h && v.col === h.col && v.row === h.row ? v : h));
-      if (!e.aMoi || e.mode.m !== 'normal' || !uid || !e.cibles.has(uid)) return viser(null);
+      if (!e.aMoi || e.mode.m !== 'normal') return viser(null);
+      if (!uid || !e.cibles.has(uid)) return viser(mur && viserLeMur(mur, x, y));
       viser(mettreEnJoue(uid, au, x, y));
     };
-    s.evenements.clic = (h, uid, au, bouton, x, y) => {
+    s.evenements.clic = (h, vu, au, bouton, x, y, mur) => {
       const e = etat.current;
+      const uid = dessous(h, vu);
       if (bouton === 2) {
         if (e.mode.m !== 'normal') setMode({ m: 'normal' });
         else if (e.tenue) tenir(null);
@@ -275,16 +295,31 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       }
       if (e.mode.m === 'capacite') {
         if (uid && e.touchables.has(uid)) agir({ kind: 'ability', unit: e.u.uid, target: uid });
-        else if (e.mode.murs && h && fortificationAt(e.c, h)) agir({ kind: 'ability', unit: e.u.uid, target: fortificationUid(h) });
+        else if (e.mode.murs && (mur ?? (h && fortificationAt(e.c, h)))) agir({ kind: 'ability', unit: e.u.uid, target: fortificationUid(mur ?? h!) });
         else poserNotice('Pas ici. Visez une troupe en surbrillance.');
         return;
+      }
+      /* la porte, un mur, une tour : ce qu'on voit sous le doigt, à moins qu'une troupe à portée s'y dessine */
+      const f = mur ?? (!uid && h && (fortificationAt(e.c, h)?.state ?? 2) < 2 ? h : null);
+      if (f && !(uid && (e.cibles.has(uid) || findUnit(e.c, uid)?.side === e.u.side))) {
+        if (e.u.side === 1) return poserNotice('Ce sont vos murs : ils vous protègent.');
+        const v = viserLeMur(f, x, y);
+        if (!v) return poserNotice(`Ouvrage hors d’atteinte ce tour-ci pour ${unitLabel(e.u)}. Les cercles montrent ceux à portée.`);
+        if (doigt && !(e.visee?.mur && hexKey(e.visee.mur) === hexKey(f))) {
+          sonner('clic');
+          viser(v);
+          return;
+        }
+        return agir({ kind: 'attack', unit: e.u.uid, target: fortificationUid(f), from: v.approche!.at });
       }
       if (uid) {
         const q = findUnit(e.c, uid);
         if (!q) return;
+        /* reculer d'un pas, sur sa propre croupe, reste possible */
+        if (q.uid === e.u.uid && h && hexKey(h) !== hexKey(q.at) && e.portee.has(hexKey(h))) return agir({ kind: 'move', unit: e.u.uid, to: h });
         if (q.side === e.u.side) return setFiche(uid);
         const v = doigt && e.visee?.u === uid ? e.visee : mettreEnJoue(uid, au, x, y);
-        if (!v) return poserNotice(tirEmpeche(e.c, e.u) ? `${unitLabel(e.u)} : impossible de tirer, un ennemi est au contact.` : `${unitLabel(e.u)} ne peut pas encore atteindre cette troupe.`);
+        if (!v) return poserNotice(refusDAttaque(e.c, e.u, q));
         if (doigt && e.visee?.u !== uid) {
           sonner('clic');
           viser(v);
@@ -301,12 +336,6 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
           viser({ ...e.visee, approche: cote });
           return;
         }
-      }
-      const f = fortificationAt(e.c, h);
-      if (f && (f.state ?? 0) < 2) {
-        const pres = [e.u.at, ...e.portee.values()].filter((x) => hexDistance(x, h) === 1).sort((a, b) => hexDistance(e.u!.at, a) - hexDistance(e.u!.at, b))[0];
-        if (!pres) return poserNotice('Trop loin des murs. Il faut s’en approcher.');
-        return agir({ kind: 'attack', unit: e.u.uid, target: fortificationUid(h), from: pres });
       }
       if (e.portee.has(hexKey(h))) agir({ kind: 'move', unit: e.u.uid, to: h });
       else viser(null);
@@ -416,6 +445,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
           {enGarde ? ceder : finir('Règle le reste du combat d’un seul coup.')}
         </div>
       ) : null}
+      {visee?.mur && !occupe ? <CadranMur c={c} mur={visee.mur} x={visee.x} y={visee.y} doigt={doigt} /> : null}
       {ap && visee && !occupe ? <Cadran a={ap} x={visee.x} y={visee.y} doigt={doigt} /> : null}
       {livre && g && camp !== null && monHeros ? <Sorts g={g} c={c} camp={camp} fermer={() => setLivre(false)} prendre={(s) => { setLivre(false); if (/^all_|battlefield/.test(s.target)) agir({ kind: 'cast', spell: s.id }); else setMode({ m: 'sort', sort: s }); }} /> : null}
       {vu ? <FichePile u={vu} fermer={() => setFiche(null)} /> : null}
@@ -588,6 +618,21 @@ function Cadran({ a, x, y, doigt }: { a: Apercu; x: number; y: number; doigt: bo
       <div className={`petit ${a.riposte ? 'ton-rouge' : 'ton-vert'}`} style={{ marginTop: 4 }}>
         {a.riposte ? `Riposte : ${intervalle(...a.riposte)} dégâts` : 'Sans riposte'}
       </div>
+    </div>
+  );
+}
+
+function CadranMur({ c, mur, x, y, doigt }: { c: CombatState; mur: HexCoord; x: number; y: number; doigt: boolean }): ReactElement | null {
+  const o = fortificationAt(c, mur);
+  if (!o) return null;
+  return (
+    <div className={`tuile visee${doigt ? ` bande${y > innerHeight * 0.6 ? ' haut' : ''}` : ''}`} style={doigt ? undefined : { transform: `translate(${x + 290 > innerWidth ? x - 276 : x + 24}px,${Math.max(70, Math.min(innerHeight - 250, y - 60))}px)` }}>
+      <h4>Frapper {nomDOuvrage(mur)}</h4>
+      <div className="petit">
+        Solidité <b>{nombre(o.hp ?? 0)}</b>
+        {o.hpMax ? ` sur ${nombre(o.hpMax)}` : ''}
+      </div>
+      {doigt ? <div className="petit ton-or">Touchez encore pour frapper.</div> : null}
     </div>
   );
 }

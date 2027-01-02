@@ -218,6 +218,52 @@ async function cavaliers(noms: string[], teinte = '#b03324', site = 48): Promise
   }
   return t.toDataURL('image/jpeg', 0.92);
 }
+/** Un cavalier en mouvement : au repos, quatre temps de son galop, son virage, ses manies. Il avance pour de bon, et l'on voit ce qui traîne. */
+async function chevauchees(noms: string[], teinte = '#b03324', site = 40, cote = COTE): Promise<string> {
+  const vues: readonly (readonly [titre: string, cap: number, galop: boolean, attente: number])[] = [['repos', 90, false, 1.2], ['repos', 30, false, 1.7], ['galop', 90, true, 0.9], ['galop', 90, true, 0.98], ['galop', 90, true, 1.06], ['galop', 90, true, 1.14], ['vers nous', 25, true, 1], ['au loin', 200, true, 1], ['à gauche', 265, true, 1.03], ['cabré', 90, false, -1]];
+  const t = document.createElement('canvas');
+  [t.width, t.height] = [cote * vues.length, cote * noms.length];
+  const g = t.getContext('2d')!;
+  g.font = '15px sans-serif';
+  g.fillStyle = '#fff';
+  canevas.style.width = canevas.style.height = `${cote}px`;
+  moteur.redimensionner();
+  ambiance.heure = 0.3;
+  ambiance.appliquer(true);
+  for (const [i, nom] of noms.entries()) {
+    const { morpho } = cavalier(nom.slice(6), 'ermitage', false);
+    for (const [j, [titre, cap, galop, attente]] of vues.entries()) {
+      const f = await Cavalier.creer(nom, morpho);
+      f.livree(teinte);
+      f.contour(teinte, 2.4, 0.5);
+      f.marche = galop;
+      f.galoper(4);
+      const a = (cap * Math.PI) / 180;
+      f.orienter(a);
+      groupe.clear();
+      groupe.add(f.groupe);
+      if (attente < 0) void f.jouer('joie');
+      for (let s = 0; s < (attente < 0 ? 0.5 : attente); s += 1 / 60) {
+        communs.uT.value += 1 / 60;
+        if (galop) f.groupe.position.add(new THREE.Vector3(Math.sin(a) / 15, 0, Math.cos(a) / 15));
+        f.animer(1 / 60);
+      }
+      const h = morpho.hauteur;
+      const p = (site * Math.PI) / 180;
+      const { x, z } = f.groupe.position;
+      camera.position.set(x, h * 0.45 + Math.sin(p) * h * 2.3, z + Math.cos(p) * h * 2.3);
+      camera.lookAt(x, h * 0.42, z);
+      ambiance.portee = h * 2;
+      ambiance.suivre(f.groupe.position);
+      camera.updateMatrixWorld();
+      for (let n = 0; n < 2; n++) moteur.image(0.01);
+      g.drawImage(canevas, j * cote, i * cote, cote, cote);
+      g.fillText(j ? titre : `${nom} : ${titre}`, j * cote + 8, i * cote + 20);
+      f.liberer();
+    }
+  }
+  return t.toDataURL('image/jpeg', 0.92);
+}
 /** Des cités entières, aux six étapes de leur vie, comme la carte les fond. */
 async function villes(clans: FactionId[], heures: number[] = [0.3]): Promise<string> {
   const vies = [0, 1, 2, 3, 4, 5].map((n) => ['taverne', ...DEFENSES.slice(0, n), ...['hotel_ville_1', 'hotel_ville_2', 'hotel_ville_3'].slice(0, n), ...(n > 1 ? ['marche', 'guilde_2'] : [])]);
@@ -291,4 +337,4 @@ async function creatures(noms: string[], vues: readonly Vue[] = VUES, site = 34,
   }
   return t.toDataURL('image/jpeg', 0.93);
 }
-Object.assign(window, { detourer, planche, attitudes, cavaliers, creatures, villes });
+Object.assign(window, { detourer, planche, attitudes, cavaliers, chevauchees, creatures, villes });
