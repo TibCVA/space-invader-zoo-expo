@@ -40,7 +40,7 @@ const peindre = (o) => p.evaluate(async ({ src, de, l, h, type, q, dessus, voile
 }, o);
 const poser = (f, b64) => { mkdirSync((VERS + f).replace(/\/[^/]+$/, ''), { recursive: true }); writeFileSync(VERS + f, Buffer.from(b64, 'base64')); console.log(f, Math.round((b64.length * 3) / 4 / 1024), 'Ko'); };
 
-poser('teaser/logo.webp', await peindre({ src: titre, de: [9, 0, 1382, 460], l: 1382, h: 460, type: 'image/webp', q: 0.9 }));
+poser('teaser/logo.webp', await peindre({ src: titre, de: [9, 0, 1382, 460], l: 900, h: 300, type: 'image/webp', q: 0.84 }));
 poser('teaser/cousins.webp', await peindre({ src: image('accueil/paysage.webp'), de: [0, 0, 2560, 1440], l: 1672, h: 941, type: 'image/webp', q: 0.86 }));
 poser('teaser/partage-lords.jpg', await peindre({ src: image('accueil/paysage.webp'), de: [0, 0, 2560, 1440], l: 1200, h: 675, type: 'image/jpeg', q: 0.88, voile: true, dessus: { src: titre, ou: [18, 205, 690, 227] } }));
 for (const [dame, chef, x, y] of [['mimi', 'darbonne', 256, 175], ['lilette', 'liancade', 265, 190]]) {

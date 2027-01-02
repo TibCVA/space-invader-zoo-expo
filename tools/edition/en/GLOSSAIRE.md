@@ -121,3 +121,7 @@ Hugo, Anselm, Odilon, Gaspard, Bastien are men; Margot, Pernelle, Isaure, Marthe
 - “(ordinateur)” → “(computer)” everywhere, exactly. “Avec les cousins” (button) → “Play with friends”. “Choisissez votre cousin” → “Choose your captain”. “Trois clans” said of the whole game → “the clans”.
 - The title is always “Lords of Forez”: never “Lords of the Forez”, never “Lord of Forez”. “du Forez” → “of Forez”, “dans le Forez” → “in Forez”. History keeps its counts: “the Counts of Forez”. Never the word “realm”: say “county” or “kingdom”.
 - Text placeholders in braces with a word inside ({cite}, {cousin}) stay exactly as they are, in braces.
+
+## Words fixed by the American readers
+
+Pamole Stone (never “Pamole Rock”) · Sagnes Pass · the countryside (never “the nature”) · a warband (roaming creatures, never “company”) · the computer’s temperament (Promenade, Chevalier…) · Most common (an offer everybody makes) · “at the walls” for routiers attacking a town.
