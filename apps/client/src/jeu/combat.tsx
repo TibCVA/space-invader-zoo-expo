@@ -184,7 +184,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     }
     if (ecoute.current) appeler({ clef: aQui, texte: unitLabel(u!) });
     ecoute.current = false;
-  }, [aQui]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aQui]);
 
   /* couleurs du sol */
   useEffect(() => {
