@@ -65,6 +65,11 @@ export interface Regles {
   readonly gardes: { readonly deLaSemaine: number; readonly aLaSemaine: number; readonly bp: number } | null;
   /** À un pas d'une compagnie plus forte que la sienne, un héros se fait attaquer. */
   readonly aguets: boolean;
+  /**
+   * Un ennemi au contact empêche un tireur de tirer : il lui reste son arme secondaire, dont les coups et les ripostes
+   * ne valent que cette part (5000 : la moitié). Absent, il tire encore à moitié, et cogne aussi fort qu'il tire.
+   */
+  readonly armeSecondaire: { readonly partBp: number } | null;
   /** À partir de ce jour, les maisons de l'ordinateur envoient un capitaine léger prendre les mines du voisin ; zéro, jamais. */
   readonly raidsDes: number;
   /** À partir de cette semaine, des routiers payés par l'ordinateur assiègent chaque semaine une cité de chaque joueur ; zéro, jamais. */
@@ -144,6 +149,7 @@ const REGLES_2: Regles = {
   ranconBp: 0,
   gardes: null,
   aguets: false,
+  armeSecondaire: null,
   raidsDes: 8,
   assautsDesLaSemaine: 0,
   pouvoirs: false,
@@ -205,6 +211,21 @@ const CREATURES_4: Readonly<Record<CreatureId, RetoucheDeCreature>> = {
 
 const REGLES_3: Regles = { ...REGLES_2, numero: 3, assautsDesLaSemaine: 2 };
 
+/* La V4, première étape. */
+const REGLES_4: Regles = {
+  ...REGLES_3,
+  numero: 4,
+  serment: { partBp: 5000, avecTresorBp: 4000, jours: 14 },
+  ranconBp: 5000,
+  gardes: { deLaSemaine: 3, aLaSemaine: 14, bp: 500 },
+  aguets: true,
+  pouvoirs: true,
+  creatures: { ...REGLES_2.creatures, ...CREATURES_4 },
+};
+
+/* Comme dans Heroes : coller un tireur, c'est le faire taire. */
+const REGLES_5: Regles = { ...REGLES_4, numero: 5, armeSecondaire: { partBp: 5000 } };
+
 const REGLES: Readonly<Record<number, Regles>> = {
   1: {
     numero: 1,
@@ -220,6 +241,7 @@ const REGLES: Readonly<Record<number, Regles>> = {
     ranconBp: 0,
     gardes: null,
     aguets: false,
+    armeSecondaire: null,
     raidsDes: 0,
     assautsDesLaSemaine: 0,
     pouvoirs: false,
@@ -235,21 +257,12 @@ const REGLES: Readonly<Record<number, Regles>> = {
   },
   2: REGLES_2,
   3: REGLES_3,
-  /* La V4, première étape. */
-  4: {
-    ...REGLES_3,
-    numero: 4,
-    serment: { partBp: 5000, avecTresorBp: 4000, jours: 14 },
-    ranconBp: 5000,
-    gardes: { deLaSemaine: 3, aLaSemaine: 14, bp: 500 },
-    aguets: true,
-    pouvoirs: true,
-    creatures: { ...REGLES_2.creatures, ...CREATURES_4 },
-  },
+  4: REGLES_4,
+  5: REGLES_5,
 };
 
 /** Les règles des parties neuves. */
-export const REGLES_DU_JOUR = 4;
+export const REGLES_DU_JOUR = 5;
 
 /** Vrai si ce jeu sait encore jouer ces règles-là. */
 export const reglesConnues = (numero: number): boolean => REGLES[numero] !== undefined;

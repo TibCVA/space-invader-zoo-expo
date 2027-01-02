@@ -34,6 +34,7 @@ import {
   unitLabel,
   unitVerb,
   unitEst,
+  tireurColle,
   unitsAdjacent,
   updateOathFormations,
 } from './units.js';
@@ -418,6 +419,9 @@ function doShoot(
   if (unit.shots <= 0) return { events, ok: false, error: 'Plus aucune munition.' };
   if (hasEffect(unit, FX.blind)) {
     return { events, ok: false, error: 'La pile est aveuglée : elle ne peut pas tirer.' };
+  }
+  if (tireurColle(combat, unit)) {
+    return { events, ok: false, error: 'Un ennemi est au contact : cette troupe ne peut plus tirer, seulement frapper de près.' };
   }
   const target = findUnit(combat, targetUid);
   if (!target || !target.alive) return { events, ok: false, error: 'Cible introuvable.' };

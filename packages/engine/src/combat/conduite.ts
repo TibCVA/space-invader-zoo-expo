@@ -19,7 +19,7 @@ import { reachMap } from './move.js';
 import { prixDeLaRancon, refusDeFuir, refusDeRancon } from './placement.js';
 import { SIEGE_GATE_ROW, SIEGE_WALL_COL, fortificationAt, fortificationUid, isFortification } from './siege.js';
 import { canCastSpell, degatsDuSort, resistanceDe, selonLArt, spellPowerOf, spellTargets, type SpellSuggestion, type SpellTarget } from './spells.js';
-import { FX, abilityOf, effectiveInitiative, effectiveSpeed, findEffect, franchit, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
+import { FX, abilityOf, effectiveInitiative, effectiveSpeed, findEffect, franchit, hasEffect, heroOfSide, hexBlocked, isEngaged, livingUnits, muraillePercee, playerOfSide, sidePower, unitDef, tireurColle, unitHexes, unitMaxHp, unitValue, unitsAdjacent } from './units.js';
 
 /** Réglages de la conduite, en pour cent sauf mention contraire. */
 const CONDUITE = {
@@ -117,7 +117,7 @@ function meilleurAssaut(combat: CombatState, unit: CombatUnit, menacesIci: reado
     const cases = new Map<number, HexCoord>();
     if (unitsAdjacent(unit, e)) cases.set(hexKey(unit.at), unit.at);
     for (const th of unitHexes(e)) for (const n of neighbors(th)) if (portee.has(hexKey(n))) cases.set(hexKey(n), n);
-    /* Au contact, un tireur ne tire plus qu'à moitié : le déranger vaut une part de ses flèches. */
+    /* Au contact, un tireur ne tire plus, ou plus qu'à moitié : le déranger vaut une part de ses flèches. */
     const derange = tireur(combat, e) ? Math.floor((rendement(combat, e) * CONDUITE.deranger) / 100) : 0;
     const riposte = averageDamage(combat, e, unit, { ranged: false, retaliation: true }).damage;
     for (const from of cases.values()) {
@@ -141,6 +141,21 @@ function meilleurAssaut(combat: CombatState, unit: CombatUnit, menacesIci: reado
     }
   }
   return best;
+}
+
+/** Un pas de côté rend ses flèches à un tireur collé : la case d'où il tirera le mieux, parmi celles où nul ne le rattrape avant. */
+function seDegager(combat: CombatState, unit: CombatUnit, menacesIci: readonly Menace[]): CombatAction | null {
+  if (unit.shots <= 0) return null;
+  const ennemis = livingUnits(combat, autre(unit.side));
+  let choix: HexCoord | null = null;
+  let mieux = 0;
+  for (const clef of reachMap(combat, unit).keys()) {
+    const la = { ...unit, at: keyToHex(clef) };
+    if (ennemis.some((e) => unitsAdjacent(la, e)) || danger(combat, unit, menacesIci, la.at) > 0) continue;
+    const gain = rendement(combat, la);
+    if (gain > mieux) [choix, mieux] = [la.at, gain];
+  }
+  return choix && { kind: 'move', unit: unit.uid, to: choix };
 }
 
 /* ─────────────────────────────── La marche ──────────────────────────────── */
@@ -356,6 +371,11 @@ export function choisirAvise(state: GameState, combat: CombatState, unit: Combat
   let best: AttackPlan | null = null;
   for (const c of [evaluateShots(combat, unit), assaut, capacite]) if (c && c.score > 0 && (!best || c.score > best.score)) best = c;
   if (best) return best.action;
+  /* Collé par plus fort que lui, un tireur recule s'il le peut, et cogne sinon : se couvrir en attendant ne lui rend pas ses flèches. */
+  if (tireurColle(combat, unit)) {
+    const issue = seDegager(combat, unit, dangers) ?? assaut?.action;
+    if (issue) return issue;
+  }
 
   /* Rien de bon à prendre : laisser venir, et frapper après tout le monde. */
   if (!unit.hasWaited && poids > 0 && (assaut || dangers.length > 0)) return { kind: 'wait', unit: unit.uid };

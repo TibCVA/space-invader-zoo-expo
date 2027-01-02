@@ -14,7 +14,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
-import { PARTIES_API, PLAYER_TOKEN_HEADER } from '@auvergne/protocol';
+import { REGLES_DU_JOUR } from '@auvergne/engine';
+import { PARTIES_API, PLAYER_TOKEN_HEADER, REGLES_HEADER } from '@auvergne/protocol';
 import type {
   PartyCommandPayload,
   PartyCreatedPayload,
@@ -42,6 +43,7 @@ function navigateur(built: BuiltServer, nom: string): Navigateur {
     jeton: null,
     async appel(options: InjectOptions): Promise<LightMyRequestResponse> {
       const headers: Record<string, string> = {
+        [REGLES_HEADER]: String(REGLES_DU_JOUR),
         ...((options.headers as Record<string, string> | undefined) ?? {}),
       };
       if (nav.cookie !== null) headers.cookie = nav.cookie;
@@ -429,7 +431,7 @@ describe('parties en ligne asynchrones', () => {
     const parCookie = await built.app.inject({
       method: 'GET',
       url: PARTIES_API.etat(code),
-      headers: { cookie },
+      headers: { cookie, [REGLES_HEADER]: String(REGLES_DU_JOUR) },
     });
     expect(parCookie.statusCode).toBe(200);
     expect(corps<PartyStatePayload>(parCookie).monSlot).toBe('P1');

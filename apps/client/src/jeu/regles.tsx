@@ -184,7 +184,7 @@ const planches = (r: ReglesDuMoteur, enBas: boolean): readonly Planche[] => [
     ),
     points: [
       ...(r.colonnesDeDepart ? [['pas', <>Avant le premier coup, <b>rangez vos troupes</b> dans les cases claires. La Tactique en ouvre davantage.</>] as const] : []),
-      ['combat', <>Les troupes jouent chacune leur tour. Frapper <b>de flanc ou de dos</b> fait plus mal.</>],
+      ['combat', <>Les troupes jouent chacune leur tour. Frapper <b>de flanc ou de dos</b> fait plus mal.{r.armeSecondaire ? <> Un tireur <b>collé par l’ennemi</b> ne peut plus tirer.</> : null}</>],
       ['banniere', r.ranconBp ? <>Ça tourne mal ? <b>Fuir</b> laisse l’armée et sauve les trésors. Contre un capitaine, <b>payer la rançon</b> sauve aussi l’armée.</> : r.fuite ? <>Ça tourne mal ? <b>Fuir</b> laisse l’armée et sauve les trésors. <b>Se rendre</b> laisse tout.</> : <>Ça tourne mal ? On peut <b>se rendre</b>, mais on laisse l’armée et les trésors.</>],
       ['vitesse', <>Avant de partir, le jeu dit si le combat est <b>facile ou dangereux</b>. Vous pouvez aussi le laisser se jouer tout seul.</>],
     ],

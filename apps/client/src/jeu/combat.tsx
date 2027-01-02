@@ -3,11 +3,11 @@ import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { ARTIFACTS, HEROES, provocation, replique } from '@auvergne/content';
-import { HERO_DOWN_DAYS, HERO_RECALL_COST, abilityTargets, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, casesPermises, cibleDeCatapulte, coutDuSort, creatureSpells, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexKey, nomDOuvrage, reachableHexes, refusDeFuir, regles, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel, zoneDePlacement, prixDeLaRancon, refusDeRancon } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, HERO_RECALL_COST, abilityTargets, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, casesPermises, cibleDeCatapulte, coutDuSort, creatureSpells, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexEquals, hexKey, nomDOuvrage, reachableHexes, refusDeFuir, regles, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitLabel, zoneDePlacement, prixDeLaRancon, refusDeRancon } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, ResourceKey, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
-import { actionAttaque, actionDuMoteur, apercu, approches, campDuJoueur, effetsVisibles, meilleureApproche, menaces, moteurJoue, ordreDuRoundSuivant, peutTirer, type Apercu, type Approche, type Camp } from '../logique/combat.js';
+import { actionAttaque, actionDuMoteur, apercu, approches, campDuJoueur, effetsVisibles, meilleureApproche, menaces, moteurJoue, ordreDuRoundSuivant, peutTirer, tirEmpeche, type Apercu, type Approche, type Camp } from '../logique/combat.js';
 import { capacite } from '../logique/mots.js';
 import { effetsSort } from '../logique/effets.js';
 import { difficulteDe, LIBELLES_DIFFICULTE, TONS_DIFFICULTE } from '../screens/estimation.js';
@@ -284,7 +284,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         if (!q) return;
         if (q.side === e.u.side) return setFiche(uid);
         const v = doigt && e.visee?.u === uid ? e.visee : mettreEnJoue(uid, au, x, y);
-        if (!v) return poserNotice(`${unitLabel(e.u)} ne peut pas encore atteindre cette troupe.`);
+        if (!v) return poserNotice(tirEmpeche(e.c, e.u) ? `${unitLabel(e.u)} : impossible de tirer, un ennemi est au contact.` : `${unitLabel(e.u)} ne peut pas encore atteindre cette troupe.`);
         if (doigt && e.visee?.u !== uid) {
           sonner('clic');
           viser(v);
@@ -364,6 +364,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
     else if (mode.m === 'sort') consigne = mode.sort.target === 'hex' ? `${mode.sort.name} : choisissez une case.` : mode.sort.target === 'line' ? `${mode.sort.name} : choisissez où finit la ligne.` : `${mode.sort.name} : choisissez une troupe en surbrillance.`;
     else if (mode.m === 'capacite') consigne = mode.murs ? 'Choisissez une troupe ennemie ou un pan de mur.' : `${sortDeTroupe?.name ?? 'Son sort'} : choisissez une troupe en surbrillance.`;
     else if (gratuit && u && enchantee === u.uid) consigne = `Le sort est parti, et ${unitLabel(u)} ${u.count > 1 ? 'ont' : 'a'} encore ${u.count > 1 ? 'leur' : 'son'} tour.`;
+    else if (u && tirEmpeche(c, u)) consigne = `${unitLabel(u)} : un ennemi au contact, impossible de tirer. ${[...portee.values()].some((h) => !hexEquals(h, u.at)) ? 'Frappez, ou reculez.' : 'Frappez.'}`;
     else if (u && c.round === 1 && c.log.length < 4) consigne = Math.min(innerWidth, innerHeight) < 600 ? 'Case verte : marcher. Ennemi rouge : frapper.' : `${unitLabel(u)} : une case verte pour marcher, un ennemi en rouge pour frapper.`;
   }
 

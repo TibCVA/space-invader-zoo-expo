@@ -280,6 +280,11 @@ export function isEngaged(combat: CombatState, unit: CombatUnit): boolean {
   return false;
 }
 
+/** Un tireur collé par l'ennemi ne tire plus : il lui reste son arme secondaire. Avant les règles 5, il tirait encore, à moitié. */
+export function tireurColle(combat: CombatState, unit: CombatUnit): boolean {
+  return regles(combat).armeSecondaire !== null && unitDef(unit).shooter === true && isEngaged(combat, unit);
+}
+
 /* ───────────────────────────────── Effets ───────────────────────────────── */
 
 export function findEffect(unit: CombatUnit, id: string): CombatEffect | null {

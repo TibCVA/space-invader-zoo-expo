@@ -29,6 +29,7 @@
 import {
   PARTIES_API,
   PLAYER_TOKEN_HEADER,
+  REGLES_HEADER,
   REMPARTS_HEADER,
   PartyCodeSchema,
   partyLink,
@@ -50,7 +51,7 @@ import {
   RAPPELS_API,
   type RappelsPayload,
 } from '@auvergne/protocol';
-import type { Command, WorldMap } from '@auvergne/engine';
+import { REGLES_DU_JOUR, type Command, type WorldMap } from '@auvergne/engine';
 
 /* ── Erreurs ────────────────────────────────────────────────────────────── */
 
@@ -250,6 +251,7 @@ export async function appel<T>(url: string, options: Options = {}): Promise<T> {
   const secret = options.code === undefined ? null : jetonDe(options.code);
   if (secret !== null) entetes[PLAYER_TOKEN_HEADER] = secret;
   entetes[REMPARTS_HEADER] = '1';
+  entetes[REGLES_HEADER] = String(REGLES_DU_JOUR);
 
   const garde = new AbortController();
   const lacher = (): void => garde.abort();

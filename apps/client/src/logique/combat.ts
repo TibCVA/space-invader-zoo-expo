@@ -1,5 +1,5 @@
 /** Lecture du combat pour l'écran : rien n'est recalculé, tout vient du moteur. */
-import { FX, activeUnit, attackAngle, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, hexDistance, hexKey, livingUnits, neighbors, reachableAttackHexes, reachableHexes, unitDef, unitLabel } from '@auvergne/engine';
+import { FX, activeUnit, attackAngle, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, hexDistance, hexKey, livingUnits, neighbors, reachableAttackHexes, reachableHexes, tireurColle, unitDef, unitLabel } from '@auvergne/engine';
 import type { AttackAngle, CombatAction, CombatState, CombatUnit, GameState, HexCoord, PlayerId, MapCoord, WorldMap } from '@auvergne/engine';
 
 export type Camp = 0 | 1;
@@ -46,7 +46,12 @@ export function meilleureApproche(l: readonly Approche[]): Approche | null {
 }
 
 export function peutTirer(c: CombatState, u: CombatUnit, cible: CombatUnit): boolean {
-  return unitDef(u).shooter === true && u.shots > 0 && hexDistance(u.at, cible.at) > 1 && !hasEffect(u, FX.blind) && canBeShotAt(c, u, cible);
+  return unitDef(u).shooter === true && u.shots > 0 && hexDistance(u.at, cible.at) > 1 && !hasEffect(u, FX.blind) && !tireurColle(c, u) && canBeShotAt(c, u, cible);
+}
+
+/** Elle aurait de quoi tirer, mais un ennemi la serre de trop près : elle ne peut plus que frapper. Aveuglée, elle ne peut ni l'un ni l'autre. */
+export function tirEmpeche(c: CombatState, u: CombatUnit): boolean {
+  return u.shots > 0 && tireurColle(c, u) && !hasEffect(u, FX.blind);
 }
 
 export interface Apercu {

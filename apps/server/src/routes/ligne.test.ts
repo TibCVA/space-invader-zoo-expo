@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CELL_BRIDGE, CELL_PASSABLE, computePath, type GameState, type WorldMap } from '@auvergne/engine';
+import { CELL_BRIDGE, CELL_PASSABLE, REGLES_DU_JOUR, computePath, type GameState, type WorldMap } from '@auvergne/engine';
 import { MAP_VERSION, buildWorld } from '@auvergne/map';
 import { CARTE_DU_JOUR, construireMonde } from '@auvergne/map/versions';
 import {
@@ -138,6 +138,26 @@ describe('le monde figé avec la partie', () => {
     const refus = await p.thibaut.jouer(pas);
     expect(refus.statusCode).toBe(422);
     expect((await p.thibaut.finir()).ok).toBe(true);
+  });
+
+  it('dit à une page trop ancienne de se recharger, et seulement pour une partie aux règles neuves', async () => {
+    const p = await partieLancee(built);
+    p.agathe.regles = null;
+    const refus = await p.agathe.appel('GET', PARTIES_API.etat(p.code));
+    expect(refus.statusCode).toBe(409);
+    expect(erreur(refus.body).code).toBe('versions_incompatibles');
+    expect(erreur(refus.body).erreur).toContain('Rechargez');
+    /* rechargée, elle entre ; et personne d'autre n'a été dérangé */
+    p.agathe.regles = REGLES_DU_JOUR;
+    expect((await p.agathe.appel('GET', PARTIES_API.etat(p.code))).statusCode).toBe(200);
+    expect((await p.thibaut.appel('GET', PARTIES_API.etat(p.code))).statusCode).toBe(200);
+
+    /* une partie commencée sous les règles 4 reste ouverte à la même page */
+    await truquer(p.code, (g) => {
+      g.regles = 4;
+    });
+    p.agathe.regles = null;
+    expect((await p.agathe.appel('GET', PARTIES_API.etat(p.code))).statusCode).toBe(200);
   });
 
   it('refuse clairement une vieille partie dont la carte est perdue', async () => {

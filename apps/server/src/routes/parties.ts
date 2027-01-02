@@ -62,6 +62,7 @@ import {
   PartyCommandSchema,
   PartyParamsSchema,
   PartyPulseQuerySchema,
+  REGLES_HEADER,
   REMPARTS_HEADER,
   PartySeatSchema,
   PartySeatAiSchema,
@@ -516,6 +517,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       return reply.code(304).header('cache-control', 'no-store').send();
     }
 
+    if (!saitJouer(request, party.etat)) fail('versions_incompatibles', MESSAGES_PARTIE.pageDepassee);
     return reply.header('cache-control', 'no-store').send(etatPublic(party, seat.slot, world, depuis, aJour(request)));
   });
 
@@ -901,6 +903,7 @@ const MESSAGES_PARTIE = {
   introuvable:
     "Cette partie n'existe pas, ou son code a été mal recopié. Les codes ressemblent à « FOREZ-7K2P ».",
   dejaLancee: 'Les bannières sont déjà levées : le salon est clos.',
+  pageDepassee: 'Le jeu a été amélioré depuis que cette page est ouverte. Rechargez-la pour entrer dans la partie.',
   nonLancee: "La partie n'a pas encore commencé : l'hôte n'a pas levé les bannières.",
   terminee: 'Cette partie est terminée.',
   pasFinie: 'On ne demande pas sa revanche avant d’avoir fini de perdre.',
@@ -1502,6 +1505,9 @@ function salonPublic(
 
 /** Une page ouverte avant la défense jouée ne sait pas montrer une bataille qu'elle ne mène pas : elle proposerait de la livrer. */
 const aJour = (request: FastifyRequest): boolean => request.headers[REMPARTS_HEADER] !== undefined;
+
+/** Une page ouverte avant des règles neuves ne sait pas lire une partie qui les suit : on lui dit de se recharger, pas de réessayer. */
+const saitJouer = (request: FastifyRequest, etat: string): boolean => (deserializeState(etat).regles ?? 1) <= (Number(request.headers[REGLES_HEADER]) || 4);
 
 /**
  * L'état, vu par une bannière : `equite.ts` en retire ce qu'elle n'a pas à

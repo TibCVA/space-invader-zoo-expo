@@ -121,6 +121,7 @@ export {
   unitMaxHp,
   unitTotalHp,
   unitValue,
+  tireurColle,
   unitsAdjacent,
   type HealResult,
 } from './units.js';

@@ -345,6 +345,13 @@ export function planDamage(
     modifiers.push({ label: 'Ce n’est que son reflet', bp: moitie - mods });
     mods = moitie;
   }
+  /* après tout le reste : un bon capitaine n'efface pas la faiblesse de l'arme, il la partage */
+  const secondaire = regles(combat).armeSecondaire;
+  if (secondaire && !ranged && aDef.shooter && !opts.versusWall) {
+    const part = Math.floor((mods * secondaire.partBp) / 10000);
+    modifiers.push({ label: 'Arme secondaire', bp: part - mods });
+    mods = part;
+  }
 
   return {
     mult: multFinal,

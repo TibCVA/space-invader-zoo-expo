@@ -41,6 +41,9 @@ export const PLAYER_TOKEN_HEADER = 'x-jeton-joueur';
 /** Posé par les pages qui savent se battre à deux : une page ouverte avant cela n'attendrait pas le défenseur. */
 export const REMPARTS_HEADER = 'x-forez-remparts';
 
+/** Le plus récent numéro de règles que la page sait jouer. Une page qui ne le dit pas date des règles 4. */
+export const REGLES_HEADER = 'x-forez-regles';
+
 /** Alphabet du suffixe d'un code de partie : ni `O`, ni `0`, ni `I`, ni `1`. */
 export const PARTY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 

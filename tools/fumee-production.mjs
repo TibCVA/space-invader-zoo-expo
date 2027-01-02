@@ -106,7 +106,8 @@ if (partie) {
   /* La partie doit se retrouver : c'est la promesse du jeu asynchrone, et
      c'est elle qui était rompue quand une reprise n'essayait que le local. */
   const relu = await fetch(`${base}/api/parties/${code}/etat`, {
-    headers: { 'x-jeton-joueur': jetonActif },
+    /* la page dit quelles règles elle connaît ; ici, toutes */
+    headers: { 'x-jeton-joueur': jetonActif, 'x-forez-regles': '999' },
   });
   exige(relu.status === 200, `la partie se retrouve avec son jeton (${relu.status})`);
 }

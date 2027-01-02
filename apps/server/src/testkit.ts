@@ -12,6 +12,7 @@
  */
 import { bootstrapEngine } from '@auvergne/game';
 import {
+  REGLES_DU_JOUR,
   applyCommand,
   createGame,
   type GameSetup,
@@ -23,6 +24,7 @@ import { MAP_VERSION, buildWorld } from '@auvergne/map';
 import {
   PARTIES_API,
   PLAYER_TOKEN_HEADER,
+  REGLES_HEADER,
   REMPARTS_HEADER,
   serializeState,
   type PartyCommandPayload,
@@ -201,6 +203,8 @@ export class Cousin {
   jeton: string | null = null;
   /** une page ouverte avant que l'on sache se battre à deux */
   pageAncienne = false;
+  /** le plus récent numéro de règles que sa page connaît ; `null`, une page qui ne le dit pas encore */
+  regles: number | null = REGLES_DU_JOUR;
   private cle = 0;
 
   constructor(
@@ -218,6 +222,7 @@ export class Cousin {
     if (this.cookie !== null) headers.cookie = this.cookie;
     if (this.jeton !== null) headers[PLAYER_TOKEN_HEADER] = this.jeton;
     if (!this.pageAncienne) headers[REMPARTS_HEADER] = '1';
+    if (this.regles !== null) headers[REGLES_HEADER] = String(this.regles);
     const r = await this.built.app.inject({ method, url, headers, ...(payload ? { payload } : {}) });
     for (const brut of setCookies(r)) {
       const paire = brut.split(';')[0];

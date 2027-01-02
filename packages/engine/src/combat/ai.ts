@@ -35,6 +35,7 @@ import {
   unitDef,
   unitHexes,
   unitTotalHp,
+  tireurColle,
   unitsAdjacent,
 } from './units.js';
 import { reachMap, fullPath, advanceAlong } from './move.js';
@@ -137,7 +138,7 @@ export function evaluateShots(
   unit: CombatUnit,
 ): AttackPlan | null {
   const def = unitDef(unit);
-  if (!def.shooter || unit.shots <= 0) return null;
+  if (!def.shooter || unit.shots <= 0 || tireurColle(combat, unit)) return null;
   if (hasEffect(unit, FX.blind)) return null;
   let best: AttackPlan | null = null;
   for (const enemy of livingUnits(combat, unit.side === 0 ? 1 : 0)) {
