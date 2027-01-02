@@ -327,10 +327,12 @@ a{color:#ffd879}
 .lecon{position:absolute;left:0;right:0;margin:0 auto;bottom:calc(98px + var(--hb));width:min(640px,calc(100vw - 20px));display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 12px 9px 9px;text-align:left;font-size:1em;color:inherit;cursor:pointer;animation:parait .3s;pointer-events:auto}.lecon>svg{align-self:start;opacity:.7}.lecon .conte{line-height:1.3}
 .suite-siege{text-align:center;margin-top:6px}.suite-siege h3{color:#ffe3a0;margin-bottom:4px}
 /* le coup qu'on vient de voir, en une ligne : il reste jusqu'au suivant, et se touche pour lire la suite */
-.consigne.fil{pointer-events:auto;cursor:pointer;color:inherit;font:600 .94em/1.25 var(--texte);border-radius:10px;border-left:4px solid #a57a33;animation:parait .2s}
+.consigne.fil{cursor:pointer;color:inherit;font:600 .94em/1.25 var(--texte);border-radius:10px;border-left:4px solid #a57a33;animation:parait .2s}
+/* au-dessus de la dernière rangée, la ligne laisse passer le clic : seul son bout se touche */
+.consigne.fil i{pointer-events:auto;display:inline-block;margin:-6px -8px -6px 8px;padding:6px 10px;border-left:1px solid #ffffff2e;font:700 .9em/1.25 var(--texte);color:#ffd77a}.consigne.fil i:hover{color:#fff3c8}
 .consigne.fil.nous{border-left-color:#8fd45a}.consigne.fil.eux{border-left-color:#ff7a5a}
-.recit h4{color:#ffe3a0;margin:10px 0 4px}.recit p{margin:0 0 5px;padding:2px 0 2px 9px;border-left:3px solid #7a6a4a;line-height:1.3}.recit p.nous{border-left-color:#8fd45a}.recit p.eux{border-left-color:#ff7a5a}
-.appel{position:absolute;left:50%;top:calc(96px + var(--ht));translate:-50% 0;padding:5px 16px;border-radius:20px;background:#0a0f17d9;border:1px solid #ffce5e;color:#ffe9b4;white-space:nowrap;pointer-events:none;animation:appeler 2s forwards}.appel b{color:#fff6da}
+.recit-round h4{color:#ffe3a0;margin:10px 0 4px}.recit-round p{margin:0 0 5px;padding:2px 0 2px 9px;border-left:3px solid #7a6a4a;line-height:1.3}.recit-round p.nous{border-left-color:#8fd45a}.recit-round p.eux{border-left-color:#ff7a5a}
+.a-vous{position:absolute;left:50%;top:calc(96px + var(--ht));translate:-50% 0;padding:5px 16px;border-radius:20px;background:#0a0f17d9;border:1px solid #ffce5e;color:#ffe9b4;white-space:nowrap;pointer-events:none;animation:appeler 2s forwards}.a-vous.tenu{animation:none}.a-vous b{color:#fff6da}
 @keyframes appeler{0%{opacity:0;transform:translateY(-8px)}10%,76%{opacity:1;transform:none}100%{opacity:0}}
 .combat:has(>.visee)+.lecon{visibility:hidden}
 /* en bataille, un refus s'écrit en bas, pas sur la mêlée */
@@ -543,7 +545,7 @@ body:has(.hud.combat)>.avis,body:has(.hud.combat) .avis{bottom:calc(96px + var(-
   .page>footer{flex-wrap:nowrap}.btn.resume{padding:6px 8px;font-size:.84em}.btn.resume .au-large{display:none}.btn.resume svg{flex:none}.page>footer .btn.grand{flex:none;padding-left:16px;padding-right:16px}
   .ordre{max-width:none;left:0;right:0;transform:none;border-radius:0;top:0;padding:calc(6px + var(--ht)) 52px 6px 6px;border-width:0 0 1px;justify-content:flex-start;gap:3px}.ordre .crea{--t:36px}.ordre .crea::after{display:none}.ordre .crea.tete1{--t:46px}
   /* le rang d'en face commence sous les boutons : les portraits lui laissent la place, le mana se lit sur « Sort » */
-  .chef{display:none}.appel{top:calc(124px + var(--ht))}.incantation{top:max(17%,calc(126px + var(--ht)))}
+  .chef{display:none}.a-vous{top:calc(124px + var(--ht))}.incantation{top:max(17%,calc(126px + var(--ht)))}
   .cmd{width:min(calc(100% - 12px),540px);gap:5px;padding:6px;bottom:calc(8px + var(--hb))}.cmd .icone{flex:1;width:0;height:58px}.cmd .icone svg{width:30px;height:30px}
   .lecon{left:8px;right:8px;width:auto;bottom:calc(84px + var(--hb));padding:5px 9px 5px 6px;gap:8px;font-size:.88em}.lecon .medaillon{width:46px!important;height:46px!important}
   .rangement .btn{flex:3.4;padding:0 8px;min-height:58px;font-size:1.1em}.rangement .icone{flex:1}.retraite{grid-template-columns:1fr;gap:8px;margin:10px 0}
@@ -552,7 +554,7 @@ body:has(.hud.combat)>.avis,body:has(.hud.combat) .avis{bottom:calc(96px + var(-
   .grimoire{grid-template-columns:1fr;gap:7px}.sort{display:grid;grid-template-columns:52px 1fr auto;text-align:left;gap:0 10px;padding:8px 10px}.sort .fond-sort{grid-row:1/3}.sort strong{align-self:end}.sort .effet{grid-column:2}.sort .mana{grid-column:3;grid-row:1/3;align-self:center}.sort>.ton-rouge{grid-column:2/4}
   .pays>.consigne{right:72px}
   .consigne{bottom:auto;top:calc(68px + var(--ht));left:62px;right:8px;transform:none;padding:5px 12px;border-radius:12px;font-size:.88em;white-space:normal}
-  .combat>.consigne{top:auto;bottom:calc(86px + var(--hb));left:8px}.visee.bande{left:8px;right:8px;width:auto;max-width:none;translate:0;padding:5px 10px;bottom:calc(86px + var(--hb))}.visee.bande.haut{top:calc(122px + var(--ht))}
+  .combat>.consigne{top:auto;bottom:calc(86px + var(--hb));left:8px}/* debout, la ligne passe sous le champ : on la touche où l'on veut */.consigne.fil{pointer-events:auto}.consigne.fil i{display:none}.visee.bande{left:8px;right:8px;width:auto;max-width:none;translate:0;padding:5px 10px;bottom:calc(86px + var(--hb))}.visee.bande.haut{top:calc(122px + var(--ht))}
   .aide-troupes{gap:5px}.aide-troupes .btn{padding:6px 8px;font-size:.7em;letter-spacing:.02em}
   .cite-bas{flex-direction:column;align-items:stretch;gap:7px}.cite-bas #quitter-cite{flex:1}.garnisons{--t:calc((100vw - 92px)/8)}.garnisons .ligne>*{--t:calc((100vw - 92px)/8)!important}
   .cite-nom{top:calc(60px + var(--ht));left:0;right:0;text-align:center}.cite-nom>div{justify-content:center}
@@ -599,7 +601,7 @@ body:has(.hud.combat)>.avis,body:has(.hud.combat) .avis{bottom:calc(96px + var(-
   body:has(.pays) .guide{top:calc(64px + var(--ht));width:min(480px,calc(100vw - 144px - var(--hg) - var(--hd)))}
   .fenetre{--l:760px}.fenetre>header{padding-bottom:4px}.fenetre>header h2{font-size:1.15em}.tete .res small{display:none}
   .chef .txt{display:none}.consigne{top:auto;bottom:calc(6px + var(--hb));font-size:.86em;padding:4px 14px}
-  .visee.bande{padding:5px 14px;bottom:calc(6px + var(--hb));max-width:calc(100% - 190px)}.visee.bande.haut{top:calc(64px + var(--ht))}.appel{top:calc(62px + var(--ht))}.consigne.fil{max-width:calc(100% - 190px)}
+  .visee.bande{padding:5px 14px;bottom:calc(6px + var(--hb));max-width:calc(100% - 190px)}.visee.bande.haut{top:calc(64px + var(--ht))}.a-vous{top:calc(62px + var(--ht))}.consigne.fil{max-width:calc(100% - 190px)}
   .bilan-corps .pertes{grid-template-columns:1fr}.bilan-corps{display:grid;grid-template-columns:1.15fr 1fr;gap:0 18px;align-items:start}.contre{font-size:1.15em}.face-a-face .replique{font-size:.9em;margin-bottom:5px!important}
 }
 [data-animations=reduites] *{animation-duration:.01s!important}

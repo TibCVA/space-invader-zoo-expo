@@ -1,5 +1,6 @@
 /** Lecture du combat pour l'écran : rien n'est recalculé, tout vient du moteur. */
-import { FX, HEX_COLS, SIEGE_GATE_ROW, SIEGE_WALL_COL, abilityOf, activeUnit, applyCombatAction, attackAngle, createRng, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, heroCombatBonuses, heroOfSide, hexBlocked, hexDistance, hexKey, keyToHex, fortificationAt, hazardAt, hazardDamage, hexPath, killsFor, livingUnits, neighbors, reachableAttackHexes, reachableHexes, reachMap, regles, tireurColle, unitDef, unitHexes, unitLabel, unitsAdjacent } from '@auvergne/engine';
+import { FX, HEX_COLS, SIEGE_GATE_ROW, SIEGE_WALL_COL, abilityOf, activeUnit, applyCombatAction, applyDamage, attackAngle, createRng, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageForRoll, directionTo, findUnit, hasEffect, heroCombatBonuses, heroOfSide, hexBlocked, hexDistance, hexEquals, hexKey, keyToHex, fortificationAt, hazardAt, hazardDamage, hexPath, killsFor, livingUnits, neighbors, planDamage, reachableAttackHexes, reachableHexes, reachMap, regles, tireurColle, unitDef, unitHexes, unitLabel, unitTotalHp, unitsAdjacent } from '@auvergne/engine';
+import { updateOathFormations } from '@auvergne/engine/combat/units';
 import type { AttackAngle, CombatAction, CombatLogEntry, CombatState, CombatUnit, GameState, HexCoord, PlayerId, MapCoord, SpellDef, WorldMap } from '@auvergne/engine';
 
 export type Camp = 0 | 1;
@@ -89,7 +90,8 @@ export function mursPrenables(c: CombatState, u: CombatUnit): Map<number, HexCoo
     if (fortificationAt(c, o.at) !== o || o.state === 2) continue;
     let d = Infinity;
     for (const h of la) {
-      const e = hexDistance(h, o.at) === 1 ? hexDistance(u.at, h) : Infinity;
+      /* au plus court, et au sec : depuis le fossé on frappe aussi, mais on y laisse du monde */
+      const e = hexDistance(h, o.at) === 1 ? hexDistance(u.at, h) + (hazardAt(c, h) && hazardDamage(u) > 0 ? 100 : 0) : Infinity;
       if (e < d) {
         d = e;
         out.set(hexKey(o.at), h);
@@ -118,27 +120,90 @@ export interface Apercu {
   /** ce que cette riposte fera tomber chez nous */
   ripostePertes: [number, number] | null;
   mods: { label: string; bp: number }[];
+  /** la fortune peut faire sortir le coup de la fourchette : on le dit */
+  hasard: string | null;
+}
+
+/** Le champ et la troupe tels qu'ils seront au moment de frapper : rendue sur place, le chemin payé, les serments refaits. */
+function surPlace(c: CombatState, u: CombatUnit, a: Approche | null): CombatState {
+  const champ = { ...c, units: c.units.map((x) => ({ ...x, effects: [...x.effects] })) };
+  const moi = champ.units.find((x) => x.uid === u.uid);
+  const chemin = a && !hexEquals(a.at, u.at) ? hexPath(c, u, a.at) : null;
+  if (!moi || !a || !chemin) return champ;
+  const blessure = blessureDe(c, u, chemin);
+  moi.at = { ...a.at };
+  moi.lastMoveDistance = chemin.length - 1;
+  if (blessure) applyDamage(moi, blessure.degats);
+  updateOathFormations(champ);
+  return champ;
+}
+
+interface Assaut {
+  degats: number;
+  pertes: number;
+  rendus: number;
+  miennes: number;
+  riposte: boolean;
+  frappes: number;
+  mods: Apercu['mods'];
+}
+/**
+ * Un assaut déroulé coup par coup, comme le moteur le fera : qui frappe deux fois essuie deux ripostes si l'autre
+ * les a, son second coup part avec ceux qui restent, et un reflet ne trompe que le premier.
+ * `fort` : nos coups au plus haut et les leurs au plus bas ; sinon l'inverse.
+ */
+function derouler(champ: CombatState, moi: string, lui: string, tir: boolean, fort: boolean): Assaut {
+  const c = { ...champ, units: champ.units.map((x) => ({ ...x })) };
+  const [u, q] = [findUnit(c, moi)!, findUnit(c, lui)!];
+  const [eux, nous] = [q.count, u.count];
+  const s: Assaut = { degats: 0, pertes: 0, rendus: 0, miennes: 0, riposte: false, frappes: 0, mods: [] };
+  const ote = (x: CombatUnit): void => void (x.effects = x.effects.filter((e) => e.id !== FX.reflet && e.id !== FX.blind));
+  for (let i = 0, coups = 1; i < coups && u.alive && q.alive; i++) {
+    const plan = planDamage(c, u, q, { ranged: tir });
+    if (i === 0) [coups, s.mods, s.riposte] = [plan.coups, plan.modifiers, plan.retaliation];
+    const d = damageForRoll(plan, fort ? plan.rollMax : plan.rollMin);
+    s.degats += d;
+    s.frappes++;
+    applyDamage(q, d);
+    ote(q);
+    if (plan.retaliation && q.alive) {
+      q.retaliationsLeft--;
+      u.facing = directionTo(u.at, q.at);
+      const r = planDamage(c, q, u, { retaliation: true });
+      const rendu = damageForRoll(r, fort ? r.rollMin : r.rollMax);
+      s.rendus += rendu;
+      applyDamage(u, rendu);
+      ote(u);
+    }
+    u.lastMoveDistance = 0;
+  }
+  return { ...s, pertes: eux - q.count, miennes: nous - u.count };
 }
 
 export function apercu(c: CombatState, u: CombatUnit, cible: CombatUnit, a: Approche | null): Apercu {
-  const tir = a === null;
-  const depuis = a?.at ?? u.at;
-  const r = tir ? damageRange(c, u, cible, true) : damageRange(c, u, cible, false, depuis, a.cout > 0 ? a.cout : undefined);
-  const rd = r.retaliationDamage;
+  const champ = surPlace(c, u, a);
+  const [bas, haut] = [false, true].map((fort) => derouler(champ, u.uid, cible.uid, a === null, fort)) as [Assaut, Assaut];
+  const entre = (x: number, y: number): [number, number] => (x <= y ? [x, y] : [y, x]);
+  /* un premier coup assez fort pour tout emporter dispense du second : le plus haut n'est pas toujours celui qu'on croit */
+  const [bas_, max] = entre(bas.degats, haut.degats);
+  const min = bas.frappes > 1 && haut.pertes >= cible.count ? Math.min(bas_, unitTotalHp(cible)) : bas_;
+  const [pertesMin, pertesMax] = entre(bas.pertes, haut.pertes);
+  const rend = haut.riposte && (haut.rendus > 0 || bas.rendus > 0);
   return {
     cible: unitLabel(cible),
     attaquant: unitLabel(u),
-    tir,
-    depuis,
+    tir: a === null,
+    depuis: a?.at ?? u.at,
     angle: a?.angle ?? 'face',
-    min: r.min,
-    max: r.max,
-    pertesMin: r.kills[0],
-    pertesMax: r.kills[1],
-    riposte: !tir && r.retaliation && rd ? [rd.min, rd.max] : null,
-    ripostePertes: !tir && r.retaliation && rd ? rd.kills : null,
+    min,
+    max,
+    pertesMin,
+    pertesMax,
+    riposte: rend ? entre(haut.rendus, bas.rendus) : null,
+    ripostePertes: rend ? entre(haut.miennes, bas.miennes) : null,
     /* une ligne à 0 % n'apprend rien, sauf celle qui dit qu'on frappe deux fois */
-    mods: r.modifiers.filter((m) => Math.round(m.bp / 100) !== 0 || /deux fois/.test(m.label)),
+    mods: haut.mods.filter((m) => Math.round(m.bp / 100) !== 0 || /deux fois/.test(m.label)),
+    hasard: haut.mods.find((m) => m.bp === 0 && m.label.startsWith('Fortune'))?.label ?? null,
   };
 }
 
@@ -154,18 +219,28 @@ export function freins(mods: Apercu['mods']): string[] {
 }
 
 /** Ce qu'une troupe enlèvera à un ouvrage en le frappant : du coup le plus faible au plus fort. */
-export function apercuMur(g: GameState, c: CombatState, u: CombatUnit): [number, number] {
+export function apercuMur(g: GameState, c: CombatState, u: CombatUnit, de: HexCoord = u.at): [number, number] {
   const d = unitDef(u);
+  /* ceux qui tombent dans le fossé ne frapperont pas */
+  const bras = u.count - (hexEquals(de, u.at) ? 0 : (blessureEnChemin(c, u, de)?.pertes ?? 0));
   const b = heroCombatBonuses(heroOfSide(g, c, u.side));
   const favori = b.favori && u.creature.startsWith(b.favori.creature) ? b.favori.bp : 0;
   const bp = 10000 + (abilityOf(d, 'siege_bonus')?.bp ?? 0) + b.siegeDamageBp + favori;
-  return [Math.floor((u.count * d.dmgMin * bp) / 10000), Math.floor((u.count * d.dmgMax * bp) / 10000)];
+  return [Math.floor((bras * d.dmgMin * bp) / 10000), Math.floor((bras * d.dmgMax * bp) / 10000)];
 }
 
 /** Ce que coûte le chemin jusque-là : fossé, haie vive ou braises prennent leur part au passage. */
-export function blessureEnChemin(c: CombatState, u: CombatUnit, vers: HexCoord): { par: string; degats: number; pertes: number } | null {
+export function blessureEnChemin(c: CombatState, u: CombatUnit, vers: HexCoord): Blessure | null {
+  return blessureDe(c, u, hexPath(c, u, vers) ?? []);
+}
+export interface Blessure {
+  par: string;
+  degats: number;
+  pertes: number;
+}
+function blessureDe(c: CombatState, u: CombatUnit, chemin: readonly HexCoord[]): Blessure | null {
   let pire: CombatState['obstacles'][number] | null = null;
-  for (const pas of (hexPath(c, u, vers) ?? []).slice(1)) {
+  for (const pas of chemin.slice(1)) {
     const o = hazardAt(c, pas);
     if (o && (o.brulure ?? 0) >= (pire?.brulure ?? 0)) pire = o;
   }
@@ -189,12 +264,14 @@ export function essayer(g: GameState, a: CombatAction, essai = 0): Essai {
   /* d'autres dés que ceux de la partie : on dit ce que fait le sort, jamais si la chance sera bonne */
   copie.rng = createRng(0x5eed + essai);
   const avant = copie.combat!;
+  const tour = avant.round;
   const [n, la] = [avant.log.length, new Set([...avant.obstacles.map((o) => hexKey(o.at)), ...avant.units.filter((u) => u.alive).flatMap((u) => unitHexes(u).map(hexKey))])];
   const r = applyCombatAction(copie, a);
   const c = copie.combat;
   if (!r.ok || !c) return { refus: r.error ?? 'Cet ordre ne passe pas.', touches: [], cases: [] };
   const touches = new Map<string, Essai['touches'][number]>();
-  const suite = c.log.slice(n);
+  /* si cette troupe était la dernière du round, le suivant s'est ouvert dans la foulée : ses soins ne sont pas de ce sort */
+  const suite = c.log.slice(n).filter((e) => e.round === tour);
   if (essai < 24 && suite.some((e) => e.detail?.['resiste'] !== undefined)) return essayer(g, a, essai + 1);
   for (const e of suite) {
     if (e.kind !== 'sort' && e.kind !== 'capacite') continue;

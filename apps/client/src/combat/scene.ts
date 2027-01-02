@@ -3,7 +3,7 @@ import { etatsDe, lieuDuCombat } from '../logique/combat.js';
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
 import { HEROES } from '@auvergne/content';
-import { SIEGE_GATE_ROW, SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, etageDe, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, piedDuPont, regles, segmentHexes, segmentOf, unitDef, unitHexes, isExplored } from '@auvergne/engine';
+import { SIEGE_GATE_ROW, SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, activeUnit, cibleDeCatapulte, creatureDef, etageDe, fortificationAt, hazardDamage, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, piedDuPont, regles, segmentHexes, segmentOf, unitDef, unitHexes, isExplored } from '@auvergne/engine';
 import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, FactionId, GameState, HexCoord, MapObject, PlayerId, WorldMap } from '@auvergne/engine';
 import { clartesDeLave, laveDe, Nappe, SOUFFLES } from '../carte/antre.js';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
@@ -45,7 +45,8 @@ import { loadSettings, motionDisabled } from '../landing/settings.js';
 
 export interface EvenementsCombat {
   /** `mur` : la porte, le pan de mur ou la tour qu'on voit vraiment sous le doigt */
-  clic?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, bouton: number, x: number, y: number, mur: HexCoord | null): void;
+  /** `false` à un doigt qui insiste : rien à en dire, qu'il soit un toucher ordinaire */
+  clic?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, bouton: number, x: number, y: number, mur: HexCoord | null): unknown;
   survol?(h: HexCoord | null, u: string | null, au: THREE.Vector3 | null, x: number, y: number, mur: HexCoord | null): void;
   /** `cote` : de -1 (à gauche) à 1 (à droite) */
   son?(s: SonCombat, volume: number, cote: number): void;
@@ -290,8 +291,9 @@ export class SceneCombat implements Tableau {
         appuyer: (x, y) => {
           if (this.rangement) return false;
           const c = this.cibler(x, y);
-          this.evenements.clic?.(c.h, c.u, c.p, 2, x, y, c.mur);
-          return true;
+          /* personne dessous : un doigt lent reste un toucher, l'ordre part quand il se lève */
+          if (!(c.u ?? this.frole)) return false;
+          return this.evenements.clic?.(c.h, c.u, c.p, 2, x, y, c.mur) !== false;
         },
         quitter: () => this.evenements.survol?.(null, null, null, 0, 0, null),
         saisir: (x, y, doigt) => this.saisir(x, y, doigt),
@@ -661,8 +663,9 @@ export class SceneCombat implements Tableau {
 
   /** Ce qui reste d'une tour : une souche haute, où l'on ne passe pas. Une brèche, elle, n'est qu'un lit de pierres. */
   private ruinerTour(o: CombatObstacle): void {
-    const ruine = this.place.mur(RANG, 1, o.at.row);
-    ruine.scale.y = 0.6;
+    /* les tours des anciens sièges, dans la cour, n'arrêtent plus personne une fois à terre */
+    const ruine = this.place.mur(RANG, o.barre ? 1 : 2, o.at.row);
+    ruine.scale.y = o.barre ? 0.6 : GRAVATS;
     ruine.position.copy(this.surLeMur(o.at));
     this.poserOuvrage(`${o.at.col},${o.at.row}`, ruine, 2);
   }
@@ -1090,7 +1093,7 @@ export class SceneCombat implements Tableau {
       return this.attendre(0.45);
     }
     if (nombre(d, 'structure') !== null) {
-      const breche = apres.obstacles.filter((x) => x.state === 2 && (this.murs.get(`${x.at.col},${x.at.row}`)?.etat ?? 2) !== 2);
+      const breche = apres.obstacles.filter((x) => x.state === 2 && !this.promis.has(`${x.at.col},${x.at.row}`) && (this.murs.get(`${x.at.col},${x.at.row}`)?.etat ?? 2) !== 2);
       const en = breche.reduce((v, x) => v.addScaledVector(centreHex(x.at, this.y0), 1 / breche.length), new THREE.Vector3());
       const touche = this.ouvrages.find(({ cases }) => cases.some((h) => (fortificationAt(this.combat, h)?.hp ?? 0) > (fortificationAt(apres, h)?.hp ?? 0) && !this.promis.has(`${h.col},${h.row}`)));
       if (breche.length && this.approcher('breche', en, 0.3)) await this.attendre(0.3);
@@ -1619,6 +1622,8 @@ export class SceneCombat implements Tableau {
 
   /** Le nom du sort, en grand, une seconde. */
   private clamer(nom: string, couleur: number, classe = '', sous = ''): void {
+    /* même place pour tous : le nom du sort chasse l'annonce du round */
+    this.etiquettes.querySelector('.incantation.round')?.remove();
     const e = document.createElement('div');
     e.className = `incantation ${classe}`;
     e.textContent = nom;
@@ -1770,6 +1775,8 @@ export class SceneCombat implements Tableau {
     };
     const francs = touches.filter(corps);
     const franc = francs[0];
+    /* posé sur son propre corps, le nombre est bien le sien */
+    if (etiquette && franc?.q === etiquette.q) return { h: etiquette.q.hex, u: etiquette.q.uid, p, mur: null };
     /* le nombre d'un des nôtres ne prend pas la case libre qu'il recouvre, ni l'ennemi derrière : il ne fait que le frôler */
     if (etiquette && (!franc || franc.q.camp === nous)) {
       this.frole = this.surNombre = etiquette.q.uid;
@@ -1867,12 +1874,16 @@ export class SceneCombat implements Tableau {
   peindre(f: (clef: number, h: HexCoord) => Teinte): void {
     /* une case prise se voit au sol, avant même de reconnaître ce qui la barre */
     const prises = new Map<number, Teinte>();
+    /* qui vole ou creuse n'y laisse rien : pour lui, ces cases sont comme les autres */
+    const marcheur = activeUnit(this.combat);
+    const craint = !marcheur || hazardDamage(marcheur) > 0;
     const blessent = new Set<number>();
     for (const o of this.combat.obstacles) {
       const k = hexKey(o.at);
       if (o.kind === 'fosse') prises.set(k, 'fosse');
       /* une tour à terre barre encore sa case ; une brèche, non */
       else if (this.assiege ? o.state === 2 && o.barre : o.blocksMove) prises.set(k, 'barree');
+      if (!craint) continue;
       if (o.kind === 'fosse' || o.kind === 'braise' || (this.assiege && o.kind === 'ronce')) blessent.add(k);
     }
     for (const u of this.combat.units) if (u.alive) for (const h of unitHexes(u)) prises.set(hexKey(h), 'occupee');

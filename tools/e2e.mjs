@@ -108,6 +108,12 @@ async function solo(telephone) {
   exige(await c.enJeu(), 'la carte est là en trois clics');
   await c.page.waitForTimeout(4000);
   await c.photo(`solo-${n}-2-carte`);
+  /* un clic de Playwright fait défiler jusqu'au bouton, même caché : ici on veut qu'un doigt le trouve tel quel */
+  const aPortee = await c.page.evaluate(() => {
+    const r = document.querySelector('#fin-du-tour')?.getBoundingClientRect();
+    return !!r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#fin-du-tour') !== null && r.right <= innerWidth && r.bottom <= innerHeight && r.x >= 0 && r.y >= 0;
+  });
+  exige(aPortee, '« Fin du tour » est à l’écran et se touche');
   const j1 = await jour(c);
   await c.rendre();
   const ok = await c.page.waitForFunction((j) => { const x = /Jour\s+(\d+)/i.exec(document.body.innerText)?.[1]; return x && x !== j && document.querySelector('#fin-du-tour:not(:disabled)'); }, j1, { timeout: 120_000 }).then(() => true, () => false);

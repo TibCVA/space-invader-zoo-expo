@@ -36,6 +36,19 @@ Une marche n'a rien à faire lire ; un massacre, si. `pauseApres` laisse un souf
 
 ## 4. Ce que les prévisions promettent
 
-Une prévision fausse est pire que pas de prévision. `logique/previsions.test.ts` frappe pour de bon et compare : les dégâts au mur tombent dans la fourchette annoncée, la haie vive blesse d'autant qu'on l'a dit, et l'essai d'un sort ne touche jamais à la vraie partie (ni à ses dés).
+Une prévision fausse est pire que pas de prévision. `apercu` déroule donc l'assaut comme le moteur le fera, sur une copie du champ : le chemin d'abord (les braises, le fossé, ceux qui y tombent), puis chaque coup et chaque riposte avec ceux qui restent debout.
 
-Un sort qui peut être repoussé par chance est montré comme s'il réussissait : on dit ce que fait le sort, jamais si la chance sera bonne.
+`logique/previsions.test.ts` frappe ensuite pour de bon et compare :
+
+- toutes les créatures, en mêlée et de loin, sous trois numéros de règles : dégâts, pertes et ripostes tombent dans la fourchette annoncée ;
+- le mur frappé les pieds dans le fossé ne compte que ceux qui en sortent, et l'on propose une case au sec quand il y en a une ;
+- la haie vive blesse d'autant qu'on l'a dit ;
+- l'essai d'un sort ne touche jamais à la vraie partie (ni à ses dés), et ne se voit pas créditer les soins du round suivant.
+
+Un sort qui peut être repoussé par chance est montré comme s'il prenait, avec la chance qu'il glisse écrite dessous. Un coup de fortune, lui, peut dépasser la fourchette : le bandeau le signale.
+
+## 5. Ce que la relecture a rattrapé
+
+- **Une classe de style commune à deux écrans.** Le bandeau « À vous » s'appelait `.appel`, comme le bouton « Fin du tour » quand il attend : sur la carte, le bouton sortait de l'écran. Il s'appelle maintenant `.a-vous`, et `tools/e2e.mjs` vérifie qu'un doigt trouve « Fin du tour » sans rien faire défiler. Avant d'ajouter une classe courte à `style.css`, la chercher dans les autres écrans.
+- **En défense contre un cousin**, « … réfléchit » et le décompte restent à l'écran, même quand on étudie une troupe.
+- **La ligne du récit** laisse passer le clic vers la dernière rangée ; sur grand écran, seul « Récit » se touche.

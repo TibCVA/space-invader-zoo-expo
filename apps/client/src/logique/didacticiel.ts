@@ -744,7 +744,7 @@ export function leconDeBataille(m: Moment): LeconDeBataille | null {
   if (!passe('frapper') && touche && !tire) return dire('frapper', `${nom} : un ennemi est à portée. Touchez-le pour frapper. De dos, ça fait plus mal.`);
   if (!passe('bouger') && !tire) return dire('bouger', `${nom} : c’est à leur tour. Touchez une case claire, et la troupe avance.`);
   const h = m.g.heroes[(camp === 0 ? c.attacker.hero : c.defender.hero) ?? ''];
-  if (!passe('sort') && h && h.spells.some((s) => { const d = SPELLS[s]; return d && d.scope !== 'aventure' && h.mana >= d.cost; }) && !c.spellCastThisRound[m.moi]) return dire('sort', 'Votre livre : un sort par round, en plus du reste. Lancez-en un, votre troupe jouera après.', '#sort:not(:disabled)');
+  if (!passe('sort') && h && h.spells.some((s) => { const d = SPELLS[s]; return d && d.scope !== 'aventure' && h.mana >= d.cost; }) && !c.spellCastThisRound[m.moi]) return dire('sort', 'Votre livre : un sort par round, en plus du reste. Lancez-en un, votre troupe jouera après.', '#sort:not(:disabled):not([aria-pressed=true])');
   if (!passe('attendre') && !u.hasWaited && !touche && !tire) return dire('attendre', 'Trop loin pour frapper ? Attendez : l’ennemi s’avance, et vous cognez le premier.', '[aria-label="Attendre"]:not(:disabled)');
   if (!passe('defendre') && !touche && !tire) return dire('defendre', 'Rien à faire d’utile ? Défendez : la troupe se couvre jusqu’à son prochain tour.', '[aria-label="Se défendre"]:not(:disabled)');
   if (!passe('auto') && faits.has('frapper')) return dire('auto', 'Vous savez vous battre. Pressé ? Votre capitaine finit à votre place, et vous rend la main quand vous voulez.', '[aria-label="Combat automatique"]', 'auto');

@@ -71,6 +71,7 @@ export default defineConfig({
   plugins: [react(), empreintes(), serrer()],
   resolve: {
     alias: {
+      '@auvergne/engine/combat/units': r('../../packages/engine/src/combat/units.ts'),
       '@auvergne/engine': r('../../packages/engine/src/index.ts'),
       '@auvergne/game': r('../../packages/game/src/index.ts'),
       '@auvergne/content': r('../../packages/content/src/index.ts'),
