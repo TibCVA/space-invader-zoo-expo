@@ -29,7 +29,7 @@ body:has(.lecon:not(.lecon-agathe)):has(.combat .cmd button:hover)>.bulle{transl
 .liste-complete li{display:flex;gap:12px;align-items:flex-start}
 .liste-complete svg,.liste-complete img{flex:none;margin-top:2px}
 @media (max-width:620px){
-  .arbre-aide{white-space:normal;padding-right:44px}
+  .arbre-aide{white-space:normal}
   .accueil.publique .menu-bas{flex-wrap:wrap;justify-content:flex-start;max-width:none}
   .accueil.publique .menu-bas .btn{padding:8px 10px;font-size:.88em;min-height:44px}
   .pied-public{max-width:none;margin-top:8px}

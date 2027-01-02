@@ -607,10 +607,17 @@ body:has(.hud.combat)>.avis,body:has(.hud.combat) .avis{bottom:calc(96px + var(-
   .fenetre{--l:760px}.fenetre>header{padding-bottom:4px}.fenetre>header h2{font-size:1.15em}
   /* bâtir : la fiche du bas tient en deux lignes, et la liste y gagne une rangée */
   .devis{grid-template-columns:64px 1fr auto;gap:0 12px}.devis>img{width:74px;height:74px;margin:-10px -6px}.fenetre>footer .devis .conte{display:none}.devis p{margin:0;font-size:.92em}.devis .payer{display:flex;align-items:center;gap:12px}.fenetre>footer:has(.devis){padding-top:6px}
+  /* les cases gardent la largeur de leur prix : moins de colonnes, et une rangée entière sous les yeux */
+  .lots{grid-template-columns:repeat(auto-fill,minmax(102px,1fr))}.lot{grid-template-rows:54px auto 1fr}.lot img{width:76px;height:76px;margin-top:-16px}.corps:has(>.lots)>.petit{display:none}
   .tete .res small{display:none}
   .chef .txt{display:none}.consigne{top:auto;bottom:calc(6px + var(--hb));font-size:.86em;padding:4px 14px}
   .visee.bande{padding:5px 14px;bottom:calc(6px + var(--hb));max-width:calc(100% - 190px)}.visee.bande.haut{top:calc(64px + var(--ht))}.a-vous{top:calc(62px + var(--ht))}.consigne.fil{max-width:calc(100% - 190px)}
   .bilan-corps .pertes{grid-template-columns:1fr}.bilan-corps{display:grid;grid-template-columns:1.15fr 1fr;gap:0 18px;align-items:start}.contre{font-size:1.15em}.face-a-face .replique{font-size:.9em;margin-bottom:5px!important}
+}
+/* petit téléphone couché, au château : les ressources laissent voir le marteau, et la garnison le prix des recrues */
+@media (max-height:480px) and (min-width:600px) and (max-width:800px){
+  .tete{left:calc(62px + var(--hg));right:calc(8px + var(--hd));transform:none;max-width:none;width:max-content;margin:0 auto;gap:9px;padding:6px 12px}.tete .res{font-size:.94em}.tete .date{padding-left:9px}
+  .cite-bas .garnisons,.cite-bas .garnisons .ligne>*{--t:27px!important}.cite-bas .renfort{gap:5px;padding:5px 6px}.cite-bas .btn{padding-inline:9px}.cite-bas .renfort .armee{display:none}.cite-bas .renfort .cout{font-size:.74em}
 }
 [data-animations=reduites] *{animation-duration:.01s!important}
 [data-animations=reduites] .annonce{animation:none}
