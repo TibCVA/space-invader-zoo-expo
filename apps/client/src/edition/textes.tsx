@@ -33,3 +33,12 @@ export const DEUX_CLANS: Planche = {
   qui: 'lilette',
   mot: 'The Castellany builds walls. The Hermitage waits for the moss.',
 };
+
+/** While the opening siege loads: what will help in the next ten minutes, and nothing else. */
+export const CONSEILS_DE_SIEGE = [
+  'Archers hit hardest when nobody is standing next to them.',
+  'The catapult fires on its own. You may choose the wall.',
+  'One spell per round, and it costs your troops nothing. Use it.',
+  'Everyone gets one free blow back per round. Let the sturdy ones take it.',
+  'A troop struck from behind takes more damage.',
+];

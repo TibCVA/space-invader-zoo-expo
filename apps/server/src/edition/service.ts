@@ -5,7 +5,7 @@ import { describe } from '../storage/index.js';
 import { PostgresStorage } from '../storage/postgres.js';
 import { limiterCeQuiEcrit, limiterParAdresse } from './limites.js';
 import { faireLeMenage } from './menage.js';
-import { registerMesures, registreMemoire, registrePostgres } from './mesures.js';
+import { registerMesures, registreMemoire, registrePostgres, TABLE_DES_MESURES } from './mesures.js';
 import { casesVides, editeurDuService, registerPages } from './pages.js';
 
 const JOUR = 86_400_000;
@@ -37,6 +37,8 @@ export function apresLIdentite(app: FastifyInstance, ctx: ServerContext): void {
   const vides = casesVides(editeur);
   if (vides.length && ctx.config.production) app.log.warn({ vides }, 'mentions légales incomplètes : à remplir avant d’annoncer le site');
   if (!bassin) return;
+  /* dès le départ : une copie de la base se restaure dans des tables qui existent */
+  app.addHook('onReady', async () => void (await bassin.query(TABLE_DES_MESURES).catch((e: unknown) => app.log.warn({ raison: describe(e) }, 'compteurs : table remise à plus tard'))));
   const menage = (): void => void faireLeMenage(bassin).then((n) => n && app.log.info({ effacees: n }, 'ménage fait')).catch((e: unknown) => app.log.warn({ raison: describe(e) }, 'ménage remis à demain'));
   const battement = setInterval(menage, JOUR);
   battement.unref();

@@ -140,6 +140,7 @@ export const RETOUCHES = {
   'apps/client/src/logique/didacticiel.ts': [["t.replace(/([Tt])ouchez(-l[ae]s?)?( encore)?( )?/g, (_, T: string, le?: string, encore?: string, blanc?: string) => `${T === 'T' ? 'C' : 'c'}liquez${encore ?? ''}${le ? ' dessus' : blanc && !encore ? ' sur' : ''}${blanc ?? ''}`)", "t.replace(/\\b([Tt])ap(s|ped|ping)?\\b/g, (_, T: string, s?: string) => `${T === 'T' ? 'C' : 'c'}lick${s === 'ped' ? 'ed' : s === 'ping' ? 'ing' : (s ?? '')}`)"]],
   'apps/client/src/online/joueur.ts': [
     ["new Intl.DisplayNames(['fr'],", "new Intl.DisplayNames(['en'],"],
+    ["['FR', 'BE', 'CH', 'LU', 'CA', 'GB', 'ES', 'IT', 'DE', 'PT', 'US']", "['US', 'GB', 'CA', 'AU', 'IE', 'NZ', 'FR', 'DE', 'NL', 'SE', 'PL']"],
     ["localeCompare(noms(b), 'fr')", "localeCompare(noms(b), 'en')"],
     ["(PAYS.includes(region) ? region : 'FR')", "(PAYS.includes(region) ? region : 'US')"],
   ],

@@ -22,7 +22,7 @@ import { enLecon, leconGardee, recommencerLeCarnet, rouvrirLeCarnet } from './di
 import { insecable } from './ecrans.js';
 import { MonNom } from './joueur.js';
 import { mesurer } from '../edition/mesures.js';
-import { clanOuvert, forceOuverte, GRANDE_GUERRE, herosOuvert, PUBLIQUE } from '../edition/index.js';
+import { clanOuvert, FORCE_PAR_DEFAUT, forceOuverte, GRANDE_GUERRE, herosOuvert, PUBLIQUE } from '../edition/index.js';
 import { ChoixCousin, ChoixDepart, clanLibre, herosLibre } from './maison.js';
 import { regie } from './regie.js';
 
@@ -110,19 +110,24 @@ async function reprendreSurAppareil(): Promise<boolean> {
   }
 }
 
-/** La leçon commence d'un clic. Une partie déjà ouverte est d'abord mise à l'abri au serveur ; s'il ne répond pas, on demande. */
-async function apprendre(quandMeme: boolean): Promise<'parti' | 'seule'> {
+/** La partie déjà ouverte sur l'appareil part au serveur avant qu'une autre ne prenne sa place. Faux s'il ne répond pas. */
+async function mettreALAbri(): Promise<boolean> {
   const s = lireLocal();
-  if (s && !quandMeme && !leconGardee() && partieReprenable()) {
-    regie().patienter('On range votre partie en cours…');
-    try {
-      await envoyerEmplacement(s, AbortSignal.timeout(6000));
-      poserNotice('Votre partie d’avant vous attend dans « Parties gardées ».');
-    } catch {
-      regie().patienter(null);
-      return 'seule';
-    }
+  if (!s || leconGardee() || !partieReprenable()) return true;
+  regie().patienter('On range votre partie en cours…');
+  try {
+    await envoyerEmplacement(s, AbortSignal.timeout(6000));
+    poserNotice('Votre partie d’avant vous attend dans « Parties gardées ».');
+    return true;
+  } catch {
+    regie().patienter(null);
+    return false;
   }
+}
+
+/** La leçon commence d'un clic. Une partie déjà ouverte est d'abord mise à l'abri au serveur ; s'il ne répond pas, on demande. */
+export async function apprendre(quandMeme: boolean): Promise<'parti' | 'seule'> {
+  if (!quandMeme && !(await mettreALAbri())) return 'seule';
   regie().patienter('On déplie la carte du Forez…');
   await new Promise((r) => setTimeout(r, 40));
   try {
@@ -139,7 +144,7 @@ async function apprendre(quandMeme: boolean): Promise<'parti' | 'seule'> {
 }
 
 /** « Reprendre » rouvre la dernière partie, fût-elle en ligne ; ici, on veut la leçon et rien d'autre. */
-async function retrouverLaLecon(): Promise<void> {
+export async function retrouverLaLecon(): Promise<void> {
   rouvrirLeCarnet();
   if (enLecon(getState())) navigate({ name: 'partie' });
   else await reprendreSurAppareil();
@@ -153,7 +158,7 @@ export function Apprendre({ seul, petit = false }: { /** aucune partie à repren
   };
   return (
     <>
-      <Bouton id="apprendre" genre={petit ? 'nu' : seul ? 'or' : ''} taille={petit ? 'mini' : 'grand'} icone="pas" onClick={() => exiger(() => { const la = leconGardee(); if (la) demander(la); else lancer(false); })}>
+      <Bouton id="apprendre" genre={seul ? 'or' : ''} taille={petit ? '' : 'grand'} icone="pas" onClick={() => exiger(() => { const la = leconGardee(); if (la) demander(la); else lancer(false); })}>
         Apprendre à jouer
         {petit ? null : <small><span className="en-plus">une vraie partie, </span>pas à pas</small>}
       </Bouton>
@@ -199,7 +204,9 @@ export function useReprise(): Reprise {
   const [enAttente, setAttente] = useState(0);
   /* un téléphone efface parfois la mémoire d'un site peu visité : le serveur, lui, se souvient */
   const [retrouvee, setRetrouvee] = useState<SaveSlot | null>(null);
-  const { game, enLigne } = getState();
+  const { enLigne, demo, game: ouverte } = getState();
+  /* au retour du siège d'ouverture, la démonstration n'est pas encore rangée : elle ne se reprend pas */
+  const game = demo ? null : ouverte;
   const cousins = game ? enLigne : derniereEnLigne();
   const peut = game !== null || cousins !== null || partieReprenable();
   useEffect(() => {
@@ -315,7 +322,7 @@ interface Gouts {
 const CLEF_GOUTS = 'forez.gouts.v1';
 function gouts(): Gouts {
   /* la démo commence comme le siège qui l'ouvre : le même capitaine, et un seul rival */
-  const base: Gouts = { hero: PUBLIQUE ? 'thomas' : 'thibaut', faction: 'granit', maisons: PUBLIQUE ? 2 : 3, force: PUBLIQUE ? 'prudent' : 'equilibre', duree: 'standard', soiree: true };
+  const base: Gouts = { hero: PUBLIQUE ? 'thomas' : 'thibaut', faction: 'granit', maisons: PUBLIQUE ? 2 : 3, force: FORCE_PAR_DEFAUT, duree: 'standard', soiree: true };
   try {
     const g = { ...base, ...(JSON.parse(localStorage.getItem(CLEF_GOUTS) ?? '{}') as Partial<Gouts>) };
     if (!clanOuvert(g.faction) || !herosOuvert(HEROES[g.hero] ?? { faction: g.faction }) || !(g.soiree || GRANDE_GUERRE)) return base;
@@ -358,6 +365,38 @@ export function ChoixFormat({ soiree, choisir }: { soiree: boolean; choisir: (so
   );
 }
 
+/** Tout ce qui fait une partie, une fois les capitaines et les réglages choisis. */
+function preparer({ tous, joueurs, carte, soiree, duree, force, places }: { tous: readonly Capitaine[]; joueurs: number; carte: string; soiree: boolean; duree: GameSetup['duration']; force: Force; places: ReturnType<typeof placer> }): GameSetup {
+  return {
+    seed: graine(),
+    mapVersion: carte,
+    contentVersion: CONTENT_VERSION,
+    duration: soiree ? 'eclair' : duree,
+    victory: soiree ? 'conquerant' : 'derniere_banniere',
+    players: tous.map((c, i) => ({ id: IDS[i]!, name: HEROES[c.hero]?.name ?? `Maison ${i + 1}`, faction: c.faction, kind: i < joueurs ? 'humain' : 'ia', ...(i < joueurs ? {} : { aiProfile: force }), start: places[i]!, hero: c.hero })),
+  };
+}
+
+/** Une soirée tout de suite, aux réglages du débutant : la suite naturelle du siège d'ouverture, dans la démo. */
+export async function commencerUneSoiree(): Promise<'parti' | 'seule'> {
+  if (!(await mettreALAbri())) return 'seule';
+  const g = gouts();
+  const de = graine();
+  const moi: Capitaine = { hero: g.hero, faction: g.faction };
+  regie().patienter('On déplie la carte du Forez…');
+  await new Promise((r) => setTimeout(r, 40));
+  try {
+    effacerLocal();
+    await demarrerPartie(preparer({ tous: [moi, ...tirerRivaux(1, [moi], de)], joueurs: 1, carte: CARTE_DE_SOIREE, soiree: true, duree: 'eclair', force: g.force, places: placer(combinaisonsDeDeparts(CARTE_DE_SOIREE)[2], de, null) }));
+    if (PUBLIQUE) mesurer('partie-lancee', 'soiree');
+    navigate({ name: 'partie' });
+  } catch {
+    regie().patienter(null);
+    poserNotice('La carte est restée coincée dans son étui. Réessayez.');
+  }
+  return 'parti';
+}
+
 export function NouvellePartie(): ReactElement {
   const [g] = useState(gouts);
   const [joueurs, setJoueurs] = useState(autourDeLEcran);
@@ -398,15 +437,7 @@ export function NouvellePartie(): ReactElement {
     }
     effacerLocal();
     const places = placer(combinaisonsDeDeparts(carte)[maisons as 2 | 3 | 4 | 5], de, depart);
-    const tous = [...elus, choix, ...rivaux];
-    const setup: GameSetup = {
-      seed: graine(),
-      mapVersion: carte,
-      contentVersion: CONTENT_VERSION,
-      duration: soiree ? 'eclair' : duree,
-      victory: soiree ? 'conquerant' : 'derniere_banniere',
-      players: tous.map((c, i) => ({ id: IDS[i]!, name: HEROES[c.hero]?.name ?? `Maison ${i + 1}`, faction: c.faction, kind: i < joueurs ? 'humain' : 'ia', ...(i < joueurs ? {} : { aiProfile: force }), start: places[i]!, hero: c.hero })),
-    };
+    const setup = preparer({ tous: [...elus, choix, ...rivaux], joueurs, carte, soiree, duree, force, places });
     regie().patienter('On déplie la carte du Forez…');
     setTimeout(() => {
       void demarrerPartie(setup)

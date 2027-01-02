@@ -1,4 +1,4 @@
-/** The demo's front door: one button that plays at once, two others, and the rest folded under « More ». */
+/** The demo's front door: one button that plays at once, two others, and the rest behind « More ». */
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { demarrerTheme } from '../landing/audio-bridge.js';
 import { navigate, type Route } from '../router.js';
@@ -10,7 +10,7 @@ const AUTRES: readonly { va: Route['name']; icone: string; mot: string }[] = [
   { va: 'regles', icone: 'livre', mot: 'How to play' },
   { va: 'codex', icone: 'parchemin', mot: 'Codex' },
   { va: 'charger', icone: 'coffre', mot: 'Saved games' },
-  { va: 'classement', icone: 'etoile', mot: 'Rankings' },
+  { va: 'classement', icone: 'etoile', mot: 'World ranking' },
   { va: 'options', icone: 'engrenage', mot: 'Options' },
 ];
 
@@ -22,10 +22,11 @@ export function AccueilPublic(): ReactElement {
     <main className="accueil publique">
       <div className="enseigne">
         <h1><img src="/img/teaser/logo.webp" alt="Lords of Forez" width={1382} height={460} /></h1>
-        <p className="sous-titre">War for a French county.</p>
-        <nav className="menu">
+        <p className="genre"><b>A turn-based strategy game.</b> Explore, raise an army, storm castles. Free, and nothing to install.</p>
+        {/* the first tap wakes the sound up: when it lands on Play, the siege theme is the one to fetch, not ours */}
+        <nav className="menu" onPointerDown={(e) => void ((e.target as Element).closest('#siege') && demarrerTheme('siege'))}>
           <Reprendre r={r} />
-          <Bouton id="siege" genre={r.peut ? '' : 'or'} taille="grand" icone="epee" onClick={() => navigate({ name: 'siege' })}>
+          <Bouton id="siege" genre={r.peut || r.retrouvee ? '' : 'or'} taille="grand" icone="epee" onClick={() => navigate({ name: 'siege' })}>
             Play
             <small>storm a town, 10 min</small>
           </Bouton>
@@ -35,20 +36,39 @@ export function AccueilPublic(): ReactElement {
           </Bouton>
           <Bouton id="en-ligne" taille="grand" icone="cloche" onClick={() => navigate({ name: 'en-ligne' })}>
             Play with friends
-            {r.enAttente ? <small className="puce bon">your turn!</small> : <small>each at home</small>}
+            {r.enAttente ? <small className="puce bon">your turn!</small> : <small>from anywhere</small>}
           </Bouton>
         </nav>
         <nav className="menu-bas">
-          <Bouton id="plus" taille="mini" genre="nu" icone={plus ? 'fermer' : 'chevron'} onClick={() => setPlus(!plus)}>{plus ? 'Less' : 'More'}</Bouton>
-          {plus ? <Apprendre seul={false} petit /> : null}
-          {plus ? AUTRES.map((a) => <Bouton key={a.va} id={`plus-${a.va}`} taille="mini" genre="nu" icone={a.icone} onClick={() => navigate({ name: a.va } as Route)}>{a.mot}</Bouton>) : null}
-          {plus ? null : <VersionComplete />}
+          <Bouton id="plus" taille="mini" genre="nu" icone="chevron" onClick={() => setPlus(true)}>More</Bouton>
+          <VersionComplete />
         </nav>
         <p className="pied-public">Forez (say “for-ay”) is a real county, in the mountains of central France. <span><a href="/credits">Credits</a> · <a href="/privacy">Privacy</a> · <a href="/legal">Legal notice</a></span></p>
       </div>
+      {plus ? (
+        <Fenetre titre="More" icone={<Icon name="livre" size={34} />} large={460} onFermer={() => setPlus(false)}>
+          <nav className="tout-le-reste">
+            <Apprendre seul={false} petit />
+            {AUTRES.map((a) => <Bouton key={a.va} id={`plus-${a.va}`} icone={a.icone} onClick={() => navigate({ name: a.va } as Route)}>{a.mot}</Bouton>)}
+          </nav>
+        </Fenetre>
+      ) : null}
     </main>
   );
 }
+
+/** Once per browser, or the same person opening it three times would count as three. */
+function compter(quoi: 'vue' | 'oui'): void {
+  try {
+    const deja = (localStorage.getItem(DEJA) ?? '').split(',');
+    if (deja.includes(quoi)) return;
+    localStorage.setItem(DEJA, [...deja, quoi].filter(Boolean).join(','));
+  } catch {
+    return;
+  }
+  mesurer('version-complete', quoi);
+}
+const DEJA = 'lof-complete';
 
 /** Nothing is sold yet: what we want to know is whether anyone would buy it. */
 export function VersionComplete({ mot = 'The full game is coming' }: { mot?: string }): ReactElement {
@@ -56,7 +76,7 @@ export function VersionComplete({ mot = 'The full game is coming' }: { mot?: str
   const ligne = (icone: string, t: ReactNode): ReactElement => <li><Icon name={icone} size={22} /><span>{t}</span></li>;
   return (
     <>
-      <Bouton id="version-complete" taille="mini" genre="nu" icone="banniere" onClick={() => { mesurer('version-complete', 'vue'); aller('ouvert'); }}>{mot}</Bouton>
+      <Bouton id="version-complete" taille="mini" genre="nu" icone="banniere" onClick={() => { compter('vue'); aller('ouvert'); }}>{mot}</Bouton>
       {e === 'ferme' ? null : (
         <Fenetre
           titre="The full game"
@@ -66,7 +86,7 @@ export function VersionComplete({ mot = 'The full game is coming' }: { mot?: str
           pied={e === 'dit' ? <Bouton genre="or" onClick={() => aller('ferme')}>Back to the war</Bouton> : (
             <>
               <Bouton genre="nu" onClick={() => aller('ferme')}>Not for me</Bouton>
-              <Bouton id="je-l-acheterais" genre="or" onClick={() => { mesurer('version-complete', 'oui'); aller('dit'); }}>I would buy it</Bouton>
+              <Bouton id="je-l-acheterais" genre="or" onClick={() => { compter('oui'); aller('dit'); }}>I would buy it</Bouton>
             </>
           )}
         >

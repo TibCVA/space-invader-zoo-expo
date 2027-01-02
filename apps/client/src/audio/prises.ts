@@ -101,6 +101,9 @@ export const COURANTES = CLES.filter((c) => !rare(c));
 /** Ce qu'un siège fait entendre : à charger quand il s'ouvre. */
 export const DE_SIEGE = ['treuil', 'catapulte', 'impact_mur', 'breche', 'belier', 'porte_brisee'] as const satisfies readonly ClePrise[];
 
+/** Ce qu'on entend dès les premiers coups d'une bataille. */
+export const DE_MELEE = ['clameur', 'lame', 'impact', 'corde', 'sifflement', 'fleche', 'pas', 'mort', 'griffe', 'masse'] as const satisfies readonly ClePrise[];
+
 /** Charge et décode ces clefs, trois fichiers à la fois ; un fichier perdu se tait. */
 export async function chargerPrises(ctx: BaseAudioContext, sons: Map<string, Son>, cles: readonly ClePrise[]): Promise<void> {
   const file = [...new Set(cles.flatMap(fichiersDe))].filter((nom) => !sons.has(nom));

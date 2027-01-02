@@ -4,6 +4,7 @@
  * vue des siens, une couronne réclamée, une bataille qui s'use.
  */
 import { etageDe, lignesDeLEtage, regionAt, terrainAt, type CombatState, type GameState, type MapCoord, type MapObjectKind, type PlayerId, type RegionId, type Terrain, type WeatherKind, type WorldMap } from '@auvergne/engine';
+import { PUBLIQUE } from '../edition/index.js';
 import { reglerAmbiance, reglerTension, type Decor } from '../landing/audio-bridge.js';
 import type { Nappe, Passage } from '../audio/ambience.js';
 import { getState } from '../state/store.js';
@@ -112,7 +113,8 @@ export function ardeur(c: CombatState): number {
   return Math.min(1, 0.3 + (1 - restent) * 0.9 + (c.round - 1) * 0.05);
 }
 
-const MENU: Decor = { nappes: { foret: 0.5, ruisseau: 0.5 } };
+/* l'accueil de la démo ne fait que passer : ses bruits de forêt n'auraient pas le temps d'arriver */
+const MENU: Decor = { nappes: PUBLIQUE ? {} : { foret: 0.5, ruisseau: 0.5 } };
 
 function tendre(regie: Regie): void {
   const { lieu, combat, bilan, cite } = regie.etat.lire();

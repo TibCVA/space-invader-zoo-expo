@@ -3,6 +3,9 @@ import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { ANECDOTES, HEROES } from '@auvergne/content';
 import { regles, soireeDe, standings, weekOf } from '@auvergne/engine';
+import { PUBLIQUE } from '../edition/index.js';
+import { CONSEILS_DE_SIEGE } from '../edition/textes.js';
+import { route } from '../router.js';
 import { nombre, pluriel } from '../screens/format.js';
 import { effacerNotice, useApp } from '../state/store.js';
 import { Bouton, couleurDe, Cout, Fanion, Fenetre, Icon, imgHeros } from '../ui/bases.js';
@@ -96,7 +99,7 @@ export function Chargement(): ReactElement | null {
         <div className="jauge">
           <i style={{ '--k': `${Math.max(4, c.k * 100)}%`, '--b': '#e2b456' } as never} />
         </div>
-        <p className="conte">{ASTUCES[astuce]}</p>
+        <p className="conte">{PUBLIQUE && route().name === 'siege' ? CONSEILS_DE_SIEGE[astuce % CONSEILS_DE_SIEGE.length] : ASTUCES[astuce]}</p>
       </div>
     </div>
   );

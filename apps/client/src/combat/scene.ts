@@ -145,9 +145,9 @@ function court(t: string): string {
 const ELANS: Partial<Record<ReturnType<typeof morphologie>['allure'], SonCombat>> = { colosse: 'lancer', serpent: 'spectre', rapace: 'ailes', aile: 'ailes' };
 
 /** Ce qui se dresse là se voit du champ, à sa vraie place : ni sur les cases, ni dans notre dos. */
-function surPlace(x: number, z: number): boolean {
+function surPlace(x: number, z: number, loin = 19): boolean {
   const d = Math.hypot(x - CX, z - CZ);
-  return d > RAYON_ARENE + 1.6 && d <= 19 && x >= 1 && z >= 1 && x <= COLS - 1 && z <= CZ + 3;
+  return d > RAYON_ARENE + 1.6 && d <= loin && x >= 1 && z >= 1 && x <= COLS - 1 && z <= CZ + 3;
 }
 
 /** Ceux qui crachent de leur place, sans aller au corps, et ceux qui y vont de la griffe. */
@@ -304,7 +304,7 @@ export class SceneCombat implements Tableau {
     );
   }
 
-  static async creer(moteur: Moteur, entier: WorldMap, partie: GameState, heure = 0.3, vu: PlayerId | null = null): Promise<SceneCombat> {
+  static async creer(moteur: Moteur, entier: WorldMap, partie: GameState, heure = 0.3, vu: PlayerId | null = null, /** le siège d'ouverture de la démo, dont on connaît le champ : on se passe des lieux que la caméra n'y montre jamais */ allege = false): Promise<SceneCombat> {
     /* on se bat à un étage, et l'autre n'existe pas */
     const etage = etageDe(entier, lieuDuCombat(partie, entier)) as Etage;
     const [monde, g] = [mondeDeLEtage(entier, etage), partieDeLEtage(partie, entier, etage)];
@@ -351,8 +351,8 @@ export class SceneCombat implements Tableau {
     s.horizon = new Horizon(sol, s.y0, c.region, graine, moteur.qualite);
     s.scene.add(s.decor.groupe, s.horizon.groupe, s.feux.groupe);
     /* sans ce décor on se bat quand même : un fichier absent ne bloque rien */
-    await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.dresserLaMachine(c), s.decor.planter().catch(() => undefined), s.horizon.peupler(reperesDe(monde, g, ici, c.region, graine, (o) => connue(o) && !surPlace(o.at.col - Math.floor(ici.col + 0.5 - CX), o.at.row - Math.floor(ici.row + 0.5 - CZ)))).catch(() => undefined)]);
-    void s.planterDecor(monde, g, ici, connue, Boolean(c.siege), ville?.faction ?? 'granit', ville?.built ?? [], site === 'lac');
+    await Promise.all([s.dresserObstacles(c, ville?.faction ?? 'granit'), s.dresserLaMachine(c), s.decor.planter().catch(() => undefined), allege ? null : s.horizon.peupler(reperesDe(monde, g, ici, c.region, graine, (o) => connue(o) && !surPlace(o.at.col - Math.floor(ici.col + 0.5 - CX), o.at.row - Math.floor(ici.row + 0.5 - CZ)))).catch(() => undefined)]);
+    void s.planterDecor(monde, g, ici, connue, Boolean(c.siege), ville?.faction ?? 'granit', ville?.built ?? [], site === 'lac', allege ? 8 : 19);
     const chefs: [typeof hA, number, number][] = [[hA, -1, 0], [hD, 1, 1]];
     for (const [h, cote] of chefs) {
       if (h) s.noms[cote < 0 ? 0 : 1] = HEROES[h.def]?.name ?? '';
@@ -413,7 +413,7 @@ export class SceneCombat implements Tableau {
 
   /* ───────────────── Décor ───────────────── */
 
-  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, connue: (o: MapObject) => boolean, siege: boolean, faction: FactionId, bati: readonly string[], lac: boolean): Promise<void> {
+  private async planterDecor(monde: WorldMap, g: GameState, ici: HexCoord, connue: (o: MapObject) => boolean, siege: boolean, faction: FactionId, bati: readonly string[], lac: boolean, loin: number): Promise<void> {
     const x0 = Math.floor(ici.col + 0.5 - CX);
     const z0 = Math.floor(ici.row + 0.5 - CZ);
     const semer = async (toutes: readonly Piece[], x: number, z: number, k = 1): Promise<void> => {
@@ -441,7 +441,7 @@ export class SceneCombat implements Tableau {
       const c = SceneAventure.centre(o);
       const x = c.x - x0;
       const z = c.z - z0;
-      if (!surPlace(x, z)) continue;
+      if (!surPlace(x, z, loin)) continue;
       if (o.kind === 'ville' && !connue(o)) continue;
       /* rien ne se bâtit au milieu du lac */
       if (lac && z < CZ - 4 && this.relief.hauteur(x, z) < this.y0 - 0.25) continue;

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { BAREME, type ClassementPayload, type Compte, type ComptePayload, type LigneClassement } from '@auvergne/protocol';
 import type { GameState, PlayerId } from '@auvergne/engine';
 import { compterLaPartieGardee, compterMaPartie, joueurs, lireClassement, nomDuPays, renvoyer } from '../online/joueur.js';
-import { forceOuverte, GRANDE_GUERRE } from '../edition/index.js';
+import { forceOuverte, GRANDE_GUERRE, PUBLIQUE } from '../edition/index.js';
 import { navigate } from '../router.js';
 import { nombre, pluriel } from '../screens/format.js';
 import { useApp } from '../state/store.js';
@@ -113,6 +113,7 @@ export function PageClassement(): ReactElement {
         <Bareme />
         <div className="section">
           <MonNom avant="Vous jouez sous le nom de" />
+          {PUBLIQUE && !pays ? <Bouton id="me-nommer" genre="or" icone="banniere" onClick={() => joueurs.poser({ demande: { suite: () => undefined } })}>Me présenter</Bouton> : null}
           {pays ? <DeuxiemeAppareil /> : null}
         </div>
       </div>

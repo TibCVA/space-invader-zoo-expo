@@ -15,6 +15,8 @@ export const PUBLIQUE: boolean = import.meta.env.VITE_EDITION === 'publique';
 export const CLANS: readonly FactionId[] = PUBLIQUE ? ['granit', 'ermitage'] : ['granit', 'ermitage', 'fades'];
 /** Les caractères de l'ordinateur : Promenade et Chevalier, puis Baron et Comte. */
 export const forceOuverte = (f: string): boolean => !PUBLIQUE || f === 'prudent' || f === 'equilibre';
+/** Celui qu'on rencontre si l'on n'a rien choisi : la démo commence doucement. */
+export const FORCE_PAR_DEFAUT = PUBLIQUE ? 'prudent' : 'equilibre';
 /** La grande guerre, sa carte et son pays d'en bas. */
 export const GRANDE_GUERRE = !PUBLIQUE;
 

@@ -7,6 +7,7 @@
  * redemande avant la partie suivante, jamais au milieu de celle-ci.
  */
 import { JOUEURS_API, NOM_MAX, PAYS, type ClassementPayload, type CodePayload, type CompterRequest, type ComptePayload, type Joueur, type JoueurPayload } from '@auvergne/protocol';
+import { PUBLIQUE } from '../edition/index.js';
 import { envoyerEmplacement, estUnEssai, lireLocal, type Sauvegarde } from '../state/persistence.js';
 import { getState, viderSauvegarde } from '../state/store.js';
 import { magasin } from '../ui/magasin.js';
@@ -64,12 +65,10 @@ export interface EtatJoueur {
   aRevoir: { nom: string; pays: string; avis: string | null } | null;
   /** la question posée d'un bouton, et ce que l'on fera une fois la réponse donnée : une seule à la fois, la dernière */
   demande: { suite: () => void } | null;
-  /** la démo publique laisse jouer sans se présenter ; l'ardoise le redemande à la fin */
-  sansNom: boolean;
 }
 
 const connu = lire();
-export const joueurs = magasin<EtatJoueur>({ joueur: connu && { nom: connu.nom, pays: connu.pays }, cherche: connu === null, aRevoir: null, demande: null, sansNom: false });
+export const joueurs = magasin<EtatJoueur>({ joueur: connu && { nom: connu.nom, pays: connu.pays }, cherche: connu === null, aRevoir: null, demande: null });
 
 function retenir({ nom, pays }: Joueur, envoye: boolean): void {
   ranger(CLEF, JSON.stringify({ nom, pays, envoye }));
@@ -163,19 +162,11 @@ export async function lierAvec(code: string): Promise<void> {
   if (joueur) retenir(joueur, true);
 }
 
-/** Fait ceci, une fois que l'on sait qui joue : tout de suite, ou dès que le nom arrive (`retenir`). */
+/** Fait ceci, une fois que l'on sait qui joue : tout de suite, ou dès que le nom arrive (`retenir`). La démo publique ne demande rien : c'est le classement qui propose de se nommer. */
 export function exiger(suite: () => void): void {
-  const { joueur, sansNom } = joueurs.lire();
-  if (joueur || sansNom) return suite();
+  if (PUBLIQUE || joueurs.lire().joueur) return suite();
   joueurs.poser({ demande: { suite } });
   void reconnaitre();
-}
-
-/** « Plus tard » : ce qui attendait le nom se fait sans lui. */
-export function passer(): void {
-  const { demande } = joueurs.lire();
-  joueurs.poser({ demande: null, sansNom: true });
-  demande?.suite();
 }
 
 /** Ce que le formulaire propose d'avance. */

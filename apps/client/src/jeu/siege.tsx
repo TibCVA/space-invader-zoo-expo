@@ -1,6 +1,6 @@
 /** Le siège d'ouverture : Mimi conseille par-dessus la bataille, puis propose une vraie partie. */
 import { useEffect, useState, type ReactElement } from 'react';
-import { VersionComplete } from '../edition/accueil.js';
+import { FinDuSiegePublic } from '../edition/fin-siege.js';
 import { PUBLIQUE } from '../edition/index.js';
 import { leconDuMoment, MOTS, type Lecon } from '../logique/lecon.js';
 import { navigate } from '../router.js';
@@ -24,7 +24,7 @@ export function LeconDeMimi(): ReactElement | null {
   }, [c, quoi, libre]);
   if (!c || !quoi || !libre || dit?.quoi !== quoi || dit.ferme || c.round > dit.round + 1) return null;
   return (
-    <button type="button" className="tuile lecon" aria-live="polite" key={quoi} onClick={() => { sonner('page'); dire({ ...dit, ferme: true }); }}>
+    <button type="button" className="tuile lecon" data-lecon={quoi} aria-live="polite" key={quoi} onClick={() => { sonner('page'); dire({ ...dit, ferme: true }); }}>
       <Medaillon de="mimi" taille={58} />
       <span className="conte">«&nbsp;{insecable(MOTS[quoi])}&nbsp;»</span>
       <Icon name="fermer" size={16} />
@@ -35,6 +35,7 @@ export function LeconDeMimi(): ReactElement | null {
 export function FinDuSiege(): ReactElement | null {
   const b = utiliser(regie().etat, (e) => e.bilan);
   if (!b) return null;
+  if (PUBLIQUE) return <FinDuSiegePublic b={b} pertes={<><Pertes b={b} camp={0} titre="Vos pertes" /><Pertes b={b} camp={1} titre="Pertes d’Agathe" /></>} />;
   if (b.propose) return <BilanDeBataille />;
   return (
     <Fenetre
@@ -63,7 +64,6 @@ export function FinDuSiege(): ReactElement | null {
           <p>Tout un pays, des mines, des cités à prendre, et des cousins qui entrent sans frapper.</p>
         </div>
       ) : null}
-      {PUBLIQUE ? <p className="suite-publique"><VersionComplete mot="What comes next?" /></p> : null}
     </Fenetre>
   );
 }

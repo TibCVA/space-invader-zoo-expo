@@ -20,7 +20,7 @@ import { Rupture, SuiviEnLigne } from './jeu/suivi.js';
 import { MotDuRetour } from './jeu/tablee.js';
 import { AccueilPublic } from './edition/accueil.js';
 import { PUBLIQUE } from './edition/index.js';
-import { joueurs, passer, reconnaitre } from './online/joueur.js';
+import { joueurs, reconnaitre } from './online/joueur.js';
 import { abonnerRappels, partiesEnAttente, titreDocument } from './online/rappels.js';
 import { navigate, useRoute, type Route } from './router.js';
 import { poserNotice, useApp } from './state/store.js';
@@ -38,9 +38,8 @@ export function App({ panne }: { panne: string | null }): ReactElement {
 
 const TITRE = document.title;
 const ACCUEIL: Route = { name: 'accueil' };
-/** On dit son nom et son pays avant de jouer, pas avant de regarder. */
-const A_TABLE: readonly Route['name'][] = ['en-ligne', 'en-ligne-partie'];
-const POUR_JOUER: readonly Route['name'][] = [...A_TABLE, 'nouvelle-partie', 'partie', 'partie-cite', 'charger', ...(PUBLIQUE ? [] : ['siege' as const])];
+/** On dit son nom et son pays avant de jouer, pas avant de regarder. La démo publique, elle, laisse jouer tout le monde. */
+const POUR_JOUER: readonly Route['name'][] = PUBLIQUE ? [] : ['nouvelle-partie', 'siege', 'partie', 'partie-cite', 'en-ligne', 'en-ligne-partie', 'charger'];
 
 /** Sans nom, retour au menu ; et l'invitation d'un cousin ne se perd pas pour autant. */
 function renoncer(r: Route): void {
@@ -51,12 +50,9 @@ function renoncer(r: Route): void {
 function Ecrans(): ReactElement {
   const demandee = useRoute();
   const jeu = useApp((s) => s.game !== null);
-  const nomme = utiliser(joueurs, (e) => e.joueur !== null);
-  const sansNom = utiliser(joueurs, (e) => e.sansNom);
+  const connu = utiliser(joueurs, (e) => e.joueur !== null);
   const cherche = utiliser(joueurs, (e) => e.cherche);
   const demande = utiliser(joueurs, (e) => e.demande);
-  const aTable = A_TABLE.includes(demandee.name);
-  const connu = nomme || (sansNom && !aTable);
   useEffect(() => void reconnaitre(), []);
   /* l'adresse ne bouge pas : sitôt le nom donné, le lien reçu d'un cousin reprend son chemin. Une partie ouverte n'est jamais interrompue */
   const aNommer = !connu && !jeu && POUR_JOUER.includes(demandee.name);
@@ -151,7 +147,7 @@ function Ecrans(): ReactElement {
       <Chargement />
       <Rupture />
       {attend ? <div className="voile un-instant" role="status"><p className="conte">On cherche votre nom dans le registre…</p></div> : null}
-      {!attend && (aNommer || demande) ? <QuiJoue fermer={() => (aNommer ? renoncer(demandee) : joueurs.poser({ demande: null }))} suite={() => undefined} {...(PUBLIQUE && !aTable ? { passer } : {})} /> : null}
+      {!attend && (aNommer || demande) ? <QuiJoue fermer={() => (aNommer ? renoncer(demandee) : joueurs.poser({ demande: null }))} suite={() => undefined} /> : null}
       <Avis />
       <HoteDeBulle />
     </>

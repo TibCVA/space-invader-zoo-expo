@@ -31,12 +31,14 @@ import { magasin } from '../ui/magasin.js';
 import { enRechargement, sansRecharger } from '../rechargement.js';
 import { envoler } from './envol.js';
 import { relever } from './exploits.js';
+import type { siegeDOuverture } from '../state/siege.js';
 import { actualiser, chefDe, dejaDit, duRecit, encoreVraie, enVue, memoireDe, memoireNeuve, nomNu, nouvelleDuMatin, retenir, type Gazette, type Memoire } from './nouvelles.js';
 import { ouvrirLOreille } from './oreille.js';
 import { plonger } from './plongee.js';
 import { annonce, dureeAnnonce, nomDuLieu, raconter, type Annonce } from './recits.js';
 import { apporter, dejaVu, MISES, sceneDeFin, visageDe, type Scene } from './tableaux.js';
 
+type SiegeDOuverture = Awaited<ReturnType<typeof siegeDOuverture>>;
 export type Lieu = 'menu' | 'carte' | 'combat' | 'cite';
 
 export interface Bilan {
@@ -152,13 +154,16 @@ export class Regie {
     /* un téléphone tenu droit a sa peinture : la carte graphique se repose, et la carte se prépare plus tôt */
     if (matchMedia('(orientation:portrait) and (max-width:900px)').matches) {
       this.moteur.reposer();
-      this.devancer();
+      if (this.siegeDAbord()) void this.appreterLeSiege();
+      else this.devancer();
       return;
     }
     this.vitrineEnCours = true;
     /* une partie attend : c'est elle qu'on vient rouvrir */
     if (derniereEnLigne() !== null || partieReprenable()) this.devancer();
     try {
+      if (this.siegeDAbord()) await this.appreterLeSiege();
+      if (this.etat.lire().lieu !== 'menu' || this.etat.lire().chargement) return;
       const { SceneCite, vitrine } = await import('../cite/scene.js');
       const faction = CLANS[new Date().getDate() % CLANS.length]!;
       const s = await SceneCite.creer(this.moteur, vitrine(faction), null, faction === 'granit' ? 0.8 : 0.74);
@@ -174,13 +179,36 @@ export class Regie {
       /* pas de cité derrière le menu : la toile peinte suffit */
     } finally {
       this.vitrineEnCours = false;
-      this.devancer();
+      if (!this.siegeDAbord()) this.devancer();
     }
   }
   private avance: Promise<unknown> | null = null;
   /** Va chercher la carte sans attendre qu'on la demande. */
   devancer(): void {
     this.avance ??= sansRecharger(() => import('../carte/avance.js').then((m) => m.devancerLaCarte(this.moteur.qualite)));
+  }
+  /** La démo mène au siège, et c'est lui qui prend de l'avance ; la carte attend la fin du siège, ou une partie à reprendre. */
+  private siegeDAbord(): boolean {
+    return PUBLIQUE && derniereEnLigne() === null && !partieReprenable();
+  }
+  private appret: Promise<void> | null = null;
+  private siegePret: SiegeDOuverture | null = null;
+  /** Charge le siège pendant qu'on lit l'accueil, puis le monte tout entier : « Play » n'a plus qu'à lever le rideau. */
+  private appreterLeSiege(): Promise<void> {
+    return (this.appret ??= (async () => {
+      if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+      try {
+        const [{ devancerLeSiege }, { siegeDOuverture }] = await Promise.all([import('../edition/avance-siege.js'), import('../state/siege.js')]);
+        await devancerLeSiege(this.moteur.qualite, false);
+        if (this.etat.lire().lieu !== 'menu' || this.sieges) return;
+        const siege = await siegeDOuverture();
+        if (this.etat.lire().lieu !== 'menu' || this.sieges) return;
+        this.siegePret = siege;
+        await this.dresserLeChamp(siege.state, siege.world, true);
+      } catch {
+        /* le siège se chargera quand on le demandera */
+      }
+    })());
   }
   private fermerVitrine(): void {
     if (!this.vitrine) return;
@@ -234,10 +262,16 @@ export class Regie {
     const voulu = (): boolean => n === this.sieges;
     this.poser({ bilan: null, chargement: { texte: 'On sort les échelles de la grange…', k: 0.2 } });
     void viderSauvegarde();
+    if (PUBLIQUE && !this.siegePret) void import('../edition/avance-siege.js').then((m) => m.devancerLeSiege(this.moteur.qualite, true)).catch(() => undefined);
     try {
-      const siege = await (await import('../state/siege.js')).siegeDOuverture();
+      const siege = this.siegePret ?? (await (await import('../state/siege.js')).siegeDOuverture());
       if (!voulu()) return;
+      /* monté pendant l'accueil : ce champ-là est le bon, on ne le range pas avec le reste */
+      const pret = this.siegePret ? this.champ : null;
+      this.siegePret = null;
+      if (pret) this.champ = null;
       this.quitterCombat();
+      this.champ = pret;
       this.quitterCite();
       this.moteur.reposer();
       this.carte?.liberer();
@@ -1124,7 +1158,7 @@ export class Regie {
 
   private champ: { clef: string; scene: Promise<SceneCombat>; pret?: boolean } | null = null;
   /** Monte la bataille et la répète hors de vue ; la même n'est montée qu'une fois. */
-  private dresserLeChamp(g: GameState, world: WorldMap): Promise<SceneCombat> {
+  private dresserLeChamp(g: GameState, world: WorldMap, ouverture = PUBLIQUE && getState().demo): Promise<SceneCombat> {
     /* tant qu'on range, le même champ sert : il suffira d'y remettre chacun à sa place */
     const clef = g.combat?.placement ? g.combat.id : empreinte(g.combat);
     if (this.champ?.clef === clef) return this.champ.scene;
@@ -1132,7 +1166,7 @@ export class Regie {
     const heure = this.carte?.heureVoulue ?? 0.3;
     const monter = async (): Promise<SceneCombat> => {
       const { SceneCombat } = await import('../combat/scene.js');
-      const s = await SceneCombat.creer(this.moteur, world, g, heure, getState().localPlayer);
+      const s = await SceneCombat.creer(this.moteur, world, g, heure, ouverture ? 'P1' : getState().localPlayer, ouverture);
       await this.moteur.appreter(s, () => this.champ === champ);
       return s;
     };

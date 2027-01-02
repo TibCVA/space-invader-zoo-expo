@@ -37,7 +37,7 @@ const confidentialite = (courriel: string): string => `
 <p>You can play the siege without giving a name, an email or anything else. There is no advertising, no tracker and no analytics company here.</p>
 <h2>What we count</h2><p>Each day, the game adds up a few totals: visits, sieges started and finished, games started, how long before the first order, visits that come back another day, and the site a visit came from (“reddit.com”, never the page). These are plain totals. No identifier, network address or browser detail is attached to them, and they cannot be traced back to you. They are deleted after 25 months.</p>
 <p>To tell a first visit from a return, your browser keeps two dates, the first and the last day you came. They stay on your device. <label><input type="checkbox" id="refus"> Do not count me</label></p>
-<h2>What stays on your device</h2><p>Your settings, your progress in the tutorial and a copy of your current game. Clearing this site’s data in your browser removes them.</p>
+<h2>What stays on your device</h2><p>Your settings, your progress in the tutorial, the name you last used at a friends’ table and a copy of your current game. Clearing this site’s data in your browser removes them.</p>
 <h2>What we store when you save or play with friends</h2><ul>
 <li>A cookie named <code>forez_identite</code>, a random number kept for one year, so that your saves are still yours tomorrow. It is set only when you start a full game, take a name, open a shared table or turn on reminders. Those features need it, and it is used for nothing else.</li>
 <li>The name and country you choose. They are public: other players see them at the table and in the rankings. You do not have to use your real name.</li>

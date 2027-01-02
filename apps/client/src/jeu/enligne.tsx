@@ -14,8 +14,9 @@ import { tempsEcoule } from '../screens/format.js';
 import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { MonNom } from './joueur.js';
-import { forceOuverte, GRANDE_GUERRE, PUBLIQUE } from '../edition/index.js';
+import { FORCE_PAR_DEFAUT, forceOuverte, GRANDE_GUERRE, PUBLIQUE } from '../edition/index.js';
 import { mesurer } from '../edition/mesures.js';
+import { Surnom, surnomGarde } from '../edition/surnom.js';
 import { ChoixCousin, ChoixDepart, clanLibre, departLibre, heroDuPrenom, herosLibre, nomDepart } from './maison.js';
 import { ChoixFormat, DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
@@ -151,6 +152,7 @@ export function Salon({ code }: { code: string }): ReactElement {
   const travail = enCours || ouvre;
   const avis = refus ?? echec;
   const monNom = utiliser(joueurs, (x) => x.joueur?.nom ?? '');
+  const [surnom, setSurnom] = useState(surnomGarde);
   const [elu, setElu] = useState<{ hero: HeroId; faction: FactionId; start: StartKey | null } | null>(null);
   const [regle, setRegle] = useState(false);
   const salon = e.salon;
@@ -193,7 +195,7 @@ export function Salon({ code }: { code: string }): ReactElement {
   const prendre = (): void => {
     if (!salon || !place || travail) return;
     void faire(async () => {
-      const r = await rejoindre(code, { slot: place.slot as Slot, nom: nomLibre(monNom || nomHeros, salon.joueurs), faction: mien.faction, heros: mien.hero, depart: mien.start ?? departLibre(salon.versions.carte, pris(salon, place.slot, 'depart')) });
+      const r = await rejoindre(code, { slot: place.slot as Slot, nom: nomLibre(monNom || surnom.trim() || nomHeros, salon.joueurs), faction: mien.faction, heros: mien.hero, depart: mien.start ?? departLibre(salon.versions.carte, pris(salon, place.slot, 'depart')) });
       session.adopterSalon(r.salon);
       /* prendre une place, c'est être prêt : un clic de moins, et rien à oublier */
       const pret = await modifier(code, { pret: true }).catch(() => r.salon);
@@ -207,7 +209,7 @@ export function Salon({ code }: { code: string }): ReactElement {
   /* les chaises vides reviennent à l'ordinateur : personne n'attend personne */
   const lever = (): void =>
     void faire(async () => {
-      for (const j of libres) session.adopterSalon(await reglerIa(code, { slot: j.slot, action: 'confier', profil: 'equilibre' }));
+      for (const j of libres) session.adopterSalon(await reglerIa(code, { slot: j.slot, action: 'confier', profil: FORCE_PAR_DEFAUT }));
       return lancer(code);
     }).then((ok) => {
       if (PUBLIQUE && ok) mesurer('partie-lancee', 'en-ligne');
@@ -253,7 +255,7 @@ export function Salon({ code }: { code: string }): ReactElement {
       {salon && enSalon && !moi && place ? (
         <>
           <p className="conte" style={{ marginBottom: 12 }}>{salon.hote ? 'Choisissez votre cousin. Juste après, vous aurez le lien à envoyer.' : 'On vous attend ! Choisissez votre cousin, et vous êtes de la partie.'}</p>
-          <MonNom avant="À table, vous serez" />
+          {PUBLIQUE && !monNom ? <Surnom valeur={surnom} poser={setSurnom} /> : <MonNom avant="À table, vous serez" />}
           <ChoixCousin hero={mien.hero} faction={mien.faction} pris={herosPris} choisir={(hero, faction) => setElu({ ...mien, hero, faction })} valider={prendre} verrou={travail} />
         </>
       ) : null}
@@ -303,11 +305,11 @@ function Banniere({ j, salon, travail, confier }: { j: PartySeatPublic; salon: P
       {j.heros ? <img src={imgHeros(j.heros)} alt="" style={{ width: 52, height: 62, objectFit: 'cover', objectPosition: '50% 10%', borderRadius: 6, border: `2px solid ${couleurDe(j.slot)}` }} /> : <span style={{ width: 52, height: 62, borderRadius: 6, border: `2px dashed ${couleurDe(j.slot)}`, display: 'grid', placeItems: 'center' }}><Icon name="banniere" size={26} /></span>}
       <div style={{ flex: 1, minWidth: 130 }}>
         <div className="ton-or">{j.nom ?? (j.kind === 'ia' ? 'Ordinateur' : 'Place libre')}</div>
-        <div className="petit doux">{j.kind === 'libre' ? 'On attend quelqu’un…' : `${HEROES[j.heros ?? '']?.name ?? ''} · ${nomDepart(j.depart)}`}</div>
+        <div className="petit doux">{j.kind === 'libre' ? 'On attend quelqu’un…' : HEROES[j.heros ?? '']?.name === j.nom ? nomDepart(j.depart) : `${HEROES[j.heros ?? '']?.name ?? ''} · ${nomDepart(j.depart)}`}</div>
       </div>
       {j.kind === 'libre' ? (
         <>
-          {salon.hote ? <Bouton taille="mini" inactif={travail} onClick={() => confier('equilibre')}>Donner à l’ordinateur</Bouton> : null}
+          {salon.hote ? <Bouton taille="mini" inactif={travail} onClick={() => confier(FORCE_PAR_DEFAUT)}>Donner à l’ordinateur</Bouton> : null}
         </>
       ) : j.kind === 'ia' ? (
         salon.hote ? (

@@ -62,7 +62,7 @@ export function editionVite() {
       const s = t.passer(code, id) ?? (id.endsWith('/client/src/main.tsx') ? code : null);
       return s === null ? null : { code: s, map: null };
     },
-    transformIndexHtml: { order: 'pre', handler: (html) => remplacer(html, 'apps/client/index.html') },
+    transformIndexHtml: { order: 'pre', handler: (html) => remplacer(html, 'apps/client/index.html').replace(/[ \t]*<!--[^]*?-->\n?/g, '') },
     buildEnd(e) {
       if (!e) t.finir();
     },
@@ -86,8 +86,8 @@ export function editionVite() {
     },
   };
 }
-export function editionEsbuild() {
-  const t = traducteur({ strict });
+export function editionEsbuild(o = { strict }) {
+  const t = traducteur(o);
   return { name: 'edition', setup(b) {
     b.onLoad({ filter: /\.tsx?$/ }, (a) => {
       const s = t.passer(readFileSync(a.path, 'utf8'), a.path);

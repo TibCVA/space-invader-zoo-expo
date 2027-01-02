@@ -20,6 +20,12 @@ const SETUP: GameSetup = {
 
 const troupe = (l: readonly (readonly [string, number])[]): (ArmyStack | null)[] => Array.from({ length: 7 }, (_, i) => (l[i] ? { creature: l[i][0], count: l[i][1] } : null));
 
+/** Les deux armées, telles qu'elles se trouvent au matin du siège. */
+export const ARMEES = {
+  thomas: [['granit_t1_up', 40], ['granit_t2', 24], ['granit_t3', 20], ['granit_t5', 9], ['granit_t6', 5], ['granit_t7', 1]],
+  agathe: [['ermitage_t1', 46], ['ermitage_t2', 22], ['ermitage_t3', 15], ['ermitage_t4', 13], ['ermitage_t5', 6], ['ermitage_t6', 3]],
+} as const satisfies Record<string, readonly (readonly [string, number])[]>;
+
 /** Des murs qui tiennent deux pierres, pour que la brèche se fasse attendre un peu. */
 const SOLIDITE = 800;
 
@@ -35,11 +41,11 @@ export function monterLeSiege(world: WorldMap, graine: number): GameState {
     level: 6, vaillance: 5, garde: 4, mystique: 5, savoir: 4, mana: 40, manaMax: 40,
     skills: [{ skill: 'balistique', rank: 1 }, { skill: 'tactique', rank: 1 }, { skill: 'reconnaissance', rank: 1 }],
     spells: ['braises_1', 'braises_2', 'braises_4', 'sources_1'],
-    army: troupe([['granit_t1_up', 40], ['granit_t2', 24], ['granit_t3', 20], ['granit_t5', 9], ['granit_t6', 5], ['granit_t7', 1]]),
+    army: troupe(ARMEES.thomas),
   });
   Object.assign(agathe, {
     level: 5, at: { ...cite.at }, inTown: cite.uid,
-    army: troupe([['ermitage_t1', 46], ['ermitage_t2', 22], ['ermitage_t3', 15], ['ermitage_t4', 13], ['ermitage_t5', 6], ['ermitage_t6', 3]]),
+    army: troupe(ARMEES.agathe),
   });
   cite.garrison = troupe([]);
   cite.built = [...new Set([...cite.built, 'palissade', 'rempart', 'tours'])];
@@ -53,7 +59,12 @@ export function monterLeSiege(world: WorldMap, graine: number): GameState {
   return r.state;
 }
 
+/** Toujours le même pays : on ne le relève qu'une fois, même si l'on recommence dix sièges. */
+let pays: Promise<WorldMap> | null = null;
 export async function siegeDOuverture(): Promise<{ state: GameState; world: WorldMap; setup: GameSetup }> {
-  const world = await construireMonde(SETUP.mapVersion, SETUP.seed);
+  const world = await (pays ??= construireMonde(SETUP.mapVersion, SETUP.seed).catch((e: unknown) => {
+    pays = null;
+    throw e;
+  }));
   return { state: monterLeSiege(world, Math.floor(Math.random() * 1e9)), world, setup: SETUP };
 }

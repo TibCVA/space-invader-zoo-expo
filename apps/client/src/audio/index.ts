@@ -32,7 +32,8 @@ import {
 } from './context.js';
 import { AmbienceController, type Decor, type Nappe } from './ambience.js';
 import { Musique, type CleTheme } from './musique.js';
-import { DE_SIEGE } from './prises.js';
+import { PUBLIQUE } from '../edition/index.js';
+import { DE_MELEE, DE_SIEGE } from './prises.js';
 import { SfxPlayer, type OptionsEffet, type SfxKey } from './sfx.js';
 import type { Intensity } from './themes.js';
 import type { RegionId } from '@auvergne/engine';
@@ -194,12 +195,18 @@ export class AudioEngine {
     if (this.demarre || this.graph !== graph || graph.ctx.state !== 'running') return;
     this.demarre = true;
     this.ambienceController = new AmbienceController(graph);
-    if (this.volumes.effets > 0) void this.sfxPlayer?.charger();
+    if (this.volumes.effets > 0) void this.chargerLesPrises();
 
     // Consignes reçues avant le premier geste.
     if (this.pending.theme) this.musique?.jouer(this.pending.theme, this.pending.region);
     this.musique?.intensifier(this.pending.intensity);
     this.ambienceController.regler(this.pending.ambience);
+  }
+
+  /** La démo s'ouvre sur une bataille : ce qu'on y entend passe devant les bruits de la carte. */
+  private async chargerLesPrises(): Promise<void> {
+    if (PUBLIQUE && this.pending.theme === 'siege') await this.sfxPlayer?.preparer([...DE_SIEGE, ...DE_MELEE]);
+    await this.sfxPlayer?.charger();
   }
 
   /** Règle le volume d'un bus, 0–100. Mémorisé sous `auvergne.audio`. */
