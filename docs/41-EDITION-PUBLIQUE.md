@@ -77,4 +77,6 @@ Le script refuse l'adresse de la famille, vérifie les variables sans en montrer
 
 ## Ce qui attend le propriétaire
 
-Le nom de domaine, le projet Railway public, la façon dont il signe le site, et sa réponse sur deux points : les nouveaux prénoms n'appartiennent à personne de la famille, et les visages de Mimi et Lilette ne servent pas au public.
+Le nom de domaine, le projet Railway public et son jeton, l'adresse de contact à afficher, et la façon dont il signe le site (`EDITEUR_MODE`).
+
+Répondu le 2 janvier 2027 : les prénoms de l'édition publique lui conviennent ; les portraits de Mimi et Lilette viennent de vraies photos, donc jamais ici (Babette et Zélie les remplacent) ; la démo va sur un projet Railway à part.
