@@ -250,7 +250,7 @@ export function Salon({ code }: { code: string }): ReactElement {
         </div>
       ) : null}
 
-      {enSalon && salon?.victoire === 'conquerant' ? <p className="tuile conte" style={{ padding: 12, marginBottom: 12 }}>C’est la partie d’une soirée : un petit pays, cinq semaines, et le meilleur conquérant l’emporte.</p> : null}
+      {enSalon && salon?.victoire === 'conquerant' ? <p className="tuile conte table-courte" style={{ padding: 12, marginBottom: 12 }}>C’est la partie d’une soirée : un petit pays, cinq semaines, et le meilleur conquérant l’emporte.</p> : null}
 
       {salon && enSalon && !moi && place ? (
         <>

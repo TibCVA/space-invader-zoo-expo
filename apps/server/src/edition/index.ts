@@ -65,3 +65,6 @@ export function clanDeLOrdinateur(publique: boolean, habituel: FactionId, assis:
  */
 export const cadresPermis = (env: NodeJS.ProcessEnv = process.env, publique = PUBLIQUE): string[] =>
   publique ? (env['CADRES'] ?? '').split(/\s+/).filter((h) => /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)) : [];
+
+/** « Le lien suffit » convient entre cousins. Ici le lien peut traîner : on ne prend pas la place de quelqu'un qui est en train de jouer. */
+export const PLACE_OCCUPEE = 'Somebody is playing this banner right now. If that is you, close the game on your other screen, wait a minute, and try again.';

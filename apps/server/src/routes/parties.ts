@@ -112,11 +112,11 @@ import { CARTE_DE_SOIREE, carteConnue } from '@auvergne/map/versions';
 import { finirLeTour, jouerTour } from '@auvergne/bots';
 import type { ServerContext } from '../context.js';
 import { journalServi } from '../chronique.js';
-import { attaquantDepasse, coupsDepuis, defenseEnCours, defensePublique, jugerLOrdre, noterPresence, repondre, sansTour, sonnerLaCloche, tientLesRemparts, voitLaBataille } from '../defense.js';
+import { attaquantDepasse, coupsDepuis, defenseEnCours, defensePublique, estPresent, jugerLOrdre, noterPresence, repondre, sansTour, sonnerLaCloche, tientLesRemparts, voitLaBataille } from '../defense.js';
 import { masquerPour } from '../equite.js';
-import { clanDeLOrdinateur, exigerCapitaine, exigerCreation, exigerForce, exigerPartie } from '../edition/index.js';
+import { clanDeLOrdinateur, exigerCapitaine, exigerCreation, exigerForce, exigerPartie, PLACE_OCCUPEE } from '../edition/index.js';
 import { examinerNom, exigerNomCorrect } from '../edition/noms.js';
-import { HttpError, fail } from '../errors.js';
+import { HttpError, MESSAGES, fail } from '../errors.js';
 import { mondesDe } from '../monde.js';
 import { sonner } from '../rappels.js';
 import {
@@ -324,10 +324,12 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
     const query = parseOrMessages(PartyPulseQuerySchema, request.query ?? {});
     if (!query.ok) fail('requete_invalide', query.messages[0]);
     if (query.value.ici) noterPresence(codeDe(request), jetonDe(request) ?? request.identity);
+    if (ctx.devinettes?.trop(request)) await charger(ctx, request);
     const pouls = await ctx.storage.getPulse(codeDe(request)).catch((err: unknown) => {
       request.log.error({ raison: describe(err) }, 'lecture du pouls impossible');
       throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
     });
+    if (pouls === null) ctx.devinettes?.ratee(request);
     if (pouls === null) fail('partie_introuvable', MESSAGES_PARTIE.introuvable);
     const payload: PartyPulsePayload = {
       seq: pouls.seq,
@@ -822,6 +824,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       if (seat.kind === 'libre') fail('requete_invalide', MESSAGES_PARTIE.placeAComposer);
 
       const nouveau = seat.jeton === null;
+      if (publique && tenue === null && estPresent(p, slot)) fail('banniere_prise', PLACE_OCCUPEE);
       if (p.statut === 'salon' && nouveau) fail('banniere_prise', MESSAGES_PARTIE.placeOrdinateur);
       const ancienNom = seat.nom ?? seat.slot;
       // Retrouver sa place rend la même clef : l'autre appareil garde la sienne.
@@ -1014,6 +1017,9 @@ async function charger(ctx: ServerContext, request: FastifyRequest): Promise<Sto
     request.log.error({ raison: describe(err) }, 'lecture de partie impossible');
     throw new HttpError('stockage_indisponible', MESSAGES_PARTIE.stockage);
   }
+  if (party === null) ctx.devinettes?.ratee(request);
+  /* qui est assis n'a rien à deviner : les autres joueurs de la même adresse ne paient pas pour lui */
+  if (ctx.devinettes?.trop(request) && (party === null || (seatOfToken(party, jetonDe(request)) ?? seatOfIdentity(party, request.identity)) === null)) fail('trop_de_requetes', MESSAGES.tropDeRequetes);
   if (party === null) fail('partie_introuvable', MESSAGES_PARTIE.introuvable);
   return party;
 }

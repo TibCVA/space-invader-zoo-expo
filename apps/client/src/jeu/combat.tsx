@@ -48,6 +48,7 @@ interface Projet {
 let doigt = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => (doigt = e.pointerType !== 'mouse'), { capture: true });
 
+const DES_LE_DEUXIEME = 'À partir du deuxième round. Le premier, c’est vous qui le menez.';
 const NOMS_ANGLES = { face: 'De face', flanc: 'De flanc', dos: 'Dans le dos' } as const;
 
 export function EcranCombat(): ReactElement | null {
@@ -525,9 +526,11 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
   if (presse) consigne = presse;
 
   const ceder = <Icone nom="banniere" id="ceder" titre="Laisser faire les capitaines" mot="Capitaines" aide="Ils mènent vos troupes à votre place, et vous retournez à votre carte." inactif={occupe} onClick={() => regie().ceder()} />;
-  const finir = (aide: string): ReactElement => <Icone nom="vitesse" titre="Finir vite" mot="Finir" aide={tenu && d ? `${d.autre} défend en personne : pas de raccourci.` : aide} inactif={tenu} presse={hate || undefined} onClick={() => setHate(true)} />;
+  const finir = (aide: string, tot = false): ReactElement => <Icone nom="vitesse" titre="Finir vite" mot="Finir" aide={tenu && d ? `${d.autre} défend en personne : pas de raccourci.` : aide} inactif={tenu || tot} presse={hate || undefined} onClick={() => setHate(true)} />;
   /* un inconnu découvre le jeu par ce siège : pendant qu'il range ses troupes, rien que le bouton qui commence ; les raccourcis arrivent au deuxième round */
   const debutant = PUBLIQUE && route().name === 'siege';
+  /* à leur place dès le premier round, mais éteints : arrivés plus tard, ils se glissaient sous le doigt qui touchait « Défendre » */
+  const tot = debutant && c.round < 2;
   const enJoue = Boolean(ap || (visee?.mur && mode.m === 'normal')) && !occupe;
   const geste = mode.m !== 'normal' || Boolean(tenue || pas_ || epine);
 
@@ -573,8 +576,8 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
           ) : null}
           <Icone nom="sablier" titre="Attendre" mot="Attendre" touche="P" aide="La troupe rejouera à la fin du round." inactif={!aMoi || !u || u.hasWaited} onClick={() => u && agir({ kind: 'wait', unit: u.uid })} />
           <Icone nom="bouclier" titre="Se défendre" mot="Défendre" touche="D" aide="La troupe tient sa place et encaisse mieux jusqu’à son prochain tour." inactif={!aMoi} onClick={() => u && agir({ kind: 'defend', unit: u.uid })} />
-          {debutant && c.round < 2 ? null : <Icone nom="engrenage" titre="Combat automatique" mot="Auto" touche="A" aide="Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant." presse={auto} onClick={() => setAuto(!auto)} />}
-          {debutant && c.round < 2 ? null : enGarde ? ceder : finir('Règle le reste du combat d’un seul coup.')}
+          <Icone nom="engrenage" titre="Combat automatique" mot="Auto" touche="A" aide={tot ? DES_LE_DEUXIEME : 'Votre capitaine joue à votre place. Vous pouvez reprendre la main à tout instant.'} inactif={tot} presse={auto} onClick={() => setAuto(!auto)} />
+          {enGarde ? ceder : finir(tot ? DES_LE_DEUXIEME : 'Règle le reste du combat d’un seul coup.', tot)}
         </div>
       ) : null}
       {enJoue && visee?.mur && g && u ? <CadranMur c={c} mur={visee.mur} coup={apercuMur(g, c, u, visee.approche?.at)} pique={pique} y={visee.y} doigt={doigt} /> : null}

@@ -15,6 +15,9 @@ export const ORDRES: readonly string[] = [
   `DELETE FROM joueurs n WHERE n.maj_le < ${avant(DUREES.oubli)}
      AND NOT EXISTS (SELECT 1 FROM resultats r WHERE r.joueur = n.id AND r.finie_le > ${avant(DUREES.oubli)})
      AND NOT EXISTS (SELECT 1 FROM joueur_appareils x WHERE x.joueur = n.id AND (${vivant} OR EXISTS (SELECT 1 FROM players p WHERE p.id = x.identite)))`,
+  /* l'adresse de rappel d'un appareil qu'on ne connaît plus */
+  `DELETE FROM notes n WHERE n.cle LIKE 'postes:%' AND n.updated_at < ${avant(DUREES.oubli)}
+     AND NOT EXISTS (SELECT 1 FROM players p WHERE n.cle = 'postes:' || p.id) AND NOT EXISTS (SELECT 1 FROM partie_joueurs j WHERE n.cle = 'postes:' || j.identite)`,
   `DELETE FROM mesures WHERE jour < ${avant(DUREES.mesures)}`,
 ];
 

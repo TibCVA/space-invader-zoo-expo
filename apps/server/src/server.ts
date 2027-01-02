@@ -27,7 +27,6 @@ import fastifyCompress from '@fastify/compress';
 import fastifyCookie from '@fastify/cookie';
 import {
   API,
-  MAX_SAVE_BYTES,
   PROTOCOL_VERSION,
   apiError,
   type IdentityPayload,
@@ -39,7 +38,8 @@ import { CARTE_DE_SOIREE, CARTE_DU_JOUR } from '@auvergne/map/versions';
 import { Classement } from './classement.js';
 import { APP_VERSION, readConfig, sessionSecret, type ServerConfig } from './config.js';
 import type { ServerContext } from './context.js';
-import { cadresPermis } from './edition/index.js';
+import { cadresPermis, limitesDe } from './edition/index.js';
+import { devinettes } from './edition/limites.js';
 import { apresLIdentite, avantLIdentite, exigerLesReglages } from './edition/service.js';
 import { HttpError, MESSAGES, sendError } from './errors.js';
 import { registerHealth } from './health.js';
@@ -112,6 +112,7 @@ export async function buildServer(
     },
     startedAt: Date.now(),
     limiter: new RateLimiter(),
+    ...(config.publique ? { devinettes: devinettes(config.trustProxy) } : {}),
     classement: new Classement(storage, (raison) => app.log.warn({ raison }, 'partie non comptée au classement')),
     clientDir: null,
     secretDerived: derived,
@@ -130,7 +131,7 @@ export async function buildServer(
   avantLIdentite(app, ctx);
   registerIdentity(app, ctx);
   registerRateLimit(app, ctx);
-  registerErrorHandling(app);
+  registerErrorHandling(app, ctx);
   apresLIdentite(app, ctx);
 
   registerHealth(app, ctx);
@@ -289,7 +290,7 @@ function registerRateLimit(app: FastifyInstance, ctx: ServerContext): void {
  * français ; rien du contexte interne (pile, chemin, requête SQL) n'est
  * divulgué.
  */
-function registerErrorHandling(app: FastifyInstance): void {
+function registerErrorHandling(app: FastifyInstance, ctx: ServerContext): void {
   app.setErrorHandler((error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
     if (error instanceof HttpError) {
       request.log.info({ code: error.code }, 'requête refusée');
@@ -300,8 +301,9 @@ function registerErrorHandling(app: FastifyInstance): void {
     const code = String((error as { code?: string }).code ?? '');
 
     if (code === 'FST_ERR_CTP_BODY_TOO_LARGE' || status === 413) {
+      if (!request.url.startsWith(API.saves)) return sendError(reply, 'charge_trop_lourde', 'Cet envoi est trop lourd.');
       return sendError(reply, 'charge_trop_lourde', MESSAGES.chargeTropLourde, {
-        maximum: MAX_SAVE_BYTES,
+        maximum: limitesDe(ctx.config.publique).octets,
       });
     }
     if (code === 'FST_ERR_CTP_EMPTY_JSON_BODY' || code === 'FST_ERR_CTP_INVALID_MEDIA_TYPE') {

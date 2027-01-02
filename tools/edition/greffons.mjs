@@ -58,7 +58,8 @@ export function editionVite() {
     enforce: 'pre',
     transform(code, id) {
       if (id.split('?')[0].endsWith('/client/src/ui/style.css')) return { code: remplacer(code, 'apps/client/src/ui/style.css'), map: null };
-      if (id.endsWith('/client/src/main.tsx')) code = `import './edition/edition.css';\n${code}`;
+      /* après la feuille commune : à force égale, c'est la dernière qui parle */
+      if (id.endsWith('/client/src/main.tsx')) code = code.replace("import './ui/style.css';", (l) => `${l}\nimport './edition/edition.css';`);
       const s = t.passer(code, id) ?? (id.endsWith('/client/src/main.tsx') ? code : null);
       return s === null ? null : { code: s, map: null };
     },

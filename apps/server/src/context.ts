@@ -6,6 +6,7 @@
  * serveur dans le même processus de test sans qu'elles se marchent dessus.
  */
 import type { ServerConfig } from './config.js';
+import type { Devinettes } from './edition/limites.js';
 import type { Classement } from './classement.js';
 import type { RateLimiter } from './rate-limit.js';
 import type { Storage } from './storage/index.js';
@@ -38,6 +39,8 @@ export interface ServerContext {
   clientDir: string | null;
   /** Porte les rappels aux messageries ; `fetch` par défaut, remplacé par les essais. */
   poster?: typeof fetch;
+  /** Site ouvert à tous : qui essaie des codes de table au hasard cesse vite d'en apprendre quelque chose. Absent pour la famille. */
+  readonly devinettes?: Devinettes;
   /** Vrai si le secret de session est dérivé (développement). */
   readonly secretDerived: boolean;
 }

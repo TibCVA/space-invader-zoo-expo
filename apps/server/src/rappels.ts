@@ -17,7 +17,7 @@ import { fail } from './errors.js';
 import { describe, estConfiee, seatOfIdentity, type StoredParty } from './storage/index.js';
 
 /** Les messageries des navigateurs, et elles seules : une adresse libre ferait du serveur un relais. */
-const MESSAGERIES = /(^|\.)(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+const MESSAGERIES = /(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
 /** Un téléphone, une tablette, un ordinateur : au-delà, le plus ancien cède sa place. */
 const MAX_POSTES = 5;
 const DELAI_MS = 8_000;
@@ -31,7 +31,7 @@ const noteDe = (identite: string): string => `postes:${identite}`;
 export function adresseRecevable(adresse: string): boolean {
   try {
     const u = new URL(adresse);
-    return u.protocol === 'https:' && u.port === '' && u.username === '' && MESSAGERIES.test(u.hostname);
+    return !/[^!-~]/.test(adresse) && u.protocol === 'https:' && u.port === '' && u.username === '' && MESSAGERIES.test(u.hostname);
   } catch {
     return false;
   }

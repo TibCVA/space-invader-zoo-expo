@@ -1,11 +1,12 @@
 /** Ce que le service public ajoute : des nombres sans cookie, des noms lisibles par tous, des freins, des pages. */
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PARTIES_API } from '@auvergne/protocol';
+import { PARTIES_API, PLAYER_TOKEN_HEADER } from '@auvergne/protocol';
+import { RateLimiter } from '../rate-limit.js';
 import { setCookies, startTestServer, type TestServer } from '../testkit.js';
 import { PostgresStorage } from '../storage/postgres.js';
 import { AUTEURS_DES_SONS } from './auteurs.js';
-import { SEUILS } from './limites.js';
+import { POIDS, SEUILS } from './limites.js';
 import { faireLeMenage } from './menage.js';
 import { examinerNom } from './noms.js';
 import { casesVides, editeurDuService } from './pages.js';
@@ -45,8 +46,8 @@ describe('les mesures', () => {
 });
 
 describe('les noms', () => {
-  it.each(['FUCK', 'f u c k', 'sh1t', 'n1gg3r', 'fаggot', 'Adolf Hitler', 'c0nnard', 'enculé', 'nique ta mère', 'ｆｕｃｋ', 'Moderator', 'www.x.com', '06 12 34 56 78', 'a\u200Bb', '12345'])('refuse %s', (n) => expect(examinerNom(n)).not.toBeNull());
-  it.each(['Scunthorpe', 'Peacock', 'Monique', 'Yoshitaka', 'Niger', 'Montenegro', 'Jean-Claude', 'Анна', 'さくら', 'Roi 1er', 'xX_Kevin_Xx', 'P. D. James', 'Lord of Forez', 'Bertrand the Mild'])('accepte %s', (n) => expect(examinerNom(n)).toBeNull());
+  it.each(['FUCK', 'f u c k', 'sh1t', 'n1gg3r', 'fаggot', 'Adolf Hitler', 'c0nnard', 'enculé', 'nique ta mère', 'ｆｕｃｋ', 'Moderator', 'www.x.com', '06 12 34 56 78', 'a\u200Bb', '12345', 'kike', 'coon', 'suck my dick', 'dickface', 'bastard', 'hurensohn', 'kurwa', 'блядь', 'хуй', 'niqqer', 'Adolf', 'SS88', 'adm1n', 'Moderator Bob', 'phuk', 'cu nt', 'a.co', 'bit.ly/x', '\u3164\u3164\u3164', '\u115F\u1160', 'mother fucker', 'fuuuck'])('refuse %s', (n) => expect(examinerNom(n)).not.toBeNull());
+  it.each(['Scunthorpe', 'Peacock', 'Monique', 'Yoshitaka', 'Niger', 'Montenegro', 'Jean-Claude', 'Анна', 'さくら', 'Roi 1er', 'xX_Kevin_Xx', 'P. D. James', 'Lord of Forez', 'Bertrand the Mild', 'Ewan Kerr', 'Who Reads', 'Rowan Kerr', 'Erwan Kermarrec', 'Snow Horeb', 'Mother Fern', 'Dick Van Dyke', 'Jo Li', 'Kevin88', 'Zoé ❤️', 'St. Clair', 'Сергей', 'Хулиан', '김민수', 'Cockburn', 'Dickens', 'Bob the Server'])('accepte %s', (n) => expect(examinerNom(n)).toBeNull());
   it('le refus vaut au classement comme à table', async () => {
     const r = await srv.call({ method: 'PUT', url: '/api/joueur', payload: { nom: 'f u c k', pays: 'GB' } });
     expect([r.statusCode, r.body]).toEqual([400, expect.stringContaining('Babette')]);
@@ -65,11 +66,48 @@ describe('les freins', () => {
     expect([r.statusCode, Number(r.headers['retry-after']) > 0]).toEqual([429, true]);
     expect((await ouvrir(srv, '203.0.113.8')).statusCode).toBe(201);
   });
+  it('ce qu’une adresse envoie se compte au poids, avec ou sans cookie', async () => {
+    const r = new RateLimiter(SEUILS.octets, 3_600_000, () => 0);
+    for (let i = 0; i < 50; i++) expect(r.hit('a', 4 * 1024 * 1024).allowed).toBe(true);
+    expect([r.hit('a', 1).allowed, r.hit('b', 1).allowed, r.plein('a'), r.plein('b')]).toEqual([false, true, true, false]);
+  });
+  it('un refus ne donne pas d’identité, et la demander d’abord ne sert à rien', async () => {
+    const demander = () => srv.app.inject({ url: '/api/identite', headers: de('203.0.113.50') });
+    for (let i = 0; i < SEUILS.inconnus; i++) await demander();
+    const r = await demander();
+    expect([r.statusCode, setCookies(r).some((c) => /forez_identite=[^;]{8}/.test(c))]).toEqual([429, false]);
+  });
   it('tous ses appareils ensemble ne dépassent pas le plafond de la minute', async () => {
     const appels = await Promise.all(Array.from({ length: SEUILS.requetes + 20 }, () => srv.app.inject({ url: '/api/joueur', headers: de('2001:db8:1:2:aaaa::1') })));
     expect(appels.filter((r) => r.statusCode === 429).length).toBeGreaterThan(0);
     expect((await srv.app.inject({ url: '/api/joueur', headers: de('2001:db8:1:2:bbbb::9') })).statusCode).toBe(429);
     expect((await srv.app.inject({ url: '/api/joueur', headers: de('2001:db8:1:3::1') })).statusCode).toBe(200);
+  });
+});
+
+describe('les devinettes', () => {
+  const table = async (s: TestServer) => {
+    const { code } = (await s.app.inject({ method: 'POST', url: PARTIES_API.racine, headers: de('198.51.100.1'), payload: { bannieres: 2, duree: 'eclair', victoire: 'conquerant' } })).json() as { code: string };
+    const r = await s.app.inject({ method: 'POST', url: `${PARTIES_API.racine}/${code}/rejoindre`, headers: de('198.51.100.1'), payload: { slot: 'P1', nom: 'Ann', faction: 'granit', heros: 'thomas', depart: 'arconsat' } });
+    expect(r.statusCode).toBe(201);
+    return { code, jeton: (r.json() as { jeton: string }).jeton };
+  };
+  const lire = (code: string, adresse: string, jeton?: string) => srv.app.inject({ url: `${PARTIES_API.racine}/${code}`, headers: { ...de(adresse), ...(jeton ? { [PLAYER_TOKEN_HEADER]: jeton } : {}) } });
+
+  it('qui essaie des codes au hasard n’apprend bientôt plus rien ; qui est assis ne s’en aperçoit pas', async () => {
+    const { code, jeton } = await table(srv);
+    for (let i = 0; i < SEUILS.codesRates; i++) await lire(code.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')), '198.51.100.9');
+    expect((await lire(code, '198.51.100.9')).statusCode).toBe(429);
+    expect((await lire(code, '198.51.100.9', jeton)).statusCode).toBe(200);
+    expect((await lire(code, '198.51.100.10')).statusCode).toBe(200);
+  });
+  it('on ne prend pas la place de quelqu’un qui joue, sauf dans la famille', async () => {
+    for (const [s, attendu] of [[srv, 409], [famille, 200]] as const) {
+      const { code, jeton } = await table(s);
+      expect((await s.app.inject({ url: `${PARTIES_API.racine}/${code}/pouls?ici=1`, headers: { ...de('198.51.100.1'), [PLAYER_TOKEN_HEADER]: jeton } })).statusCode).toBe(200);
+      const r = await s.app.inject({ method: 'POST', url: `${PARTIES_API.racine}/${code}/prendre`, headers: de('198.51.100.2'), payload: { slot: 'P1' } });
+      expect(r.statusCode).toBe(attendu);
+    }
   });
 });
 
@@ -120,10 +158,14 @@ it.skipIf(PG === null)('le ménage efface ce qui est vieux, et rien d’autre', 
   await q(`INSERT INTO players (id, last_seen_at) VALUES ('parti', ${vieux}), ('joue', ${vieux}), ('la', now())`);
   await q(`INSERT INTO joueurs (id, nom, cle, pays, maj_le) VALUES ('n1', 'Parti', 'parti', 'FR', ${vieux}), ('n2', 'Joue', 'joue', 'FR', ${vieux}), ('n3', 'Neuf', 'neuf', 'FR', now())`);
   await q(`INSERT INTO joueur_appareils (identite, joueur) VALUES ('parti', 'n1'), ('joue', 'n2')`);
+  await q('DELETE FROM notes');
+  await q(`INSERT INTO notes (cle, valeur, updated_at) VALUES ('postes:parti', '[]', ${vieux}), ('postes:joue', '[]', ${vieux}), ('postes:inconnu', '[]', now()), ('clef-des-rappels', '{}', ${vieux})`);
+  expect(Number((await q(POIDS)).rows[0].n)).toBeGreaterThanOrEqual(0);
   await faireLeMenage(s.bassin);
   const l = async (t: string) => (await q(t)).rows.map((r) => Object.values(r as object)[0]);
   expect(await l('SELECT code FROM parties ORDER BY 1')).toEqual(['EN-COURS', 'SALON-NEUF']);
   expect(await l('SELECT id FROM players ORDER BY 1')).toEqual(['joue', 'la']);
   expect(await l('SELECT nom FROM joueurs ORDER BY 1')).toEqual(['Joue', 'Neuf']);
+  expect(await l('SELECT cle FROM notes ORDER BY 1')).toEqual(['clef-des-rappels', 'postes:inconnu', 'postes:joue']);
   await s.close();
 });

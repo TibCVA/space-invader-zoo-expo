@@ -30,6 +30,8 @@ RUN pnpm --filter @auvergne/client build \
 # ── Étape d'exécution ────────────────────────────────────────────────────────
 FROM node:22-slim AS runtime
 ENV NODE_ENV=production
+# Sans ces deux seuils, la mémoire prise par un pic de visiteurs n'est jamais rendue (1,5 Go gardés après 800 arrivées).
+ENV MALLOC_MMAP_THRESHOLD_=65536 MALLOC_TRIM_THRESHOLD_=131072
 WORKDIR /app
 
 COPY --from=build /app/apps/server/dist ./apps/server/dist

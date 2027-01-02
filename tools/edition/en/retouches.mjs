@@ -25,6 +25,9 @@ export const RETOUCHES = {
     ["`${mo.toLocaleString('fr-FR')} Mo`", "`${mo.toLocaleString('en-US')} MB`"],
     ["`${Math.round(bytes / 1024).toLocaleString('fr-FR')} Ko`", "`${Math.round(bytes / 1024).toLocaleString('en-US')} KB`"],
   ],
+  /* le nom du champ, en français, resterait devant la phrase anglaise ; il est de toute façon dans `champs` */
+  'packages/protocol/src/schemas.ts': [['const texte = chemin.length > 0 ? `${chemin} : ${issue.message}` : issue.message;', 'const texte = issue.message;']],
+  'packages/protocol/src/parties.ts': [["url('Adresse de rappel illisible.')", "url('This notification address cannot be read.')"]],
   'packages/engine/src/core/util.ts': [
     ["bois: 'bois',", "bois: 'wood',"], ["granit: 'granit',", "granit: 'granite',"], ["fer: 'fer',", "fer: 'iron',"], ["sel: 'sel',", "sel: 'salt',"],
     ["chemin: 'chemin',", "chemin: 'path',"], ["prairie: 'prairie',", "prairie: 'meadow',"], ["falaise: 'falaise',", "falaise: 'cliff',"],

@@ -446,6 +446,7 @@
  "Vitesse trop lente.": "Speed too slow.",
  "Vitesse trop rapide.": "Speed too fast.",
  "Requête invalide.": "Invalid request.",
+ "Cet envoi est trop lourd.": "That is too much to send at once.",
  "Données binaires illisibles : la chaîne base64 contient un caractère interdit.": "Unreadable binary data: the base64 string contains a forbidden character.",
  "Sauvegarde illisible : type de tableau binaire inconnu (« {0} »).": "Unreadable save: unknown binary array type (“{0}”).",
  "Sauvegarde illisible : tableau binaire tronqué ({0} éléments lus, {1} attendus).": "Unreadable save: truncated binary array ({0} items read, {1} expected).",

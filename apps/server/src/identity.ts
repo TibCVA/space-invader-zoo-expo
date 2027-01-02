@@ -57,7 +57,7 @@ function isSecureRequest(request: FastifyRequest): boolean {
  * la page le demande pendant qu'elle garde une partie : deux identités partaient, la seconde effaçait la première, et la
  * partie gardée devenait introuvable.
  */
-function demandeSeulement(request: FastifyRequest): boolean {
+export function demandeSeulement(request: FastifyRequest): boolean {
   const chemin = request.url.split('?')[0]!;
   return chemin === PARTIES_API.mesParties || (request.method === 'GET' && (chemin === API.profile || chemin === JOUEURS_API.joueur || chemin === JOUEURS_API.classement || chemin === API.saves || chemin.startsWith(`${API.saves}/`)));
 }

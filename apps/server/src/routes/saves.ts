@@ -18,13 +18,14 @@
  * pas, une version majeure de moteur différente, un quota atteint : chaque cas
  * produit un message explicite plutôt qu'un 500 muet.
  */
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   API,
   GetSaveQuerySchema,
   ListSavesQuerySchema,
   FactionIdSchema,
   RenameSaveSchema,
+  SaveSlotSchema,
   SaveUploadSchema,
   SerializationError,
   SlotParamsSchema,
@@ -72,7 +73,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
     const query = parseOrMessages(ListSavesQuerySchema, request.query ?? {});
     if (!query.ok) fail('requete_invalide', query.messages[0]);
 
-    const metas = await listMeta(ctx, request.identity);
+    const metas = await listMeta(ctx, request);
     const filtre = query.value.autosave;
     const garde =
       filtre === undefined
@@ -94,7 +95,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
     const query = parseOrMessages(GetSaveQuerySchema, request.query ?? {});
     if (!query.ok) fail('requete_invalide', query.messages[0]);
 
-    const save = await read(ctx, request.identity, params.value.id);
+    const save = await read(ctx, request, params.value.id);
     if (save === null) fail('sauvegarde_introuvable', MESSAGES.sauvegardeIntrouvable);
 
     let state: GameState;
@@ -170,6 +171,8 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         fail('requete_invalide', `Sauvegarde refusée. ${raison}`);
       }
 
+      exigerUnEtatSense(state);
+
       const empreinte = stateHash(state);
       if (empreinte !== state.hash) {
         fail(
@@ -194,7 +197,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         utf8Length(JSON.stringify(upload.commands)) +
         (upload.slot.thumbnail !== undefined ? utf8Length(upload.slot.thumbnail) : 0);
 
-      const metas = await listMeta(ctx, request.identity);
+      const metas = await listMeta(ctx, request);
       const plan = planSlotWrite(metas, params.value.id, upload.slot.autosave, bytes, max);
       if (!plan.ok) fail(plan.code, plan.message);
 
@@ -220,6 +223,8 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         hash: empreinte,
       };
       if (upload.slot.thumbnail !== undefined) slot.thumbnail = upload.slot.thumbnail;
+      /* ce qui vient de l'état passe par les mêmes règles que ce qui vient du joueur ; la base refuse le signe nul */
+      if (!SaveSlotSchema.safeParse(slot).success || JSON.stringify([slot, upload.setup, upload.commands]).includes('\\u0000')) fail('requete_invalide', MESSAGES.requeteInvalide);
 
       const versions: SaveVersions = {
         moteur: resume.engineVersion,
@@ -256,7 +261,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
 
       if (soloFinie(state)) void ctx.classement.solo(request.identity, params.value.id);
 
-      const apres = await listMeta(ctx, request.identity);
+      const apres = await listMeta(ctx, request);
       return reply.code(plan.remplace ? 200 : 201).send({
         slot,
         remplace: plan.remplace,
@@ -282,7 +287,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
     }
     if (!supprime) fail('sauvegarde_introuvable', MESSAGES.sauvegardeIntrouvable);
 
-    const apres = await listMeta(ctx, request.identity);
+    const apres = await listMeta(ctx, request);
     return reply.send({ supprime: true, quota: quotaOf(apres, max) });
   });
 
@@ -310,27 +315,39 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
 
 /* ── Aides ──────────────────────────────────────────────────────────────── */
 
-async function listMeta(ctx: ServerContext, identity: string): Promise<SaveMeta[]> {
+/**
+ * L'empreinte prouve qu'un état n'a pas été abîmé, pas qu'il sort d'une partie : son calcul est public. Un ordre du tour
+ * répété deux mille fois ferait recopier autant de bannières dans la réponse, jusqu'à étouffer le serveur.
+ */
+function exigerUnEtatSense(s: GameState): void {
+  const court = (x: unknown): boolean => typeof x === 'string' && x.length <= 200;
+  const ordre: unknown = s.turnOrder;
+  const sense =
+    [s.id, s.engineVersion, s.contentVersion, s.mapVersion].every(court) &&
+    Number.isSafeInteger(s.turn) && s.turn >= 1 && s.turn <= 1_000_000 &&
+    Array.isArray(ordre) && ordre.length <= 5 && new Set(ordre).size === ordre.length;
+  if (!sense) fail('requete_invalide', MESSAGES.requeteInvalide);
+}
+
+async function listMeta(ctx: ServerContext, request: FastifyRequest): Promise<SaveMeta[]> {
   try {
-    return await ctx.storage.listMeta(identity);
+    return await ctx.storage.listMeta(request.identity);
   } catch (err) {
-    throw new HttpError('stockage_indisponible', MESSAGES.stockageIndisponible, {
-      raison: describe(err),
-    });
+    request.log.error({ raison: describe(err) }, 'lecture des sauvegardes impossible');
+    throw new HttpError('stockage_indisponible', MESSAGES.stockageIndisponible);
   }
 }
 
 async function read(
   ctx: ServerContext,
-  identity: string,
+  request: FastifyRequest,
   id: string,
 ): Promise<StoredSave | null> {
   try {
-    return await ctx.storage.getSave(identity, id);
+    return await ctx.storage.getSave(request.identity, id);
   } catch (err) {
-    throw new HttpError('stockage_indisponible', MESSAGES.stockageIndisponible, {
-      raison: describe(err),
-    });
+    request.log.error({ raison: describe(err) }, 'lecture des sauvegardes impossible');
+    throw new HttpError('stockage_indisponible', MESSAGES.stockageIndisponible);
   }
 }
 

@@ -142,7 +142,8 @@ export async function registerStatic(
      s'ouvre quand même, et c'est elle qui s'expliquera. */
   app.get<{ Params: { code: string } }>(`${PARTY_LINK_PREFIX}:code`, async (request, reply) => {
     const code = PartyCodeSchema.safeParse(request.params.code);
-    const party = code.success ? await ctx.storage.getParty(code.data).catch(() => null) : null;
+    const party = code.success && !ctx.devinettes?.trop(request) ? await ctx.storage.getParty(code.data).catch(() => null) : null;
+    if (party === null) ctx.devinettes?.ratee(request);
     return sendIndex(request, reply, party === null ? null : invitation(party));
   });
 
@@ -190,7 +191,7 @@ export async function registerStatic(
  * de défaut qui ne se voit qu'une fois le lien envoyé aux cousins.
  */
 function origineDe(request: FastifyRequest): string {
-  return `${request.protocol}://${request.host}`;
+  return /^[a-z0-9.-]+(:\d+)?$/i.test(request.host) ? `${request.protocol}://${request.host}` : '';
 }
 
 /** `index.html` lu une fois, avec ses adresses de partage rendues absolues. */

@@ -55,7 +55,7 @@ Seulement quand le propriétaire le demande. Il faut un **projet Railway sépar�
 | `DATABASE_URL` | la base du même projet ; sans elle, le service refuse de démarrer |
 | `MESURES_CLEF` | 20 signes au moins ; ouvre `/mesures` et le diagnostic |
 | `EDITEUR_MODE`, `EDITEUR_COURRIEL`, `HEBERGEUR_ADRESSE` | les mentions légales ; pour un professionnel, aussi `EDITEUR_NOM`, `EDITEUR_ADRESSE`, `EDITEUR_NUMERO` |
-| `BASE_MAX_MO` | facultatif : au-delà, le site n'enregistre plus (4000 par défaut) |
+| `BASE_MAX_MO` | facultatif : au-delà, le site n'enregistre plus (4000 par défaut). C'est le poids de ce que la base contient, pesé chaque minute ; le disque en prend davantage : prévoir un volume au moins double |
 | `CADRES` | facultatif : les sites qui peuvent montrer la démo dans leur page, séparés par une espace (`https://itch.io https://*.itch.zone`). Sans elle, aucun. Dans un tel cadre, « Play with friends » ouvre notre adresse à part, car le navigateur y retient notre cookie |
 
 ```bash
@@ -72,7 +72,8 @@ Le script refuse l'adresse de la famille, vérifie les variables sans en montrer
 - **Sauvegarder** : activer la sauvegarde quotidienne de Railway, et garder une copie ailleurs avant chaque mise en ligne :
   `DATABASE_URL=… CLEF_SAUVEGARDE=… node tools/sauver.mjs sauver <dossier>`. La copie est chiffrée ; sans la clef, elle est perdue. `restaurer <fichier>` n'écrit que dans une base vide.
 - **Ménage** : `apps/server/src/edition/menage.ts` efface chaque jour ce que la page « Privacy » promet d'effacer. Changer une durée, c'est changer la page.
-- **Protections** : limites par adresse, taille des sauvegardes, filtre des noms (`edition/noms.ts`), plafond de la base.
+- **Protections** (`edition/limites.ts`, essayées dans `service.test.ts`) : par adresse et par heure, un nombre de requêtes, de visiteurs nouveaux, de tables créées, d'octets envoyés et de codes de partie ratés ; une sauvegarde fabriquée est refusée avant d'être calculée ; on ne prend pas la place d'un joueur présent ; filtre des noms (`edition/noms.ts`) ; plafond de la base.
+- **À contrôler avant l'annonce** : ces limites lisent l'adresse du visiteur dans `X-Real-IP`. Envoyer au vrai site une requête qui porte un faux `X-Real-IP` et vérifier dans le journal que Railway l'a remplacé ; sinon, les limites se contournent.
 
 ## Ce qui attend le propriétaire
 

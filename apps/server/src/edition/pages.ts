@@ -43,7 +43,7 @@ const confidentialite = (courriel: string): string => `
 <li>The name and country you choose. They are public: other players see them at the table and in the rankings. You do not have to use your real name.</li>
 <li>Your saved games and shared tables.</li>
 <li>If you turn on reminders, the address your browser gives us to send them.</li></ul>
-<p>Saves and names are deleted after ${String(DUREES.oubli)} days without playing, tables that never started after ${String(DUREES.salon)} days, finished tables after ${String(DUREES.finie)} days. Backup copies are overwritten within 90 days after that.</p>
+<p>Saves, names and reminder addresses are deleted after ${String(DUREES.oubli)} days without playing, tables that never started after ${String(DUREES.salon)} days, finished tables after ${String(DUREES.finie)} days. Backup copies are overwritten within 90 days after that.</p>
 <h2>Who hosts it</h2><p>Railway Corporation (United States) runs the servers. Like any host, it keeps technical logs of requests (network address, browser) for a limited time. We use the network address in memory only, to slow down abuse, and never write it to our database.</p>
 <h2>Your rights</h2><p>You can ask to see, correct or delete what we hold, or object to it: ${courriel}. Tell us the name you play under. You may also complain to your data protection authority; in France, the <a href="https://www.cnil.fr/en">CNIL</a>.</p>
 <script src="/edition/refus.js"></script>`;

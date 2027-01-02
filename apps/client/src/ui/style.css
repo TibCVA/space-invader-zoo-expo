@@ -599,7 +599,12 @@ body:has(.hud.combat)>.avis,body:has(.hud.combat) .avis{bottom:calc(96px + var(-
   .annonces:has(>.annonce:last-child>.visage)>.annonce:not(:last-child) :is(p,img){display:none}
   .presentations{top:calc(62px + var(--ht));left:calc(66px + var(--hg));width:min(560px,calc(100vw - 150px - var(--hg) - var(--hd)));padding:8px 10px;gap:6px 10px;grid-template-columns:minmax(0,1fr) auto;align-items:center}.presentations h4{grid-column:1/-1;font-size:.98em}.presentations:has(li:nth-child(3)) h4,.presentations .machine,.presentations .au-large{display:none}.presentations ul{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.presentations li{padding:4px 8px 4px 4px}.presentations li img{width:36px;height:40px}.presentations .mimi p{font-size:.96em}.presentations .mimi .medaillon{width:42px!important;height:42px!important}
   body:has(.pays) .guide{top:calc(64px + var(--ht));width:min(480px,calc(100vw - 144px - var(--hg) - var(--hd)))}
-  .fenetre{--l:760px}.fenetre>header{padding-bottom:4px}.fenetre>header h2{font-size:1.15em}.tete .res small{display:none}
+  .fenetre{--l:760px}.fenetre>header{padding-bottom:4px}.fenetre>header h2{font-size:1.15em}
+  /* bâtir : la fiche du bas tient en deux lignes, et la liste y gagne une rangée */
+  .devis{grid-template-columns:64px 1fr auto;gap:0 12px}.devis>img{width:74px;height:74px;margin:-10px -6px}.fenetre>footer .devis .conte{display:none}.devis p{margin:0;font-size:.92em}.devis .payer{display:flex;align-items:center;gap:12px}.fenetre>footer:has(.devis){padding-top:6px}
+  /* quelqu'un annonce la semaine : la présentation des rivaux attend qu'il ait fini */
+  body:has(.annonces .visage) .presentations{visibility:hidden}
+  .tete .res small{display:none}
   .chef .txt{display:none}.consigne{top:auto;bottom:calc(6px + var(--hb));font-size:.86em;padding:4px 14px}
   .visee.bande{padding:5px 14px;bottom:calc(6px + var(--hb));max-width:calc(100% - 190px)}.visee.bande.haut{top:calc(64px + var(--ht))}.a-vous{top:calc(62px + var(--ht))}.consigne.fil{max-width:calc(100% - 190px)}
   .bilan-corps .pertes{grid-template-columns:1fr}.bilan-corps{display:grid;grid-template-columns:1.15fr 1fr;gap:0 18px;align-items:start}.contre{font-size:1.15em}.face-a-face .replique{font-size:.9em;margin-bottom:5px!important}

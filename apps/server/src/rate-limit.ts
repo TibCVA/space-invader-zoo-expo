@@ -45,8 +45,8 @@ export class RateLimiter {
     private readonly clock: () => number = () => Date.now(),
   ) {}
 
-  /** Compte une requête et rend le verdict. */
-  hit(key: string): RateVerdict {
+  /** Compte une requête, ou ce qu'elle pèse, et rend le verdict. */
+  hit(key: string, poids = 1): RateVerdict {
     const now = this.clock();
     const window = Math.floor(now / this.windowMs);
     this.sweep(now);
@@ -72,9 +72,14 @@ export class RateLimiter {
       return { allowed: false, limit: this.limit, remaining: 0, retryAfter };
     }
 
-    entry.current++;
-    const remaining = Math.max(0, this.limit - Math.ceil(estimate) - 1);
+    entry.current += poids;
+    const remaining = Math.max(0, this.limit - Math.ceil(estimate) - poids);
     return { allowed: true, limit: this.limit, remaining, retryAfter: 0 };
+  }
+
+  /** Le plafond est-il atteint ? Regarde sans compter. */
+  plein(key: string): boolean {
+    return !this.hit(key, 0).allowed;
   }
 
   /** Nombre d'identités suivies (diagnostic). */

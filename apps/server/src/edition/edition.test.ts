@@ -1,6 +1,7 @@
 /** La démo publique refuse, côté serveur, ce que son écran ne propose pas ; le jeu de la famille l'accepte toujours. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PARTIES_API, PLAYER_TOKEN_HEADER, type PartyCreatedPayload, type PartyJoinedPayload, type PartySalonPayload } from '@auvergne/protocol';
+import type { GameState } from '@auvergne/engine';
+import { deserializeState, PARTIES_API, PLAYER_TOKEN_HEADER, serializeState, stateHash, type PartyCreatedPayload, type PartyJoinedPayload, type PartySalonPayload } from '@auvergne/protocol';
 import { cadresPermis } from './index.js';
 import { startTestServer, testUpload, type TestServer } from '../testkit.js';
 
@@ -58,4 +59,29 @@ it('ne se montre dans la page d’un autre site que si on l’y invite', () => {
   expect(cadresPermis({ CADRES }, true)).toEqual(['https://itch.io', 'https://*.itch.zone']);
   expect(cadresPermis({}, true)).toEqual([]);
   expect(cadresPermis({ CADRES }, false)).toEqual([]);
+});
+
+describe('un état fabriqué', () => {
+  let srv: TestServer;
+  beforeAll(async () => void (srv = await startTestServer()));
+  afterAll(() => srv.stop());
+  const envoyer = (abimer: (e: GameState) => void, autre: object = {}) => {
+    const u = testUpload();
+    const e = deserializeState(u.state);
+    abimer(e);
+    e.hash = stateHash(e);
+    return srv.call({ method: 'PUT', url: '/api/saves/emplacement-1', payload: { ...u, ...autre, slot: { ...u.slot, hash: e.hash }, state: serializeState(e) } });
+  };
+  it('intact, il passe', async () => expect((await envoyer(() => undefined)).statusCode).toBe(201));
+  it.each<[string, (e: GameState) => void]>([
+    ['un ordre du tour répété, qui ferait enfler la réponse', (e) => void (e.turnOrder = Array.from({ length: 1900 }, () => 'P1' as const))],
+    ['une couleur sans fin', (e) => void (e.players.P1.color = 'x'.repeat(200_000))],
+    ['un numéro à la place d’un nom', (e) => void Object.assign(e, { id: 12 })],
+    ['une version qui n’en est pas une', (e) => void Object.assign(e, { contentVersion: {} })],
+    ['un jour hors du temps', (e) => void (e.turn = 3e9)],
+    ['un signe nul dans un nom', (e) => void (e.players.P1.name = 'a\u0000b')],
+  ])('%s : refusé', async (_, abimer) => {
+    const r = await envoyer(abimer);
+    expect([r.statusCode, r.body.length < 2_000]).toEqual([400, true]);
+  });
 });
