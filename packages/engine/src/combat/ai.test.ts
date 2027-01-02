@@ -4,7 +4,7 @@ import { applyCombatAction } from './actions.js';
 import { chooseCombatAction } from './ai.js';
 import { activeUnit } from './order.js';
 import { FX, hasEffect } from './units.js';
-import { SIEGE_TOWERS, cibleDeCatapulte } from './siege.js';
+import { TOURS_DU_REMPART, cibleDeCatapulte } from './siege.js';
 import { startCombat } from './start.js';
 import { army, makeBattle, makeHero } from './testkit.js';
 
@@ -45,8 +45,8 @@ describe('le choix du moteur', () => {
         terrain: 'prairie', region: 'pays_noiretable', siege: true,
       }));
     };
-    expect(SIEGE_TOWERS).toContainEqual(cible('ia', true));
-    expect(SIEGE_TOWERS).not.toContainEqual(cible('ia', false));
-    expect(SIEGE_TOWERS).not.toContainEqual(cible('humain', true));
+    expect(TOURS_DU_REMPART).toContainEqual(cible('ia', true));
+    expect(TOURS_DU_REMPART).not.toContainEqual(cible('ia', false));
+    expect(TOURS_DU_REMPART).not.toContainEqual(cible('humain', true));
   });
 });

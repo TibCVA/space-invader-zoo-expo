@@ -96,11 +96,11 @@ function geoTour(r: number, h: number): THREE.BufferGeometry {
 /**
  * Le rang de l'enceinte qu'on attaque, comme `defenseDe` sur la carte : 1 palissade, 2 rempart,
  * 3 tours, 4 citadelle, 5 château. On le lit dans la bataille : la palissade n'a ni fossé ni
- * haie devant elle, puis chaque rang ajoute une tour.
+ * haie devant elle, puis chaque rang ajoute une tour, ou en fortifie deux.
  */
-export function rangAssiege(obstacles: readonly Pick<CombatObstacle, 'kind'>[]): number {
+export function rangAssiege(obstacles: readonly Pick<CombatObstacle, 'kind' | 'force'>[]): number {
   if (!obstacles.some((o) => o.kind === 'fosse' || o.kind === 'ronce')) return 1;
-  return Math.min(5, 1 + Math.max(1, obstacles.filter((o) => o.kind === 'tour').length));
+  return Math.min(5, 1 + Math.max(1, Math.round(obstacles.reduce((n, o) => n + (o.kind === 'tour' ? (o.force ?? 10000) : 0), 0) / 10000)));
 }
 
 const lisse = (g: THREE.BufferGeometry[]): THREE.BufferGeometry =>
@@ -254,27 +254,25 @@ export class Place {
         this.pose(g, lisse([...p, new THREE.BoxGeometry(0.3, 0.03, 0.3).translate(0, 0.72, 0), new THREE.BoxGeometry(0.27, 0.13, 0.015).translate(0, 0.8, -0.13), new THREE.BoxGeometry(0.27, 0.13, 0.015).translate(0, 0.8, 0.13), new THREE.BoxGeometry(0.015, 0.13, 0.27).translate(-0.13, 0.8, 0)]), this.poutre, 0, 0, z);
         if (this.vert) this.coiffer(g, 0.23, 0.3, 1, z);
         else this.pose(g, new THREE.ConeGeometry(0.24, 0.27, 4).rotateY(Math.PI / 4), this.toit, 0, 1.13, z);
-      } else if (this.rang < 3) {
-        this.pose(g, geoTourCarree(0.24, 0.9), this.pierre, 0, 0, z);
-        if (this.vert) this.haie(g, 0, 0.98, z, 0.62, s);
       } else {
-        this.pose(g, geoTour(0.125, 0.95), this.pierre, 0, 0, z);
-        this.coiffer(g, 0.2, 0.32, 1.06, z);
+        /* des piliers bas, pas des tours : la place n'en a que deux, aux bouts de son mur */
+        this.pose(g, geoTourCarree(0.24, 0.8), this.pierre, 0, 0, z);
+        if (this.vert) this.haie(g, 0, 0.88, z, 0.5, s);
+        this.banniere(g, -0.17, 0.66, z);
       }
-      if (!bois) this.banniere(g, -0.17, 0.72, z);
     }
     if (bois) this.pose(g, new THREE.CylinderGeometry(0.035, 0.035, prof, 7).rotateX(Math.PI / 2), this.poutre, 0, 0.68, 0);
     else this.pose(g, lisse([boite(0.24, 0.2, prof, 0, 0.62), ...[-1, 0, 1].map((i) => boite(0.08, 0.1, 0.08, -0.08, 0.82, i * 0.13))]), this.pierre);
     if (etat < 2) {
-      const p = this.pose(g, new THREE.BoxGeometry(0.05, 0.62, prof * 0.92), this.bois, -0.06, 0.31, 0);
+      const p = this.pose(g, new THREE.BoxGeometry(0.05, 0.62, prof * 0.92).translate(0, 0.31, 0), this.bois, -0.06, 0, 0);
       p.name = 'battant';
       if (etat === 1) p.rotation.set(0.05, 0.12, 0.09);
     }
     return g;
   }
 
-  tour(): THREE.Object3D {
-    const tour = this.defense?.tour();
+  tour(force?: number): THREE.Object3D {
+    const tour = this.defense?.tour(force);
     if (tour) return tour;
     const g = new THREE.Group();
     this.pose(g, geoTour(0.2, 1), this.pierre);

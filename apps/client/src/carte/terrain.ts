@@ -329,7 +329,7 @@ export class Terrain {
           #ifndef LEGER
             float et=1.; for(int i=0;i<8;i++){ float a=float(i)*.7854+uT*.14; et=min(et,abs(dot(q,vec2(cos(a),sin(a)))-r*.383)); } f+=smoothstep(.014,.003,et)*smoothstep(r,r*.96,d)*.42;
           #endif
-          float lueur=exp(-pow((d-r)/(r*.24),2.))*.34+smoothstep(r,0.,d)*.1; totalEmissiveRadiance+=(vec3(1.,.36,.035)*f*1.5+vec3(1.,.3,.03)*lueur*1.5)*bat*uAnneau.w; } }
+          float ec=(d-r)/(r*.24), lueur=exp(-ec*ec)*.34+smoothstep(r,0.,d)*.1; totalEmissiveRadiance+=(vec3(1.,.36,.035)*f*1.5+vec3(1.,.3,.03)*lueur*1.5)*bat*uAnneau.w; } }
         if(uGrille>.001){ vec2 g=abs(fract(vMonde.xz-.5)-.5); float l=smoothstep(.03,.0,min(g.x,g.y)); totalEmissiveRadiance+=vec3(.5,.45,.3)*l*uGrille*.22; }`,
     });
     for (let z = TUILE / 2; z < relief.rows + TUILE / 2; z += TUILE) for (let x = TUILE / 2; x < relief.cols + TUILE / 2; x += TUILE) this.tuiles.push({ x, z, niveaux: [], semis: null });

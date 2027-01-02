@@ -230,7 +230,7 @@ export function apport(id: BuildingId, t?: TownState): string {
         case 'mage_guild':
           return `Sorts du cercle ${x.level}`;
         case 'defense':
-          return apportDeDefense(id, t);
+          return apportDeDefense(id, t, regles(getState().game ?? { regles: REGLES_DU_JOUR }).deuxTours);
         case 'tavern':
           return 'Embauche de héros';
         case 'market':

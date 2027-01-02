@@ -293,7 +293,7 @@ const COMMON: readonly BuildingDef[] = [
     faction: 'commun',
     name: 'Château comtal',
     description:
-      "Deux tours de flanquement de plus, une barbacane, des souterrains à grain et une garnison permanente qu'on relève tous les quinze jours. Une cité qui porte le château double le recrutement de ses demeures et ne tombe plus par surprise.",
+      "Des tours exhaussées et garnies de hourds, une barbacane, des souterrains à grain et une garnison permanente qu'on relève tous les quinze jours. Une cité qui porte le château double le recrutement de ses demeures et ne tombe plus par surprise.",
     cost: { ecus: 15000, granit: 30, bois: 15, fer: 10 },
     requires: ['citadelle'],
     chain: 'defense',

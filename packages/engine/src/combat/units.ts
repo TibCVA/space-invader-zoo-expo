@@ -188,13 +188,28 @@ export function obstacleAt(combat: CombatState, at: HexCoord): CombatObstacle | 
   return null;
 }
 
-/** L'hexagone bloque-t-il le déplacement (obstacle ou mur non effondré) ? */
-export function hexBlocked(combat: CombatState, at: HexCoord): boolean {
+/** L'hexagone bloque-t-il le déplacement (obstacle ou mur non effondré) ? Pour les troupes de la place, le pont-levis s'abaisse. */
+export function hexBlocked(combat: CombatState, at: HexCoord, side?: 0 | 1): boolean {
   const o = obstacleAt(combat, at);
   if (!o) return false;
   if (!o.blocksMove) return false;
-  if (o.state === 2) return false; // segment effondré : on passe dans les gravats
-  return true;
+  if (o.state === 2) return o.barre === true; // segment effondré : on passe dans les gravats
+  return !(side === 1 && o.kind === 'porte' && pontLibre(combat, o.at));
+}
+
+/** Depuis qu'on sort par le pont-levis, une troupe de la place peut être devant ses murs : ils ne la protègent plus. */
+export function horsLesMurs(combat: CombatState, unit: CombatUnit): boolean {
+  return regles(combat).pontLevis && combat.obstacles.some((o) => o.kind === 'porte' && unit.at.col < o.at.col);
+}
+
+/** Le pied de la porte, où le pont-levis se couche. */
+export function piedDuPont(porte: HexCoord): HexCoord {
+  return { col: porte.col - 1, row: porte.row };
+}
+
+/** Rien n'empêche le pont de s'abaisser : un assiégeant posté à son pied le tient levé. */
+function pontLibre(combat: CombatState, porte: HexCoord): boolean {
+  return regles(combat).pontLevis && unitAt(combat, piedDuPont(porte))?.side !== 0;
 }
 
 export function hexBlocksSight(combat: CombatState, at: HexCoord): boolean {
@@ -214,7 +229,7 @@ export function canStand(combat: CombatState, unit: CombatUnit, head: HexCoord, 
   const cells = hexesFor(unit, head, def);
   for (const c of cells) {
     if (!inBounds(c)) return false;
-    if (hexBlocked(combat, c)) return false;
+    if (hexBlocked(combat, c, unit.side)) return false;
     const other = unitAt(combat, c, unit);
     if (other) return false;
   }

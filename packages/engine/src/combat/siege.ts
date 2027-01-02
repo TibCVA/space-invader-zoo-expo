@@ -47,6 +47,12 @@ export const SIEGE_TOWERS: readonly HexCoord[] = [
   { col: 13, row: 3 },
 ];
 
+/** Depuis les règles 2, deux tours et pas plus, prises dans le rempart : une à chaque bout, la cour et la porte restent dégagées. */
+export const TOURS_DU_REMPART: readonly HexCoord[] = [
+  { col: SIEGE_WALL_COL, row: 0 },
+  { col: SIEGE_WALL_COL, row: HEX_ROWS - 1 },
+];
+
 /** Le rempart d'une bataille ouverte sans cité connue (bancs d'essai). */
 const PLACE_PAR_DEFAUT: PlaceForte = { walls: 3, towers: 2, faction: 'granit' };
 
@@ -108,7 +114,12 @@ export function isFortification(o: CombatObstacle): boolean {
   return o.kind === 'mur' || o.kind === 'porte' || o.kind === 'tour';
 }
 
-/** La porte est-elle franchissable ? */
+/** Les tours de la place, debout ou non, dans l'ordre où on les a bâties. */
+export function toursDe(combat: CombatState): CombatObstacle[] {
+  return combat.obstacles.filter((o) => o.kind === 'tour');
+}
+
+/** La porte est-elle à terre ? */
 export function isGateOpen(combat: CombatState): boolean {
   const gate = fortificationAt(combat, { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW });
   if (!gate) return true;
@@ -132,8 +143,14 @@ export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_P
   const gateHp = solide(COMBAT_TUNING.gateHp) * (place.herse ? 2 : 1);
   const tourHp = Math.floor((COMBAT_TUNING.towerHp * regles(combat).ouvragesBp) / 10000);
 
+  /* Ce que la cité a bâti de tours se partage entre celles qu'on dresse : même tir, même pierre, moins de toits. */
+  const baties = Math.max(0, Math.min(SIEGE_TOWERS.length, Math.trunc(towers)));
+  const tours = (regles(combat).deuxTours ? TOURS_DU_REMPART : SIEGE_TOWERS).slice(0, baties);
+  const force = tours.length > 0 ? Math.floor((baties * 10000) / tours.length) : 0;
+
   for (let s = 0; s < SIEGE_SEGMENT_ROWS.length; s++) {
     for (const at of segmentHexes(s)) {
+      if (tours.some((t) => hexEquals(t, at))) continue;
       obstacles.push({
         at,
         kind: 'mur',
@@ -156,16 +173,17 @@ export function buildSiegeField(combat: CombatState, place: PlaceForte = PLACE_P
     blocksSight: true,
   });
 
-  const posees = Math.max(0, Math.min(SIEGE_TOWERS.length, Math.trunc(towers)));
-  for (const at of SIEGE_TOWERS.slice(0, posees)) {
+  for (const at of tours) {
+    const hp = Math.floor((tourHp * force) / 10000);
     obstacles.push({
       at: { col: at.col, row: at.row },
       kind: 'tour',
       state: 0,
-      hp: tourHp,
-      hpMax: tourHp,
+      hp,
+      hpMax: hp,
       blocksMove: true,
       blocksSight: false,
+      ...(regles(combat).deuxTours ? { force, barre: true } : {}),
     });
   }
 
@@ -310,9 +328,9 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
   const { traitDesTours } = regles(combat);
   const assaut = combat.units.reduce((n, u) => (u.side === 0 && u.slot >= 0 ? n + u.startCount * unitDef(u).hp : n), 0);
   const trait = traitDesTours.socle + Math.floor((assaut * traitDesTours.partBp) / 10000);
-  for (const at of SIEGE_TOWERS) {
-    const tower = fortificationAt(combat, at);
-    if (!tower || tower.state === 2) continue;
+  for (const tower of toursDe(combat)) {
+    if (tower.state === 2) continue;
+    const at = tower.at;
     let best: CombatUnit | null = null;
     let bestDist = 0x7fffffff;
     for (const u of targets) {
@@ -324,7 +342,8 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
       }
     }
     if (!best) continue;
-    const res = applyDamage(best, trait);
+    const degats = Math.floor((trait * (tower.force ?? 10000)) / 10000);
+    const res = applyDamage(best, degats);
     pushLog(
       combat,
       events,
@@ -343,7 +362,7 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
        */
       {
         cible: best.uid,
-        degats: trait,
+        degats,
         pertes: res.kills,
         tourCol: at.col,
         tourRow: at.row,
@@ -355,17 +374,17 @@ export function siegeTowerVolley(state: GameState, combat: CombatState, events: 
 /* ────────────────────────────── La catapulte ────────────────────────────── */
 
 /** Sans consigne : la porte et ce qui la borde, puis les tours qui tirent, puis les pans du nord et du sud. */
-const ORDRE_DE_TIR: readonly HexCoord[] = [
+const ordreDeTir = (combat: CombatState): HexCoord[] => [
   { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW },
   { col: SIEGE_WALL_COL, row: 4 },
-  ...SIEGE_TOWERS,
+  ...toursDe(combat).map((t) => t.at),
   { col: SIEGE_WALL_COL, row: 2 },
   { col: SIEGE_WALL_COL, row: 8 },
 ];
 
 /** Le nom d'un ouvrage pour les joueurs : « la porte », « le mur nord », « la tour ». */
-export function nomDOuvrage(at: HexCoord): string {
-  if (at.col !== SIEGE_WALL_COL) return 'la tour';
+export function nomDOuvrage(combat: CombatState, at: HexCoord): string {
+  if (at.col !== SIEGE_WALL_COL || fortificationAt(combat, at)?.kind === 'tour') return 'la tour';
   if (at.row === SIEGE_GATE_ROW) return 'la porte';
   return ['le mur nord', 'le mur de la porte', 'le mur sud'][segmentOf(at) ?? 0];
 }
@@ -373,7 +392,7 @@ export function nomDOuvrage(at: HexCoord): string {
 /** L'ouvrage que la catapulte battra au prochain tir, ou `null` si tout est à terre. */
 export function cibleDeCatapulte(combat: CombatState): HexCoord | null {
   const choisie = combat.catapulte?.cible ? parseFortificationUid(combat.catapulte.cible) : null;
-  for (const at of choisie ? [choisie, ...ORDRE_DE_TIR] : ORDRE_DE_TIR) {
+  for (const at of [...(choisie ? [choisie] : []), ...ordreDeTir(combat)]) {
     const o = fortificationAt(combat, at);
     if (o && o.state !== 2) return at;
   }
@@ -402,7 +421,7 @@ export function tirDeCatapulte(state: GameState, combat: CombatState, events: Ga
     combat,
     events,
     'capacite',
-    hit.destroyed ? `La catapulte fait mouche : ${nomDOuvrage(at)} s'effondre !` : `La catapulte touche ${nomDOuvrage(at)} (${hit.structure} points de structure).`,
+    hit.destroyed ? `La catapulte fait mouche : ${nomDOuvrage(combat, at)} s'effondre !` : `La catapulte touche ${nomDOuvrage(combat, at)} (${hit.structure} points de structure).`,
     { catapulte: 1, cible, degats: hit.damage, structure: hit.structure, breche: hit.destroyed ? 1 : 0, rate: 0 },
   );
 }

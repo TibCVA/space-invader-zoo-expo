@@ -3,7 +3,7 @@ import { choisirAllure, REFLEXION } from '../logique/rythme.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { ARTIFACTS, HEROES, provocation, replique } from '@auvergne/content';
-import { HERO_DOWN_DAYS, HERO_RECALL_COST, abilityTargets, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, casesPermises, cibleDeCatapulte, coutDuSort, creatureSpells, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexEquals, hexKey, nomDOuvrage, reachableHexes, refusDeFuir, regles, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitHexes, unitLabel, zoneDePlacement, prixDeLaRancon, refusDeRancon } from '@auvergne/engine';
+import { HERO_DOWN_DAYS, HERO_RECALL_COST, SIEGE_WALL_COL, abilityTargets, activeAbilityOf, activeUnit, armyPower, boulderUses, canCastSpell, canUseAbility, casesPermises, cibleDeCatapulte, coutDuSort, creatureSpells, findUnit, fortificationAt, fortificationUid, heroOfSide, heroStats, hexDistance, hexEquals, hexKey, nomDOuvrage, reachableHexes, refusDeFuir, regles, spellDef, spellPowerOf, spellTargets, unboundArtifacts, unitDef, unitHexes, unitLabel, zoneDePlacement, prixDeLaRancon, refusDeRancon } from '@auvergne/engine';
 import type { CombatAction, CombatState, CombatUnit, GameState, HexCoord, ResourceKey, SpellDef } from '@auvergne/engine';
 import { centreHex } from '../combat/grille.js';
 import type { Teinte } from '../combat/grille.js';
@@ -243,18 +243,25 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
       return de && q ? { u: '', mur: o, approche: { at: de, cout: hexDistance(q.at, de), angle: 'face' }, x, y } : null;
     };
     /* une aile ou une corne qui dépasse désigne sa troupe, sauf là où l'on peut marcher */
-    const dessous = (h: HexCoord | null, u: string | null): string | null => u ?? (s.frole && !(h && etat.current.portee.has(hexKey(h))) ? s.frole : null);
+    const dessous = (h: HexCoord | null, u: string | null): string | null => u ?? (s.frole && !(etat.current.mode.m === 'normal' && h && etat.current.portee.has(hexKey(h))) ? s.frole : null);
+    /* la case où l'on peut aller l'emporte sur la pierre qui la cache : pour l'assiégé toujours, pour l'assaillant derrière le mur */
+    const verte = (h: HexCoord | null, uid: string | null): boolean => {
+      const { u: q, portee: l } = etat.current;
+      return Boolean(!uid && q && h && l.has(hexKey(h)) && (q.side === 1 || h.col >= SIEGE_WALL_COL));
+    };
+    /* l'assiégé ne vise jamais ses murs : derrière eux, c'est la troupe de la case qu'il désigne */
+    const abrite = (h: HexCoord | null, mur: HexCoord | null): string | null => (h && mur && etat.current.u?.side === 1 ? (etat.current.c.units.find((q) => q.alive && unitHexes(q).some((k) => hexKey(k) === hexKey(h)))?.uid ?? null) : null);
     s.evenements.survol = (h, vu, au, x, y, mur) => {
       const e = etat.current;
-      const uid = dessous(h, vu);
+      const uid = dessous(h, vu) ?? abrite(h, mur);
       setVers((v) => (v && h && v.col === h.col && v.row === h.row ? v : h));
       if (!e.aMoi || e.mode.m !== 'normal') return viser(null);
-      if (!uid || !e.cibles.has(uid)) return viser(mur && viserLeMur(mur, x, y));
+      if (!uid || !e.cibles.has(uid)) return viser(mur && !verte(h, uid) ? viserLeMur(mur, x, y) : null);
       viser(mettreEnJoue(uid, au, x, y));
     };
     s.evenements.clic = (h, vu, au, bouton, x, y, mur) => {
       const e = etat.current;
-      const uid = dessous(h, vu);
+      const uid = dessous(h, vu) ?? abrite(h, mur);
       if (bouton === 2) {
         if (e.mode.m !== 'normal') setMode({ m: 'normal' });
         else if (e.tenue) tenir(null);
@@ -269,7 +276,9 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         return;
       }
       if (e.range) {
-        const q = uid ? findUnit(e.c, uid) : null;
+        /* la case éclairée qu'on touche l'emporte sur l'aile du voisin qui la recouvre */
+        const sur = e.tenue && h && e.tenue.cases.some((x) => hexKey(x) === hexKey(h)) ? vu : uid;
+        const q = sur ? findUnit(e.c, sur) : null;
         const but = q && q.side === e.camp ? q.at : h;
         if (e.tenue && q?.uid === e.tenue.u) return tenir(null);
         if (e.tenue && but && e.tenue.cases.some((x) => x.col === but.col && x.row === but.row)) {
@@ -300,7 +309,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         return;
       }
       /* la porte, un mur, une tour : ce qu'on voit sous le doigt, à moins qu'une troupe à portée s'y dessine */
-      const f = mur ?? (!uid && h && (fortificationAt(e.c, h)?.state ?? 2) < 2 ? h : null);
+      const f = verte(h, uid) ? null : mur ?? (!uid && h && (fortificationAt(e.c, h)?.state ?? 2) < 2 ? h : null);
       if (f && !(uid && (e.cibles.has(uid) || findUnit(e.c, uid)?.side === e.u.side))) {
         if (e.u.side === 1) return poserNotice('Ce sont vos murs : ils vous protègent.');
         const v = viserLeMur(f, x, y);
@@ -384,7 +393,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
 
   let consigne: string | null = null;
   if (!fini && !occupe) {
-    if (mode.m === 'pointer') consigne = `Touchez l’ouvrage à abattre. Les servants visent ${mire ? nomDOuvrage(mire) : 'ce qu’ils peuvent'}.`;
+    if (mode.m === 'pointer') consigne = `Touchez l’ouvrage à abattre. Les servants visent ${mire ? nomDOuvrage(c, mire) : 'ce qu’ils peuvent'}.`;
     else if (range) consigne = tenue ? 'Et maintenant, sa case. Une autre troupe ? Elles échangent leurs places.' : doigt ? 'Rangez vos troupes : glissez-les du doigt, ou touchez la troupe, puis la case.' : 'Rangez vos troupes : glissez-les, ou cliquez la troupe, puis la case.';
     else if (enGarde && !commande) consigne = null;
     else if (enGarde && c.placement) consigne = `Vos troupes sont en place. ${d?.autre ?? 'L’assaillant'} va donner le signal…`;
@@ -410,7 +419,7 @@ function Bataille({ c, occupe, fini }: { c: CombatState; occupe: boolean; fini: 
         <Icone nom="oeil" titre="Zone de danger" mot="Danger" touche="V" aide="Montre toutes les cases que l’ennemi peut frapper à son prochain tour." presse={danger} onClick={() => setDanger(!danger)} />
         <Icone nom="banniere" titre="Fuir ou se rendre" mot="Retraite" aide="On vous dit d’abord ce que vous gardez, et ce que vous laissez." onClick={() => setRendre(true)} />
         {c.catapulte && camp === 0 && mire ? (
-          <Icone nom="tour" id="viser" titre="Pointer la catapulte" mot="Viser" aide={c.catapulte.vise ? `Elle tire toute seule, une pierre par round. Elle vise ${nomDOuvrage(mire)}. Changez de cible quand vous voulez : cela ne prend le tour de personne.` : `Elle tire toute seule, une pierre par round, sur ${nomDOuvrage(mire)}. Il faut un capitaine qui connaît la Balistique pour choisir la cible.`} presse={mode.m === 'pointer'} inactif={!c.catapulte.vise || (!aMoi && !range)} onClick={() => setMode(mode.m === 'pointer' ? { m: 'normal' } : { m: 'pointer' })} />
+          <Icone nom="tour" id="viser" titre="Pointer la catapulte" mot="Viser" aide={c.catapulte.vise ? `Elle tire toute seule, une pierre par round. Elle vise ${nomDOuvrage(c, mire)}. Changez de cible quand vous voulez : cela ne prend le tour de personne.` : `Elle tire toute seule, une pierre par round, sur ${nomDOuvrage(c, mire)}. Il faut un capitaine qui connaît la Balistique pour choisir la cible.`} presse={mode.m === 'pointer'} inactif={!c.catapulte.vise || (!aMoi && !range)} onClick={() => setMode(mode.m === 'pointer' ? { m: 'normal' } : { m: 'pointer' })} />
         ) : null}
       </div>
       <Chef g={g} c={c} camp={0} />
@@ -627,7 +636,7 @@ function CadranMur({ c, mur, x, y, doigt }: { c: CombatState; mur: HexCoord; x: 
   if (!o) return null;
   return (
     <div className={`tuile visee${doigt ? ` bande${y > innerHeight * 0.6 ? ' haut' : ''}` : ''}`} style={doigt ? undefined : { transform: `translate(${x + 290 > innerWidth ? x - 276 : x + 24}px,${Math.max(70, Math.min(innerHeight - 250, y - 60))}px)` }}>
-      <h4>Frapper {nomDOuvrage(mur)}</h4>
+      <h4>Frapper {nomDOuvrage(c, mur)}</h4>
       <div className="petit">
         Solidité <b>{nombre(o.hp ?? 0)}</b>
         {o.hpMax ? ` sur ${nombre(o.hpMax)}` : ''}

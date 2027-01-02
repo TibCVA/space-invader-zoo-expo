@@ -153,6 +153,23 @@ class Defense {
     this.matiere = matiereSiege(this.fade);
   }
 
+  /** Ce qui tient la porte et son pont-levis : un pilier bas, pas une tour. Les deux seules tours de la place sont aux bouts du mur. */
+  private pilier(g: Taille, cote: number): void {
+    const { vert, fade, c, rang } = this;
+    const l = .2, h = rang < 4 ? .8 : .85;
+    g.bloc(0, 0, 0, l + .122, .126, l, c.pierre, PIERRE);
+    g.bloc(0, .11, 0, l + .102, .033, l + .006, c.taille);
+    g.bloc(0, .13, 0, l + .066, h - .13, l - .03, vert ? 0x694c2c : c.pierre, vert ? BOIS : PIERRE);
+    if (vert) racine(g, 0, cote, h, .84);
+    else for (const s of signes) g.bloc(-l * .5 - .03, .14, s * (l * .5 - .034), .037, h - .18, .047, c.taille, PIERRE);
+    g.bloc(0, h - .028, 0, l + .124, .048, l + .012, fade ? or : vert ? aubier : c.taille, fade ? METAL : 0);
+    for (const x of signes) for (const z of signes) {
+      g.bloc(x * (l * .5 + .006), h + .02, z * (l * .5 - .037), .094, .095, .084, vert ? chene : c.pierre, vert ? BOIS : PIERRE);
+      g.bloc(x * (l * .5 + .006), h + .113, z * (l * .5 - .037), .107, .018, .095, vert ? aubier : c.taille);
+    }
+    if (!vert) oriflamme(g, -l * .5 - .064, h - .1, 0, c.drap, fade);
+  }
+
   /** Guérites, tours de courtine et donjon ont des couronnements différents. */
   private beffroi(g: Taille, numero: number, porte: boolean): void {
     const { vert, fade, c, rang } = this;
@@ -203,10 +220,13 @@ class Defense {
     if (porte ? !vert : rang >= 4) oriflamme(g, -r - .034, y - .126, 0, c.drap, fade);
   }
 
-  tour(): THREE.Object3D {
+  /** `force` : les deux tours du rempart, jumelles, et plus hautes à la Citadelle et au Château. Sans elle, les quatre d'une bataille commencée avant. */
+  tour(force?: number): THREE.Object3D {
     const g = new Taille();
-    this.beffroi(g, this.numero++ % 4, false);
-    return g.mesh(this.matiere);
+    this.beffroi(g, force ? (this.rang >= 4 ? 2 : 0) : this.numero++ % 4, false);
+    const m = g.mesh(this.matiere);
+    if (force) m.scale.setScalar(this.rang >= 5 ? 1 : this.rang >= 4 ? .94 : .9);
+    return m;
   }
 
   private deblais(g: Taille, p: number, cle: number): void {
@@ -345,9 +365,9 @@ class Defense {
     const p = prof * .398;
     const cintre = (z: number) => .448 + Math.sqrt(Math.max(0, p * p - z * z));
     for (const s of signes) {
-      g.placer(s * prof * .62, rang < 2 ? 1 : .641, rang < 2 ? 1 : .879, 0, () => {
+      g.placer(s * prof * (rang < 2 ? .62 : .65), 1, 1, 0, () => {
         if (rang === 1) this.guerite(g, s);
-        else this.beffroi(g, 0, true);
+        else this.pilier(g, s);
       });
       if (vert) {
         // Drap à pleine taille devant les racines, sur une console en saillie.
@@ -378,14 +398,14 @@ class Defense {
           g.bloc(-.158, .692, .075 * i, .041, .181, .024, fade ? or : aubier, BOIS);
           g.bloc(-.156, .765, .075 * i + .038, .018, .067, .023, 0x8f441c, FEU);
         }
-        g.bloc(0, .854, 0, .387, .03, prof, c.rive);
-        g.poutre([0, .881, -prof * .5], [0, .881, prof * .5], .191, .191, c.toit, TUILE, 4);
-        g.bloc(0, 1.056, 0, .045, .038, prof, c.rive);
+        // Un parapet, pas de toit : il ferait croire à une troisième tour.
+        g.bloc(0, .854, 0, .33, .026, prof, c.rive);
+        for (const i of [-1, 0, 1]) g.bloc(-.118, .878, i * .123, .085, .083, .077, vert ? chene : c.pierre, vert ? BOIS : PIERRE);
       }
       if (vert) {
         // Les aisseliers épaulent la galerie sans traverser l'ouverture du cintre.
         for (const s of signes) g.poutre([-.162, .515, s * .207], [-.146, .718, s * .083], .024, .017, chene, BOIS);
-        ramure(g, -.092, .867, 0, .102, 7);
+        ramure(g, .06, .867, 0, .095, 7);
       }
     }
     ouvrage.add(g.mesh(this.matiere));
@@ -433,6 +453,6 @@ export function defenseDuSiege(clan: FactionId, rang: number) {
   return {
     mur: (prof: number, etat: number, graine: number) => faire('mur', p => p.mur(prof, etat, graine)),
     porte: (prof: number, etat: number) => faire('porte', p => p.porte(prof, etat)),
-    tour: () => faire('tour', p => p.tour()),
+    tour: (force?: number) => faire('tour', p => p.tour(force)),
   };
 }

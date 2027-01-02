@@ -1,5 +1,5 @@
 /** Lecture du combat pour l'écran : rien n'est recalculé, tout vient du moteur. */
-import { FX, activeUnit, attackAngle, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, hexDistance, hexKey, keyToHex, fortificationAt, livingUnits, neighbors, reachableAttackHexes, reachableHexes, reachMap, tireurColle, unitDef, unitHexes, unitLabel, unitsAdjacent } from '@auvergne/engine';
+import { FX, SIEGE_GATE_ROW, SIEGE_WALL_COL, activeUnit, attackAngle, buildInitiativeOrder, canBeShotAt, chooseCombatAction, damageRange, findUnit, hasEffect, hexBlocked, hexDistance, hexKey, keyToHex, fortificationAt, livingUnits, neighbors, reachableAttackHexes, reachableHexes, reachMap, regles, tireurColle, unitDef, unitHexes, unitLabel, unitsAdjacent } from '@auvergne/engine';
 import type { AttackAngle, CombatAction, CombatState, CombatUnit, GameState, HexCoord, PlayerId, MapCoord, WorldMap } from '@auvergne/engine';
 
 export type Camp = 0 | 1;
@@ -66,9 +66,17 @@ export function refusDAttaque(c: CombatState, u: CombatUnit, cible: CombatUnit):
   if (tirEmpeche(c, u)) return `${nom} : impossible de tirer, un ennemi est au contact.`;
   if (unitDef(u).shooter && u.shots > 0 && !canBeShotAt(c, u, cible)) return `${unitLabel(cible)} : camouflée. Approchez un tireur à six cases, ou envoyez une troupe au contact.`;
   const d = unitDef(u);
+  const separes = c.siege && (u.at.col - SIEGE_WALL_COL) * (cible.at.col - SIEGE_WALL_COL) <= 0;
   const passe = d.flying || d.abilities.some((a) => a.kind === 'burrow') || c.obstacles.some((o) => (o.kind === 'porte' || o.kind === 'mur') && o.state === 2);
-  if (c.siege && u.side === 0 && !passe) return 'Les murs sont encore debout. Abattez d’abord la porte : touchez-la quand une troupe peut l’atteindre.';
-  if (c.siege && u.side === 0) return `Hors d’atteinte ce tour-ci pour ${nom} : trop loin, ou murs et tours tout autour. Un tireur ou un sort la touchera.`;
+  if (separes && u.side === 0 && !passe) return 'Les murs sont encore debout. Abattez d’abord la porte : touchez-la quand une troupe peut l’atteindre.';
+  if (separes && u.side === 0) return `Hors d’atteinte ce tour-ci pour ${nom} : trop loin, ou murs et tours tout autour. Un tireur ou un sort la touchera.`;
+  /* l'assiégé, dans sa cour : ce qui le retient, c'est sa propre porte */
+  if (separes && !passe && u.at.col > SIEGE_WALL_COL) {
+    const porte = { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW };
+    if (!regles(c).pontLevis) return `${nom} : enfermée tant que la porte tient. Un tireur ou un sort touchera l’assaillant.`;
+    if (hexBlocked(c, porte, 1)) return 'Le pont-levis ne peut pas s’abaisser : un ennemi se tient devant la porte. Délogez-le d’un tir ou d’un sort.';
+    return `Trop loin ce tour-ci pour ${nom}. Le pont-levis s’abaissera pour la laisser sortir : avancez-la vers la porte.`;
+  }
   return `Hors d’atteinte ce tour-ci pour ${nom}.`;
 }
 

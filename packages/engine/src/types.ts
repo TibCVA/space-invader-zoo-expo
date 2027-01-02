@@ -840,6 +840,10 @@ export interface CombatObstacle {
   hpMax?: number;
   blocksMove: boolean;
   blocksSight: boolean;
+  /** tours : ce que valent son tir et sa pierre, en points de base d'une tour simple ; absent, 10000 */
+  force?: number;
+  /** ses décombres barrent encore le passage : une tour prise dans le rempart n'ouvre pas de brèche */
+  barre?: true;
 }
 
 /** Ce qu'un capitaine apporte à son camp, relevé à l'ouverture : des écarts, en points de base. */

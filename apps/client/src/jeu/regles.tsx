@@ -205,7 +205,7 @@ const planches = (r: ReglesDuMoteur, enBas: boolean): readonly Planche[] => [
       ...(r.catapulte ? [['oeil', <>Un héros qui connaît la <b>Balistique</b> choisit sa cible : un mur, une tour, ou la porte.</>] as const] : []),
       ['tour', <>Les <b>tours</b> tirent à chaque round. Moins on traîne dans le pré, mieux on se porte.</>],
       ['epee', <>Une troupe au pied du mur peut le frapper. Celles qui <b>volent</b> passent par-dessus.</>],
-      ['bouclier', <>Chez vous, c’est pareil dans l’autre sens : des murs, des tours, et <b>quelqu’un derrière</b>.</>],
+      ...(r.pontLevis ? [['bouclier', <>Chez vous, le <b>pont-levis</b> s’abaisse pour vos troupes et se relève derrière elles. L’ennemi, lui, doit casser. Mais s’il se plante devant la porte, plus personne ne sort.</>] as const] : [['bouclier', <>Chez vous, c’est pareil dans l’autre sens : des murs, des tours, et <b>quelqu’un derrière</b>.</>] as const]),
     ],
     qui: 'mimi',
     mot: 'On frappe avant d’entrer. Vous, vous frappez beaucoup.',

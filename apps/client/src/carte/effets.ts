@@ -67,7 +67,7 @@ vec4 coffre(){ vec2 q=vP+.5; float k=smoothstep(0.,.22,uK); k+=sin(min(uK*7.,PI)
 vec4 nappe(){ float k=smoothstep(.02,.2,uK)*(1.-smoothstep(.74,1.,uK)); float y=clamp(.5-vP.y,0.,1.); float x=abs(vP.x)*2.; float w=mix(.2,.98,pow(y,.8)); float i=smoothstep(w,w*.35,x)*pow(1.-y,1.35)*smoothstep(0.,.04,y);
   i*=.86+.14*bruit(vec2(atan(vP.x,y+.15)*14.,uT*1.5)); return vec4(uCouleur*i*k*1.05,0.); }
 vec4 onde(){ vec2 p=vP*2.; float d=length(p); float a=atan(p.y,p.x); float R=1.-pow(1.-uK,2.6); d+=(bruit(vec2(a*3.,uK*4.))-.5)*.07*R; float e=1.-uK;
-  float i=exp(-pow((d-R*.9)/(.03+.05*R),2.))*1.7+exp(-pow((d-R*.62)/.05,2.))*.55+smoothstep(0.,R*.9,d)*step(d,R*.9)*.34; return vec4(uCouleur*i*e*sqrt(e),0.); }
+  float e1=(d-R*.9)/(.03+.05*R), e2=(d-R*.62)/.05; float i=exp(-e1*e1)*1.7+exp(-e2*e2)*.55+smoothstep(0.,R*.9,d)*step(d,R*.9)*.34; return vec4(uCouleur*i*e*sqrt(e),0.); }
 vec4 cercle(){ vec2 p=vP*2.; float g=1.-pow(1.-clamp(uK/.28,0.,1.),3.); float d=length(p)/max(g,.02); float a=atan(p.y,p.x); float vie=smoothstep(0.,.06,uK)*(1.-smoothstep(.72,1.,uK)); float t=uT*.9; if(d>1.05) return vec4(0.);
   float i=trait(d-.96,.014)+trait(d-.76,.009)+trait(d-.3,.008)*.8;
   /* vingt signes entre les deux anneaux */

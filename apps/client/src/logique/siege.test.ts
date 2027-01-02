@@ -47,6 +47,25 @@ describe.each([1, REGLES_DU_JOUR])('devant les murs, règles %i', (regles) => {
   });
 });
 
+it('l’assiégé apprend ce qui le retient dans sa cour', () => {
+  const dit = (regles: number, ennemi: { col: number; row: number }): string => {
+    const { c } = siege(regles, [['granit_t1', 40]], [['granit_t1', 20]]);
+    const [u, d] = c.units as [CombatUnit, CombatUnit];
+    u.at = ennemi;
+    d.at = { col: 14, row: 5 };
+    return refusDAttaque(c, d, u);
+  };
+  expect(dit(REGLES_DU_JOUR, { col: 2, row: 5 })).toContain('s’abaissera pour la laisser sortir');
+  expect(dit(REGLES_DU_JOUR, { col: PORTE.col - 1, row: 5 })).toContain('un ennemi se tient devant la porte');
+  expect(dit(5, { col: 2, row: 5 })).toContain('enfermée');
+  /* une troupe sortie dans le pré n'est plus derrière les murs : on ne parle pas d'abattre la porte */
+  const { c } = siege(REGLES_DU_JOUR, [['granit_t1', 40]], [['granit_t1', 20]]);
+  const [u, d] = c.units as [CombatUnit, CombatUnit];
+  [u.at, d.at] = [{ col: 0, row: 0 }, { col: 9, row: 9 }];
+  expect(refusDAttaque(c, u, d)).toContain('Hors d’atteinte ce tour-ci');
+  expect(refusDAttaque(c, u, d)).not.toContain('mur');
+});
+
 describe('une grande bête tient deux cases', () => {
   const plaine = (): { g: GameState; c: CombatState; bete: CombatUnit; autre: CombatUnit } => {
     const { state: g, combat: c } = makeBattle({ attackerArmy: army(['granit_t6', 3]), defenderArmy: army(['granit_t1', 60]), regles: REGLES_DU_JOUR });

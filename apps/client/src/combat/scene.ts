@@ -2,7 +2,7 @@
 import { etatsDe, lieuDuCombat } from '../logique/combat.js';
 import { allure, dureeTroupe } from '../logique/rythme.js';
 import * as THREE from 'three';
-import { SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, etageDe, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, segmentHexes, segmentOf, unitDef, unitHexes, isExplored } from '@auvergne/engine';
+import { SIEGE_GATE_ROW, SIEGE_SEGMENT_ROWS, SIEGE_WALL_COL, cibleDeCatapulte, creatureDef, etageDe, fortificationAt, hexDistance, hexKey, hexLine, hexPath, livingUnits, parseFortificationUid, piedDuPont, regles, segmentHexes, segmentOf, unitDef, unitHexes, isExplored } from '@auvergne/engine';
 import type { CombatLogEntry, CombatObstacle, CombatState, CombatUnit, FactionId, GameState, HexCoord, MapObject, PlayerId, WorldMap } from '@auvergne/engine';
 import { clartesDeLave, laveDe, Nappe, SOUFFLES } from '../carte/antre.js';
 import { CameraStrategie, brancherGestes } from '../carte/camera.js';
@@ -37,6 +37,7 @@ import { centreHex, Grille, hexDe, RANG, type Teinte } from './grille.js';
 import { Horizon, reperesDe } from './horizon.js';
 import { COLS, CX, CZ, decouper, PAS, RAYON_ARENE, ROWS, siteDe } from './lieu.js';
 import { matierePierre, Place, rangAssiege } from './murs.js';
+import { PontLevis, duPont } from './pont.js';
 import { coupDeGrace, Realisateur, type GrandCoup } from './realisateur.js';
 import { GESTE_SIMPLE, GESTES } from './sorts.js';
 import { loadSettings, motionDisabled } from '../landing/settings.js';
@@ -68,6 +69,9 @@ interface Voile {
   pieces: { mesh: THREE.Mesh; avant: THREE.Material; apres: THREE.Material }[];
 }
 const VOILE = 0.42;
+
+const PORTE: HexCoord = { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW };
+const PIED_DU_PONT = piedDuPont(PORTE);
 
 interface Pile {
   uid: string;
@@ -168,7 +172,7 @@ export class SceneCombat implements Tableau {
   private readonly theatre: Theatre;
   private machine: Catapulte | null = null;
   /** les ouvrages d'un siège et leur jauge : la porte, les trois pans de mur, chaque tour */
-  private readonly ouvrages: { cases: readonly HexCoord[]; en: THREE.Vector3; face: THREE.Vector3; e: HTMLElement }[] = [];
+  private readonly ouvrages: { cases: readonly HexCoord[]; tour: boolean; en: THREE.Vector3; face: THREE.Vector3; e: HTMLElement }[] = [];
   /** ouvrages que la catapulte va toucher plus loin dans le récit : leur état attend la pierre */
   private readonly promis = new Set<string>();
   private ralenti = 0;
@@ -442,8 +446,8 @@ export class SceneCombat implements Tableau {
       const clef = `${o.at.col},${o.at.row}`;
       if (this.assiege && (o.kind === 'mur' || o.kind === 'porte')) this.dresserMur(o);
       else if (o.kind === 'tour') {
-        const g = this.place.tour();
-        g.position.copy(p);
+        const g = this.place.tour(o.force);
+        g.position.copy(this.surLeMur(o.at));
         this.poserOuvrage(clef, g, o.state ?? 0);
       } else if (o.kind !== 'fosse') {
         const nom = obstacleDe(c.region, o, this.assiege);
@@ -466,20 +470,20 @@ export class SceneCombat implements Tableau {
   /** La catapulte, derrière les lignes de l'assaillant, et l'état de chaque ouvrage au-dessus de lui. */
   private async dresserLaMachine(c: CombatState): Promise<void> {
     if (!c.siege) return;
+    const pans = SIEGE_SEGMENT_ROWS.map((_, i) => segmentHexes(i).filter((h) => fortificationAt(c, h)?.kind === 'mur'));
     const tours = c.obstacles.filter((o) => o.kind === 'tour').map((o) => [o.at]);
-    for (const cases of [...SIEGE_SEGMENT_ROWS.map((_, i) => segmentHexes(i)), [{ col: SIEGE_WALL_COL, row: 5 }], ...tours]) {
+    for (const cases of [...pans, [PORTE], ...tours]) {
       const e = document.createElement('div');
       e.className = 'ouvrage';
       e.append(document.createElement('i'));
       this.etiquettes.append(e);
-      const tour = cases[0]!.col !== SIEGE_WALL_COL;
-      const milieu = cases.length === 4 ? cases[1]! : cases[0]!;
-      const en = centreHex(milieu, this.y0 + (tour ? 1.75 : milieu.row === 5 ? 1.3 : 0.98));
-      if (!tour) en.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
+      const tour = tours.includes(cases as [HexCoord]);
+      const milieu = cases.length > 2 ? cases[1]! : cases[0]!;
+      const en = this.surLeMur(milieu).setY(this.y0 + (tour ? 1.72 : milieu.row === SIEGE_GATE_ROW ? 1.2 : 0.98));
       if (cases.length === 4) en.z += RANG * 0.5;
       /* vu de face, au téléphone, le faîte d'un mur se perd parmi ceux qu'il protège : la jauge va sur la pierre */
       const face = tour ? en : new THREE.Vector3(en.x - PAS * 0.6, this.y0 + 0.42, en.z);
-      this.ouvrages.push({ cases, en, face, e });
+      this.ouvrages.push({ cases, tour, en, face, e });
     }
     if (!c.catapulte) return;
     const [x, z] = [CX - PAS * 8.75, CZ - RANG * 0.9];
@@ -504,7 +508,14 @@ export class SceneCombat implements Tableau {
 
   /** Les ouvrages que la troupe en jeu peut frapper à la main, ce tour-ci : un cercle discret le dit. */
   prenables(l: ReadonlySet<number>): void {
+    this.aPortee = l;
     for (const { cases, e } of this.ouvrages) e.classList.toggle('prenable', cases.some((h) => l.has(hexKey(h))));
+  }
+
+  private aPortee: ReadonlySet<number> = new Set();
+
+  private jaugeDe(o: { en: THREE.Vector3; face: THREE.Vector3 }): THREE.Vector3 {
+    return this.portrait ? o.face : o.en;
   }
 
   /** On choisit ce que la catapulte abattra : chaque ouvrage debout se cercle. */
@@ -605,13 +616,57 @@ export class SceneCombat implements Tableau {
     const vieux = ancien?.groupe;
     vieux?.removeFromParent();
     const etat = o.state ?? 0;
+    /* le battant s'abat depuis sa place, pas depuis l'herbe où le pont était couché */
+    if (o.kind === 'porte' && etat === 2) this.pont?.pencher((this.baisse = 0));
     const m = o.kind === 'porte' ? this.place.porte(RANG, etat) : this.place.mur(RANG * 1.04, etat, o.at.row + 5);
-    m.position.copy(centreHex(o.at, this.y0));
-    /* le mur d'une place est droit : on gomme le décalage d'un rang sur deux ; une ruine reste sur sa case */
-    m.position.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
+    m.position.copy(this.surLeMur(o.at));
     this.poserOuvrage(clef, m, etat);
+    if (o.kind === 'porte') {
+      /* une partie commencée avant garde sa porte close, pour tout le monde */
+      this.pont = this.assiege && regles(this.combat).pontLevis ? PontLevis.de(m) : null;
+      this.pont?.pencher(this.baisse);
+    }
     if (vieux && this.assiege && etat === 2) this.ecrouler(vieux, m, o.kind === 'porte');
     else if (vieux) this.libererOuvrage(vieux);
+  }
+
+  /** Le mur d'une place est droit : on y gomme le décalage d'un rang sur deux. Une tour bâtie dans la cour, elle, reste sur sa case. */
+  private surLeMur(h: HexCoord): THREE.Vector3 {
+    const p = centreHex(h, this.y0);
+    if (h.col === SIEGE_WALL_COL) p.x = centreHex({ col: SIEGE_WALL_COL, row: 0 }).x + PAS * 0.25;
+    return p;
+  }
+
+  /* ───────────────── Le pont-levis ───────────────── */
+
+  private pont: PontLevis | null = null;
+  /** de 0, levé, à 1, couché dans l'herbe */
+  private baisse = 0;
+  private abaisse = false;
+  /** troupes de la place en train de le franchir */
+  private passages = 0;
+  private annonce = false;
+
+  /** Il s'abaisse devant les troupes de la place, et se relève dès que la dernière a passé. */
+  private manoeuvrer(dt: number): void {
+    if (!this.pont) return;
+    const dessus = (p: Pile): boolean => !p.morte && p.camp === 1 && [p.hex.col, ...(p.grande ? [p.hex.col + 1] : [])].some((col) => col === PORTE.col || col === PIED_DU_PONT.col) && p.hex.row === PORTE.row;
+    const ouvrir = this.passages > 0 || [...this.piles.values()].some(dessus);
+    const la = this.surLeMur(PORTE);
+    if (ouvrir !== this.abaisse) {
+      this.abaisse = ouvrir;
+      this.bruit('treuil', ouvrir ? 0.8 : 0.5, la);
+    }
+    const but = ouvrir ? 1 : 0;
+    if (this.baisse === but) return;
+    this.baisse = THREE.MathUtils.clamp(this.baisse + (ouvrir ? dt / 0.5 : -dt / 0.7), 0, 1);
+    /* il tombe de tout son poids, et remonte au treuil */
+    this.pont.pencher(ouvrir ? this.baisse ** 1.8 : THREE.MathUtils.smoothstep(this.baisse, 0, 1));
+    if (this.baisse !== but) return;
+    this.bruit('masse', ouvrir ? 0.55 : 0.3, la);
+    if (!ouvrir) return;
+    this.cam.secouer(0.02);
+    this.particules.emettre({ grain: 'poussiere', en: centreHex(PIED_DU_PONT, this.y0 + 0.04), nombre: 16, couleur: 0xa89878, rayon: 0.24, vitesse: 0.5, duree: 0.9, taille: 0.24 });
   }
 
   /** La brèche s'ouvre sous les yeux : le pan bascule dans la cour et s'y défait, le battant de la porte s'abat d'un bloc. */
@@ -666,7 +721,7 @@ export class SceneCombat implements Tableau {
         m.groupe.removeFromParent();
         this.libererOuvrage(m.groupe);
         const ruine = this.place.mur(RANG, 2, o.at.row);
-        ruine.position.copy(centreHex(o.at, this.y0));
+        ruine.position.copy(this.surLeMur(o.at));
         this.poserOuvrage(clef, ruine, 2);
       }
     }
@@ -1031,7 +1086,7 @@ export class SceneCombat implements Tableau {
   private pans(cible: string | null): HexCoord[] {
     const at = cible ? parseFortificationUid(cible) : null;
     const s = at && fortificationAt(this.combat, at)?.kind === 'mur' ? segmentOf(at) : null;
-    return s !== null ? segmentHexes(s) : at ? [at] : [];
+    return s !== null ? segmentHexes(s).filter((h) => fortificationAt(this.combat, h)?.kind === 'mur') : at ? [at] : [];
   }
 
   /** La pierre du round : elle ébranle l'ouvrage, ouvre la brèche, ou laboure le pré. */
@@ -1040,7 +1095,7 @@ export class SceneCombat implements Tableau {
     const o = this.ouvrages.find((x) => x.cases.some((h) => pans.some((q) => hexDistance(h, q) === 0)));
     if (!o || !pans.length) return;
     const [rate, breche] = [nombre(d, 'rate') === 1, nombre(d, 'breche') === 1];
-    const tour = pans[0]!.col !== SIEGE_WALL_COL;
+    const { tour } = o;
     const but = o.en.clone().setY(this.y0 + (rate ? 0.04 : tour ? 0.85 : 0.5));
     but.x -= rate ? 0.95 : tour ? 0.2 : 0.16;
     if (rate) but.z += (this.battement % 3) * 0.3 - 0.3;
@@ -1053,7 +1108,7 @@ export class SceneCombat implements Tableau {
       return this.attendre(0.4);
     }
     for (const h of pans) this.promis.delete(`${h.col},${h.row}`);
-    this.effets.fracasser(but, breche ? 1.1 : 0.7, breche ? (o.cases[0]!.row === 5 && !tour ? 'porte_brisee' : 'breche') : 'impact_mur');
+    this.effets.fracasser(but, breche ? 1.1 : 0.7, breche ? (o.cases[0]!.row === SIEGE_GATE_ROW && !tour ? 'porte_brisee' : 'breche') : 'impact_mur');
     this.cam.secouer(breche ? 0.14 : 0.07);
     this.majMurs(apres);
     this.dire(o.en, breche ? (tour ? 'La tour s’écroule !' : pans.length === 1 ? 'La porte cède !' : 'Brèche !') : `−${nombre(d, 'degats') ?? 0}`, breche ? 'or' : 'rouge');
@@ -1078,6 +1133,13 @@ export class SceneCombat implements Tableau {
     let der = -1;
     /* le darbon passe dessous : il plonge, la terre se soulève sur son passage, il ressort */
     const sape = !vol && n > 1 && Boolean(unitDef(u).abilities.some((a) => a.kind === 'burrow'));
+    const pont = this.pont !== null && p.camp === 1 && !vol && !sape && l.some((h) => h.row === PORTE.row && h.col === PORTE.col);
+    if (pont) {
+      this.passages++;
+      if (!this.annonce) this.dire(this.surLeMur(PORTE).setY(this.y0 + 1), 'Le pont s’abaisse !', 'or');
+      this.annonce = true;
+      if (this.baisse < 1) await this.attendre(0.55 * (1 - this.baisse));
+    }
     const duree = dureeTroupe(vol ? Math.max(1, l.length - 1) : n, vol);
     p.fig?.galoper((n * PAS) / duree);
     await this.tween(duree, (x) => {
@@ -1104,6 +1166,7 @@ export class SceneCombat implements Tableau {
       }
     }, false);
     p.hex = { ...vers };
+    if (pont) this.passages--;
     if (p.fig) p.fig.marche = false;
     if (sape) p.fig?.groupe.position.setY(0);
     if (vol) this.particules.emettre({ grain: 'poussiere', en: p.groupe.position.clone(), nombre: 12, couleur: 0xa89878, rayon: 0.15, vitesse: 0.5, duree: 0.8, taille: 0.22 });
@@ -1571,7 +1634,7 @@ export class SceneCombat implements Tableau {
     for (const [clef, m] of this.murs) {
       const [col, row] = clef.split(',').map(Number) as [number, number];
       if (m.etat === 2 || (fortificationAt(this.combat, { col, row })?.state ?? 2) === 2) continue;
-      const t = this.sonde.intersectObject(m.groupe, true)[0];
+      const t = this.sonde.intersectObject(m.groupe, true).find((x) => this.baisse < 0.2 || !duPont(x.object));
       if (t) l.push({ h: { col, row }, loin: t.distance });
     }
     return l;
@@ -1592,7 +1655,24 @@ export class SceneCombat implements Tableau {
       if (dx < 15 && dy < 11 && dx + dy < (etiquette?.d ?? 99)) etiquette = { q, d: dx + dy };
     }
     this.frole = null;
-    if (etiquette) return { h: etiquette.q.hex, u: etiquette.q.uid, p, mur: null };
+    if (etiquette) {
+      const { hex, uid, camp } = etiquette.q;
+      /* celle d'un des nôtres ne prend pas la case libre qu'elle recouvre : elle ne fait que le frôler */
+      if (!this.rangement && this.piles.get(this.activeUid ?? '')?.camp === camp) {
+        this.frole = uid;
+        return { h, u: null, p, mur: null };
+      }
+      return { h: hex, u: uid, p, mur: null };
+    }
+    /* de même pour un ouvrage à portée : son cercle le désigne, d'où qu'on le regarde */
+    let cercle: { la: HexCoord; d: number } | null = null;
+    for (const o of this.ouvrages) {
+      const la = o.cases.find((q) => this.aPortee.has(hexKey(q)));
+      const e = la && !o.e.hidden ? this.ecran(this.jaugeDe(o)) : null;
+      const d = e ? Math.hypot(x - r.left - e.x, y - r.top - e.y) : 99;
+      if (la && d < Math.min(17, cercle?.d ?? 99)) cercle = { la, d };
+    }
+    if (cercle) return { h: cercle.la, u: null, p, mur: cercle.la };
     let dessus: string | null = null;
     const touches: { q: Pile; loin: number }[] = [];
     for (const q of this.piles.values()) {
@@ -1797,7 +1877,7 @@ export class SceneCombat implements Tableau {
     PIXEL.value = this.moteur.canevas.clientHeight ? this.moteur.rendu.domElement.height / this.moteur.canevas.clientHeight : 1;
     this.site = Math.asin(-this.camera.getWorldDirection(REGARD).y);
     for (const o of this.ouvrages) {
-      const q = o.e.hidden ? null : this.ecran(this.portrait ? o.face : o.en);
+      const q = o.e.hidden ? null : this.ecran(this.jaugeDe(o));
       if (q) o.e.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
     }
     this.contacts.debut();
@@ -1837,6 +1917,7 @@ export class SceneCombat implements Tableau {
       if (q) p.etiquette.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`;
     }
     if (this.combat.siege) this.devoiler(dt);
+    this.manoeuvrer(dt * this.vitesse);
     this.socles.fin();
     this.contacts.fin();
     this.particules.envoyer();

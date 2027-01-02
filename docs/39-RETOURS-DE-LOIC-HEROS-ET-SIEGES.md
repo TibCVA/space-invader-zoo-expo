@@ -29,7 +29,7 @@ Essais : `packages/game/src/aplomb.test.ts`.
 
 Essais : `apps/client/src/logique/siege.test.ts`.
 
-**Laissé tel quel, exprès** : la porte arrête aussi les défenseurs, et la cour nord d'un château à quatre tours est trop étroite pour une grande bête tant que le mur nord tient. Ce sont des règles ; les changer demande un nouveau numéro de règles et l'accord du propriétaire.
+La porte qui arrêtait aussi les défenseurs, et la cour trop étroite d'un château à quatre tours, demandaient de nouvelles règles : le propriétaire les a voulues, voir la section 5.
 
 ## 3. Les héros vivants
 
@@ -48,3 +48,23 @@ Essais : `apps/client/src/rendu/ossature.test.ts`.
 - **Derrière une muraille, plus de la moitié de chaque défenseur était cachée sur ordinateur.** La pierre devient transparente là où elle cache une troupe (`combat/scene.ts`, `devoiler`).
 - **Une formule refusée ne coûte plus de mana.**
 - **Le maître d'une cité posté devant sa porte** ne la bouche plus : l'attaquer, c'est assiéger la cité.
+
+## 5. Deux tours et un pont-levis (règles 6)
+
+Demande du propriétaire, le 2 janvier : pas plus de deux tours sur une muraille, une de chaque côté, et un pont-levis comme dans Heroes 3.
+
+**Deux tours.** `deuxTours`, à partir des règles 2, donc aussi dans les parties commencées, dès leur prochain siège : une tour au Rempart, la seconde aux Tours de guet, prises aux deux bouts du mur (`TOURS_DU_REMPART`). La Citadelle et le Château ne dressent plus de troisième ni de quatrième tour dans la cour : ils fortifient ces deux-là. Le champ `force` de l'ouvrage dit de combien ; tir et pierre font le même total qu'avant. Une tour abattue se tait, mais ses décombres barrent encore le passage (`barre`). Une bataille déjà ouverte garde ses quatre tours jusqu'au bout. La porte a perdu ses deux tourelles et son toit, qui en faisaient quatre de plus à l'œil.
+
+**Le pont-levis.** `pontLevis`, pour les parties neuves. `hexBlocked(combat, case, camp)` laisse passer les troupes de la place par la porte, jamais celles d'en face, même quand il est couché : il leur faut abattre la porte ou le mur, ou voler. Un assaillant posté au pied de la porte l'empêche de s'abaisser, comme dans Heroes 3. L'ordinateur sort par là quand on le crible de traits ou qu'un coup en vaut la peine (`conduite.ts`).
+
+**À l'écran.** `combat/pont.ts` : c'est le battant de la porte qui bascule au-dehors, tenu par deux chaînes. La scène le manœuvre d'elle-même selon qui se tient dessus ou va passer.
+
+**L'équilibre.** 600 sièges par muraille et par règle, armées égales, part gagnée par l'assaillant :
+
+| | palissade | rempart | tours | château |
+|---|---|---|---|---|
+| avant, quatre tours | 41 % | 40 % | 33 % | 26 % |
+| deux tours | 41 % | 41 % | 33 % | 22 % |
+| deux tours et pont-levis | 42 % | 41 % | 31 % | 22 % |
+
+L'écart du château tient dans la marge du banc (± 4 points).

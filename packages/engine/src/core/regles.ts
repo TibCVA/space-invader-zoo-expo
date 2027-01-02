@@ -55,6 +55,13 @@ export interface Regles {
   readonly catapulte: { readonly precisionBp: number; readonly degats: number } | null;
   /** Solidité des murs, des portes et des tours, 10000 = celle d'avant. */
   readonly ouvragesBp: number;
+  /**
+   * Deux tours au plus, une à chaque bout du rempart ; la Citadelle et le Château les fortifient au lieu d'en ajouter.
+   * Même tir et même pierre au total qu'avec les quatre d'avant : c'est le champ qui se dégage, pas l'équilibre qui bouge.
+   */
+  readonly deuxTours: boolean;
+  /** Le pont-levis s'abaisse devant les troupes de la place et reste levé devant celles d'en face. */
+  readonly pontLevis: boolean;
   /** Ce que chaque tour inflige à chaque round : un socle, et une part des points de vie de l'armée qui assiège. */
   readonly traitDesTours: { readonly socle: number; readonly partBp: number };
   /** Un capitaine peut fuir : il perd son armée, pas ses trésors. */
@@ -144,6 +151,8 @@ const REGLES_2: Regles = {
   colonnesDeDepart: [2, 3, 5, 7],
   catapulte: { precisionBp: 8000, degats: 400 },
   ouvragesBp: 5000,
+  deuxTours: true,
+  pontLevis: false,
   traitDesTours: { socle: 0, partBp: 40 },
   fuite: true,
   ranconBp: 0,
@@ -226,6 +235,9 @@ const REGLES_4: Regles = {
 /* Comme dans Heroes : coller un tireur, c'est le faire taire. */
 const REGLES_5: Regles = { ...REGLES_4, numero: 5, armeSecondaire: { partBp: 5000 } };
 
+/* Comme dans Heroes : on sort de sa place par le pont-levis, l'assiégeant doit abattre la porte ou le mur. */
+const REGLES_6: Regles = { ...REGLES_5, numero: 6, pontLevis: true };
+
 const REGLES: Readonly<Record<number, Regles>> = {
   1: {
     numero: 1,
@@ -236,6 +248,8 @@ const REGLES: Readonly<Record<number, Regles>> = {
     colonnesDeDepart: null,
     catapulte: null,
     ouvragesBp: 10000,
+    deuxTours: false,
+    pontLevis: false,
     traitDesTours: { socle: 42, partBp: 0 },
     fuite: false,
     ranconBp: 0,
@@ -259,10 +273,11 @@ const REGLES: Readonly<Record<number, Regles>> = {
   3: REGLES_3,
   4: REGLES_4,
   5: REGLES_5,
+  6: REGLES_6,
 };
 
 /** Les règles des parties neuves. */
-export const REGLES_DU_JOUR = 5;
+export const REGLES_DU_JOUR = 6;
 
 /** Vrai si ce jeu sait encore jouer ces règles-là. */
 export const reglesConnues = (numero: number): boolean => REGLES[numero] !== undefined;

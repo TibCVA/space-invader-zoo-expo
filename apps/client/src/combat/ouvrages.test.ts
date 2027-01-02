@@ -10,7 +10,7 @@ function siege(search: string) {
   const scene: SceneCombat = Object.assign(Object.create(SceneCombat.prototype), {
     scene: new THREE.Scene(), place: new Place('ermitage', 5, new THREE.MeshStandardMaterial()),
     assiege: true, effets: { fracasser: vi.fn() }, ouvrages: [], promis: new Set(),
-    murs: new Map(), volumesDuCombat: new Set(), taches: new Set(), y0: 3, vitesse: 1,
+    murs: new Map(), volumesDuCombat: new Set(), taches: new Set(), y0: 3, vitesse: 1, combat: {},
   });
   return scene;
 }

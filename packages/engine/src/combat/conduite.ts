@@ -37,6 +37,7 @@ const CONDUITE = {
   perdu: 8,
 } as const;
 
+const PORTE: HexCoord = { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW };
 const autre = (side: 0 | 1): 0 | 1 => (side === 0 ? 1 : 0);
 const tireur = (combat: CombatState, u: CombatUnit): boolean => unitDef(u).shooter === true && u.shots > 0 && !hasEffect(u, FX.blind) && !isEngaged(combat, u);
 
@@ -62,6 +63,8 @@ interface Menace {
   prix: number;
   /** un rempart encore entier le tient de son côté */
   enferme: boolean;
+  /** mais le pont-levis s'abaisse pour lui */
+  sort: boolean;
 }
 
 /** Les ennemis de mêlée qui joueront avant que cette troupe ne rejoue. Les tireurs frappent partout : ils n'aident pas à choisir une case. */
@@ -77,7 +80,7 @@ function menaces(combat: CombatState, unit: CombatUnit): Menace[] {
     if (passages === 0) continue;
     const portee = effectiveSpeed(combat, e) + 1;
     const autres = allies.filter((a) => distance(e, a.at) <= portee).length;
-    out.push({ de: e, portee, prix: Math.floor((passages * coup(combat, e, unit)) / (1 + autres)), enferme: clos && !franchit(unitDef(e)) });
+    out.push({ de: e, portee, prix: Math.floor((passages * coup(combat, e, unit)) / (1 + autres)), enferme: clos && !franchit(unitDef(e)), sort: !hexBlocked(combat, PORTE, e.side) });
   }
   return out;
 }
@@ -90,7 +93,9 @@ function distance(u: CombatUnit, h: HexCoord): number {
 function danger(combat: CombatState, unit: CombatUnit, menacesIci: readonly Menace[], h: HexCoord, frappe?: { cible: CombatUnit; debout: number }): number {
   let total = 0;
   for (const m of menacesIci) {
-    if (distance(m.de, h) > m.portee || (m.enferme && h.col < SIEGE_WALL_COL !== m.de.at.col < SIEGE_WALL_COL)) continue;
+    const derriere = m.enferme && h.col < SIEGE_WALL_COL !== m.de.at.col < SIEGE_WALL_COL && !(h.col === PORTE.col && m.de.at.col < SIEGE_WALL_COL);
+    const loin = derriere ? (m.sort ? distance(m.de, PORTE) + hexDistance(PORTE, h) : Infinity) : distance(m.de, h);
+    if (loin > m.portee) continue;
     total += frappe && frappe.cible.uid === m.de.uid ? Math.floor((m.prix * frappe.debout) / Math.max(1, m.de.count)) : m.prix;
   }
   return Math.min(total, unitValue(unit));
@@ -161,7 +166,7 @@ function seDegager(combat: CombatState, unit: CombatUnit, menacesIci: readonly M
 /* ─────────────────────────────── La marche ──────────────────────────────── */
 
 /** Pas à faire jusqu'à une case, obstacles compris, troupes oubliées : elles bougent, les murs non. */
-function champDePas(combat: CombatState, vers: HexCoord, vol: boolean): Map<number, number> {
+function champDePas(combat: CombatState, vers: HexCoord, vol: boolean, side: 0 | 1): Map<number, number> {
   const pas = new Map<number, number>([[hexKey(vers), 0]]);
   if (vol) {
     for (const h of allHexes()) pas.set(hexKey(h), hexDistance(h, vers));
@@ -172,7 +177,7 @@ function champDePas(combat: CombatState, vers: HexCoord, vol: boolean): Map<numb
     const suite: HexCoord[] = [];
     for (const h of front) {
       for (const v of neighbors(h)) {
-        if (pas.has(hexKey(v)) || hexBlocked(combat, v)) continue;
+        if (pas.has(hexKey(v)) || hexBlocked(combat, v, side)) continue;
         pas.set(hexKey(v), n);
         suite.push(v);
       }
@@ -182,14 +187,12 @@ function champDePas(combat: CombatState, vers: HexCoord, vol: boolean): Map<numb
   return pas;
 }
 
-const PORTE: HexCoord = { col: SIEGE_WALL_COL, row: SIEGE_GATE_ROW };
-
 /** Sans rien à frapper : s'approcher tant que cela rapporte plus que cela n'expose, ou tenir sa place. */
 function marcher(combat: CombatState, unit: CombatUnit, menacesIci: readonly Menace[], poids: number): CombatAction {
   const tenir: CombatAction = { kind: 'defend', unit: unit.uid };
   const vol = franchit(unitDef(unit));
   const vitesse = Math.max(1, effectiveSpeed(combat, unit));
-  const d0 = champDePas(combat, unit.at, vol);
+  const d0 = champDePas(combat, unit.at, vol, unit.side);
 
   let but: { at: HexCoord; gain: number } | null = null;
   let mieux = 0;
@@ -209,7 +212,7 @@ function marcher(combat: CombatState, unit: CombatUnit, menacesIci: readonly Men
   /* L'assiégé attend dans sa cour, la tour tire. Mais il ne s'y laisse pas cribler : mieux vaut une sortie qu'une cible. */
   const dedans = combat.siege && unit.side === 1 && tirs(combat, 0) <= CONDUITE.sortie * tirs(combat, 1);
 
-  const pas = champDePas(combat, but.at, vol);
+  const pas = champDePas(combat, but.at, vol, unit.side);
   /* Une cible déjà à portée du prochain bond ne gagne rien à être serrée de plus près. */
   const manque = (d: number): number => Math.max(0, d - 1 - vitesse);
   const ici = pas.get(hexKey(unit.at)) ?? 99;

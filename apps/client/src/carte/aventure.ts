@@ -1134,8 +1134,9 @@ export class SceneAventure implements Tableau {
       if (!j.enMarche) {
         const ailleurs = !j.at || !sameCoord(j.at, h.at);
         if (ailleurs) [j.de, j.at] = [j.at, h.at];
-        /* la garde battue, le coffre vidé : il n'a plus de raison de se tenir à côté, il glisse sur sa case */
-        j.pos.copy(this.appui(h.at, j.de ?? null, true, h.uid));
+        /* la garde battue, le coffre vidé : il n'a plus de raison de se tenir à côté, il glisse sur sa case, une fois la bête à terre (`retirer`) */
+        const attend = !ailleurs && [...this.departs].some((d) => sameCoord(d.o.entrance, h.at));
+        if (!attend) j.pos.copy(this.appui(h.at, j.de ?? null, true, h.uid));
         if (ailleurs) j.groupe.position.copy(j.pos);
       }
       const i = h.at.row * this.monde.cols + h.at.col;
@@ -1311,7 +1312,8 @@ export class SceneAventure implements Tableau {
     });
     g.scale.setScalar(1);
     j.enMarche = false;
-    j.at = c;
+    /* il n'arrive d'aucune case voisine : la pierre garde le côté où elle l'a posé */
+    [j.de, j.at] = [null, c];
     j.pos.copy(vers);
   }
 
