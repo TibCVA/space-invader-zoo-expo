@@ -114,6 +114,8 @@ import type { ServerContext } from '../context.js';
 import { journalServi } from '../chronique.js';
 import { attaquantDepasse, coupsDepuis, defenseEnCours, defensePublique, jugerLOrdre, noterPresence, repondre, sansTour, sonnerLaCloche, tientLesRemparts, voitLaBataille } from '../defense.js';
 import { masquerPour } from '../equite.js';
+import { clanDeLOrdinateur, exigerCapitaine, exigerCreation, exigerForce, exigerPartie } from '../edition/index.js';
+import { examinerNom, exigerNomCorrect } from '../edition/noms.js';
 import { HttpError, fail } from '../errors.js';
 import { mondesDe } from '../monde.js';
 import { sonner } from '../rappels.js';
@@ -176,11 +178,13 @@ type Sortie =
 
 export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): void {
   const mondes = mondesDe(ctx);
+  const { publique } = ctx.config;
 
   /** Un code lisible au téléphone, tiré jusqu'à en trouver un libre, et la partie est au monde. */
   const ouvrirLaTable = async (party: StoredParty, request: FastifyRequest): Promise<void> => {
     for (let essai = 0; essai < ESSAIS_CODE; essai++) {
       party.code = tirerCode();
+      if (publique && examinerNom(party.code.split('-').at(-1)!) === 'grossier') continue;
       try {
         await ctx.storage.createParty(party);
         return;
@@ -200,6 +204,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
   app.post(PARTIES_API.racine, async (request, reply) => {
     const body = parseOrMessages(CreatePartySchema, request.body);
     if (!body.ok) fail('requete_invalide', body.messages[0], { champs: body.champs });
+    exigerCreation(publique, body.value);
 
     const now = new Date().toISOString();
     const jetonHote = jeton();
@@ -348,6 +353,8 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       if (seat === undefined) fail('requete_invalide', MESSAGES_PARTIE.banniereInconnue);
       if (seat.kind !== 'libre') fail('banniere_prise', MESSAGES_PARTIE.banniereOccupee);
 
+      exigerCapitaine(publique, body.value.faction, body.value.heros);
+      exigerNomCorrect(publique, body.value.nom);
       verifierChoix(party, body.value.slot, body.value.heros, body.value.depart, body.value.faction);
 
       const secret = jeton();
@@ -390,10 +397,12 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       const seat = maBanniere(p, request);
 
       const patch = body.value;
+      if (patch.nom !== undefined) exigerNomCorrect(publique, patch.nom);
       const heros = patch.heros ?? seat.heros;
       const depart = patch.depart ?? seat.depart;
       const faction = patch.faction ?? seat.faction;
       if (heros !== null && depart !== null && faction !== null) {
+        exigerCapitaine(publique, faction, heros);
         verifierChoix(p, seat.slot, heros, depart, faction);
       }
 
@@ -437,7 +446,9 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       if (body.value.action === 'retirer') {
         Object.assign(seat, emptySeat(seat.slot));
       } else {
-        remplirIa(p, seat, body.value.profil ?? 'equilibre');
+        const profil = body.value.profil ?? 'equilibre';
+        exigerForce(publique, profil);
+        remplirIa(p, seat, profil, publique);
       }
 
       p.majLe = new Date().toISOString();
@@ -474,6 +485,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
       const setup = setupDe(p);
       const verdict = parseOrMessages(GameSetupSchema, setup);
       if (!verdict.ok) fail('salon_incomplet', verdict.messages[0], { champs: verdict.champs });
+      exigerPartie(publique, verdict.value);
 
       const world = await mondes.figer(p);
       let state = createGame(verdict.value, world);
@@ -798,6 +810,7 @@ export function registerPartyRoutes(app: FastifyInstance, ctx: ServerContext): v
     const body = parseOrMessages(TakeSeatSchema, request.body);
     if (!body.ok) fail('requete_invalide', body.messages[0], { champs: body.champs });
     const { slot, nom } = body.value;
+    if (nom !== undefined) exigerNomCorrect(publique, nom);
 
     const { party, secret } = await verrou(codeDe(request), async () => {
       const p = await charger(ctx, request);
@@ -1246,9 +1259,9 @@ function verifierChoix(
 }
 
 /** Remplit une bannière libre avec une IA cohérente : maison, héros, départ. */
-function remplirIa(party: StoredParty, seat: StoredSeat, profil: AiProfile): void {
+function remplirIa(party: StoredParty, seat: StoredSeat, profil: AiProfile, publique = false): void {
   const index = party.joueurs.findIndex((s) => s.slot === seat.slot);
-  const faction: FactionId = FACTION_IDS[index % FACTION_IDS.length]!;
+  const faction = clanDeLOrdinateur(publique, FACTION_IDS[index % FACTION_IDS.length]!, party.joueurs.filter((s) => s.slot !== seat.slot && s.kind !== 'libre').map((s) => s.faction));
   const prisHeros = new Set(
     party.joueurs.filter((s) => s.slot !== seat.slot).map((s) => s.heros ?? ''),
   );

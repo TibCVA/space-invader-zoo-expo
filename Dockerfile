@@ -21,6 +21,9 @@ COPY packages/test-fixtures/package.json ./packages/test-fixtures/
 RUN pnpm install --no-frozen-lockfile
 
 COPY . .
+# EDITION=publique fabrique « Lords of Forez », l'édition anglaise ; vide, le jeu de la famille.
+ARG EDITION=
+ENV EDITION=$EDITION
 RUN pnpm --filter @auvergne/client build \
  && pnpm --filter @auvergne/server build
 

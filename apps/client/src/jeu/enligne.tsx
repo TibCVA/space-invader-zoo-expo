@@ -14,6 +14,8 @@ import { tempsEcoule } from '../screens/format.js';
 import { Bouton, couleurDe, Fenetre, Icon, imgHeros } from '../ui/bases.js';
 import { utiliser } from '../ui/magasin.js';
 import { MonNom } from './joueur.js';
+import { forceOuverte, GRANDE_GUERRE, PUBLIQUE } from '../edition/index.js';
+import { mesurer } from '../edition/mesures.js';
 import { ChoixCousin, ChoixDepart, clanLibre, departLibre, heroDuPrenom, herosLibre, nomDepart } from './maison.js';
 import { ChoixFormat, DUREES, graine, jouer, Page } from './menus.js';
 import { regie } from './regie.js';
@@ -41,7 +43,7 @@ export function Prevenir(): ReactElement {
 export function EnLigne(): ReactElement {
   const [cree, setCree] = useState(false);
   const [soiree, setSoiree] = useState(true);
-  const [voulues, setN] = useState(3);
+  const [voulues, setN] = useState(PUBLIQUE ? 2 : 3);
   const n = soiree ? Math.min(voulues, PLACES_D_UNE_SOIREE) : voulues;
   const [duree, setDuree] = useState<'eclair' | 'standard' | 'saga'>('standard');
   const [code, setCode] = useState('');
@@ -68,9 +70,9 @@ export function EnLigne(): ReactElement {
   };
   if (cree)
     return (
-      <Page titre="Quelle partie ?" retour={() => setCree(false)} pied={<Bouton id="ouvrir-salon" genre="or" taille="grand" icone="banniere" inactif={travail} onClick={creer}>{travail ? 'On ouvre le salon…' : 'Ouvrir la table'}</Bouton>}>
+      <Page titre={PUBLIQUE ? 'A new table' : 'Quelle partie ?'} retour={() => setCree(false)} pied={<Bouton id="ouvrir-salon" genre="or" taille="grand" icone="banniere" inactif={travail} onClick={creer}>{travail ? 'On ouvre le salon…' : 'Ouvrir la table'}</Bouton>}>
         {erreur ? <p className="tuile ton-rouge" role="alert" style={{ padding: 12, marginBottom: 14 }}>{erreur}</p> : null}
-        <ChoixFormat soiree={soiree} choisir={setSoiree} />
+        {GRANDE_GUERRE ? <ChoixFormat soiree={soiree} choisir={setSoiree} /> : null}
         <div className="section reglages-table">
           <div className="rang-boutons" role="radiogroup" aria-label="Nombre de maisons">
             {[2, 3, 4, 5].filter((k) => !soiree || k <= PLACES_D_UNE_SOIREE).map((k) => <Bouton key={k} taille="mini" genre={n === k ? 'or' : ''} onClick={() => setN(k)}>{k} maisons</Bouton>)}
@@ -111,7 +113,7 @@ export function EnLigne(): ReactElement {
           <h3>Chacun chez soi</h3>
           <p className="conte">Chacun joue quand il peut, sur son téléphone ou son ordinateur. Trois jours de réflexion, c’est permis. Ricaner aussi.</p>
           <Bouton id="creer-partie" genre="or" taille="grand" classe="large" icone="banniere" onClick={() => setCree(true)}>Créer une partie</Bouton>
-          <p className="petit doux">Une soirée ou la grande guerre : vous choisissez, puis vous envoyez le lien.</p>
+          {GRANDE_GUERRE ? <p className="petit doux">Une soirée ou la grande guerre : vous choisissez, puis vous envoyez le lien.</p> : null}
         </section>
         <section className="tuile voie">
           <Icon name="parchemin" size={58} />
@@ -125,7 +127,7 @@ export function EnLigne(): ReactElement {
           <h3>Autour du même écran</h3>
           <p className="conte">On se passe l’appareil à chaque tour. Celui qui regarde par-dessus l’épaule paie l’apéritif.</p>
           <div className="rang-boutons">
-            {[2, 3, 4, 5].map((k) => <Bouton key={k} id={`autour-${k}`} genre={k === 2 ? 'or' : ''} onClick={() => jouer(k)}>{k} joueurs</Bouton>)}
+            {[2, 3, 4, 5].filter((k) => GRANDE_GUERRE || k <= PLACES_D_UNE_SOIREE).map((k) => <Bouton key={k} id={`autour-${k}`} genre={k === 2 ? 'or' : ''} onClick={() => jouer(k)}>{k} joueurs</Bouton>)}
           </div>
         </section>
       </div>
@@ -208,6 +210,7 @@ export function Salon({ code }: { code: string }): ReactElement {
       for (const j of libres) session.adopterSalon(await reglerIa(code, { slot: j.slot, action: 'confier', profil: 'equilibre' }));
       return lancer(code);
     }).then((ok) => {
+      if (PUBLIQUE && ok) mesurer('partie-lancee', 'en-ligne');
       if (ok && session.getSnapshot().monTour) entrer();
     });
   return (
@@ -312,8 +315,8 @@ function Banniere({ j, salon, travail, confier }: { j: PartySeatPublic; salon: P
             <select className="champ" style={{ width: 'auto' }} aria-label="Caractère de l’ordinateur" value={j.profilIa ?? 'equilibre'} disabled={travail} onChange={(e) => confier(e.target.value as 'prudent')}>
               <option value="prudent">Promenade</option>
               <option value="equilibre">Chevalier</option>
-              <option value="agressif">Baron</option>
-              <option value="expert">Comte</option>
+              {forceOuverte('agressif') ? <option value="agressif">Baron</option> : null}
+              {forceOuverte('expert') ? <option value="expert">Comte</option> : null}
             </select>
             <Bouton taille="mini" genre="nu" inactif={travail} onClick={() => confier(null)}>Libérer</Bouton>
           </>

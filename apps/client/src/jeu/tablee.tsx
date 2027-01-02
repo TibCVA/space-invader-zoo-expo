@@ -7,6 +7,8 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { HEROES } from '@auvergne/content';
 import type { PartySalonPayload, PartySeatNotice, PartySeatPublic } from '@auvergne/protocol';
 import { abandonner, confier, copierDansPressePapier, jetonDe, lienDePartage, lienPrive, passer, prendre, reprendreMain, vu } from '../online/api.js';
+import { PUBLIQUE } from '../edition/index.js';
+import { Partager } from '../edition/partager.js';
 import { joueurs } from '../online/joueur.js';
 import { dire } from '../online/partie.js';
 import { obtenirSession, useSession, type EtatSession } from '../online/session.js';
@@ -67,6 +69,7 @@ export const messageTableMise = (lien: string): string => `La table est mise dan
 export const messageRappel = (nom: string, depuis: string, lien: string): string => `${nom}, c’est à toi de jouer ! La table t’attend depuis ${depuis}.\n${lien}`;
 
 export function WhatsApp({ texte, children, mini, id }: { texte: string; children: ReactNode; mini?: boolean; id?: string }): ReactElement {
+  if (PUBLIQUE) return <Partager texte={texte} {...(mini ? { mini } : {})} {...(id ? { id } : {})}>{children}</Partager>;
   return (
     <a id={id} className={`btn whatsapp ${mini ? 'mini' : 'grand large'}`} href={versWhatsApp(texte)} target="_blank" rel="noopener noreferrer">
       <Icon name="cloche" size={mini ? 18 : 24} />
@@ -77,7 +80,7 @@ export function WhatsApp({ texte, children, mini, id }: { texte: string; childre
 
 export function Inviter({ code, lien, complete }: { code: string; lien: string; complete?: boolean }): ReactElement {
   const [fait, setFait] = useState<boolean | null>(null);
-  const partage = typeof navigator !== 'undefined' && 'share' in navigator;
+  const partage = !PUBLIQUE && typeof navigator !== 'undefined' && 'share' in navigator;
   const texte = complete ? messageTableMise(lien) : messageInvitation(lien);
   return (
     <div className="section" id="inviter">

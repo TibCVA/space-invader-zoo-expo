@@ -21,12 +21,8 @@
 import type { FastifyInstance } from 'fastify';
 import {
   API,
-  AUTOSAVE_SLOTS,
   GetSaveQuerySchema,
   ListSavesQuerySchema,
-  MANUAL_SLOTS,
-  MAX_IDENTITY_BYTES,
-  MAX_SAVE_BYTES,
   FactionIdSchema,
   RenameSaveSchema,
   SaveUploadSchema,
@@ -45,11 +41,13 @@ import type { GameState } from '@auvergne/engine';
 import { carteConnue } from '@auvergne/map/versions';
 import { soloFinie } from '../classement.js';
 import type { ServerContext } from '../context.js';
+import { exigerSauvegarde, limitesDe } from '../edition/index.js';
 import { HttpError, MESSAGES, fail } from '../errors.js';
 import {
   describe,
   formatOctets,
   planSlotWrite,
+  type Limites,
   usageOf,
   type SaveMeta,
   type SaveVersions,
@@ -67,6 +65,7 @@ interface QuotaPayload {
 }
 
 export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): void {
+  const max = limitesDe(ctx.config.publique);
   /* ── Liste ────────────────────────────────────────────────────────────── */
 
   app.get(API.saves, async (request, reply) => {
@@ -83,7 +82,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
     return reply.header('cache-control', 'no-store').send({
       /* une partie dont on ne sait plus bâtir la carte ne s'ouvrirait plus : on ne la propose pas */
       emplacements: garde.filter((m) => m.versions.carte === '' || carteConnue(m.versions.carte)).map((m) => m.slot),
-      quota: quotaOf(metas),
+      quota: quotaOf(metas, max),
     });
   });
 
@@ -143,7 +142,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
     `${API.saves}/:id`,
     // Le corps d'une sauvegarde est volumineux : la limite de 24 Mo est posée
     // ici plutôt que globalement, pour que les autres routes restent à 1 Mo.
-    { bodyLimit: MAX_SAVE_BYTES },
+    { bodyLimit: max.octets + (ctx.config.publique ? 1024 * 1024 : 0) },
     async (request, reply) => {
       const params = parseOrMessages(SlotParamsSchema, request.params);
       if (!params.ok) fail('identifiant_invalide', MESSAGES.identifiantInvalide);
@@ -187,6 +186,8 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         );
       }
 
+      exigerSauvegarde(ctx.config.publique, state, upload.setup);
+
       const resume = summarizeState(state);
       const bytes =
         utf8Length(upload.state) +
@@ -194,7 +195,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         (upload.slot.thumbnail !== undefined ? utf8Length(upload.slot.thumbnail) : 0);
 
       const metas = await listMeta(ctx, request.identity);
-      const plan = planSlotWrite(metas, params.value.id, upload.slot.autosave, bytes);
+      const plan = planSlotWrite(metas, params.value.id, upload.slot.autosave, bytes, max);
       if (!plan.ok) fail(plan.code, plan.message);
 
       const now = new Date().toISOString();
@@ -261,7 +262,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
         remplace: plan.remplace,
         evince: plan.evince,
         integrite: checkIntegrity(state, slot, versions, ctx),
-        quota: quotaOf(apres),
+        quota: quotaOf(apres, max),
       });
     },
   );
@@ -282,7 +283,7 @@ export function registerSaveRoutes(app: FastifyInstance, ctx: ServerContext): vo
     if (!supprime) fail('sauvegarde_introuvable', MESSAGES.sauvegardeIntrouvable);
 
     const apres = await listMeta(ctx, request.identity);
-    return reply.send({ supprime: true, quota: quotaOf(apres) });
+    return reply.send({ supprime: true, quota: quotaOf(apres, max) });
   });
 
   /* ── Renommage ────────────────────────────────────────────────────────── */
@@ -333,20 +334,20 @@ async function read(
   }
 }
 
-function quotaOf(metas: readonly SaveMeta[]): QuotaPayload {
+function quotaOf(metas: readonly SaveMeta[], max: Limites): QuotaPayload {
   const usage = usageOf(metas);
   return {
     octetsUtilises: usage.bytes,
-    octetsMaximum: MAX_IDENTITY_BYTES,
-    manuels: { utilises: usage.manuels, maximum: MANUAL_SLOTS },
-    automatiques: { utilises: usage.automatiques, maximum: AUTOSAVE_SLOTS },
+    octetsMaximum: max.total,
+    manuels: { utilises: usage.manuels, maximum: max.manuels },
+    automatiques: { utilises: usage.automatiques, maximum: max.automatiques },
     resume: `${usage.manuels} emplacement${usage.manuels > 1 ? 's' : ''} manuel${
       usage.manuels > 1 ? 's' : ''
-    } sur ${MANUAL_SLOTS}, ${usage.automatiques} sauvegarde${
+    } sur ${max.manuels}, ${usage.automatiques} sauvegarde${
       usage.automatiques > 1 ? 's' : ''
-    } automatique${usage.automatiques > 1 ? 's' : ''} sur ${AUTOSAVE_SLOTS} — ${formatOctets(
+    } automatique${usage.automatiques > 1 ? 's' : ''} sur ${max.automatiques} — ${formatOctets(
       usage.bytes,
-    )} utilisés sur ${formatOctets(MAX_IDENTITY_BYTES)}.`,
+    )} utilisés sur ${formatOctets(max.total)}.`,
   };
 }
 

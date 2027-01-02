@@ -17,7 +17,8 @@
 import type { Command, GameSetup, GameState, WorldMap } from '@auvergne/engine';
 import { dayOf, weekOf } from '@auvergne/engine';
 import { estCarteDeSoiree } from '@auvergne/map';
-import { CARTES, CARTE_DU_JOUR, carteConnue, construireMonde } from '@auvergne/map/versions';
+import { CARTES, CARTE_DE_SOIREE, CARTE_DU_JOUR, carteConnue, construireMonde } from '@auvergne/map/versions';
+import { GRANDE_GUERRE, partieOuverte } from '../edition/index.js';
 import { API, deserializeWorld, majorOf, serializeState, serializeWorld, deserializeState } from '@auvergne/protocol';
 import type { SaveSlot } from '@auvergne/protocol';
 
@@ -127,6 +128,7 @@ export function effacerLocal(): void {
 
 /** La carte d'une grande partie neuve : celle du jour, ou celle qu'on veut essayer avant les autres (`?carte=5`). */
 export function carteNeuve(): string {
+  if (!GRANDE_GUERRE) return CARTE_DE_SOIREE;
   const voulue = new URLSearchParams(location.search).get('carte');
   return CARTES.find((c) => !estCarteDeSoiree(c.version) && String(majorOf(c.version)) === voulue)?.version ?? CARTE_DU_JOUR;
 }
@@ -161,6 +163,7 @@ export function garderLeMonde(setup: GameSetup, monde: WorldMap): void {
 
 /** La carte d'une partie gardée. Lève un message clair si elle n'a pas été conservée et qu'on ne sait plus la bâtir. */
 export async function mondeDe(setup: GameSetup): Promise<WorldMap> {
+  if (!partieOuverte(setup)) throw new Error('This game belongs to the full version of Lords of Forez.');
   try {
     const garde = mondeGarde(setup);
     if (garde !== null) return deserializeWorld(garde);
@@ -195,7 +198,7 @@ export function derniereEnLigne(): string | null {
 /** Vrai si une partie peut être reprise sans réseau. Celle dont la carte a disparu ne se propose pas : elle ne s'ouvrirait plus. */
 export function partieReprenable(): boolean {
   const save = lireLocal();
-  if (!save) return false;
+  if (!save || !partieOuverte(save.setup)) return false;
   return carteConnue(save.setup.mapVersion) || mondeGarde(save.setup) !== null;
 }
 

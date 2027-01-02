@@ -1,0 +1,30 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:C;font-weight:900;src:url(CINZEL_900)}@font-face{font-family:C;font-weight:700;src:url(CINZEL_700)}
+body{margin:0;width:700px;height:215px;overflow:hidden;position:relative}
+svg{position:absolute;inset:0}
+</style><svg width="700" height="230" viewBox="512 12 700 230" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4dc9a"/><stop offset=".32" stop-color="#e9bd5a"/><stop offset=".52" stop-color="#b57f2a"/><stop offset=".6" stop-color="#f0cb70"/><stop offset="1" stop-color="#8a5a18"/></linearGradient>
+<filter id="relief" x="-10%" y="-20%" width="120%" height="150%" color-interpolation-filters="sRGB">
+ <feTurbulence type="fractalNoise" baseFrequency=".055 .07" numOctaves="4" seed="8" result="n"/>
+ <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.4 0 0 0 -.38" result="na"/>
+ <feGaussianBlur in="SourceAlpha" stdDeviation="3.2" result="b"/>
+ <feComposite in="b" in2="na" operator="arithmetic" k1="0" k2="1" k3=".14" k4="0" result="h"/>
+ <feSpecularLighting in="h" surfaceScale="7" specularConstant=".8" specularExponent="16" lighting-color="#fff3c8" result="sp"><feDistantLight azimuth="235" elevation="38"/></feSpecularLighting>
+ <feDiffuseLighting in="h" surfaceScale="7" diffuseConstant="1.05" lighting-color="#ffe9b8" result="df"><feDistantLight azimuth="235" elevation="48"/></feDiffuseLighting>
+ <feComposite in="SourceGraphic" in2="df" operator="arithmetic" k1="1.25" k2=".12" k3="0" k4="0" result="c"/>
+ <feComposite in="sp" in2="SourceAlpha" operator="in" result="sp2"/>
+ <feComposite in="c" in2="sp2" operator="arithmetic" k2="1" k3=".6" result="lit"/>
+ <feComposite in="lit" in2="SourceAlpha" operator="in" result="face"/>
+ <feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="g"/><feFlood flood-color="#1b0f03"/><feComposite in2="g" operator="in" result="tr"/>
+ <feOffset in="g" dy="7" result="o1"/><feGaussianBlur in="o1" stdDeviation="7" result="o2"/><feFlood flood-color="#000" flood-opacity=".95"/><feComposite in2="o2" operator="in" result="omb"/>
+ <feGaussianBlur in="SourceAlpha" stdDeviation="26" result="hl"/><feFlood flood-color="#ff9a34" flood-opacity=".34"/><feComposite in2="hl" operator="in" result="halo"/>
+ <feMerge><feMergeNode in="halo"/><feMergeNode in="omb"/><feMergeNode in="tr"/><feMergeNode in="face"/></feMerge>
+</filter></defs>
+<g text-anchor="middle" fill="url(#or)" filter="url(#relief)" font-family="C">
+<text x="858" y="72" font-size="44" font-weight="900" letter-spacing="8">LORDS OF</text>
+<text x="862" y="205" font-size="160" font-weight="900" letter-spacing="6">FOREZ</text>
+</g>
+<g fill="none" stroke="#c79a4a" stroke-width="2" opacity=".85"><path d="M560 57H680M1036 57H1156"/></g>
+<g fill="#e8c06a"><path d="M687 57l7-6 7 6-7 6zM1015 57l7-6 7 6-7 6z"/></g>
+</svg>

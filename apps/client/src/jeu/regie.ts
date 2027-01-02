@@ -20,6 +20,8 @@ import { repondreAuxRemparts } from '../online/partie.js';
 import { envoisEnVol } from '../online/relais.js';
 import { Moteur } from '../rendu/moteur.js';
 import { navigate, route } from '../router.js';
+import { CLANS, PUBLIQUE } from '../edition/index.js';
+import { mesurer, noterLePremierOrdre } from '../edition/mesures.js';
 import { derniereEnLigne, partieReprenable } from '../state/persistence.js';
 import { duel, enPersonne, noterMonOrdre } from '../state/duel.js';
 import { chargerPartie, passerLAppareil, confirmerChemin, consommerEvenements, dispatch, getState, poserNotice, previsualiserChemin, quitterPartie, resteUnHumain, selectionner, subscribe, viderSauvegarde, defenseurAttendu } from '../state/store.js';
@@ -158,7 +160,7 @@ export class Regie {
     if (derniereEnLigne() !== null || partieReprenable()) this.devancer();
     try {
       const { SceneCite, vitrine } = await import('../cite/scene.js');
-      const faction = (['granit', 'ermitage', 'fades'] as const)[new Date().getDate() % 3]!;
+      const faction = CLANS[new Date().getDate() % CLANS.length]!;
       const s = await SceneCite.creer(this.moteur, vitrine(faction), null, faction === 'granit' ? 0.8 : 0.74);
       if (this.etat.lire().lieu !== 'menu' || this.etat.lire().chargement) {
         s.liberer();
@@ -245,6 +247,7 @@ export class Regie {
       this.poser({ lieu: 'combat', combat: null, cite: null, prelude: null, fin: null, annonces: [], jour: null, passation: null });
       this.fermerVitrine();
       await this.livrer();
+      if (PUBLIQUE && voulu()) mesurer('siege-lance');
     } catch {
       /* dit ci-dessous */
     }
@@ -455,6 +458,7 @@ export class Regie {
   private finir(gagne: boolean, raison: string): void {
     if (this.etat.lire().fin) return;
     this.poser({ fin: { gagne, raison }, attente: null });
+    if (PUBLIQUE) mesurer('partie-finie');
     const { game: g, localPlayer: moi, setup } = getState();
     const scene = g && moi ? sceneDeFin(g, setup, moi, this.enLigne, raison) : null;
     if (scene) return void this.jouerScene(scene);
@@ -1173,7 +1177,9 @@ export class Regie {
   accepter(): void {
     if (!this.etat.lire().bilan?.propose) return;
     const { bilan } = this.etat.lire();
-    if (!this.ordonner({ type: 'AutoResolveCombat' }).ok) this.refuser();
+    const r = this.ordonner({ type: 'AutoResolveCombat' });
+    if (PUBLIQUE && r.ok && getState().demo) mesurer(bilan!.gagne ? 'siege-gagne' : 'siege-perdu');
+    if (!r.ok) this.refuser();
     /* au siège d'ouverture, il n'y a pas de carte où revenir : le mot de la fin prend la suite */
     else if (route().name === 'siege') this.poser({ bilan: { ...bilan!, propose: false } });
     else void this.fermerBilan();
@@ -1267,6 +1273,7 @@ export class Regie {
     const apres = copie.combat;
     const r = this.ordonner({ type: 'CombatAction', action: a });
     if (!r.ok) return false;
+    if (PUBLIQUE && s.demo) noterLePremierOrdre();
     noterMonOrdre(avant, a);
     /* ranger une troupe, montrer un mur : rien à raconter, la main reste au joueur */
     if (a.kind === 'place' || a.kind === 'aim') {
@@ -1372,6 +1379,7 @@ export class Regie {
     const apres = copie.combat;
     resolveCombatOutcome(copie);
     const gagne = apres.winner === camp;
+    if (PUBLIQUE && !propose && getState().demo) mesurer(gagne ? 'siege-gagne' : 'siege-perdu');
     /* un souffle de silence, puis l'air qui dit l'issue */
     taireTheme(500);
     this.poser({ bilan: { gagne, camp, avant, apres, evenements: [...evenements], propose } });

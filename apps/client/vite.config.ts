@@ -1,10 +1,12 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
+// @ts-expect-error — un module JavaScript, sans déclaration : il ne sert qu'à fabriquer l'édition anglaise
+import { editionVite, IMAGES, PUBLIQUE } from '../../tools/edition/greffons.mjs';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -30,6 +32,9 @@ function empreintes(): Plugin {
         if (dossier === 'modeles' && f.startsWith(variantes)) continue;
         h.update(f.slice(racine.length)).update(readFileSync(f));
       }
+      /* l'édition publique a ses propres images : les corriger doit changer leur adresse */
+      const aElle = join(IMAGES, dossier);
+      if (PUBLIQUE && existsSync(aElle)) for (const f of readdirSync(aElle, { recursive: true, withFileTypes: true }).filter((x) => x.isFile()).map((x) => join(x.parentPath, x.name)).sort()) h.update(f.slice(aElle.length)).update(readFileSync(f));
       vues.set(dossier, (e = h.digest('hex').slice(0, 8)));
     }
     return e;
@@ -68,7 +73,11 @@ function serrer(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), empreintes(), serrer()],
+  /* EDITION=publique : « Lords of Forez », en anglais, à part. Sans ce réglage, rien ne change. */
+  plugins: [...(PUBLIQUE ? [editionVite() as Plugin] : []), react(), empreintes(), serrer()],
+  /* l'ordinateur réfléchit dans un fichier à part : il doit écrire ses nouvelles dans la même langue que l'écran */
+  ...(PUBLIQUE ? { worker: { plugins: () => [editionVite() as Plugin] } } : {}),
+  define: { 'import.meta.env.VITE_EDITION': JSON.stringify(PUBLIQUE ? 'publique' : 'famille') },
   resolve: {
     alias: {
       '@auvergne/engine/combat/units': r('../../packages/engine/src/combat/units.ts'),

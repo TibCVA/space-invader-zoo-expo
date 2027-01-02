@@ -21,6 +21,8 @@ import { MimiPreside } from './dames.js';
 import { enLecon, leconGardee, recommencerLeCarnet, rouvrirLeCarnet } from './didacticiel.js';
 import { insecable } from './ecrans.js';
 import { MonNom } from './joueur.js';
+import { mesurer } from '../edition/mesures.js';
+import { clanOuvert, forceOuverte, GRANDE_GUERRE, herosOuvert, PUBLIQUE } from '../edition/index.js';
 import { ChoixCousin, ChoixDepart, clanLibre, herosLibre } from './maison.js';
 import { regie } from './regie.js';
 
@@ -127,6 +129,7 @@ async function apprendre(quandMeme: boolean): Promise<'parti' | 'seule'> {
     effacerLocal();
     recommencerLeCarnet();
     await demarrerPartie(PARTIE_DE_LECON);
+    if (PUBLIQUE) mesurer('partie-lancee', 'didacticiel');
     navigate({ name: 'partie' });
   } catch {
     regie().patienter(null);
@@ -142,7 +145,7 @@ async function retrouverLaLecon(): Promise<void> {
   else await reprendreSurAppareil();
 }
 
-function Apprendre({ seul }: { /** aucune partie à reprendre : c'est par là que l'on commence */ seul: boolean }): ReactElement {
+export function Apprendre({ seul, petit = false }: { /** aucune partie à reprendre : c'est par là que l'on commence */ seul: boolean; /** rangé parmi les petits boutons */ petit?: boolean }): ReactElement {
   const [question, demander] = useState<'ouverte' | 'finie' | 'seule' | null>(null);
   const lancer = (quandMeme: boolean): void => {
     demander(null);
@@ -150,9 +153,9 @@ function Apprendre({ seul }: { /** aucune partie à reprendre : c'est par là qu
   };
   return (
     <>
-      <Bouton id="apprendre" genre={seul ? 'or' : ''} taille="grand" icone="pas" onClick={() => exiger(() => { const la = leconGardee(); if (la) demander(la); else lancer(false); })}>
+      <Bouton id="apprendre" genre={petit ? 'nu' : seul ? 'or' : ''} taille={petit ? 'mini' : 'grand'} icone="pas" onClick={() => exiger(() => { const la = leconGardee(); if (la) demander(la); else lancer(false); })}>
         Apprendre à jouer
-        <small><span className="en-plus">une vraie partie, </span>pas à pas</small>
+        {petit ? null : <small><span className="en-plus">une vraie partie, </span>pas à pas</small>}
       </Bouton>
       {question === 'ouverte' || question === 'finie' ? (
         <Fenetre
@@ -190,45 +193,58 @@ function Apprendre({ seul }: { /** aucune partie à reprendre : c'est par là qu
   );
 }
 
-export function Accueil(): ReactElement {
+/** Ce qu'il y a à reprendre, sur cet appareil ou au serveur, et combien de tables nous attendent. */
+export interface Reprise { peut: boolean; cousins: string | null; retrouvee: SaveSlot | null; enAttente: number }
+export function useReprise(): Reprise {
   const [enAttente, setAttente] = useState(0);
   /* un téléphone efface parfois la mémoire d'un site peu visité : le serveur, lui, se souvient */
   const [retrouvee, setRetrouvee] = useState<SaveSlot | null>(null);
   const { game, enLigne } = getState();
   const cousins = game ? enLigne : derniereEnLigne();
   const peut = game !== null || cousins !== null || partieReprenable();
-  const pensee = useMemo(() => PENSEES[Math.floor(Math.random() * PENSEES.length)]!, []);
   useEffect(() => {
-    demarrerTheme('accueil');
     const c = new AbortController();
     void mesPartiesSilencieuses(c.signal).then((m) => !c.signal.aborted && setAttente(m?.monTour ?? 0));
     if (!peut) void listerEmplacements(c.signal).then((l) => !c.signal.aborted && setRetrouvee([...(l ?? [])].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0] ?? null));
     return () => c.abort();
   }, []);
+  return { peut, cousins, retrouvee, enAttente };
+}
+
+export function Reprendre({ r: { peut, cousins, retrouvee } }: { r: Reprise }): ReactElement | null {
+  if (peut) return (
+    <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => exiger(() => void reprendre())}>
+      Reprendre
+      {cousins ? <small>avec les cousins</small> : null}
+    </Bouton>
+  );
+  if (!retrouvee) return null;
+  return (
+    <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => exiger(() => {
+      regie().patienter('On retrouve votre place…');
+      void ouvrirArchive(retrouvee.id).catch((e: unknown) => {
+        regie().patienter(null);
+        poserNotice(e instanceof Error ? e.message : 'Cette partie n’a pas pu être ouverte.');
+      });
+    })}>
+      Reprendre
+      <small>{resumeEmplacement(retrouvee)}</small>
+    </Bouton>
+  );
+}
+
+export function Accueil(): ReactElement {
+  const r = useReprise();
+  const pensee = useMemo(() => PENSEES[Math.floor(Math.random() * PENSEES.length)]!, []);
+  useEffect(() => demarrerTheme('accueil'), []);
   return (
     <main className="accueil">
       <div className="enseigne">
         <h1><img src="/img/teaser/logo.webp" alt="Les Comtes du Forez" width={1382} height={460} /></h1>
         <p className="sous-titre">Trois clans, douze cousins, un comté.</p>
         <nav className="menu">
-          {peut ? (
-            <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => exiger(() => void reprendre())}>
-              Reprendre
-              {cousins ? <small>avec les cousins</small> : null}
-            </Bouton>
-          ) : retrouvee ? (
-            <Bouton id="reprendre" genre="or" taille="grand" icone="epee" onClick={() => exiger(() => {
-              regie().patienter('On retrouve votre place…');
-              void ouvrirArchive(retrouvee.id).catch((e: unknown) => {
-                regie().patienter(null);
-                poserNotice(e instanceof Error ? e.message : 'Cette partie n’a pas pu être ouverte.');
-              });
-            })}>
-              Reprendre
-              <small>{resumeEmplacement(retrouvee)}</small>
-            </Bouton>
-          ) : null}
-          <Apprendre seul={!peut && !retrouvee} />
+          <Reprendre r={r} />
+          <Apprendre seul={!r.peut && !r.retrouvee} />
           <Bouton id="nouvelle-partie" taille="grand" icone="banniere" onClick={() => jouer(1)}>
             Jouer seul
             <small>contre l’ordinateur</small>
@@ -239,7 +255,7 @@ export function Accueil(): ReactElement {
           </Bouton>
           <Bouton id="en-ligne" taille="grand" icone="cloche" onClick={() => navigate({ name: 'en-ligne' })}>
             Avec les cousins
-            {enAttente ? <small className="puce bon">à vous !</small> : <small>chacun chez soi</small>}
+            {r.enAttente ? <small className="puce bon">à vous !</small> : <small>chacun chez soi</small>}
           </Bouton>
           <Bouton id="regles" taille="grand" icone="livre" onClick={() => navigate({ name: 'regles' })}>
             Les règles
@@ -262,12 +278,12 @@ export function Accueil(): ReactElement {
 /* ───────────────── Nouvelle partie ───────────────── */
 
 type Force = 'prudent' | 'equilibre' | 'agressif' | 'expert';
-const FORCES: readonly { id: Force; nom: string; texte: string; soiree?: string }[] = [
+const FORCES = ([
   { id: 'prudent', nom: 'Promenade', texte: 'Personne n’assiège votre capitale avant la sixième semaine, et on vous charge sans réfléchir. Idéal pour découvrir.', soiree: 'Personne n’assiège votre capitale avant la troisième semaine, et on vous charge sans réfléchir. Idéal pour découvrir.' },
   { id: 'equilibre', nom: 'Chevalier', texte: 'Des adversaires sérieux. Votre capitale est tranquille jusqu’à la quatrième semaine.', soiree: 'Des adversaires sérieux. Votre capitale est tranquille deux semaines, pas un jour de plus.' },
   { id: 'agressif', nom: 'Baron', texte: 'Ils sortent tôt, frappent fort, et assiègent dès la troisième semaine.' },
   { id: 'expert', nom: 'Comte', texte: 'Chaque erreur se paie, dès la deuxième semaine. Chaque réussite aussi, mais mieux.' },
-];
+] satisfies readonly { id: Force; nom: string; texte: string; soiree?: string }[] as readonly { id: Force; nom: string; texte: string; soiree?: string }[]).filter((f) => forceOuverte(f.id));
 export const DUREES: readonly { id: GameSetup['duration']; nom: string; texte: string }[] = [
   { id: 'eclair', nom: 'Éclair', texte: 'On marche plus vite. La trêve de Dieu protège les capitales huit jours seulement.' },
   { id: 'standard', nom: 'Standard', texte: 'Le bon rythme. Trêve de Dieu : deux semaines pour bâtir à l’abri.' },
@@ -298,9 +314,11 @@ interface Gouts {
 }
 const CLEF_GOUTS = 'forez.gouts.v1';
 function gouts(): Gouts {
-  const base: Gouts = { hero: 'thibaut', faction: 'granit', maisons: 3, force: 'equilibre', duree: 'standard', soiree: true };
+  /* la démo commence comme le siège qui l'ouvre : le même capitaine, et un seul rival */
+  const base: Gouts = { hero: PUBLIQUE ? 'thomas' : 'thibaut', faction: 'granit', maisons: PUBLIQUE ? 2 : 3, force: PUBLIQUE ? 'prudent' : 'equilibre', duree: 'standard', soiree: true };
   try {
     const g = { ...base, ...(JSON.parse(localStorage.getItem(CLEF_GOUTS) ?? '{}') as Partial<Gouts>) };
+    if (!clanOuvert(g.faction) || !herosOuvert(HEROES[g.hero] ?? { faction: g.faction }) || !(g.soiree || GRANDE_GUERRE)) return base;
     return HEROES[g.hero] && g.maisons >= 2 && g.maisons <= 5 && FORCES.some((f) => f.id === g.force) && DUREES.some((d) => d.id === g.duree) ? g : base;
   } catch {
     return base;
@@ -347,7 +365,7 @@ export function NouvellePartie(): ReactElement {
   const [choix, setChoix] = useState<Capitaine>({ hero: g.hero, faction: g.faction });
   const [soiree, setSoiree] = useState(g.soiree && autourDeLEcran <= PLACES_D_UNE_SOIREE);
   /* à quatre ou cinq autour de l'écran, il n'y a que la grande guerre */
-  const [format, setFormat] = useState(autourDeLEcran <= PLACES_D_UNE_SOIREE);
+  const [format, setFormat] = useState(GRANDE_GUERRE && autourDeLEcran <= PLACES_D_UNE_SOIREE);
   const carte = soiree ? CARTE_DE_SOIREE : carteNeuve();
   const [voulues, setMaisons] = useState(Math.max(g.maisons, autourDeLEcran));
   const maisons = soiree ? Math.min(voulues, PLACES_D_UNE_SOIREE) : voulues;
@@ -392,7 +410,10 @@ export function NouvellePartie(): ReactElement {
     regie().patienter('On déplie la carte du Forez…');
     setTimeout(() => {
       void demarrerPartie(setup)
-        .then(() => navigate({ name: 'partie' }))
+        .then(() => {
+          if (PUBLIQUE) mesurer('partie-lancee', 'soiree');
+          navigate({ name: 'partie' });
+        })
         .catch(() => {
           setParti(false);
           regie().patienter(null);
@@ -412,7 +433,7 @@ export function NouvellePartie(): ReactElement {
   return (
     <Page
       titre={joueurs > 1 ? `Joueur ${elus.length + 1}, qui êtes-vous ?` : 'Qui êtes-vous ?'}
-      retour={() => (elus.length ? (setChoix(elus.at(-1)!), setElus(elus.slice(0, -1))) : joueurs <= PLACES_D_UNE_SOIREE ? setFormat(true) : navigate({ name: 'en-ligne' }))}
+      retour={() => (elus.length ? (setChoix(elus.at(-1)!), setElus(elus.slice(0, -1))) : !GRANDE_GUERRE ? navigate({ name: joueurs > 1 ? 'en-ligne' : 'accueil' }) : joueurs <= PLACES_D_UNE_SOIREE ? setFormat(true) : navigate({ name: 'en-ligne' }))}
       pied={
         <>
           <button type="button" className="btn resume" id="reglages" onClick={() => { sonner('clic'); setReglages(true); }}>
@@ -472,7 +493,7 @@ export function NouvellePartie(): ReactElement {
           <div className="section" style={{ marginBottom: 0 }}>
             <h3>Autour de cet écran</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {[1, 2, 3, 4, 5].map((n) => <Bouton key={n} taille="mini" genre={joueurs === n ? 'or' : ''} onClick={() => { setJoueurs(n); setElus([]); if (n > PLACES_D_UNE_SOIREE) setSoiree(false); if (maisons < n) setMaisons(Math.max(2, n)); }}>{n === 1 ? 'Moi seul' : `${n} joueurs`}</Bouton>)}
+              {[1, 2, 3, 4, 5].filter((n) => GRANDE_GUERRE || n <= PLACES_D_UNE_SOIREE).map((n) => <Bouton key={n} taille="mini" genre={joueurs === n ? 'or' : ''} onClick={() => { setJoueurs(n); setElus([]); if (n > PLACES_D_UNE_SOIREE) setSoiree(false); if (maisons < n) setMaisons(Math.max(2, n)); }}>{n === 1 ? 'Moi seul' : `${n} joueurs`}</Bouton>)}
             </div>
           </div>
         </Fenetre>

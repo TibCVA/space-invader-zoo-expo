@@ -25,7 +25,7 @@ function useEnvoi(): { travail: boolean; avis: string | null; dit: (a: string | 
 }
 
 /** Le même formulaire sert à se présenter et à changer de nom. */
-export function QuiJoue({ fermer, suite }: { fermer: () => void; /** une fois le nom donné */ suite?: () => void }): ReactElement {
+export function QuiJoue({ fermer, suite, passer }: { fermer: () => void; /** une fois le nom donné */ suite?: () => void; /** jouer sans se présenter, là où c'est permis */ passer?: () => void }): ReactElement {
   const deja = utiliser(joueurs, (e) => e.joueur !== null);
   const pourquoi = utiliser(joueurs, (e) => e.aRevoir?.avis ?? null);
   const [{ nom, pays }, poser] = useState(proposition);
@@ -49,7 +49,7 @@ export function QuiJoue({ fermer, suite }: { fermer: () => void; /** une fois le
       large={520}
       onFermer={fermer}
       tenace
-      pied={<Bouton id="joueur-valider" genre="or" taille="grand" classe="large" inactif={travail || !pret} son="clic_lourd" onClick={valider}>{travail ? 'On vous inscrit…' : ailleurs ? 'C’est moi' : changer ? 'Enregistrer' : 'C’est parti !'}</Bouton>}
+      pied={<>{passer ? <Bouton id="joueur-passer" genre="nu" inactif={travail} onClick={passer}>Plus tard</Bouton> : null}<Bouton id="joueur-valider" genre="or" taille="grand" classe="large" inactif={travail || !pret} son="clic_lourd" onClick={valider}>{travail ? 'On vous inscrit…' : ailleurs ? 'C’est moi' : changer ? 'Enregistrer' : 'C’est parti !'}</Bouton></>}
     >
       <div className="qui-joue">
         {changer ? null : <p className="r-dit"><Medaillon de="mimi" taille={60} /><span className="conte">«&nbsp;Chez moi, on dit son nom avant de s’asseoir. Et d’où l’on vient.&nbsp;»</span></p>}

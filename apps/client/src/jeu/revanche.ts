@@ -3,6 +3,8 @@ import { CONTENT_VERSION } from '@auvergne/content';
 import type { GameSetup } from '@auvergne/engine';
 import { combinaisonsDeDeparts, departsDe, estCarteDeSoiree, placer } from '@auvergne/map';
 import { CARTE_DE_SOIREE } from '@auvergne/map/versions';
+import { PUBLIQUE } from '../edition/index.js';
+import { mesurer } from '../edition/mesures.js';
 import { demanderRevanche } from '../online/api.js';
 import { navigate } from '../router.js';
 import { carteNeuve, effacerLocal, retenirEnLigne } from '../state/persistence.js';
@@ -39,6 +41,7 @@ export async function relancer(): Promise<void> {
   await new Promise((r) => setTimeout(r, 40));
   try {
     await demarrerPartie(tableDeRevanche(setup, graine(), carteNeuve()));
+    if (PUBLIQUE) mesurer('partie-lancee', 'soiree');
   } catch (e) {
     regie().patienter(null);
     throw e;

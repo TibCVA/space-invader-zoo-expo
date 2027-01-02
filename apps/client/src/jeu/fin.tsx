@@ -1,6 +1,8 @@
 /** La fin d'une partie : l'affiche à envoyer, le compte de chacun, et le gros bouton de la revanche. */
 import { useEffect, useState, type ReactElement } from 'react';
 import { soireeDe, standings, type GameState, type PlayerId } from '@auvergne/engine';
+import { VersionComplete } from '../edition/accueil.js';
+import { PUBLIQUE } from '../edition/index.js';
 import { dire } from '../online/partie.js';
 import { nombre, pluriel } from '../screens/format.js';
 import { poserNotice, useApp } from '../state/store.js';
@@ -74,6 +76,7 @@ export function GrandeFin({ g, moi, raison }: { g: GameState; moi: PlayerId; rai
             </div>
           ))}
           <p className="petit doux" style={{ marginTop: 8 }}>{pluriel(Math.min(g.turn, soiree?.jours ?? g.turn), 'jour')} de campagne.{finie && enLigne ? ' La revanche remet la même table : il n’y aura plus qu’à envoyer le lien.' : ''}{finie ? '' : ' Les autres continuent sans vous : l’affiche et la revanche viendront quand tout sera joué.'}</p>
+          {PUBLIQUE && finie ? <p className="suite-publique"><VersionComplete /></p> : null}
         </div>
       </div>
     </Fenetre>

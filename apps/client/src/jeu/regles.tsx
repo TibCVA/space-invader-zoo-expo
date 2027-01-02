@@ -1,6 +1,8 @@
 /** Les règles du jeu, racontées par Mimi : neuf images qu'on fait glisser du doigt, une idée par image. */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { REGLES_DU_JOUR, numberWord, regles as reglesDe, type Regles as ReglesDuMoteur } from '@auvergne/engine';
+import { GRANDE_GUERRE, PUBLIQUE } from '../edition/index.js';
+import { DEUX_CLANS, LE_BUT } from '../edition/textes.js';
 import { navigate } from '../router.js';
 import { getState } from '../state/store.js';
 import { Bouton, Icon, sonner } from '../ui/bases.js';
@@ -11,7 +13,7 @@ const CREA = '/img/creatures/';
 const BAT = '/img/batiments/';
 const CARTE = '/img/carte/';
 
-interface Planche {
+export interface Planche {
   titre: string;
   /** Une phrase, la seule à retenir. */
   idee: ReactNode;
@@ -56,7 +58,7 @@ const PAYS_D_EN_BAS: Planche = {
 
 /** Une partie garde ses règles toute sa vie : ces pages disent celles de la partie ouverte, sinon celles du jour. */
 const planches = (r: ReglesDuMoteur, enBas: boolean): readonly Planche[] => [
-  {
+  ...(PUBLIQUE ? [LE_BUT, DEUX_CLANS] : [{
     titre: 'Le but du jeu',
     idee: r.serment ? <>Prenez les cités des autres : qui tient <b>le pays</b> pendant {r.serment.jours} jours l’emporte.</> : <>Soyez la <b>dernière bannière debout</b> : prenez toutes les cités des autres.</>,
     scene: (
@@ -75,7 +77,7 @@ const planches = (r: ReglesDuMoteur, enBas: boolean): readonly Planche[] => [
     ],
     qui: 'mimi',
     mot: r.serment ? 'Prendre le comté, c’est une chose. Le garder quinze jours, c’en est une autre.' : 'Le dernier debout hérite du comté. Et de la vaisselle.',
-  },
+  } satisfies Planche,
   {
     titre: 'Trois clans, trois caractères',
     idee: <>Chaque clan a sa cité, ses créatures et <b>un tour bien à lui</b>.</>,
@@ -91,7 +93,7 @@ const planches = (r: ReglesDuMoteur, enBas: boolean): readonly Planche[] => [
     ],
     qui: 'lilette',
     mot: 'Les Fades disent que le comté leur a été emprunté. Elles ont gardé le reçu.',
-  },
+  } satisfies Planche]),
   {
     titre: 'Des héros et des cités',
     idee: <>Vous commencez avec <b>un héros</b> et <b>une cité</b>. Vous pouvez en avoir plusieurs.</>,
@@ -233,7 +235,7 @@ export function Regles(): ReactElement {
   const [i, setI] = useState(0);
   const pages = useMemo(() => {
     const { game, world } = getState();
-    return planches(reglesDe(game ?? { regles: REGLES_DU_JOUR }), !game || Boolean(world?.dessous));
+    return planches(reglesDe(game ?? { regles: REGLES_DU_JOUR }), GRANDE_GUERRE && (!game || Boolean(world?.dessous)));
   }, []);
   const n = pages.length;
   const aller = (k: number): void => {

@@ -13,6 +13,8 @@
 import type { FastifyInstance } from 'fastify';
 import { API, type HealthPayload } from '@auvergne/protocol';
 import { environmentPresence } from './config.js';
+import { clefJuste } from './edition/mesures.js';
+import { MESSAGES, sendError } from './errors.js';
 import { uptimeLabel, uptimeSeconds, type ServerContext } from './context.js';
 import { describe, formatOctets } from './storage/index.js';
 
@@ -80,18 +82,20 @@ export async function collectDiagnostic(ctx: ServerContext): Promise<DiagnosticD
 
 export function registerHealth(app: FastifyInstance, ctx: ServerContext): void {
   app.get(API.health, async (_request, reply) => {
-    const payload: HealthPayload = {
+    const payload: HealthPayload & { edition?: 'publique' } = {
       ok: true,
       version: ctx.versions.application,
       uptime: uptimeSeconds(ctx),
       base: ctx.storage.kind,
       ...(ctx.storage.pret ? {} : { stockage: 'en_attente' }),
       commit: ctx.config.commit,
+      ...(ctx.config.publique ? { edition: 'publique' } : {}),
     };
     return reply.header('cache-control', 'no-store').send(payload);
   });
 
   app.get(API.diagnostic, async (request, reply) => {
+    if (ctx.config.publique && !clefJuste(request, process.env['MESURES_CLEF'])) return sendError(reply, 'route_introuvable', MESSAGES.routeIntrouvable);
     const data = await collectDiagnostic(ctx);
     const accept = String(request.headers.accept ?? '');
     const wantsJson =

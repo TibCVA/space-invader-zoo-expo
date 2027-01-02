@@ -167,6 +167,15 @@ export function usageOf(metas: readonly SaveMeta[]): StorageUsage {
 
 /* ── Politique d'emplacements ───────────────────────────────────────────── */
 
+/** Ce qu'un visiteur peut garder ici. La démo publique compte plus juste (`edition/index.ts`). */
+export interface Limites {
+  octets: number;
+  total: number;
+  manuels: number;
+  automatiques: number;
+}
+export const LIMITES: Limites = { octets: MAX_SAVE_BYTES, total: MAX_IDENTITY_BYTES, manuels: MANUAL_SLOTS, automatiques: AUTOSAVE_SLOTS };
+
 /** Décision prise avant l'écriture d'une sauvegarde. */
 export type SlotPlan =
   | { ok: true; remplace: boolean; evince: string | null }
@@ -189,13 +198,14 @@ export function planSlotWrite(
   id: string,
   autosave: boolean,
   bytes: number,
+  max: Limites = LIMITES,
 ): SlotPlan {
-  if (bytes > MAX_SAVE_BYTES) {
+  if (bytes > max.octets) {
     return {
       ok: false,
       code: 'charge_trop_lourde',
       message: `La sauvegarde pèse ${formatOctets(bytes)} : la limite est de ${formatOctets(
-        MAX_SAVE_BYTES,
+        max.octets,
       )} par emplacement.`,
     };
   }
@@ -204,7 +214,7 @@ export function planSlotWrite(
 
   if (actuel !== null) {
     const apres = totalBytes(existants) - actuel.bytes + bytes;
-    if (apres > MAX_IDENTITY_BYTES) return quotaRefus(apres);
+    if (apres > max.total) return quotaRefus(apres, max.total);
     return { ok: true, remplace: true, evince: null };
   }
 
@@ -213,14 +223,14 @@ export function planSlotWrite(
     const autos = existants
       .filter((m) => m.slot.autosave)
       .sort((a, b) => a.slot.updatedAt.localeCompare(b.slot.updatedAt));
-    if (autos.length >= AUTOSAVE_SLOTS) evince = autos[0].slot.id;
+    if (autos.length >= max.automatiques) evince = autos[0].slot.id;
   } else {
     const manuels = existants.filter((m) => !m.slot.autosave).length;
-    if (manuels >= MANUAL_SLOTS) {
+    if (manuels >= max.manuels) {
       return {
         ok: false,
         code: 'emplacements_pleins',
-        message: `Les ${MANUAL_SLOTS} emplacements manuels sont occupés. Supprimez-en un, ou écrasez un emplacement existant, avant d'enregistrer une nouvelle partie.`,
+        message: `Les ${max.manuels} emplacements manuels sont occupés. Supprimez-en un, ou écrasez un emplacement existant, avant d'enregistrer une nouvelle partie.`,
       };
     }
   }
@@ -228,7 +238,7 @@ export function planSlotWrite(
   const libere =
     evince !== null ? (existants.find((m) => m.slot.id === evince)?.bytes ?? 0) : 0;
   const apres = totalBytes(existants) - libere + bytes;
-  if (apres > MAX_IDENTITY_BYTES) return quotaRefus(apres);
+  if (apres > max.total) return quotaRefus(apres, max.total);
   return { ok: true, remplace: false, evince };
 }
 
@@ -238,13 +248,13 @@ function totalBytes(metas: readonly SaveMeta[]): number {
   return total;
 }
 
-function quotaRefus(apres: number): SlotPlan {
+function quotaRefus(apres: number, total: number): SlotPlan {
   return {
     ok: false,
     code: 'quota_depasse',
     message: `Cette sauvegarde porterait le total à ${formatOctets(
       apres,
-    )}, au-delà des ${formatOctets(MAX_IDENTITY_BYTES)} autorisés pour une identité. Supprimez d'anciennes parties.`,
+    )}, au-delà des ${formatOctets(total)} autorisés pour une identité. Supprimez d'anciennes parties.`,
   };
 }
 

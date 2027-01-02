@@ -1,5 +1,7 @@
 /** Le siège d'ouverture : Mimi conseille par-dessus la bataille, puis propose une vraie partie. */
 import { useEffect, useState, type ReactElement } from 'react';
+import { VersionComplete } from '../edition/accueil.js';
+import { PUBLIQUE } from '../edition/index.js';
 import { leconDuMoment, MOTS, type Lecon } from '../logique/lecon.js';
 import { navigate } from '../router.js';
 import { Bouton, Fenetre, Icon, sonner } from '../ui/bases.js';
@@ -61,6 +63,7 @@ export function FinDuSiege(): ReactElement | null {
           <p>Tout un pays, des mines, des cités à prendre, et des cousins qui entrent sans frapper.</p>
         </div>
       ) : null}
+      {PUBLIQUE ? <p className="suite-publique"><VersionComplete mot="What comes next?" /></p> : null}
     </Fenetre>
   );
 }

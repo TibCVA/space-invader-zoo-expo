@@ -1,11 +1,15 @@
 import { build } from 'esbuild';
 import { rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { editionEsbuild, PUBLIQUE } from '../../tools/edition/greffons.mjs';
 
-rmSync(new URL('./dist', import.meta.url), { recursive: true, force: true });
+/* SORTIE : construire à côté, sans toucher à `dist` (tools/edition/construire.sh) */
+const sortie = process.env.SORTIE ?? fileURLToPath(new URL('./dist', import.meta.url));
+rmSync(sortie, { recursive: true, force: true });
 
 await build({
   entryPoints: ['src/server.ts'],
-  outfile: 'dist/server.js',
+  outfile: `${sortie}/server.js`,
   bundle: true,
   platform: 'node',
   target: 'node22',
@@ -15,6 +19,9 @@ await build({
   logLevel: 'info',
   // pg charge pg-native de façon optionnelle ; il n'est pas installé.
   external: ['pg-native'],
+  // EDITION=publique : « Lords of Forez », en anglais. L'édition est gravée ici, pour ne jamais différer de celle de l'écran.
+  plugins: PUBLIQUE ? [editionEsbuild()] : [],
+  define: { 'process.env.EDITION': JSON.stringify(PUBLIQUE ? 'publique' : 'famille') },
   banner: {
     js: [
       "import { createRequire as __createRequire } from 'node:module';",
@@ -27,4 +34,4 @@ await build({
   },
 });
 
-console.log('[build] apps/server/dist/server.js');
+console.log(`[build] ${sortie}/server.js`);

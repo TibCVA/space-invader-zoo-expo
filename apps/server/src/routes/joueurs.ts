@@ -17,6 +17,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ALPHABET_DU_CODE, CODE_MINUTES, ClassementQuerySchema, CompterSchema, InscriptionSchema, JOUEURS_API, LierSchema, parseOrMessages, type ClassementPayload, type CodePayload, type ComptePayload, type JoueurPayload } from '@auvergne/protocol';
 import type { ServerContext } from '../context.js';
+import { exigerNomCorrect } from '../edition/noms.js';
 import { HttpError, MESSAGES, fail } from '../errors.js';
 import { RateLimiter } from '../rate-limit.js';
 import { describe, type StoredJoueur } from '../storage/index.js';
@@ -63,6 +64,7 @@ export function registerJoueurRoutes(app: FastifyInstance, ctx: ServerContext): 
     const body = parseOrMessages(InscriptionSchema, request.body);
     if (!body.ok) fail('nom_invalide', body.messages[0] ?? MESSAGES.requeteInvalide, { champs: body.champs });
     const { nom, pays, jeton } = body.value;
+    exigerNomCorrect(ctx.config.publique, nom);
     if (estGrossier(nom)) fail('nom_invalide', 'Mimi a lu ce nom par-dessus votre épaule. Elle en voudrait un autre.');
     const avant = await ouFaillir(ctx.storage.getJoueur(request.identity), request.log);
     if (avant === null && !inscriptions.hit(adresse(request)).allowed) fail('trop_de_requetes', 'Trop de nouveaux joueurs d’un coup depuis ici. Réessayez dans une heure.');

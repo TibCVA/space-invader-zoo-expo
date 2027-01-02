@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { BAREME, type ClassementPayload, type Compte, type ComptePayload, type LigneClassement } from '@auvergne/protocol';
 import type { GameState, PlayerId } from '@auvergne/engine';
 import { compterLaPartieGardee, compterMaPartie, joueurs, lireClassement, nomDuPays, renvoyer } from '../online/joueur.js';
+import { forceOuverte, GRANDE_GUERRE } from '../edition/index.js';
 import { navigate } from '../router.js';
 import { nombre, pluriel } from '../screens/format.js';
 import { useApp } from '../state/store.js';
@@ -119,17 +120,17 @@ export function PageClassement(): ReactElement {
   );
 }
 
-const FORCES: readonly [string, number][] = [['Promenade', BAREME.ordinateur.prudent], ['Chevalier', BAREME.ordinateur.equilibre], ['Baron', BAREME.ordinateur.agressif], ['Comte', BAREME.ordinateur.expert]];
+const FORCES = ([['prudent', 'Promenade'], ['equilibre', 'Chevalier'], ['agressif', 'Baron'], ['expert', 'Comte']] as const).filter(([f]) => forceOuverte(f));
 function Bareme(): ReactElement {
   return (
     <section className="tuile bareme">
       <h3>Comment marquer des points</h3>
       <p>À la fin d’une partie, chaque maison classée derrière la vôtre rapporte :</p>
       <ul>
-        {FORCES.map(([n, p]) => <li key={n}><b className="nb">{p}</b><small>ordinateur</small><span>{n}</span></li>)}
+        {FORCES.map(([f, n]) => <li key={n}><b className="nb">{BAREME.ordinateur[f]}</b><small>ordinateur</small><span>{n}</span></li>)}
         <li className="en-vrai"><b className="nb">{BAREME.cousin}</b><small>un vrai joueur</small><span>en ligne</span></li>
       </ul>
-      <p><b className="ton-or">Victoire : points doublés.</b> <b className="ton-or">Grande guerre : doublés encore.</b></p>
+      <p><b className="ton-or">Victoire : points doublés.</b>{GRANDE_GUERRE ? <> <b className="ton-or">Grande guerre : doublés encore.</b></> : null}</p>
       <p className="petit doux">Il faut avoir joué au moins {BAREME.jours} jours, et finir debout. Chaque partie compte une fois. Le siège de dix minutes et les parties à plusieurs sur le même écran ne comptent pas.</p>
     </section>
   );

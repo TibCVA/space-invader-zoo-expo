@@ -35,10 +35,11 @@ import {
 import { bootstrapEngine } from '@auvergne/game';
 import { ENGINE_VERSION } from '@auvergne/engine';
 import { CONTENT_VERSION } from '@auvergne/content';
-import { CARTE_DU_JOUR } from '@auvergne/map/versions';
+import { CARTE_DE_SOIREE, CARTE_DU_JOUR } from '@auvergne/map/versions';
 import { Classement } from './classement.js';
 import { APP_VERSION, readConfig, sessionSecret, type ServerConfig } from './config.js';
 import type { ServerContext } from './context.js';
+import { apresLIdentite, avantLIdentite, exigerLesReglages } from './edition/service.js';
 import { HttpError, MESSAGES, sendError } from './errors.js';
 import { registerHealth } from './health.js';
 import { clearIdentityCookie, identityTag, resolveIdentity } from './identity.js';
@@ -104,7 +105,7 @@ export async function buildServer(
     versions: {
       moteur: ENGINE_VERSION,
       contenu: CONTENT_VERSION,
-      carte: CARTE_DU_JOUR,
+      carte: config.publique ? CARTE_DE_SOIREE : CARTE_DU_JOUR,
       protocole: PROTOCOL_VERSION,
       application: APP_VERSION,
     },
@@ -115,6 +116,8 @@ export async function buildServer(
     secretDerived: derived,
   };
 
+  exigerLesReglages(ctx);
+
   await app.register(fastifyCookie, { secret, hook: 'onRequest' });
   await app.register(fastifyCompress, {
     global: true,
@@ -123,9 +126,11 @@ export async function buildServer(
   });
 
   registerSecurityHeaders(app);
+  avantLIdentite(app, ctx);
   registerIdentity(app, ctx);
   registerRateLimit(app, ctx);
   registerErrorHandling(app);
+  apresLIdentite(app, ctx);
 
   registerHealth(app, ctx);
   registerContentRoutes(app, ctx);

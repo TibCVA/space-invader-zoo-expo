@@ -145,6 +145,8 @@ export interface TestServerOptions {
   clientDir?: string | null;
   /** Stockage fichier dans ce dossier au lieu de la mémoire. */
   dataDir?: string;
+  /** La démo anglaise ouverte à tous. */
+  publique?: boolean;
 }
 
 /** Monte un serveur complet sur stockage mémoire, sans écouter de port. */
@@ -157,6 +159,7 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
     dataDir: options.dataDir ?? '/inutilise',
     clientDirOverride: options.clientDir === undefined ? null : options.clientDir,
     commit: 'essai0000',
+    publique: options.publique ?? false,
   });
 
   let cookie: string | null = null;

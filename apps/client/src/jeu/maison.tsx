@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { CREATURES, estCousin, FACTIONS, HEROES, heroesOf, COUSINS } from '@auvergne/content';
 import type { FactionId, HeroId } from '@auvergne/engine';
 import { START_POSITIONS, departsDe, expositionDe, type StartKey } from '@auvergne/map';
+import { CLANS as FACE, herosOuvert } from '../edition/index.js';
 import { specialiteDe } from '../logique/specialites.js';
 import { MimiPreside } from './dames.js';
 import { bulle, Creature, Icon, imgHeros, sonner } from '../ui/bases.js';
@@ -22,7 +23,7 @@ export function clanLibre(pris: readonly FactionId[], de = 0): FactionId {
 }
 /** Un capitaine encore libre, un cousin de préférence ; `au` tire au sort parmi eux. */
 export function herosLibre(f: FactionId, pris: readonly string[], au?: number): HeroId {
-  const l = [...COUSINS.filter((c) => HEROES[c]?.faction === f), ...heroesOf(f).filter((h) => !estCousin(h.id) && (f !== 'fades' || h.faction === f)).map((h) => h.id)].filter((h) => !pris.includes(h));
+  const l = [...COUSINS.filter((c) => HEROES[c]?.faction === f), ...heroesOf(f).filter((h) => !estCousin(h.id) && herosOuvert(h) && (f !== 'fades' || h.faction === f)).map((h) => h.id)].filter((h) => !pris.includes(h));
   const cousins = l.filter(estCousin);
   const parmi = cousins.length ? cousins : l;
   return parmi[(au ?? 0) % Math.max(1, parmi.length)] ?? heroesOf(f)[0]!.id;
@@ -30,7 +31,7 @@ export function herosLibre(f: FactionId, pris: readonly string[], au?: number): 
 const cle = (s: string): string => s.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase().replace(/(.)\1/g, '$1');
 /** Qui tape « Mathilde » joue Mathilde, tant qu'elle est libre. Un « Mathieu » se reconnaît aussi. */
 export function heroDuPrenom(prenom: string, pris: readonly string[], clan: FactionId): { hero: HeroId; faction: FactionId } | null {
-  const h = Object.values(HEROES).find((x) => cle(x.name) === cle(prenom) && !pris.includes(x.id));
+  const h = Object.values(HEROES).find((x) => cle(x.name) === cle(prenom) && !pris.includes(x.id) && herosOuvert(x));
   return h ? { hero: h.id, faction: h.faction === 'neutre' ? clan : h.faction } : null;
 }
 export const departLibre = (carte: string, pris: readonly string[]): StartKey => departsDe(carte).find((k) => !pris.includes(k)) ?? departsDe(carte)[0]!;
@@ -41,7 +42,6 @@ const CLANS: Record<FactionId, { devise: string; texte: string }> = {
   ermitage: { devise: 'La forêt a tout son temps.', texte: 'Loups, brumes et archers qu’on ne voit pas.' },
   fades: { devise: 'Vous avez frappé notre reflet.', texte: 'Des gens d’en dessous, qui creusent, étouffent et se dédoublent.' },
 };
-const FACE: readonly FactionId[] = ['granit', 'ermitage', 'fades'];
 
 export function ChoixCousin({ hero, faction, pris, choisir, valider, verrou }: { hero: HeroId; faction: FactionId; pris: readonly string[]; choisir: (h: HeroId, f: FactionId) => void; valider?: () => void; verrou?: boolean }): ReactElement {
   const [tous, setTous] = useState(() => !estCousin(hero));
@@ -61,7 +61,7 @@ export function ChoixCousin({ hero, faction, pris, choisir, valider, verrou }: {
             </div>
           </header>
           <div className="cousins" role="radiogroup" aria-label={FACTIONS[f].name}>
-            {[...COUSINS.filter((c) => HEROES[c]?.faction === f), ...heroesOf(f).filter((h) => !estCousin(h.id) && (tous || h.faction === 'fades')).map((h) => h.id)].map((id) => {
+            {[...COUSINS.filter((c) => HEROES[c]?.faction === f), ...heroesOf(f).filter((h) => !estCousin(h.id) && herosOuvert(h) && (tous || h.faction === 'fades')).map((h) => h.id)].map((id) => {
               const h = HEROES[id]!;
               const occupe = pris.includes(id);
               const la = id === hero && (h.faction !== 'neutre' || f === faction);

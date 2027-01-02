@@ -294,6 +294,11 @@ export class PostgresStorage implements Storage {
   private relance: NodeJS.Timeout | null = null;
   private ferme = false;
 
+  /** Pour ce que l'édition publique range à part : ses mesures, son ménage. */
+  get bassin(): pg.Pool {
+    return this.connexions;
+  }
+
   constructor(connectionString: string) {
     const secure = /sslmode=require|sslmode=verify/i.test(connectionString);
     this.connexions = new Pool({

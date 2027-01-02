@@ -11,6 +11,8 @@ import { bootstrapEngine } from '@auvergne/game';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 import { eveillerAudio } from './landing/audio-bridge.js';
+import { PUBLIQUE } from './edition/index.js';
+import { saluer } from './edition/mesures.js';
 import { applySettings, loadSettings } from './landing/settings.js';
 import { monterRegie } from './jeu/regie.js';
 import { morceauManquant } from './rechargement.js';
@@ -24,6 +26,7 @@ applySettings(loadSettings());
 /* le son attend un geste : les navigateurs l'exigent, et c'est poli. Au doigt, seul le lever compte, et Safari
    n'ouvre sûrement le son qu'à `touchend` et `click` ; on réessaie à chaque fois, car un appel peut le couper en route */
 for (const geste of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(geste, eveillerAudio);
+if (PUBLIQUE) saluer();
 /* un morceau du jeu a disparu du serveur : une nouvelle version est en ligne */
 addEventListener('vite:preloadError', morceauManquant);
 
